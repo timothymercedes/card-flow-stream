@@ -17,6 +17,13 @@
 
 # Current work
 
+## V7 final corrections and staging fee verification (Nov 28, 2026)
+- [x] Correct existing V7 remanded ordering, exact legacy RPC cleanup, permissions/policies and actual V5 view/remand compatibility; no architecture revision or shared migration.
+- [x] Apply exact final artifact to fresh isolated PostgreSQL 17.12 initialized by exact V5; every original historical field/count preserved (approved outcome normalization only); 14/14 workflow/security/payout scenarios pass, with complete overload/grant/policy evidence.
+- [ ] Move tested V7 to staging and exercise real application workflows: blocked on opening the existing “Phase 2 isolated verification” draft; this main chat cannot send changes to an existing draft and main preview shares production. Do not accept draft into main or publish.
+- [x] Seven isolated existing Marketplace fee calculation checks plus 41 existing fee/settlement/payment-safety checks pass; no production application files or other fee/commission rules changed.
+- [ ] Actual Marketplace staging/test-card checkouts and payment/webhook retry fee verification: blocked on the isolated staging draft above; unit passes are not Stripe payment evidence. No real or test payment made this turn.
+
 ## Live playback, End Flex and four-grader verification (Nov 23, 2026)
 - [x] Connecting/Live/Reconnecting/Failed states, frame-based Live label, bounded recovery. Found real cause of blank viewers (browser rejected live stream via native path); switched to compatible player.
 - [ ] Re-run two-member viewer playback/offline recovery after the player fix (test workspace restarted mid-check); real iPhone/Android checks need devices.

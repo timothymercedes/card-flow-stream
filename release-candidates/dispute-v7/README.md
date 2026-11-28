@@ -1,0 +1,9 @@
+# V7 working candidate — isolated execution only
+
+- The SQL in this directory is an unapplied release candidate, not an application migration. Never import it into the app or apply it through the shared production connection.
+- `v5_actual.sql` is the exact recovered V5 baseline, not an approximation of its dispute workflow. `prerequisites.sql` supplies only empty local dependencies; `history.sql` creates explicitly synthetic historical records and inherited privileges for regression checks.
+- Run `bash release-candidates/dispute-v7/run.sh` from the project root with PostgreSQL 17 installed. It creates its own disposable database under `/tmp`, overrides the connection explicitly, compares every original historical field/count, runs all fourteen transaction-isolated scenarios, enumerates overloads/policies/grants, and stops the local server.
+- Run the added calculation tests with `bunx vitest run --config release-candidates/dispute-v7/vitest.config.ts`. They exercise the existing app helpers without changing fee policy or contacting Stripe. They are not end-to-end payment evidence.
+- Initial dispute filing retains only narrow INSERT columns under RLS; direct workflow/audit updates, deletes and arbitrary inserts are revoked. Staff notes are written only by trusted workflows.
+- Staging application testing must run in a draft explicitly confirmed to have its own database. Main preview shares production and is not staging. No staging migration or Stripe checkout has been executed from this main-project turn.
+- The two-track Level 3 test uses two distinct synthetic owner-role accounts to verify cross-track independence. This does not create production staff or establish that the real staffing configuration can complete both tracks; confirm that during staging application testing.
