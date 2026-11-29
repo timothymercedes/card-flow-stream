@@ -8,7 +8,7 @@ describe('real-account candidate boundaries', () => {
   it('rejects encoded aliases and traversal', () => { expect(isCandidateObjectPath('owner','owner/%2e%2e/photo')).toBe(false); expect(isCandidateObjectPath('owner','owner/../photo')).toBe(false); });
   it('rejects another owner object', () => expect(isCandidateObjectPath('owner','other/photo.jpg')).toBe(false));
   it('permits exact owner binding', () => expect(isCandidateObjectPath('owner','owner/photo.jpg')).toBe(true));
-  it('rejects private account columns on social identity by stripping them', () => expect(candidateIdentity.parse({username:'collector',display_name:'Collector',bio:'',audience:'only_me',phone:'private'})).not.toHaveProperty('phone'));
+  it('rejects private account columns on social identity', () => expect(candidateIdentity.safeParse({username:'collector',display_name:'Collector',bio:'',audience:'only_me',phone:'private'}).success).toBe(false));
   it('video requires a post not a cover', () => expect(candidateMedia.safeParse({post_id:null,slot:'cover0',kind:'video',extension:'mp4'}).success).toBe(false));
   it('post links stay separate from commerce and account management', () => expect(candidatePostLink('collector','p1')).toBe('/@collector#post-p1'));
 });

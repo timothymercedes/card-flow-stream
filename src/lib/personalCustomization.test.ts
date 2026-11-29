@@ -8,9 +8,19 @@ vi.mock('@tanstack/react-start', () => ({ createServerFn: () => {
 vi.mock('@/integrations/supabase/auth-middleware', () => ({ requireSupabaseAuth: {} }));
 vi.mock('@tanstack/react-start/server', () => ({ getRequest: () => new Request('http://localhost:8080') }));
 import { savePersonalLook } from './personalCustomization.functions';
-import { preparePersonalMedia, removePersonalMedia } from './personalProfileCandidate.functions';
+import { preparePersonalMedia, removePersonalMedia, savePersonalIdentity } from './personalProfileCandidate.functions';
 
 describe('owner customization handler boundaries (not hosted RLS proof)', () => {
+  it('denies absent verified owner before appearance data access',async()=>{const from=vi.fn();const handler=savePersonalLook as unknown as (input:unknown)=>Promise<unknown>;await expect(handler({data:{profile_layout:'classic',profile_cover_position:50},context:{userId:'',supabase:{from}}})).rejects.toThrow('Sign in');expect(from).not.toHaveBeenCalled();});
+  it('rejects a direct cross-account appearance mutation before querying',async()=>{const from=vi.fn();const handler=savePersonalLook as unknown as (input:unknown)=>Promise<unknown>;await expect(handler({data:{profile_layout:'classic',profile_cover_position:50,ownerId:'other'},context:{userId:'owner',supabase:{from}}})).rejects.toThrow();expect(from).not.toHaveBeenCalled();});
+  it('denies identity owner spoofing and contact/store injection before querying',async()=>{const from=vi.fn();const handler=savePersonalIdentity as unknown as (input:unknown)=>Promise<unknown>;for(const extra of [{user_id:'other'},{full_name:'private'},{banner_url:'store'},{public_location:'not approved'}])await expect(handler({data:{username:'collector',display_name:'Collector',bio:'Journal',audience:'only_me',...extra},context:{userId:'owner',supabase:{from}}})).rejects.toThrow();expect(from).not.toHaveBeenCalled();});
+  it('saves social identity only for the caller, preserving account/store and other-user fields',async()=>{
+    const sentinels={other:{username:'another',display_name:'Another',bio:'Other bio',audience:'only_me'},account:{full_name:'Private',phone:'private',banner_url:'store-cover',bio:'Store bio'}};
+    const draft={username:'collector',display_name:'Collector journal',bio:'Personal only',audience:'only_me'};
+    const rows:Record<string,Record<string,unknown>>={owner:{...draft},other:{...sentinels.other}};const targets:string[]=[];const writes:unknown[]=[];
+    const db={from:(table:string)=>{let owner='';const q={select:()=>q,eq:(_key:string,id:string)=>{owner=id;targets.push(id);return q;},update:(value:Record<string,unknown>)=>{Object.assign(sentinels.account,value);writes.push({table,value});return q;},upsert:(value:Record<string,unknown>)=>{writes.push({table,value});const id=value['user_id'];if(typeof id==='string')rows[id]={...value};return q;},maybeSingle:async()=>({data:{username:'collector',...sentinels.account},error:null}),single:async()=>({data:rows[owner||'owner'],error:null})};return q;}};
+    const handler=savePersonalIdentity as unknown as (input:unknown)=>Promise<unknown>;expect(await handler({data:draft,context:{userId:'owner',supabase:db}})).toMatchObject(draft);expect(writes).toEqual([{table:'personal_social_identities',value:{...draft,user_id:'owner'}}]);expect(targets.every(id=>id==='owner')).toBe(true);expect(rows['other']).toEqual(sentinels.other);expect(sentinels.account).toEqual({full_name:'Private',phone:'private',banner_url:'store-cover',bio:'Store bio'});
+  });
   it('rejects target-owner spoofing in the request schema', () => expect(personalLookInput.safeParse({profile_layout:'classic',profile_cover_position:50,ownerId:'other'}).success).toBe(false));
   it('rejects store or contact fields', () => expect(personalLookInput.safeParse({profile_layout:'classic',profile_cover_position:50,banner_url:'store',phone:'private'}).success).toBe(false));
   it('rejects unsupported layout', () => expect(personalLookInput.safeParse({profile_layout:'invented',profile_cover_position:50}).success).toBe(false));

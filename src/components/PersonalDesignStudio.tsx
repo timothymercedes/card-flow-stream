@@ -6,14 +6,19 @@ import { Button } from './ui/button';
 import { useServerFn } from '@tanstack/react-start';
 import { savePersonalLook } from '@/lib/personalCustomization.functions';
 import { PERSONAL_MEDIA_SETUP_MESSAGE } from '@/lib/personalCustomization';
+import { PersonalStudioIdentity, type StudioIdentity } from './PersonalStudioIdentity';
+import { useNavigate } from '@tanstack/react-router';
 
 type Media = { id: string; slot: string; object_path: string };
-export function PersonalDesignStudio({ ownerId, name, username, media, upload, remove, refresh, close }: {
+export function PersonalDesignStudio({ ownerId, name, username, identity, media, upload, remove, refresh, close }: {
   ownerId:string; name:string; username:string; media:Media[];
   upload:(file:File, slot:'avatar'|'cover0'|'cover1'|'cover2')=>Promise<void>;
   remove:(id:string)=>Promise<unknown>; refresh:()=>Promise<unknown>; close:()=>void;
+  identity:StudioIdentity;
 }) {
   const saveLook = useServerFn(savePersonalLook);
+  const navigate=useNavigate();
+  const [identityPreview,setIdentityPreview]=useState(identity);
   const [initial,setInitial] = useState<StudioDraft|null>(null); const [error,setError] = useState('');
   useEffect(()=>{
     let cancelled=false; const urls:string[]=[];
@@ -42,7 +47,7 @@ export function PersonalDesignStudio({ ownerId, name, username, media, upload, r
   },[ownerId]);
   if(error)return <div role="alert"><p>{error}</p><Button onClick={close}>Close studio</Button></div>;
   if(!initial)return <p role="status">Opening private design studio…</p>;
-  return <OwnerDesignStudio kind="personal" name={name} username={username} initial={initial} onCancel={close} onSave={async draft=>{
+  return <OwnerDesignStudio kind="personal" name={identityPreview.display_name||name} username={identityPreview.username||username} personalBio={identityPreview.bio} identityControls={<PersonalStudioIdentity initial={identity} onPreview={setIdentityPreview} onSaved={async saved=>{if(saved.username!==username)await navigate({to:'/@{$username}',params:{username:saved.username},replace:true});await refresh();}}/>} initial={initial} onCancel={close} onSave={async draft=>{
     const panelsChanged=draft.panels.length!==initial.panels.length||draft.panels.some((p,i)=>p.changed||p.id!==initial.panels[i]?.id);
     if (draft.avatar.changed || panelsChanged) throw new Error(PERSONAL_MEDIA_SETUP_MESSAGE);
     if(draft.background!==initial.background) throw new Error('Cover style saving needs the reviewed personal appearance schema. This background is an unsaved preview; no settings were changed.');

@@ -1,6 +1,10 @@
 import { storefrontSocialUrl } from './storefrontPresentation';
 import { z } from 'zod';
 export const STORE_SECTIONS = ['Shop','Trade','Live','Reviews','Sold','About'] as const;
+export function isActiveFeaturedListing(row:{auction_status?:string|null;is_auction?:boolean|null;listing_type?:string|null;auction_ends_at?:string|null},now:number) {
+  if(row.auction_status!=='active')return false;
+  return !(row.is_auction||row.listing_type==='auction') || !!row.auction_ends_at && Date.parse(row.auction_ends_at)>now;
+}
 export type StoreSection = typeof STORE_SECTIONS[number];
 export function moveStoreSection(order: StoreSection[], section: StoreSection, delta: -1|1): StoreSection[] {
   const index=order.indexOf(section), destination=index+delta;

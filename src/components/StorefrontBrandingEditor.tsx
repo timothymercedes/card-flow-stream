@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { STORE_BANNER_BUCKET } from "@/lib/storefrontPresentation";
 import { OwnerDesignStudio, studioDraft } from './OwnerDesignStudio';
 import { croppedImageFile } from '@/lib/designStudio';
-import {storeBrandingPatch} from '@/lib/storeStudio';
+import {storeBrandingPatch,isActiveFeaturedListing} from '@/lib/storeStudio';
 import { OwnerStoreSharing } from './OwnerStoreSharing';
 import { isApprovedPublicStore } from '@/lib/storeSharing';
 
@@ -33,13 +33,13 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
     (async () => {
       const { data,error } = await supabase
         .from("listings")
-        .select("id, title, image_url")
+        .select("id, title, image_url, auction_status, is_auction, listing_type, auction_ends_at")
         .eq("seller_id", user.id)
-        .eq("visibility", "public").eq("channel", "marketplace").eq("is_demo",false).is("closed_at",null).gt("expires_at",new Date().toISOString()).not("auction_status","in","(draft,private,cancelled)")
+        .eq("visibility", "public").eq("channel", "marketplace").eq("is_demo",false).is("closed_at",null).gt("expires_at",new Date().toISOString()).eq("auction_status","active")
         .order("created_at", { ascending: false })
         .limit(40);
       setListingsError(error?'Eligible listings unavailable. Featured selection cannot be saved until the read succeeds.':'');
-      setMyListings(error?[]:data || []);
+      setMyListings(error?[]:(data||[]).filter(row=>isActiveFeaturedListing(row,Date.now())));
     })();
   }, [user?.id]);
 
@@ -56,12 +56,12 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
       {listingsError&&<p role="alert" className="text-sm text-destructive">{listingsError}</p>}
       {studioOpen&&user&&p?.id===user.id&&<OwnerDesignStudio kind="store" shareStoreApproved={isApprovedPublicStore(p)} name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image',store:{title:p?.shop_name||`${p?.username}’s Shop`,bio,accent,social:{...social},featuredIds:featuredText.split(/[,\s]+/).filter(id=>myListings.some(l=>l.id===id)),showFeatured:true,sectionOrder:'featured-first',spacing:20}}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
         if(!draft.store||p?.id!==user.id)throw new Error('Only the authenticated store owner can save branding.');
-        const {data:eligible,error:listingError}=await supabase.from('listings').select('id').eq('seller_id',user.id).eq('visibility','public').eq('channel','marketplace').eq('is_demo',false).is('closed_at',null).gt('expires_at',new Date().toISOString()).not('auction_status','in','(draft,private,cancelled)');
+        const {data:eligible,error:listingError}=await supabase.from('listings').select('id,auction_status,is_auction,listing_type,auction_ends_at').eq('seller_id',user.id).eq('visibility','public').eq('channel','marketplace').eq('is_demo',false).is('closed_at',null).gt('expires_at',new Date().toISOString()).eq('auction_status','active');
         if(listingError)throw new Error('Eligible listings could not be checked. No branding was saved.');
-        const brandingPatch=storeBrandingPatch(draft.store,(eligible??[]).map(l=>l.id));
+        const brandingPatch=storeBrandingPatch(draft.store,(eligible??[]).filter(row=>isActiveFeaturedListing(row,Date.now())).map(l=>l.id));
         const updates:{store_logo_url?:string|null;banner_url?:string|null}={};
         if(draft.avatar.changed){
-          if(draft.avatar.src){const file=await croppedImageFile(draft.avatar.src,draft.avatar.crop,1,'store-logo',1000);const path=`${user.id}/store-logo-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from('avatars').upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['store_logo_url']=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;}else updates['store_logo_url']=null;
+          if(draft.avatar.src){const file=await croppedImageFile(draft.avatar.src,draft.avatar.crop,1,'store-logo',1000);const path=`${user.id}/store-logo-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['store_logo_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['store_logo_url']=null;
         }
         const banner=draft.panels[0];
         if(banner?.changed){if(banner.src){const file=await croppedImageFile(banner.src,banner.crop,3,'store-banner');const path=`${user.id}/banner-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['banner_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['banner_url']=null;}

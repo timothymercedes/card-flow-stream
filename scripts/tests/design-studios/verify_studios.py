@@ -16,6 +16,13 @@ async def handle(route):
   return await route.fulfill(json=F.profile)
  if '/_server' in u.path:
   name=base64.b64decode(u.path.rsplit('/',1)[-1]+'===').decode(errors='ignore')
+  if 'savePersonalIdentity' in name:
+   def decode_identity(v):
+    return dict(zip(v['p']['k'],[decode_identity(x) for x in v['p']['v']])) if v.get('t')==10 else v.get('s')
+   data=decode_identity(r.post_data_json['t'])['data']
+   assert set(data)=={'username','display_name','bio','audience'}
+   writes.append({'table':'personal_social_identities','body':data});F.model['identity'].update(data)
+   return await route.fulfill(json={'result':data})
   if 'savePersonalLook' in name:
    def decode(v):
     return dict(zip(v['p']['k'],[decode(x) for x in v['p']['v']])) if v.get('t')==10 else v.get('s')
@@ -35,7 +42,8 @@ async def handle(route):
   if 'preparePersonalMedia' in name:return await route.fulfill(json={'result':{'id':'binding-fixture','object_path':F.OWNER+'/new-fixture.jpg'}})
   if 'removePersonalMedia' in name:return await route.fulfill(json={'result':{'ok':True}})
  if '/storage/' in u.path and r.method!='GET':
-  writes.append({'table':'storage','path':u.path});return await route.fulfill(json={'Key':'fixture'})
+   assert '/listing-images/'+F.OWNER+'/' in u.path,u.path
+   writes.append({'table':'storage','path':u.path});return await route.fulfill(json={'Key':'fixture'})
  await F.handle(route)
 async def slider(page,label,steps):
  loc=page.get_by_role('slider',name=label,exact=True);await loc.focus()
@@ -62,6 +70,30 @@ async def main():
    await page.goto('http://localhost:8080/@layout.review');await F.signin(page)
    await page.get_by_role('button',name='Design Studio',exact=True).wait_for(timeout=30000)
    await c.unroute('**/*',F.handle);await c.route('**/*',handle)
+   await page.get_by_role('button',name='Design Studio',exact=True).click()
+   await page.get_by_role('textbox',name='Studio public display name').fill('Collector preview')
+   await page.get_by_role('textbox',name='Studio personal bio').fill('Unsaved personal chapter')
+   await page.get_by_role('region',name='Actual profile portrait sizes').wait_for()
+   assert await page.locator('.studio-preview-identity h3').inner_text()=='Collector preview'
+   assert await page.get_by_role('textbox',name='Studio public location').is_disabled()
+   await page.get_by_role('button',name='Cancel studio',exact=True).click()
+   assert F.model['identity']['display_name']=='Layout Review'
+   await page.get_by_role('button',name='Design Studio',exact=True).click()
+   await page.get_by_role('textbox',name='Studio public display name').fill('Collector journal')
+   await page.get_by_role('button',name='Save identity',exact=True).click()
+   await page.get_by_text('Personal identity saved and read back.',exact=True).wait_for()
+   assert F.model['identity']['display_name']=='Collector journal' and F.profile['shop_name']=='Review Card Studio'
+   await page.get_by_role('button',name='Cancel studio',exact=True).click()
+   await page.reload();await page.get_by_role('heading',name='Collector journal.',exact=True).wait_for()
+   saved_media=list(F.media);F.media[:]=[m for m in saved_media if m['slot'] in ['avatar','cover0']]
+   await page.reload();await page.get_by_role('button',name='Design Studio',exact=True).click()
+   await page.get_by_role('slider',name='Cover panel 1 y',exact=True).fill('70')
+   assert await page.get_by_role('slider',name='Personal cover focal position').input_value()=='70'
+   await page.get_by_role('button',name='Save available settings',exact=True).click()
+   await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
+   await page.get_by_role('button',name='Cancel studio',exact=True).click();await page.reload()
+   await page.wait_for_function("document.querySelector('main[data-personal-layout]')?.style.getPropertyValue('--profile-focal')==='70%'")
+   F.media[:]=saved_media;F.profile['profile_cover_position']=50;await page.reload()
    await page.get_by_role('button',name='Design Studio',exact=True).click()
    await page.get_by_role('slider',name='Personal avatar zoom').wait_for();await page.locator('.studio-crop img').first.wait_for()
    await page.get_by_label('Upload Personal avatar',exact=True).set_input_files('/dev-server/src/assets/profile-demo/grading-desk.jpg')
@@ -145,6 +177,7 @@ async def main():
    await device.close()
    results.append({'width':width,'fixture_reload_second_context_readback':True,'crop_zoom_drag':True,'layout_preview':True,'save_cancel_reset':True,'personal_store_independent':True,'qr_downloads':True})
    await c.close()
+   F.model['identity'].update(display_name='Layout Review')
   await b.close()
   assert not errors,errors
   (D/'results.json').write_text(json.dumps({'results':results,'errors':errors,'intercepted_writes':writes},indent=2))

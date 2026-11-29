@@ -2,6 +2,7 @@ import { storefrontPath } from './storefrontPresentation';
 export type Crop = { x: number; y: number; zoom: number };
 export type HeaderLayout = 'classic' | 'centered' | 'compact';
 export const DEFAULT_CROP: Crop = { x: 50, y: 50, zoom: 1 };
+export function isVerticalFocalOnly(previous:Crop,next:Crop) { return previous.x===next.x && previous.zoom===next.zoom; }
 export function personalHeaderPreset(layout: HeaderLayout) {
   return layout==='compact'?{coverHeight:180,overlap:24,position:'left'}:layout==='centered'?{coverHeight:360,overlap:56,position:'center'}:{coverHeight:330,overlap:48,position:'left'};
 }

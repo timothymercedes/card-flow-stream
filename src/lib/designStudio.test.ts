@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { canonicalStoreUrl, cropRectangle, DEFAULT_CROP, dragCrop, existingPersonalLook, personalHeaderPreset,personalHeaderGeometry } from './designStudio';
+import { canonicalStoreUrl, cropRectangle, DEFAULT_CROP, dragCrop, existingPersonalLook, personalHeaderPreset,personalHeaderGeometry,isVerticalFocalOnly } from './designStudio';
 import { buildSharePath } from './shareEntity';
 
 describe('owner design studio geometry and boundaries', () => {
+  it('allows saved vertical focal edits without misclassifying image/zoom changes as persisted',()=>{expect(isVerticalFocalOnly(DEFAULT_CROP,{x:50,y:70,zoom:1})).toBe(true);expect(isVerticalFocalOnly(DEFAULT_CROP,{x:60,y:70,zoom:1})).toBe(false);expect(isVerticalFocalOnly(DEFAULT_CROP,{x:50,y:70,zoom:2})).toBe(false);});
   it('coordinates header presets without changing store or contact data',()=>{
     expect(personalHeaderPreset('classic')).toEqual({coverHeight:330,overlap:48,position:'left'});
     expect(personalHeaderPreset('centered')).toEqual({coverHeight:360,overlap:56,position:'center'});

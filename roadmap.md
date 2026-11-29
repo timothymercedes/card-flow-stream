@@ -18,6 +18,7 @@
 # Current work
 
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Complete integrated personal identity controls, saved focal interaction, consistent scoped store media and active featured validation; 599 tests pass, studios/QR/guest checks at 1280/390/360, real signed-out RPC 401. Media/additional appearance/location persistence and hosted account/storage verification stay gated; no shared writes. See docs/owner-customization-reconciliation.md.
 - [x] Verify approved-store sharing in Hub/Settings/Studio, unavailable sellers, canonical aliases and fresh guest QR targets at 1280/390/360; 592 tests pass, actual 1200px QR downloads decoded. Permanent alias ownership/physical devices remain gated; no shared writes or publishing. See docs/store-sharing-review.md.
 - [x] Reconcile canonical public store sharing, native QR-image share/copy errors, verified old-name navigation and explicit cross-links; 588 tests and 1280/390/360 action/QR checks pass. Durable alias ownership and physical-device sharing remain review dependencies; no publishing. See docs/store-sharing-review.md.
 - [x] Reconcile store studio gaps: strict caller-only branding save/readback, existing name-workflow link, section/typography previews, independent store fallback and retail division audit; 581 tests and 1280/390/360 isolated browser checks pass. Actual guest RPC returns 401; hosted cross-account/media/appearance persistence remain gated. See docs/store-studio-owner-review.md.

@@ -48,9 +48,12 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
 export const savePersonalIdentity = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateIdentity.parse(input))
   .handler(async ({ data, context }) => {
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
+    if (!context.userId) throw new Error('Sign in to edit your own personal identity.');
+    data=candidateIdentity.parse(data);
     // Keep the platform username (the one shown everywhere and audited for admins) in sync.
     if (data.username) {
       const current = await context.supabase.from('profiles').select('username').eq('id', context.userId).maybeSingle();
+      if(current.error||!current.data)throw new Error('Your current identity could not be verified. Nothing was saved.');
       if (current.data && current.data.username?.toLowerCase() !== data.username.toLowerCase()) {
         const upd = await context.supabase.from('profiles').update({ username: data.username }).eq('id', context.userId);
         if (upd.error) throw new Error(/duplicate|unique/i.test(upd.error.message) ? 'That username is already taken.' : /locked/i.test(upd.error.message) ? 'Name changes are locked on this account for 60 days after a report or review.' : upd.error.message);

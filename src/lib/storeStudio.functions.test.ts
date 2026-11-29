@@ -16,7 +16,7 @@ function fixture({eligible=true,mismatch=false,writeError=false}={}){
     const q={select:()=>q,eq:(key:string,value:string)=>{if(key==='id'){target=value;targets.push(value);}return q;},in:()=>q,is:()=>q,gt:()=>q,not:()=>q,
       update:(value:Record<string,unknown>)=>{changes=value;return q;},
       single:async()=>({data:mismatch&&writes.length?{...rows[target],bio:'wrong'}:rows[target],error:null}),
-      then:(resolve:(value:unknown)=>unknown)=>{if(changes&&!writeError){writes.push(changes);Object.assign(rows[target]??{},changes);}return Promise.resolve(resolve({data:table==='listings'?(eligible?[{id:item}]:[]):null,error:writeError?{message:'denied'}:null}));}};return q;
+      then:(resolve:(value:unknown)=>unknown)=>{if(changes&&!writeError){writes.push(changes);Object.assign(rows[target]??{},changes);}return Promise.resolve(resolve({data:table==='listings'?(eligible?[{id:item,auction_status:'active',is_auction:false}]:[]):null,error:writeError?{message:'denied'}:null}));}};return q;
   }};return {db,rows,writes,targets,other};
 }
 describe('direct store handler denial and readback — isolated mocks, not hosted RLS certification',()=>{

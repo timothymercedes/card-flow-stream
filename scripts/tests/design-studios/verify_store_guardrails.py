@@ -13,6 +13,9 @@ async def main():
   await page.goto('http://localhost:8080/shop')
   denial=await page.evaluate('''async()=>{const {saveStoreBranding}=await import('/src/lib/storeStudio.functions.ts');const result=await saveStoreBranding({data:{bio:null,accent_color:'#10b981',social_links:{},featured_listing_ids:[]}});return result instanceof Response ? result.status : 200;}''')
   assert denial==401;await c.close()
+  c=await b.new_context();page=await c.new_page();await page.goto('http://localhost:8080/shop')
+  denials=await page.evaluate('''async()=>{const {savePersonalLook}=await import('/src/lib/personalCustomization.functions.ts');const {savePersonalIdentity,preparePersonalMedia}=await import('/src/lib/personalProfileCandidate.functions.ts');const results=[];for(const [fn,data] of [[savePersonalLook,{profile_layout:'classic',profile_cover_position:50}],[savePersonalIdentity,{username:'collector',display_name:'Collector',bio:'',audience:'only_me'}],[preparePersonalMedia,{post_id:null,slot:'avatar',kind:'image',extension:'jpg'}]]){const result=await fn({data});results.push(result instanceof Response?result.status:200);}return results;}''')
+  assert denials==[401,401,401],denials;await c.close()
   errors=[]
   for width in [1280,390,360]:
    F.mode='populated';c=await b.new_context(viewport={'width':width,'height':1800 if width==1280 else 844});await c.route('**/*',F.handle)
@@ -34,6 +37,6 @@ async def main():
    await c.close()
   assert not errors,errors
   (D/'results.json').write_text(json.dumps({'widths':[1280,390,360],'guest_real_rpc':'denied','remote_writes':0,'page_errors':errors,'authenticated_cross_account':'isolated handler tests only'},indent=2))
-  print('PASS real guest save denial; separate retail pages/carts; marketplace modes retained; guest editor absent; 1280/390/360; no overflow/errors.')
+  print('PASS real guest store, personal appearance/identity/media RPC HTTP 401; separate retail pages/carts; marketplace modes retained; guest editor absent; 1280/390/360; no overflow/errors.')
   await b.close()
 asyncio.run(main())
