@@ -61,7 +61,7 @@ import {
   type StudioCameraHandoff,
 } from "@/lib/studioCameraHandoff";
 import { connectingStreamFields } from '@/lib/liveIngest';
-import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
 
 export const Route = createFileRoute("/sell")({ component: Sell, head: () => ({ meta: [{ title: "Sell products — PullBid Live" }, { name: "description", content: "List products and collectibles on PullBid Live." }, { property: "og:title", content: "Sell products — PullBid Live" }, { property: "og:description", content: "List products and collectibles on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }) });
 
@@ -471,7 +471,8 @@ function Sell() {
       return toast.error(error.message);
     }
     if (cf) {
-      const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(privateCredentialRow(data.id, cf)).select('stream_id').single();
+      const credentials = privateCredentialRow(data.id, cf);
+      const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(useObs ? obsCredentialRow(data.id, credentials) : credentials).select('stream_id').single();
       if (credentialError) {
         releaseStudioCameraStreams(cameraHandoffStreams);
         try { await cleanupFailedSetup(data.id); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : credentialError.message); }

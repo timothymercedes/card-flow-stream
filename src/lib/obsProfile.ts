@@ -1,5 +1,10 @@
 export function obsProfileFiles(rtmpsUrl: string, streamKey: string, profileName: string) {
-  if (!rtmpsUrl.startsWith('rtmps://') || !streamKey.trim()) throw new Error('Connect OBS first — no RTMP URL or stream key yet');
+  const invalid = () => new Error('Connect OBS first — valid private credentials are required.');
+  let server: URL;
+  try { server = new URL(rtmpsUrl); } catch { throw invalid(); }
+  if (server.protocol !== 'rtmps:' || !server.hostname || server.username || server.password ||
+      !streamKey.trim() || /[\r\n\u0000-\u001f]/.test(streamKey + rtmpsUrl) ||
+      !/^[A-Za-z0-9 _-]{1,100}$/.test(profileName)) throw invalid();
   const ini = [
     '[General]', `Name=${profileName}`, '', '[Stream1]', 'IgnoreRecommended=true',
     'EnableMultitrackVideo=false', 'MultitrackVideoConfigOverrideEnabled=false', 'MultitrackVideoConfigOverride=',
@@ -45,6 +50,15 @@ export function makeStoredZip(files: Record<string, string>) {
 
 export function buildObsProfileZip(rtmpsUrl: string, streamKey: string, profileName: string) {
   return makeStoredZip(obsProfileFiles(rtmpsUrl, streamKey, profileName));
+}
+
+export function buildOwnerObsProfileZip(viewerId: string | null | undefined, profile: {
+  user_id: string; cf_rtmps_url: string | null; cf_stream_key: string | null;
+}, name: string) {
+  if (!viewerId || viewerId !== profile.user_id || !profile.cf_rtmps_url || !profile.cf_stream_key) {
+    throw new Error('Your private OBS profile could not be verified.');
+  }
+  return buildObsProfileZip(profile.cf_rtmps_url, profile.cf_stream_key, name);
 }
 
 export function crc32(bytes: Uint8Array) {

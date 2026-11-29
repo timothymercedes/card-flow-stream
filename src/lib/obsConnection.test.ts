@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isObsIngestConnected, mapObsProviderStatus, obsPollDelay } from './obsConnection';
+import { isObsIngestConnected, mapObsProviderStatus, obsPollDelay, parseObsStatusResponse } from './obsConnection';
 
 const withState = (state: string, isInput?: boolean) => ({ status: { current: { state, ...(isInput === undefined ? {} : { isInput }) } } });
 describe('OBS provider connection mapping', () => {
@@ -35,5 +35,20 @@ describe('OBS provider connection mapping', () => {
     expect(obsPollDelay(4)).toBe(10000);
     expect(obsPollDelay(30)).toBe(10000);
     expect(obsPollDelay(-4)).toBe(1000);
+    expect(obsPollDelay(Number.NaN)).toBe(1000);
+  });
+  it('requires an explicit matching input and isInput true in endpoint replies', () => {
+    expect(parseObsStatusResponse({ inputId: 'expected', status: 'connected', isInput: true }, 'expected').state).toBe('connected');
+    expect(parseObsStatusResponse({ inputId: 'other', status: 'connected', isInput: true }, 'expected').state).toBe('error');
+    expect(parseObsStatusResponse({ inputId: 'expected', status: 'connected' }, 'expected').state).toBe('provider_unavailable');
+    expect(parseObsStatusResponse({ inputId: 'expected', status: 'connected', isInput: false }, 'expected').state).toBe('provider_unavailable');
+    expect(parseObsStatusResponse({ inputId: 'expected', status: 'unknown', isInput: true }, 'expected').state).toBe('provider_unavailable');
+  });
+  it('bounds retry hints and rejects negative/nonfinite delays', () => {
+    const reply = (retryAfterMs: number) => parseObsStatusResponse({ inputId: 'expected', status: 'provider_unavailable', retryAfterMs }, 'expected');
+    expect(reply(999_999).retryAfterMs).toBe(30_000);
+    expect(reply(1).retryAfterMs).toBe(1_000);
+    expect(reply(-1).retryAfterMs).toBeUndefined();
+    expect(reply(Number.NaN).retryAfterMs).toBeUndefined();
   });
 });

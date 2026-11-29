@@ -12,6 +12,8 @@ import { purchaseLiveAuctionNow } from '@/lib/liveAuction';
 import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS, mergePublicStreamUpdate, readOwnerStreamCredentials } from '@/lib/liveStreamAccess';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields } from '@/lib/liveProvisioning';
 import { notifyGoingLive } from '@/lib/push.functions';
+import { activateOwnObsStream } from '@/lib/obsHub.functions';
+import { OBS_SWITCH_BLOCKER } from '@/lib/obsLifecycle';
 import { supabase } from "@/integrations/supabase/client";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
@@ -1338,14 +1340,16 @@ function LiveDetail() {
     storageKey: id,
   });
   const terminateSession = useServerFn(endLiveSession);
+  const activateObs = useServerFn(activateOwnObsStream);
+  const [activatingObs, setActivatingObs] = useState(false);
   useEffect(() => {
-    if (!hostStudio.publishing || !stream || !isSeller || stream.status === 'live') return;
+    if (!hostStudio.publishing || !stream || !isSeller || !user || stream.status !== 'scheduled') return;
     let cancelled = false;
     void (async () => {
       const patch = ingestConnectedFields(stream.started_at ?? new Date().toISOString());
-      const { error } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user!.id);
+      const { data: updated, error } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user.id).eq('status', 'scheduled').select('id').maybeSingle();
       if (cancelled) return;
-      if (error) return toast.error('Camera connected, but the public LIVE state could not be updated. Please retry.');
+      if (error || updated?.id !== id) return toast.error('Camera connected, but the room changed before activation. Please retry.');
       setStream((previous: any) => previous ? { ...previous, ...patch } : previous);
       notifyGoingLive({ data: { streamId: id } }).catch(() => {});
       toast.success('Broadcast connected — your room is now LIVE');
@@ -3388,11 +3392,10 @@ function LiveDetail() {
     setEndLiveOpen(false);
   }
   async function resumeLive() {
-    if (!isSeller || !stream) return;
+    if (!user || !isSeller || !stream || stream.status !== 'paused') return;
     if (stream.cf_playback_hls && !usingCompositor) {
-      if (!stream.cf_live_input_id) return toast.error('OBS input is unavailable. Reconnect OBS before resuming.');
-      const { data, error } = await supabase.functions.invoke('obs-status', { body: { live_input_id: stream.cf_live_input_id } });
-      if (error || data?.status !== 'connected' || data?.isInput !== true) return toast.error('OBS is not connected. Restart OBS ingest and retry resume.');
+      await confirmObsActivation();
+      return;
     }
     const reconnecting = usingCompositor;
     const { error: resumeError } = await supabase
@@ -3405,7 +3408,7 @@ function LiveDetail() {
         pause_message: null,
         pause_started_at: null,
       } as any)
-      .eq("id", id);
+      .eq("id", id).eq('seller_id', user.id).eq('status', 'paused');
     if (resumeError) return toast.error(`Could not resume: ${resumeError.message}`);
     if (!reconnecting) await sendMsg(`▶️ Host is back — live resumed`, true);
     toast.success(reconnecting ? 'Reconnect your cameras — the room returns to LIVE after ingest connects.' : 'Live resumed');
@@ -3413,6 +3416,7 @@ function LiveDetail() {
 
   async function switchToBrowserInput(flex: boolean) {
     if (!user || !isSeller || !stream || stream.status === 'ended') return;
+    if (stream.cf_playback_hls && !stream.cf_whip_url) return toast.error(OBS_SWITCH_BLOCKER);
     setSwitchingToBrowserCam(true);
     const previous = {
       cf_live_input_id: stream.cf_live_input_id ?? null,
@@ -3455,6 +3459,20 @@ function LiveDetail() {
 
   async function switchObsToBrowserCamera() { await switchToBrowserInput(false); }
   async function enableFlexCameraStudio() { await switchToBrowserInput(true); }
+
+  async function confirmObsActivation() {
+    if (!user || !isSeller || !stream?.cf_live_input_id || activatingObs || !['scheduled', 'paused'].includes(stream.status)) return;
+    const ownerId = user.id;
+    setActivatingObs(true);
+    try {
+      const result = await activateObs({ data: { streamId: id, inputId: stream.cf_live_input_id } });
+      if (activeViewer.current !== ownerId || !result.activated) return;
+      // Readback/realtime owns the room state; never stamp LIVE from a URL flag or a poll hint.
+      toast.success('OBS activation was verified.');
+      notifyGoingLive({ data: { streamId: id } }).catch(() => {});
+    } catch { if (activeViewer.current === ownerId) toast.error('OBS activation could not be confirmed. Refresh the room and retry.'); }
+    finally { if (activeViewer.current === ownerId) setActivatingObs(false); }
+  }
 
   async function confirmEndLive() {
     if (!isSeller || endingSessionRef.current) return;
@@ -5867,16 +5885,12 @@ function LiveDetail() {
                   <Radio className="h-3.5 w-3.5" /> OBS Connect Hub
                 </p>
                 <p className="mb-2 text-muted-foreground">
-                  OBS has not sent video yet if the preview is blank. Use the rescue button below to
-                  go live with your browser camera instead.
+                  {OBS_SWITCH_BLOCKER}
                 </p>
-                <button
-                  onClick={switchObsToBrowserCamera}
-                  disabled={switchingToBrowserCam}
-                  className="mb-2 flex w-full items-center justify-center gap-1 rounded bg-live px-2 py-2 text-[10px] font-bold text-live-foreground disabled:opacity-60"
-                >
-                  {switchingToBrowserCam ? "Switching…" : "🚨 Use browser camera instead"}
-                </button>
+                <Button variant="secondary" size="sm" disabled title={OBS_SWITCH_BLOCKER}>Browser handoff unavailable</Button>
+                {['scheduled', 'paused'].includes(stream.status) && <Button className="mt-2 w-full" onClick={confirmObsActivation} disabled={activatingObs}>
+                  <Radio className="h-4 w-4" /> {activatingObs ? 'Checking OBS…' : 'Check OBS & activate'}
+                </Button>}
                 <div className="mb-2 grid grid-cols-2 gap-1.5">
                   <button
                     onClick={() => {

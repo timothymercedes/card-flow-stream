@@ -1,5 +1,5 @@
 export const OBS_CONNECTION_STATES = [
-  'not_configured', 'keys_ready', 'connected', 'reconnecting',
+  'not_configured', 'keys_ready', 'connecting', 'connected', 'reconnecting',
   'disconnected', 'provider_unavailable', 'error',
 ] as const;
 export type ObsConnectionState = typeof OBS_CONNECTION_STATES[number];

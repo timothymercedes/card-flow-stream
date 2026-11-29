@@ -17,6 +17,11 @@
 
 # Current work
 
+## Stage 2 OBS lifecycle — Main review only (Nov 29, 2026)
+- [x] Owner-scoped settings/readback, fresh server OBS activation, bounded stale-safe polling, safe ZIP and disabled unsupported rotation/handoff.
+- [x] Run 71 focused fixture tests and check automatic compilation; exact audit/file list in docs/obs-stage2-readiness-review.md; save Main for review only.
+- [ ] Actual database/provider/OBS validation and rollout remain blocked on separate explicit authorization; no such actions in this turn.
+
 ## WHIP launch blocker — Main review only (Nov 29, 2026)
 - [x] Prepare owner-only credential safeguards, no public WHIP fallback, safe public Flex projection and bounded errors.
 - [x] Replace combined 0069 with unapplied A (61-row preservation + owner-only stream/OBS policies) and B (attested app cutover + dependency-guarded public-column retirement).

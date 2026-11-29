@@ -38,6 +38,7 @@ async function disableOwnedInput(userId: string, accountId: string, token: strin
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'POST is required.' }, 405);
   try {
     const auth = await verifyUser(req);
     if (!auth.ok) return json({ error: auth.error }, auth.status);
@@ -46,6 +47,13 @@ Deno.serve(async (req) => {
     if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured yet." }, 503);
     const body = await req.json().catch(() => ({}));
 
+    if (body?.rotate || body?.rotate_input_id || body?.replace_input_id) {
+      return json({ error: 'Key rotation is unavailable until same-input rotation and confirmed cleanup are verified. Your current connection is unchanged.', setup_code: 'OBS_ROTATION_UNAVAILABLE' }, 409);
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body) ||
+        Object.keys(body).some(key => !['meta_name', 'is_private', 'disable_input_id', 'diagnose'].includes(key))) {
+      return json({ error: 'Unsupported broadcast operation. Your connection is unchanged.' }, 400);
+    }
     if (body?.disable_input_id) {
       await disableOwnedInput(auth.userId, accountId, apiToken, String(body.disable_input_id));
       return json({ disabled: true });

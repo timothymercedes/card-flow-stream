@@ -89,13 +89,13 @@ function Studio() {
   });
 
   useEffect(() => {
-    if (!studio.publishing || !stream || stream.seller_id !== user?.id || stream.status === 'live') return;
+    if (!studio.publishing || !stream || !user || stream.seller_id !== user.id || stream.status !== 'scheduled') return;
     let cancelled = false;
     void (async () => {
       const patch = ingestConnectedFields(stream.started_at ?? new Date().toISOString());
-      const { error } = await supabase.from('live_streams').update(patch).eq('id', stream.id).eq('seller_id', user.id);
+      const { data: updated, error } = await supabase.from('live_streams').update(patch).eq('id', stream.id).eq('seller_id', user.id).eq('status', 'scheduled').select('id').maybeSingle();
       if (cancelled) return;
-      if (error) return toast.error('Camera connected, but the public LIVE state could not be updated. Retry from the studio.');
+      if (error || updated?.id !== stream.id) return toast.error('Camera connected, but the room changed before activation. Retry from the studio.');
       setStream(previous => previous ? { ...previous, ...patch } : previous);
       notifyGoingLive({ data: { streamId: stream.id } }).catch(() => {});
       toast.success('Broadcast connected — your room is now LIVE');

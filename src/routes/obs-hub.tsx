@@ -23,9 +23,13 @@ import { LISTING_CATEGORIES } from "@/lib/listingCategories";
 import { TCG_TAGS, type TcgTag } from "@/lib/streamTaxonomy";
 import { useTour } from "@/components/MascotGuide";
 import { SellerAgreementGate } from "@/components/SellerAgreementGate";
-import { OBS_CONNECTION_LABELS, OBS_STATUS_MAX_ATTEMPTS, OBS_STATUS_TIMEOUT_MS, obsPollDelay, type ObsConnectionState } from '@/lib/obsConnection';
-import { buildObsProfileZip } from '@/lib/obsProfile';
-import { connectingStreamFields, ingestConnectedFields } from '@/lib/liveIngest';
+import { OBS_CONNECTION_LABELS, OBS_STATUS_MAX_ATTEMPTS, parseObsStatusResponse, obsPollDelay, type ObsConnectionState } from '@/lib/obsConnection';
+import { buildOwnerObsProfileZip } from '@/lib/obsProfile';
+import { useServerFn } from '@tanstack/react-start';
+import { Button } from '@/components/ui/button';
+import { readOwnObsProfile, saveOwnObsDefaults, activateOwnObsStream } from '@/lib/obsHub.functions';
+import { ownerObsProfile, boundedObsProbe, obsRotationAvailable, OBS_ROTATION_BLOCKER, OBS_SWITCH_BLOCKER, OBS_DEFAULTS_ERROR, type ObsProfile, type ObsDefaults } from '@/lib/obsLifecycle';
+import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, parseProvisionedLiveInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
 import { useRef } from 'react';
 
@@ -41,27 +45,21 @@ export const Route = createFileRoute("/obs-hub")({
   component: ObsHub,
 });
 
-type ObsProfile = {
-  user_id: string;
-  cf_live_input_id: string | null;
-  cf_rtmps_url: string | null;
-  cf_stream_key: string | null;
-  cf_playback_hls: string | null;
-  cf_whip_url: string | null;
-  default_title: string | null;
-  default_category: string | null;
-  default_tcg_tags: string[];
-  default_stream_type: string;
-  preferred_method: string;
-};
 
 function ObsHub() {
   const { user } = useAuth();
   const nav = useNavigate();
   const { triggerOnce } = useTour();
 
+  const readProfile = useServerFn(readOwnObsProfile);
+  const persistDefaults = useServerFn(saveOwnObsDefaults);
+  const activateObs = useServerFn(activateOwnObsStream);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [savingDefaults, setSavingDefaults] = useState(false);
+  const savingDefaultsRef = useRef(false);
+  const [profileReadFailed, setProfileReadFailed] = useState(false);
   const [loadedProfile, setProfile] = useState<ObsProfile | null>(null);
-  const profile = loadedProfile?.user_id === user?.id ? loadedProfile : null;
+  const profile = ownerObsProfile(user?.id, loadedProfile);
   const activeViewer = useRef(user?.id);
   activeViewer.current = user?.id;
   const [loading, setLoading] = useState(true);
@@ -86,27 +84,35 @@ function ObsHub() {
     setProfile(null);
     lastSavedProfile.current = null;
     setShowKey(false);
+    setDraftTitle('');
+    savingDefaultsRef.current = false;
+    setSavingDefaults(false);
+    setProfileReadFailed(false);
+    pendingObsLaunch.current = false;
+    setCheckingObs(false);
+    setLaunching(false);
+    saveVersion.current += 1;
     setConnectionState('not_configured');
     if (!user) { setLoading(false); return; }
     setLoading(true);
-    (async () => {
-      const { data, error } = await supabase
-        .from("obs_profiles" as any)
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (!active) return;
-      if (error) setSetupError('OBS profile could not be loaded. Please retry.');
-      setProfile(error ? null : (data as any) || null);
-      lastSavedProfile.current = error ? null : (data as any) || null;
-      setConnectionState((data as ObsProfile | null)?.cf_stream_key ? 'keys_ready' : 'not_configured');
-      setLoading(false);
+    void (async () => {
+      try {
+        const saved = ownerObsProfile(user.id, await readProfile());
+        if (!active || activeViewer.current !== user.id) return;
+        setProfile(saved); lastSavedProfile.current = saved;
+        setDraftTitle(saved?.default_title ?? '');
+        setConnectionState(saved?.cf_stream_key ? 'keys_ready' : 'not_configured');
+      } catch {
+        if (!active) return;
+        setProfileReadFailed(true); setSetupError('Your OBS profile could not be verified. Please retry.');
+      } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
   }, [user?.id]);
 
   async function provision() {
-    if (!user || provisioning) return;
+    if (!user || provisioning || loading || profileReadFailed) return;
+    if (profile?.cf_live_input_id) return setSetupError(OBS_ROTATION_BLOCKER);
     setProvisioning(true);
     setSetupError(null);
     try {
@@ -118,96 +124,65 @@ function ObsHub() {
         await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
         throw new Error('OBS credentials could not be saved. Please retry.');
       }
+      const verified = ownerObsProfile(user.id, saved);
+      if (!verified) throw new Error('OBS connection could not be verified. Your previous settings are unchanged.');
       if (activeViewer.current !== user.id) return;
-      setProfile(saved as any);
-      lastSavedProfile.current = saved as any;
+      setProfile(verified);
+      lastSavedProfile.current = verified;
+      setDraftTitle(verified.default_title ?? '');
       setConnectionState('keys_ready');
       toast.success('OBS profile ready — copy keys or download the OBS profile ZIP');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not provision OBS.';
-      setSetupError(message); toast.error(message);
+    } catch {
+      if (activeViewer.current === user.id) {
+        setSetupError('OBS connection could not be saved and verified. Please retry.');
+        toast.error('OBS connection could not be saved and verified. Please retry.');
+      }
     } finally { setProvisioning(false); }
   }
 
-  async function replaceConnection(method: 'obs' | 'browser' = 'obs') {
-    if (!user || !profile?.cf_live_input_id || provisioning) return;
-    const oldId = profile.cf_live_input_id;
-    setProvisioning(true); setSetupError(null);
+  async function saveDefaults(patch: Partial<ObsDefaults>) {
+    if (!user || !profile || savingDefaultsRef.current) return false;
+    const ownerId = user.id, version = ++saveVersion.current;
+    savingDefaultsRef.current = true; setSavingDefaults(true); setSetupError(null);
     try {
-      const { data: open, error: openError } = await supabase.from('live_streams').select('id').eq('seller_id', user.id).in('status', ['live', 'paused']).maybeSingle();
-      if (openError) throw new Error('Open streams could not be checked. Replacement was not started.');
-      if (open) {
-        const { data: credential, error } = await supabase.from('live_stream_credentials' as any).select('cf_live_input_id').eq('stream_id', open.id).maybeSingle();
-        if (error) throw new Error('The active stream input could not be verified. Replacement was not started.');
-        if ((credential as any)?.cf_live_input_id === oldId) throw new Error('End the stream using this input before replacing its connection.');
+      const saved = ownerObsProfile(ownerId, await persistDefaults({ data: patch }));
+      if (!saved) throw new Error(OBS_DEFAULTS_ERROR);
+      if (version !== saveVersion.current || activeViewer.current !== ownerId) return false;
+      setProfile(saved); lastSavedProfile.current = saved; setDraftTitle(saved.default_title ?? '');
+      return true;
+    } catch {
+      if (activeViewer.current === ownerId && version === saveVersion.current) {
+        setDraftTitle(lastSavedProfile.current?.default_title ?? '');
+        setSetupError(OBS_DEFAULTS_ERROR); toast.error(OBS_DEFAULTS_ERROR);
       }
-      const { data: status, error: statusError } = await supabase.functions.invoke('obs-status', { body: { live_input_id: oldId } });
-      if (statusError || !status || ['connected', 'reconnecting', 'provider_unavailable'].includes(status.status)) {
-        throw new Error('The current OBS connection must be confirmed disconnected before replacement. Retry when the provider is available.');
-      }
-      const input = await invokeProvisionedInput(supabase.functions.invoke, `OBS replacement — ${user.id.slice(0, 6)}`);
-      const row = { user_id: user.id, ...privateCredentialRow('', input), cf_playback_hls: input.hls_url, preferred_method: method };
-      delete (row as any).stream_id;
-      const { data: saved, error } = await supabase.from('obs_profiles' as any).update(row).eq('user_id', user.id).eq('cf_live_input_id', oldId).select().single();
-      if (error || !saved) {
-        await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
-        throw new Error(error?.message || 'Profile changed before replacement. The new input was disabled; old credentials were kept.');
-      }
-      if (activeViewer.current !== user.id) return;
-      setProfile(saved as any); setConnectionState('keys_ready');
-      try { await disableProvisionedInput(oldId, supabase.functions.invoke); }
-      catch { setSetupError('Replacement saved, but the old input could not be disabled. Old-input cleanup is required.'); }
-      toast.success('Replacement connection saved. Configure OBS with the new server and key.');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not replace OBS connection.';
-      setSetupError(message); toast.error(message);
-    } finally { setProvisioning(false); }
-  }
-
-  async function saveDefaults(patch: Partial<ObsProfile>) {
-    if (!user || !profile) return;
-    const previous = lastSavedProfile.current ?? profile, version = ++saveVersion.current;
-    setProfile({ ...profile, ...patch });
-    setSetupError(null);
-    const { data, error } = await supabase
-      .from("obs_profiles" as any)
-      .update(patch)
-      .eq("user_id", user.id)
-      .select()
-      .single();
-    if (version !== saveVersion.current || activeViewer.current !== user.id) return;
-    if (error) {
-      setProfile(previous);
-      setSetupError('Defaults were not saved. Please retry.');
-      return toast.error('Defaults save failed — your previous settings were restored.');
+      return false;
+    } finally {
+      if (version === saveVersion.current) savingDefaultsRef.current = false;
+      if (version === saveVersion.current && activeViewer.current === ownerId) setSavingDefaults(false);
     }
-    setProfile(data as any);
-    lastSavedProfile.current = data as any;
   }
 
   async function copy(text: string, label: string) {
+    if (!user || !profile || activeViewer.current !== user.id) return;
     if (!text) return toast.error(`${label} is not ready yet`);
     await navigator.clipboard.writeText(text);
     toast.success(`${label} copied`);
   }
 
   async function downloadProfile() {
-    if (!profile?.cf_rtmps_url || !profile?.cf_stream_key) {
-      toast.error("Connect OBS first — no RTMP URL or stream key yet");
-      return;
-    }
-    const profileName = `PullBidLive-OBS-${Date.now()}`;
-    const zip = buildObsProfileZip(profile.cf_rtmps_url, profile.cf_stream_key, profileName);
-    const blob = new Blob([zip], { type: "application/zip" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${profileName}.zip`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success(
-      "Fixed OBS profile downloaded — extract it, import the extracted folder, then switch to the new profile",
-    );
+    if (!user || !profile) return;
+    const ownerId = user.id;
+    try {
+      const verified = ownerObsProfile(ownerId, await readProfile());
+      if (activeViewer.current !== ownerId || !verified) return;
+      const profileName = `PullBidLive-OBS-${Date.now()}`;
+      const zip = buildOwnerObsProfileZip(ownerId, verified, profileName);
+      const blobUrl = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl; anchor.download = `${profileName}.zip`; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      toast.success('Your private OBS profile was downloaded.');
+    } catch { if (activeViewer.current === ownerId) toast.error('Your OBS profile could not be downloaded. Verify your connection and retry.'); }
   }
 
   // Cloudflare also accepts non-TLS rtmp:// on port 1935 — useful when corporate
@@ -224,7 +199,8 @@ function ObsHub() {
   const preflightReady = preflight.streamKey && preflight.rtmpUrl;
 
   async function goLiveInBrowser() {
-    if (!user) return;
+    if (!user || loading || profileReadFailed) return;
+    if (profile?.cf_live_input_id) return setSetupError(OBS_SWITCH_BLOCKER);
     pendingObsLaunch.current = false; setCheckingObs(false);
     setLaunching(true); setSetupError(null);
     let newInput: ProvisionedLiveInput | null = null;
@@ -266,84 +242,85 @@ function ObsHub() {
         throw new Error('Private stream credentials could not be saved. Please retry.');
       }
       nav({ to: '/studio/$id', params: { id: data.id } });
-    } catch (e: any) {
+    } catch {
       if (newInput) await disableProvisionedInput(newInput.live_input_id, supabase.functions.invoke).catch(() => {});
-      toast.error(e?.message || 'Could not start browser stream');
+      if (activeViewer.current === user.id) toast.error('Browser connection could not be created safely. Please retry.');
     } finally { setLaunching(false); }
   }
 
-  async function createObsRoom() {
-    if (!user || !profile) return;
+  async function createObsRoom(ownerId: string, inputId: string, isCurrent: () => boolean) {
+    if (!user || user.id !== ownerId || !profile || profile.cf_live_input_id !== inputId || !isCurrent()) return;
+    const current = () => isCurrent() && activeViewer.current === ownerId;
     try {
-      const { data: open, error: openError } = await supabase.from('live_streams').select('id').eq('seller_id', user.id).in('status', ['live', 'paused']).maybeSingle();
-      if (openError) throw new Error('Could not check for an existing stream. Nothing was created.');
-      if (open) { toast.error('You already have an open stream — end it first'); return nav({ to: '/live/$id', params: { id: open.id } }); }
-      const title = profile.default_title?.trim() || 'PullBidLive Card Auction';
-      const tags = profile.default_tcg_tags?.length ? profile.default_tcg_tags : ['pokemon'];
-      const { data, error } = await supabase.from('live_streams').insert({
-        seller_id: user.id, title, category: profile.default_category || null,
-        stream_type: profile.default_stream_type || 'auction', tcg_tags: tags, listing_type: 'auction',
-        starting_bid: 1, current_bid: 1, current_item: title,
-        ...ingestConnectedFields(new Date().toISOString()), cf_playback_hls: profile.cf_playback_hls,
-      }).select('id').single();
-      if (error) throw error;
-      const { error: credentialError } = await supabase.from('live_stream_credentials' as any).insert(obsCredentialRow(data.id, profile)).select('stream_id').single();
-      if (credentialError) {
-        const { error: deleteError } = await supabase.from('live_streams').delete().eq('id', data.id).eq('seller_id', user.id);
-        throw new Error(deleteError ? 'Credential save and partial-room cleanup both failed. Review is required.' : 'Private stream credentials could not be saved.');
+      const open = await supabase.from('live_streams').select('id,status').eq('seller_id', ownerId)
+        .or('status.in.(live,paused),and(status.eq.scheduled,scheduled_for.is.null)').maybeSingle();
+      if (!current()) return;
+      if (open.error) throw new Error('open check');
+      if (open.data && open.data.status !== 'scheduled') { nav({ to: '/live/$id', params: { id: open.data.id } }); return; }
+      let streamId = open.data?.id;
+      if (!streamId) {
+        const title = profile.default_title?.trim() || 'PullBidLive Card Auction';
+        const created = await supabase.from('live_streams').insert({
+          seller_id: ownerId, title, category: profile.default_category || null,
+          stream_type: profile.default_stream_type || 'auction', tcg_tags: profile.default_tcg_tags?.length ? profile.default_tcg_tags : ['pokemon'],
+          listing_type: 'auction', starting_bid: 1, current_bid: 1, current_item: title,
+          ...connectingStreamFields(), cf_playback_hls: profile.cf_playback_hls,
+        }).select('id').single();
+        if (created.error || !created.data) throw new Error('create');
+        streamId = created.data.id;
+        if (!current()) return; // Inactive room is retained; never activate a stale owner's request.
+        const saved = await supabase.from('live_stream_credentials' as any).insert(obsCredentialRow(streamId, profile)).select('stream_id').single();
+        if (saved.error) {
+          await supabase.from('live_streams').delete().eq('id', streamId).eq('seller_id', ownerId).eq('status', 'scheduled');
+          throw new Error('credential save');
+        }
       }
-      nav({ to: '/live/$id', params: { id: data.id } });
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not open the OBS room'); }
-    finally { setLaunching(false); }
+      if (!current()) return;
+      const result = await activateObs({ data: { streamId, inputId } });
+      if (!current() || !result.activated) return;
+      nav({ to: '/live/$id', params: { id: streamId } });
+    } catch { if (current()) { setConnectionState('error'); setSetupError('OBS activation could not be confirmed. Refresh the room and retry.'); } }
   }
 
   useEffect(() => {
-    if (!checkingObs || !profile?.cf_live_input_id) return;
+    if (!checkingObs || !user || !profile?.cf_live_input_id) return;
+    const ownerId = user.id, inputId = profile.cf_live_input_id;
     let cancelled = false, timer: ReturnType<typeof setTimeout> | undefined, attempt = 0;
+    const current = () => !cancelled && activeViewer.current === ownerId;
     const run = async () => {
-      let state: ObsConnectionState = 'provider_unavailable', retryAfterMs: number | undefined;
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const probe = supabase.functions.invoke('obs-status', { body: { live_input_id: profile.cf_live_input_id } });
-        const result = await Promise.race([
-          probe,
-          new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('OBS status timed out')), OBS_STATUS_TIMEOUT_MS); }),
-        ]);
-        if (result.error) state = 'error';
-        else {
-          state = result.data?.status && Object.keys(OBS_CONNECTION_LABELS).includes(result.data.status) ? result.data.status : 'provider_unavailable';
-          retryAfterMs = result.data?.retryAfterMs;
-        }
-      } catch { state = 'provider_unavailable'; }
-      finally { if (timeout) clearTimeout(timeout); }
-      if (cancelled) return;
+      const payload = await boundedObsProbe(async () => {
+        const result = await supabase.functions.invoke('obs-status', { body: { live_input_id: inputId } });
+        return result.error ? null : result.data;
+      }, current);
+      if (!current()) return;
+      const { state, retryAfterMs } = parseObsStatusResponse(payload, inputId);
       setConnectionState(state);
       if (state === 'connected') {
-        setCheckingObs(false);
-        if (pendingObsLaunch.current) { pendingObsLaunch.current = false; await createObsRoom(); }
+        if (pendingObsLaunch.current) { pendingObsLaunch.current = false; await createObsRoom(ownerId, inputId, current); }
+        if (current()) { setCheckingObs(false); setLaunching(false); }
         return;
       }
-      if (state === 'error' || state === 'disconnected' || state === 'provider_unavailable') {
+      if (state === 'error' || state === 'disconnected') {
         setCheckingObs(false); setLaunching(false); pendingObsLaunch.current = false;
-        setSetupError(state === 'disconnected' ? 'OBS disconnected. Start Streaming in OBS, then Retry.' : state === 'provider_unavailable' ? 'Cloudflare status is unavailable. No room was opened; Retry or use browser camera.' : 'OBS status authorization failed. Retry or use browser camera.');
+        setSetupError(state === 'disconnected' ? 'OBS is disconnected. Start streaming in OBS and retry.' : 'The expected OBS connection could not be verified. Please retry.');
         return;
       }
       attempt += 1;
       if (attempt >= OBS_STATUS_MAX_ATTEMPTS) {
         setCheckingObs(false); setLaunching(false); pendingObsLaunch.current = false;
-        setSetupError('OBS did not connect in time. Retry or use browser camera.'); return;
+        setSetupError('OBS did not connect in time. Please retry.'); return;
       }
       timer = setTimeout(run, retryAfterMs ?? obsPollDelay(attempt));
     };
     void run();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [checkingObs, obsPollRun, profile?.cf_live_input_id]);
+  }, [checkingObs, obsPollRun, profile?.cf_live_input_id, user?.id]);
 
   async function goLiveWithObs() {
     if (!user || !profile) return;
     if (!profile.cf_stream_key || !profile.cf_rtmps_url || !profile.cf_live_input_id) return toast.error('Connect OBS first');
     setSetupError(null); setLaunching(true); pendingObsLaunch.current = true;
-    setConnectionState('keys_ready'); setObsPollRun(run => run + 1); setCheckingObs(true);
+    setConnectionState('connecting'); setObsPollRun(run => run + 1); setCheckingObs(true);
   }
 
   if (!user) {
@@ -400,7 +377,7 @@ function ObsHub() {
             </p>
             <button
               onClick={goLiveInBrowser}
-              disabled={launching || loading}
+              disabled={launching || loading || profileReadFailed || !!profile?.cf_live_input_id}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-live px-3 py-3 text-sm font-bold text-live-foreground disabled:opacity-50"
             >
               {launching ? (
@@ -410,6 +387,7 @@ function ObsHub() {
               )}
               {launching ? "Starting…" : "Go Live in Browser"}
             </button>
+            {profile?.cf_live_input_id && <p className="mt-2 text-xs text-muted-foreground">{OBS_SWITCH_BLOCKER}</p>}
             <p className="mt-2 text-[10px] text-muted-foreground">
               Tip: Chrome or Safari on a strong Wi-Fi connection works best. We&apos;ll ask for
               camera + microphone permission on the next screen.
@@ -429,7 +407,7 @@ function ObsHub() {
               </p>
               <button
                 onClick={provision}
-                disabled={provisioning}
+                disabled={provisioning || loading || profileReadFailed}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50"
               >
                 {provisioning ? (
@@ -446,16 +424,12 @@ function ObsHub() {
               <div className="rounded-2xl bg-card p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <p className="text-sm font-bold">Step 2 · Paste in OBS</p>
-                  <button
-                    onClick={() => replaceConnection('obs')}
-                    disabled={provisioning || launching}
-                    className="flex items-center gap-1 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
-                    title="Create and save a replacement before disabling the old unused input"
-                  >
-                    <RefreshCw className="h-3 w-3" /> {provisioning ? 'Replacing…' : 'Replace connection'}
-                  </button>
+                  <Button variant="secondary" size="sm" disabled={!obsRotationAvailable()} title={OBS_ROTATION_BLOCKER}>
+                    <RefreshCw className="h-3 w-3" /> Rotate key unavailable
+                  </Button>
                 </div>
 
+                <p className="mb-3 text-xs text-muted-foreground">{OBS_ROTATION_BLOCKER}</p>
                 {/* Step-by-step instructions */}
                 <ol className="mb-3 space-y-2 rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground">
                   <li>
@@ -600,8 +574,9 @@ function ObsHub() {
                     Default title
                   </p>
                   <input
-                    value={profile.default_title || ""}
-                    onChange={(e) => setProfile({ ...profile, default_title: e.target.value })}
+                    value={draftTitle}
+                    onChange={(e) => setDraftTitle(e.target.value)}
+                    disabled={savingDefaults}
                     onBlur={(e) => saveDefaults({ default_title: e.target.value })}
                     placeholder="e.g. Friday Night Pokémon Auctions"
                     maxLength={80}
@@ -615,6 +590,7 @@ function ObsHub() {
                   </p>
                   <select
                     value={profile.default_category || "pokemon"}
+                    disabled={savingDefaults}
                     onChange={(e) => saveDefaults({ default_category: e.target.value })}
                     className="w-full rounded-lg bg-input px-3 py-2.5 text-sm outline-none"
                   >
@@ -636,6 +612,7 @@ function ObsHub() {
                       return (
                         <button
                           key={t.value}
+                          disabled={savingDefaults}
                           type="button"
                           onClick={() => {
                             const next = on
@@ -665,6 +642,7 @@ function ObsHub() {
                     ].map((s) => (
                       <button
                         key={s.v}
+                        disabled={savingDefaults}
                         onClick={() => saveDefaults({ default_stream_type: s.v })}
                         className={`rounded-lg px-2 py-2 text-xs font-bold ${profile.default_stream_type === s.v ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                       >
@@ -749,9 +727,8 @@ function ObsHub() {
                     icon={<Smartphone className="h-4 w-4" />}
                     label="Mobile camera"
                     hint="Tap-and-go from your phone"
-                    onClick={() => {
-                      saveDefaults({ preferred_method: "mobile" });
-                      nav({ to: "/sell" });
+                    onClick={async () => {
+                      if (await saveDefaults({ preferred_method: 'mobile' })) nav({ to: '/sell' });
                     }}
                   />
                 </div>
