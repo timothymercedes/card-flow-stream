@@ -11362,6 +11362,20 @@ export type Database = {
       fee_week_start: { Args: { _at: string }; Returns: string }
       finalize_auction_round: { Args: { _stream_id: string }; Returns: Json }
       follow_list_visibility: { Args: { _user_id: string }; Returns: Json }
+      fulfill_marketplace_payment_atomic: {
+        Args: {
+          _amount_cents: number
+          _buyer: string
+          _charge: string
+          _event_id: string
+          _event_type: string
+          _intl_fee_cents?: number
+          _order_ids: string[]
+          _pi: string
+          _seller: string
+        }
+        Returns: Json
+      }
       generate_public_id: { Args: never; Returns: string }
       get_buyer_completed_count: { Args: { _user: string }; Returns: number }
       get_buyer_private_insights: { Args: { _user_id: string }; Returns: Json }
@@ -12270,6 +12284,7 @@ export type Database = {
         | "adjustment"
         | "sales_tax_collected"
         | "sales_tax_refund"
+        | "shipping_margin"
       report_status:
         | "open"
         | "investigating"
@@ -12533,6 +12548,7 @@ export const Constants = {
         "adjustment",
         "sales_tax_collected",
         "sales_tax_refund",
+        "shipping_margin",
       ],
       report_status: [
         "open",
