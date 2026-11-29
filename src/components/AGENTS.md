@@ -3,3 +3,4 @@
 - Owner studios share crop mechanics but use independent personal-media and store-branding save adapters; missing appearance fields remain in-memory previews until the separate schema is approved.
 - Store branding saves use the authenticated caller-only server adapter with strict fields, owned media URL checks and readback; navigation/typography previews remain transient so unsupported settings cannot masquerade as persisted changes.
 - Store QR payloads use the public seller canonical, with local generation/downloads only; this avoids exposing personal-profile links or calling remote QR services.
+- Store link actions and QR use the same production-origin canonical even in previews; former username navigation must verify a current public identity first to prevent alias loops or dangling redirects.

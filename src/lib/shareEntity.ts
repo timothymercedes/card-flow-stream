@@ -6,6 +6,7 @@
  * share, and external destinations (FB, X, WhatsApp, etc.).
  */
 
+import { storefrontPath } from './storefrontPresentation';
 const SITE = "https://pullbidlive.com";
 
 export type ShareEntity =
@@ -30,7 +31,7 @@ export function buildSharePath(e: ShareEntity): string {
     case "listing":
       return `/market/${e.id}`;
     case "storefront":
-      return `/seller/${encodeURIComponent(e.username)}`;
+      return storefrontPath(e.username);
     case "profile":
       return `/@${e.username}`;
     case "post":
@@ -46,6 +47,7 @@ export function buildSharePath(e: ShareEntity): string {
 
 export function buildShareUrl(e: ShareEntity): string {
   const path = buildSharePath(e);
+  if(e.kind==='storefront')return `${SITE}${path}`;
   if (path.startsWith("http")) return path;
   // Prefer the current origin in dev/preview so links work without leaving the env.
   if (typeof window !== "undefined") {

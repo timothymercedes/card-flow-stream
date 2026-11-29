@@ -28,6 +28,9 @@ import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor"
 import { Paintbrush, Eye, Store } from "lucide-react";
 import { storefrontPath, storefrontSocialUrl } from '@/lib/storefrontPresentation';
 import { StoreShareQR, StoreShareSheet } from '@/components/StoreShareQR';
+import { canonicalStoreUrl } from '@/lib/designStudio';
+import { verifiedStoreAlias } from '@/lib/storeSharing';
+import { StoreLinkActions } from '@/components/StoreLinkActions';
 
 export const Route = createFileRoute("/seller/$username")({
   validateSearch: zodValidator(z.object({ logFp: z.string().optional(), logUser: z.string().optional(), logFrom: z.string().optional(), logTo: z.string().optional(), fromIdentityAudit: z.boolean().optional() })),
@@ -171,10 +174,15 @@ function StoreContent() {
     if (version !== readVersion.current) return;
     const prof = Array.isArray(profRows) ? profRows[0] : null;
     if (!prof) {
-      const { data: current } = await (supabase.rpc as any)("resolve_former_username", { _username: username });
-      if (current && current !== username) {
+      const { data: current, error: aliasError } = await (supabase.rpc as any)("resolve_former_username", { _username: username });
+      if(aliasError)throw aliasError;
+      const resolved=typeof current==='string'&&current!==username?await (supabase.rpc as any)('public_profile_by_username',{_username:current}):{data:[],error:null};
+      if(resolved.error)throw resolved.error;
+      if(version!==readVersion.current)return;
+      const target=verifiedStoreAlias(username,current,resolved.data);
+      if (target) {
         toast.message(`Redirected from @${username}`);
-        nav({ to: "/seller/$username", params: { username: current }, replace: true });
+        nav({ to: "/seller/$username", params: { username: target }, replace: true });
       }
       return;
     }
@@ -273,6 +281,7 @@ function StoreContent() {
               <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/store">Seller Hub</Link></Button>
               <Button className="h-auto min-h-11 whitespace-normal" asChild variant="ghost"><Link to="/@{$username}" params={{ username: seller.username }}>My Personal Profile</Link></Button>
               <StoreShareSheet username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />
+              <StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />
             </div>
           </div>
         )}
@@ -320,13 +329,13 @@ function StoreContent() {
             <Button size="sm"
               type="button"
               onClick={async () => {
-                const url = `${window.location.origin}/seller/${seller.username}`;
+                const url = canonicalStoreUrl(seller.username);
                 try { await navigator.clipboard.writeText(url); toast.success("Store link copied — share it anywhere!"); }
-                catch { toast.message(url); }
+                catch { toast.error('Copy unavailable. Open Store QR & share to select the public link.'); }
               }}
               className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground shadow-sm"
             ><Share2 className="h-3 w-3" /> Copy store link</Button>
-            <Link to="/@{$username}" params={{ username: seller.username }} className="rounded-full bg-background/80 px-3 py-1.5 text-[11px] font-bold backdrop-blur hover:text-primary">Owner's profile</Link>
+            <Link to="/@{$username}" params={{ username: seller.username }} className="rounded-full bg-background/80 px-3 py-1.5 text-[11px] font-bold backdrop-blur hover:text-primary">Visit personal profile</Link>
           </div>
         </div>
 

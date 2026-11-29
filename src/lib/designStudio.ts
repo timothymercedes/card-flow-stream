@@ -1,3 +1,4 @@
+import { storefrontPath } from './storefrontPresentation';
 export type Crop = { x: number; y: number; zoom: number };
 export type HeaderLayout = 'classic' | 'centered' | 'compact';
 export const DEFAULT_CROP: Crop = { x: 50, y: 50, zoom: 1 };
@@ -31,5 +32,5 @@ export async function croppedImageFile(src: string, crop: Crop, ratio: number, n
 export function existingPersonalLook(layout: HeaderLayout, coverPosition: number) {
   return { profile_layout: layout, profile_cover_position: clamp(coverPosition) };
 }
-export function canonicalStoreUrl(username: string) { return `https://pullbidlive.com/seller/${encodeURIComponent(username)}`; }
+export function canonicalStoreUrl(username: string) { return `https://pullbidlive.com${storefrontPath(username)}`; }
 export function safePrintText(value: string) { return value.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c] ?? c); }
