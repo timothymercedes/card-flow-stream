@@ -20,6 +20,10 @@
 - [x] Cart/checkout tax parity verified: shared per-order shipping-inclusive calculation, Ohio $1.44 tax and $27.53 sandbox checkout; 235 unit tests pass. Isolated signed fulfillment/replay/forgery checks executed; fixtures and prior buyer agreements removed, no acceptance or publishing.
 - [x] Isolated accounting correction: shipping_margin confirmed by existing traceability/reconciliation rules and restored with all 11 original enum values retained; Marketplace required ledger/paid/event commits are atomic and recover older partial deliveries. 235 standard tests and 9 isolated integration tests pass, including actual failed INSERT rollback/retry, signed replay, concurrent duplicates, forged HTTP 400, fee itemization and caller denial. All fixtures/agreements removed; no Main changes, acceptance or publishing. Exact results: docs/remaining-fee-verification.md.
 
+## V7 fresh-schema 0068 for Main (Nov 29, 2026)
+- [x] Build 0068 (V5 verbatim + V7 verbatim minus BEGIN/COMMIT) and test on a disposable copy of Main's real structure: 14/14 pass, dispute rows preserved, failed run rolls back fully.
+- [ ] Owner decision: 0068 blocks 4 existing app dispute actions (chat messages, evidence attach, old admin resolve button, server/chargeback status updates). Not applied to Main; not published.
+
 ## V7 final corrections and staging fee verification (Nov 28, 2026)
 - [x] Correct existing V7 remanded ordering, exact legacy RPC cleanup, permissions/policies and actual V5 view/remand compatibility; no architecture revision or shared migration.
 - [x] Apply exact final artifact to fresh isolated PostgreSQL 17.12 initialized by exact V5; every original historical field/count preserved (approved outcome normalization only); 14/14 workflow/security/payout scenarios pass, with complete overload/grant/policy evidence.
