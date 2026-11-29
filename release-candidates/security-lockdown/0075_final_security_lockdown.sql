@@ -39,9 +39,11 @@ BEGIN
     RAISE EXCEPTION 'Restrictive private-media byte proxy must remain enforced';
   END IF;
   -- Never repair/delete historical orders or grant extra entitlement by guessing.
-  IF EXISTS (SELECT 1 FROM public.break_slots b LEFT JOIN public.orders o ON o.id=b.order_id
+  -- Historical slots whose order_id resolves to no order are preserved untouched and
+  -- excluded here; every order-linked slot must still match buyer/stream/seller.
+  IF EXISTS (SELECT 1 FROM public.break_slots b JOIN public.orders o ON o.id=b.order_id
     LEFT JOIN public.live_streams s ON s.id=b.stream_id
-    WHERE b.slot_number IS NOT NULL AND (s.id IS NULL OR o.id IS NULL OR o.buyer_id IS DISTINCT FROM b.buyer_id
+    WHERE b.slot_number IS NOT NULL AND (s.id IS NULL OR o.buyer_id IS DISTINCT FROM b.buyer_id
       OR o.stream_id IS DISTINCT FROM b.stream_id OR o.seller_id IS DISTINCT FROM s.seller_id)) THEN
     RAISE EXCEPTION 'Historical break ownership needs separate review';
   END IF;

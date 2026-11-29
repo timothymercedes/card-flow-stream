@@ -12356,6 +12356,28 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_paid_break_slots: {
+        Args: { _stream_id: string }
+        Returns: {
+          amount: number
+          assigned_at: string | null
+          buyer_id: string
+          buyer_username: string
+          character_label: string | null
+          created_at: string
+          id: string
+          order_id: string | null
+          slot_number: number | null
+          stream_id: string
+          team_label: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "break_slots"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_seller_badges: {
         Args: { _seller_id: string }
         Returns: {
@@ -12993,6 +13015,18 @@ export type Database = {
         }[]
       }
       security_actor_active: { Args: never; Returns: boolean }
+      security_bazaar_media_products: {
+        Args: { _ref: string; _store: string }
+        Returns: {
+          id: string
+          status: string
+          store_id: string
+        }[]
+      }
+      security_catalog_visible: {
+        Args: { _status: string; _store: string }
+        Returns: boolean
+      }
       security_claim_participant: {
         Args: { _claim_id: string }
         Returns: boolean
