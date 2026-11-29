@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { STORE_BANNER_BUCKET, brandingImageExtension, storefrontSocialUrl } from "@/lib/storefrontPresentation";
 import { OwnerDesignStudio, studioDraft } from './OwnerDesignStudio';
 import { croppedImageFile } from '@/lib/designStudio';
+import {storeBrandingPatch,assertStoreReadback} from '@/lib/storeStudio';
+import {validateProfileImage} from '@/lib/profileImageValidation';
 
 const ACCENT_PRESETS = ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#3b82f6", "#ef4444", "#8b5cf6", "#14b8a6"];
 
@@ -21,6 +23,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
   const [social, setSocial] = useState<Social>((p?.social_links as Social) || {});
   const [featuredText, setFeaturedText] = useState<string>(((p?.featured_listing_ids as string[]) || []).join(", "));
   const [myListings, setMyListings] = useState<any[]>([]);
+  const [listingsError,setListingsError]=useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
@@ -29,23 +32,25 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
   useEffect(() => {
     if (!user) return;
     (async () => {
-      const { data } = await supabase
+      const { data,error } = await supabase
         .from("listings")
         .select("id, title, image_url")
         .eq("seller_id", user.id)
         .eq("visibility", "public").eq("channel", "marketplace").eq("is_demo",false).is("closed_at",null).gt("expires_at",new Date().toISOString()).not("auction_status","in","(draft,private,cancelled)")
         .order("created_at", { ascending: false })
         .limit(40);
-      setMyListings(data || []);
+      setListingsError(error?'Eligible listings unavailable. Featured selection cannot be saved until the read succeeds.':'');
+      setMyListings(error?[]:data || []);
     })();
   }, [user?.id]);
 
   async function uploadBanner(file: File) {
-    if (!user) return;
+    if (!user || p?.id!==user.id) return;
     let ext: string;
     try { ext = brandingImageExtension(file); } catch (e) { return toast.error(e instanceof Error ? e.message : 'Invalid image.'); }
     setUploading(true);
     try {
+      await validateProfileImage(file);
       const path = `${user.id}/banner-${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from(STORE_BANNER_BUCKET).upload(path, file, { upsert: false, cacheControl: "3600", contentType: file.type });
       if (error) throw error;
@@ -55,7 +60,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
   }
 
   async function save() {
-    if (!user) return;
+    if (!user || p?.id!==user.id) return;
     setBusy(true);
     const featured = featuredText
       .split(/[,\s]+/)
@@ -89,6 +94,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
     setSocial((s) => ({ ...s, [key]: v }));
   }
 
+  if(!user||p?.id!==user.id)return <p role="status" className="text-sm text-muted-foreground">Store customization is available only to its signed-in owner.</p>;
   return (
     <div className="min-w-0 space-y-5 py-2 [&_input:not([type=color]):not([type=file])]:min-h-11 [&_input:not([type=color]):not([type=file])]:min-w-0 [&_input:not([type=color]):not([type=file])]:w-full [&_input:not([type=color]):not([type=file])]:text-base [&_textarea]:text-base sm:[&_input]:text-sm sm:[&_textarea]:text-sm">
       <div>
@@ -96,15 +102,25 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         <p className="text-xs text-muted-foreground">Customize your public store at /seller/{p?.username || "username"}.</p>
       </div>
       <Button variant="outline" onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?'Close design controls':'Open Store Design Studio'}</Button>
-      {studioOpen&&user&&<OwnerDesignStudio kind="store" name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image'}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
+      {listingsError&&<p role="alert" className="text-sm text-destructive">{listingsError}</p>}
+      {studioOpen&&user&&p?.id===user.id&&<OwnerDesignStudio kind="store" name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image',store:{title:p?.shop_name||`${p?.username}’s Shop`,bio,accent,social:{...social},featuredIds:featuredText.split(/[,\s]+/).filter(id=>myListings.some(l=>l.id===id)),showFeatured:true,sectionOrder:'featured-first',spacing:20}}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
+        if(!draft.store||p?.id!==user.id)throw new Error('Only the authenticated store owner can save branding.');
+        const {data:eligible,error:listingError}=await supabase.from('listings').select('id').eq('seller_id',user.id).eq('visibility','public').eq('channel','marketplace').eq('is_demo',false).is('closed_at',null).gt('expires_at',new Date().toISOString()).not('auction_status','in','(draft,private,cancelled)');
+        if(listingError)throw new Error('Eligible listings could not be checked. No branding was saved.');
+        const brandingPatch=storeBrandingPatch(draft.store,(eligible??[]).map(l=>l.id));
         const updates:{store_logo_url?:string|null;banner_url?:string|null}={};
         if(draft.avatar.changed){
           if(draft.avatar.src){const file=await croppedImageFile(draft.avatar.src,draft.avatar.crop,1,'store-logo',1000);const path=`${user.id}/store-logo-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from('avatars').upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['store_logo_url']=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;}else updates['store_logo_url']=null;
         }
         const banner=draft.panels[0];
         if(banner?.changed){if(banner.src){const file=await croppedImageFile(banner.src,banner.crop,3,'store-banner');const path=`${user.id}/banner-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['banner_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['banner_url']=null;}
-        if(Object.keys(updates).length){const {data,error}=await supabase.from('profiles').update(updates).eq('id',user.id).select('store_logo_url,banner_url').single();if(error)throw error;for(const [key,value]of Object.entries(updates)){if(data[key as keyof typeof data]!==value)throw new Error('Store image readback failed.');}setLogoUrl(data.store_logo_url);setBannerUrl(data.banner_url??'');}
+        const patch={...brandingPatch,...updates};
+        const {error:writeError}=await supabase.from('profiles').update(patch).eq('id',user.id);if(writeError)throw writeError;
+        const {data,error:readError}=await supabase.from('profiles').select('store_logo_url,banner_url,bio,accent_color,social_links,featured_listing_ids').eq('id',user.id).single();if(readError)throw readError;
+        assertStoreReadback(patch,data);
+        setLogoUrl(data.store_logo_url);setBannerUrl(data.banner_url??'');setBio(data.bio??'');setAccent(data.accent_color??accent);setSocial((data.social_links??{}) as Social);setFeaturedText((data.featured_listing_ids??[]).join(', '));
         await onSaved?.();
+        return {...studioDraft(data.store_logo_url,[data.banner_url]),shape:'square',background:'image',store:{...draft.store,title:p?.shop_name||`${p?.username}’s Shop`,showFeatured:true,sectionOrder:'featured-first' as const,spacing:20}};
       }} />}
 
       {/* Banner */}

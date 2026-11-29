@@ -47,10 +47,12 @@ async def main():
   assert response.headers.get('location')=='/seller/layout.review',response.headers
   await alias.dispose()
   for width in [1280,390,360]:
-   F.profile.update(profile_layout='classic',profile_cover_position=50)
-   c=await b.new_context(viewport={'width':width,'height':1800 if width==1280 else 844},accept_downloads=True,permissions=['clipboard-read','clipboard-write']);await c.route('**/*',handle)
+   F.profile.update(profile_layout='classic',profile_cover_position=50,featured_listing_ids=['fixture-1','fixture-2'])
+   c=await b.new_context(viewport={'width':width,'height':1800 if width==1280 else 844},accept_downloads=True,permissions=['clipboard-read','clipboard-write']);await c.route('**/*',F.handle)
    page=await c.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
    await page.goto('http://localhost:8080/@layout.review');await F.signin(page)
+   await page.get_by_role('button',name='Design Studio',exact=True).wait_for(timeout=30000)
+   await c.unroute('**/*',F.handle);await c.route('**/*',handle)
    await page.get_by_role('button',name='Design Studio',exact=True).click()
    await page.get_by_role('slider',name='Personal avatar zoom').wait_for();await page.locator('.studio-crop img').first.wait_for()
    await page.get_by_label('Upload Personal avatar',exact=True).set_input_files('/dev-server/src/assets/profile-demo/grading-desk.jpg')
@@ -73,6 +75,20 @@ async def main():
    await page.get_by_role('slider',name='Store logo zoom').wait_for();assert await slider(page,'Store logo zoom',10)>1
    await drag(page,'Store banner crop area');assert float(await page.get_by_role('slider',name='Store banner x').input_value())<50
    await page.get_by_label('store Header layout',exact=True).select_option('compact');await page.get_by_label('store Grid density',exact=True).select_option('compact');await page.get_by_label('store Card image ratio',exact=True).select_option('portrait');await page.get_by_label('store Featured section',exact=True).select_option('grid');await page.get_by_role('button',name='390px preview',exact=True).click()
+   await page.get_by_role('textbox',name='Studio store title',exact=True).fill('Boutique preview title')
+   await page.get_by_role('textbox',name='Studio store bio',exact=True).fill('Selected collectibles, independently branded.')
+   await page.get_by_label('Studio store accent',exact=True).fill('#10b981')
+   await page.get_by_label('Studio website link',exact=True).fill('https://example.org/store')
+   await page.get_by_role('button',name='Move featured 2 earlier',exact=True).click()
+   await page.get_by_label('Store section order',exact=True).select_option('inventory-first')
+   await page.get_by_label('Show store featured section',exact=True).uncheck()
+   assert not await page.get_by_text('Featured selection',exact=True).is_visible()
+   await page.get_by_label('Show store featured section',exact=True).check()
+   assert await page.get_by_text('Featured selection',exact=True).is_visible()
+   await page.get_by_label('Store banner height',exact=True).fill('240')
+   await page.get_by_label('Store identity spacing',exact=True).fill('24')
+   await page.get_by_label('store Logo placement',exact=True).select_option('right')
+   assert await page.get_by_role('heading',name='Boutique preview title',exact=True).is_visible()
    assert await page.locator('.studio-preview').get_attribute('data-card-ratio')=='portrait'
    await page.get_by_role('img',name='QR code for Review Card Studio').wait_for();assert await page.get_by_role('img',name='QR code for Review Card Studio').get_attribute('data-qr-payload')=='https://pullbidlive.com/seller/layout.review'
    await page.locator('.studio-preview').scroll_into_view_if_needed();await snap(page,f'{width}-store-studio-preview')
@@ -83,7 +99,13 @@ async def main():
    printed=await popup.value;await printed.wait_for_load_state();assert 'https://pullbidlive.com/seller/layout.review' in await printed.locator('body').inner_text();await printed.screenshot(path=str(D/f'{width}-print-card.png'));await printed.close()
    await page.get_by_role('button',name='Copy URL',exact=True).click();assert await page.evaluate('navigator.clipboard.readText()')=='https://pullbidlive.com/seller/layout.review'
    before=len(writes);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for();assert any('store_logo_url' in w.get('body',{}) for w in writes[before:]);assert not any('profile_layout' in w.get('body',{}) for w in writes[before:])
+   assert F.profile['bio']=='Selected collectibles, independently branded.'
+   assert F.profile['featured_listing_ids']==['fixture-2','fixture-1']
+   assert F.profile['profile_layout']=='centered' and F.profile['shop_name']=='Review Card Studio'
+   assert F.model['identity']['bio']=='Collector of cards and the stories behind them.'
+   assert await page.get_by_label('Studio store title',exact=True).input_value()=='Review Card Studio'
    await page.get_by_role('button',name='Defaults',exact=True).click();assert await page.get_by_label('store Header layout',exact=True).input_value()=='classic'
+   assert await page.get_by_label('Studio store bio',exact=True).input_value()=='Selected collectibles, independently branded.'
    results.append({'width':width,'crop_zoom_drag':True,'layout_preview':True,'save_cancel_reset':True,'personal_store_independent':True,'qr_downloads':True})
    await c.close()
   await b.close()

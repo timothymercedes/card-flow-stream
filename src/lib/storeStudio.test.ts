@@ -1,0 +1,18 @@
+import {describe,it,expect} from 'vitest';
+import {storeBrandingPatch,assertStoreReadback,type StoreBrandDraft} from './storeStudio';
+import {existingPersonalLook} from './designStudio';
+const draft:StoreBrandDraft={title:'My store',bio:'Cards for collectors',accent:'#10b981',social:{website:'https://example.org'},featuredIds:['a'],showFeatured:true,sectionOrder:'featured-first',spacing:20};
+describe('independent store studio persistence contract',()=>{
+ it('writes only existing store branding fields, never personal identity/media/layout',()=>expect(storeBrandingPatch(draft,['a'])).toEqual({bio:'Cards for collectors',accent_color:'#10b981',social_links:{website:'https://example.org/'},featured_listing_ids:['a']}));
+ it('preserves both domains in a bidirectional save simulation',()=>{
+  const personal={display_name:'Personal',bio:'Private social bio',media:['private-cover']};
+  const account={store_logo_url:'store-logo',banner_url:'store-banner',profile_layout:'classic',profile_cover_position:20,...storeBrandingPatch(draft,['a'])};
+  Object.assign(account,existingPersonalLook('centered',70));expect(account.banner_url).toBe('store-banner');expect(account.bio).toBe('Cards for collectors');
+  Object.assign(account,storeBrandingPatch({...draft,bio:'New store bio'},['a']));expect(account.profile_layout).toBe('centered');expect(account.profile_cover_position).toBe(70);expect(personal).toEqual({display_name:'Personal',bio:'Private social bio',media:['private-cover']});
+ });
+ it('rejects another-owner or unavailable featured listing',()=>expect(()=>storeBrandingPatch({...draft,featuredIds:['other-owner']},['a'])).toThrow('eligible'));
+ it('rejects more than six featured listings',()=>expect(()=>storeBrandingPatch({...draft,featuredIds:['1','2','3','4','5','6','7']},['1','2','3','4','5','6','7'])).toThrow('six'));
+ it('preserves seller-selected featured order',()=>expect(storeBrandingPatch({...draft,featuredIds:['b','a']},['a','b']).featured_listing_ids).toEqual(['b','a']));
+ it('rejects unsafe social links',()=>expect(()=>storeBrandingPatch({...draft,social:{website:'javascript:alert(1)'}},['a'])).toThrow('link'));
+ it('requires exact readback for every saved field',()=>{const patch=storeBrandingPatch(draft,['a']);expect(()=>assertStoreReadback(patch,{...patch,accent_color:'#000000'})).toThrow('verified');expect(()=>assertStoreReadback(patch,patch)).not.toThrow();});
+});

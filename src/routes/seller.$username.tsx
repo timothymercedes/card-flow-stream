@@ -293,7 +293,7 @@ function StoreContent() {
           </div>
         )}
         <Dialog open={customizeOpen && user?.id === seller.id && !buyerView} onOpenChange={setCustomizeOpen}>
-          <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-6xl overflow-y-auto overscroll-contain p-4 sm:p-6 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center">
+          <DialogContent className="studio-dialog max-h-[90dvh] w-[calc(100%-2rem)] max-w-6xl overflow-y-auto overscroll-contain p-4 sm:p-6 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center">
             <DialogTitle>Customize your store</DialogTitle>
             <DialogDescription>Changes apply only to your own store. Use Preview as Buyer to check how it looks.</DialogDescription>
             <StorefrontBrandingEditor key={customizeOpen ? "editing" : "closed"} branding={{...seller,store_logo_url:storeLogo}} onSaved={loadSeller} />
