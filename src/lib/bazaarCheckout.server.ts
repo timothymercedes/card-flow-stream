@@ -9,6 +9,7 @@ import { createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
 import { cheapestQuote, landedPrice } from "@/lib/suppliers/cjImport";
 import { shopifyContributionCents, shopifyPriceCents, shopifyVariantIdFromSku, SHOPIFY_FLOOR_CENTS } from "@/lib/suppliers/shopifyPricing";
 import type { PricingRule } from "@/lib/bazaarPricing";
+import { bazaarCheckoutReturnUrl, trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 import { BAZAAR_TAX_CODE, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
 
 type StartInput = { userId: string; email: string | null; source: CheckoutSource; items: CheckoutLine[]; address: ShippingAddress; returnOrigin: string; allowPrivateTest?: boolean };
@@ -49,6 +50,9 @@ function isShopify(s: unknown): boolean {
 }
 
 export async function startBazaarCheckout(input: StartInput): Promise<StartResult> {
+  // Defense in depth, before catalog/supplier/payment side effects.
+  try { trustedCheckoutOrigin(input.returnOrigin); }
+  catch { return { error: "Checkout destination is unavailable." }; }
   let lines: CheckoutLine[]; let address: ShippingAddress;
   try { lines = normalizeCheckoutLines(input.source, input.items); address = validateShippingAddress(input.address); }
   catch (e) { return { error: (e as Error).message }; }
@@ -213,7 +217,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     const params = {
       mode: "payment" as const, ui_mode: "embedded_page" as const, customer, payment_method_types: ["card" as const],
       expires_at: expiry.epoch, client_reference_id: order.id,
-      return_url: `${input.returnOrigin}/bazaar/orders/${order.id}?session_id={CHECKOUT_SESSION_ID}`,
+      return_url: bazaarCheckoutReturnUrl(input.returnOrigin, order.id),
       line_items: [
         ...priced.map((x) => ({ quantity: x.line.quantity, price_data: { currency: "usd", unit_amount: x.unit, product_data: { name: x.title.slice(0, 250), description: x.label.slice(0, 250) } } })),
         ...(shipping > 0 ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: shipping, product_data: { name: "Shipping" } } }] : []),

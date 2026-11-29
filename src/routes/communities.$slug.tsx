@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  getCommunity, getCommunityFeed, listMyCommunityIds, joinCommunity, leaveCommunity,
+  getCommunity, getCommunityFeed, getMyCommunityLikes, listMyCommunityIds, joinCommunity, leaveCommunity,
   createPost, deletePost, toggleLike, getComments, addComment,
 } from "@/lib/communities.functions";
 import { Card } from "@/components/ui/card";
@@ -21,6 +21,14 @@ import { CommunityChallenges } from "@/components/CommunityChallenges";
 import { arenaCategoryFor, arenaCategoryMeta } from "@/lib/arenaCategories";
 
 export const Route = createFileRoute("/communities/$slug")({
+  head: ({ params }) => ({ meta: [
+    { title: `${params.slug} Community — PullBid Live` },
+    { name: "description", content: "Collector conversations, community posts and challenges on PullBid Live." },
+    { property: "og:title", content: `${params.slug} Community — PullBid Live` },
+    { property: "og:description", content: "Connect with fellow collectors on PullBid Live." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: CommunityDetailPage,
 });
 
@@ -39,6 +47,7 @@ function CommunityDetailPage() {
 
   const get = useServerFn(getCommunity);
   const feed = useServerFn(getCommunityFeed);
+  const myLikes = useServerFn(getMyCommunityLikes);
   const mine = useServerFn(listMyCommunityIds);
   const join = useServerFn(joinCommunity);
   const leave = useServerFn(leaveCommunity);
@@ -50,8 +59,16 @@ function CommunityDetailPage() {
   const community = communityQ.data;
   const feedQ = useQuery({
     queryKey: ["community-feed", community?.id, user?.id],
-    queryFn: () => feed({ data: { communityId: community!.id, viewerId: user?.id ?? null } }),
+    queryFn: () => {
+      if (!community) throw new Error("Community unavailable.");
+      return feed({ data: { communityId: community.id } });
+    },
     enabled: !!community,
+  });
+  const likeIds = useQuery({
+    queryKey: ["my-community-likes", community?.id, user?.id, feedQ.data?.map((p) => p.id)],
+    queryFn: () => myLikes({ data: { postIds: (feedQ.data ?? []).map((p) => p.id) } }),
+    enabled: !!user && !!feedQ.data?.length,
   });
   const myIds = useQuery({ queryKey: ["my-community-ids"], queryFn: () => mine(), enabled: !!user });
   const isMember = !!community && new Set(myIds.data ?? []).has(community.id);
@@ -60,6 +77,7 @@ function CommunityDetailPage() {
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["community-feed", community?.id] });
+    qc.invalidateQueries({ queryKey: ["my-community-likes", community?.id] });
     qc.invalidateQueries({ queryKey: ["community", slug] });
   };
 
@@ -103,7 +121,8 @@ function CommunityDetailPage() {
     );
   }
 
-  const posts = feedQ.data ?? [];
+  const liked = new Set(user ? likeIds.data ?? [] : []);
+  const posts = (feedQ.data ?? []).map((p) => ({ ...p, liked_by_me: liked.has(p.id) }));
 
   return (
     <AppShell>

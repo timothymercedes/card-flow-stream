@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 
 async function isStaff(supabase: any, userId: string) {
   const [a, o] = await Promise.all([supabase.rpc("has_role", { _user_id: userId, _role: "admin" }), supabase.rpc("has_role", { _user_id: userId, _role: "owner" })]);
@@ -13,6 +13,7 @@ export const startPaidBoostCheckout = createServerFn({ method: "POST" }).middlew
   .inputValidator((i: unknown) => z.object({ listingId: z.string().uuid(), packageKey: z.string().regex(/^[a-z0-9_]{1,20}$/), hours: z.number().int().min(1).max(24).optional(), environment: z.enum(["sandbox", "live"]) }).parse(i))
   .handler(async ({ data, context }): Promise<{ clientSecret: string; boostId: string } | { error: string }> => {
     if (data.environment !== "sandbox") return { error: "Paid boosts are in test mode only right now." };
+    const origin = trustedCheckoutOrigin(process.env["PUBLIC_APP_URL"]);
     // Test mode: test cards would make boosts free on the shared feed, so only staff can run test purchases.
     if (!(await isStaff(context.supabase, context.userId))) return { error: "Paid boosts open when live payments are switched on. Use your free weekly boost for now." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -25,7 +26,6 @@ export const startPaidBoostCheckout = createServerFn({ method: "POST" }).middlew
       const email = (context.claims as { email?: string } | undefined)?.email;
       const found = await stripe.customers.search({ query: `metadata['userId']:'${context.userId}'`, limit: 1 });
       const customer = found.data[0]?.id ?? (await stripe.customers.create({ ...(email && { email }), metadata: { userId: context.userId } })).id;
-      const origin = new URL(getRequest().url).origin;
       const session = await stripe.checkout.sessions.create({
         mode: "payment", ui_mode: "embedded_page", customer, payment_method_types: ["card"],
         return_url: `${origin}/market/${data.listingId}?boost_session={CHECKOUT_SESSION_ID}`,

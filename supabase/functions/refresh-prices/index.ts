@@ -520,7 +520,7 @@ Deno.serve(async (req) => {
   if (!isCron) {
     const auth = await verifyUser(req);
     if (!auth.ok) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    const isAdmin = await userHasAdminRole(auth.userId);
+    const isAdmin = await userHasAdminRole(auth.userId, auth.token);
     if (!isAdmin) {
       if (!singleName) return new Response(JSON.stringify({ error: "Admin role required" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       // Signed-in users may price-check a card before saving it. Any database

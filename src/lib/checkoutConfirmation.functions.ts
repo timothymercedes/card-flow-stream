@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { paymentState } from "./paymentConfirmation";
+import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 
 export const getCheckoutConfirmation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -21,9 +22,8 @@ export const createSafeCheckoutTest = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: roles, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "owner"]);
     if (error || !roles?.length) return { error: "Admin access required." };
-    const url = new URL(data.returnUrl);
-    if (!["localhost", "pullbidlive.com", "www.pullbidlive.com", "card-flow-stream.lovable.app"].includes(url.hostname) && !url.hostname.endsWith("--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app")) return { error: "Invalid return address." };
-    if (url.pathname !== "/checkout/return") return { error: "Invalid confirmation page." };
+    try { data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]); }
+    catch { return { error: "Invalid return address." }; }
     const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
     try {
       const stripe = createStripeClient("sandbox");

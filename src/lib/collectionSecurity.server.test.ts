@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const state = vi.hoisted(() => ({ userId: "member" as string | null, calls: [] as string[], failListings: false }));
+function callerQuery(table: string) {
+  state.calls.push(table);
+  const cards = [{ id: "card", user_id: "member", name: "Owned", category: "pokemon", tcg_set: "Fixture Set", tcg_number: "1", is_sold: false, is_demo: false }];
+  // Fixture applies the production policy before exposing listing rows.
+  const all = [
+    { seller_id: "other", visibility: "public", auction_status: "active", tcg_set: "Fixture Set", tcg_number: "2", is_auction: false, is_demo: false, expires_at: "2099-01-01" },
+    { seller_id: "other", visibility: "private", auction_status: "draft", tcg_set: "Fixture Set", tcg_number: "2", is_auction: false, is_demo: false, expires_at: "2099-01-01" },
+    { seller_id: "member", visibility: "private", auction_status: "draft", tcg_set: "Fixture Set", tcg_number: "3", is_auction: false, is_demo: false, expires_at: "2099-01-01" },
+  ];
+  let rows: any[] = table === "vault_cards" ? cards : table === "card_sets" ? [{ category: "pokemon", set_name: "Fixture Set", total: 3 }]
+    : table === "listings" ? all.filter((r) => r.seller_id === state.userId || (r.visibility === "public" && r.auction_status === "active")) : [];
+  const q: any = {
+    select: () => q, limit: () => q, or: () => q,
+    eq: (key: string, value: unknown) => { rows = rows.filter((r) => r[key] === value); return q; },
+    neq: (key: string, value: unknown) => { rows = rows.filter((r) => r[key] !== value); return q; },
+    gt: (key: string, value: string) => { rows = rows.filter((r) => r[key] > value); return q; },
+    in: (key: string, values: unknown[]) => { rows = rows.filter((r) => values.includes(r[key])); return q; },
+    then: (resolve: any) => Promise.resolve({ data: rows, error: state.failListings && table === "listings" ? {} : null }).then(resolve),
+  }; return q;
+}
+vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
+  const b: any = { middleware: () => b, inputValidator: () => b, handler: (fn: any) => async () => {
+    if (!state.userId) throw new Error("Authentication required.");
+    return fn({ context: { userId: state.userId, supabase: { from: callerQuery } } });
+  } }; return b;
+} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => { throw new Error("Privileged listing access forbidden."); } } }));
+import { getMissingCardCenter } from "./collection.functions";
+beforeEach(() => { state.userId = "member"; state.calls = []; state.failListings = false; });
+describe("actual Missing Cards Center with caller RLS fixture", () => {
+  it("returns real missing-card counts with no privileged client reads", async () => {
+    const result = await getMissingCardCenter();
+    const group = result.groups[0];
+    expect(group?.knownTotal).toBe(3); expect(group?.ownedDistinct).toBe(1);
+    expect(group?.missing.find((card: any) => card.number === "2")?.listingsCount).toBe(1);
+    expect(group?.missing.find((card: any) => card.number === "3")?.listingsCount).toBe(1);
+    expect(state.calls.includes("listings")).toBe(true);
+  });
+  it("denies anonymous entry before touching data", async () => {
+    state.userId = null;
+    await expect(getMissingCardCenter()).rejects.toThrow("Authentication required.");
+    expect(state.calls.length).toBe(0);
+  });
+  it("refuses to present failed availability as zero counts", async () => {
+    state.failListings = true;
+    await expect(getMissingCardCenter()).rejects.toThrow("Availability is unavailable.");
+  });
+});

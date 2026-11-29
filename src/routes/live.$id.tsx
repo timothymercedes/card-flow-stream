@@ -14,6 +14,7 @@ import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, 
 import { notifyGoingLive } from '@/lib/push.functions';
 import { activateOwnObsStream } from '@/lib/obsHub.functions';
 import { OBS_SWITCH_BLOCKER } from '@/lib/obsLifecycle';
+import { latestChatRequest, readAuthorizedModChat } from '@/lib/streamChatAccess';
 import { supabase } from "@/integrations/supabase/client";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
@@ -318,6 +319,9 @@ function LiveDetail() {
   // Mods, mod-chat, announcements, AI hype overlay
   const [mods, setMods] = useState<any[]>([]);
   const [modChat, setModChat] = useState<any[]>([]);
+  const [staffAccess, setStaffAccess] = useState<{ streamId: string; userId: string; allowed: boolean } | null>(null);
+  const chatRequests = useRef(latestChatRequest());
+  const refreshModChat = useRef<() => void>(() => {});
   const [showModPanel, setShowModPanel] = useState(false);
   const [modUnread, setModUnread] = useState(0);
   const [showCollabPanel, setShowCollabPanel] = useState(false);
@@ -612,10 +616,8 @@ function LiveDetail() {
   const [draftSlotWeight, setDraftSlotWeight] = useState("1");
   const wheelLandedRef = useRef<string | null>(null);
 
-  const isMod = !!user && mods.some((m) => m.mod_user_id === user.id);
-  const isStaff =
-    !!user &&
-    (mods.some((m) => m.mod_user_id === user.id) || (stream && user.id === stream.seller_id));
+  const isStaff = !!user && staffAccess?.streamId === id && staffAccess.userId === user.id && staffAccess.allowed;
+  const isMod = isStaff && stream?.seller_id !== user?.id;
 
   const isSeller = !!user && stream && user.id === stream.seller_id;
   const isStaffRef = useRef(false);
@@ -909,19 +911,8 @@ function LiveDetail() {
           filter: `stream_id=eq.${id}`,
         },
         (p) => {
-          const row: any = p.new;
-          setModChat((m) => [...m, row]);
-          // 🔔 Ping staff when a private mod-team message arrives from someone else.
-          // Skip when the panel is already open so it isn't noisy.
-          if (
-            row.user_id && row.user_id !== user?.id &&
-            isStaffRef.current && !showModPanelRef.current
-          ) {
-            setModUnread((n) => n + 1);
-            toast.message(`🛡️ @${row.username} (mod team)`, {
-              description: String(row.content).slice(0, 120),
-            });
-          }
+          // Realtime is only an invalidation hint, never authorization or a payload source.
+          refreshModChat.current();
         },
       )
       .on(
@@ -1189,19 +1180,40 @@ function LiveDetail() {
     profile?.avatar_url || null,
   );
 
-  // Load mod chat once user is known to be staff
+  // Revalidate on every read, membership event, focus and bounded heartbeat.
   useEffect(() => {
-    if (!isStaff) {
-      setModChat([]);
-      return;
+    let cancelled = false;
+    const requests = chatRequests.current;
+    requests.cancel();
+    setModChat([]); setModUnread(0); setStaffAccess(null);
+    if (!user || !id) return;
+    const viewerId = user.id;
+    const refresh = async () => {
+      const version = requests.begin();
+      // Hide cached content while fresh permission is unknown.
+      setModChat([]); setStaffAccess(null);
+      const rows = await readAuthorizedModChat(supabase, id, viewerId).catch(() => null);
+      if (cancelled || !requests.current(version)) return;
+      setStaffAccess({ streamId: id, userId: viewerId, allowed: rows !== null });
+      setModChat(rows ?? []);
+      if (rows === null) { setModUnread(0); setShowModPanel(false); }
+    };
+    refreshModChat.current = () => { void refresh(); };
+    void refresh();
+    const channel = supabase.channel(`mod-chat-access-${id}-${viewerId}`);
+    for (const table of ["stream_collab_invites", "stream_collab_join_requests", "stream_collab_participants", "stream_moderators"]) {
+      channel.on("postgres_changes" as any, { event: "*", schema: "public", table, filter: `stream_id=eq.${id}` } as any, () => { void refresh(); });
     }
-    supabase
-      .from("stream_mod_messages")
-      .select("*")
-      .eq("stream_id", id)
-      .order("created_at")
-      .then(({ data }) => setModChat(data || []));
-  }, [isStaff, id]);
+    channel.subscribe();
+    const timer = window.setInterval(() => { void refresh(); }, 15000);
+    const onFocus = () => { void refresh(); };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true; requests.cancel(); refreshModChat.current = () => {};
+      window.clearInterval(timer); window.removeEventListener("focus", onFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, id]);
 
   // 🆕 Load Spin Wheel + slots, subscribe to realtime updates
   useEffect(() => {

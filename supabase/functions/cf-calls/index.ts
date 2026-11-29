@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
         headers: { ...CORS, "content-type": "application/json" },
       });
     }
-    const isAdmin = await userHasAdminRole(auth.userId);
+    const isAdmin = await userHasAdminRole(auth.userId, auth.token);
     if (!isAdmin) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,

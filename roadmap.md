@@ -17,6 +17,12 @@
 
 # Current work
 
+## Second security remediation — Main review only (Nov 29, 2026)
+- [x] Reconcile seven exact scan findings with saved Main and read-only policy metadata; preserve prior WHIP/OBS/profile/security work.
+- [x] Implement caller-scoped counts/likes, current administrative and stream-chat authority, trusted checkout destinations, and verify existing fresh Bazaar image delivery; prepare unapplied 0074 after unchanged 0072.
+- [x] Run 215 focused tests across 18 suites and automatic compilation; quick scan adds no actionable findings, saved-Main deep result still lists 2 Critical/5 Warnings. Exact IDs/evidence/29 changed files are in docs/second-security-remediation-review.md; none marked resolved. Related self-rejoin/old-invite bypass is closed in the unapplied candidate.
+- [ ] Isolated SQL/RLS/realtime/Storage API execution, historical manual-moderator host reconfirmation, production 0072→0074 enforcement, real-account/payment-return verification and post-commit scan require separately approved validation/controlled rollout; no publish or live policy changes here.
+
 ## Profile/mobile UX — separate Main review (Nov 29, 2026)
 - [x] Fix profile overlap and reachable edit/customize/photo controls; owner Edit About, actual personal/feed Photos and local unsaved file previews.
 - [x] Prepare owner per-photo Public/Private RPC/readback and visitor projection/media checks with separate unapplied 0073; preserve upload/visitor gates and all eight-finding security changes.

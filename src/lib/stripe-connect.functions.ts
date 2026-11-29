@@ -10,24 +10,12 @@ import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
 import { mayPersistMarketplacePayment } from "./paymentConfirmation";
 import type { Database } from "@/integrations/supabase/types";
-
-const ALLOWED_CONNECT_ORIGINS = new Set([
-  "https://pullbidlive.com",
-  "https://www.pullbidlive.com",
-  "https://card-flow-stream.lovable.app",
-]);
+import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
 function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }) {
-  let requestOrigin: string | null = null;
-  try { requestOrigin = new URL(getRequest().url).origin; } catch { requestOrigin = null; }
-  for (const raw of [data.returnUrl, data.refreshUrl]) {
-    let u: URL;
-    try { u = new URL(raw); } catch { throw new Error("Invalid return address"); }
-    if (u.protocol !== "https:" && !(import.meta.env.DEV && u.protocol === "http:")) throw new Error("Invalid return address");
-    if (u.username || u.password) throw new Error("Invalid return address");
-    if (u.origin !== requestOrigin && !ALLOWED_CONNECT_ORIGINS.has(u.origin)) throw new Error("Invalid return address");
-  }
+  data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"], false);
+  data.refreshUrl = validatePaymentReturnUrl(data.refreshUrl, process.env["PUBLIC_APP_URL"], false);
 }
 
 async function getOptionalUserIdFromRequest() {
@@ -203,9 +191,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     const stripe = createStripeClient(data.environment);
-    const returnUrl = new URL(data.returnUrl);
-    const requestOrigin = new URL(getRequest().url).origin;
-    if (returnUrl.origin !== requestOrigin || returnUrl.pathname !== "/checkout/return") throw new Error("Invalid payment return address");
+    data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]);
 
     const { data: sellerAcct } = await supabaseAdmin
       .from("stripe_accounts")

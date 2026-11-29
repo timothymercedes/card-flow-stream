@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { detectOffPlatform } from "@/lib/offPlatform";
+import { ownCommunityLikes } from "./communityEngagement";
 const OFF_PLATFORM_ERR = "For buyer and seller protection, payments must stay on PullBid Live.";
 
 // Public: list all communities. Annotated with whether the (optional) caller is a member.
@@ -44,10 +45,10 @@ export const getCommunity = createServerFn({ method: "GET" })
     return community;
   });
 
-// Public feed for a community, newest first, with author + like state.
+// Public feed contains no individual's engagement records.
 export const getCommunityFeed = createServerFn({ method: "GET" })
   .inputValidator((input) =>
-    z.object({ communityId: z.string().uuid(), viewerId: z.string().uuid().nullish() }).parse(input),
+    z.object({ communityId: z.string().uuid() }).strict().parse(input),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -68,23 +69,18 @@ export const getCommunityFeed = createServerFn({ method: "GET" })
       .in("id", userIds);
     const pmap = new Map((profiles ?? []).map((p) => [p.id, p]));
 
-    let liked = new Set<string>();
-    if (data.viewerId) {
-      const { data: likes } = await supabaseAdmin
-        .from("community_post_likes")
-        .select("post_id")
-        .eq("user_id", data.viewerId)
-        .in("post_id", rows.map((p) => p.id));
-      liked = new Set((likes ?? []).map((l) => l.post_id as string));
-    }
-
     return rows.map((p) => ({
       ...p,
       author_username: pmap.get(p.user_id)?.username ?? "Collector",
       author_avatar: pmap.get(p.user_id)?.avatar_url ?? null,
-      liked_by_me: liked.has(p.id),
+      liked_by_me: false,
     }));
   });
+
+export const getMyCommunityLikes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ postIds: z.array(z.string().uuid()).max(100) }).strict().parse(input))
+  .handler(async ({ data, context }) => [...await ownCommunityLikes(context.supabase, context.userId, data.postIds)]);
 
 export const joinCommunity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

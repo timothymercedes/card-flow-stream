@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
           status: auth.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const isAdmin = await userHasAdminRole(auth.userId);
+      const isAdmin = await userHasAdminRole(auth.userId, auth.token);
       if (!isAdmin) {
         return new Response(JSON.stringify({ error: "Admin role required" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },

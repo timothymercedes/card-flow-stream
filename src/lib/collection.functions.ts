@@ -17,6 +17,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { readCollectionAvailability } from "./collectionAvailability";
 
 const norm = (v: unknown) => String(v ?? "").trim();
 const normNum = (v: unknown) => norm(v).replace(/^0+(?=\d)/, "").toLowerCase();
@@ -313,23 +314,7 @@ export const getCollectionBookDetail = createServerFn({ method: "GET" })
     // Availability for missing cards: active marketplace listings + tradeable
     // copies owned by other collectors, matched on card number within the set.
     const nowIso = new Date().toISOString();
-    const [{ data: listings }, { data: tradeables }] = await Promise.all([
-      supabaseAdmin
-        .from("listings")
-        .select("tcg_number, is_auction, price, buy_now_price")
-        .eq("tcg_set", setName)
-        .eq("is_demo", false)
-        .gt("expires_at", nowIso)
-        .limit(2000),
-      supabaseAdmin
-        .from("vault_cards")
-        .select("tcg_number")
-        .eq("tcg_set", setName)
-        .eq("is_sold", false)
-        .neq("user_id", userId)
-        .or("accept_trades.eq.true,trade_plus_cash.eq.true,accept_offers.eq.true")
-        .limit(2000),
-    ]);
+    const { listings, tradeables } = await readCollectionAvailability(context.supabase, setName, userId, nowIso);
 
     const forSale = new Map<string, number>();
     (listings ?? []).forEach((l) => {
@@ -406,7 +391,7 @@ export const getMissingCardFinder = createServerFn({ method: "GET" })
 
     const [{ data: listings }, { data: liveShows }, { data: owners }, { data: wish }] =
       await Promise.all([
-        supabaseAdmin
+        context.supabase
           .from("listings")
           .select("id, title, image_url, price, buy_now_price, current_bid, starting_bid, is_auction, auction_status, auction_ends_at, expires_at, tcg_number, seller_id")
           .eq("tcg_set", setName)
@@ -643,13 +628,14 @@ export const getCollectionDashboard = createServerFn({ method: "GET" })
       const nowIso = new Date().toISOString();
       for (let i = 0; i < wlSets.length; i += 50) {
         const slice = wlSets.slice(i, i + 50);
-        const { data: ls } = await supabaseAdmin
+        const { data: ls, error: listingError } = await supabase
           .from("listings")
           .select("tcg_set, tcg_number")
           .in("tcg_set", slice)
           .eq("is_demo", false)
           .gt("expires_at", nowIso)
           .limit(2000);
+        if (listingError) throw new Error("Availability is unavailable.");
         (ls ?? []).forEach((l: any) => {
           const wanted = wlBySet.get(l.tcg_set);
           if (wanted && (wanted.size === 0 || wanted.has(normNum(l.tcg_number)))) wishlistMatches += 1;
@@ -692,8 +678,7 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId, supabase } = context;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const books = await computeCollectionBooks(supabaseAdmin, userId);
+    const books = await computeCollectionBooks(supabase, userId);
 
     // Favorited sets (collection goals) get top priority.
     const { data: goalRows } = await supabase
@@ -719,7 +704,7 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
     const nowIso = new Date().toISOString();
     const groups: any[] = [];
     for (const b of target) {
-      const { data: universe } = await supabaseAdmin
+      const { data: universe } = await supabase
         .from("card_identities")
         .select("name, number, image_url, market_value_cents, rarity")
         .eq("set_name", b.setName)
@@ -744,7 +729,7 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
       const canEnumerate = b.official && b.knownTotal > 0;
       if (byNumber.size === 0 && !canEnumerate) continue;
 
-      const { data: mine } = await supabaseAdmin
+      const { data: mine } = await supabase
         .from("vault_cards")
         .select("tcg_number")
         .eq("user_id", userId)
@@ -753,23 +738,7 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
         .limit(3000);
       const ownedNums = new Set((mine ?? []).map((m: any) => normNum(m.tcg_number)).filter(Boolean));
 
-      const [{ data: listings }, { data: tradeables }] = await Promise.all([
-        supabaseAdmin
-          .from("listings")
-          .select("tcg_number, is_auction")
-          .eq("tcg_set", b.setName)
-          .eq("is_demo", false)
-          .gt("expires_at", nowIso)
-          .limit(2000),
-        supabaseAdmin
-          .from("vault_cards")
-          .select("tcg_number")
-          .eq("tcg_set", b.setName)
-          .eq("is_sold", false)
-          .neq("user_id", userId)
-          .or("accept_trades.eq.true,trade_plus_cash.eq.true,accept_offers.eq.true")
-          .limit(2000),
-      ]);
+      const { listings, tradeables } = await readCollectionAvailability(supabase, b.setName, userId, nowIso);
       const forSale = new Map<string, number>();
       const forAuction = new Map<string, number>();
       (listings ?? []).forEach((l: any) => {
