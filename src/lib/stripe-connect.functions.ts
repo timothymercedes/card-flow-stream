@@ -214,7 +214,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // Authoritative: fetch the buyer's unpaid orders for this seller from DB.
     const { data: orderRows, error: orderErr } = await context.supabase
       .from("orders")
-      .select("id, amount, shipping_amount, buyer_id, seller_id, payment_status, listing_id, stream_id, commission_rate, created_at, title, insurance_fee_cents, insurance_paid_by")
+      .select("id, amount, shipping_amount, buyer_id, seller_id, payment_status, status, listing_id, stream_id, commission_rate, created_at, title, insurance_fee_cents, insurance_paid_by")
       .in("id", orderIds).eq("buyer_id", userId);
     if (orderErr) throw new Error(orderErr.message);
     if (!orderRows || orderRows.length !== orderIds.length) {
@@ -224,6 +224,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.buyer_id !== userId) throw new Error("Order does not belong to you");
       if (o.seller_id !== data.sellerId) throw new Error("Order seller mismatch");
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
+      if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
     }
     if (data.environment === "live") await verifyConnectOwner(stripe, (sellerAcct as any).stripe_account_id, data.sellerId);
     const orderTotalCents = (orderRows as any[]).reduce(
@@ -469,7 +470,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             order_tax_cents: tq?.taxCents ?? 0,
             order_shipping_cents: Math.round(Number((orderRows as any[]).find((o) => o.id === part.orderId)?.shipping_amount || 0) * 100),
           },
-        }).eq("id", part.orderId);
+        }).eq("id", part.orderId).eq("buyer_id", userId).eq("seller_id", data.sellerId)
+          .eq("payment_status", "awaiting_payment").not("status", "in", "(cancelled,canceled,refunded,closed)");
       }));
     } else if (mayPersistMarketplacePayment(data.environment)) {
       // Persist per-order tax even on non-live grouped checkouts.
@@ -519,7 +521,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             order_shipping_cents: orderShipping,
             order_tax_cents: tq?.taxCents ?? 0,
           },
-        }).eq("id", o.id);
+        }).eq("id", o.id).eq("buyer_id", userId).eq("seller_id", data.sellerId)
+          .eq("payment_status", "awaiting_payment").not("status", "in", "(cancelled,canceled,refunded,closed)");
       }));
     }
 

@@ -18,9 +18,9 @@
 # Current work
 
 ## Nov 29 security remediation verification — current Main
-- [ ] Verify all eight areas against exact scanner paths and read-only schema/RLS/storage metadata; close actual remaining authorization gaps without changing production.
-- [ ] Run focused positive/negative regressions, inspect automatic compilation and rerun available security checks; document exact evidence and remaining approval gates.
-- [ ] Production security candidates, live storage/grants and rollout require separate approval; no publication in this turn.
+- [x] Verify eight areas against exact scanner paths/current read-only metadata; close sibling offer/giveaway/Bazaar Customer/trade-create/mixed-chat gaps and preserve current store team roles; prepare fingerprint-guarded unapplied 0076 after revised 0075.
+- [x] Run 274 tests across 20 focused suites, parse all four candidates, observe automatic build OK, and rerun basic/deep scans. Exact mapping, source inventory and limitations: docs/security-remediation-nov29-review.md.
+- [ ] Approve isolated SQL/RLS/race/realtime/Storage API validation, then a controlled 0072→0074→revised0075→0076 production batch and compatible rollout. Production helpers remain absent; old signed-link expiry/provider binding/manual grant reconciliation remain blockers. Final-commit/post-enforcement scan required; no publication.
 
 ## Final security lockdown — Main review only (Nov 29, 2026)
 - [x] Prepare source mitigations across eight authorization areas, including three Connect-link and two trade-discovery scan paths; preserve prior candidates and release state, with unapplied 0075 after 0072→0074.

@@ -43,7 +43,7 @@
 - PB Bazaar Buy Now and cart checkout share one server engine (bazaarCheckout.server.ts) that rechecks live CJ cost/stock/shipping and Stripe Tax before holding stock; the signed sandbox webhook alone settles payment, so browsers and return URLs never mark orders paid.
 - Bazaar catalog management paginates products on the authenticated server, loads complete variant groups per page and limits bulk actions to hidden drafts; this avoids catalog caps and partial-variant publication.
 - CJ catalog scanning runs only in the hosted scheduled worker under a database lease with checkpoints and one outcome row per CJ product; fast imports stay unverified/inactive until the per-product CJ recheck, so the browser never drives or races the scan and counts reconcile.
-- Public Bazaar catalog reads published products only; supplier drafts stay owner/admin-private, including their media, so unreleased catalog details cannot bypass RLS via teaser projections.
+- Public Bazaar reads published products only; drafts stay with current authorized store staff, with media checked per request, so private catalogs cannot leak through teasers.
 - CJ Stage 2 qualification runs inside the hosted scan tick: only options with live stock, a confirmed US shipping quote and the profit floor are approved/activated, failures are rejected with a recorded reason, and a product auto-publishes with >= 1 passing option; visibility still depends on the store being active, so launch stays a separate decision.
 - Flex mature rooms use the MATURE_TAG value in tcg_tags (no schema change); avatars show to all non-blocked viewers (owner-approved).
 - Profile look (store logo, cover position, layout) is owner-edited profiles columns read by visitors via server projections.

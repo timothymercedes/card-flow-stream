@@ -44,6 +44,7 @@ describe("unapplied follow-up SQL contracts, not live database execution", () =>
   });
   it("adds an AND gate for mixed-audience chat and binds posted user identity", () => {
     expect(sql).toContain('"Chat reads require current audience"');
+    expect(sql).toContain('CREATE POLICY "Chat audience-scoped read" ON public.chat_messages FOR SELECT TO anon,authenticated');
     expect(sql).toContain("AS RESTRICTIVE FOR SELECT TO PUBLIC");
     expect(sql).toContain("WHEN auth.uid() IS NULL THEN false");
     expect(sql).toContain("WITH CHECK(user_id=auth.uid() AND public.security_actor_active()");
@@ -51,7 +52,8 @@ describe("unapplied follow-up SQL contracts, not live database execution", () =>
   });
   it("normalizes existing image arrays internally and exposes no guest association capability", () => {
     expect(body("security_bazaar_media_products")).toContain("unnest(coalesce(p.images,ARRAY[]::text[]))");
-    expect(body("security_bazaar_media_products")).toContain("ORDER BY p.store_id,p.id LIMIT 2");
+    expect(body("security_bazaar_media_products")).toContain("SELECT DISTINCT ON (p.store_id)");
+    expect(body("security_bazaar_media_products")).toContain("ORDER BY p.store_id,(p.status='published') DESC NULLS LAST,p.id LIMIT 2");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.security_bazaar_media_products(uuid,text) FROM PUBLIC,anon,authenticated");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.security_bazaar_media_products(uuid,text) TO service_role");
   });

@@ -85,6 +85,11 @@ $$;
 REVOKE ALL ON FUNCTION public.can_see_mod_chat(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.can_see_mod_chat(uuid) TO authenticated,service_role;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
+-- Replace the exact known permissive predicate too: guest queries must never
+-- evaluate a revoked authenticated-only helper on private rows they cannot see.
+DROP POLICY IF EXISTS "Chat audience-scoped read" ON public.chat_messages;
+CREATE POLICY "Chat audience-scoped read" ON public.chat_messages FOR SELECT TO anon,authenticated
+USING(CASE WHEN audience='public' THEN true WHEN auth.uid() IS NULL THEN false ELSE public.can_see_mod_chat(stream_id) END);
 DROP POLICY IF EXISTS "Chat reads require current audience" ON public.chat_messages;
 CREATE POLICY "Chat reads require current audience" ON public.chat_messages AS RESTRICTIVE FOR SELECT TO PUBLIC
 USING(CASE WHEN audience='public' THEN true WHEN auth.uid() IS NULL THEN false ELSE public.can_see_mod_chat(stream_id) END);
@@ -98,13 +103,13 @@ WITH CHECK(user_id=auth.uid() AND public.security_actor_active() AND (audience='
 -- not fetched capabilities. Supplier query parameters are not forwarded.
 CREATE OR REPLACE FUNCTION public.security_bazaar_media_products(_store uuid,_ref text)
 RETURNS TABLE(id uuid,store_id uuid,status text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-  SELECT p.id,p.store_id,p.status FROM public.bazaar_products p
+  SELECT DISTINCT ON (p.store_id) p.id,p.store_id,p.status FROM public.bazaar_products p
   WHERE length(_ref) BETWEEN 1 AND 1500 AND (_store IS NULL OR p.store_id=_store)
     AND EXISTS(SELECT 1 FROM unnest(coalesce(p.images,ARRAY[]::text[])) AS image(value)
       WHERE CASE WHEN _store IS NULL THEN regexp_replace(image.value,'[?#].*$','')=_ref
         ELSE regexp_replace(regexp_replace(image.value,'[?#].*$',''),
           '^https?://[^/]+/storage/v1/object/(public|sign|authenticated)/bazaar-media/','')=_ref END)
-  ORDER BY p.store_id,p.id LIMIT 2;
+  ORDER BY p.store_id,(p.status='published') DESC NULLS LAST,p.id LIMIT 2;
 $$;
 REVOKE ALL ON FUNCTION public.security_bazaar_media_products(uuid,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.security_bazaar_media_products(uuid,text) TO service_role;

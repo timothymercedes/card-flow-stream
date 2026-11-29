@@ -7,6 +7,17 @@ import { z } from "zod";
 
 export const OPEN_TRADE_STATUSES = ["pending", "accepted", "shipped", "delivered"] as const;
 
+/** Caller RLS must authorize every selected card before a definer is invoked. */
+async function assertTradeCardSelection(db: any, userId: string, toUser: string, fromCardIds: string[], toCardIds: string[]) {
+  for (const [owner, ids] of [[userId, fromCardIds], [toUser, toCardIds]] as const) {
+    if (!ids.length) continue;
+    const result = await db.from("vault_cards").select("id,user_id").eq("user_id", owner).in("id", ids);
+    if (result.error || result.data?.length !== ids.length || result.data.some((card: any) => card.user_id !== owner)) {
+      throw new Error("Card unavailable for this trade");
+    }
+  }
+}
+
 
 // ---------- trade builder data (my offerable cards + their tradeable cards) ----------
 export const getTradeBuilderData = createServerFn({ method: "GET" })
@@ -70,6 +81,7 @@ export const createTrade = createServerFn({ method: "POST" })
     if (data.toUser === userId) throw new Error("You cannot trade with yourself");
     if (data.fromCardIds.length + data.toCardIds.length === 0 && data.cashAmount === 0)
       throw new Error("A trade must include at least one card or cash");
+    await assertTradeCardSelection(context.supabase, userId, data.toUser, data.fromCardIds, data.toCardIds);
 
     const { data: id, error } = await context.supabase.rpc("trade_create", {
       p_to: data.toUser, p_from_cards: data.fromCardIds, p_to_cards: data.toCardIds,
@@ -153,8 +165,9 @@ export const respondToTrade = createServerFn({ method: "POST" })
   .inputValidator((input) => respondSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (data.action === "counter") {
-      const { data: trade, error: readError } = await context.supabase.from("trades").select("from_user").eq("id", data.tradeId).single();
-      if (readError || !trade) throw new Error("Trade not found");
+      const { data: trade, error: readError } = await context.supabase.from("trades").select("from_user,to_user,status").eq("id", data.tradeId).single();
+      if (readError || !trade || trade.to_user !== context.userId || trade.status !== "pending") throw new Error("Trade not found");
+      await assertTradeCardSelection(context.supabase, context.userId, trade.from_user, data.fromCardIds ?? [], data.toCardIds ?? []);
       const { data: newTradeId, error } = await context.supabase.rpc("trade_create", {
         p_to: trade.from_user, p_from_cards: data.fromCardIds ?? [], p_to_cards: data.toCardIds ?? [],
         p_cash: data.cashAmount ?? 0, p_direction: data.cashDirection ?? "none", p_message: data.message, p_parent: data.tradeId,
@@ -202,8 +215,8 @@ export const rateTrade = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: trade, error } = await supabaseAdmin
-      .from("trades").select("*").eq("id", data.tradeId).single();
+    const { data: trade, error } = await context.supabase
+      .from("trades").select("id,from_user,to_user,status").eq("id", data.tradeId).single();
     if (error || !trade) throw new Error("Trade not found");
     if (trade.from_user !== userId && trade.to_user !== userId) throw new Error("Not allowed");
     if (trade.status !== "completed") throw new Error("You can only rate completed trades");

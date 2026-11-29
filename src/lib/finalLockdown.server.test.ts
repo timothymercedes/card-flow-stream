@@ -9,7 +9,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { 
 vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [] }));
 vi.mock("@/lib/stripe.server", () => ({ getStripe: () => state.provider, calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
-import { getTradeDiscovery, getTradeBuilderData } from "./trades.functions";
+import { getTradeDiscovery, getTradeBuilderData, createTrade, respondToTrade } from "./trades.functions";
 import { listComingSoonProducts, getComingSoonProduct } from "./bazaarComingSoon.functions";
 import { createConnectLoginLink, createConnectOnboardingLink, createConnectUpdateLink, adminCreateConnectLoginLink } from "./stripe-connect.functions";
 import { setDefaultPaymentMethod, removePaymentMethod } from "./buyerPayments.functions";
@@ -25,6 +25,7 @@ function client(rls: boolean) {
     const q: any = {
       select: () => q, eq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] === v); return q; },
       neq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] !== v); return q; },
+      lt: (k: string, v: string) => { rows = rows.filter((r) => typeof r[k] === "string" && r[k] < v); return q; },
       in: (k: string, v: unknown[]) => { rows = rows.filter((r) => v.includes(r[k])); return q; },
       or: () => q, order: () => q, limit: (n: number) => { rows = rows.slice(0, n); return q; },
       update: () => { state.writes.push(table); return q; }, delete: () => { state.writes.push(table); return q; }, insert: (data: any) => { state.writes.push(table); rows = [{ id: "new-fixture", ...data }]; return q; },
@@ -58,7 +59,7 @@ describe("customer adoption and stored-intent operation boundaries", () => {
     expect(provider.customers.search).toHaveBeenCalledOnce();
   });
   function intentFixture() {
-    const offer = { id: "offer", buyer_id: "caller", queue_item_id: "item", amount: 10, status: "pending", turn: "buyer", payment_status: "authorized", payment_intent_id: "pi_fixture", stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture", auction_queue: { host_id: "seller", sold_to: null } };
+    const offer = { id: "offer", buyer_id: "caller", queue_item_id: "item", amount: 10, status: "pending", turn: "buyer", expires_at: "2026-01-01", payment_status: "authorized", payment_intent_id: "pi_fixture", stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture", auction_queue: { host_id: "seller", sold_to: null } };
     const intent = { id: "pi_fixture", amount: 1000, currency: "usd", customer: "cus_fixture", payment_method: "pm_fixture", metadata: { kind: "queue_offer", buyer_id: "caller", seller_id: "seller", queue_item_id: "item" } };
     state.rows["queue_offers"] = [offer];
     state.provider.paymentIntents = { retrieve: vi.fn(async () => intent), cancel: vi.fn(async () => ({})), capture: vi.fn() };
@@ -76,22 +77,23 @@ describe("customer adoption and stored-intent operation boundaries", () => {
     expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.provider.paymentIntents.capture).not.toHaveBeenCalled();
   });
   it("preserves verified buyer cancellation without a caller-client financial write", async () => {
-    intentFixture(); expect(await run(cancelOffer, { offerId: "offer" })).toEqual({ ok: true });
+    const { offer } = intentFixture(); offer.expires_at = "2099-01-01"; expect(await run(cancelOffer, { offerId: "offer" })).toEqual({ ok: true });
     expect(state.provider.paymentIntents.cancel).toHaveBeenCalledOnce();
   });
   it.each([cancelOffer, buyerDeclineCounter])("denies a poisoned stored payment in buyer cancellation paths", async (fn) => {
-    const { offer, intent } = intentFixture(); offer.status = "countered"; intent.metadata.buyer_id = "other";
+    const { offer, intent } = intentFixture(); offer.status = "countered"; offer.expires_at = "2099-01-01"; intent.metadata.buyer_id = "other";
     await expect(run(fn, { offerId: "offer" })).rejects.toThrow("Offer payment ownership could not be verified.");
     expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
   });
   it.each([acceptOffer, declineOffer])("denies seller mutation of a foreign payment before capture/cancel", async (fn) => {
-    const { offer, intent } = intentFixture(); offer.auction_queue.host_id = "caller"; intent.metadata.seller_id = "other";
+    const { offer, intent } = intentFixture(); offer.auction_queue.host_id = "caller"; offer.expires_at = "2099-01-01"; intent.metadata.seller_id = "other";
     await expect(run(fn, { offerId: "offer" })).rejects.toThrow("Offer payment ownership could not be verified.");
     expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.provider.paymentIntents.capture).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
   });
   it("expiry job preserves an unverifiable row without provider mutations", async () => {
     const { intent } = intentFixture(); intent.metadata.buyer_id = "other";
     expect(await expireOffersInternal()).toEqual({ expired: 0 });
+    expect(state.provider.paymentIntents.retrieve).toHaveBeenCalledOnce();
     expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
   });
 });
@@ -199,6 +201,25 @@ describe("actual discovery and builder respect caller RLS on both private paths"
   });
   it("fails closed on a database authorization failure", async () => {
     state.failure = true; await expect(run(getTradeDiscovery)).rejects.toThrow("Trade discovery is unavailable.");
+  });
+  it("create refuses selected private counterpart cards and cross-user offered cards", async () => {
+    cards("private");
+    await expect(run(createTrade, { toUser: "other", fromCardIds: ["my-card"], toCardIds: ["their-card"], cashAmount: 0 })).rejects.toThrow("Card unavailable for this trade");
+    cards("public");
+    await expect(run(createTrade, { toUser: "other", fromCardIds: ["their-card"], toCardIds: [], cashAmount: 0 })).rejects.toThrow("Card unavailable for this trade");
+    expect(state.writes).toEqual([]);
+  });
+  it("create preserves visible two-sided trades with caller-derived ownership", async () => {
+    cards("public");
+    expect(await run(createTrade, { toUser: "other", fromCardIds: ["my-card"], toCardIds: ["their-card"], cashAmount: 0 })).toEqual({ id: true });
+    expect(state.adminReads).toBe(0);
+  });
+  it("counter refuses unrelated parent ownership and hidden counterpart selections", async () => {
+    cards("public"); state.rows["trades"] = [{ id: "parent", from_user: "other", to_user: "unrelated", status: "pending" }];
+    await expect(run(respondToTrade, { action: "counter", tradeId: "parent" })).rejects.toThrow("Trade not found");
+    cards("private"); state.rows["trades"] = [{ id: "parent", from_user: "other", to_user: "caller", status: "pending" }];
+    await expect(run(respondToTrade, { action: "counter", tradeId: "parent", toCardIds: ["their-card"], fromCardIds: ["my-card"] })).rejects.toThrow("Card unavailable for this trade");
+    expect(state.writes).toEqual([]);
   });
 });
 
