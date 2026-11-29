@@ -10,17 +10,6 @@ export type AwardXpResult = { new_xp: number; new_level: number; leveled_up: boo
 export type DailyLoginResult = { streak: number; xp_awarded: number; already_claimed: boolean };
 export type QuestBumpResult = { progress: number; target: number; completed: boolean; xp_awarded: number };
 
-/** Award XP to the current user. Reasons: 'bid', 'win', 'sale', 'story', 'follow', 'tip', 'share', etc. */
-export async function awardXp(amount: number, reason: string, refId?: string): Promise<AwardXpResult | null> {
-  const { data, error } = await (supabase.rpc as any)("award_xp", {
-    _amount: amount,
-    _reason: reason,
-    _ref_id: refId ?? null,
-  });
-  if (error) { console.warn("[xp] award failed", error.message); return null; }
-  return (Array.isArray(data) ? data[0] : data) as AwardXpResult;
-}
-
 /** Claim today's daily-login bonus. Idempotent — returns already_claimed=true if already done today. */
 export async function claimDailyLogin(): Promise<DailyLoginResult | null> {
   const { data, error } = await (supabase.rpc as any)("claim_daily_login");

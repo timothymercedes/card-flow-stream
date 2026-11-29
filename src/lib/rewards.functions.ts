@@ -198,15 +198,28 @@ export const claimReward = createServerFn({ method: "POST" })
     if (!def) throw new Error("Reward not available");
 
     // Re-verify eligibility server-side before granting.
+    // Computed rewards are re-derived from unsold, non-demo vault cards, then recorded as
+    // ready by the service-only progress function; the database redeems only ready rows, once.
     if (def.type === "set_completion") {
       if (!contextKey) throw new Error("Missing set");
       const books = await computeCollectionBooks(supabaseAdmin, userId);
       const book = books.find((b) => b.key === contextKey);
-      if (!book || !book.complete) throw new Error("This set isn't complete yet");
+      if (!book || !book.official || book.knownTotal <= 0 || !book.complete) throw new Error("This set isn't complete yet");
+      const { error: progErr } = await (supabaseAdmin.rpc as any)("record_reward_progress_for", {
+        _user_id: userId, _def_slug: def.slug, _progress: book.ownedDistinct, _target: book.knownTotal,
+        _context_key: book.key, _context_label: book.setName,
+      });
+      if (progErr) throw new Error("Couldn't verify this reward");
     } else if (def.type === "milestone") {
+      const target = def.threshold ?? 0;
       const books = await computeCollectionBooks(supabaseAdmin, userId);
-      const completed = books.filter((b) => b.official && b.complete).length;
-      if (completed < (def.threshold ?? Infinity)) throw new Error("Milestone not reached yet");
+      const completed = books.filter((b) => b.official && b.knownTotal > 0 && b.complete).length;
+      if (target <= 0 || completed < target) throw new Error("Milestone not reached yet");
+      const { error: progErr } = await (supabaseAdmin.rpc as any)("record_reward_progress_for", {
+        _user_id: userId, _def_slug: def.slug, _progress: Math.min(completed, target), _target: target,
+        _context_key: contextKey, _context_label: null,
+      });
+      if (progErr) throw new Error("Couldn't verify this reward");
     } else {
       // achievement / community / event: a system must have marked it ready.
       const { data: claim } = await supabaseAdmin

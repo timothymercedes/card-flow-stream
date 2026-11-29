@@ -343,24 +343,8 @@ export const challengeUser = createServerFn({ method: "POST" })
     return resolvePvpBattle(supabaseAdmin, me, them, userId, !!f);
   });
 
-// ---- Training XP hook (reusable across platform activity) ----
-export const awardCompanionXp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { companionId: string; amount: number; reason?: string }) => d)
-  .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-    const amt = Math.max(0, Math.min(500, Math.round(data.amount)));
-    const { data: c, error } = await supabase
-      .from("arena_companions").select("id, xp").eq("id", data.companionId).eq("user_id", userId).maybeSingle();
-    if (error || !c) throw new Error("Companion not found");
-    const newXp = (c as any).xp + amt;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: upErr } = await supabaseAdmin
-      .from("arena_companions").update({ xp: newXp, level: companionLevel(newXp) })
-      .eq("id", data.companionId).eq("user_id", userId);
-    if (upErr) throw new Error(upErr.message);
-    return { xp: newXp, level: companionLevel(newXp), awarded: amt };
-  });
+// Companion XP is granted only inside verified server outcomes (battles, challenges,
+// set rewards); there is deliberately no caller-chosen XP amount endpoint.
 
 // ---- PVE: battle a computer opponent (training) ----
 // Capped, reduced rewards. NO arena_rank / season_wins / leaderboard points are
@@ -603,11 +587,6 @@ export const claimMission = createServerFn({ method: "POST" })
     if (!mission) throw new Error("Unknown mission");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Already claimed?
-    const { data: prior } = await supabaseAdmin
-      .from("arena_mission_claims").select("id")
-      .eq("user_id", userId).eq("mission_key", mission.key).maybeSingle();
-    if (prior) throw new Error("Reward already claimed");
 
     // Verify progress server-side from this user's battle history.
     const { data: rows } = await supabaseAdmin
@@ -624,6 +603,11 @@ export const claimMission = createServerFn({ method: "POST" })
       iWon: b.winner_companion_id != null && mineIds.has(b.winner_companion_id),
     }));
     if (mission.count(battles) < mission.goal) throw new Error("Mission not complete yet");
+
+    // Reserve the one-time claim first (unique user+mission) so concurrent replays cannot pay twice.
+    const { error: claimErr } = await supabaseAdmin.from("arena_mission_claims")
+      .insert({ user_id: userId, mission_key: mission.key });
+    if (claimErr) throw new Error("Reward already claimed");
 
     // Grant the payout.
     let grantedLabel = mission.reward;
@@ -642,10 +626,6 @@ export const claimMission = createServerFn({ method: "POST" })
       }
       grantedLabel = cosmetic.name;
     }
-
-    const { error: claimErr } = await supabaseAdmin.from("arena_mission_claims")
-      .insert({ user_id: userId, mission_key: mission.key });
-    if (claimErr) throw new Error(claimErr.message);
 
     return { ok: true, reward: grantedLabel };
   });
