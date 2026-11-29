@@ -12041,6 +12041,10 @@ export type Database = {
         Args: { _story_owner: string; _viewer: string; _visibility: string }
         Returns: boolean
       }
+      can_view_stream_presence: {
+        Args: { _stream_id: string }
+        Returns: boolean
+      }
       can_view_vault: {
         Args: { _owner: string; _viewer: string; _visibility: string }
         Returns: boolean

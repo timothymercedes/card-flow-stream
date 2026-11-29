@@ -76,13 +76,12 @@ export function KOModal({
       const profMap = new Map((profs || []).map((p: any) => [p.id, p as Profile]));
 
       // viewer counts
-      const cutoff = new Date(Date.now() - 90_000).toISOString();
       const ids = streams.map((s: any) => s.id);
       const { data: pres } = ids.length
-        ? await supabase.from("live_stream_presence").select("stream_id").in("stream_id", ids).gte("last_seen_at", cutoff)
+        ? await (supabase.rpc as any)("live_stream_viewer_counts", { _stream_ids: ids })
         : { data: [] as any[] };
       const counts: Record<string, number> = {};
-      (pres || []).forEach((r: any) => { counts[r.stream_id] = (counts[r.stream_id] || 0) + 1; });
+      (pres || []).forEach((r: any) => { counts[r.stream_id] = r.viewers; });
 
       // If query is empty, prefer username matches too
       let merged = streams.map((s: any) => ({ ...s, profile: profMap.get(s.seller_id) || null, viewers: counts[s.id] || 0 }));

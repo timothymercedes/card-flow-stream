@@ -547,6 +547,13 @@
       "when": 1795992471962,
       "tag": "0077_security_0082_presence_profiles_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795992611710,
+      "tag": "0078_security_0083_presence_scoped",
+      "breakpoints": true
     }
   ]
 }
