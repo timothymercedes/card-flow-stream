@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { X, Globe, Users, Lock, Camera, ImagePlus, Type, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { publishStory } from "@/lib/storyPublish.functions";
 import { MAX_STORY_ITEMS, MAX_VIDEO_SECONDS, STORY_STICKERS, type StoryOverlay } from "@/lib/stories";
 
 type Item = { file: File; url: string; video: boolean; overlays: StoryOverlay[]; status: "ready" | "uploading" | "done" | "failed" };
@@ -19,6 +21,7 @@ function videoSeconds(url: string) {
 
 export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const { user, profile } = useAuth();
+  const publish = useServerFn(publishStory);
   const [items, setItems] = useState<Item[]>([]);
   const [sel, setSel] = useState(0);
   const [visibility, setVisibility] = useState<(typeof VIS)[number]["v"]>("public");
@@ -64,6 +67,7 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
     setBusy(true);
     const sequence = items.length > 1 ? crypto.randomUUID() : null;
     let ok = 0;
+    let pending = 0;
     for (let i = 0; i < items.length; i++) {
       const it = items[i]!;
       if (it.status === "done") { ok++; continue; }
@@ -73,21 +77,12 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
         const path = `${user.id}/${Date.now()}-${i}.${ext}`;
         const { error: upErr } = await supabase.storage.from("stories").upload(path, it.file, { contentType: it.file.type });
         if (upErr) throw upErr;
-        if (!it.video) {
-          try {
-            // Moderation already accepts data:image. Do not mint a transferable
-            // storage capability for an upload, even for its owner.
-            const image = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Upload failed")); reader.onerror = () => reject(new Error("Upload failed")); reader.readAsDataURL(it.file); });
-            const { data: mod } = await supabase.functions.invoke("moderate-image", { body: { image_url: image } });
-            if (mod && (mod as any).allowed === false) { await supabase.storage.from("stories").remove([path]); throw new Error(`Blocked: ${(mod as any).reason || "inappropriate content"}`); }
-          } catch (e: any) { if (String(e?.message).startsWith("Blocked")) throw e; }
-        }
-        const { error } = await supabase.from("stories").insert({
-          user_id: user.id, username: profile.username, avatar_url: profile.avatar_url, image_url: path,
-          caption: i === 0 && caption.trim() ? caption.trim().slice(0, 300) : null, visibility,
-          media_type: it.video ? "video" : "image", sequence_id: sequence, overlays: it.overlays as any,
-        });
-        if (error) throw error;
+        const res = await publish({ data: {
+          path, caption: i === 0 && caption.trim() ? caption.trim().slice(0, 300) : null, visibility,
+          mediaType: it.video ? "video" : "image", sequenceId: sequence, overlays: it.overlays,
+        } });
+        if (!res.ok) { await supabase.storage.from("stories").remove([path]); throw new Error(`Blocked: ${res.reason || "inappropriate content"}`); }
+        if (res.status === "pending") pending++;
         ok++;
         setItems((c) => c.map((x, j) => (j === i ? { ...x, status: "done" } : x)));
       } catch (e: any) {
@@ -96,7 +91,7 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
       }
     }
     setBusy(false);
-    if (ok === items.length) { toast.success(ok > 1 ? `Story posted (${ok} parts)` : "Story posted"); onPosted(); onClose(); }
+    if (ok === items.length) { toast.success(pending ? "Story posted — it will show once review finishes" : ok > 1 ? `Story posted (${ok} parts)` : "Story posted"); onPosted(); onClose(); }
     else if (ok) { onPosted(); toast.error("Some parts failed — tap Post again to retry them"); }
   }
 

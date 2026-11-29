@@ -505,6 +505,13 @@
       "when": 1795976785904,
       "tag": "0071_security_0076_authorization_followup",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1795985857581,
+      "tag": "0072_security_0077_six_findings",
+      "breakpoints": true
     }
   ]
 }

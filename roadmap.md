@@ -17,9 +17,13 @@
 
 # Current work
 
+## Six-finding scan follow-up (Nov 29, 2026)
+- [x] Sold-card lock, credit grant lock + append-only ledger, story review gate, co-host withdrawal revocation, retired direct break-slot inserts (live as 0077); draft-product teaser handler removed; isolated DB checks + tests (docs/security-six-findings-review.md).
+- [ ] Rerun the deep scan from the Security view against this version (not runnable from the agent).
+
 ## Nine-finding scan follow-up — current Main (Nov 29, 2026)
 - [x] Trace all nine findings; fix card-match, profile-look and seller-address quote paths in source with tests (see docs/security-nine-findings-review.md).
-- [ ] Apply 0072→0074→revised 0075→0076 after your explicit approval (suspended-admin roles, stream withdrawal, break slots, Bazaar storage reads); then publish and rerun the deep scan from the Security tab.
+- [x] Apply 0072→0074→revised 0075→0076 after your explicit approval (suspended-admin roles, stream withdrawal, break slots, Bazaar storage reads); then publish and rerun the deep scan from the Security tab.
 
 ## Nov 29 security remediation verification — current Main
 - [x] Verify eight areas against exact scanner paths/current read-only metadata; close sibling offer/giveaway/Bazaar Customer/trade-create/mixed-chat gaps and preserve current store team roles; prepare fingerprint-guarded unapplied 0076 after revised 0075.

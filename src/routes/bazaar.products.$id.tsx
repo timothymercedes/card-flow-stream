@@ -9,7 +9,6 @@ import { StoreBadge } from "@/components/bazaar/BazaarCards";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/lib/bazaar";
 import { getBazaarShoppingProducts } from "@/lib/bazaarShopping.functions";
-import { getComingSoonProduct } from "@/lib/bazaarComingSoon.functions";
 import { addCartItem, buyable, variantLabel, variantOptions, optionGroups, matchingVariant } from "@/lib/bazaarShopping";
 import { useBazaarCart } from "@/hooks/useBazaarCart";
 import { toast } from "sonner";
@@ -18,8 +17,7 @@ import { availabilityLabel, deliveryWindow } from "@/lib/bazaarPricing";
 const productQuery = (id: string) => queryOptions({ queryKey: ["bazaar-shopping", id], queryFn: async () => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const live = (await getBazaarShoppingProducts({ data: { ids: [id] } }))[0];
-  if (live) return live;
-  return (await getComingSoonProduct({ data: { id } })) as (typeof live & { checking?: boolean }) | null;
+  return live ? (live as typeof live & { checking?: boolean }) : null;
 }, staleTime: 0 });
 
 export const Route = createFileRoute("/bazaar/products/$id")({

@@ -8,7 +8,6 @@ import { ShoppingBag, ShoppingCart, Store, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BAZAAR_DEPARTMENTS, fetchActiveStores, fetchNewProducts } from "@/lib/bazaar";
 import { ProductCard, StoreCard, type BazaarProductRow, type BazaarStoreRow } from "@/components/bazaar/BazaarCards";
-import { listComingSoonProducts } from "@/lib/bazaarComingSoon.functions";
 import { BazaarImage } from "@/components/bazaar/BazaarImage";
 import { formatCents, lowestPriceCents } from "@/lib/bazaar";
 import { DepartmentPhoto } from '@/components/DepartmentPhoto';
@@ -35,8 +34,7 @@ function BazaarHome() {
   const [open, setOpen] = useState(false);
   const stores = useQuery({ queryKey: ["bazaar", "stores"], queryFn: fetchActiveStores });
   const products = useQuery({ queryKey: ["bazaar", "products", dept ?? ""], queryFn: async () => {
-    const [live, soon] = await Promise.all([fetchNewProducts(dept), listComingSoonProducts({ data: { dept } }).catch(() => [])]);
-    return [...live, ...soon];
+    return fetchNewProducts(dept);
   } });
 
   const marketKey = dept ? Object.keys(BAZAAR_DEPT).find((k) => BAZAAR_DEPT[k] === dept) : undefined;

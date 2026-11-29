@@ -10,7 +10,7 @@ vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [
 vi.mock("@/lib/stripe.server", () => ({ getStripe: () => state.provider, calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
 import { getTradeDiscovery, getTradeBuilderData, createTrade, respondToTrade } from "./trades.functions";
-import { listComingSoonProducts, getComingSoonProduct } from "./bazaarComingSoon.functions";
+import { existsSync, readFileSync } from "node:fs";
 import { createConnectLoginLink, createConnectOnboardingLink, createConnectUpdateLink, adminCreateConnectLoginLink } from "./stripe-connect.functions";
 import { setDefaultPaymentMethod, removePaymentMethod } from "./buyerPayments.functions";
 import { createOffer as createOfferExtracted } from "./createOffer.functions";
@@ -224,8 +224,11 @@ describe("actual discovery and builder respect caller RLS on both private paths"
 });
 
 describe("public unpublished catalog endpoints", () => {
-  it("returns no drafts for list or guessed detail IDs, without privileged queries", async () => {
-    expect(await run(listComingSoonProducts)).toEqual([]); expect(await run(getComingSoonProduct, { id: "draft" })).toBeNull(); expect(state.adminReads).toBe(0); expect(state.reads).toEqual([]);
+  it("has no public draft-teaser handler and shopping reads only published rows in active stores", () => {
+    expect(existsSync("src/lib/bazaarComingSoon.functions.ts")).toBe(false);
+    const shopping = readFileSync("src/lib/bazaarShopping.functions.ts", "utf8");
+    expect(shopping).toContain('.eq("status", "published").eq("bazaar_stores.status", "active")');
+    for (const route of ["src/routes/bazaar.index.tsx", "src/routes/bazaar.products.$id.tsx"]) expect(readFileSync(route, "utf8")).not.toMatch(/ComingSoon/);
   });
 });
 
