@@ -9600,6 +9600,7 @@ export type Database = {
       stream_moderators: {
         Row: {
           created_at: string
+          grant_source: string
           host_id: string
           id: string
           mod_user_id: string
@@ -9608,6 +9609,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          grant_source?: string
           host_id: string
           id?: string
           mod_user_id: string
@@ -9616,6 +9618,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          grant_source?: string
           host_id?: string
           id?: string
           mod_user_id?: string
@@ -12722,6 +12725,10 @@ export type Database = {
       }
       reconcile_sold_items: { Args: never; Returns: number }
       reconcile_stale_payments: { Args: never; Returns: number }
+      reconfirm_stream_moderator: {
+        Args: { _moderator_id: string }
+        Returns: undefined
+      }
       record_appeal_decision: {
         Args: {
           p_appeal_id: string

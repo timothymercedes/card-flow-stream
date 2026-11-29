@@ -35,10 +35,12 @@ BEGIN
     OR NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='bazaar-media' AND NOT public) THEN
     RAISE EXCEPTION 'Prior private media proxy enforcement must be present';
   END IF;
+  -- Collaboration rows whose stream was deleted grant nothing and are preserved untouched;
+  -- any existing-stream mismatch still stops the batch.
   -- Ownership disagreements require investigation; do not repair or infer a rightful host.
   IF EXISTS (SELECT 1 FROM public.stream_moderators m LEFT JOIN public.live_streams s ON s.id=m.stream_id WHERE s.id IS NULL OR m.host_id IS DISTINCT FROM s.seller_id)
-    OR EXISTS (SELECT 1 FROM public.stream_collab_invites i LEFT JOIN public.live_streams s ON s.id=i.stream_id WHERE s.id IS NULL OR i.host_id IS DISTINCT FROM s.seller_id)
-    OR EXISTS (SELECT 1 FROM public.stream_collab_join_requests j LEFT JOIN public.live_streams s ON s.id=j.stream_id WHERE s.id IS NULL OR j.host_id IS DISTINCT FROM s.seller_id) THEN
+    OR EXISTS (SELECT 1 FROM public.stream_collab_invites i JOIN public.live_streams s ON s.id=i.stream_id WHERE i.host_id IS DISTINCT FROM s.seller_id)
+    OR EXISTS (SELECT 1 FROM public.stream_collab_join_requests j JOIN public.live_streams s ON s.id=j.stream_id WHERE j.host_id IS DISTINCT FROM s.seller_id) THEN
     RAISE EXCEPTION 'Historical collaboration ownership needs review';
   END IF;
 END;

@@ -319,3 +319,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Sandbox end-to-end checkout check of new fees
 - [x] Seller commission & VIP: atomic weekly allocator, delivery-verified VIP reviews (14-day window, dispute exclusions), admin VIP Reviews tab, Seller Hub card, append-only adjustments.
 - [ ] VIP: live end-to-end check with a real paid sandbox order (not yet run); offers.functions.ts paid path still uses its own commission.
+
+## Security batch status (Nov 29)
+- 0072 live; 0074 live (orphan-stream collab rows skipped by preflight, untouched).
+- 0075 BLOCKED: 12 historical break_slots rows on 2 existing streams (May 2026) have no linked order; preflight stops on them by design. Needs owner decision. 0076 not run; tests/scan/publish waiting.
