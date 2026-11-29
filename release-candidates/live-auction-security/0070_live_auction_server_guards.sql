@@ -26,7 +26,6 @@ DECLARE
   _dup_id uuid;
 BEGIN
   IF _uid IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
-  PERFORM set_config('app.auction_rpc', 'on', true);
   IF _amount IS NULL OR _amount <= 0 THEN RAISE EXCEPTION 'Invalid bid amount'; END IF;
   IF public.is_bid_restricted(_uid) THEN RAISE EXCEPTION 'Account is currently restricted from bidding. Contact support.'; END IF;
 
@@ -131,7 +130,6 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Stream not found';
   END IF;
-  PERFORM set_config('app.auction_rpc', 'on', true);
 
   IF _s.mode = 'show_off' OR _s.stream_type = 'show_off' THEN
     RAISE EXCEPTION 'Flex streams are social-only and cannot finalize auctions';
@@ -261,7 +259,6 @@ DECLARE
   _result jsonb;
 BEGIN
   IF _uid IS NULL THEN RAISE EXCEPTION 'Not authenticated'; END IF;
-  PERFORM set_config('app.auction_rpc', 'on', true);
   IF public.is_bid_restricted(_uid) THEN RAISE EXCEPTION 'Account is currently restricted from bidding. Contact support.'; END IF;
 
   SELECT * INTO _s FROM public.live_streams WHERE id = _stream_id FOR UPDATE;
@@ -330,7 +327,6 @@ DECLARE
 BEGIN
   SELECT * INTO _s FROM public.live_streams WHERE id = _stream_id FOR UPDATE;
   IF _s.id IS NULL THEN RAISE EXCEPTION 'Stream not found'; END IF;
-  PERFORM set_config('app.auction_rpc', 'on', true);
   IF _s.mode = 'show_off' OR _s.stream_type = 'show_off' THEN
     RAISE EXCEPTION 'Flex streams are social-only and cannot rearm auctions';
   END IF;

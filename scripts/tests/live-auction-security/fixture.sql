@@ -9,6 +9,8 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
     nullif(current_setting('test.uid', true), '')
   )::uuid
 $$;
+GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION auth.uid() TO anon,authenticated,service_role;
 
 CREATE TABLE public.profiles(
   id uuid PRIMARY KEY, username text, shipping_cap numeric, full_name text,
@@ -16,6 +18,7 @@ CREATE TABLE public.profiles(
   bid_restricted_until timestamptz
 );
 CREATE TABLE public.user_roles(user_id uuid, role text);
+CREATE TABLE public.stream_cohost_participants(stream_id uuid, user_id uuid);
 CREATE TABLE public.live_bid_blocks(stream_id uuid, user_id uuid);
 CREATE TABLE public.live_streams(
   id uuid PRIMARY KEY, seller_id uuid NOT NULL, status text, mode text, stream_type text,
@@ -80,7 +83,11 @@ FOR EACH ROW EXECUTE FUNCTION public.live_streams_restrict_bidder_update();
 
 ALTER TABLE public.live_streams ENABLE ROW LEVEL SECURITY;
 CREATE POLICY fixture_stream_select ON public.live_streams FOR SELECT USING(true);
-CREATE POLICY fixture_stream_update ON public.live_streams FOR UPDATE USING(true) WITH CHECK(true);
+CREATE POLICY "Owner updates stream" ON public.live_streams FOR UPDATE
+USING(auth.uid()=seller_id) WITH CHECK(auth.uid()=seller_id);
+-- One isolated row exercises the trigger as a non-owner; every other stream retains owner-only RLS.
+CREATE POLICY fixture_trigger_row_only ON public.live_streams FOR UPDATE
+USING(id='dddddddd-dddd-4ddd-8ddd-dddddddddddd') WITH CHECK(id='dddddddd-dddd-4ddd-8ddd-dddddddddddd');
 GRANT SELECT ON public.live_streams TO anon, authenticated, service_role;
 GRANT UPDATE ON public.live_streams TO authenticated;
 GRANT SELECT ON public.profiles TO authenticated;
@@ -98,5 +105,9 @@ INSERT INTO public.profiles(id,bid_restricted_until) SELECT id,now()+interval '1
 INSERT INTO public.live_streams(id,seller_id,status,mode,stream_type,title,current_item,ends_at,snipe_price) VALUES
 ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','live','auction','auction','Auction','Card',now()+interval '60 seconds',100),
 ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111','live','show_off','auction','Flex mode','Social',now()-interval '1 minute',100),
-('cccccccc-cccc-4ccc-8ccc-cccccccccccc','11111111-1111-4111-8111-111111111111','live','auction','show_off','Flex type','Social',now()-interval '1 minute',100);
+('cccccccc-cccc-4ccc-8ccc-cccccccccccc','11111111-1111-4111-8111-111111111111','live','auction','show_off','Flex type','Social',now()-interval '1 minute',100),
+('dddddddd-dddd-4ddd-8ddd-dddddddddddd','11111111-1111-4111-8111-111111111111','live','auction','auction','Trigger test','Card',now()+interval '60 seconds',100);
+INSERT INTO public.stream_cohost_participants VALUES
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','44444444-4444-4444-8444-444444444444'),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','44444444-4444-4444-8444-444444444444');
 INSERT INTO public.live_bid_blocks VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','55555555-5555-4555-8555-555555555555');

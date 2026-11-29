@@ -24,6 +24,8 @@ UPDATE public.live_streams SET status='live',mode='auction',stream_type='auction
 SQL
 }
 A=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+FLEX_MODE=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb
+FLEX_TYPE=cccccccc-cccc-4ccc-8ccc-cccccccccccc
 SELLER=11111111-1111-4111-8111-111111111111
 BUYER=22222222-2222-4222-8222-222222222222
 BUYER2=33333333-3333-4333-8333-333333333333
@@ -66,6 +68,16 @@ expect_failure 'Only the seller, winning bidder, or admin can finalize' q -c "SE
 q -At -c "SET ROLE authenticated; SET test.uid='$BUYER'; SELECT public.finalize_auction_round('$A')" | grep -q '"ok": true'
 q -At -c "SELECT count(*) FROM public.orders WHERE stream_id='$A' AND buyer_id='$BUYER' AND amount=10" | grep -qx '1'
 q -At -c "SELECT winner_id,winning_bid FROM public.live_streams WHERE id='$A'" | grep -q "$BUYER|10"
+q -c "UPDATE public.live_streams SET ends_at=now()-interval '1 second' WHERE id='$A'" >/dev/null
+q -At -c "SET ROLE authenticated; SET test.uid='$ADMIN'; SELECT public.finalize_auction_round('$A')" | grep -q '"ok": true'
+printf 'Expired admin finalization authorized\n'
+q -c "UPDATE public.live_streams SET ends_at=now()-interval '1 second' WHERE id='$A'" >/dev/null
+q -At -c "SET ROLE authenticated; SET test.uid='$SELLER'; SELECT public.finalize_auction_round('$A')" | grep -q '"ok": true'
+printf 'Expired seller finalization authorized\n'
+reset_auction
+q -c "SET ROLE authenticated; SET test.uid='$OUTSIDER'; SELECT public.place_live_bid('$A',20)" >/dev/null
+q -At -c "SELECT current_bid,current_bidder_id FROM public.live_streams WHERE id='$A'" | grep -q "20|$OUTSIDER"
+printf 'Cohost follows ordinary bidder authorization and has no special finalization rights\n'
 reset_auction
 q -c "SET test.uid='$SELLER'; UPDATE public.live_streams SET status='paused',ends_at=now()-interval '1 second',current_bidder_id='$BUYER' WHERE id='$A'" >/dev/null
 expect_failure 'Only a live auction can be finalized' q -c "SET ROLE authenticated; SET test.uid='$BUYER'; SELECT public.finalize_auction_round('$A')"
@@ -90,6 +102,8 @@ for FLEX in bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb cccccccc-cccc-4ccc-8ccc-ccccccc
   expect_failure 'Flex streams are social-only' q -c "SET ROLE authenticated; SET test.uid='$BUYER'; SELECT public.finalize_auction_round('$FLEX')"
   expect_failure 'Flex streams are social-only' q -c "SET ROLE authenticated; SET test.uid='$SELLER'; SELECT public.rearm_next_round('$FLEX')"
 done
+expect_failure 'Flex streams are social-only' q -c "SET ROLE authenticated; SET test.uid='$OUTSIDER'; SELECT public.place_live_bid('$FLEX_MODE',1)"
+printf 'Cohost Flex direct-RPC bypass denied\n'
 SWEEP=$(q -At -c "SELECT public.sweep_stuck_auctions()")
 printf 'Sweep aggregate: %s\n' "$SWEEP"
 printf '%s' "$SWEEP" | python3 -c "import json,sys; value=json.load(sys.stdin); assert value == {'finalized':0,'rearmed':0,'errors':0}, value"
@@ -125,12 +139,15 @@ set -e
 if [ $((S1+S2)) -eq 0 ]; then echo 'FAIL concurrent instant-win both succeeded'; exit 1; fi
 q -At -c "SELECT (SELECT count(*) FROM public.orders WHERE stream_id='$A'),(SELECT count(*) FROM public.live_bids WHERE stream_id='$A'),max(winning_bid) FROM public.live_streams WHERE id='$A'" | grep -qx '1|1|100'
 
-# Direct table writes cannot choose instant-win timer or clear the server price.
+# Even a caller who sets the former GUC cannot trigger-trust direct writes.
 reset_auction
-q -c "SET ROLE authenticated; SET test.uid='$BUYER'; UPDATE public.live_streams SET current_bid=100,current_bidder_id='$BUYER',ends_at=now(),snipe_price=NULL WHERE id='$A'" >/dev/null
-DIRECT_ROW=$(q -At -c "SELECT current_bid,current_bidder_id,ends_at>now(),snipe_price FROM public.live_streams WHERE id='$A'")
-printf 'Direct-write result: %s\n' "$DIRECT_ROW"
+q -c "SET ROLE authenticated; SET test.uid='$BUYER'; SELECT set_config('app.auction_rpc','on',true); UPDATE public.live_streams SET current_bid=100,current_bidder_id='$BUYER',ends_at=now(),snipe_price=NULL WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'" >/dev/null
+DIRECT_ROW=$(q -At -c "SELECT current_bid,current_bidder_id,ends_at>now(),snipe_price FROM public.live_streams WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd'")
+printf 'Direct-write trigger result: %s\n' "$DIRECT_ROW"
 printf '%s' "$DIRECT_ROW" | grep -q "100|$BUYER|t|100"
+# The normal auction row has owner-only RLS, so the same non-owner write affects zero rows.
+q -c "SET ROLE authenticated; SET test.uid='$BUYER'; UPDATE public.live_streams SET current_bid=100,current_bidder_id='$BUYER',ends_at=now(),snipe_price=NULL WHERE id='$A'" >/dev/null
+q -At -c "SELECT current_bid,current_bidder_id IS NULL,ends_at>now(),snipe_price FROM public.live_streams WHERE id='$A'" | grep -qx '10|t|t|100'
 expect_failure 'permission denied' q -c "SET ROLE authenticated; SET test.uid='$BUYER'; INSERT INTO public.orders(stream_id,buyer_id,amount) VALUES('$A','$BUYER',100)"
 
 # Actual PostgREST HTTP checks with fixture-only JWTs.
@@ -161,6 +178,11 @@ CODE=$(http_code -X POST http://127.0.0.1:55442/rpc/place_live_bid -H "Authoriza
 CODE=$(http_code -X POST http://127.0.0.1:55442/rpc/finalize_auction_round -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"_stream_id\":\"$A\"}")
 [ "$CODE" = '400' ] || { echo "FAIL early finalize HTTP $CODE"; exit 1; }
 grep -q 'Auction timer has not expired' "$D/http.json"
+CODE=$(http_code -X PATCH "http://127.0.0.1:55442/live_streams?id=eq.$A" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'Prefer: return=representation' -d "{\"current_bid\":999,\"current_bidder_id\":\"$BUYER\",\"ends_at\":\"2020-01-01T00:00:00Z\",\"snipe_price\":null}")
+[ "$CODE" = '200' ] || { echo "FAIL non-owner RLS write HTTP $CODE"; exit 1; }
+[ "$(cat "$D/http.json")" = '[]' ] || { echo 'FAIL non-owner RLS write changed a row'; cat "$D/http.json"; exit 1; }
+q -At -c "SELECT current_bid,current_bidder_id,ends_at>now(),snipe_price FROM public.live_streams WHERE id='$A'" | grep -q "20|$BUYER|t|100"
+printf 'Authenticated non-owner direct PostgREST auction write affected zero rows\n'
 CODE=$(http_code -X POST http://127.0.0.1:55442/orders -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "{\"stream_id\":\"$A\",\"buyer_id\":\"$BUYER\",\"amount\":100}")
 [ "$CODE" = '403' ] || { echo "FAIL direct order HTTP $CODE"; exit 1; }
 reset_auction

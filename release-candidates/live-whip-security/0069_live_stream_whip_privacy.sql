@@ -66,15 +66,18 @@ END $$;
 CREATE OR REPLACE FUNCTION public.live_streams_restrict_bidder_update()
  RETURNS trigger
  LANGUAGE plpgsql
- SECURITY DEFINER
+ SECURITY INVOKER
  SET search_path TO 'public'
 AS $function$
 DECLARE
   v_uid uuid := auth.uid();
 BEGIN
-  -- Only the fixed-statement auction SECURITY DEFINER RPCs set this transaction-local marker.
-  -- PostgREST callers cannot execute arbitrary SQL to forge it through a direct table write.
-  IF current_setting('app.auction_rpc', true) = 'on' THEN
+  -- A SECURITY INVOKER trigger sees the outer SECURITY DEFINER RPC owner as current_user.
+  -- Direct bidders remain their own role; there is no client-settable GUC trust signal.
+  IF current_user = (
+    SELECT pg_get_userbyid(c.relowner) FROM pg_class c
+    WHERE c.oid = 'public.live_streams'::regclass
+  ) THEN
     RETURN NEW;
   END IF;
 
