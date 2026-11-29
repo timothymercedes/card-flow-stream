@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { STORE_BANNER_BUCKET, brandingImageExtension, storefrontSocialUrl } from "@/lib/storefrontPresentation";
+import { OwnerDesignStudio, studioDraft } from './OwnerDesignStudio';
+import { croppedImageFile } from '@/lib/designStudio';
 
 const ACCENT_PRESETS = ["#6366f1", "#ec4899", "#f59e0b", "#10b981", "#3b82f6", "#ef4444", "#8b5cf6", "#14b8a6"];
 
@@ -21,6 +23,8 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
   const [myListings, setMyListings] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [logoUrl,setLogoUrl] = useState<string|null>(p?.store_logo_url??null);
 
   useEffect(() => {
     if (!user) return;
@@ -29,6 +33,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         .from("listings")
         .select("id, title, image_url")
         .eq("seller_id", user.id)
+        .eq("visibility", "public").eq("channel", "marketplace").eq("is_demo",false).is("closed_at",null).gt("expires_at",new Date().toISOString()).not("auction_status","in","(draft,private,cancelled)")
         .order("created_at", { ascending: false })
         .limit(40);
       setMyListings(data || []);
@@ -55,7 +60,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
     const featured = featuredText
       .split(/[,\s]+/)
       .map((s) => s.trim())
-      .filter(Boolean)
+      .filter(id=>myListings.some(l=>l.id===id))
       .slice(0, 6);
     const normalized: Social = {};
     for (const [platform, value] of Object.entries(social)) {
@@ -64,7 +69,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
       if (!url) { setBusy(false); return toast.error(`Check your ${platform} link.`); }
       normalized[platform as keyof Social] = url;
     }
-    const { error } = await (supabase.from("profiles") as any)
+    const { data: saved, error } = await (supabase.from("profiles") as any)
       .update({
         bio: bio.slice(0, 280) || null,
         banner_url: bannerUrl || null,
@@ -72,9 +77,10 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         social_links: normalized,
         featured_listing_ids: featured,
       })
-      .eq("id", user.id);
+      .eq("id", user.id).select('bio,banner_url,accent_color,social_links,featured_listing_ids').single();
     setBusy(false);
     if (error) return toast.error(error.message);
+    if(saved.bio!==(bio.slice(0,280)||null)||saved.banner_url!==(bannerUrl||null)) return toast.error('Saved branding could not be verified.');
     await onSaved?.();
     toast.success("Storefront updated");
   }
@@ -89,6 +95,17 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         <p className="text-sm font-bold">Storefront branding</p>
         <p className="text-xs text-muted-foreground">Customize your public store at /seller/{p?.username || "username"}.</p>
       </div>
+      <Button variant="outline" onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?'Close design controls':'Open Store Design Studio'}</Button>
+      {studioOpen&&user&&<OwnerDesignStudio kind="store" name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image'}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
+        const updates:{store_logo_url?:string|null;banner_url?:string|null}={};
+        if(draft.avatar.changed){
+          if(draft.avatar.src){const file=await croppedImageFile(draft.avatar.src,draft.avatar.crop,1,'store-logo',1000);const path=`${user.id}/store-logo-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from('avatars').upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['store_logo_url']=supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;}else updates['store_logo_url']=null;
+        }
+        const banner=draft.panels[0];
+        if(banner?.changed){if(banner.src){const file=await croppedImageFile(banner.src,banner.crop,3,'store-banner');const path=`${user.id}/banner-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['banner_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['banner_url']=null;}
+        if(Object.keys(updates).length){const {data,error}=await supabase.from('profiles').update(updates).eq('id',user.id).select('store_logo_url,banner_url').single();if(error)throw error;for(const [key,value]of Object.entries(updates)){if(data[key as keyof typeof data]!==value)throw new Error('Store image readback failed.');}setLogoUrl(data.store_logo_url);setBannerUrl(data.banner_url??'');}
+        await onSaved?.();
+      }} />}
 
       {/* Banner */}
       <div className="space-y-2">

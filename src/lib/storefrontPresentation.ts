@@ -29,6 +29,7 @@ export function brandingImageExtension(file: { type: string; size: number }) {
 export function storefrontSocialUrl(platform: string, value: string) {
   const v = value.trim();
   if (!v) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:\/\//i.test(v)) return null;
   const origins: Record<string, string> = { instagram: 'https://www.instagram.com/', twitter: 'https://x.com/', tiktok: 'https://www.tiktok.com/@', youtube: 'https://www.youtube.com/@' };
   const candidate = /^https?:\/\//i.test(v) ? v : origins[platform] ? origins[platform] + v.replace(/^@/, '') : `https://${v}`;
   try { const u = new URL(candidate); return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password ? u.href : null; } catch { return null; }

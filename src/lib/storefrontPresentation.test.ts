@@ -32,5 +32,7 @@ describe('storefront presentation rules', () => {
   it('keeps social handles on their platform and rejects malformed links', () => {
     expect(storefrontSocialUrl('instagram', '@collector')).toBe('https://www.instagram.com/collector');
     expect(storefrontSocialUrl('website', 'https://')).toBeNull();
+    expect(storefrontSocialUrl('website', 'javascript:alert(1)')).toBeNull();
+    expect(storefrontSocialUrl('instagram', 'data:text/html,test')).toBeNull();
   });
 });

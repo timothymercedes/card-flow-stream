@@ -18,6 +18,10 @@
 # Current work
 
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Add authenticated personal Design Studio: crop/zoom/focal editing, avatar/cover/collage and appearance previews; save only existing fields and prepare unapplied missing-field schema.
+- [x] Add independent Store Design Studio: logo/banner editing, header/grid/image-ratio previews, existing branding saves and six eligible featured listings.
+- [x] Add canonical store QR generation, SVG/PNG downloads and print/share card; decoded actual 1200px PNGs and independent studio/browser flows pass at 1280/390/360; 541 unit tests pass, 9 pre-existing skipped.
+- [ ] Persist additional appearance settings: blocked on separate approval of design-studio-appearance.sql and reviewed owner handlers; preview-only controls clearly label this limit. No SQL executed for the studio extension.
 - [x] Restore locked personal owner/visitor layout; preserve fail-closed visitor/media access and private account tools.
 - [x] Correct storefront identity/branding refresh, canonical/share/sitemap consistency, listings layout and loading/error states.
 - [x] Correct PB Store TCG/collectibles positioning; preserve separate Bazaar catalog/cart and truthful errors.

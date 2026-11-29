@@ -1,0 +1,85 @@
+import asyncio,json,base64,sys
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.async_api import async_playwright
+sys.dont_write_bytecode = True
+import fixture_base as F
+D=Path("/tmp/browser/design-studios")
+D.mkdir(parents=True,exist_ok=True)
+writes=[];errors=[];results=[]
+F.profile.update(profile_layout='classic',profile_cover_position=50,store_logo_url=F.photo)
+async def handle(route):
+ r=route.request;u=urlparse(r.url)
+ if u.path.endswith('/personal_social_media'): return await route.fulfill(json=F.media)
+ if u.path.endswith('/profiles') and r.method=='PATCH':
+  body=r.post_data_json; writes.append({'table':'profiles','body':body}); F.profile.update(body)
+  return await route.fulfill(json=F.profile)
+ if '/_server' in u.path:
+  name=base64.b64decode(u.path.rsplit('/',1)[-1]+'===').decode(errors='ignore')
+  if 'preparePersonalMedia' in name:return await route.fulfill(json={'result':{'id':'binding-fixture','object_path':F.OWNER+'/new-fixture.jpg'}})
+  if 'removePersonalMedia' in name:return await route.fulfill(json={'result':{'ok':True}})
+ if '/storage/' in u.path and r.method!='GET':
+  writes.append({'table':'storage','path':u.path});return await route.fulfill(json={'Key':'fixture'})
+ await F.handle(route)
+async def slider(page,label,steps):
+ loc=page.get_by_role('slider',name=label,exact=True);await loc.focus()
+ for _ in range(steps):await page.keyboard.press('ArrowRight')
+ return float(await loc.input_value())
+async def drag(page,label):
+ area=page.get_by_role('img',name=label,exact=True);await area.scroll_into_view_if_needed();box=await area.bounding_box();assert box
+ await page.mouse.move(box['x']+box['width']*.5,box['y']+box['height']*.5);await page.mouse.down();await page.mouse.move(box['x']+box['width']*.6,box['y']+box['height']*.55,steps=6);await page.mouse.up()
+async def snap(page,name):
+ await page.screenshot(path=str(D/(name+'.png')))
+ w=await page.evaluate('({width:innerWidth,scroll:document.documentElement.scrollWidth})');assert w['width']==w['scroll'],(name,w)
+async def main():
+ async with async_playwright() as p:
+  b=await p.chromium.launch(headless=True)
+  alias=await p.request.new_context()
+  response=await alias.get('http://localhost:8080/store/layout.review',max_redirects=0)
+  assert response.status==301,(response.status,await response.text())
+  assert response.headers.get('location')=='/seller/layout.review',response.headers
+  await alias.dispose()
+  for width in [1280,390,360]:
+   F.profile.update(profile_layout='classic',profile_cover_position=50)
+   c=await b.new_context(viewport={'width':width,'height':1800 if width==1280 else 844},accept_downloads=True,permissions=['clipboard-read','clipboard-write']);await c.route('**/*',handle)
+   page=await c.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+   await page.goto('http://localhost:8080/@layout.review');await F.signin(page)
+   await page.get_by_role('button',name='Design Studio',exact=True).click()
+   await page.get_by_role('slider',name='Personal avatar zoom').wait_for();await page.locator('.studio-crop img').first.wait_for()
+   await page.get_by_label('Upload Personal avatar',exact=True).set_input_files('/dev-server/src/assets/profile-demo/grading-desk.jpg')
+   assert await slider(page,'Personal avatar zoom',10)>1
+   await drag(page,'Personal avatar crop area');assert float(await page.get_by_role('slider',name='Personal avatar x').input_value())<50
+   await page.get_by_role('button',name='Reset Personal avatar crop').click();assert await page.get_by_role('slider',name='Personal avatar zoom').input_value()=='1'
+   await page.get_by_label('personal Avatar shape',exact=True).select_option('circle');await page.get_by_label('personal Avatar size',exact=True).select_option('large');await page.get_by_label('personal Avatar position',exact=True).select_option('right')
+   await page.get_by_label('personal Header layout',exact=True).select_option('centered')
+   await page.get_by_role('button',name='390px preview',exact=True).click();assert await page.locator('.studio-preview').get_attribute('data-header-layout')=='centered'
+   await page.get_by_role('button',name='Move panel 1 right').click();await page.get_by_role('button',name='Remove panel 3',exact=True).click();await page.get_by_role('button',name='Add collage panel',exact=True).click()
+   await page.get_by_label('personal Cover background',exact=True).select_option('gradient');await slider(page,'personal overlay',10)
+   await page.locator('.studio-preview').scroll_into_view_if_needed();await snap(page,f'{width}-personal-studio-preview')
+   before=len(writes);await page.get_by_role('button',name='Cancel studio',exact=True).click();assert len(writes)==before
+   await page.get_by_role('button',name='Design Studio',exact=True).click();await page.get_by_label('personal Header layout',exact=True).select_option('compact');await page.get_by_role('button',name='Reset to saved',exact=True).click();assert await page.get_by_label('personal Header layout',exact=True).input_value()=='classic'
+   await page.get_by_label('personal Header layout',exact=True).select_option('centered');await slider(page,'Personal avatar zoom',4);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
+   assert F.profile['profile_layout']=='centered';assert all('store_logo_url' not in w.get('body',{}) for w in writes[before:])
+   await page.get_by_role('button',name='Cancel studio',exact=True).click();await page.locator('main[data-personal-layout="centered"]').wait_for()
+   await page.goto('http://localhost:8080/seller/layout.review');await page.get_by_role('button',name='Store QR & share',exact=True).click(); await page.get_by_role('dialog').get_by_role('img',name='QR code for Review Card Studio').wait_for(); await page.get_by_role('dialog').get_by_role('button',name='Close',exact=True).click(); await page.get_by_role('button',name='Customize Store',exact=True).click();await page.get_by_role('button',name='Open Store Design Studio',exact=True).click()
+   await page.get_by_role('slider',name='Store logo zoom').wait_for();assert await slider(page,'Store logo zoom',10)>1
+   await drag(page,'Store banner crop area');assert float(await page.get_by_role('slider',name='Store banner x').input_value())<50
+   await page.get_by_label('store Header layout',exact=True).select_option('compact');await page.get_by_label('store Grid density',exact=True).select_option('compact');await page.get_by_label('store Card image ratio',exact=True).select_option('portrait');await page.get_by_label('store Featured section',exact=True).select_option('grid');await page.get_by_role('button',name='390px preview',exact=True).click()
+   assert await page.locator('.studio-preview').get_attribute('data-card-ratio')=='portrait'
+   await page.get_by_role('img',name='QR code for Review Card Studio').wait_for();assert await page.get_by_role('img',name='QR code for Review Card Studio').get_attribute('data-qr-payload')=='https://pullbidlive.com/seller/layout.review'
+   await page.locator('.studio-preview').scroll_into_view_if_needed();await snap(page,f'{width}-store-studio-preview')
+   for format in ['PNG','SVG']:
+    async with page.expect_download() as d:await page.get_by_role('button',name='Download '+format,exact=True).click()
+    dl=await d.value;await dl.save_as(str(D/f'{width}-qr.{format.lower()}'));assert Path(D/f'{width}-qr.{format.lower()}').stat().st_size>100
+   async with page.expect_popup() as popup: await page.get_by_role('button',name='Print store card',exact=True).click()
+   printed=await popup.value;await printed.wait_for_load_state();assert 'https://pullbidlive.com/seller/layout.review' in await printed.locator('body').inner_text();await printed.screenshot(path=str(D/f'{width}-print-card.png'));await printed.close()
+   await page.get_by_role('button',name='Copy URL',exact=True).click();assert await page.evaluate('navigator.clipboard.readText()')=='https://pullbidlive.com/seller/layout.review'
+   before=len(writes);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for();assert any('store_logo_url' in w.get('body',{}) for w in writes[before:]);assert not any('profile_layout' in w.get('body',{}) for w in writes[before:])
+   await page.get_by_role('button',name='Defaults',exact=True).click();assert await page.get_by_label('store Header layout',exact=True).input_value()=='classic'
+   results.append({'width':width,'crop_zoom_drag':True,'layout_preview':True,'save_cancel_reset':True,'personal_store_independent':True,'qr_downloads':True})
+   await c.close()
+  await b.close()
+  assert not errors,errors
+  (D/'results.json').write_text(json.dumps({'results':results,'errors':errors,'intercepted_writes':writes},indent=2))
+  print(json.dumps(results));print('page errors',errors)
+asyncio.run(main())

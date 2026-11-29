@@ -28,6 +28,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
 import { Paintbrush, Eye } from "lucide-react";
 import { storefrontPath, brandingImageExtension, storefrontSocialUrl } from '@/lib/storefrontPresentation';
+import { StoreShareQR, StoreShareSheet } from '@/components/StoreShareQR';
 
 export const Route = createFileRoute("/seller/$username")({
   validateSearch: zodValidator(z.object({ logFp: z.string().optional(), logUser: z.string().optional(), logFrom: z.string().optional(), logTo: z.string().optional(), fromIdentityAudit: z.boolean().optional() })),
@@ -287,14 +288,15 @@ function StoreContent() {
               <Button className="h-auto min-h-11 whitespace-normal" variant="outline" onClick={() => setBuyerView(true)}><Eye /> Preview as Buyer</Button>
               <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/store">Seller Hub</Link></Button>
               <Button className="h-auto min-h-11 whitespace-normal" asChild variant="ghost"><Link to="/@{$username}" params={{ username: seller.username }}>My Personal Profile</Link></Button>
+              <StoreShareSheet username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />
             </div>
           </div>
         )}
         <Dialog open={customizeOpen && user?.id === seller.id && !buyerView} onOpenChange={setCustomizeOpen}>
-          <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain p-4 sm:p-6 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center">
+          <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-6xl overflow-y-auto overscroll-contain p-4 sm:p-6 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center">
             <DialogTitle>Customize your store</DialogTitle>
             <DialogDescription>Changes apply only to your own store. Use Preview as Buyer to check how it looks.</DialogDescription>
-            <StorefrontBrandingEditor key={customizeOpen ? "editing" : "closed"} branding={seller} onSaved={loadSeller} />
+            <StorefrontBrandingEditor key={customizeOpen ? "editing" : "closed"} branding={{...seller,store_logo_url:storeLogo}} onSaved={loadSeller} />
             <Button variant="outline" onClick={() => { setCustomizeOpen(false); setBuyerView(true); }}><Eye /> Preview as Buyer</Button>
           </DialogContent>
         </Dialog>
@@ -303,6 +305,7 @@ function StoreContent() {
         ) : (
           <Link to="/market" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3.5 w-3.5" /> Back</Link>
         )}
+        {user?.id===seller.id&&!buyerView&&<details className="mb-4 border-b border-border pb-3"><summary className="cursor-pointer py-2 text-sm font-semibold text-primary">Store QR · download &amp; print</summary><StoreShareQR username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} /></details>}
 
         {liveStreamId && (
           <Link
