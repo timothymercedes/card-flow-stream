@@ -1066,6 +1066,9 @@ body.kb-open [data-bottom-nav] {
 .studio-preview-image { position:relative;overflow:hidden;background:var(--muted);min-width:0; }
 .studio-preview-image img { position:absolute;object-fit:fill; }
 .studio-preview-cover > .studio-preview-image { flex:1; }
+.owner-design-studio[data-studio-kind=personal] .studio-background-collage { display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:1fr 1fr;gap:4px; }
+.owner-design-studio[data-studio-kind=personal] .studio-background-collage > .studio-preview-image { aspect-ratio:auto!important; }
+.owner-design-studio[data-studio-kind=personal] .studio-background-collage > .studio-preview-image:first-child { grid-row:span 2; }
 .studio-preview-overlay { position:absolute;inset:0;background:var(--background);pointer-events:none; }
 .studio-background-gradient { background:linear-gradient(135deg,var(--muted),var(--primary),var(--card)); }
 .studio-background-plain { background:var(--card); }

@@ -3,6 +3,7 @@ import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { candidateIdentity, candidatePost, candidateMedia } from './personalProfileCandidate';
 import { z } from 'zod';
+import { assertPersonalMediaReady } from './personalCustomization';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -20,7 +21,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     // All owner reads run in parallel (one round trip instead of seven in a row).
     const [identityResult, profileResult, postsRes, mediaRes, cardsRes] = await Promise.all([
       supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience').eq('user_id', userId).maybeSingle(),
-      supabase.from('profiles').select('username,full_name').eq('id', userId).maybeSingle(),
+      supabase.from('profiles').select('username').eq('id', userId).maybeSingle(),
       supabase.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('personal_social_media').select('id,post_id,object_path,kind,slot,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
       supabase.from('vault_cards').select('id,name,visibility').eq('user_id', userId).limit(100),
@@ -29,7 +30,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     if (profileResult.error) throw new Error(profileResult.error.message);
     const platformName = (profileResult.data?.username ?? '').toLowerCase();
     // Fallback: first visit before any social identity row exists. Safe fields only; privacy defaults to Only Me.
-    const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.full_name || profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me' } : null);
+    const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me' } : null);
     const requested = data.username?.replace(/^@/, '').toLowerCase();
     const ownsRequested = !requested || requested === identity?.username?.toLowerCase() || (!!platformName && requested === platformName);
     if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [] };
@@ -55,7 +56,10 @@ export const savePersonalIdentity = createServerFn({ method: 'POST' }).middlewar
         if (upd.error) throw new Error(/duplicate|unique/i.test(upd.error.message) ? 'That username is already taken.' : /locked/i.test(upd.error.message) ? 'Name changes are locked on this account for 60 days after a report or review.' : upd.error.message);
       }
     }
-    return checked(await context.supabase.from('personal_social_identities').upsert({ ...data, user_id: context.userId }, { onConflict: 'user_id' }).select('username').single());
+    checked(await context.supabase.from('personal_social_identities').upsert({ ...data, user_id: context.userId }, { onConflict: 'user_id' }).select('username').single());
+    const saved = checked(await context.supabase.from('personal_social_identities').select('username,display_name,bio,audience').eq('user_id', context.userId).single());
+    if (saved.username !== data.username || saved.display_name !== data.display_name || saved.bio !== data.bio || saved.audience !== data.audience) throw new Error('Saved identity could not be verified.');
+    return saved;
   });
 export const savePersonalPost = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidatePost.parse(input))
   .handler(async ({ data, context }) => {
@@ -72,7 +76,7 @@ export const controlPersonalPost = createServerFn({ method: 'POST' }).middleware
     checked(await supabase.from('personal_social_posts').select('id').eq('id', data.id).eq('user_id', userId).single());
     if (data.action === 'delete') {
       const media = checked(await supabase.from('personal_social_media').select('object_path').eq('post_id', data.id).eq('user_id', userId));
-      if (media.length) checked(await supabase.storage.from('personal-profile-media').remove(media.map(m => m.object_path)));
+      if (media.length) assertPersonalMediaReady();
       checked(await supabase.from('personal_social_posts').delete().eq('id', data.id).eq('user_id', userId).select('id'));
     } else if (data.action === 'react') {
       if (data.value) checked(await supabase.from('personal_social_reactions').upsert({ post_id: data.id, user_id: userId }).select('post_id'));
@@ -93,12 +97,14 @@ export const changePersonalComment = createServerFn({ method: 'POST' }).middlewa
   });
 export const preparePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateMedia.parse(input))
   .handler(async ({ data, context }) => {
+    assertPersonalMediaReady();
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
     const object_path = `${context.userId}/${crypto.randomUUID()}.${data.extension}`;
     return checked(await context.supabase.from('personal_social_media').insert({ user_id: context.userId, post_id: data.post_id, slot: data.slot, kind: data.kind, object_path }).select('id,object_path').single());
   });
 export const removePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    assertPersonalMediaReady();
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
     const item = checked(await context.supabase.from('personal_social_media').select('id,object_path').eq('id', data.id).eq('user_id', context.userId).single());
     checked(await context.supabase.storage.from('personal-profile-media').remove([item.object_path]));
