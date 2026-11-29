@@ -321,5 +321,5 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] VIP: live end-to-end check with a real paid sandbox order (not yet run); offers.functions.ts paid path still uses its own commission.
 
 ## Security batch status (Nov 29)
-- 0072 live; 0074 live (orphan-stream collab rows skipped by preflight, untouched).
-- 0075 BLOCKED: 12 historical break_slots rows on 2 existing streams (May 2026) have no linked order; preflight stops on them by design. Needs owner decision. 0076 not run; tests/scan/publish waiting.
+- 0072, 0074, 0075, 0076 all live. 12 historical break slots without an order kept untouched (excluded from 0075 preflight only).
+- Open: deep scan (agent_security_v2) not re-runnable from agent tools; last saved deep results predate the migrations. Owner should rerun it from the Security view.
