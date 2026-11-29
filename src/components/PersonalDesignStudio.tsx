@@ -25,11 +25,17 @@ export function PersonalDesignStudio({ ownerId, name, username, media, upload, r
         await Promise.all(['avatar','cover0','cover1','cover2'].map(async slot=>{
           const m=media.find(m=>m.slot===slot);if(!m)return;
           const {data,error}=await supabase.storage.from('personal-profile-media').download(m.object_path);
-          if(error||!data)throw new Error('Private profile image unavailable.');
+          if(error||!data)return; // Unavailable cover becomes a designed fallback; never borrow a public URL.
           if(cancelled)return;const url=URL.createObjectURL(data);urls.push(url);sources[slot]=url;
         }));
         const layout=['classic','centered','compact'].includes(look.profile_layout)?look.profile_layout as HeaderLayout:'classic';
-        if(!cancelled)setInitial(studioDraft(sources['avatar']??null,['cover0','cover1','cover2'].map(s=>sources[s]??null),layout,look.profile_cover_position));
+        if(!cancelled){
+          const panels=['cover0','cover1','cover2'].map(s=>sources[s]??null);
+          const loaded=panels.filter((s):s is string=>!!s);
+          const draft=studioDraft(sources['avatar']??null,loaded.length===1?[loaded[0]??null,null,null]:panels,layout,look.profile_cover_position);
+          draft.background=loaded.length===1?'image':loaded.length?'collage':'plain';
+          setInitial(draft);
+        }
       }catch(e){if(!cancelled)setError(e instanceof Error?e.message:'Design studio unavailable.');}
     })();
     return()=>{cancelled=true;urls.forEach(u=>URL.revokeObjectURL(u));};
@@ -39,10 +45,11 @@ export function PersonalDesignStudio({ ownerId, name, username, media, upload, r
   return <OwnerDesignStudio kind="personal" name={name} username={username} initial={initial} onCancel={close} onSave={async draft=>{
     const panelsChanged=draft.panels.length!==initial.panels.length||draft.panels.some((p,i)=>p.changed||p.id!==initial.panels[i]?.id);
     if (draft.avatar.changed || panelsChanged) throw new Error(PERSONAL_MEDIA_SETUP_MESSAGE);
+    if(draft.background!==initial.background) throw new Error('Cover style saving needs the reviewed personal appearance schema. This background is an unsaved preview; no settings were changed.');
     // Reject blocked edits before side effects. Save only approved appearance fields.
     const patch=existingPersonalLook(draft.layout,draft.focal);
     await saveLook({ data:patch });
     await refresh();
-    return {...structuredClone(initial),layout:draft.layout,focal:draft.focal};
+    return {...structuredClone(initial),layout:draft.layout,focal:draft.focal,panels:initial.panels.map(p=>({...p,crop:{...p.crop,y:draft.focal}}))};
   }} />;
 }

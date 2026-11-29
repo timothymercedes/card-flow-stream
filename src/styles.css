@@ -1062,6 +1062,15 @@ body.kb-open [data-bottom-nav] {
 .studio-crop:focus-visible { outline:2px solid var(--ring);outline-offset:3px; }
 .studio-image-fallback { display:grid;place-items:center;min-height:100%;padding:12px;font-size:11px;color:var(--muted-foreground); }
 .studio-preview-shortcut { display:flex;align-items:center;gap:12px;padding-top:16px; }
+.studio-cover-controls { display:grid;gap:16px;border-block:1px solid var(--border);padding:20px 0; }
+.studio-cover-controls h3 { font-size:24px; }
+.studio-cover-modes { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }
+.studio-cover-modes button { min-height:44px;white-space:normal; }
+.personal-cover[data-cover-mode=image] { display:block; }
+.personal-cover[data-cover-mode=image] > .personal-candidate-panel { height:100%; }
+.personal-cover[data-cover-mode=empty] { display:block;background:var(--card);border:1px solid var(--border); }
+.personal-cover-fallback { display:flex;flex-direction:column;justify-content:center;height:100%;padding:36px;color:var(--muted-foreground);border-left:4px solid var(--primary); }
+.personal-cover-fallback strong { font-family:'DM Serif Display',Georgia,serif;font-size:40px;color:var(--foreground);max-width:420px;line-height:1.15; }
 .studio-upload { display:inline-flex;align-items:center;gap:8px;min-height:36px;font-size:12px;padding:6px 12px;background:var(--muted);border:1px solid var(--border);border-radius:4px;cursor:pointer; }
 .studio-upload:focus-within { outline:2px solid var(--ring); }
 .studio-preview-column { min-width:0;position:sticky;top:0;display:grid;gap:16px; }

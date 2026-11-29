@@ -35,6 +35,38 @@ async def main():
             await context.route('**/*',handle)
             page=await context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
             await page.goto('http://localhost:8080/@layout.review');await F.signin(page)
+            try:
+                await page.get_by_role('button',name='Design Studio',exact=True).wait_for()
+            except Exception:
+                print('Owner fixture did not hydrate',width,errors,await page.locator('body').inner_text())
+                raise
+            await page.get_by_role('button',name='Design Studio',exact=True).click()
+            assert await page.get_by_label('Choose approved personal cover').is_disabled()
+            await page.get_by_role('button',name='Full-bleed cover',exact=True).click()
+            assert await page.get_by_role('button',name='Full-bleed cover',exact=True).get_attribute('aria-pressed')=='true'
+            before=len(writes)
+            await page.get_by_role('button',name='Save available settings',exact=True).click()
+            await page.get_by_role('alert').get_by_text('Cover style saving needs',exact=False).wait_for()
+            assert len(writes)==before
+            await page.get_by_label('Upload Cover panel 1',exact=True).set_input_files('/dev-server/src/assets/profile-demo/grading-desk.jpg')
+            cover=page.get_by_role('img',name='Cover panel 1 crop area',exact=True)
+            await cover.focus();await page.keyboard.press('ArrowRight')
+            assert await page.get_by_role('slider',name='Cover panel 1 x').input_value()=='51'
+            await page.get_by_role('button',name='Zoom in Cover panel 1',exact=True).click()
+            assert float(await page.get_by_role('slider',name='Cover panel 1 zoom').input_value())>1
+            rect=await cover.bounding_box();assert rect
+            await page.mouse.move(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
+            await page.mouse.down();await page.mouse.move(rect['x']+rect['width']/2+20,rect['y']+rect['height']/2+10);await page.mouse.up()
+            assert await page.get_by_role('slider',name='Cover panel 1 x').input_value()!='51'
+            await page.get_by_role('button',name='390px preview',exact=True).click()
+            await page.screenshot(path=str(D/f'{width}-fullbleed-cover-preview.png'))
+            await page.get_by_role('button',name='Three-panel collage',exact=True).click()
+            assert await page.get_by_role('button',name='Move panel 1 right',exact=True).is_enabled()
+            await page.get_by_role('button',name='Move panel 1 right',exact=True).click()
+            assert await page.get_by_role('slider',name='Cover panel 2 zoom').input_value()!='1'
+            await page.get_by_role('button',name='Reset to saved',exact=True).click()
+            assert await page.get_by_role('button',name='Three-panel collage',exact=True).get_attribute('aria-pressed')=='true'
+            await page.get_by_role('button',name='Cancel studio',exact=True).click()
             await page.get_by_role('button',name='Design Studio',exact=True).click()
             picker=page.get_by_label('Upload Personal avatar',exact=True)
             await picker.set_input_files({'name':'spoof.jpg','mimeType':'image/jpeg','buffer':b'not-an-image-file-contents'})
