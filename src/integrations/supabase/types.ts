@@ -3446,19 +3446,782 @@ export type Database = {
         }
         Relationships: []
       }
+      dispute_appeal_assignments: {
+        Row: {
+          action: string
+          appeal_id: string
+          assigned_at: string
+          assigned_by: string
+          assignment_reason: string | null
+          created_at: string
+          dispute_id: string
+          id: string
+          reviewer_id: string
+          reviewer_role: Database["public"]["Enums"]["app_role"]
+        }
+        Insert: {
+          action?: string
+          appeal_id: string
+          assigned_at?: string
+          assigned_by: string
+          assignment_reason?: string | null
+          created_at?: string
+          dispute_id: string
+          id?: string
+          reviewer_id: string
+          reviewer_role: Database["public"]["Enums"]["app_role"]
+        }
+        Update: {
+          action?: string
+          appeal_id?: string
+          assigned_at?: string
+          assigned_by?: string
+          assignment_reason?: string | null
+          created_at?: string
+          dispute_id?: string
+          id?: string
+          reviewer_id?: string
+          reviewer_role?: Database["public"]["Enums"]["app_role"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_appeal_assignments_appeal_id_fkey"
+            columns: ["appeal_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_appeals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_assignments_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      dispute_appeal_decisions: {
+        Row: {
+          appeal_id: string
+          appeal_level: number
+          corrective_actions: string | null
+          created_at: string
+          decided_at: string
+          decided_by: string
+          decided_by_role: Database["public"]["Enums"]["app_role"]
+          dispute_id: string
+          findings: string
+          id: string
+          outcome: string
+          public_explanation: string | null
+          refund_amount_cents: number
+          return_required: boolean
+          reviewer_id: string | null
+          reviewer_role: string | null
+        }
+        Insert: {
+          appeal_id: string
+          appeal_level: number
+          corrective_actions?: string | null
+          created_at?: string
+          decided_at?: string
+          decided_by: string
+          decided_by_role: Database["public"]["Enums"]["app_role"]
+          dispute_id: string
+          findings: string
+          id?: string
+          outcome: string
+          public_explanation?: string | null
+          refund_amount_cents?: number
+          return_required?: boolean
+          reviewer_id?: string | null
+          reviewer_role?: string | null
+        }
+        Update: {
+          appeal_id?: string
+          appeal_level?: number
+          corrective_actions?: string | null
+          created_at?: string
+          decided_at?: string
+          decided_by?: string
+          decided_by_role?: Database["public"]["Enums"]["app_role"]
+          dispute_id?: string
+          findings?: string
+          id?: string
+          outcome?: string
+          public_explanation?: string | null
+          refund_amount_cents?: number
+          return_required?: boolean
+          reviewer_id?: string | null
+          reviewer_role?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_appeal_decisions_appeal_id_fkey"
+            columns: ["appeal_id"]
+            isOneToOne: true
+            referencedRelation: "dispute_appeals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_decisions_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_decisions_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_decisions_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_appeal_waivers: {
+        Row: {
+          created_at: string
+          dispute_id: string
+          id: string
+          party: string | null
+          remaining_appeals_forfeited: number | null
+          statement: string
+          waived_at: string
+          waived_by: string
+          waiving_party: string
+        }
+        Insert: {
+          created_at?: string
+          dispute_id: string
+          id?: string
+          party?: string | null
+          remaining_appeals_forfeited?: number | null
+          statement: string
+          waived_at?: string
+          waived_by: string
+          waiving_party: string
+        }
+        Update: {
+          created_at?: string
+          dispute_id?: string
+          id?: string
+          party?: string | null
+          remaining_appeals_forfeited?: number | null
+          statement?: string
+          waived_at?: string
+          waived_by?: string
+          waiving_party?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_appeal_waivers_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_waivers_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeal_waivers_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_appeals: {
+        Row: {
+          appeal_level: number
+          appellant_id: string
+          appellant_party: string
+          assigned_at: string | null
+          assigned_reviewer_id: string | null
+          assigned_reviewer_role: Database["public"]["Enums"]["app_role"] | null
+          created_at: string
+          decision_id: string | null
+          dispute_id: string
+          evidence_keys: string[]
+          evidence_urls: string[] | null
+          id: string
+          party: string | null
+          party_appeal_number: number
+          reason: string
+          status: string
+          submission_reason: string | null
+          submitted_at: string
+          updated_at: string
+        }
+        Insert: {
+          appeal_level: number
+          appellant_id: string
+          appellant_party: string
+          assigned_at?: string | null
+          assigned_reviewer_id?: string | null
+          assigned_reviewer_role?:
+            | Database["public"]["Enums"]["app_role"]
+            | null
+          created_at?: string
+          decision_id?: string | null
+          dispute_id: string
+          evidence_keys?: string[]
+          evidence_urls?: string[] | null
+          id?: string
+          party?: string | null
+          party_appeal_number: number
+          reason: string
+          status?: string
+          submission_reason?: string | null
+          submitted_at: string
+          updated_at?: string
+        }
+        Update: {
+          appeal_level?: number
+          appellant_id?: string
+          appellant_party?: string
+          assigned_at?: string | null
+          assigned_reviewer_id?: string | null
+          assigned_reviewer_role?:
+            | Database["public"]["Enums"]["app_role"]
+            | null
+          created_at?: string
+          decision_id?: string | null
+          dispute_id?: string
+          evidence_keys?: string[]
+          evidence_urls?: string[] | null
+          id?: string
+          party?: string | null
+          party_appeal_number?: number
+          reason?: string
+          status?: string
+          submission_reason?: string | null
+          submitted_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_appeals_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeals_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_appeals_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_closure_events: {
+        Row: {
+          buyer_appeals_exhausted: boolean
+          buyer_waived: boolean
+          closed_at: string
+          closed_by: string
+          closer_role: Database["public"]["Enums"]["app_role"]
+          closure_reason: string
+          closure_summary: string | null
+          created_at: string
+          dispute_id: string
+          id: string
+          order_payout_released: boolean
+          payout_released: boolean
+          seller_appeals_exhausted: boolean
+          seller_waived: boolean
+        }
+        Insert: {
+          buyer_appeals_exhausted?: boolean
+          buyer_waived?: boolean
+          closed_at?: string
+          closed_by: string
+          closer_role: Database["public"]["Enums"]["app_role"]
+          closure_reason: string
+          closure_summary?: string | null
+          created_at?: string
+          dispute_id: string
+          id?: string
+          order_payout_released?: boolean
+          payout_released?: boolean
+          seller_appeals_exhausted?: boolean
+          seller_waived?: boolean
+        }
+        Update: {
+          buyer_appeals_exhausted?: boolean
+          buyer_waived?: boolean
+          closed_at?: string
+          closed_by?: string
+          closer_role?: Database["public"]["Enums"]["app_role"]
+          closure_reason?: string
+          closure_summary?: string | null
+          created_at?: string
+          dispute_id?: string
+          id?: string
+          order_payout_released?: boolean
+          payout_released?: boolean
+          seller_appeals_exhausted?: boolean
+          seller_waived?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_closure_events_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_closure_events_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_closure_events_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_initial_decisions: {
+        Row: {
+          awarded_amount_cents: number
+          created_at: string
+          decided_at: string
+          decided_by: string
+          decided_by_role: Database["public"]["Enums"]["app_role"]
+          decision: string | null
+          dispute_id: string
+          id: string
+          outcome: string
+          public_explanation: string | null
+          requires_return: boolean
+          summary: string
+        }
+        Insert: {
+          awarded_amount_cents?: number
+          created_at?: string
+          decided_at?: string
+          decided_by: string
+          decided_by_role: Database["public"]["Enums"]["app_role"]
+          decision?: string | null
+          dispute_id: string
+          id?: string
+          outcome: string
+          public_explanation?: string | null
+          requires_return?: boolean
+          summary: string
+        }
+        Update: {
+          awarded_amount_cents?: number
+          created_at?: string
+          decided_at?: string
+          decided_by?: string
+          decided_by_role?: Database["public"]["Enums"]["app_role"]
+          decision?: string | null
+          dispute_id?: string
+          id?: string
+          outcome?: string
+          public_explanation?: string | null
+          requires_return?: boolean
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_initial_decisions_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_initial_decisions_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_initial_decisions_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_internal_notes: {
+        Row: {
+          appeal_id: string | null
+          author_id: string
+          author_role: string
+          created_at: string
+          dispute_id: string
+          id: string
+          is_historical_unattributed: boolean
+          note: string
+          note_text: string | null
+        }
+        Insert: {
+          appeal_id?: string | null
+          author_id: string
+          author_role: string
+          created_at?: string
+          dispute_id: string
+          id?: string
+          is_historical_unattributed?: boolean
+          note: string
+          note_text?: string | null
+        }
+        Update: {
+          appeal_id?: string | null
+          author_id?: string
+          author_role?: string
+          created_at?: string
+          dispute_id?: string
+          id?: string
+          is_historical_unattributed?: boolean
+          note?: string
+          note_text?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_internal_notes_appeal_id_fkey"
+            columns: ["appeal_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_appeals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_internal_notes_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_internal_notes_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_internal_notes_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_investigation_findings: {
+        Row: {
+          completed_at: string
+          corrective_action: string
+          created_at: string
+          dispute_id: string
+          findings: string
+          findings_summary: string | null
+          id: string
+          investigator_id: string
+          investigator_role: Database["public"]["Enums"]["app_role"]
+          reopening_id: string
+        }
+        Insert: {
+          completed_at?: string
+          corrective_action: string
+          created_at?: string
+          dispute_id: string
+          findings: string
+          findings_summary?: string | null
+          id?: string
+          investigator_id: string
+          investigator_role: Database["public"]["Enums"]["app_role"]
+          reopening_id: string
+        }
+        Update: {
+          completed_at?: string
+          corrective_action?: string
+          created_at?: string
+          dispute_id?: string
+          findings?: string
+          findings_summary?: string | null
+          id?: string
+          investigator_id?: string
+          investigator_role?: Database["public"]["Enums"]["app_role"]
+          reopening_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_investigation_findings_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_investigation_findings_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_investigation_findings_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_investigation_findings_reopening_id_fkey"
+            columns: ["reopening_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_reopening_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_reopening_events: {
+        Row: {
+          appeal_decision_id: string | null
+          created_at: string
+          dispute_id: string
+          id: string
+          investigation_scope: string | null
+          payout_relocked: boolean
+          reason: string
+          reopen_reason: string | null
+          reopened_at: string
+          reopened_by: string
+          reopened_by_role: Database["public"]["Enums"]["app_role"]
+          scope: string
+        }
+        Insert: {
+          appeal_decision_id?: string | null
+          created_at?: string
+          dispute_id: string
+          id?: string
+          investigation_scope?: string | null
+          payout_relocked?: boolean
+          reason: string
+          reopen_reason?: string | null
+          reopened_at?: string
+          reopened_by: string
+          reopened_by_role: Database["public"]["Enums"]["app_role"]
+          scope: string
+        }
+        Update: {
+          appeal_decision_id?: string | null
+          created_at?: string
+          dispute_id?: string
+          id?: string
+          investigation_scope?: string | null
+          payout_relocked?: boolean
+          reason?: string
+          reopen_reason?: string | null
+          reopened_at?: string
+          reopened_by?: string
+          reopened_by_role?: Database["public"]["Enums"]["app_role"]
+          scope?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_reopening_events_appeal_decision_id_fkey"
+            columns: ["appeal_decision_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_appeal_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_reopening_events_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_reopening_events_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_reopening_events_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispute_reviewer_assignments: {
+        Row: {
+          action: string
+          appeal_id: string
+          assigned_at: string
+          assigned_by: string
+          assignment_level: number
+          created_at: string
+          dispute_id: string
+          id: string
+          reviewer_id: string
+        }
+        Insert: {
+          action: string
+          appeal_id: string
+          assigned_at?: string
+          assigned_by: string
+          assignment_level: number
+          created_at?: string
+          dispute_id: string
+          id?: string
+          reviewer_id: string
+        }
+        Update: {
+          action?: string
+          appeal_id?: string
+          assigned_at?: string
+          assigned_by?: string
+          assignment_level?: number
+          created_at?: string
+          dispute_id?: string
+          id?: string
+          reviewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispute_reviewer_assignments_appeal_id_fkey"
+            columns: ["appeal_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_appeals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispute_reviewer_assignments_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_reviewer_assignments_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "dispute_reviewer_assignments_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "disputes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       disputes: {
         Row: {
+          active_investigation_id: string | null
           amount_cents: number | null
+          buyer_appeal_count: number
+          buyer_appeal_waived: boolean
+          buyer_appeal_waived_at: string | null
+          buyer_appeals_waived: boolean
+          buyer_id: string | null
+          closed_at: string | null
+          closed_by: string | null
+          closure_event_id: string | null
           created_at: string
+          current_reopen_event_id: string | null
           description: string
           escalated_at: string | null
           escalated_by: string | null
           evidence_urls: string[] | null
           id: string
+          initial_decision: string | null
+          initial_decision_at: string | null
+          initial_decision_by: string | null
+          initial_decision_note: string | null
+          initial_decision_recorded: boolean
+          investigation_active: boolean
+          investigation_completed_at: string | null
+          is_reopened: boolean
           lifecycle_status: Database["public"]["Enums"]["dispute_lifecycle"]
           messages: Json
           order_id: string | null
           original_payout_id: string | null
+          payout_held: boolean
           reason: string
           rebook_order_id: string | null
           reconciled_at: string | null
@@ -3467,27 +4230,55 @@ export type Database = {
           reported_user_id: string | null
           reporter_id: string
           reporter_username: string
+          requires_manual_reconciliation: boolean
           resolution_note: string | null
           resolved_at: string | null
           resolved_by: string | null
+          seller_appeal_count: number
+          seller_appeal_waived: boolean
+          seller_appeal_waived_at: string | null
+          seller_appeals_waived: boolean
+          seller_id: string | null
           status: string
           stream_id: string | null
           stripe_charge_id: string | null
           stripe_dispute_id: string | null
+          stripe_last_event_at: string | null
+          stripe_last_event_id: string | null
+          stripe_status: string | null
           updated_at: string
         }
         Insert: {
+          active_investigation_id?: string | null
           amount_cents?: number | null
+          buyer_appeal_count?: number
+          buyer_appeal_waived?: boolean
+          buyer_appeal_waived_at?: string | null
+          buyer_appeals_waived?: boolean
+          buyer_id?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closure_event_id?: string | null
           created_at?: string
+          current_reopen_event_id?: string | null
           description: string
           escalated_at?: string | null
           escalated_by?: string | null
           evidence_urls?: string[] | null
           id?: string
+          initial_decision?: string | null
+          initial_decision_at?: string | null
+          initial_decision_by?: string | null
+          initial_decision_note?: string | null
+          initial_decision_recorded?: boolean
+          investigation_active?: boolean
+          investigation_completed_at?: string | null
+          is_reopened?: boolean
           lifecycle_status?: Database["public"]["Enums"]["dispute_lifecycle"]
           messages?: Json
           order_id?: string | null
           original_payout_id?: string | null
+          payout_held?: boolean
           reason: string
           rebook_order_id?: string | null
           reconciled_at?: string | null
@@ -3496,27 +4287,55 @@ export type Database = {
           reported_user_id?: string | null
           reporter_id: string
           reporter_username: string
+          requires_manual_reconciliation?: boolean
           resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
+          seller_appeal_count?: number
+          seller_appeal_waived?: boolean
+          seller_appeal_waived_at?: string | null
+          seller_appeals_waived?: boolean
+          seller_id?: string | null
           status?: string
           stream_id?: string | null
           stripe_charge_id?: string | null
           stripe_dispute_id?: string | null
+          stripe_last_event_at?: string | null
+          stripe_last_event_id?: string | null
+          stripe_status?: string | null
           updated_at?: string
         }
         Update: {
+          active_investigation_id?: string | null
           amount_cents?: number | null
+          buyer_appeal_count?: number
+          buyer_appeal_waived?: boolean
+          buyer_appeal_waived_at?: string | null
+          buyer_appeals_waived?: boolean
+          buyer_id?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closure_event_id?: string | null
           created_at?: string
+          current_reopen_event_id?: string | null
           description?: string
           escalated_at?: string | null
           escalated_by?: string | null
           evidence_urls?: string[] | null
           id?: string
+          initial_decision?: string | null
+          initial_decision_at?: string | null
+          initial_decision_by?: string | null
+          initial_decision_note?: string | null
+          initial_decision_recorded?: boolean
+          investigation_active?: boolean
+          investigation_completed_at?: string | null
+          is_reopened?: boolean
           lifecycle_status?: Database["public"]["Enums"]["dispute_lifecycle"]
           messages?: Json
           order_id?: string | null
           original_payout_id?: string | null
+          payout_held?: boolean
           reason?: string
           rebook_order_id?: string | null
           reconciled_at?: string | null
@@ -3525,13 +4344,22 @@ export type Database = {
           reported_user_id?: string | null
           reporter_id?: string
           reporter_username?: string
+          requires_manual_reconciliation?: boolean
           resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
+          seller_appeal_count?: number
+          seller_appeal_waived?: boolean
+          seller_appeal_waived_at?: string | null
+          seller_appeals_waived?: boolean
+          seller_id?: string | null
           status?: string
           stream_id?: string | null
           stripe_charge_id?: string | null
           stripe_dispute_id?: string | null
+          stripe_last_event_at?: string | null
+          stripe_last_event_id?: string | null
+          stripe_status?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -5261,6 +6089,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "account_audit_log"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moderation_evidence_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_customer_decisions_view"
+            referencedColumns: ["dispute_id"]
+          },
+          {
+            foreignKeyName: "moderation_evidence_dispute_id_fkey"
+            columns: ["dispute_id"]
+            isOneToOne: false
+            referencedRelation: "dispute_staff_summary_view"
+            referencedColumns: ["dispute_id"]
           },
           {
             foreignKeyName: "moderation_evidence_dispute_id_fkey"
@@ -10472,6 +11314,73 @@ export type Database = {
       }
     }
     Views: {
+      dispute_customer_decisions_view: {
+        Row: {
+          closure_reason: string | null
+          dispute_id: string | null
+          dispute_status: string | null
+          formally_closed_at: string | null
+          initial_awarded_cents: number | null
+          initial_decided_at: string | null
+          initial_decision_recorded: boolean | null
+          initial_outcome: string | null
+          initial_requires_return: boolean | null
+          initial_summary: string | null
+          order_id: string | null
+        }
+        Relationships: []
+      }
+      dispute_staff_summary_view: {
+        Row: {
+          buyer_appeal_count: number | null
+          buyer_appeals_waived: boolean | null
+          buyer_id: string | null
+          created_at: string | null
+          dispute_id: string | null
+          investigation_active: boolean | null
+          order_id: string | null
+          payout_held: boolean | null
+          requires_manual_reconciliation: boolean | null
+          seller_appeal_count: number | null
+          seller_appeals_waived: boolean | null
+          seller_id: string | null
+          status: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          buyer_appeal_count?: number | null
+          buyer_appeals_waived?: boolean | null
+          buyer_id?: string | null
+          created_at?: string | null
+          dispute_id?: string | null
+          investigation_active?: boolean | null
+          order_id?: string | null
+          payout_held?: boolean | null
+          requires_manual_reconciliation?: boolean | null
+          seller_appeal_count?: number | null
+          seller_appeals_waived?: boolean | null
+          seller_id?: string | null
+          status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          buyer_appeal_count?: number | null
+          buyer_appeals_waived?: boolean | null
+          buyer_id?: string | null
+          created_at?: string | null
+          dispute_id?: string | null
+          investigation_active?: boolean | null
+          order_id?: string | null
+          payout_held?: boolean | null
+          requires_manual_reconciliation?: boolean | null
+          seller_appeal_count?: number | null
+          seller_appeals_waived?: boolean | null
+          seller_id?: string | null
+          status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       mv_seller_shipping_analytics: {
         Row: {
           avg_hours_label_to_scan: number | null
@@ -10942,6 +11851,18 @@ export type Database = {
         Args: { _stream_id?: string }
         Returns: number
       }
+      assign_appeal_reviewer: {
+        Args: {
+          p_appeal_id: string
+          p_assignment_reason?: string
+          p_reviewer_id: string
+        }
+        Returns: boolean
+      }
+      attach_dispute_evidence: {
+        Args: { p_dispute_id: string; p_object_path: string }
+        Returns: undefined
+      }
       award_credits: {
         Args: {
           _amount: number
@@ -11197,6 +12118,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      close_dispute_formal: {
+        Args: { p_closure_reason: string; p_dispute_id: string }
+        Returns: string
+      }
       complete_payout: {
         Args: { _id: string; _transfer_id: string }
         Returns: {
@@ -11217,6 +12142,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      complete_reopened_investigation: {
+        Args: {
+          p_corrective_action: string
+          p_dispute_id: string
+          p_findings: string
+          p_reopening_id: string
+        }
+        Returns: string
       }
       compute_buyer_fee_cents: {
         Args: {
@@ -11331,6 +12265,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      dispute_caller_role: {
+        Args: { p_dispute: Database["public"]["Tables"]["disputes"]["Row"] }
+        Returns: string
       }
       enforce_late_shipments: { Args: never; Returns: Json }
       expire_listing_boosts: { Args: never; Returns: number }
@@ -11769,8 +12707,29 @@ export type Database = {
         }
       }
       reconcile_auction_states: { Args: never; Returns: number }
+      reconcile_dispute_participants: {
+        Args: {
+          p_buyer_id: string
+          p_dispute_id: string
+          p_notes?: string
+          p_order_id?: string
+          p_seller_id: string
+        }
+        Returns: boolean
+      }
       reconcile_sold_items: { Args: never; Returns: number }
       reconcile_stale_payments: { Args: never; Returns: number }
+      record_appeal_decision: {
+        Args: {
+          p_appeal_id: string
+          p_corrective_actions?: string
+          p_findings: string
+          p_outcome: string
+          p_refund_amount_cents?: number
+          p_return_required?: boolean
+        }
+        Returns: string
+      }
       record_buyer_risk_signal: {
         Args: {
           _kind: string
@@ -11789,6 +12748,16 @@ export type Database = {
           gained: boolean
           longest_streak: number
         }[]
+      }
+      record_initial_dispute_decision: {
+        Args: {
+          p_awarded_amount_cents?: number
+          p_dispute_id: string
+          p_outcome: string
+          p_requires_return?: boolean
+          p_summary: string
+        }
+        Returns: string
       }
       record_reward_progress: {
         Args: {
@@ -11910,6 +12879,10 @@ export type Database = {
         Args: { _seller_id: string; _week_start: string }
         Returns: number
       }
+      reopen_dispute_for_investigation: {
+        Args: { p_dispute_id: string; p_reason: string; p_scope: string }
+        Returns: string
+      }
       reply_to_story: {
         Args: { _message: string; _story_id: string }
         Returns: undefined
@@ -12010,6 +12983,15 @@ export type Database = {
         }[]
       }
       seller_country: { Args: { _seller_id: string }; Returns: string }
+      set_dispute_review_stage: {
+        Args: {
+          p_dispute_id: string
+          p_note?: string
+          p_rebook_order_id?: string
+          p_stage: string
+        }
+        Returns: undefined
+      }
       set_order_shipping_status: {
         Args: {
           _location?: string
@@ -12080,6 +13062,18 @@ export type Database = {
         }
       }
       story_is_highlighted: { Args: { _story_id: string }; Returns: boolean }
+      submit_appeal_waiver: {
+        Args: { p_dispute_id: string; p_statement: string }
+        Returns: string
+      }
+      submit_dispute_appeal: {
+        Args: {
+          p_dispute_id: string
+          p_evidence_keys?: string[]
+          p_reason: string
+        }
+        Returns: string
+      }
       suggested_users: {
         Args: { _limit?: number }
         Returns: {
@@ -12100,6 +13094,19 @@ export type Database = {
         }[]
       }
       sweep_stuck_auctions: { Args: never; Returns: Json }
+      sync_stripe_dispute: {
+        Args: {
+          p_amount_cents: number
+          p_charge_id: string
+          p_event_created: string
+          p_event_id: string
+          p_order_id: string
+          p_reason: string
+          p_stripe_dispute_id: string
+          p_stripe_status: string
+        }
+        Returns: string
+      }
       touch_live_stream_activity: {
         Args: { _activity_type?: string; _stream_id: string }
         Returns: undefined
@@ -12183,6 +13190,10 @@ export type Database = {
         Returns: undefined
       }
       username_change_eligibility: { Args: { _user_id: string }; Returns: Json }
+      validate_dispute_evidence_objects: {
+        Args: { p_dispute_id: string; p_keys: string[]; p_user_id: string }
+        Returns: boolean
+      }
       xp_to_level: { Args: { _xp: number }; Returns: number }
     }
     Enums: {
