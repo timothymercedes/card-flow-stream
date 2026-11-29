@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { isMissingRpc as isMissingDisputeRpc } from "./disputeWorkflow";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkOrderPaymentSettled, splitByPaidInventory } from "@/lib/orderSettlement";
 import { getStripe } from "@/lib/stripe.server";
@@ -419,25 +420,39 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                   ? "lost"
                   : "investigating";
 
-              // Upsert a dispute row keyed by stripe_dispute_id
-              const reporterId = order?.buyer_id ?? null;
-              const reporterUsername = order?.buyer_username ?? "stripe";
-              const row: any = {
-                stripe_dispute_id: d.id,
-                stripe_charge_id: chargeId ?? null,
-                amount_cents: amountCents,
-                order_id: order?.id ?? null,
-                reporter_id: reporterId,
-                reporter_username: reporterUsername,
-                reported_user_id: order?.seller_id ?? null,
-                reason: `stripe_chargeback:${d.reason ?? "unknown"}`,
-                description: `Stripe chargeback (${stripeStatus}) for $${(amountCents / 100).toFixed(2)}. Reason: ${d.reason ?? "n/a"}.`,
-                status: internalStatus,
-              };
-              if (reporterId) {
-                await supabaseAdmin
-                  .from("disputes")
-                  .upsert(row, { onConflict: "stripe_dispute_id" });
+              // V7: a service-only database function records new chargebacks and syncs
+              // Stripe metadata only; it never changes internal decisions, appeals,
+              // closure, reopening or payout holds. Replays/out-of-order events are ignored.
+              const { error: syncError } = await (supabaseAdmin.rpc as any)("sync_stripe_dispute", {
+                p_stripe_dispute_id: d.id,
+                p_event_id: event.id,
+                p_event_created: new Date(event.created * 1000).toISOString(),
+                p_stripe_status: stripeStatus,
+                p_charge_id: chargeId ?? null,
+                p_amount_cents: amountCents,
+                p_order_id: order?.id ?? null,
+                p_reason: d.reason ?? null,
+              });
+              if (syncError && isMissingDisputeRpc(syncError)) {
+                // Pre-V7 database only: legacy upsert until the dispute migration is applied.
+                const reporterId = order?.buyer_id ?? null;
+                const row: any = {
+                  stripe_dispute_id: d.id,
+                  stripe_charge_id: chargeId ?? null,
+                  amount_cents: amountCents,
+                  order_id: order?.id ?? null,
+                  reporter_id: reporterId,
+                  reporter_username: order?.buyer_username ?? "stripe",
+                  reported_user_id: order?.seller_id ?? null,
+                  reason: `stripe_chargeback:${d.reason ?? "unknown"}`,
+                  description: `Stripe chargeback (${stripeStatus}) for $${(amountCents / 100).toFixed(2)}. Reason: ${d.reason ?? "n/a"}.`,
+                  status: internalStatus,
+                };
+                if (reporterId) {
+                  await supabaseAdmin.from("disputes").upsert(row, { onConflict: "stripe_dispute_id" });
+                }
+              } else if (syncError) {
+                console.error("sync_stripe_dispute failed", syncError.message);
               }
 
               // Sync order payment_status

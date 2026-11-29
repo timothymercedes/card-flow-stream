@@ -15,6 +15,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { isMissingRpc, planLifecycleTransition } from "./disputeWorkflow";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -346,25 +347,46 @@ export const updateDisputeLifecycleFn = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!before) throw new Error("not_found");
 
-    const patch: Record<string, unknown> = { lifecycle_status: data.lifecycle };
-    if (data.notes) patch.reconciliation_notes = data.notes;
-    if (data.rebookOrderId) patch.rebook_order_id = data.rebookOrderId;
-    if (data.lifecycle === "escalated") {
-      patch.escalated_at = new Date().toISOString();
-      patch.escalated_by = context.userId;
+    // V7: every change runs as the signed-in staff member through the workflow
+    // functions, which re-check role, decision, appeal and closure rules.
+    const rpc = context.supabase.rpc as any;
+    const plan = planLifecycleTransition(data.lifecycle, !!(before as any).initial_decision_recorded);
+    let rpcError: { code?: string; message?: string } | null = null;
+    if (plan.kind === "unsupported") throw new Error(plan.reason);
+    if (plan.kind === "close") {
+      ({ error: rpcError } = await rpc("close_dispute_formal", { p_dispute_id: data.disputeId, p_closure_reason: data.notes ?? "" }));
+    } else {
+      if (plan.kind === "decision") {
+        ({ error: rpcError } = await rpc("record_initial_dispute_decision", {
+          p_dispute_id: data.disputeId, p_outcome: plan.outcome, p_summary: data.notes ?? "",
+        }));
+      }
+      if (!rpcError) {
+        ({ error: rpcError } = await rpc("set_dispute_review_stage", {
+          p_dispute_id: data.disputeId, p_stage: plan.stage, p_note: data.notes ?? null,
+          p_rebook_order_id: plan.stage === "resolved_rebook" ? data.rebookOrderId ?? null : null,
+        }));
+      }
     }
-    if (data.lifecycle.startsWith("resolved")) {
-      patch.reconciled_at = new Date().toISOString();
-      patch.status = "resolved";
-      patch.resolved_at = new Date().toISOString();
-      patch.resolved_by = context.userId;
+    if (isMissingRpc(rpcError)) {
+      // Pre-V7 database only: legacy write until the dispute migration is applied.
+      const patch: Record<string, unknown> = { lifecycle_status: data.lifecycle };
+      if (data.notes) patch.reconciliation_notes = data.notes;
+      if (data.rebookOrderId) patch.rebook_order_id = data.rebookOrderId;
+      if (data.lifecycle === "escalated") { patch.escalated_at = new Date().toISOString(); patch.escalated_by = context.userId; }
+      if (data.lifecycle.startsWith("resolved")) {
+        patch.reconciled_at = new Date().toISOString(); patch.status = "resolved";
+        patch.resolved_at = new Date().toISOString(); patch.resolved_by = context.userId;
+      }
+      const { error } = await supabaseAdmin.from("disputes").update(patch as any).eq("id", data.disputeId);
+      rpcError = error;
     }
+    if (rpcError) throw new Error(rpcError.message ?? "Dispute update failed");
 
     const { data: after } = await supabaseAdmin
       .from("disputes")
-      .update(patch as any)
+      .select("*")
       .eq("id", data.disputeId)
-      .select()
       .maybeSingle();
 
     await logAdmin({

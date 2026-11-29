@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
+import { isDisputeClosedForParties, isMissingRpc, planLifecycleTransition } from "@/lib/disputeWorkflow";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { useEffect, useState } from "react";
@@ -278,13 +279,43 @@ function Admin() {
     loadAll();
   }
 
-  async function resolveDispute(id: string, status: "resolved" | "rejected" | "investigating") {
-    const note = status === "resolved" || status === "rejected" ? window.prompt(`Resolution note for ${status}:`) || "" : "";
-    const { error } = await supabase.from("disputes").update({
-      status, resolution_note: note || null,
-      resolved_by: user!.id, resolved_at: new Date().toISOString(),
-    }).eq("id", id);
-    if (error) return toast.error(error.message);
+  async function resolveDispute(id: string, status: "resolved" | "rejected" | "investigating" | "close") {
+    const d = disputes.find((x) => x.id === id);
+    const rpc = supabase.rpc as any;
+    let error: { code?: string; message?: string } | null = null;
+    if (status === "investigating") {
+      if (d && isDisputeClosedForParties(d.status)) {
+        const reason = window.prompt("Why is this dispute being reopened? (20+ characters)") || "";
+        const scope = window.prompt("What will the investigation review? (20+ characters)") || "";
+        if (!reason || !scope) return;
+        ({ error } = await rpc("reopen_dispute_for_investigation", { p_dispute_id: id, p_reason: reason, p_scope: scope }));
+      } else {
+        ({ error } = await rpc("set_dispute_review_stage", { p_dispute_id: id, p_stage: "under_review", p_note: null, p_rebook_order_id: null }));
+      }
+    } else if (status === "close") {
+      const reason = window.prompt("Formal closure reason (both parties must have finished or waived appeals):") || "";
+      if (!reason) return;
+      ({ error } = await rpc("close_dispute_formal", { p_dispute_id: id, p_closure_reason: reason }));
+    } else {
+      const plan = planLifecycleTransition(status === "resolved" ? "resolved_refund" : "rejected", !!d?.initial_decision_recorded);
+      if (plan.kind === "decision") {
+        const summary = window.prompt(`Initial decision (${plan.outcome.replace(/_/g, " ")}). Explain it to both parties (20+ characters). Both sides keep their appeal rights.`) || "";
+        if (!summary) return;
+        ({ error } = await rpc("record_initial_dispute_decision", { p_dispute_id: id, p_outcome: plan.outcome, p_summary: summary }));
+        if (!error) ({ error } = await rpc("set_dispute_review_stage", { p_dispute_id: id, p_stage: plan.stage, p_note: null, p_rebook_order_id: null }));
+      } else if (plan.kind === "stage") {
+        ({ error } = await rpc("set_dispute_review_stage", { p_dispute_id: id, p_stage: plan.stage, p_note: null, p_rebook_order_id: null }));
+      }
+    }
+    if (isMissingRpc(error) && status !== "close") {
+      // Pre-V7 database only: legacy behaviour until the dispute migration is applied.
+      const note = status === "resolved" || status === "rejected" ? window.prompt(`Resolution note for ${status}:`) || "" : "";
+      ({ error } = await supabase.from("disputes").update({
+        status, resolution_note: note || null,
+        resolved_by: user!.id, resolved_at: new Date().toISOString(),
+      }).eq("id", id));
+    }
+    if (error) return toast.error(error.message ?? "Failed");
     toast.success("Updated");
     loadAll();
   }
@@ -883,7 +914,7 @@ function AdminDisputeRow({
   d, onResolve, onRefund, onCancelOrder, onBan,
 }: {
   d: any;
-  onResolve: (id: string, status: "resolved" | "rejected" | "investigating") => void;
+  onResolve: (id: string, status: "resolved" | "rejected" | "investigating" | "close") => void;
   onRefund: (orderId: string) => void | Promise<void>;
   onCancelOrder: (orderId: string) => void | Promise<void>;
   onBan: (userId: string) => void | Promise<void>;
@@ -900,7 +931,7 @@ function AdminDisputeRow({
       .then(({ data }) => setOrder(data));
   }, [d.order_id]);
 
-  const closed = d.status === "resolved" || d.status === "rejected";
+  const closed = isDisputeClosedForParties(d.status);
 
   return (
     <div className="rounded-xl bg-card p-3">
@@ -939,9 +970,18 @@ function AdminDisputeRow({
         {!closed && (
           <>
             <button onClick={() => onResolve(d.id, "investigating")} className="rounded-lg bg-blue-500/20 px-3 py-1 text-[10px] font-bold text-blue-500">Investigate</button>
-            <button onClick={() => onResolve(d.id, "resolved")} className="rounded-lg bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground">Resolve</button>
-            <button onClick={() => onResolve(d.id, "rejected")} className="rounded-lg bg-destructive/20 px-3 py-1 text-[10px] font-bold text-destructive">Reject</button>
+            {!d.initial_decision_recorded ? (
+              <>
+                <button onClick={() => onResolve(d.id, "resolved")} className="rounded-lg bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground">Resolve</button>
+                <button onClick={() => onResolve(d.id, "rejected")} className="rounded-lg bg-destructive/20 px-3 py-1 text-[10px] font-bold text-destructive">Reject</button>
+              </>
+            ) : (
+              <button onClick={() => onResolve(d.id, "close")} className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">Formal close</button>
+            )}
           </>
+        )}
+        {closed && d.status === "closed" && (
+          <button onClick={() => onResolve(d.id, "investigating")} className="rounded-lg bg-blue-500/20 px-3 py-1 text-[10px] font-bold text-blue-500">Reopen investigation</button>
         )}
         <button onClick={() => setOpen((v) => !v)} className="ml-auto rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">
           {open ? "Hide thread" : "Open thread"}

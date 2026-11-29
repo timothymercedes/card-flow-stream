@@ -3,6 +3,8 @@
 -- Contains NO customer data. Objects outside the dispute surface are stubbed and
 -- listed in README-main-fresh.md.
 CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;
+-- Supabase API context: PostgREST logs in as authenticator (NOINHERIT) and switches role per request
+CREATE ROLE authenticator LOGIN NOINHERIT; GRANT anon, authenticated, service_role TO authenticator;
 CREATE SCHEMA auth; CREATE SCHEMA storage;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
@@ -18,7 +20,7 @@ CREATE TABLE public.profiles(id uuid PRIMARY KEY, username text); -- real table 
 CREATE TABLE public.user_roles(id uuid NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY, user_id uuid NOT NULL, role public.app_role NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id,role));
 -- stub: captures calls to the real log_account_event (same signature)
 CREATE TABLE public._stub_account_events(id bigserial PRIMARY KEY, event_type public.audit_event_type, dispute_id uuid);
-CREATE FUNCTION public.log_account_event(uuid,public.audit_event_type,text,public.audit_severity,jsonb,uuid,uuid,uuid,text,uuid,uuid DEFAULT NULL,uuid DEFAULT NULL,uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN INSERT INTO public._stub_account_events(event_type,dispute_id) VALUES ($2,$10); RETURN gen_random_uuid(); END $$;
+CREATE FUNCTION public.log_account_event(_subject_user_id uuid, _event_type public.audit_event_type, _summary text, _severity public.audit_severity DEFAULT 'info', _details jsonb DEFAULT '{}', _actor_user_id uuid DEFAULT NULL, _order_id uuid DEFAULT NULL, _stream_id uuid DEFAULT NULL, _payment_intent_id text DEFAULT NULL, _dispute_id uuid DEFAULT NULL, _payout_id uuid DEFAULT NULL, _report_id uuid DEFAULT NULL, _evidence_id uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN INSERT INTO public._stub_account_events(event_type,dispute_id) VALUES (_event_type,_dispute_id); RETURN gen_random_uuid(); END $$;
 CREATE FUNCTION public.lock_order_funds(uuid,text,text) RETURNS void LANGUAGE sql AS $$ SELECT $$;
 CREATE FUNCTION public.release_order_funds(uuid,text DEFAULT NULL) RETURNS void LANGUAGE sql AS $$ SELECT $$;
 CREATE FUNCTION public.recalc_seller_trust(uuid) RETURNS void LANGUAGE sql AS $$ SELECT $$;

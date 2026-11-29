@@ -29,12 +29,14 @@ psql -X -At -c "SELECT md5(string_agg(oid::regprocedure::text||prosrc,'' ORDER B
 cmp -s $out/fp1 $out/fp2 && echo "function catalog unchanged after re-apply attempt"
 python3 $root/snapshot.py after
 echo "== 14 scenarios"
-python3 $root/verify_main.py | tee $out/scenario-summary.log
+python3 $root/verify_main.py | tee $out/scenario-summary.log; [ "${PIPESTATUS[0]}" = 0 ]
 echo "== App compatibility probe"
-psql -X -f $root/compat_probe.sql 2>&1 | tee $out/compat.log
+python3 $root/compat_probe.py | tee $out/compat.log; [ "${PIPESTATUS[0]}" = 0 ]
 psql -X -P pager=off -c "SELECT p.oid::regprocedure AS signature,p.prosecdef,has_function_privilege('authenticated',p.oid,'EXECUTE') AS auth_exec,has_function_privilege('anon',p.oid,'EXECUTE') AS anon_exec FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND (p.proname LIKE '%dispute%' OR p.proname IN ('assign_appeal_reviewer','record_appeal_decision','submit_appeal_waiver','complete_reopened_investigation','orders_protect_payout_release')) ORDER BY 1" > $out/rpc-overloads.log
 psql -X -P pager=off -c "SELECT tablename,policyname,cmd,roles FROM pg_policies WHERE (schemaname='public' AND (tablename='disputes' OR tablename LIKE 'dispute_%')) ORDER BY 1,2" > $out/policies.log
 psql -X -P pager=off -c "SELECT c.relname, r, has_table_privilege(r,c.oid,'SELECT') s, has_table_privilege(r,c.oid,'INSERT') i, has_table_privilege(r,c.oid,'UPDATE') u, has_table_privilege(r,c.oid,'DELETE') d FROM pg_class c, unnest(array['anon','authenticated']) r WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','v') AND c.relname LIKE 'dispute%' ORDER BY 1,2" > $out/grants.log
 psql -X -P pager=off -c "SELECT tgrelid::regclass, tgname FROM pg_trigger WHERE NOT tgisinternal AND (tgrelid::regclass::text LIKE '%dispute%' OR tgrelid='public.orders'::regclass) ORDER BY 1,2" > $out/triggers.log
+echo "== Synthetic rows remaining outside fixtures after all rolled-back cases:"
+psql -X -At -c "SELECT (SELECT count(*) FROM public.disputes)||' disputes, '||(SELECT count(*) FROM public.dispute_initial_decisions)||' decisions, '||(SELECT count(*) FROM public.dispute_internal_notes)||' notes, '||(SELECT count(*) FROM storage.objects)||' objects'"
 echo "== Synthetic data cleanup: entire database destroyed on exit"
 sha256sum $M ../0066_dispute_v7_upgrade_and_security.sql 2>/dev/null || sha256sum $M $root/../0066_dispute_v7_upgrade_and_security.sql

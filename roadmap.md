@@ -22,7 +22,8 @@
 
 ## V7 fresh-schema 0068 for Main (Nov 29, 2026)
 - [x] Build 0068 (V5 verbatim + V7 verbatim minus BEGIN/COMMIT) and test on a disposable copy of Main's real structure: 14/14 pass, dispute rows preserved, failed run rolls back fully.
-- [ ] Owner decision: 0068 blocks 4 existing app dispute actions (chat messages, evidence attach, old admin resolve button, server/chargeback status updates). Not applied to Main; not published.
+- [x] Keep existing dispute chat, evidence, admin resolve, moderation and chargeback flows working under V7 via safe workflow functions; 46/46 compatibility checks + 14/14 pass.
+- [ ] Apply 0068 to Main and publish: waits on owner approval.
 
 ## V7 final corrections and staging fee verification (Nov 28, 2026)
 - [x] Correct existing V7 remanded ordering, exact legacy RPC cleanup, permissions/policies and actual V5 view/remand compatibility; no architecture revision or shared migration.

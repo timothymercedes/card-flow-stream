@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Send, Paperclip } from "lucide-react";
+import { buildEvidencePath, isDisputeClosedForParties, isMissingRpc } from "@/lib/disputeWorkflow";
 
 type Msg = { user_id: string; username: string; role: "reporter" | "reported" | "admin"; body: string; at: string };
 
@@ -24,7 +25,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
   async function load() {
     const { data } = await supabase
       .from("disputes")
-      .select("id, messages, evidence_urls, status, reporter_id, reported_user_id")
+      .select("*")
       .eq("id", disputeId)
       .maybeSingle();
     setDispute(data);
@@ -69,14 +70,18 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
     if (!user) return;
     if (file.size > 8 * 1024 * 1024) return toast.error("Photo must be under 8MB");
     setUploading(true);
-    const path = `${user.id}/${disputeId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
+    const path = buildEvidencePath(user.id, disputeId, file.name);
     const { error: upErr } = await supabase.storage
       .from("dispute-evidence")
       .upload(path, file, { upsert: false, contentType: file.type });
     if (upErr) { setUploading(false); return toast.error(upErr.message); }
-    // Store the storage path; display layer resolves a signed URL on demand.
-    const next = [...(dispute?.evidence_urls || []), path];
-    const { error } = await supabase.from("disputes").update({ evidence_urls: next }).eq("id", disputeId);
+    // The database checks the caller, dispute and uploaded object before appending the path.
+    let { error } = await (supabase.rpc as any)("attach_dispute_evidence", { p_dispute_id: disputeId, p_object_path: path });
+    if (isMissingRpc(error)) {
+      // Pre-V7 database only: legacy behaviour until the dispute migration is applied.
+      const next = [...(dispute?.evidence_urls || []), path];
+      ({ error } = await supabase.from("disputes").update({ evidence_urls: next }).eq("id", disputeId));
+    }
     setUploading(false);
     if (error) return toast.error(error.message);
     toast.success("Evidence added");
@@ -85,7 +90,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
 
   if (!dispute) return <p className="text-[11px] text-muted-foreground">Loading thread…</p>;
 
-  const closed = dispute.status === "resolved" || dispute.status === "rejected";
+  const closed = isDisputeClosedForParties(dispute.status);
 
   return (
     <div className="mt-2 space-y-2">
@@ -129,7 +134,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
             placeholder="Reply…"
             className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none"
           />
-          {allowEvidence && (user?.id === dispute.reporter_id || user?.id === dispute.reported_user_id) && (
+          {allowEvidence && [dispute.reporter_id, dispute.reported_user_id, dispute.buyer_id, dispute.seller_id].includes(user?.id) && (
             <label className="cursor-pointer rounded-lg bg-muted px-2 py-2 text-muted-foreground hover:text-foreground" title="Add evidence photo">
               <Paperclip className="h-4 w-4" />
               <input

@@ -48,4 +48,4 @@
 - Flex mature rooms use the MATURE_TAG value in tcg_tags (no schema change); avatars show to all non-blocked viewers (owner-approved).
 - Profile look (store logo, cover position, layout) is owner-edited profiles columns read by visitors via server projections.
 - Marketplace accounting: see src/lib/AGENTS.md.
-
+- Dispute writes go only through V7 workflow RPCs (chat, evidence, staff stage labels, decisions, closure, service-only Stripe sync); app code falls back to legacy writes only on PGRST202 so it is safe before the 0068 migration lands.

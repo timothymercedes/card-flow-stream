@@ -9,7 +9,8 @@ migration of any kind, and the journal must be written by the migration tool.
 | --- | --- |
 | `../0066_dispute_v7_upgrade_and_security.sql` (tested V7, unchanged) | `cefa079c7ac69b84985e929cdcea6fffa8f351bd41991136de9821c7aad0a855` |
 | `../v5_actual.sql` (unchanged) | `7ccae96203ac049ff815ad3e6bb5cab5786b9352cbfa286d36c309a655b27949` |
-| `0068_dispute_v7_upgrade_and_security.sql` (new, NOT byte-identical) | `cab5df0b79bef372abaaa0a0668bc51fb1a04bdaa5254985870f641094b94ae8` |
+| `0068_dispute_v7_upgrade_and_security.sql` (new, NOT byte-identical; rebuilt by `build_0068.sh`) | `b17bf0da030694fe75065eb37c450c492ac3808d86b9263419835ff5b2c4b703` |
+| previous 0068 without Part C (superseded) | `cab5df0b79bef372abaaa0a0668bc51fb1a04bdaa5254985870f641094b94ae8` |
 
 ## Why a change was needed
 Actual Main has only `public.disputes` (27 columns, 0 rows). The unmodified V7
@@ -19,7 +20,7 @@ assumes the V5 child tables and columns.
 ## Exact adaptation
 `0068` = header comment + `v5_actual.sql` verbatim + V7 verbatim with only its
 top-level `BEGIN;` (line 7) and `COMMIT;` (last line) removed, because the runner
-owns the transaction. Nothing else in V7 changed (checked by substring comparison).
+owns the transaction, + `part_c_app_compat.sql` (new). Nothing else in V7 changed (checked by substring comparison).
 Both parts run in one transaction, so V5 objects never exist on their own.
 
 ## Test model (`main_baseline.sql`)
@@ -37,3 +38,39 @@ bypass in `orders_restrict_client_update` always applies in tests.
 
 ## Run
 `bash run_main.sh` (needs PostgreSQL 17; disposable DB on port 55480, deleted on exit).
+
+## Part C (new SQL, appended after V7; nothing in V7 is weakened)
+- C1 `track_dispute_audit`: explicit enum casts. **Pre-existing Main defect**, confirmed
+  read-only on Main: `EXPLAIN SELECT log_account_event(..., CASE ... END, ...)` fails with
+  `function ... (uuid, text, unknown, text, ...) does not exist`; Main has only the enum
+  signature, so every lifecycle_status change on Main fails today (0 lifecycle audit rows).
+- C2 `stripe_status`, `stripe_last_event_id`, `stripe_last_event_at` (nullable, additive).
+- C3 BEFORE INSERT trigger derives buyer/seller/reported user from the order; filer keeps
+  read access to own filing (`p_disputes_select_reporter`, reporter_id = auth.uid()).
+- C4 messages and evidence lists append-only for every caller, server key included.
+- C5 `append_dispute_message(uuid,text,text)` rewritten: auth.uid() participant/admin/owner,
+  username from profiles and role from user_roles (argument ignored), 1–2000 chars,
+  closed cases refused; authenticated only.
+- C6 `attach_dispute_evidence(uuid,text)`: path must be `<auth.uid()>/<dispute>/<safe name>`
+  and exist in private `dispute-evidence` owned by the caller; append + audit; authenticated only.
+- C7 `set_dispute_review_stage(uuid,text,text,uuid)`: staff labels only (no status/appeal/
+  closure/payout change); resolution labels admin-only and must match the recorded initial
+  decision; staff-only internal note per change; closed cases must be reopened.
+- C8 `sync_stripe_dispute(...)`: service_role only; inserts new chargebacks (participants from
+  order) and syncs Stripe metadata only, ignoring replays and older events.
+
+## Auth model in tests
+`authenticator` LOGIN NOINHERIT role granted anon/authenticated/service_role. All 14
+scenarios and the 46 compatibility cases switch with `SET SESSION AUTHORIZATION
+authenticator; SET ROLE ...`, so `session_user` is `authenticator` (not `postgres`)
+exactly like API requests; `auth.role()` reads the JWT role claim.
+
+## Remaining simplifications
+`profiles` (id, username), stubbed `log_account_event` (same signature/defaults, records
+calls), `lock_order_funds`/`release_order_funds`/`recalc_seller_trust` stubs, a simplified
+orders SELECT policy, and 18 unrelated orders triggers not modelled. Storage is a table
+model of `storage.objects` (no storage API). `auth.uid()` reads only `request.jwt.claim.sub`.
+
+## App rollout order
+The app code falls back to the old direct writes only when a workflow function is missing
+(PGRST202), so it is safe before 0068 is applied; after 0068 the fallbacks never run.
