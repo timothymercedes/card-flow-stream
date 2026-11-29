@@ -123,7 +123,8 @@ export async function serveSecurityMedia(request: Request) {
       const source = new URL(media.external);
       // No arbitrary host fetches, credentials, custom ports or redirects.
       if (source.protocol !== "https:" || source.username || source.password || source.port || source.search || source.hash || !/^(?:[^.]+\.)*(?:cjdropshipping\.com|cjcommerce\.com|shopify\.com|shopifycdn\.com)$/.test(source.hostname)) return mediaDenied();
-      const response = await fetch(source, { redirect: "error", signal: AbortSignal.timeout(8000) });
+      // Published Workers accept manual/follow, not error. Never follow redirects.
+      const response = await fetch(source, { redirect: "manual", signal: AbortSignal.timeout(8000) });
       if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) return mediaDenied();
       if (!await stillAllowed()) return mediaDenied();
       return new Response(response.body, { headers: { ...headers, "Content-Type": response.headers.get("content-type") ?? "image/jpeg" } });

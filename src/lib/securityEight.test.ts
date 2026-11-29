@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { auditRange, orderAuditFilter } from "./orderAuditSecurity";
 import { bazaarMediaAllowed, claimMediaAllowed, currentStaff, storyMediaAllowed, storageObjectPath, mediaReference, type MediaActor } from "./securityMediaPolicy";
 import { recordBetaRequest } from "./betaRequestSecurity";
@@ -138,5 +138,29 @@ describe("unapplied migration security contracts (no SQL execution)", () => {
     expect(sql.includes("REVOKE ALL ON public.beta_access_requests FROM PUBLIC,anon;")).toBe(true);
     expect(sql.includes("Beta review requires current staff")).toBe(true);
     expect(sql.includes("AS RESTRICTIVE FOR ALL TO authenticated")).toBe(true);
+  });
+  it("preflights the actual store helper, row binding and existing mutation policies", () => {
+    expect(sql.includes("to_regprocedure('public.bazaar_store_role_in(uuid,uuid,text[])') IS NULL")).toBe(true);
+    expect(sql.includes("to_regprocedure('public.can_view_story(uuid,text,uuid)') IS NULL")).toBe(true);
+    expect(sql.includes("('bazaar_store_members','store_id')")).toBe(true);
+    expect(sql.includes("('insurance_claim_evidence','uploaded_by')")).toBe(true);
+    expect(sql.includes("Bazaar upload/delete policies need separate review")).toBe(true);
+    expect(sql.includes("ARRAY['owner','admin','catalog']")).toBe(true);
+    expect(sql.includes("DROP POLICY IF EXISTS \"Bazaar staff upload own media\"")).toBe(false);
+    expect(sql.includes("DROP POLICY IF EXISTS \"Bazaar uploader deletes own media\"")).toBe(false);
+  });
+});
+
+describe("repository capability regression guards", () => {
+  const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((p) => /\.(ts|tsx)$/.test(p) && !p.includes(".test.") && !p.includes("integrations/supabase/types.ts"));
+  it("does not issue public or signed storage capabilities for the three protected buckets", () => {
+    for (const file of files) {
+      const source = readFileSync(`src/${file}`, "utf8");
+      const capability = /\.from\(\s*["'](?:stories|bazaar-media|insurance-evidence)["']\s*\)\s*\.(?:createSignedUrls?|getPublicUrl)\s*\(/.test(source);
+      expect(capability, `Protected bucket capability in ${file}`).toBe(false);
+    }
+  });
+  it("has no application call to the maintenance purge RPC", () => {
+    for (const file of files) expect(/\.rpc\(\s*["']purge_old_perf_data["']/.test(readFileSync(`src/${file}`, "utf8")), `Purge caller in ${file}`).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ BEGIN;
 DO $preflight$
 DECLARE t text; c text; required record;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['user_roles','user_suspensions','beta_access_requests','insurance_claims','insurance_claim_evidence','orders','stories','bazaar_stores','bazaar_store_members'] LOOP
+  FOREACH t IN ARRAY ARRAY['user_roles','user_suspensions','beta_access_requests','insurance_claims','insurance_claim_evidence','orders','stories','bazaar_stores','bazaar_store_members','bazaar_products','bazaar_supplier_product_links','bazaar_suppliers','user_blocks','admin_action_log'] LOOP
     IF to_regclass('public.' || t) IS NULL THEN RAISE EXCEPTION 'Missing security prerequisite table'; END IF;
   END LOOP;
   IF to_regprocedure('public.has_role(uuid,public.app_role)') IS NULL
@@ -13,7 +13,9 @@ BEGIN
     OR to_regprocedure('public.purge_old_perf_data()') IS NULL
     OR to_regprocedure('public.admin_assign_role(uuid,public.app_role)') IS NULL
     OR to_regprocedure('public.admin_remove_role(uuid,public.app_role)') IS NULL
-    OR to_regprocedure('public.story_is_highlighted(uuid)') IS NULL THEN
+    OR to_regprocedure('public.story_is_highlighted(uuid)') IS NULL
+    OR to_regprocedure('public.can_view_story(uuid,text,uuid)') IS NULL
+    OR to_regprocedure('public.bazaar_store_role_in(uuid,uuid,text[])') IS NULL THEN
     RAISE EXCEPTION 'Missing security prerequisite function';
   END IF;
   FOREACH c IN ARRAY ARRAY['id','banned_until','deleted_at'] LOOP
@@ -22,11 +24,14 @@ BEGIN
     END IF;
   END LOOP;
   FOR required IN SELECT * FROM (VALUES
-    ('user_roles','user_id'),('user_roles','role'),('user_suspensions','active'),('user_suspensions','expires_at'),
-    ('insurance_claims','order_id'),('insurance_claims','claimant_user_id'),('insurance_claim_evidence','claim_id'),
-    ('insurance_claim_evidence','file_path'),('orders','buyer_id'),('orders','seller_id'),
-    ('stories','deleted_at'),('stories','retain_until'),('stories','expires_at'),('stories','image_url'),
-    ('bazaar_stores','owner_id'),('bazaar_stores','status'),('bazaar_store_members','user_id'),('bazaar_store_members','role'),
+    ('user_roles','user_id'),('user_roles','role'),('user_suspensions','user_id'),('user_suspensions','active'),('user_suspensions','expires_at'),
+    ('insurance_claims','id'),('insurance_claims','order_id'),('insurance_claims','claimant_user_id'),('insurance_claim_evidence','id'),('insurance_claim_evidence','claim_id'),
+    ('insurance_claim_evidence','file_path'),('insurance_claim_evidence','uploaded_by'),('orders','id'),('orders','buyer_id'),('orders','seller_id'),
+    ('stories','id'),('stories','user_id'),('stories','visibility'),('stories','moderation_status'),('stories','deleted_at'),('stories','retain_until'),('stories','expires_at'),('stories','image_url'),
+    ('bazaar_stores','id'),('bazaar_stores','owner_id'),('bazaar_stores','status'),('bazaar_stores','logo_url'),('bazaar_stores','cover_url'),('bazaar_store_members','store_id'),('bazaar_store_members','user_id'),('bazaar_store_members','role'),
+    ('bazaar_products','id'),('bazaar_products','store_id'),('bazaar_products','status'),('bazaar_products','images'),
+    ('bazaar_supplier_product_links','product_id'),('bazaar_supplier_product_links','supplier_id'),('bazaar_suppliers','id'),('bazaar_suppliers','kind'),('bazaar_suppliers','is_demo'),
+    ('user_blocks','blocker_id'),('user_blocks','blocked_id'),('admin_action_log','admin_id'),('admin_action_log','action'),('admin_action_log','target_table'),('admin_action_log','target_id'),('admin_action_log','reason'),
     ('beta_access_requests','email'),('beta_access_requests','ip_hash')) AS prerequisites(tbl,col)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=required.tbl AND column_name=required.col) THEN
@@ -43,6 +48,19 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='storage.objects'::regclass AND relrowsecurity) THEN
     RAISE EXCEPTION 'Storage RLS prerequisite missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.user_roles'::regclass AND contype='u'
+    AND pg_get_constraintdef(oid)='UNIQUE (user_id, role)') THEN
+    RAISE EXCEPTION 'Role uniqueness prerequisite missing';
+  END IF;
+  -- Preserve the existing permissive INSERT/DELETE policies: restrictive policies
+  -- alone never authorize operations. Storage API deletion may also require SELECT;
+  -- validate that contract in isolation before rollout, never reopen proxy reads.
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+    AND policyname='Bazaar staff upload own media' AND cmd='INSERT' AND permissive='PERMISSIVE')
+    OR NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+    AND policyname='Bazaar uploader deletes own media' AND cmd='DELETE' AND permissive='PERMISSIVE') THEN
+    RAISE EXCEPTION 'Bazaar upload/delete policies need separate review';
   END IF;
 END;
 $preflight$;

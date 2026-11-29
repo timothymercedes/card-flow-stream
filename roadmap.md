@@ -25,8 +25,8 @@
 
 ## Eight security findings — consolidated Main review (Nov 29, 2026)
 - [x] Inspect exact scan details and read-only production schema/policy/bucket metadata; prepare one unapplied candidate and fresh media/role/audit/beta safeguards.
-- [x] Run 83 focused mock/fixture tests and check automatic compilation; exact finding IDs, files and limitations are in docs/security-eight-review.md.
-- [ ] Production enforcement and SQL/RLS execution remain blocked on separately authorized database batch, isolated verification, application rollout and expiry of old signed links; no SQL/provider/publish action occurred.
+- [x] Finalize saved Main security work: 88/88 tests across the six required suites; automatic typecheck/build reports build OK after fixing the recursive-entry type error. Recheck protected media/purge callers and production prerequisite metadata; preserve proxy AND-gates, existing mutation policies and profile/WHIP/OBS work. Exact evidence and six-file additional-commit scope are in docs/security-eight-review.md.
+- [ ] Production enforcement remains blocked on authorized isolated SQL repeatability/RLS/Storage API upload-delete verification, one controlled database batch, approved rollout and old-link expiry. Direct storage deletion may need an authorized server path because proxy SELECT stays denied; no SQL execution/provider/publish action occurred.
 
 ## Stage 2 OBS lifecycle — Main review only (Nov 29, 2026)
 - [x] Owner-scoped settings/readback, fresh server OBS activation, bounded stale-safe polling, safe ZIP and disabled unsupported rotation/handoff.

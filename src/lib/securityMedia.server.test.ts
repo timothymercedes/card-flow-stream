@@ -139,6 +139,22 @@ describe("actual media handler with mock database/storage only", () => {
     expect((await serveSecurityMedia(request("bazaar", "https://evil.invalid/photo", false))).status).toBe(404);
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("serves catalog-associated supplier images using Worker-safe nonfollowing fetch", async () => {
+    const ref = "https://cdn.shopify.com/fixture.jpg";
+    const p = state.tables["bazaar_products"]?.[0]; if (p) p.images = [ref];
+    vi.mocked(fetch).mockResolvedValue(new Response("fixture image", { headers: { "Content-Type": "image/jpeg" } }));
+    expect((await serveSecurityMedia(request("bazaar", ref, false))).status).toBe(200);
+    expect(fetch).toHaveBeenCalledWith(new URL(ref), expect.objectContaining({ redirect: "manual" }));
+  });
+  it("refuses supplier redirects without following or revealing the destination", async () => {
+    const ref = "https://cdn.shopify.com/fixture.jpg";
+    const p = state.tables["bazaar_products"]?.[0]; if (p) p.images = [ref];
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 302, headers: { Location: "https://elsewhere.invalid/fixture.jpg" } }));
+    const response = await serveSecurityMedia(request("bazaar", ref, false));
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
   it("fails closed and emits only fixed errors on lookup failures", async () => {
     state.lookupError = true;
     const response = await serveSecurityMedia(request("bazaar", path, false));
