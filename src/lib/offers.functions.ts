@@ -14,7 +14,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkOfferCaptureSettled } from "@/lib/offerSettlement";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { verifyBuyerPayment } from "./stripeOwnership";
+import { verifyBuyerPayment, verifyOfferIntent } from "./stripeOwnership";
 
 const OFFER_TTL_HOURS = 24;
 const ALLOWED_TTL_HOURS = [1, 2, 6, 12, 24] as const;
@@ -185,7 +185,7 @@ export const createOffer = createServerFn({ method: "POST" })
       throw new Error(e?.message || "Payment authorization failed");
     }
 
-    const { data: inserted, error } = await supabase
+    const { data: inserted, error } = await (await getAdminClient())
       .from("queue_offers" as any)
       .insert({
         queue_item_id: data.queueItemId,
@@ -217,7 +217,7 @@ export const cancelOffer = createServerFn({ method: "POST" })
 
     const { data: offer } = await supabase
       .from("queue_offers" as any)
-      .select("id, buyer_id, status, payment_status, payment_intent_id, expires_at, queue_item_id")
+      .select("*, auction_queue!inner(host_id)")
       .eq("id", data.offerId)
       .maybeSingle();
     if (!offer) throw new Error("Offer not found");
@@ -229,15 +229,17 @@ export const cancelOffer = createServerFn({ method: "POST" })
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Offer already expired");
 
     if (o.payment_intent_id) {
+      const stripe = await getStripeClient();
+      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
       try {
-        await (await getStripeClient()).paymentIntents.cancel(o.payment_intent_id);
+        await stripe.paymentIntents.cancel(o.payment_intent_id);
       } catch (e: any) {
         // If already cancelled, continue; otherwise surface
         if (!/already/i.test(e?.message || "")) throw new Error(e?.message || "Failed to release authorization");
       }
     }
 
-    await supabase
+    await (await getAdminClient())
       .from("queue_offers" as any)
       .update({
         status: "cancelled",
@@ -277,6 +279,7 @@ export const acceptOffer = createServerFn({ method: "POST" })
 
     // Capture payment
     const stripe = await getStripeClient();
+    await verifyOfferIntent(stripe, o, aq.host_id);
     let captured: any;
     try {
       captured = await stripe.paymentIntents.capture(o.payment_intent_id, undefined, {
@@ -388,12 +391,13 @@ export const acceptOffer = createServerFn({ method: "POST" })
     // Decline sibling active offers (pending OR countered) — release their authorizations
     const { data: siblings } = await (await getAdminClient())
       .from("queue_offers" as any)
-      .select("id, payment_intent_id")
+      .select("*")
       .eq("queue_item_id", aq.id)
       .in("status", ["pending", "countered"])
       .neq("id", o.id);
     for (const s of (siblings || []) as any[]) {
       if (s.payment_intent_id) {
+        await verifyOfferIntent(stripe, s, aq.host_id);
         await stripe.paymentIntents.cancel(s.payment_intent_id).catch(() => {});
       }
       await (await getAdminClient())
@@ -427,7 +431,9 @@ export const declineOffer = createServerFn({ method: "POST" })
     if (o.status !== "pending" && o.status !== "countered") throw new Error("Offer is no longer pending");
 
     if (o.payment_intent_id && o.payment_status === "authorized") {
-      await (await getStripeClient()).paymentIntents.cancel(o.payment_intent_id).catch(() => {});
+      const stripe = await getStripeClient();
+      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
+      await stripe.paymentIntents.cancel(o.payment_intent_id);
     }
 
     await (await getAdminClient())
@@ -446,7 +452,7 @@ export const declineOffer = createServerFn({ method: "POST" })
 export async function expireOffersInternal(): Promise<{ expired: number }> {
   const { data: stale } = await (await getAdminClient())
     .from("queue_offers" as any)
-    .select("id, payment_intent_id, buyer_id, queue_item_id")
+    .select("*, auction_queue!inner(host_id)")
     .in("status", ["pending", "countered"])
     .eq("payment_status", "authorized")
     .lt("expires_at", new Date().toISOString())
@@ -456,7 +462,10 @@ export async function expireOffersInternal(): Promise<{ expired: number }> {
   let count = 0;
   for (const o of rows) {
     if (o.payment_intent_id) {
-      await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
+      try {
+        await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
+        await stripe.paymentIntents.cancel(o.payment_intent_id);
+      } catch { continue; } // Preserve unverifiable rows; never cancel a foreign intent.
     }
     await (await getAdminClient())
       .from("queue_offers" as any)
@@ -556,6 +565,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
 
     // Release old PI, create new one at counter_amount, capture immediately.
     if (o.payment_intent_id) {
+      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
       await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
     }
     let newPiId: string;
@@ -650,12 +660,13 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     // Decline sibling active offers
     const { data: siblings } = await (await getAdminClient())
       .from("queue_offers" as any)
-      .select("id, payment_intent_id")
+      .select("*")
       .eq("queue_item_id", o.auction_queue.id)
       .in("status", ["pending", "countered"])
       .neq("id", o.id);
     for (const s of (siblings || []) as any[]) {
       if (s.payment_intent_id) {
+        await verifyOfferIntent(stripe, s, o.auction_queue.host_id);
         await stripe.paymentIntents.cancel(s.payment_intent_id).catch(() => {});
       }
       await (await getAdminClient())
@@ -681,7 +692,7 @@ export const buyerDeclineCounter = createServerFn({ method: "POST" })
 
     const { data: offer } = await supabase
       .from("queue_offers" as any)
-      .select("id, buyer_id, status, turn, payment_status, payment_intent_id, queue_item_id")
+      .select("*, auction_queue!inner(host_id)")
       .eq("id", data.offerId)
       .maybeSingle();
     if (!offer) throw new Error("Offer not found");
@@ -690,7 +701,9 @@ export const buyerDeclineCounter = createServerFn({ method: "POST" })
     if (o.status !== "countered" || o.turn !== "buyer") throw new Error("No counter awaiting your response");
 
     if (o.payment_intent_id && o.payment_status === "authorized") {
-      await (await getStripeClient()).paymentIntents.cancel(o.payment_intent_id).catch(() => {});
+      const stripe = await getStripeClient();
+      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
+      await stripe.paymentIntents.cancel(o.payment_intent_id);
     }
     await (await getAdminClient())
       .from("queue_offers" as any)
@@ -744,6 +757,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
 
     // Release old PI, create fresh manual-capture PI at new amount.
     if (o.payment_intent_id) {
+      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
       await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
     }
     let newPiId: string;

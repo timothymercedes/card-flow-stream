@@ -7,6 +7,7 @@ import { sortRatesCheapestFirst, pickRecommendedRate } from "@/lib/shippingPrese
 import { getStripe } from "@/lib/stripe.server";
 import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
+import { verifyBuyerPayment } from "./stripeOwnership";
 
 /**
  * Giveaway shipping is paid by the HOST (the seller running the giveaway),
@@ -44,6 +45,7 @@ async function chargeHostForGiveawayLabel(opts: {
     return { charged: false as const, reason: "no_card_on_file" };
   }
   const stripe = getStripe();
+  await verifyBuyerPayment(stripe, pm.stripe_customer_id, pm.stripe_payment_method_id, opts.hostUserId);
   const intent = await stripe.paymentIntents.create(
     {
       amount: opts.amountCents,
@@ -395,6 +397,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
           "Add a payment method before shipping a giveaway. Giveaway shipping is billed to the host's card on file.",
         );
       }
+      await verifyBuyerPayment(getStripe(), pm.stripe_customer_id, pm.stripe_payment_method_id, userId);
     }
 
     const tx = await shippo<any>("/transactions/", {

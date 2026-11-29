@@ -129,7 +129,8 @@ export const createOffer = createServerFn({ method: "POST" })
       throw new Error(error?.message || "Payment authorization failed");
     }
 
-    const { data: inserted, error } = await supabase
+    // The caller/item/card were checked above; only the server may persist provider IDs.
+    const { data: inserted, error } = await supabaseAdmin
       .from("queue_offers" as any)
       .insert({
         queue_item_id: data.queueItemId,

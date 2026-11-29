@@ -92,7 +92,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_t
     WHEN auth.uid() IS NULL THEN false
     ELSE public.security_actor_active() AND (public.security_current_staff(ARRAY['owner','admin']::public.app_role[])
       OR EXISTS(SELECT 1 FROM public.bazaar_stores s WHERE s.id=_store AND s.owner_id=auth.uid())
-      OR public.bazaar_store_role_in(_store,auth.uid(),ARRAY['owner','admin'])) END;
+      OR public.bazaar_store_role_in(_store,auth.uid(),ARRAY['owner','admin','catalog','fulfillment','viewer'])) END;
 $$;
 REVOKE ALL ON FUNCTION public.security_catalog_visible(uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.security_catalog_visible(uuid,text) TO anon,authenticated,service_role;

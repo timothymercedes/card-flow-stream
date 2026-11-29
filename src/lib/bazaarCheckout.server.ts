@@ -10,6 +10,7 @@ import { cheapestQuote, landedPrice } from "@/lib/suppliers/cjImport";
 import { shopifyContributionCents, shopifyPriceCents, shopifyVariantIdFromSku, SHOPIFY_FLOOR_CENTS } from "@/lib/suppliers/shopifyPricing";
 import type { PricingRule } from "@/lib/bazaarPricing";
 import { bazaarCheckoutReturnUrl, trustedCheckoutOrigin } from "./checkoutReturnOrigin";
+import { resolveOwnedCustomer } from "./stripeOwnership";
 import { BAZAAR_TAX_CODE, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
 
 type StartInput = { userId: string; email: string | null; source: CheckoutSource; items: CheckoutLine[]; address: ShippingAddress; returnOrigin: string; allowPrivateTest?: boolean };
@@ -23,18 +24,7 @@ async function cjAdapter() {
 }
 
 async function resolveCustomer(stripe: ReturnType<typeof createStripeClient>, userId: string, email: string | null) {
-  if (!/^[a-zA-Z0-9_-]+$/.test(userId)) throw new Error("Invalid user");
-  const found = await stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 1 });
-  if (found.data.length) return found.data[0].id;
-  if (email) {
-    const existing = await stripe.customers.list({ email, limit: 1 });
-    if (existing.data.length) {
-      const c = existing.data[0];
-      if (c.metadata?.userId !== userId) await stripe.customers.update(c.id, { metadata: { ...c.metadata, userId } });
-      return c.id;
-    }
-  }
-  return (await stripe.customers.create({ ...(email && { email }), metadata: { userId } })).id;
+  return resolveOwnedCustomer(stripe, userId, email, "sandbox");
 }
 
 /** Published items in the open PB Bazaar Direct store; private_test items only for verified admins (test mode). */

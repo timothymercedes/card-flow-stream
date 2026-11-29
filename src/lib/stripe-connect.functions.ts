@@ -1,16 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { createClient } from "@supabase/supabase-js";
 import { apportionCents, livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/lib/marketplaceCommission";
 import { getStripe, calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
 import { mayPersistMarketplacePayment } from "./paymentConfirmation";
-import type { Database } from "@/integrations/supabase/types";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
-import { ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
+import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
+import { assertActiveBearer, requestReadClient } from "./securityAccount.server";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
 function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }) {
@@ -18,21 +17,14 @@ function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }) {
   data.refreshUrl = validatePaymentReturnUrl(data.refreshUrl, process.env["PUBLIC_APP_URL"], false);
 }
 
-async function getOptionalUserIdFromRequest() {
+async function getOptionalPaymentActor() {
   try {
     const request = getRequest();
     const authHeader = request.headers.get("authorization");
-    const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-
-    if (!token || !url || !key) return null;
-
-    const supabase = createClient<Database>(url, key, {
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await supabase.auth.getClaims(token);
-    return error ? null : (data?.claims?.sub ?? null);
+    if (!authHeader?.startsWith("Bearer ")) return null;
+    const db = requestReadClient(authHeader);
+    const userId = await assertActiveBearer(db, authHeader);
+    return { db, userId };
   } catch (error) {
     void error;
     return null;
@@ -59,6 +51,7 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     assertAppReturnUrls(data);
     if (import.meta.env.DEV) throw new Error("Seller bank setup is unavailable in preview; no live account was changed.");
+    await assertCurrentPaymentActor(context.supabase, userId);
     const stripe = getStripe();
 
     // Look up existing account
@@ -95,6 +88,7 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
     }
 
     await verifyConnectOwner(stripe, stripeAccountId, userId);
+    await assertCurrentPaymentActor(context.supabase, userId);
     const link = await stripe.accountLinks.create({
       account: stripeAccountId,
       return_url: data.returnUrl,
@@ -116,6 +110,7 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
 
     try {
       if (import.meta.env.DEV) return { connected: false as const, error: "Live seller account sync is disabled in preview." };
+      await assertCurrentPaymentActor(context.supabase, userId);
       const stripe = getStripe();
 
       const { data: row } = await supabaseAdmin
@@ -128,25 +123,25 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
         return { connected: false as const };
       }
 
-      await verifyConnectOwner(stripe, (row as any).stripe_account_id, userId);
-      const account = await stripe.accounts.retrieve((row as any).stripe_account_id);
+      const account = await verifyConnectOwner(stripe, (row as any).stripe_account_id, userId);
+      await assertCurrentPaymentActor(context.supabase, userId);
 
       await supabaseAdmin
         .from("stripe_accounts")
         .update({
-          charges_enabled: account.charges_enabled,
-          payouts_enabled: account.payouts_enabled,
-          details_submitted: account.details_submitted,
-          country: account.country,
-          default_currency: account.default_currency,
+          charges_enabled: (account as any).charges_enabled,
+          payouts_enabled: (account as any).payouts_enabled,
+          details_submitted: (account as any).details_submitted,
+          country: (account as any).country,
+          default_currency: (account as any).default_currency,
         })
         .eq("seller_id", userId);
 
       return {
         connected: true as const,
-        charges_enabled: account.charges_enabled,
-        payouts_enabled: account.payouts_enabled,
-        details_submitted: account.details_submitted,
+          charges_enabled: (account as any).charges_enabled,
+          payouts_enabled: (account as any).payouts_enabled,
+          details_submitted: (account as any).details_submitted,
       };
     } catch (e: any) {
       // Never log provider response bodies.
@@ -162,15 +157,14 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
  * Get the seller's current Connect status from our database.
  */
 export const getMyConnectStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const userId = await getOptionalUserIdFromRequest();
-  if (!userId) return null;
+  const actor = await getOptionalPaymentActor();
+  if (!actor) return null;
 
   try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await actor.db
       .from("stripe_accounts")
       .select("stripe_account_id, charges_enabled, payouts_enabled, details_submitted, deliveries_count")
-      .eq("seller_id", userId)
+      .eq("seller_id", actor.userId)
       .maybeSingle();
     if (error) throw error;
     return data ?? null;
@@ -798,6 +792,7 @@ export const createConnectLoginLink = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (import.meta.env.DEV) throw new Error("Live seller dashboard access is disabled in preview.");
+    await assertCurrentPaymentActor(context.supabase, userId);
     const stripe = getStripe();
     const { data: row } = await supabaseAdmin
       .from("stripe_accounts")
@@ -806,6 +801,7 @@ export const createConnectLoginLink = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("No Stripe account connected yet");
     await verifyConnectOwner(stripe, (row as any).stripe_account_id, userId);
+    await assertCurrentPaymentActor(context.supabase, userId);
     const link = await stripe.accounts.createLoginLink((row as any).stripe_account_id);
     return { url: link.url };
   });
@@ -825,6 +821,7 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     assertAppReturnUrls(data);
     if (import.meta.env.DEV) throw new Error("Seller bank changes are disabled in preview; no live account was changed.");
+    await assertCurrentPaymentActor(context.supabase, userId);
     const stripe = getStripe();
     const { data: row } = await supabaseAdmin
       .from("stripe_accounts")
@@ -834,13 +831,15 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
     if (!row) throw new Error("No Stripe account connected yet");
     const accountId = (row as any).stripe_account_id;
     await verifyConnectOwner(stripe, accountId, userId);
-    const makeLink = (type: "account_update" | "account_onboarding") =>
-      stripe.accountLinks.create({
+    const makeLink = async (type: "account_update" | "account_onboarding") => {
+      await assertCurrentPaymentActor(context.supabase, userId);
+      return stripe.accountLinks.create({
         account: accountId,
         return_url: data.returnUrl,
         refresh_url: data.refreshUrl,
         type,
       });
+    };
     let link;
     try {
       link = await makeLink("account_update");
@@ -876,6 +875,7 @@ export const adminCreateConnectLoginLink = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .in("role", ["admin", "owner"]);
     if (roleError || !roles || roles.length === 0) throw new Error("Admin only");
+    await assertCurrentPaymentActor(context.supabase, userId, true);
 
     const stripe = getStripe();
     const { data: row } = await supabaseAdmin
@@ -885,6 +885,7 @@ export const adminCreateConnectLoginLink = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("Seller has no Stripe account");
     await verifyConnectOwner(stripe, (row as any).stripe_account_id, data.sellerId);
+    await assertCurrentPaymentActor(context.supabase, userId, true);
     const link = await stripe.accounts.createLoginLink((row as any).stripe_account_id);
     return { url: link.url };
   });

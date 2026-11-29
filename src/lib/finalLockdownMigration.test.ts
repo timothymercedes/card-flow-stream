@@ -16,12 +16,12 @@ describe("unapplied final lockdown SQL contracts (static, not database execution
     expect(sql).toContain("AS RESTRICTIVE FOR UPDATE TO authenticated USING(false) WITH CHECK(false)");
     expect(sql).not.toContain("DISABLE ROW LEVEL SECURITY");
   });
-  it("preserves published active shopping and owner/admin draft review, never catalog-only draft browsing", () => {
+  it("preserves published active shopping and current authorized team draft review", () => {
     const body = fn("security_catalog_visible");
     expect(body).toContain("_status='published'"); expect(body).toContain("s.status='active'");
     expect(body).toContain("WHEN auth.uid() IS NULL THEN false");
     expect(body).toContain("s.owner_id=auth.uid()"); expect(body).toContain("ARRAY['owner','admin']");
-    expect(body).not.toContain("'catalog'"); expect(sql).toContain('"Variant parent publication AND owner boundary"');
+    expect(body).toContain("ARRAY['owner','admin','catalog','fulfillment','viewer']"); expect(sql).toContain('"Variant parent publication AND owner boundary"');
   });
   it("prevents paid-order replay/direct insert despite existing permissive slot policies", () => {
     expect(sql).toContain("REVOKE INSERT ON public.break_slots FROM PUBLIC,anon,authenticated");

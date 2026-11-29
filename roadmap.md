@@ -17,6 +17,11 @@
 
 # Current work
 
+## Nov 29 security remediation verification — current Main
+- [ ] Verify all eight areas against exact scanner paths and read-only schema/RLS/storage metadata; close actual remaining authorization gaps without changing production.
+- [ ] Run focused positive/negative regressions, inspect automatic compilation and rerun available security checks; document exact evidence and remaining approval gates.
+- [ ] Production security candidates, live storage/grants and rollout require separate approval; no publication in this turn.
+
 ## Final security lockdown — Main review only (Nov 29, 2026)
 - [x] Prepare source mitigations across eight authorization areas, including three Connect-link and two trade-discovery scan paths; preserve prior candidates and release state, with unapplied 0075 after 0072→0074.
 - [x] Run 209 focused tests across 16 suites; automatic typecheck/build OK; read-only schema/policy reconciliation and exact 17-file mapping are in docs/final-security-lockdown-review.md.

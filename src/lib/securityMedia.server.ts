@@ -13,7 +13,7 @@ export async function authorizeMedia(db: any, actor: MediaActor, kind: string, r
     let store: any;
     let publicAssociation = false;
     if (external) {
-      const { data, error } = await db.from("bazaar_products").select("id,store_id,status").contains("images", [ref]).limit(2);
+      const { data, error } = await db.rpc("security_bazaar_media_products", { _store: null, _ref: ref });
       if (error || !data?.length || data.some((p: any) => p.store_id !== data[0].store_id)) return null;
       const result = await db.from("bazaar_stores").select("id,status,owner_id").eq("id", data[0].store_id).maybeSingle();
       if (result.error) return null;
@@ -25,7 +25,8 @@ export async function authorizeMedia(db: any, actor: MediaActor, kind: string, r
       store = result.data;
       publicAssociation = !!store && [store.logo_url, store.cover_url].some((u) => u && storageObjectPath(u, "bazaar-media") === path);
       if (!publicAssociation) {
-        const products = await db.from("bazaar_products").select("id,status").eq("store_id", storeId).contains("images", [ref]).limit(2);
+        // Normalize stored legacy absolute URLs on the server without returning tokens.
+        const products = await db.rpc("security_bazaar_media_products", { _store: storeId, _ref: path });
         if (products.error) return null;
         publicAssociation = products.data?.some((p: any) => p.status === "published") ?? false;
       }

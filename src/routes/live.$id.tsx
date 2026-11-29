@@ -14,7 +14,7 @@ import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, 
 import { notifyGoingLive } from '@/lib/push.functions';
 import { activateOwnObsStream } from '@/lib/obsHub.functions';
 import { OBS_SWITCH_BLOCKER } from '@/lib/obsLifecycle';
-import { latestChatRequest, readAuthorizedModChat } from '@/lib/streamChatAccess';
+import { latestChatRequest, readAuthorizedModChat, readAuthorizedAudienceChat } from '@/lib/streamChatAccess';
 import { supabase } from "@/integrations/supabase/client";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
@@ -230,6 +230,8 @@ function LiveDetail() {
   const [sellerUsername, setSellerUsername] = useState<string>("");
   const [allStreams, setAllStreams] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
+  const audienceRequests = useRef(latestChatRequest());
+  const refreshAudienceChat = useRef<() => Promise<any[]>>(async () => []);
   const [input, setInput] = useState("");
   const [chatAudience, setChatAudience] = useState<"public" | "mods_only" | "host_mods">("public");
   const [showChat, setShowChat] = useState(true);
@@ -739,12 +741,6 @@ function LiveDetail() {
         }
       });
     supabase
-      .from("chat_messages")
-      .select("*")
-      .eq("stream_id", id)
-      .order("created_at")
-      .then(({ data }) => setMessages(data || []));
-    supabase
       .from("stream_shoutouts")
       .select("*")
       .eq("stream_id", id)
@@ -770,9 +766,12 @@ function LiveDetail() {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "chat_messages", filter: `stream_id=eq.${id}` },
-        (p) => {
-          const msg = p.new as any;
-          setMessages((m) => [...m, msg]);
+        async (p) => {
+          // Only a freshly authorized read may supply message content or notifications.
+          const rows = await refreshAudienceChat.current();
+          if (!active || activeViewer.current !== user?.id) return;
+          const msg = rows.find((row) => row.id === (p.new as any)?.id);
+          if (!msg) return;
           // 🆕 Viewer-side SOLD banner: parse the system "🏆 Bid #N — \"item\" sold to @user for $X"
           if (msg?.is_system && typeof msg.body === "string" && msg.body.startsWith("🏆")) {
             const match = msg.body.match(/"(.+?)" sold to @(\S+) for \$([\d.]+)/);
@@ -1181,6 +1180,37 @@ function LiveDetail() {
   );
 
   // Revalidate on every read, membership event, focus and bounded heartbeat.
+  useEffect(() => {
+    let cancelled = false;
+    const requests = audienceRequests.current;
+    requests.cancel(); setMessages([]);
+    const refresh = async () => {
+      const version = requests.begin();
+      setMessages((rows) => rows.filter((row) => row.audience === "public"));
+      const rows = await readAuthorizedAudienceChat(supabase, id, user?.id).catch(() => null);
+      if (cancelled || !requests.current(version)) return [];
+      setMessages(rows ?? []);
+      return rows ?? [];
+    };
+    refreshAudienceChat.current = refresh;
+    void refresh();
+    const channel = supabase.channel(`audience-chat-access-${id}-${user?.id ?? "guest"}`);
+    for (const table of ["stream_collab_invites", "stream_collab_join_requests", "stream_collab_participants", "stream_moderators"]) {
+      channel.on("postgres_changes" as any, { event: "*", schema: "public", table, filter: `stream_id=eq.${id}` } as any, () => { void refresh(); });
+    }
+    if (user) channel.on("postgres_changes" as any, { event: "*", schema: "public", table: "user_roles", filter: `user_id=eq.${user.id}` } as any, () => { void refresh(); });
+    channel.subscribe();
+    const timer = window.setInterval(() => { void refresh(); }, 15000);
+    const onFocus = () => { void refresh(); };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true; requests.cancel(); refreshAudienceChat.current = async () => [];
+      window.clearInterval(timer); window.removeEventListener("focus", onFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, id]);
+
+  // Dedicated staff chat has a separate audience boundary, rechecked on each read.
   useEffect(() => {
     let cancelled = false;
     const requests = chatRequests.current;

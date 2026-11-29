@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assertBuyerCustomer, assertConnectOwner, ownedCustomers, verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
-const state = vi.hoisted(() => ({ rows: {} as Record<string, any[]>, provider: null as any, adminReads: 0, reads: [] as string[], writes: [] as string[], failure: false }));
+import { assertBuyerCustomer, assertConnectOwner, ownedCustomers, verifyBuyerPayment, verifyConnectOwner, assertCurrentPaymentActor, resolveOwnedCustomer, verifyOfferIntent } from "./stripeOwnership";
+const state = vi.hoisted(() => ({ rows: {} as Record<string, any[]>, provider: null as any, adminReads: 0, reads: [] as string[], writes: [] as string[], failure: false, active: true, identity: "caller" }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const b: any = { middleware: () => b, inputValidator: () => b, handler: (h: any) => h }; return b; } }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://app.invalid") }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("./securityAccount.server", () => ({ assertActiveBearer: vi.fn(), requestReadClient: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { state.adminReads++; return client(false); } }));
 vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [] }));
 vi.mock("@/lib/stripe.server", () => ({ getStripe: () => state.provider, calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
@@ -11,9 +12,9 @@ vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
 import { getTradeDiscovery, getTradeBuilderData } from "./trades.functions";
 import { listComingSoonProducts, getComingSoonProduct } from "./bazaarComingSoon.functions";
 import { createConnectLoginLink, createConnectOnboardingLink, createConnectUpdateLink, adminCreateConnectLoginLink } from "./stripe-connect.functions";
-import { setDefaultPaymentMethod } from "./buyerPayments.functions";
+import { setDefaultPaymentMethod, removePaymentMethod } from "./buyerPayments.functions";
 import { createOffer as createOfferExtracted } from "./createOffer.functions";
-import { createOffer as createOfferLegacy, buyerAcceptCounter, buyerCounterBack } from "./offers.functions";
+import { createOffer as createOfferLegacy, buyerAcceptCounter, buyerCounterBack, cancelOffer, acceptOffer, declineOffer, buyerDeclineCounter, expireOffersInternal } from "./offers.functions";
 
 function client(rls: boolean) {
   return { from: (table: string) => {
@@ -26,19 +27,73 @@ function client(rls: boolean) {
       neq: (k: string, v: unknown) => { rows = rows.filter((r) => r[k] !== v); return q; },
       in: (k: string, v: unknown[]) => { rows = rows.filter((r) => v.includes(r[k])); return q; },
       or: () => q, order: () => q, limit: (n: number) => { rows = rows.slice(0, n); return q; },
-      update: () => { state.writes.push(table); return q; }, insert: (data: any) => { state.writes.push(table); rows = [{ id: "new-fixture", ...data }]; return q; },
+      update: () => { state.writes.push(table); return q; }, delete: () => { state.writes.push(table); return q; }, insert: (data: any) => { state.writes.push(table); rows = [{ id: "new-fixture", ...data }]; return q; },
       single: async () => ({ data: rows[0] ?? null, error: state.failure ? {} : null }),
       maybeSingle: async () => ({ data: rows[0] ?? null, error: state.failure ? {} : null }),
       then: (resolve: any) => Promise.resolve({ data: rows, error: state.failure ? {} : null }).then(resolve),
     }; return q;
-  }, rpc: async () => ({ data: true, error: null }) };
+  }, auth: { getUser: async () => ({ data: { user: { id: state.identity } }, error: null }) },
+    rpc: async (name: string) => ({ data: name === "security_actor_active" ? state.active : name === "security_current_staff" ? (state.rows["user_roles"] ?? []).some((r) => r.user_id === "caller" && ["admin", "owner"].includes(r.role)) : true, error: null }) };
 }
 const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true) } });
 beforeEach(() => {
   vi.stubEnv("DEV", false); vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External calls forbidden."); }));
-  state.adminReads = 0; state.reads = []; state.writes = []; state.failure = false;
+  state.adminReads = 0; state.reads = []; state.writes = []; state.failure = false; state.active = true; state.identity = "caller";
   state.rows = { stripe_accounts: [{ seller_id: "caller", stripe_account_id: "acct_fixture" }], user_roles: [{ user_id: "caller", role: "admin" }] };
   state.provider = { accounts: { retrieve: vi.fn(async () => ({ id: "acct_fixture", metadata: { seller_id: "caller" } })), createLoginLink: vi.fn(async () => ({ url: "owner-link" })) }, accountLinks: { create: vi.fn(async () => ({ url: "owner-link" })) } };
+});
+
+describe("customer adoption and stored-intent operation boundaries", () => {
+  it("does not adopt or relabel a Customer sharing the caller's email", async () => {
+    const provider = { customers: { search: vi.fn(async () => ({ data: [{ id: "foreign", created: 1, metadata: { userId: "other" } }] })),
+      create: vi.fn(async () => ({ id: "new-owned" })), list: vi.fn(), update: vi.fn() } };
+    expect(await resolveOwnedCustomer(provider, "caller", "fixture@example.invalid", "sandbox")).toBe("new-owned");
+    expect(provider.customers.list).not.toHaveBeenCalled(); expect(provider.customers.update).not.toHaveBeenCalled();
+    expect(provider.customers.create).toHaveBeenCalledWith(expect.objectContaining({ metadata: { userId: "caller" } }), expect.objectContaining({ idempotencyKey: "customer:sandbox:caller" }));
+  });
+  it("reuses only an owned Customer and rejects query-injection identities", async () => {
+    const provider = { customers: { search: vi.fn(async () => ({ data: [{ id: "owned", created: 1, metadata: { userId: "caller" } }] })), create: vi.fn() } };
+    expect(await resolveOwnedCustomer(provider, "caller", null, "sandbox")).toBe("owned"); expect(provider.customers.create).not.toHaveBeenCalled();
+    await expect(resolveOwnedCustomer(provider, "caller' OR true", null, "sandbox")).rejects.toThrow();
+    expect(provider.customers.search).toHaveBeenCalledOnce();
+  });
+  function intentFixture() {
+    const offer = { id: "offer", buyer_id: "caller", queue_item_id: "item", amount: 10, status: "pending", turn: "buyer", payment_status: "authorized", payment_intent_id: "pi_fixture", stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture", auction_queue: { host_id: "seller", sold_to: null } };
+    const intent = { id: "pi_fixture", amount: 1000, currency: "usd", customer: "cus_fixture", payment_method: "pm_fixture", metadata: { kind: "queue_offer", buyer_id: "caller", seller_id: "seller", queue_item_id: "item" } };
+    state.rows["queue_offers"] = [offer];
+    state.provider.paymentIntents = { retrieve: vi.fn(async () => intent), cancel: vi.fn(async () => ({})), capture: vi.fn() };
+    return { offer, intent };
+  }
+  it.each(["buyer", "seller", "item", "customer", "method", "amount"])("refuses mismatched %s before any intent mutation", async (field) => {
+    const { offer, intent } = intentFixture();
+    if (field === "buyer") intent.metadata.buyer_id = "other";
+    if (field === "seller") intent.metadata.seller_id = "other";
+    if (field === "item") intent.metadata.queue_item_id = "other";
+    if (field === "customer") intent.customer = "other";
+    if (field === "method") intent.payment_method = "other";
+    if (field === "amount") intent.amount = 1;
+    await expect(verifyOfferIntent(state.provider, offer, "seller")).rejects.toThrow("Offer payment ownership could not be verified.");
+    expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.provider.paymentIntents.capture).not.toHaveBeenCalled();
+  });
+  it("preserves verified buyer cancellation without a caller-client financial write", async () => {
+    intentFixture(); expect(await run(cancelOffer, { offerId: "offer" })).toEqual({ ok: true });
+    expect(state.provider.paymentIntents.cancel).toHaveBeenCalledOnce();
+  });
+  it.each([cancelOffer, buyerDeclineCounter])("denies a poisoned stored payment in buyer cancellation paths", async (fn) => {
+    const { offer, intent } = intentFixture(); offer.status = "countered"; intent.metadata.buyer_id = "other";
+    await expect(run(fn, { offerId: "offer" })).rejects.toThrow("Offer payment ownership could not be verified.");
+    expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
+  });
+  it.each([acceptOffer, declineOffer])("denies seller mutation of a foreign payment before capture/cancel", async (fn) => {
+    const { offer, intent } = intentFixture(); offer.auction_queue.host_id = "caller"; intent.metadata.seller_id = "other";
+    await expect(run(fn, { offerId: "offer" })).rejects.toThrow("Offer payment ownership could not be verified.");
+    expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.provider.paymentIntents.capture).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
+  });
+  it("expiry job preserves an unverifiable row without provider mutations", async () => {
+    const { intent } = intentFixture(); intent.metadata.buyer_id = "other";
+    expect(await expireOffersInternal()).toEqual({ expired: 0 });
+    expect(state.provider.paymentIntents.cancel).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
+  });
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
@@ -60,6 +115,26 @@ describe("actual Connect link handlers with fixture provider only", () => {
   it("denies a former administrator's support login", async () => {
     state.rows["user_roles"] = []; await expect(run(adminCreateConnectLoginLink, { sellerId: "caller" })).rejects.toThrow("Admin only");
     expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
+  });
+  it.each([createConnectLoginLink, createConnectUpdateLink, createConnectOnboardingLink])("denies suspended actors before any provider lookup", async (fn) => {
+    state.active = false;
+    await expect(run(fn, urls)).rejects.toThrow("Payment access unavailable.");
+    expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
+  });
+  it("denies forged authenticated identity", async () => {
+    state.identity = "other";
+    await expect(run(createConnectLoginLink)).rejects.toThrow("Payment access unavailable.");
+    expect(state.provider.accounts.createLoginLink).not.toHaveBeenCalled();
+  });
+  it("revocation during provider lookup prevents issuing an administrative login", async () => {
+    state.provider.accounts.retrieve.mockImplementation(async () => { state.rows["user_roles"] = []; return { id: "acct_fixture", metadata: { seller_id: "caller" } }; });
+    await expect(run(adminCreateConnectLoginLink, { sellerId: "caller" })).rejects.toThrow("Admin only");
+    expect(state.provider.accounts.createLoginLink).not.toHaveBeenCalled();
+  });
+  it("suspension during provider lookup prevents issuing an owner link", async () => {
+    state.provider.accounts.retrieve.mockImplementation(async () => { state.active = false; return { id: "acct_fixture", metadata: { seller_id: "caller" } }; });
+    await expect(run(createConnectLoginLink)).rejects.toThrow("Payment access unavailable.");
+    expect(state.provider.accounts.createLoginLink).not.toHaveBeenCalled();
   });
 });
 
@@ -86,6 +161,20 @@ describe("provider-bound buyer customer and method ownership", () => {
   });
   it("checks provider identity on a matching account too", async () => {
     await expect(verifyConnectOwner(state.provider, "acct_fixture", "caller")).resolves.toMatchObject({ id: "acct_fixture" });
+  });
+  it("removes an already-detached owner method locally without mutating the provider", async () => {
+    state.rows["buyer_payment_methods"] = [{ id: "saved", user_id: "caller", stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture", is_default: false }];
+    state.provider.customers = { retrieve: vi.fn(async () => ({ metadata: { user_id: "caller" } })) };
+    state.provider.paymentMethods = { retrieve: vi.fn(async () => ({ id: "pm_fixture", customer: null })), detach: vi.fn() };
+    expect(await run(removePaymentMethod, { id: "saved" })).toEqual({ ok: true });
+    expect(state.provider.paymentMethods.detach).not.toHaveBeenCalled(); expect(state.writes).toEqual(["buyer_payment_methods"]);
+  });
+  it("denies a foreign detached mapping without provider or local mutations", async () => {
+    state.rows["buyer_payment_methods"] = [{ id: "saved", user_id: "caller", stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture" }];
+    state.provider.customers = { retrieve: vi.fn(async () => ({ metadata: { user_id: "other" } })) };
+    state.provider.paymentMethods = { retrieve: vi.fn(), detach: vi.fn() };
+    await expect(run(removePaymentMethod, { id: "saved" })).rejects.toThrow();
+    expect(state.provider.paymentMethods.detach).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
   });
 });
 

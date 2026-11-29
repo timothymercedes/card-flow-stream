@@ -97,13 +97,9 @@ export const makeQueueOffer = createServerFn({ method: "POST" })
 
     const { data: buyer } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
 
-    const { error } = await supabase.from("queue_offers" as any).insert({
-      queue_item_id: data.queueItemId,
-      buyer_id: userId,
-      buyer_username: (buyer as any)?.username || null,
-      amount: data.amount,
-    });
-    if (error) throw new Error(error.message);
+    // Retained entry point uses the same saved-card/ownership engine as the inbox.
+    const { createOffer } = await import("./createOffer.functions");
+    await createOffer({ data });
     return { ok: true };
   });
 
@@ -122,14 +118,8 @@ export const acceptQueueOffer = createServerFn({ method: "POST" })
     if (aq.host_id !== userId) throw new Error("Only the host can accept offers");
     if (aq.sold_to) throw new Error("Item already sold");
 
-    // Mark offer accepted
-    await supabase.from("queue_offers" as any).update({ status: "accepted", updated_at: new Date().toISOString() }).eq("id", data.offerId);
-    // Decline siblings
-    await supabase.from("queue_offers" as any)
-      .update({ status: "declined", updated_at: new Date().toISOString() })
-      .eq("queue_item_id", (offer as any).queue_item_id)
-      .neq("id", data.offerId)
-      .eq("status", "pending");
+    const { acceptOffer } = await import("./offers.functions");
+    await acceptOffer({ data });
 
     return { ok: true, buyerId: (offer as any).buyer_id, amount: (offer as any).amount };
   });

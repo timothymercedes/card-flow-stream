@@ -9,7 +9,15 @@ const path = `${storeId}/member/photo.jpg`;
 function dbFixture() {
   const db = {
     auth: { getUser: async () => ({ error: state.authError ? {} : null, data: { user: { id: state.actor } } }) },
-    rpc: async (name: string, args?: any) => ({ error: null, data: name === "security_actor_active" ? state.active : name === "story_is_highlighted" ? args?._story_id === "story-id" && state.highlighted : state.privacy }),
+    rpc: async (name: string, args?: any) => {
+      if (name === "security_bazaar_media_products") {
+        const { storageObjectPath } = await import("./securityMediaPolicy");
+        const rows = (state.tables["bazaar_products"] ?? []).filter((p) => (!args._store || p.store_id === args._store)
+          && p.images?.some((image: string) => (storageObjectPath(image, "bazaar-media") ?? image.split(/[?#]/)[0]) === args._ref));
+        return { error: state.lookupError ? {} : null, data: rows.slice(0, 2) };
+      }
+      return { error: null, data: name === "security_actor_active" ? state.active : name === "story_is_highlighted" ? args?._story_id === "story-id" && state.highlighted : state.privacy };
+    },
     from: (name: string) => {
       let rows = [...(state.tables[name] ?? [])];
       const q: any = {
@@ -198,5 +206,18 @@ describe("actual media handler with mock database/storage only", () => {
     state.tables["bazaar_supplier_product_links"] = [{ product_id: "product", bazaar_suppliers: { is_demo: false, kind: "cj" } }];
     expect((await serveSecurityMedia(request("bazaar", path, false))).status).toBe(404);
     expect(state.downloads).toBe(0);
+  });
+  it.each(["public", "sign", "authenticated"])("preserves published legacy %s object references but denies after suspension", async (kind) => {
+    const p = state.tables["bazaar_products"]?.[0]; if (p) p.images = [`https://backend.invalid/storage/v1/object/${kind}/bazaar-media/${path}?token=fixture`];
+    expect((await serveSecurityMedia(request("bazaar", path, false))).status).toBe(200);
+    const s = state.tables["bazaar_stores"]?.[0]; if (s) s.status = "suspended";
+    expect((await serveSecurityMedia(request("bazaar", path, false))).status).toBe(404);
+  });
+  it("matches supplier versioned references without returning or forwarding query capabilities", async () => {
+    const p = state.tables["bazaar_products"]?.[0]; if (p) p.images = ["https://cdn.shopify.com/fixture.jpg?v=123"];
+    vi.mocked(fetch).mockResolvedValue(new Response("fixture image", { headers: { "Content-Type": "image/jpeg" } }));
+    const response = await serveSecurityMedia(request("bazaar", "https://cdn.shopify.com/fixture.jpg", false));
+    expect(response.status).toBe(200); expect(response.headers.get("Location")).toBeNull();
+    expect(fetch).toHaveBeenCalledWith(new URL("https://cdn.shopify.com/fixture.jpg"), expect.objectContaining({ redirect: "manual" }));
   });
 });

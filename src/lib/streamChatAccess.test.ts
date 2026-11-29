@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { latestChatRequest, readAuthorizedModChat } from "./streamChatAccess";
+import { latestChatRequest, readAuthorizedModChat, readAuthorizedAudienceChat } from "./streamChatAccess";
 
 function fixture(allowed: boolean, afterRead?: () => void) {
   const state = { allowed, failure: false, reads: 0 };
@@ -54,5 +54,37 @@ describe("private stream payload reads", () => {
     expect(await readAuthorizedModChat(db, "stream", "viewer")).toEqual([{ id: "older" }, { id: "newer" }]);
     expect(order).toHaveBeenCalledWith("created_at", { ascending: false });
     expect(limit).toHaveBeenCalledWith(200);
+  });
+});
+
+describe("mixed-audience live chat reads (same table, fresh backend grant)", () => {
+  function mixed(allowed: boolean, duringRead?: () => void) {
+    const state = { allowed, privateReads: 0 };
+    const rows = [{ id: "public", audience: "public", created_at: "2026-01-01" }, { id: "private", audience: "mods_only", created_at: "2026-01-02" }];
+    const db = { rpc: vi.fn(async () => ({ data: state.allowed, error: null })), from: () => {
+      let audience = "";
+      const q: any = { select: () => q, eq: (key: string, value: string) => { if (key === "audience") audience = value; return q; },
+        in: () => { audience = "private"; return q; }, order: () => q, limit: () => q,
+        then: (resolve: any) => { if (audience === "private") { state.privateReads++; duringRead?.(); }
+          return Promise.resolve({ data: rows.filter((row) => audience === "public" ? row.audience === "public" : row.audience !== "public"), error: null }).then(resolve); } };
+      return q;
+    } };
+    return { db, state };
+  }
+  it("guests get public rows without calling private authorization", async () => {
+    const f = mixed(false); expect((await readAuthorizedAudienceChat(f.db, "stream"))?.map((r: any) => r.id)).toEqual(["public"]);
+    expect(f.db.rpc).not.toHaveBeenCalled(); expect(f.state.privateReads).toBe(0);
+  });
+  it.each(["unrelated", "removed moderator", "suspended admin"])("denies private rows to %s", async () => {
+    const f = mixed(false); expect((await readAuthorizedAudienceChat(f.db, "stream", "viewer"))?.map((r: any) => r.id)).toEqual(["public"]);
+    expect(f.state.privateReads).toBe(0);
+  });
+  it.each(["host", "current moderator", "current administrator"])("preserves authorized %s audience", async () => {
+    const f = mixed(true); expect((await readAuthorizedAudienceChat(f.db, "stream", "viewer"))?.map((r: any) => r.id)).toEqual(["public", "private"]);
+    expect(f.db.rpc).toHaveBeenCalledTimes(2);
+  });
+  it("drops private rows if authorization is withdrawn while reading", async () => {
+    const f = mixed(true, () => { f.state.allowed = false; });
+    expect((await readAuthorizedAudienceChat(f.db, "stream", "viewer"))?.map((r: any) => r.id)).toEqual(["public"]);
   });
 });

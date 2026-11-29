@@ -170,26 +170,26 @@ export const removePaymentMethod = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin
+    const { data: row, error: readError } = await context.supabase
       .from("buyer_payment_methods" as any)
-      .select("stripe_payment_method_id,is_default")
+      .select("stripe_customer_id,stripe_payment_method_id,is_default")
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (!row) throw new Error("Not found");
+    if (readError || !row) throw new Error("Not found");
     const pmId = (row as any).stripe_payment_method_id as string;
     const stripe = getStripe();
+    const savedCustomerId = (row as any).stripe_customer_id as string;
+    assertBuyerCustomer(await stripe.customers.retrieve(savedCustomerId), userId);
     const method = await stripe.paymentMethods.retrieve(pmId);
+    if (method.id !== pmId) throw new Error("Payment method ownership could not be verified.");
     if (method.customer) {
-      const customerId = typeof method.customer === "string" ? method.customer : method.customer.id;
-      await verifyBuyerPayment(stripe, customerId, pmId, userId);
+      await verifyBuyerPayment(stripe, savedCustomerId, pmId, userId);
+      try { await stripe.paymentMethods.detach(pmId); }
+      catch { throw new Error("Payment method removal is unavailable."); }
     }
-    try {
-      await getStripe().paymentMethods.detach(pmId);
-    } catch (e) {
-      // If already detached on Stripe, continue removing local row.
-      throw new Error("Payment method removal is unavailable.");
-    }
+    // Already detached: remove only the verified caller's stale local binding,
+    // never perform a provider mutation on an unattached/caller-selected method.
     const { error } = await supabaseAdmin
       .from("buyer_payment_methods" as any)
       .delete()
@@ -210,6 +210,7 @@ export const removePaymentMethod = createServerFn({ method: "POST" })
         await supabaseAdmin
           .from("buyer_payment_methods" as any)
           .update({ is_default: true })
+          .eq("user_id", userId)
           .eq("id", (next as any).id);
       }
     }

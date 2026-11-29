@@ -15,3 +15,21 @@ export function latestChatRequest() {
   let version = 0;
   return { begin: () => ++version, current: (request: number) => request === version, cancel: () => { version++; } };
 }
+
+/** Public and private-audience rows share a table; never consume realtime bytes. */
+export async function readAuthorizedAudienceChat(db: any, streamId: string, userId?: string) {
+  const publicRows = await db.from("chat_messages").select("*").eq("stream_id", streamId)
+    .eq("audience", "public").order("created_at", { ascending: false }).limit(200);
+  if (publicRows.error) return null;
+  const rows = (publicRows.data ?? []).filter((r: any) => r.audience === "public");
+  if (userId) {
+    const allowed = await db.rpc("can_see_mod_chat", { _stream_id: streamId });
+    if (!allowed.error && allowed.data === true) {
+      const privateRows = await db.from("chat_messages").select("*").eq("stream_id", streamId)
+        .in("audience", ["mods_only", "host_mods"]).order("created_at", { ascending: false }).limit(200);
+      const fresh = await db.rpc("can_see_mod_chat", { _stream_id: streamId });
+      if (!privateRows.error && !fresh.error && fresh.data === true) rows.push(...(privateRows.data ?? []));
+    }
+  }
+  return rows.sort((a: any, b: any) => String(a.created_at).localeCompare(String(b.created_at))).slice(-200);
+}
