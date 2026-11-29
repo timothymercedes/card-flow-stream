@@ -526,6 +526,13 @@
       "when": 1795989095353,
       "tag": "0074_security_0079_evidence_pending_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795989348377,
+      "tag": "0075_security_0080_follows_private",
+      "breakpoints": true
     }
   ]
 }

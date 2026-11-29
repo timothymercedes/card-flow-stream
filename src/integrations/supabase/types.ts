@@ -12349,6 +12349,13 @@ export type Database = {
           unresolved_payments: number
         }[]
       }
+      get_follow_counts: {
+        Args: { _user: string }
+        Returns: {
+          followers: number
+          following: number
+        }[]
+      }
       get_notify_targets: {
         Args: { _category: string; _user_ids: string[] }
         Returns: {

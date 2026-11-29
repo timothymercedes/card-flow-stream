@@ -194,8 +194,8 @@ function StoreContent() {
       supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }),
       (user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] })),
       supabase.from("seller_reviews").select("*").eq("seller_id", prof.id).order("created_at", { ascending: false }),
-      supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", prof.id),
-      supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", prof.id),
+      supabase.rpc("get_follow_counts", { _user: prof.id }),
+      Promise.resolve({ error: null }),
       (supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }),
       (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id }),
       supabase.from("vault_cards").select("id,user_id,name,image_url,category,tcg_set,tcg_number,tcg_year,condition,estimated_value,visibility,accept_trades,created_at").eq("user_id", prof.id).eq("visibility", "public").order("created_at", { ascending: false }),
@@ -205,8 +205,9 @@ function StoreContent() {
     setListings((l.data || []).filter((item: any) => isPublicListingVisible(item) && (!item.expires_at || new Date(item.expires_at).getTime() > Date.now()) && (!(item.is_auction || item.listing_type === "auction") || !item.auction_ends_at || new Date(item.auction_ends_at).getTime() > Date.now())));
     setSoldOrders(o.data || []);
     setReviews(r.data || []);
-    setFollowers(fr.count || 0);
-    setFollowing(fg.count || 0);
+    const fc: any = Array.isArray(fr.data) ? fr.data[0] : fr.data;
+    setFollowers(Number(fc?.followers ?? 0));
+    setFollowing(Number(fc?.following ?? 0));
     setSellerCompleted(Number(sc?.data ?? 0));
     setBuyerCompleted(Number(bc?.data ?? 0));
 
