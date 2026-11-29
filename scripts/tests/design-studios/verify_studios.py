@@ -16,6 +16,13 @@ async def handle(route):
   return await route.fulfill(json=F.profile)
  if '/_server' in u.path:
   name=base64.b64decode(u.path.rsplit('/',1)[-1]+'===').decode(errors='ignore')
+  if 'savePersonalLook' in name:
+   def decode(v):
+    return dict(zip(v['p']['k'],[decode(x) for x in v['p']['v']])) if v.get('t')==10 else v.get('s')
+   body=r.post_data_json;data=decode(body['t'])['data']
+   assert set(data)=={'profile_layout','profile_cover_position'}
+   writes.append({'table':'profiles','body':data});F.profile.update(data)
+   return await route.fulfill(json={'result':data})
   if 'preparePersonalMedia' in name:return await route.fulfill(json={'result':{'id':'binding-fixture','object_path':F.OWNER+'/new-fixture.jpg'}})
   if 'removePersonalMedia' in name:return await route.fulfill(json={'result':{'ok':True}})
  if '/storage/' in u.path and r.method!='GET':
@@ -54,11 +61,12 @@ async def main():
    await page.get_by_label('personal Header layout',exact=True).select_option('centered')
    await page.get_by_role('button',name='390px preview',exact=True).click();assert await page.locator('.studio-preview').get_attribute('data-header-layout')=='centered'
    await page.get_by_role('button',name='Move panel 1 right').click();await page.get_by_role('button',name='Remove panel 3',exact=True).click();await page.get_by_role('button',name='Add collage panel',exact=True).click()
-   await page.get_by_label('personal Cover background',exact=True).select_option('gradient');await slider(page,'personal overlay',10)
+   await page.get_by_role('button',name='Tonal background',exact=True).click();await slider(page,'personal overlay',10)
    await page.locator('.studio-preview').scroll_into_view_if_needed();await snap(page,f'{width}-personal-studio-preview')
    before=len(writes);await page.get_by_role('button',name='Cancel studio',exact=True).click();assert len(writes)==before
    await page.get_by_role('button',name='Design Studio',exact=True).click();await page.get_by_label('personal Header layout',exact=True).select_option('compact');await page.get_by_role('button',name='Reset to saved',exact=True).click();assert await page.get_by_label('personal Header layout',exact=True).input_value()=='classic'
-   await page.get_by_label('personal Header layout',exact=True).select_option('centered');await slider(page,'Personal avatar zoom',4);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
+   await slider(page,'Personal avatar zoom',4);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_role('alert').get_by_text('Image saving and removal',exact=False).wait_for()
+   await page.get_by_role('button',name='Reset to saved',exact=True).click();await page.get_by_label('personal Header layout',exact=True).select_option('centered');await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
    assert F.profile['profile_layout']=='centered';assert all('store_logo_url' not in w.get('body',{}) for w in writes[before:])
    await page.get_by_role('button',name='Cancel studio',exact=True).click();await page.locator('main[data-personal-layout="centered"]').wait_for()
    await page.goto('http://localhost:8080/seller/layout.review');await page.get_by_role('button',name='Store QR & share',exact=True).click(); await page.get_by_role('dialog').get_by_role('img',name='QR code for Review Card Studio').wait_for(); await page.get_by_role('dialog').get_by_role('button',name='Close',exact=True).click(); await page.get_by_role('button',name='Customize Store',exact=True).click();await page.get_by_role('button',name='Open Store Design Studio',exact=True).click()

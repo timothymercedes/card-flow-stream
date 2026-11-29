@@ -1,6 +1,13 @@
 export type Crop = { x: number; y: number; zoom: number };
 export type HeaderLayout = 'classic' | 'centered' | 'compact';
 export const DEFAULT_CROP: Crop = { x: 50, y: 50, zoom: 1 };
+export function personalHeaderPreset(layout: HeaderLayout) {
+  return layout==='compact'?{coverHeight:180,overlap:24,position:'left'}:layout==='centered'?{coverHeight:360,overlap:56,position:'center'}:{coverHeight:330,overlap:48,position:'left'};
+}
+export function personalHeaderGeometry(layout:HeaderLayout,phone:boolean,height:number,overlap:number,size:string) {
+  const width=size==='large'?120:size==='small'?64:96;
+  return {height:phone?Math.min(height,layout==='compact'?160:225):height,avatarWidth:phone?Math.min(width,88):width,overlap:Math.min(Math.max(overlap,0),phone?44:64)};
+}
 export const clamp = (v: number, min = 0, max = 100) => Math.min(max, Math.max(min, v));
 export function cropRectangle(width: number, height: number, ratio: number, crop: Crop) {
   const zoom = clamp(crop.zoom, 1, 4);

@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { canonicalStoreUrl, cropRectangle, DEFAULT_CROP, dragCrop, existingPersonalLook } from './designStudio';
+import { canonicalStoreUrl, cropRectangle, DEFAULT_CROP, dragCrop, existingPersonalLook, personalHeaderPreset,personalHeaderGeometry } from './designStudio';
 import { buildSharePath } from './shareEntity';
 
 describe('owner design studio geometry and boundaries', () => {
+  it('coordinates header presets without changing store or contact data',()=>{
+    expect(personalHeaderPreset('classic')).toEqual({coverHeight:330,overlap:48,position:'left'});
+    expect(personalHeaderPreset('centered')).toEqual({coverHeight:360,overlap:56,position:'center'});
+    expect(personalHeaderPreset('compact')).toEqual({coverHeight:180,overlap:24,position:'left'});
+  });
+  it('bounds phone avatar width, overlap and compact header height',()=>expect(personalHeaderGeometry('compact',true,180,64,'large')).toEqual({height:160,avatarWidth:88,overlap:44}));
+  it('preserves desktop composition dimensions',()=>expect(personalHeaderGeometry('centered',false,360,56,'medium')).toEqual({height:360,avatarWidth:96,overlap:56}));
   it('exports the exact centered square crop', () => expect(cropRectangle(1600, 900, 1, DEFAULT_CROP)).toEqual({ x:350, y:0, width:900, height:900 }));
   it('zooms without escaping image bounds and moves focal point', () => {
     expect(cropRectangle(1600,900,1,{x:100,y:100,zoom:2})).toEqual({x:1150,y:450,width:450,height:450});

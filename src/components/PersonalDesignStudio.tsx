@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { OwnerDesignStudio, studioDraft, type StudioDraft } from './OwnerDesignStudio';
-import { existingPersonalLook, type HeaderLayout } from '@/lib/designStudio';
+import { existingPersonalLook, personalHeaderPreset, type HeaderLayout } from '@/lib/designStudio';
 import { Button } from './ui/button';
 import { useServerFn } from '@tanstack/react-start';
 import { savePersonalLook } from '@/lib/personalCustomization.functions';
@@ -46,10 +46,12 @@ export function PersonalDesignStudio({ ownerId, name, username, media, upload, r
     const panelsChanged=draft.panels.length!==initial.panels.length||draft.panels.some((p,i)=>p.changed||p.id!==initial.panels[i]?.id);
     if (draft.avatar.changed || panelsChanged) throw new Error(PERSONAL_MEDIA_SETUP_MESSAGE);
     if(draft.background!==initial.background) throw new Error('Cover style saving needs the reviewed personal appearance schema. This background is an unsaved preview; no settings were changed.');
+    const preset=personalHeaderPreset(draft.layout);
+    if(draft.overlay!==initial.overlay||draft.tone!==initial.tone||draft.shape!==initial.shape||draft.size!==initial.size||draft.position!==preset.position||draft.overlap!==preset.overlap||draft.coverHeight!==preset.coverHeight)throw new Error('Custom header treatment and avatar presentation are preview-only until personal appearance storage is approved. No settings were changed.');
     // Reject blocked edits before side effects. Save only approved appearance fields.
     const patch=existingPersonalLook(draft.layout,draft.focal);
     await saveLook({ data:patch });
     await refresh();
-    return {...structuredClone(initial),layout:draft.layout,focal:draft.focal,panels:initial.panels.map(p=>({...p,crop:{...p.crop,y:draft.focal}}))};
+    return {...structuredClone(initial),layout:draft.layout,...preset,focal:draft.focal,panels:initial.panels.map(p=>({...p,crop:{...p.crop,y:draft.focal}}))};
   }} />;
 }

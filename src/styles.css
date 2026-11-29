@@ -1086,6 +1086,18 @@ body.kb-open [data-bottom-nav] {
 .studio-preview-overlay { position:absolute;inset:0;background:var(--background);pointer-events:none; }
 .studio-background-gradient { background:linear-gradient(135deg,var(--muted),var(--primary),var(--card)); }
 .studio-background-plain { background:var(--card); }
+.studio-tone-controls { display:flex;align-items:center;gap:8px; }
+.studio-tone-controls legend { font-size:12px;margin-bottom:8px; }
+.studio-tone-swatch { display:block;width:20px;height:20px;border-radius:50%;border:1px solid var(--border); }
+.studio-tone-charcoal { --studio-cover-tone:var(--background);background-color:var(--studio-cover-tone); }
+.studio-tone-mint { --studio-cover-tone:var(--primary);background-color:var(--studio-cover-tone); }
+.studio-tone-paper { --studio-cover-tone:var(--muted);background-color:var(--studio-cover-tone); }
+.studio-preview-cover.studio-background-gradient { background:linear-gradient(135deg,var(--studio-cover-tone,var(--muted)),var(--card)); }
+.owner-design-studio[data-studio-kind=personal] .studio-preview-identity .studio-avatar { width:var(--studio-avatar-width);margin-top:calc(0px - var(--studio-avatar-overlap)); }
+.owner-design-studio[data-studio-kind=personal] .studio-header-compact .studio-avatar { float:left;margin-right:14px; }
+.personal-page--approved[data-personal-layout=centered] .personal-cover { height:360px; }
+.personal-page--approved[data-personal-layout=centered] .personal-portrait { margin-top:-56px; }
+@media(max-width:760px){.personal-page--approved[data-personal-layout=centered] .personal-cover { height:225px; }.personal-page--approved[data-personal-layout=centered] .personal-portrait { margin-top:-44px; }.personal-page--approved[data-personal-layout=compact] .personal-cover { height:160px; }.personal-page--approved[data-personal-layout=compact] .personal-portrait { margin-top:-24px; }}
 .studio-preview-identity { position:relative;padding:16px 20px;min-height:150px; }
 .studio-preview-identity h3 { font-size:24px;overflow-wrap:anywhere;margin-top:10px; }
 .studio-preview-identity p { font-size:12px;color:var(--primary); }

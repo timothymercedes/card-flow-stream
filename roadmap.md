@@ -18,6 +18,7 @@
 # Current work
 
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Coordinate header presets, avatar overlap and personal-only tone choices; 564 tests and owner/store browser flows at 1280/390/360 pass. Existing layout/focal readback works; custom presentation/media persistence remains gated.
 - [x] Make cover/background a first-class editor; full-bleed/collage previews, gated approved-upload picker, real single-cover rendering and photo-free fallback; 561 tests and 1280/390/360 browser checks. Media/style/zoom persistence remains blocked on reviewed private-media/appearance cutover.
 - [x] Refine circular-mask avatar editing, keyboard/zoom controls, fullscreen phone studio and unavailable-image presentation; 555 tests and 1280/390/360 fixture checks pass. Media/crop metadata persistence remains gated; store settings stay separate.
 - [x] Reconcile owner customization: 555 tests pass plus desktop/390/360 fixture reload, image validation and fail-closed media-save tests. Authenticated appearance readback implemented; media cutover/location/additional appearance and real hosted cross-account/device tests remain blocked. See docs/owner-customization-reconciliation.md.
