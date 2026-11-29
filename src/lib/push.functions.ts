@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { escapeHtml } from "@/lib/escapeHtml";
+import { safeAlertText } from "@/lib/alertText";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -53,9 +54,9 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
         (bms || []).forEach((b: any) => bookmarkers.push(b));
       }
 
-      const sellerName = profile?.username || "A seller you follow";
+      const sellerName = safeAlertText(profile?.username, 40) || "A seller you follow";
       const title = `${sellerName} is LIVE 🔴`;
-      const body = stream.title || "Tap to jump into the auction";
+      const body = safeAlertText(stream.title, 80) || "Tap to jump into the auction";
       const url = `/live/${stream.id}`;
 
       // ---- Push: union of followers + bookmarkers (push pref true) ----

@@ -233,29 +233,8 @@ export const rateTrade = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// ---------- reputation ----------
-export const getTraderReputation = createServerFn({ method: "GET" })
-  .inputValidator((input) => z.object({ userId: z.guid() }).parse(input))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [{ data: ratings }, { count: completed }] = await Promise.all([
-      supabaseAdmin.from("trade_ratings").select("stars").eq("ratee_id", data.userId),
-      supabaseAdmin.from("trades").select("id", { count: "exact", head: true })
-        .eq("status", "completed").or(`from_user.eq.${data.userId},to_user.eq.${data.userId}`),
-    ]);
-    const list = ratings ?? [];
-    const avg = list.length ? list.reduce((s: number, r: any) => s + r.stars, 0) / list.length : 0;
-    const completedTrades = completed ?? 0;
-    let badge: "none" | "trusted" | "elite" = "none";
-    if (completedTrades >= 50 && avg >= 4.8) badge = "elite";
-    else if (completedTrades >= 10 && avg >= 4.5) badge = "trusted";
-    return {
-      averageStars: Math.round(avg * 10) / 10,
-      ratingCount: list.length,
-      completedTrades,
-      badge,
-    };
-  });
+// Trader reputation counts were removed: exact completed-trade totals are
+// private to trade participants (trades RLS), and no screen used them.
 
 // ============================================================================
 // Smart Trade Discovery — matches the cards you WANT (wishlist + cards missing
