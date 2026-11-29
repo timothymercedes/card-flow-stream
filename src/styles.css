@@ -1265,3 +1265,38 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
  .personal-empty h1 { font-size:30px; }
 }
 @media(prefers-reduced-motion:reduce) { .store-product,.store-product img,.studio-choice select { transition:none; }.store-product:hover,.store-product:hover img { transform:none; } }
+
+/* Profile-only reachability fixes; approved journal presentation stays intact. */
+.personal-page--approved .personal-identity > * { min-width:0;max-width:100%; }
+.personal-page--approved .personal-portrait { z-index:1; }
+.personal-page--approved .personal-portrait > button { width:44px;height:44px;bottom:-8px;right:-8px; }
+.personal-page--approved .personal-identity-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:620px; }
+.personal-page--approved .personal-identity-actions > :is(button,a) { min-width:0;min-height:44px;height:auto;white-space:normal;padding:10px;overflow-wrap:anywhere; }
+.personal-page--approved .personal-stories { flex-wrap:wrap;gap:12px; }
+.personal-about-heading { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start; }
+.personal-about-heading > h2 { min-width:0;overflow-wrap:anywhere; }
+.personal-about-heading > button { flex-shrink:0;min-height:44px; }
+.personal-photo-gallery > article { border:1px solid var(--border);background:var(--card); }
+.personal-photo-gallery .personal-photo-controls { display:grid;gap:10px;padding:12px;min-width:0; }
+.personal-photo-controls > button { min-height:44px;height:auto;padding:8px 12px; }
+.personal-photo-controls p,.personal-photo-controls span { font-size:12px;line-height:1.6;overflow-wrap:anywhere;color:var(--muted-foreground); }
+.personal-photo-gallery > :first-child { grid-row:auto; }
+.personal-photo-gallery > :first-child img { height:200px; }
+.personal-dialog { max-height:calc(var(--personal-viewport-height,100dvh) - 32px);overscroll-behavior:contain;scroll-padding-bottom:90px;align-content:start; }
+.personal-dialog form,.personal-dialog label { min-width:0; }
+.personal-dialog input,.personal-dialog textarea,.personal-dialog select { min-width:0;max-width:100%; }
+.personal-dialog input[type=file] { height:auto;min-height:44px;white-space:normal;padding-block:10px; }
+.personal-dialog-footer { position:sticky;bottom:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;z-index:3;background:var(--background);border-top:1px solid var(--border);padding:12px 0 max(12px,env(safe-area-inset-bottom)); }
+.personal-dialog-footer > button { min-height:44px;height:auto;white-space:normal; }
+.personal-upload-status { font-size:12px;line-height:1.6;color:var(--muted-foreground);border-left:2px solid var(--primary);padding-left:12px; }
+@media(max-width:760px) {
+ .personal-page--approved .personal-identity-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .personal-about-heading { grid-template-columns:minmax(0,1fr); }
+ .personal-about-heading > button { justify-self:start; }
+ .personal-photo-gallery { grid-template-columns:minmax(0,1fr); }
+ .personal-photo-gallery img,.personal-photo-gallery > :first-child img { height:auto;aspect-ratio:4/3;object-fit:cover; }
+ .personal-dialog,.personal-dialog.studio-dialog { width:100%;max-width:100%;height:var(--personal-viewport-height,100dvh);max-height:var(--personal-viewport-height,100dvh);top:var(--personal-viewport-top,0px);left:0;transform:none;translate:none;border-radius:0;padding:20px 16px max(16px,env(safe-area-inset-bottom)); }
+ .personal-dialog h2 { padding-right:32px;font-size:25px;overflow-wrap:anywhere; }
+ .personal-dialog input,.personal-dialog textarea,.personal-dialog select { font-size:16px; }
+ .personal-dialog form { gap:16px; }
+}

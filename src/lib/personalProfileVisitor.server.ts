@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeeProfilePhoto, type ViewerTier } from './personalProfileAudience';
+import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier } from './personalProfileAudience';
 
 import { visitorGateDecision, RELEASE_ENV } from './personalProfileRelease';
 /** Server-only gate: default OFF; when ON every request still passes the full audience checks. */
@@ -90,7 +90,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const ids = posts.map(p => p.id);
   const extrasPromise = profileExtras(db, identity.user_id);
   const [mediaRes, commentsRes, reactionsRes] = await Promise.all([
-    db.from('personal_social_media').select('id,post_id,kind,slot,created_at').eq('user_id', identity.user_id).or(ids.length ? `post_id.in.(${ids.join(',')}),slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})` : `slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})`).limit(500),
+    db.from('personal_social_media').select('id,post_id,kind,slot,created_at,photo_visibility').eq('user_id', identity.user_id).or(ids.length ? `post_id.in.(${ids.join(',')}),slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})` : `slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})`).limit(500),
     ids.length ? db.from('personal_social_comments').select('id,post_id,content,created_at').in('post_id', ids).order('created_at').limit(500) : Promise.resolve({ data: [], error: null }),
     ids.length ? db.from('personal_social_reactions').select('post_id,user_id').in('post_id', ids).limit(2000) : Promise.resolve({ data: [], error: null }),
   ]);
@@ -117,8 +117,8 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
 /** Independent per-request media authorization: re-reads relationship facts. */
 export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
-  const m = await db.from('personal_social_media').select('id,user_id,post_id,slot,kind,object_path').eq('id', mediaId).maybeSingle();
-  if (!m.data) return null;
+  const m = await db.from('personal_social_media').select('id,user_id,post_id,slot,kind,object_path,photo_visibility').eq('id', mediaId).maybeSingle();
+  if (m.error || !m.data) return null;
   const ident = await db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle();
   if (!ident.data) return null;
   const tier = await relationship(db, viewerId, m.data.user_id);
@@ -126,7 +126,7 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   if (tier === 'blocked' || !canSeeIdentity(tier, ident.data.audience)) return null;
   if (!m.data.post_id) return (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.data.slot) ? m.data : null;
   const post = await db.from('personal_social_posts').select('audience,user_id').eq('id', m.data.post_id).maybeSingle();
-  if (!post.data || post.data.user_id !== m.data.user_id || m.data.slot !== 'post' || !canSee(tier, post.data.audience)) return null;
+  if (post.error || !post.data || post.data.user_id !== m.data.user_id || m.data.slot !== 'post' || !canSeePhoto(tier, m.data.photo_visibility, post.data.audience)) return null;
   return m.data;
 }
 

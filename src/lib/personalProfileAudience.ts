@@ -24,6 +24,12 @@ export function allowedAudiences(tier: ViewerTier): Audience[] {
   }
 }
 export function canSee(tier: ViewerTier, audience: string) { return (allowedAudiences(tier) as string[]).includes(audience); }
+/** Per-photo controls can narrow, never broaden, the existing post audience. */
+export function canSeePhoto(tier: ViewerTier, visibility: unknown, parentAudience: string) {
+  if (!canSee(tier, parentAudience)) return false;
+  if (tier === 'owner') return true;
+  return visibility === 'inherit' || visibility === 'public';
+}
 /** Owner-approved: the profile photo and name are always visible to everyone except blocked users, whatever the privacy level. */
 export function canSeeProfilePhoto(tier: ViewerTier) { return tier !== 'blocked'; }
 /** Profile header (name/bio/avatar/cover) visibility follows the identity audience. */
@@ -43,7 +49,7 @@ export function projectForTier<P extends Post, M extends Media, C extends Child,
   if (tier === 'blocked' || !canSeeIdentity(tier, identityAudience)) return { posts: [] as P[], media: [] as M[], comments: [] as C[], reactions: [] as R[] };
   const posts = raw.posts.filter(p => canSee(tier, p.audience));
   const ids = new Set(posts.map(p => p.id));
-  const media = raw.media.filter(m => m.post_id ? ids.has(m.post_id) && m.slot === 'post' : (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.slot));
+  const media = raw.media.filter(m => m.post_id ? ids.has(m.post_id) && m.slot === 'post' && canSeePhoto(tier, 'photo_visibility' in m ? m['photo_visibility'] : 'inherit', posts.find(p => p.id === m.post_id)?.audience ?? 'only_me') : (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.slot));
   return { posts, media, comments: raw.comments.filter(c => ids.has(c.post_id)), reactions: raw.reactions.filter(r => ids.has(r.post_id)) };
 }
 export function pageBounds(cursor: number | undefined) { const from = Math.max(0, Math.floor(cursor ?? 0)); return { from, to: from + VISITOR_PAGE_SIZE - 1 }; }

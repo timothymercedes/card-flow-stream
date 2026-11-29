@@ -18,9 +18,10 @@
 # Current work
 
 ## Profile/mobile UX — separate Main review (Nov 29, 2026)
-- [ ] Fix profile overlap and reachable edit/customize/photo controls on phone and desktop; make About owner-editable and Photos use actual owner photo posts.
-- [ ] Add owner per-photo Public/Private authorization using existing schema/upload paths, with unapplied proposals only where needed; keep visitor release gates and all eight-finding security changes intact.
-- [ ] Run focused tests, record changed files/blockers, and commit separately; no production SQL, provider calls or publishing.
+- [x] Fix profile overlap and reachable edit/customize/photo controls; owner Edit About, actual personal/feed Photos and local unsaved file previews.
+- [x] Prepare owner per-photo Public/Private RPC/readback and visitor projection/media checks with separate unapplied 0073; preserve upload/visitor gates and all eight-finding security changes.
+- [x] Run 67 profile tests and 150 combined focused regressions; four isolated phone/desktop/short-viewport browser checks pass; see docs/profile-mobile-review.md.
+- [ ] Live photo persistence, legacy private-media transfer, per-photo SQL/RLS execution, actual iPhone/cross-account verification and visitor rollout are blocked on separate approved validation/production batch; no production SQL, provider calls or publishing.
 
 ## Eight security findings — consolidated Main review (Nov 29, 2026)
 - [x] Inspect exact scan details and read-only production schema/policy/bucket metadata; prepare one unapplied candidate and fresh media/role/audit/beta safeguards.

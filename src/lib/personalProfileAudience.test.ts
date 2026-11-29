@@ -44,7 +44,7 @@ function world() {
     personal_social_posts: posts,
     personal_social_media: [
       { id: 'dddddddd-0000-4000-8000-000000000001', user_id: O, post_id: null, slot: 'avatar', kind: 'image', object_path: `${O}/a.jpg` },
-      ...posts.map((p, i) => ({ id: `dddddddd-0000-4000-8000-00000000001${i}`, user_id: O, post_id: p.id, slot: 'post', kind: i === 1 ? 'video' : 'image', object_path: `${O}/${i}.jpg` })),
+      ...posts.map((p, i) => ({ id: `dddddddd-0000-4000-8000-00000000001${i}`, user_id: O, post_id: p.id, slot: 'post', kind: i === 1 ? 'video' : 'image', object_path: `${O}/${i}.jpg`, photo_visibility: 'inherit' })),
     ],
     personal_social_comments: posts.map((p, i) => ({ id: `eeeeeeee-0000-4000-8000-00000000000${i}`, post_id: p.id, user_id: O, content: `c-${p.audience}` })),
     personal_social_reactions: posts.map(p => ({ post_id: p.id, user_id: F })),
@@ -117,6 +117,27 @@ describe('direct media and interactions', () => {
   it('public avatar slot is visible to guests but not to blocked users', async () => {
     expect(await authorizeMedia(fakeDb(world()).db, null, 'dddddddd-0000-4000-8000-000000000001')).not.toBeNull();
     expect(await authorizeMedia(fakeDb(world()).db, B, 'dddddddd-0000-4000-8000-000000000001')).toBeNull();
+  });
+  it('Private photo disappears from both visitor projection and direct media, but remains owner-readable', async () => {
+    const w = world();
+    const m = w['personal_social_media']?.find(r => r['post_id'] === pid(1));
+    if (!m) throw new Error('Missing test photograph');
+    m['photo_visibility'] = 'only_me';
+    const id = String(m['id']);
+    expect((await loadVisitorProfile(fakeDb(w).db, null, 'owner.one')).media.some(r => r.id === id)).toBe(false);
+    expect(await authorizeMedia(fakeDb(w).db, null, id)).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, F, id)).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, O, id)).not.toBeNull();
+  });
+  it('Public photo cannot broaden a followers-only parent or bypass a block', async () => {
+    const w = world();
+    const m = w['personal_social_media']?.find(r => r['post_id'] === pid(2));
+    if (!m) throw new Error('Missing test photograph');
+    m['photo_visibility'] = 'public';
+    const id = String(m['id']);
+    expect(await authorizeMedia(fakeDb(w).db, null, id)).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, B, id)).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, F, id)).not.toBeNull();
   });
   it('follower cannot comment on close-friends story; close friend can', async () => {
     await expect(visitorInteract(fakeDb(world()).db, F, pid(3), { kind: 'comment', content: 'hi' })).rejects.toThrow();

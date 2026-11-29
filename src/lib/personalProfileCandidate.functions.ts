@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { candidateIdentity, candidatePost, candidateMedia } from './personalProfileCandidate';
 import { z } from 'zod';
 import { assertPersonalMediaReady } from './personalCustomization';
+import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -19,12 +20,13 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const { supabase, userId } = context;
     // Ownership comes only from the verified session (userId), never from the browser-supplied username.
     // All owner reads run in parallel (one round trip instead of seven in a row).
-    const [identityResult, profileResult, postsRes, mediaRes, cardsRes] = await Promise.all([
+    const [identityResult, profileResult, postsRes, mediaRes, cardsRes, legacyPhotosRes] = await Promise.all([
       supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('username').eq('id', userId).maybeSingle(),
       supabase.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
-      supabase.from('personal_social_media').select('id,post_id,object_path,kind,slot,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
+      supabase.from('personal_social_media').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
       supabase.from('vault_cards').select('id,name,visibility').eq('user_id', userId).limit(100),
+      supabase.from('posts').select('id,image_url,caption,created_at,visibility').eq('user_id', userId).is('deleted_at', null).not('image_url', 'is', null).order('created_at', { ascending: false }).limit(100),
     ]);
     if (identityResult.error) throw new Error(identityResult.error.message);
     if (profileResult.error) throw new Error(profileResult.error.message);
@@ -33,8 +35,16 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me' } : null);
     const requested = data.username?.replace(/^@/, '').toLowerCase();
     const ownsRequested = !requested || requested === identity?.username?.toLowerCase() || (!!platformName && requested === platformName);
-    if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [] };
-    const posts = checked(postsRes), media = checked(mediaRes), cards = checked(cardsRes);
+    if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false };
+    // SELECT * is strictly owner-scoped to support the additive photo column before
+    // rollout; return only the existing safe owner fields plus a capability flag.
+    const posts = checked(postsRes), cards = checked(cardsRes);
+    const media = checked(mediaRes).map(m => {
+      const extra = m as unknown as { photo_visibility?: unknown };
+      const visibility = normalizedPhotoVisibility(extra.photo_visibility);
+      return { id: m.id, post_id: m.post_id, object_path: m.object_path, kind: m.kind, slot: m.slot, created_at: m.created_at, photo_visibility: visibility ?? 'inherit' as const, privacy_ready: visibility !== null };
+    });
+    const legacyPhotos = legacyPhotosRes.error ? [] : (legacyPhotosRes.data ?? []).filter(p => !!p.image_url);
     const ids = posts.map(p => p.id);
     const [commentsRes, reactionsRes] = ids.length ? await Promise.all([
       supabase.from('personal_social_comments').select('id,post_id,content,created_at').in('post_id', ids).order('created_at').limit(500),
@@ -42,7 +52,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     ]) : [null, null];
     const comments = commentsRes ? checked(commentsRes) : [];
     const reactions = reactionsRes ? checked(reactionsRes) : [];
-    return { unavailable: false as const, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards };
+    return { unavailable: false as const, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards, legacyPhotos, legacyPhotosUnavailable: !!legacyPhotosRes.error };
   });
 
 export const savePersonalIdentity = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateIdentity.parse(input))
