@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ShieldAlert, Plus, ChevronDown, ChevronUp } from "lucide-react";
 import { DisputeThread } from "@/components/DisputeThread";
+import { PARTICIPANT_DISPUTE_LIST_PROJECTION } from "@/lib/disputeWorkflow";
 
 export const Route = createFileRoute("/disputes")({
   head: () => ({ meta: [{ title: "Disputes — PullBid Live" }] }),
@@ -29,7 +30,7 @@ function Disputes() {
 
   async function load() {
     if (!user) return;
-    const { data } = await supabase.from("disputes").select("*")
+    const { data } = await supabase.from("disputes").select(PARTICIPANT_DISPUTE_LIST_PROJECTION)
       .or(`reporter_id.eq.${user.id},reported_user_id.eq.${user.id}`)
       .order("created_at", { ascending: false });
     setList(data || []);

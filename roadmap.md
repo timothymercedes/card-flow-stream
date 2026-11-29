@@ -21,6 +21,7 @@
 - [x] Isolated accounting correction: shipping_margin confirmed by existing traceability/reconciliation rules and restored with all 11 original enum values retained; Marketplace required ledger/paid/event commits are atomic and recover older partial deliveries. 235 standard tests and 9 isolated integration tests pass, including actual failed INSERT rollback/retry, signed replay, concurrent duplicates, forged HTTP 400, fee itemization and caller denial. All fixtures/agreements removed; no Main changes, acceptance or publishing. Exact results: docs/remaining-fee-verification.md.
 
 ## V7 fresh-schema 0068 for Main (Nov 29, 2026)
+- [x] Final privacy correction: C7 and the legacy moderation fallback keep staff notes out of participant-readable dispute fields; both participant queries use narrow projections. Buyer/seller note isolation passed under the asserted authenticator harness: 14/14 V7 scenarios, 49/49 compatibility checks and 528 app tests.
 - [x] Build 0068 (V5 verbatim + V7 verbatim minus BEGIN/COMMIT) and test on a disposable copy of Main's real structure: 14/14 pass, dispute rows preserved, failed run rolls back fully.
 - [x] Keep existing dispute chat, evidence, admin resolve, moderation and chargeback flows working under V7 via safe workflow functions; 46/46 compatibility checks + 14/14 pass.
 - [ ] Apply 0068 to Main and publish: waits on owner approval.

@@ -371,7 +371,9 @@ export const updateDisputeLifecycleFn = createServerFn({ method: "POST" })
     if (isMissingRpc(rpcError)) {
       // Pre-V7 database only: legacy write until the dispute migration is applied.
       const patch: Record<string, unknown> = { lifecycle_status: data.lifecycle };
-      if (data.notes) patch.reconciliation_notes = data.notes;
+      // Staff notes are never written to participant-readable dispute columns.
+      // V7 stores them in dispute_internal_notes; logAdmin retains this legacy
+      // fallback's staff audit without exposing the note to either party.
       if (data.rebookOrderId) patch.rebook_order_id = data.rebookOrderId;
       if (data.lifecycle === "escalated") { patch.escalated_at = new Date().toISOString(); patch.escalated_by = context.userId; }
       if (data.lifecycle.startsWith("resolved")) {

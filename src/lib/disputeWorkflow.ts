@@ -13,6 +13,27 @@ export const INITIAL_DECISION_OUTCOMES = [
 ] as const;
 export type InitialDecisionOutcome = (typeof INITIAL_DECISION_OUTCOMES)[number];
 
+// Participant reads intentionally exclude reconciliation notes, staff workflow
+// metadata, payment reconciliation data, and every internal-notes table.
+export const PARTICIPANT_DISPUTE_LIST_PROJECTION = [
+  "id",
+  "reason",
+  "status",
+  "description",
+  "resolution_note",
+  "created_at",
+].join(",");
+
+export const PARTICIPANT_DISPUTE_THREAD_PROJECTION = [
+  "status",
+  "messages",
+  "evidence_urls",
+  "reporter_id",
+  "reported_user_id",
+  "buyer_id",
+  "seller_id",
+].join(",");
+
 export type DisputeLifecycle =
   | "opened"
   | "evidence_pending"

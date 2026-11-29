@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Send, Paperclip } from "lucide-react";
-import { buildEvidencePath, isDisputeClosedForParties, isMissingRpc } from "@/lib/disputeWorkflow";
+import { buildEvidencePath, isDisputeClosedForParties, isMissingRpc, PARTICIPANT_DISPUTE_THREAD_PROJECTION } from "@/lib/disputeWorkflow";
 
 type Msg = { user_id: string; username: string; role: "reporter" | "reported" | "admin"; body: string; at: string };
 
@@ -25,7 +25,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
   async function load() {
     const { data } = await supabase
       .from("disputes")
-      .select("*")
+      .select(PARTICIPANT_DISPUTE_THREAD_PROJECTION)
       .eq("id", disputeId)
       .maybeSingle();
     setDispute(data);

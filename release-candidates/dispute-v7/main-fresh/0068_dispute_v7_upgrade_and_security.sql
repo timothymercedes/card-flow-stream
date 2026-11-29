@@ -3433,7 +3433,8 @@ BEGIN
     lifecycle_status = p_stage::public.dispute_lifecycle,
     escalated_at = CASE WHEN p_stage = 'escalated' THEN now() ELSE escalated_at END,
     escalated_by = CASE WHEN p_stage = 'escalated' THEN v_uid ELSE escalated_by END,
-    reconciliation_notes = COALESCE(NULLIF(btrim(p_note),''), reconciliation_notes),
+    -- reconciliation_notes is participant-readable; staff notes stay only in
+    -- dispute_internal_notes and must never change any public.disputes column.
     rebook_order_id = COALESCE(p_rebook_order_id, rebook_order_id),
     updated_at = now()
   WHERE id = p_dispute_id;

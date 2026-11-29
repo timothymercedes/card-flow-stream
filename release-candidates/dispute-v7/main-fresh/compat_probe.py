@@ -9,7 +9,7 @@ O3='10000000-0000-0000-0000-000000000003'
 OWNER="RESET ROLE; RESET SESSION AUTHORIZATION;"
 def who(i=None, role='authenticated'):
   sub = uid(i) if i else ''
-  return f"{OWNER} SET SESSION AUTHORIZATION authenticator; SET LOCAL ROLE {role}; SELECT set_config('request.jwt.claim.sub','{sub}',true), set_config('request.jwt.claim.role','{role}',true);"
+  return f"{OWNER} SET SESSION AUTHORIZATION authenticator; SET LOCAL ROLE {role}; SELECT set_config('request.jwt.claim.sub','{sub}',true), set_config('request.jwt.claim.role','{role}',true); DO $session$ BEGIN IF session_user <> 'authenticator' OR current_user <> '{role}' THEN RAISE EXCEPTION 'API session model missing: session_user=% current_user=%', session_user, current_user; END IF; END $session$;"
 def ok(expr,msg): return f"{OWNER} DO $a$ BEGIN IF ({expr}) IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'ASSERT: {msg}'; END IF; END $a$;"
 def see(expr,msg): return f"DO $a$ BEGIN IF ({expr}) IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'ASSERT: {msg}'; END IF; END $a$;"
 def deny(sql): return f"DO $d$ BEGIN BEGIN {sql}; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'denied: % %', SQLSTATE, SQLERRM; RETURN; END; RAISE EXCEPTION 'EXPECTED DENIAL but allowed'; END $d$;"
@@ -26,6 +26,13 @@ msg=lambda b="hello there": f"PERFORM public.append_dispute_message('{D1}','{b}'
 att=lambda p,d=D1: f"PERFORM public.attach_dispute_evidence('{d}','{p}')"
 stage=lambda s,d=D1: f"PERFORM public.set_dispute_review_stage('{d}','{s}','probe note')"
 sync=lambda ev,ts,st,order=O1,dp='dp_probe': f"PERFORM public.sync_stripe_dispute('{dp}','{ev}','{ts}','{st}','ch_1',1500,'{order}','fraudulent')"
+PRIVATE_NOTE='STAFF_ONLY_SENTINEL_7F3C9A'
+private_note_setup=(
+  f"{OWNER} UPDATE public.disputes SET reconciliation_notes='participant-safe existing value' WHERE id='{D1}';"
+  +who(3)+f"SELECT public.set_dispute_review_stage('{D1}','under_review','{PRIVATE_NOTE}');"
+)
+private_note_absent=f"(SELECT position('{PRIVATE_NOTE}' in to_jsonb(d)::text)=0 FROM public.disputes d WHERE d.id='{D1}')"
+private_note_internal="(SELECT count(*)=0 FROM public.dispute_internal_notes)"
 C=[]
 def case(area,path,caller,expect,sql): C.append((area,path,caller,expect,sql))
 # 1 chat
@@ -63,6 +70,9 @@ case('Admin UI','label contradicting decision','admin','DENY',decide+who(3)+deny
 case('Admin UI','one-click close right after decision (appeal rights open)','admin','DENY',decide+who(3)+deny(f"PERFORM public.close_dispute_formal('{D1}','Attempted single-click closure')"))
 case('Admin UI','initial decision','moderator','DENY',who(12)+deny(f"PERFORM public.record_initial_dispute_decision('{D1}','buyer_favored','Moderator should not decide this')"))
 case('Admin UI','closed dispute stage change (must reopen)','admin','DENY',closeD1+who(3)+deny(stage('under_review')))
+case('Staff privacy','p_note stays internal; reconciliation_notes unchanged','admin staff','ALLOW',private_note_setup+ok(f"(SELECT reconciliation_notes='participant-safe existing value' FROM public.disputes WHERE id='{D1}')",'participant reconciliation note changed')+ok(f"EXISTS(SELECT 1 FROM public.dispute_internal_notes WHERE dispute_id='{D1}' AND note LIKE '%{PRIVATE_NOTE}%')",'staff note not retained internally')+ok(private_note_absent,'staff note copied into a dispute column'))
+case('Staff privacy','party row readable; all columns exclude p_note; notes hidden','buyer (participant)','ALLOW',private_note_setup+who(1)+see(f"(SELECT count(*)=1 FROM public.disputes WHERE id='{D1}')",'buyer cannot read own dispute')+see(private_note_absent,'buyer can read staff note in a dispute column')+see(private_note_internal,'buyer can read internal notes'))
+case('Staff privacy','party row readable; all columns exclude p_note; notes hidden','seller (participant)','ALLOW',private_note_setup+who(2)+see(f"(SELECT count(*)=1 FROM public.disputes WHERE id='{D1}')",'seller cannot read own dispute')+see(private_note_absent,'seller can read staff note in a dispute column')+see(private_note_internal,'seller can read internal notes'))
 # 4 server moderation (server function now uses the caller's verified session)
 case('Server moderation','stage RPC with server key and no user','service role','DENY',who(None,'service_role')+deny(stage('under_review')))
 case('Server moderation','lifecycle change now audits (C1 fix)','admin','ALLOW',who(3)+stage('escalated').replace('PERFORM','SELECT',1)+";"+ok(f"EXISTS(SELECT 1 FROM public._stub_account_events WHERE event_type='dispute_escalated' AND dispute_id='{D1}')",'lifecycle not audited'))
@@ -82,7 +92,7 @@ case('Reads',"read another party's dispute",'non-participant','ALLOW',who(11)+se
 case('Reads','read disputes','anon','DENY',who(None,'anon')+deny("PERFORM count(*) FROM public.disputes"))
 rows=[]; fails=0
 for i,(area,path,caller,expect,sql) in enumerate(C,1):
-  script="BEGIN; SET LOCAL statement_timeout='10s';"+setup+sql+" ROLLBACK;"
+  script="BEGIN; SET LOCAL statement_timeout='10s';"+who(None)+OWNER+setup+who(None)+sql+" ROLLBACK;"
   r=subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1'],input=script,text=True,capture_output=True)
   open(os.path.join(OUT,f'compat-{i:02d}.log'),'w').write(r.stderr)
   st='PASS' if r.returncode==0 else 'FAIL'; fails+=st=='FAIL'

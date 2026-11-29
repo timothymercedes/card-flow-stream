@@ -7,8 +7,10 @@ ENV={**os.environ,'PGHOST':str(OUT/'socket'),'PGPORT':'55480','PGUSER':'postgres
 def uid(i): return f'00000000-0000-0000-0000-{i:012d}'
 D='20000000-0000-0000-0000-000000000099'
 O='10000000-0000-0000-0000-000000000099'
+def api_session(sub='',role='authenticated'):
+ return f"RESET ROLE; RESET SESSION AUTHORIZATION; SET SESSION AUTHORIZATION authenticator; SET LOCAL ROLE {role}; SELECT set_config('request.jwt.claim.sub','{sub}',true); SELECT set_config('request.jwt.claim.role','{role}',true); DO $session$ BEGIN IF session_user <> 'authenticator' OR current_user <> '{role}' THEN RAISE EXCEPTION 'API session model missing: session_user=% current_user=%', session_user, current_user; END IF; END $session$;"
 def as_user(i,role='authenticated'):
- return f"RESET ROLE; RESET SESSION AUTHORIZATION; SET SESSION AUTHORIZATION authenticator; SET LOCAL ROLE {role}; SELECT set_config('request.jwt.claim.sub','{uid(i)}',true); SELECT set_config('request.jwt.claim.role','{role}',true);"
+ return api_session(uid(i),role)
 def assertion(expr,msg):
  return f"DO $assert$ BEGIN IF ({expr}) IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'ASSERT: {msg}'; END IF; END $assert$;"
 def denied(sql,message=None,code=None):
@@ -66,7 +68,7 @@ reopen=initial+waive(1)+waive(2)+close+as_user(3)+f"SELECT public.reopen_dispute
 add('14 reopening relock, investigation, fresh closure and duplicate prevention',reopen)
 results=[]
 for name,sql,fixture in cases:
- script='BEGIN; SET LOCAL statement_timeout=\'10s\';'+(seed if fixture else '')+sql+'ROLLBACK;'
+ script='BEGIN; SET LOCAL statement_timeout=\'10s\';'+api_session()+('RESET ROLE; RESET SESSION AUTHORIZATION;'+seed+api_session() if fixture else '')+sql+'ROLLBACK;'
  (OUT/(name[:2]+'.sql')).write_text(script)
  r=subprocess.run(['psql','-X','-v','ON_ERROR_STOP=1'],input=script,text=True,capture_output=True,env=ENV)
  (OUT/(name[:2]+'.log')).write_text(r.stdout+r.stderr)
