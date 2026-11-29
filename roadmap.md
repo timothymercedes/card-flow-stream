@@ -17,6 +17,10 @@
 
 # Current work
 
+## Private Flex and phone-camera privacy addendum (Nov 29, 2026; unapplied candidates only)
+- [x] Enforced private stream, participant and cohost-track access in unapplied 0071; anonymous/viewer/invitee/accepted/removed/host/admin/global-owner roles and immediate revocation pass on disposable PostgreSQL/PostgREST.
+- [x] Corrected phone-camera 128-bit bearer-token hash-only storage, live-only authorization, expiry/revocation, bounded reconnect and cleanup; fake-browser authorization gates pass at 390/360 without real Calls sessions.
+
 ## Urgent Live security revalidation (Nov 29, 2026; owner-confirmed 61 anonymously readable ended WHIP rows)
 - [x] Revalidated the unapplied private-WHIP cutover and all app reader/writer paths; fixed realtime owner-credential preservation. Actual anon/owner/viewer/public-HLS PostgREST checks, auction JWT roles, 634 app tests and mocked OBS 1280/390/360 flows pass. Real host-viewer playback/physical devices remain unverified; no production/provider access or deployment.
 

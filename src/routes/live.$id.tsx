@@ -1783,15 +1783,22 @@ function LiveDetail() {
       return;
     }
     let cancelled = false;
-    (async () => {
-      const { data } = await supabase
+    const checkParticipant = async () => {
+      const { data, error } = await supabase
         .from("stream_collab_participants")
         .select("id")
         .eq("stream_id", id)
         .eq("user_id", user.id)
         .maybeSingle();
-      if (!cancelled) setIsCohostParticipant(!!data);
-    })();
+      if (cancelled) return;
+      const accepted = !error && !!data;
+      setIsCohostParticipant(accepted);
+      if (!accepted) setCallJoined(false);
+    };
+    void checkParticipant();
+    // Realtime DELETE is not guaranteed to reach a row that just lost access.
+    // Revalidate so removal also tears down the existing peer promptly.
+    const revalidate = setInterval(() => { void checkParticipant(); }, 10000);
     const ch = supabase
       .channel(`collab-self-${id}-${user.id}`)
       .on(
@@ -1802,19 +1809,12 @@ function LiveDetail() {
           table: "stream_collab_participants",
           filter: `stream_id=eq.${id}`,
         },
-        async () => {
-          const { data } = await supabase
-            .from("stream_collab_participants")
-            .select("id")
-            .eq("stream_id", id)
-            .eq("user_id", user.id)
-            .maybeSingle();
-          if (!cancelled) setIsCohostParticipant(!!data);
-        },
+        () => { void checkParticipant(); },
       )
       .subscribe();
     return () => {
       cancelled = true;
+      clearInterval(revalidate);
       supabase.removeChannel(ch);
     };
   }, [user?.id, stream?.id, id, isSeller]);

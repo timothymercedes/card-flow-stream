@@ -136,6 +136,7 @@ function Studio() {
   // Phone-as-camera signaling
   const phone = usePhoneCamera({
     streamId: id,
+    streamStatus: stream?.status,
     onStream: (s, label) => {
       studio.addExternalStream(s, label, "phone");
       toast.success("Phone camera connected");
@@ -166,6 +167,7 @@ function Studio() {
     if (!stream || endingLive) return;
     setEndingLive(true);
     studio.stopPublish();
+    await phone.cancelSession();
     try {
       await terminate({ data: { streamId: stream.id } });
       toast.success('Stream ended');
@@ -343,7 +345,7 @@ function Studio() {
             <button
               onClick={() => {
                 setPickerOpen(false);
-                if (!phone.token) phone.startSession();
+                if (!phone.token) void phone.startSession();
                 setPhoneOpen(true);
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted"
@@ -625,7 +627,7 @@ function Studio() {
                       <Maximize2 className="h-3.5 w-3.5" /> Fullscreen
                     </button>
                     <button
-                      onClick={() => { if (!phone.token) phone.startSession(); setPhoneOpen(true); }}
+                      onClick={() => { if (!phone.token) void phone.startSession(); setPhoneOpen(true); }}
                       className="col-span-2 flex items-center justify-center gap-1 rounded-lg bg-primary p-2 text-[10px] font-bold text-primary-foreground hover:opacity-90"
                     >
                       <Smartphone className="h-3.5 w-3.5" /> Pair phone camera
@@ -726,10 +728,11 @@ function Studio() {
                 <div className="flex items-center justify-between rounded-lg bg-muted/50 px-2 py-1.5 text-[10px]">
                   <span className="text-muted-foreground">Status</span>
                   <span className="font-bold">
-                    {phone.status === "live" ? "🔴 Connected" :
-                     phone.status === "connecting" ? "Connecting…" :
-                     phone.status === "waiting" ? "Waiting for phone…" :
-                     phone.status === "error" ? "Error" : "Idle"}
+                  {phone.status === "live" ? "🔴 Connected" :
+                    phone.status === "connecting" ? "Connecting…" :
+                    phone.status === "waiting" ? "Waiting for phone…" :
+                    phone.status === "error" ? "Error" : "Idle"}
+                  {phone.error && <span className="mt-1 block text-xs text-destructive">{phone.error}</span>}
                   </span>
                 </div>
                 <div className="flex gap-1.5">
