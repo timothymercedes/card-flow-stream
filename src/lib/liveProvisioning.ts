@@ -69,10 +69,18 @@ export async function rollbackProvisionedStream({ inputId, streamId, deleteStrea
 }
 
 export async function invokeProvisionedInput(
-  invoke: (name: string, options: { body: { meta_name: string } }) => Promise<{ data?: unknown; error?: { message?: string } | null }>,
+  invoke: (name: string, options: { body: { meta_name: string; is_private: boolean } }) => Promise<{ data?: unknown; error?: { message?: string; context?: { json?: () => Promise<unknown> } } | null }>,
   title: string,
+  isPrivate = false,
 ) {
-  const { data, error } = await invoke('create-stream-input', { body: { meta_name: title } });
-  if (error) throw new Error(error.message || 'Could not set up the broadcast input.');
+  const { data, error } = await invoke('create-stream-input', { body: { meta_name: title, is_private: isPrivate } });
+  if (error) {
+    let message = error.message || 'Could not set up the broadcast input.';
+    try {
+      const payload = await error.context?.json?.() as { error?: unknown } | undefined;
+      if (typeof payload?.error === 'string') message = payload.error;
+    } catch { /* Keep the transport error when no safe provider message is available. */ }
+    throw new Error(message);
+  }
   return parseProvisionedLiveInput(data);
 }

@@ -135,6 +135,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { previewBuyerFee } from "@/lib/buyerFeePreview.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { listPublicUpcomingQueue } from "@/lib/publicUpcomingQueue";
+import { authorizePrivateFlexPlayback } from '@/lib/privateFlexPlayback.functions';
 
 
 export const Route = createFileRoute("/live/$id")({
@@ -1777,6 +1778,35 @@ function LiveDetail() {
   // ─── Cloudflare Calls multi-guest video ───────────────────────────
   const [callJoined, setCallJoined] = useState(false);
   const [isCohostParticipant, setIsCohostParticipant] = useState(false);
+  const requestPrivatePlayback = useServerFn(authorizePrivateFlexPlayback);
+  const [privatePlayback, setPrivatePlayback] = useState<{ playbackUrl: string; expiresAtSeconds: number } | null>(null);
+  const [privatePlaybackError, setPrivatePlaybackError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    setPrivatePlayback(null);
+    setPrivatePlaybackError(null);
+    if (!stream?.is_private || !user || (!isSeller && !isCohostParticipant)) return;
+    const authorize = async () => {
+      try {
+        const result = await requestPrivatePlayback({ data: { streamId: id } });
+        if (cancelled) return;
+        setPrivatePlayback(result);
+        setPrivatePlaybackError(null);
+        refreshTimer = setTimeout(authorize, result.refreshAfterSeconds * 1000);
+      } catch (error) {
+        if (cancelled) return;
+        setPrivatePlayback(null);
+        setPrivatePlaybackError(error instanceof Error ? error.message : 'Private playback authorization failed.');
+      }
+    };
+    void authorize();
+    return () => {
+      cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+    };
+  }, [id, requestPrivatePlayback, stream?.id, stream?.is_private, stream?.status, stream?.is_active, user?.id, isSeller, isCohostParticipant]);
+  const authorizedHlsUrl = stream?.is_private ? privatePlayback?.playbackUrl ?? null : stream?.cf_playback_hls ?? null;
   useEffect(() => {
     if (!user || !stream || isSeller) {
       setIsCohostParticipant(false);
@@ -3383,7 +3413,7 @@ function LiveDetail() {
     };
     let input: Awaited<ReturnType<typeof invokeProvisionedInput>> | null = null;
     try {
-      input = await invokeProvisionedInput(supabase.functions.invoke, `${flex ? 'Flex cameras' : 'Browser camera'} — ${stream.title || id}`);
+      input = await invokeProvisionedInput(supabase.functions.invoke, `${flex ? 'Flex cameras' : 'Browser camera'} — ${stream.title || id}`, stream.is_private === true);
       const { error: credentialError } = await supabase.from('live_stream_credentials' as any)
         .upsert(privateCredentialRow(id, input), { onConflict: 'stream_id' }).select('stream_id').single();
       if (credentialError) {
@@ -3949,7 +3979,7 @@ function LiveDetail() {
           stream.mode === "show_off" ? { filter: flexFilterCss(stream.video_filter) } : undefined
         }
         onDoubleClick={
-          !isSeller && (stream.cf_playback_hls || hostRealtimeStagePreview)
+          !isSeller && (authorizedHlsUrl || hostRealtimeStagePreview)
             ? () => setAudioUnmuted((v) => !v)
             : undefined
         }
@@ -3973,12 +4003,12 @@ function LiveDetail() {
             muted={!audioUnmuted}
             className="h-full w-full bg-black object-contain"
           />
-        ) : stream.cf_playback_hls ? (
-          // Everyone else (viewers + OBS host) gets HLS — works on every mobile browser.
-          // Start muted so autoplay isn't blocked; user taps to enable sound.
+        ) : authorizedHlsUrl ? (
+          // Public rooms use their manifest directly. Private Flex reaches this branch
+          // only with a freshly authorized short-lived token in the manifest path.
           <HlsPlayer
             ref={hlsVideoRef}
-            src={stream.cf_playback_hls}
+            src={authorizedHlsUrl}
             className="h-full w-full"
             style={obsVideoStyle}
             onVideoMetrics={setObsMetrics}
@@ -3987,14 +4017,18 @@ function LiveDetail() {
             muted={isSeller ? true : !audioUnmuted}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/30 via-black to-live/30">
-            <Radio className="h-24 w-24 opacity-40" />
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/30 via-black to-live/30 px-6 text-center">
+            {stream.is_private && (isSeller || isCohostParticipant) ? (
+              <div role={privatePlaybackError ? 'alert' : 'status'} className="max-w-md rounded-2xl bg-background/80 p-5 text-sm text-foreground">
+                {privatePlaybackError ?? 'Authorizing private playback…'}
+              </div>
+            ) : <Radio className="h-24 w-24 opacity-40" />}
           </div>
         )}
       </div>
 
       {/* Tap to unmute — required because browsers block autoplay with sound */}
-      {!ended && !paused && !isSeller && (stream.cf_playback_hls || hostRealtimeStagePreview) && !audioUnmuted && (
+      {!ended && !paused && !isSeller && (authorizedHlsUrl || hostRealtimeStagePreview) && !audioUnmuted && (
         <button
           onClick={() => setAudioUnmuted(true)}
           className="absolute inset-0 z-30 flex items-center justify-center bg-black/20 backdrop-blur-[2px]"
@@ -4021,7 +4055,7 @@ function LiveDetail() {
       )}
 
       {/* Fit / Fill camera toggle — only when broadcast is live */}
-      {stream?.status === "live" && !!stream?.cf_playback_hls && (
+      {stream?.status === "live" && !!authorizedHlsUrl && (
         <button
           onClick={() => setCameraFit((f) => (f === "fit" ? "fill" : "fit"))}
           className="absolute bottom-24 left-2 z-40 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white ring-1 ring-white/20 backdrop-blur hover:bg-black/80"
@@ -4036,7 +4070,7 @@ function LiveDetail() {
       )}
 
       {/* Picture-in-Picture — viewers only, lets buyers keep watching while browsing */}
-      {!isSeller && !!stream?.cf_playback_hls && (
+      {!isSeller && !!authorizedHlsUrl && (
         <button
           onClick={async () => {
             const v = hlsVideoRef.current;

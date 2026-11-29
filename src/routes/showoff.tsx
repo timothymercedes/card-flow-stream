@@ -93,7 +93,7 @@ function ShowOff() {
     // back to a non-camera Flex stream — that hides the camera panel from hosts.
     let cf: ProvisionedLiveInput;
     try {
-      cf = await invokeProvisionedInput(supabase.functions.invoke, title.trim());
+      cf = await invokeProvisionedInput(supabase.functions.invoke, title.trim(), isPrivate);
     } catch (e: any) {
       setBusy(false);
       return toast.error(e?.message || "Could not set up Flex cameras");

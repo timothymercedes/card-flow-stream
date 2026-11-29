@@ -22,6 +22,12 @@ describe('live input provisioning and compensation', () => {
     await expect(invokeProvisionedInput(async () => ({ error: { message: 'denied' } }), 'title')).rejects.toThrow('denied');
     await expect(invokeProvisionedInput(async () => ({ data: {} }), 'title')).rejects.toThrow('incomplete');
   });
+  it('passes the private flag and surfaces the provider setup blocker', async () => {
+    const invoke = vi.fn(async (_name: string, options: { body: { meta_name: string; is_private: boolean } }) => ({ data: input }));
+    await expect(invokeProvisionedInput(invoke, 'Private room', true)).resolves.toEqual(input);
+    expect(invoke).toHaveBeenCalledWith('create-stream-input', { body: { meta_name: 'Private room', is_private: true } });
+    await expect(invokeProvisionedInput(async () => ({ error: { message: 'HTTP 503', context: { json: async () => ({ error: 'Cloudflare signing setup required' }) } } }), 'Private room', true)).rejects.toThrow('Cloudflare signing setup required');
+  });
   it('requires explicit provider disable confirmation', async () => {
     await expect(disableProvisionedInput(input.live_input_id, async () => ({ data: { disabled: true } }))).resolves.toBeUndefined();
     await expect(disableProvisionedInput(input.live_input_id, async () => ({ data: { disabled: false } }))).rejects.toThrow('Cleanup');

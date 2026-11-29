@@ -1,6 +1,7 @@
 // Provision or disable a caller-owned Cloudflare Stream Live Input.
 // Secret ingest credentials are returned only to the authenticated creator.
 import { verifyUser } from "../_shared/auth.ts";
+import { confirmedPrivateRecording, liveInputRecording, PRIVATE_FLEX_SIGNING_SETUP_ERROR } from "./privacy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,12 +51,22 @@ Deno.serve(async (req) => {
     }
     if (body?.diagnose) return json({ error: "Diagnostic provider metadata is not available from this endpoint." }, 403);
 
+    const isPrivate = body?.is_private === true;
+    const signingConfigured = !!(normalizeSecret(Deno.env.get("CLOUDFLARE_STREAM_SIGNING_KEY_ID")) && normalizeSecret(Deno.env.get("CLOUDFLARE_STREAM_SIGNING_JWK")));
+    let recording: ReturnType<typeof liveInputRecording>;
+    try {
+      recording = liveInputRecording(isPrivate, signingConfigured);
+    } catch {
+      // Fail before the provider POST: an unsigned private input must never exist.
+      return json({ error: PRIVATE_FLEX_SIGNING_SETUP_ERROR, setup_issue: true, setup_code: "PRIVATE_FLEX_SIGNING_REQUIRED" }, 503);
+    }
+
     const cf = await fetch(providerUrl(accountId), {
       method: "POST",
       headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         meta: { name: typeof body?.meta_name === "string" ? body.meta_name.slice(0, 160) : "PullBid Live stream", pullbid_user_id: auth.userId },
-        recording: { mode: "automatic", requireSignedURLs: false }, defaultCreator: auth.userId,
+        recording, defaultCreator: auth.userId,
       }),
       signal: AbortSignal.timeout(15000),
     });
@@ -72,6 +83,12 @@ Deno.serve(async (req) => {
 
     const r = data.result ?? {};
     const live_input_id = typeof r.uid === "string" ? r.uid : "";
+    if (isPrivate && !confirmedPrivateRecording(r)) {
+      if (/^[a-f0-9]{32}$/i.test(live_input_id)) {
+        await fetch(providerUrl(accountId, live_input_id), { method: "PUT", headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+      }
+      return json({ error: "Cloudflare did not confirm signed playback and the approved origins. The input was disabled when possible; no Flex room was created.", setup_issue: true }, 502);
+    }
     const rtmps_url = typeof r?.rtmps?.url === "string" ? r.rtmps.url : "";
     const stream_key = typeof r?.rtmps?.streamKey === "string" ? r.rtmps.streamKey : "";
     const whip_url = typeof r?.webRTC?.url === "string" ? r.webRTC.url : "";

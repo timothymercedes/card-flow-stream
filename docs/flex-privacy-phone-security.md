@@ -36,6 +36,17 @@ This filename is a review label only. It is outside both migration journals and 
 - The existing stale-track background purge remains unchanged. The new end trigger handles immediate transient cleanup rather than waiting for that purge.
 - Studio phone pairing and `/join-cam/$streamId/$token` both use the new hash/expiry lifecycle. Studio cancellation and end revoke immediately; server/direct shutdown is covered by the database trigger candidate.
 
+## Cloudflare private-media safeguard (November 29 addendum)
+
+No new schema is required for this layer; candidate 0071 remains unchanged and unapplied. Cloudflare's [Live Input API](https://developers.cloudflare.com/api/go/resources/stream/subresources/live_inputs/methods/create/), [live playback guidance](https://developers.cloudflare.com/stream/stream-live/watch-live-stream/), and [signed-token format](https://developers.cloudflare.com/stream/viewing-videos/securing-your-stream/) are the basis for this design.
+
+- Every input request now carries an explicit `is_private` boolean. Public auctions/public Flex retain `recording.requireSignedURLs=false`. Private Flex requires `recording.requireSignedURLs=true` and exact `recording.allowedOrigins` entries for `https://pullbidlive.com`, `https://www.pullbidlive.com`, `https://card-flow-stream.lovable.app`, and the verified current preview origin. No wildcard or customer-supplied origin is accepted.
+- Both Flex creation and the existing-room browser-camera replacement pass the privacy flag. Other OBS/auction callers explicitly default to public behavior.
+- The configured secret-name inventory contains no Cloudflare Stream signing key. Consequently private creation returns `PRIVATE_FLEX_SIGNING_REQUIRED` **before any provider POST** until `CLOUDFLARE_STREAM_SIGNING_KEY_ID` and `CLOUDFLARE_STREAM_SIGNING_JWK` are securely configured from a Cloudflare-generated signing key. No placeholder key was created and no provider key-generation request was made.
+- `authorizePrivateFlexPlayback` is an authenticated server function. It independently requires a live, active, `show_off` private stream and either host ownership or a current accepted-participant row. Guests, pending invitees, removed/unrelated users, and admins without membership receive no playback URL or token. Signing keys are read only inside the server handler.
+- Tokens use Cloudflare's documented RS256 `kid/sub/exp/nbf` claims, expire after five minutes, omit download permission, and replace the live-input ID in the HLS manifest path. The browser refreshes authorization after 255 seconds. A membership re-check removes the player and signed URL; no unsigned fallback is rendered. An already issued provider token cannot be remotely revoked and may remain valid for its remaining five-minute lifetime, so removal is not claimed as instantaneous provider-side revocation.
+- A missing provider setup produces a visible creation/playback error. Even a successful create response must echo `requireSignedURLs=true` and exactly the approved origins; otherwise the input is disabled when possible and no Flex row is created. Hiding `cf_playback_hls` is not treated as media protection: unsigned direct manifest access must be denied by Cloudflare once this candidate is deployed.
+
 ## Verification
 
 `bash scripts/tests/flex-privacy/verify_flex_privacy.sh` executes the exact candidate on disposable PostgreSQL 17 and actual local PostgREST with fixture-only JWTs:
@@ -52,8 +63,10 @@ This filename is a review label only. It is outside both migration journals and 
 - A valid unexpired link reaches the fake permission gate only after authorization.
 - RPC payloads contain the stream ID and 64-character hash, never the raw token; page text and browser console contain no raw token; no horizontal overflow occurred.
 
-Full Vitest: **86 files passed, 1 skipped; 638 tests passed, 9 pre-existing skips**. TypeScript and latest automatic preview build passed.
+The November 29 media addendum adds `deno test --no-check supabase/functions/create-stream-input/privacy_test.ts` (**3 passed**) for fail-before-create, exact origins, and provider-response confirmation. `src/lib/privateFlexPlayback.test.ts` (**8 passed**) exercises host/accepted authorization, guest/pending/removed/unrelated/admin denial, public/ended/auction denial, missing-setup errors, real RS256 signatures, and actual local HTTP manifest requests with unsigned/valid/expired/tampered tokens. `python3 scripts/tests/flex-privacy/verify_private_playback_browser.py` passed at **1280/390/360px**: guests requested no media, valid signed manifests loaded from the intercepted fixture, expired manifests were denied, removal unmounted the player, and no unsigned fallback, overflow, or page error occurred. These tests use generated fixture keys and intercepted/local HTTP only; Cloudflare was never contacted.
+
+Full Vitest: **87 files passed, 1 skipped; 647 tests passed, 9 pre-existing skips**. TypeScript and latest automatic preview build passed.
 
 ## Explicit limits
 
-No real phone device, WebRTC peer, Cloudflare Calls session, host/viewer two-device playback, or production private Flex session was exercised. The tests prove isolated authorization and lifecycle behavior, not real media transport. Production policies remain unchanged and future private Flex rooms remain dependent on separately approved migration and deployment.
+No real phone device, WebRTC peer, Cloudflare Calls session, host/viewer two-device playback, Cloudflare signed manifest, or production private Flex session was exercised. The tests prove isolated authorization and lifecycle behavior, not real media transport or provider enforcement. Production policies/functions remain unchanged and future private Flex rooms remain dependent on separately approved migration and coordinated deployment of candidate 0071, the input creator, and the playback authorizer. Until then, the current deployed creation behavior has not changed.
