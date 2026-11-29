@@ -17,6 +17,11 @@
 
 # Current work
 
+## Final security lockdown — Main review only (Nov 29, 2026)
+- [x] Prepare source mitigations across eight authorization areas, including three Connect-link and two trade-discovery scan paths; preserve prior candidates and release state, with unapplied 0075 after 0072→0074.
+- [x] Run 209 focused tests across 16 suites; automatic typecheck/build OK; read-only schema/policy reconciliation and exact 17-file mapping are in docs/final-security-lockdown-review.md.
+- [ ] Isolated SQL/RLS/race/storage execution, historical/provider-identity validation, controlled production batch/rollout and final-commit deep scan remain blocked on separate authorization/tool scan lifecycle; baseline deep scan still reports 4 Critical/7 Warnings across 11 records, basic rescan adds none. Nothing published.
+
 ## Second security remediation — Main review only (Nov 29, 2026)
 - [x] Reconcile seven exact scan findings with saved Main and read-only policy metadata; preserve prior WHIP/OBS/profile/security work.
 - [x] Implement caller-scoped counts/likes, current administrative and stream-chat authority, trusted checkout destinations, and verify existing fresh Bazaar image delivery; prepare unapplied 0074 after unchanged 0072.

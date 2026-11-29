@@ -184,4 +184,19 @@ describe("actual media handler with mock database/storage only", () => {
     state.auditError = true;
     expect((await serveSecurityMedia(request("story", "story-id", true, true))).status).toBe(404);
   });
+  it("suspension during storage latency prevents releasing Bazaar bytes", async () => {
+    state.afterDownload = () => { const s = state.tables["bazaar_stores"]?.[0]; if (s) s.status = "suspended"; };
+    expect((await serveSecurityMedia(request("bazaar", path, false))).status).toBe(404);
+  });
+  it("membership removal during storage latency prevents private photo delivery", async () => {
+    state.actor = "member"; const p = state.tables["bazaar_products"]?.[0]; if (p) p.status = "draft";
+    state.afterDownload = () => { state.tables["bazaar_store_members"] = []; };
+    expect((await serveSecurityMedia(request("bazaar", path))).status).toBe(404);
+  });
+  it("genuine supplier draft association no longer grants anonymous photo access", async () => {
+    const p = state.tables["bazaar_products"]?.[0]; if (p) p.status = "draft";
+    state.tables["bazaar_supplier_product_links"] = [{ product_id: "product", bazaar_suppliers: { is_demo: false, kind: "cj" } }];
+    expect((await serveSecurityMedia(request("bazaar", path, false))).status).toBe(404);
+    expect(state.downloads).toBe(0);
+  });
 });

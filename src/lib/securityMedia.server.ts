@@ -18,7 +18,6 @@ export async function authorizeMedia(db: any, actor: MediaActor, kind: string, r
       const result = await db.from("bazaar_stores").select("id,status,owner_id").eq("id", data[0].store_id).maybeSingle();
       if (result.error) return null;
       store = result.data; publicAssociation = data.some((p: any) => p.status === "published");
-      if (!publicAssociation) publicAssociation = await genuineComingSoon(db, data.filter((p: any) => p.status === "draft").map((p: any) => p.id));
     } else {
       if (!storeId || !/^[0-9a-f-]{36}$/i.test(storeId)) return null;
       const result = await db.from("bazaar_stores").select("id,status,owner_id,logo_url,cover_url").eq("id", storeId).maybeSingle();
@@ -29,7 +28,6 @@ export async function authorizeMedia(db: any, actor: MediaActor, kind: string, r
         const products = await db.from("bazaar_products").select("id,status").eq("store_id", storeId).contains("images", [ref]).limit(2);
         if (products.error) return null;
         publicAssociation = products.data?.some((p: any) => p.status === "published") ?? false;
-        if (!publicAssociation) publicAssociation = await genuineComingSoon(db, (products.data ?? []).filter((p: any) => p.status === "draft").map((p: any) => p.id));
       }
     }
     if (!store) return null;
@@ -61,15 +59,6 @@ export async function authorizeMedia(db: any, actor: MediaActor, kind: string, r
     return path && path.split("/")[0] === story.user_id ? { bucket: "stories", path } : null;
   }
   return null;
-}
-
-// Match the existing public Coming Soon projection: genuine CJ supplier drafts only.
-async function genuineComingSoon(db: any, ids: string[]) {
-  if (!ids.length) return false;
-  const { data, error } = await db.from("bazaar_supplier_product_links")
-    .select("product_id,bazaar_suppliers!inner(is_demo,kind)").in("product_id", ids)
-    .eq("bazaar_suppliers.is_demo", false).eq("bazaar_suppliers.kind", "cj").limit(1);
-  return !error && !!data?.length;
 }
 
 export async function serveSecurityMedia(request: Request) {

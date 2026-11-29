@@ -14,6 +14,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkOfferCaptureSettled } from "@/lib/offerSettlement";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { verifyBuyerPayment } from "./stripeOwnership";
 
 const OFFER_TTL_HOURS = 24;
 const ALLOWED_TTL_HOURS = [1, 2, 6, 12, 24] as const;
@@ -150,6 +151,7 @@ export const createOffer = createServerFn({ method: "POST" })
 
     // Stripe pre-authorization (manual capture)
     const stripe = await getStripeClient();
+    await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
     let piId: string;
     try {
       const pi = await stripe.paymentIntents.create(
@@ -549,6 +551,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Counter has expired");
 
     const stripe = await getStripeClient();
+    await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const counterCents = Math.round(Number(o.counter_amount) * 100);
 
     // Release old PI, create new one at counter_amount, capture immediately.
@@ -733,6 +736,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
     }
 
     const stripe = await getStripeClient();
+    await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const newCents = Math.round(data.newAmount * 100);
     if (Math.abs(newCents / 100 - data.newAmount) > 1e-9) throw new Error("Use whole cents");
     const hours = data.expiresInHours ?? OFFER_TTL_HOURS;

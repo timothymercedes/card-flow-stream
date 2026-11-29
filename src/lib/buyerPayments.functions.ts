@@ -9,11 +9,12 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStripe } from "@/lib/stripe.server";
+import { assertBuyerCustomer, verifyBuyerPayment } from "./stripeOwnership";
 
 /** Find-or-create a Stripe Customer for this user and return its id. */
 async function ensureStripeCustomerId(userId: string): Promise<string> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // Reuse any existing customer id stored on a prior payment method row.
   const { data: existing } = await supabaseAdmin
     .from("buyer_payment_methods" as any)
@@ -22,7 +23,10 @@ async function ensureStripeCustomerId(userId: string): Promise<string> {
     .limit(1)
     .maybeSingle();
   const existingId = (existing as any)?.stripe_customer_id as string | undefined;
-  if (existingId) return existingId;
+  if (existingId) {
+    assertBuyerCustomer(await getStripe().customers.retrieve(existingId), userId);
+    return existingId;
+  }
 
   // Otherwise create a new Customer with the user id as metadata + email.
   const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
@@ -44,6 +48,7 @@ export const createSetupIntent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const stripe = getStripe();
     const customerId = await ensureStripeCustomerId(userId);
     const setupIntent = await stripe.setupIntents.create({
@@ -53,7 +58,7 @@ export const createSetupIntent = createServerFn({ method: "POST" })
       metadata: { user_id: userId },
     });
     return {
-      clientSecret: setupIntent.client_secret!,
+      clientSecret: setupIntent.client_secret,
       customerId,
     };
   });
@@ -71,6 +76,7 @@ export const syncSetupIntentResult = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const stripe = getStripe();
     const pm = await stripe.paymentMethods.retrieve(data.paymentMethodId);
     if (!pm.customer) throw new Error("Payment method has no customer");
@@ -116,6 +122,7 @@ export const listMyPaymentMethods = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("buyer_payment_methods" as any)
       .select("id,brand,last4,exp_month,exp_year,is_default,created_at")
@@ -134,6 +141,10 @@ export const setDefaultPaymentMethod = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // A nonexistent/unrelated selection must not clear the owner's existing default.
+    const target = await context.supabase.from("buyer_payment_methods").select("id").eq("id", data.id).eq("user_id", userId).maybeSingle();
+    if (target.error || !target.data) throw new Error("Payment method not found.");
     // Clear existing default, then set new one. Partial unique index
     // enforces single default per user.
     await supabaseAdmin
@@ -158,6 +169,7 @@ export const removePaymentMethod = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("buyer_payment_methods" as any)
       .select("stripe_payment_method_id,is_default")
@@ -166,11 +178,17 @@ export const removePaymentMethod = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) throw new Error("Not found");
     const pmId = (row as any).stripe_payment_method_id as string;
+    const stripe = getStripe();
+    const method = await stripe.paymentMethods.retrieve(pmId);
+    if (method.customer) {
+      const customerId = typeof method.customer === "string" ? method.customer : method.customer.id;
+      await verifyBuyerPayment(stripe, customerId, pmId, userId);
+    }
     try {
       await getStripe().paymentMethods.detach(pmId);
     } catch (e) {
       // If already detached on Stripe, continue removing local row.
-      console.warn("paymentMethods.detach failed:", (e as Error).message);
+      throw new Error("Payment method removal is unavailable.");
     }
     const { error } = await supabaseAdmin
       .from("buyer_payment_methods" as any)

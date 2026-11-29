@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { verifyBuyerPayment } from "./stripeOwnership";
 
 const OFFER_TTL_HOURS = 24;
 const ALLOWED_TTL_HOURS = [1, 2, 6, 12, 24] as const;
@@ -103,6 +104,7 @@ export const createOffer = createServerFn({ method: "POST" })
     const amountCents = Math.round(data.amount * 100);
     const { data: buyer } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
     const stripe = getStripe();
+    await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
     let piId: string;
     try {
       const pi = await stripe.paymentIntents.create({

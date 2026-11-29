@@ -2750,13 +2750,18 @@ function LiveDetail() {
     if (!isSeller) return;
     // 🆕 If anyone has claimed: pick from claimed buyers.
     // If nobody has claimed yet: pick from the configured characters (so host can preview/spin a fun wheel during the live).
-    const claimed = breakSlots.filter((s) => s.slot_number != null);
+    // Unpaid reservations are not entitlement; re-read paid ownership on the server.
+    const paid = await (supabase.rpc as any)("get_paid_break_slots", { _stream_id: id });
+    if (paid.error || !Array.isArray(paid.data)) return toast.error("Paid break slots could not be verified.");
+    const claimed = (paid.data as typeof breakSlots).filter((s) => s.slot_number != null);
+    if (breakSlots.length > 0 && claimed.length === 0) return toast.error("No paid break slots are ready for reveal.");
     let winnerSlotNumber: number;
     let winnerUsername: string;
     let winnerLabel: string;
     if (claimed.length > 0) {
       const w = claimed[Math.floor(Math.random() * claimed.length)];
-      winnerSlotNumber = w.slot_number!;
+      if (!w || w.slot_number == null) return;
+      winnerSlotNumber = w.slot_number;
       winnerUsername = w.buyer_username;
       winnerLabel = w.character_label || `${stream.break_slot_prefix || "#"}${w.slot_number}`;
     } else {
@@ -2770,7 +2775,7 @@ function LiveDetail() {
     }
     const startedAt = new Date();
     const endsAt = new Date(Date.now() + 6500);
-    await supabase
+    const { error: revealError } = await supabase
       .from("live_streams")
       .update({
         break_wheel_spinning: true,
@@ -2781,6 +2786,7 @@ function LiveDetail() {
         break_wheel_last_winner_label: null,
       })
       .eq("id", id);
+    if (revealError) return toast.error("Break reveal could not be authorized.");
     await sendMsg(`🎡 BREAK REVEAL spinning…`, true);
     setTimeout(async () => {
       await supabase

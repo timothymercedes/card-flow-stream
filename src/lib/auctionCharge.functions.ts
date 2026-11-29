@@ -34,6 +34,7 @@ import {
   getStripe,
 } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
+import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
 
 type ChargeResult =
   | { status: "paid"; paymentIntentId: string }
@@ -156,6 +157,8 @@ async function performCharge(opts: {
 
   const pm = await loadDefaultPaymentMethod(userId, paymentMethodOverrideId);
   const seller = await loadSellerStripe(order.seller_id);
+  await verifyBuyerPayment(stripe, pm.stripe_customer_id, pm.stripe_payment_method_id, userId);
+  await verifyConnectOwner(stripe, seller.stripe_account_id, order.seller_id);
 
   // `orders.amount` is the buyer-facing item+shipping total; seller fees and
   // payout must be based on the item subtotal only. Shipping stays on the

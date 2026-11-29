@@ -23,9 +23,9 @@ export const getTradeBuilderData = createServerFn({ method: "GET" })
 
     const cols = "id, name, image_url, market_price, estimated_value, accept_trades, trade_plus_cash, collection_only, status, visibility";
     const [{ data: mine }, { data: theirs }, { data: prof }] = await Promise.all([
-      supabaseAdmin.from("vault_cards").select(cols)
+      context.supabase.from("vault_cards").select(cols)
         .eq("user_id", userId).neq("status", "sold").eq("collection_only", false).limit(500),
-      supabaseAdmin.from("vault_cards").select(cols)
+      context.supabase.from("vault_cards").select(cols)
         .eq("user_id", data.toUser).neq("status", "sold").eq("collection_only", false)
         .or("accept_trades.eq.true,trade_plus_cash.eq.true").limit(500),
       supabaseAdmin.from("profiles").select("id, username, avatar_url").eq("id", data.toUser).single(),
@@ -266,18 +266,20 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // RLS is authoritative for both private wishlists and owner/per-card Vault privacy.
+    const db = context.supabase;
     const { computeCollectionBooks } = await import("@/lib/collection.functions");
 
     const tcols =
       "id, user_id, name, image_url, market_price, estimated_value, card_identity_id, tcg_set, tcg_number";
 
     // 1) What the user WANTS — from their wishlist.
-    const { data: wl } = await supabaseAdmin
+    const { data: wl, error: wishlistError } = await db
       .from("wishlist_items")
       .select("card_identity_id, set_name, tcg_number, name")
       .eq("user_id", userId)
       .limit(300);
+    if (wishlistError) throw new Error("Trade discovery is unavailable.");
     const wantIdentity = new Set<string>();
     const wantSetNum = new Set<string>();
     const wantSets = new Set<string>();
@@ -288,20 +290,21 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     });
 
     // 2) Sets the user is close to completing — any card they don't own counts.
-    const books = await computeCollectionBooks(supabaseAdmin, userId);
+    const books = await computeCollectionBooks(db, userId);
     const nearSets = books
       .filter((b) => b.kind === "set" && !b.complete && (b.completion ?? 0) >= 40)
       .sort((a, b) => (b.completion ?? 0) - (a.completion ?? 0))
       .slice(0, 6);
     const ownedBySet = new Map<string, Set<string>>();
     for (const b of nearSets) {
-      const { data: mine } = await supabaseAdmin
+      const { data: mine, error } = await db
         .from("vault_cards")
         .select("tcg_number")
         .eq("user_id", userId)
         .eq("is_sold", false)
         .eq("tcg_set", b.setName)
         .limit(3000);
+      if (error) throw new Error("Trade discovery is unavailable.");
       ownedBySet.set(
         dSetN(b.setName),
         new Set((mine ?? []).map((m: any) => dNumN(m.tcg_number)).filter(Boolean)),
@@ -314,8 +317,9 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     const addCard = (ownerId: string, c: any, reason: string) => {
       if (!ownerId || ownerId === userId) return;
       if (!seen.has(ownerId)) seen.set(ownerId, new Set());
-      if (seen.get(ownerId)!.has(c.id)) return;
-      seen.get(ownerId)!.add(c.id);
+      const ownerSeen = seen.get(ownerId);
+      if (!ownerSeen || ownerSeen.has(c.id)) return;
+      ownerSeen.add(c.id);
       pushTo(matchesByOwner, ownerId, {
         vaultCardId: c.id,
         name: c.name,
@@ -328,7 +332,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     // 3a) Exact wishlist matches by card identity.
     const idArr = [...wantIdentity];
     for (let i = 0; i < idArr.length; i += 100) {
-      const { data } = await supabaseAdmin
+      const { data, error } = await db
         .from("vault_cards")
         .select(tcols)
         .in("card_identity_id", idArr.slice(i, i + 100))
@@ -338,13 +342,14 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
         .neq("user_id", userId)
         .or(TRADEABLE_OR)
         .limit(2000);
+      if (error) throw new Error("Trade discovery is unavailable.");
       (data ?? []).forEach((c: any) => addCard(c.user_id, c, "On your wishlist"));
     }
 
     // 3b) Set-based matches (wishlist set+number, and near-complete missing).
     const setNames = [...new Set([...wantSets, ...nearSets.map((b) => b.setName)])];
     for (let i = 0; i < setNames.length; i += 50) {
-      const { data } = await supabaseAdmin
+      const { data, error } = await db
         .from("vault_cards")
         .select(tcols)
         .in("tcg_set", setNames.slice(i, i + 50))
@@ -354,6 +359,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
         .neq("user_id", userId)
         .or(TRADEABLE_OR)
         .limit(3000);
+      if (error) throw new Error("Trade discovery is unavailable.");
       (data ?? []).forEach((c: any) => {
         const setL = dSetN(c.tcg_set);
         const numL = dNumN(c.tcg_number);
@@ -373,7 +379,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     const ownerIds = [...matchesByOwner.keys()];
 
     // 4) Reverse match — what I can OFFER these owners (their wishlist vs my cards).
-    const { data: myCards } = await supabaseAdmin
+    const { data: myCards, error: myCardsError } = await db
       .from("vault_cards")
       .select(tcols)
       .eq("user_id", userId)
@@ -382,6 +388,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
       .eq("collection_only", false)
       .or(TRADEABLE_OR)
       .limit(500);
+    if (myCardsError) throw new Error("Trade discovery is unavailable.");
     const myByIdentity = new Map<string, any[]>();
     const myBySetNum = new Map<string, any[]>();
     (myCards ?? []).forEach((c: any) => {
@@ -391,23 +398,25 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     const offerByOwner = new Map<string, any[]>();
     const offerSeen = new Map<string, Set<string>>();
     for (let i = 0; i < ownerIds.length; i += 100) {
-      const { data: theirWl } = await supabaseAdmin
+      const { data: theirWl, error } = await db
         .from("wishlist_items")
         .select("user_id, card_identity_id, set_name, tcg_number")
         .in("user_id", ownerIds.slice(i, i + 100))
         .limit(3000);
+      if (error) throw new Error("Trade discovery is unavailable.");
       (theirWl ?? []).forEach((w: any) => {
         let cand: any[] = [];
         if (w.card_identity_id && myByIdentity.has(w.card_identity_id)) {
-          cand = myByIdentity.get(w.card_identity_id)!;
+          cand = myByIdentity.get(w.card_identity_id) ?? [];
         } else if (w.set_name && w.tcg_number) {
           cand = myBySetNum.get(`${dSetN(w.set_name)}|${dNumN(w.tcg_number)}`) ?? [];
         }
         if (!cand.length) return;
         if (!offerSeen.has(w.user_id)) offerSeen.set(w.user_id, new Set());
         cand.forEach((c) => {
-          if (offerSeen.get(w.user_id)!.has(c.id)) return;
-          offerSeen.get(w.user_id)!.add(c.id);
+          const offered = offerSeen.get(w.user_id);
+          if (!offered || offered.has(c.id)) return;
+          offered.add(c.id);
           pushTo(offerByOwner, w.user_id, {
             vaultCardId: c.id,
             name: c.name,
@@ -419,10 +428,11 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     }
 
     // 5) Profiles + assemble + rank (mutual first, then by how many they have).
-    const { data: profs } = await supabaseAdmin
+    const { data: profs, error: profilesError } = await db
       .from("profiles")
       .select("id, username, avatar_url")
       .in("id", ownerIds);
+    if (profilesError) throw new Error("Trade discovery is unavailable.");
     const profMap = new Map((profs ?? []).map((p: any) => [p.id, p]));
 
     const opportunities = ownerIds
