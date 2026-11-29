@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: string; kind: string; viewer: string; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [decodeFailed, setDecodeFailed] = useState<string|null>(null);
   useEffect(() => {
     let cancelled = false;
     let blobUrl: string | null = null;
@@ -25,5 +26,6 @@ export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: stri
     return () => { cancelled = true; generation++; window.clearInterval(timer); document.removeEventListener('visibilitychange', focus); if (blobUrl) URL.revokeObjectURL(blobUrl); };
   }, [path, viewer]);
   if (!url) return <div className="personal-empty" role="status">{failed ? 'Media unavailable' : 'Loading media…'}</div>;
-  return kind === 'video' ? <video src={url} controls playsInline preload="metadata" aria-label={alt} className="w-full" /> : <img src={url} alt={alt} loading="lazy" />;
+  if (decodeFailed===url) return <div className="personal-empty" role="status">Media unavailable</div>;
+  return kind === 'video' ? <video src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="w-full" /> : <img src={url} onError={()=>setDecodeFailed(url)} alt={alt} loading="lazy" />;
 }

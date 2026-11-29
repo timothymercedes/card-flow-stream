@@ -40,6 +40,20 @@ async def main():
             await picker.set_input_files({'name':'spoof.jpg','mimeType':'image/jpeg','buffer':b'not-an-image-file-contents'})
             await page.get_by_text('The file content does not match its image type.').wait_for()
             await picker.set_input_files('/dev-server/src/assets/profile-demo/grading-desk.jpg')
+            await page.locator('.studio-circular-mask').wait_for()
+            crop=page.get_by_role('img',name='Personal avatar crop area',exact=True)
+            await crop.focus();await page.keyboard.press('ArrowLeft')
+            assert await page.get_by_role('slider',name='Personal avatar x').input_value()=='49'
+            await page.get_by_role('button',name='Zoom in Personal avatar',exact=True).click()
+            assert float(await page.get_by_role('slider',name='Personal avatar zoom').input_value())>1
+            await page.get_by_role('button',name='Reset Personal avatar crop',exact=True).click()
+            assert await page.get_by_role('slider',name='Personal avatar x').input_value()=='50'
+            await page.screenshot(path=str(D/f'{width}-circular-crop.png'))
+            if width<760:
+                assert await page.get_by_role('dialog').evaluate('(el)=>Math.round(el.getBoundingClientRect().width)===innerWidth')
+            await page.get_by_role('button',name='Preview profile',exact=True).click()
+            await page.get_by_role('button',name='390px preview',exact=True).click()
+            assert await page.evaluate('innerWidth===document.documentElement.scrollWidth')
             await page.get_by_role('slider',name='Personal avatar zoom').focus();await page.keyboard.press('ArrowRight')
             assert float(await page.get_by_role('slider',name='Personal avatar zoom').input_value())>1
             before=len(writes)

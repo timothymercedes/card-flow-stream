@@ -18,6 +18,7 @@
 # Current work
 
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Refine circular-mask avatar editing, keyboard/zoom controls, fullscreen phone studio and unavailable-image presentation; 555 tests and 1280/390/360 fixture checks pass. Media/crop metadata persistence remains gated; store settings stay separate.
 - [x] Reconcile owner customization: 555 tests pass plus desktop/390/360 fixture reload, image validation and fail-closed media-save tests. Authenticated appearance readback implemented; media cutover/location/additional appearance and real hosted cross-account/device tests remain blocked. See docs/owner-customization-reconciliation.md.
 - [x] Elevate personal editorial and storefront boutique presentation; 541 tests pass plus desktop/390/360 polish and studio browser checks, zero overflow/page errors; no remote writes or publishing. See docs/premium-profile-store-polish.md.
 - [x] Add authenticated personal Design Studio: crop/zoom/focal editing, avatar/cover/collage and appearance previews; save only existing fields and prepare unapplied missing-field schema.
