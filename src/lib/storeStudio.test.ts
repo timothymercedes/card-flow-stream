@@ -1,8 +1,10 @@
 import {describe,it,expect} from 'vitest';
-import {storeBrandingPatch,assertStoreReadback,type StoreBrandDraft} from './storeStudio';
+import {storeBrandingPatch,assertStoreReadback,STORE_SECTIONS,moveStoreSection,type StoreBrandDraft} from './storeStudio';
 import {existingPersonalLook} from './designStudio';
 const draft:StoreBrandDraft={title:'My store',bio:'Cards for collectors',accent:'#10b981',social:{website:'https://example.org'},featuredIds:['a'],showFeatured:true,sectionOrder:'featured-first',spacing:20};
 describe('independent store studio persistence contract',()=>{
+ it('keeps Shop primary when sections are arranged',()=>{const initial=[...STORE_SECTIONS];expect(moveStoreSection(initial,'Shop',1)).toEqual(initial);expect(moveStoreSection(initial,'Trade',-1)).toEqual(initial);});
+ it('arranges all six sections without losing any destinations',()=>{const arranged=moveStoreSection([...STORE_SECTIONS],'Live',-1);expect(arranged).toEqual(['Shop','Live','Trade','Reviews','Sold','About']);expect([...arranged].sort()).toEqual([...STORE_SECTIONS].sort());});
  it('writes only existing store branding fields, never personal identity/media/layout',()=>expect(storeBrandingPatch(draft,['a'])).toEqual({bio:'Cards for collectors',accent_color:'#10b981',social_links:{website:'https://example.org/'},featured_listing_ids:['a']}));
  it('preserves both domains in a bidirectional save simulation',()=>{
   const personal={display_name:'Personal',bio:'Private social bio',media:['private-cover']};

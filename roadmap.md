@@ -18,6 +18,7 @@
 # Current work
 
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Reconcile store studio gaps: strict caller-only branding save/readback, existing name-workflow link, section/typography previews, independent store fallback and retail division audit; 581 tests and 1280/390/360 isolated browser checks pass. Actual guest RPC returns 401; hosted cross-account/media/appearance persistence remain gated. See docs/store-studio-owner-review.md.
 - [x] Expand independent Store Design Studio: identity/bio/accent/social/featured controls, logo/banner and shop/header previews; existing branding readback and bidirectional isolation tested. 571 tests and 1280/390/360 flows pass; additional appearance persistence/server-atomic media and eligibility remain separately gated.
 - [x] Coordinate header presets, avatar overlap and personal-only tone choices; 564 tests and owner/store browser flows at 1280/390/360 pass. Existing layout/focal readback works; custom presentation/media persistence remains gated.
 - [x] Make cover/background a first-class editor; full-bleed/collage previews, gated approved-upload picker, real single-cover rendering and photo-free fallback; 561 tests and 1280/390/360 browser checks. Media/style/zoom persistence remains blocked on reviewed private-media/appearance cutover.

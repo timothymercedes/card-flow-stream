@@ -23,6 +23,15 @@ async def handle(route):
    assert set(data)=={'profile_layout','profile_cover_position'}
    writes.append({'table':'profiles','body':data});F.profile.update(data)
    return await route.fulfill(json={'result':data})
+  if 'saveStoreBranding' in name:
+   def decode_store(v):
+    if v.get('t')==10:return dict(zip(v['p']['k'],[decode_store(x) for x in v['p']['v']]))
+    if v.get('t')==9:return [decode_store(x) for x in v['a']]
+    return v.get('s')
+   body=r.post_data_json;data=decode_store(body['t'])['data']
+   assert set(data).issubset({'bio','accent_color','social_links','featured_listing_ids','store_logo_url','banner_url'})
+   writes.append({'table':'profiles','body':data});F.profile.update(data)
+   return await route.fulfill(json={'result':F.profile})
   if 'preparePersonalMedia' in name:return await route.fulfill(json={'result':{'id':'binding-fixture','object_path':F.OWNER+'/new-fixture.jpg'}})
   if 'removePersonalMedia' in name:return await route.fulfill(json={'result':{'ok':True}})
  if '/storage/' in u.path and r.method!='GET':
@@ -75,6 +84,11 @@ async def main():
    await page.get_by_role('slider',name='Store logo zoom').wait_for();assert await slider(page,'Store logo zoom',10)>1
    await drag(page,'Store banner crop area');assert float(await page.get_by_role('slider',name='Store banner x').input_value())<50
    await page.get_by_label('store Header layout',exact=True).select_option('compact');await page.get_by_label('store Grid density',exact=True).select_option('compact');await page.get_by_label('store Card image ratio',exact=True).select_option('portrait');await page.get_by_label('store Featured section',exact=True).select_option('grid');await page.get_by_role('button',name='390px preview',exact=True).click()
+   await page.get_by_label('Store typography',exact=True).select_option('clean')
+   assert await page.locator('.studio-preview').get_attribute('data-typography')=='clean'
+   await page.get_by_role('button',name='Move Live earlier',exact=True).click()
+   assert await page.locator('.studio-preview-tabs span').all_text_contents()==['Shop','Live','Trade','Reviews','Sold','About']
+   assert await page.get_by_role('button',name='Move Live earlier',exact=True).is_disabled()
    await page.get_by_role('textbox',name='Studio store title',exact=True).fill('Boutique preview title')
    await page.get_by_role('textbox',name='Studio store bio',exact=True).fill('Selected collectibles, independently branded.')
    await page.get_by_label('Studio store accent',exact=True).fill('#10b981')
@@ -106,7 +120,30 @@ async def main():
    assert await page.get_by_label('Studio store title',exact=True).input_value()=='Review Card Studio'
    await page.get_by_role('button',name='Defaults',exact=True).click();assert await page.get_by_label('store Header layout',exact=True).input_value()=='classic'
    assert await page.get_by_label('Studio store bio',exact=True).input_value()=='Selected collectibles, independently branded.'
-   results.append({'width':width,'crop_zoom_drag':True,'layout_preview':True,'save_cancel_reset':True,'personal_store_independent':True,'qr_downloads':True})
+   await page.get_by_role('button',name='Cancel studio',exact=True).click()
+   await page.get_by_role('dialog').get_by_role('button',name='Close',exact=True).click()
+   await page.reload()
+   await page.get_by_role('button',name='Customize Store',exact=True).wait_for(timeout=30000)
+   await page.get_by_role('button',name='Customize Store',exact=True).click()
+   await page.get_by_role('button',name='Open Store Design Studio',exact=True).click()
+   assert await page.get_by_label('Studio store bio',exact=True).input_value()=='Selected collectibles, independently branded.'
+   assert await page.get_by_label('Store typography',exact=True).input_value()=='editorial'
+   assert await page.locator('.studio-preview-tabs span').all_text_contents()==['Shop','Trade','Live','Reviews','Sold','About']
+   await page.get_by_role('button',name='Cancel studio',exact=True).click()
+   await page.get_by_role('button',name='Preview as Buyer',exact=True).click()
+   assert await page.get_by_role('button',name='Customize Store',exact=True).count()==0
+   # A fresh browser context is a fixture second-device readback, not hosted persistence proof.
+   device=await b.new_context(viewport={'width':360,'height':844})
+   await device.route('**/*',F.handle);second=await device.new_page()
+   await second.goto('http://localhost:8080/@layout.review');await F.signin(second)
+   await second.get_by_role('button',name='Design Studio',exact=True).wait_for(timeout=30000)
+   await second.goto('http://localhost:8080/seller/layout.review')
+   await second.get_by_role('button',name='Customize Store',exact=True).wait_for(timeout=30000)
+   await second.get_by_role('button',name='Customize Store',exact=True).click()
+   await second.get_by_role('button',name='Open Store Design Studio',exact=True).click()
+   assert await second.get_by_label('Studio store bio',exact=True).input_value()=='Selected collectibles, independently branded.'
+   await device.close()
+   results.append({'width':width,'fixture_reload_second_context_readback':True,'crop_zoom_drag':True,'layout_preview':True,'save_cancel_reset':True,'personal_store_independent':True,'qr_downloads':True})
    await c.close()
   await b.close()
   assert not errors,errors

@@ -1,4 +1,24 @@
 import { storefrontSocialUrl } from './storefrontPresentation';
+import { z } from 'zod';
+export const STORE_SECTIONS = ['Shop','Trade','Live','Reviews','Sold','About'] as const;
+export type StoreSection = typeof STORE_SECTIONS[number];
+export function moveStoreSection(order: StoreSection[], section: StoreSection, delta: -1|1): StoreSection[] {
+  const index=order.indexOf(section), destination=index+delta;
+  // Product discovery stays first; all six commerce destinations remain available.
+  if(section==='Shop'||index<1||destination<1||destination>=order.length)return order;
+  const next=[...order], neighbor=next[destination];if(!neighbor)return order;
+  next[index]=neighbor;next[destination]=section;return next;
+}
+export const storeSaveInput=z.object({
+  bio:z.string().max(280).nullable(),accent_color:z.string().regex(/^#[0-9a-f]{6}$/i),
+  social_links:z.record(z.string(),z.string().max(2048)),featured_listing_ids:z.array(z.string().uuid()).max(6),
+  store_logo_url:z.string().url().nullable().optional(),banner_url:z.string().url().nullable().optional(),
+}).strict();
+export function assertOwnedStoreImage(value:string|null|undefined, prefix:string) {
+  if(value==null)return;
+  const url=new URL(value);
+  if(url.search||url.hash||!value.startsWith(prefix)||!/^[a-z-]+[0-9a-f-]+\.jpg$/i.test(value.slice(prefix.length)))throw new Error('Store image must use the authenticated owner’s scoped branding upload.');
+}
 export type StoreBrandDraft = {title:string;bio:string;accent:string;social:Record<string,string>;featuredIds:string[];showFeatured:boolean;sectionOrder:'featured-first'|'inventory-first';spacing:number};
 export function storeBrandingPatch(draft:StoreBrandDraft,eligibleIds:string[]) {
   if(draft.bio.length>280)throw new Error('Store description must be 280 characters or fewer.');

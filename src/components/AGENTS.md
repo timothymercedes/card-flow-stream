@@ -1,4 +1,5 @@
 - Stories: one shared viewer/composer (src/lib/stories.ts) serves rails, profiles and highlights; highlights outlive 24h only via a privacy-checked DB policy, and replies use the reply_to_story RPC so blocks/privacy are enforced server-side.
 - Live playback uses frame readiness and bounded native/HLS recovery; connection negotiation alone must never display Live.
 - Owner studios share crop mechanics but use independent personal-media and store-branding save adapters; missing appearance fields remain in-memory previews until the separate schema is approved.
+- Store branding saves use the authenticated caller-only server adapter with strict fields, owned media URL checks and readback; navigation/typography previews remain transient so unsupported settings cannot masquerade as persisted changes.
 - Store QR payloads use the public seller canonical, with local generation/downloads only; this avoids exposing personal-profile links or calling remote QR services.

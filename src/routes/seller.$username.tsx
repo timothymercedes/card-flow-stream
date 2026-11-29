@@ -14,7 +14,6 @@ import { SellerTrustBadges } from "@/components/SellerTrustBadges";
 import { SellerResponseBadges } from "@/components/SellerResponseBadges";
 import { SellerReviewsPanel } from "@/components/SellerReviewsPanel";
 import { BuyerTrustBadges } from "@/components/BuyerTrustBadges";
-import { UserAvatar } from "@/components/UserAvatar";
 import { getProfileLook } from "@/lib/profileLook.functions";
 import { StorefrontListingsBrowser } from "@/components/StorefrontListingsBrowser";
 import { UpcomingShowsSection } from "@/components/UpcomingShowsSection";
@@ -26,8 +25,8 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
-import { Paintbrush, Eye } from "lucide-react";
-import { storefrontPath, brandingImageExtension, storefrontSocialUrl } from '@/lib/storefrontPresentation';
+import { Paintbrush, Eye, Store } from "lucide-react";
+import { storefrontPath, storefrontSocialUrl } from '@/lib/storefrontPresentation';
 import { StoreShareQR, StoreShareSheet } from '@/components/StoreShareQR';
 
 export const Route = createFileRoute("/seller/$username")({
@@ -83,21 +82,6 @@ function StoreContent() {
   const [loadError, setLoadError] = useState("");
   const [seller, setSeller] = useState<any>(null);
   const [storeLogo, setStoreLogo] = useState<string | null>(null);
-  const [logoBusy, setLogoBusy] = useState(false);
-  async function uploadStoreLogo(file: File) {
-    if (!user) return;
-    let ext: string;
-    try { ext = brandingImageExtension(file); } catch (e) { return toast.error(e instanceof Error ? e.message : "Invalid logo."); }
-    setLogoBusy(true);
-    const path = `${user.id}/store-logo-${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type });
-    if (error) { setLogoBusy(false); return toast.error(error.message); }
-    const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
-    const { error: e2 } = await supabase.from("profiles").update({ store_logo_url: url }).eq("id", user.id);
-    setLogoBusy(false);
-    if (e2) return toast.error(e2.message);
-    setStoreLogo(url); toast.success("Store logo saved");
-  }
   const [listings, setListings] = useState<any[]>([]);
   const [soldOrders, setSoldOrders] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
@@ -353,20 +337,10 @@ function StoreContent() {
             {storeLogo ? (
               <img src={storeLogo} alt={`${seller.shop_name || seller.username} store logo`} className="h-16 w-16 rounded-2xl bg-card object-cover sm:h-20 sm:w-20" />
             ) : (
-            <UserAvatar
-              username={seller.username}
-              avatarUrl={seller.avatar_url}
-              isLive={!!liveStreamId}
-              liveStreamId={liveStreamId}
-              size="lg"
-              noLink={!liveStreamId}
-            />
+            <span aria-label="Store logo not set" className="flex h-16 w-16 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-20 sm:w-20"><Store className="size-8" /></span>
             )}
             {user && seller.id === user.id && !buyerView && (
-              <label className="mt-1 block cursor-pointer text-center text-[10px] font-bold text-primary hover:underline">
-                {logoBusy ? "Uploading…" : storeLogo ? "Change logo" : "Add store logo"}
-                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={logoBusy} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadStoreLogo(f); e.target.value = ""; }} />
-              </label>
+              <Button variant="ghost" size="sm" className="mt-1 min-h-11 px-0 text-xs" onClick={()=>setCustomizeOpen(true)}>{storeLogo ? "Edit logo" : "Add logo"}</Button>
             )}
             </div>
 
