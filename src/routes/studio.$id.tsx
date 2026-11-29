@@ -21,6 +21,9 @@ import { usePhoneCamera } from "@/hooks/usePhoneCamera";
 import QRCode from "qrcode";
 import { useServerFn } from '@tanstack/react-start';
 import { endLiveSession } from '@/lib/liveTermination.functions';
+import { canAutoPublishBrowser, ingestConnectedFields } from '@/lib/liveIngest';
+import { PRIVATE_STREAM_CREDENTIAL_COLUMNS } from '@/lib/liveStreamAccess';
+import { notifyGoingLive } from '@/lib/push.functions';
 
 export const Route = createFileRoute("/studio/$id")({
   head: () => ({ meta: [{ title: 'Live Studio — PullBid Live' }, { name: 'description', content: 'Manage your live broadcast cameras and session on PullBid Live.' }, { property: 'og:title', content: 'Live Studio — PullBid Live' }, { property: 'og:description', content: 'Manage a PullBid Live broadcast.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -32,7 +35,7 @@ type Stream = {
   seller_id: string;
   title: string;
   status: string;
-  cf_whip_url: string | null;
+  started_at: string | null;
   cf_playback_hls: string | null;
 };
 
@@ -41,6 +44,7 @@ function Studio() {
   const { user } = useAuth();
   const nav = useNavigate();
   const [stream, setStream] = useState<Stream | null>(null);
+  const [whipUrl, setWhipUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [endingLive, setEndingLive] = useState(false);
   const terminate = useServerFn(endLiveSession);
@@ -53,24 +57,51 @@ function Studio() {
 
   useEffect(() => {
     let active = true;
+    setWhipUrl(null);
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("live_streams")
-        .select("id, seller_id, title, status, cf_playback_hls, cf_whip_url")
+        .select("id, seller_id, title, status, started_at, cf_playback_hls")
         .eq("id", id)
         .maybeSingle();
       if (!active) return;
+      if (error) toast.error('Studio stream metadata could not be loaded.');
       setStream(data);
-      setLoading(false);
+      if (data && user?.id === data.seller_id) {
+        const { data: credentials, error: credentialError } = await supabase
+          .from('live_stream_credentials' as any)
+          .select(PRIVATE_STREAM_CREDENTIAL_COLUMNS)
+          .eq('stream_id', id)
+          .maybeSingle();
+        if (!active) return;
+        if (credentialError) toast.error('Private broadcast credentials could not be loaded.');
+        setWhipUrl(credentialError ? null : (credentials as any)?.cf_whip_url ?? null);
+      }
+      if (active) setLoading(false);
     })();
-    return () => { active = false; };
-  }, [id]);
+    return () => { active = false; setWhipUrl(null); };
+  }, [id, user?.id]);
 
   const studio = useStudio({
-    whipUrl: stream?.cf_whip_url ?? null,
-    autoPublish: stream?.status === 'live' && stream.seller_id === user?.id,
+    whipUrl,
+    autoPublish: !!stream && canAutoPublishBrowser(stream.status, stream.seller_id === user?.id, !!whipUrl),
     storageKey: id,
   });
+
+  useEffect(() => {
+    if (!studio.publishing || !stream || stream.seller_id !== user?.id || stream.status === 'live') return;
+    let cancelled = false;
+    void (async () => {
+      const patch = ingestConnectedFields(stream.started_at ?? new Date().toISOString());
+      const { error } = await supabase.from('live_streams').update(patch).eq('id', stream.id).eq('seller_id', user.id);
+      if (cancelled) return;
+      if (error) return toast.error('Camera connected, but the public LIVE state could not be updated. Retry from the studio.');
+      setStream(previous => previous ? { ...previous, ...patch } : previous);
+      notifyGoingLive({ data: { streamId: stream.id } }).catch(() => {});
+      toast.success('Broadcast connected — your room is now LIVE');
+    })();
+    return () => { cancelled = true; };
+  }, [studio.publishing, stream?.id, stream?.status, user?.id]);
 
   useEffect(() => {
     try {

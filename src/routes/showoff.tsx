@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { TCG_TAGS, MATURE_TAG, isMatureStream, type TcgTag } from "@/lib/streamTaxonomy";
 import { useTour } from "@/components/MascotGuide";
 import { useTutorialMode } from "@/lib/tutorialMode";
+import { connectingStreamFields } from '@/lib/liveIngest';
+import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
 
 export const Route = createFileRoute("/showoff")({
   head: () => ({ meta: [{ title: "Flex Live — PullBid Live" },{name:'description',content:'Discover public Flex Live collecting shows on PullBid Live.'},{property:'og:title',content:'Flex Live — PullBid Live'},{property:'og:description',content:'Public collecting shows and community broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}] }),
@@ -77,8 +79,9 @@ function ShowOff() {
     const tags = overrideTags ?? tcgTags;
     if (!tags || tags.length === 0) return toast.error("Pick at least one category");
     // Block if host already has an open stream
-    const { data: openStream } = await supabase.from("live_streams")
+    const { data: openStream, error: openStreamError } = await supabase.from("live_streams")
       .select("id, mode").eq("seller_id", user.id).in("status", ["live", "paused"]).maybeSingle();
+    if (openStreamError) return toast.error("Could not check for an existing stream. No new stream was created.");
     if (openStream) {
       toast.error(`You already have an open ${openStream.mode === "show_off" ? "Flex" : "auction"} — end it first`);
       return;
@@ -88,34 +91,23 @@ function ShowOff() {
     // Provision Cloudflare Stream input (HLS + WHIP) so Flex Live gets the same
     // multi-camera browser compositor as auction live. Do not silently fall
     // back to a non-camera Flex stream — that hides the camera panel from hosts.
-    let cfPublic: { cf_playback_hls?: string | null; cf_whip_url?: string | null } = {};
-    let cfPrivate: { cf_live_input_id?: string; cf_rtmps_url?: string; cf_stream_key?: string } = {};
+    let cf: ProvisionedLiveInput;
     try {
-      const { data: cfData, error: cfErr } = await supabase.functions.invoke("create-stream-input", {
-        body: { meta_name: title.trim() },
-      });
-      if (cfErr || !cfData || (cfData as any).error || !(cfData as any).whip_url) {
-        setBusy(false);
-        let detail: any = cfData;
-        try { if (!detail && (cfErr as any)?.context?.json) detail = await (cfErr as any).context.json(); } catch { /* ignore */ }
-        if (detail?.setup_issue) {
-          return toast.error(detail.error, { duration: 12000 });
-        }
-        return toast.error(detail?.error || "Live video couldn't start. Check your connection and try again.");
-      }
-      cfPublic = {
-        cf_playback_hls: (cfData as any).hls_url,
-        cf_whip_url: (cfData as any).whip_url,
-      };
-      cfPrivate = {
-        cf_live_input_id: (cfData as any).live_input_id,
-        cf_rtmps_url: (cfData as any).rtmps_url,
-        cf_stream_key: (cfData as any).stream_key,
-      };
+      cf = await invokeProvisionedInput(supabase.functions.invoke, title.trim());
     } catch (e: any) {
       setBusy(false);
       return toast.error(e?.message || "Could not set up Flex cameras");
     }
+    const cfPublic = publicPlaybackFields(cf);
+    const cleanupFailedSetup = async (streamId?: string) => rollbackProvisionedStream({
+      inputId: cf.live_input_id,
+      ...(streamId ? { streamId } : {}),
+      deleteStream: async id => {
+        const { error } = await supabase.from('live_streams').delete().eq('id', id).eq('seller_id', user.id);
+        if (error) throw error;
+      },
+      disableInput: id => disableProvisionedInput(id, supabase.functions.invoke),
+    });
 
     const { data, error } = await supabase.from("live_streams").insert({
       seller_id: user.id,
@@ -127,20 +119,20 @@ function ShowOff() {
       allow_collab_requests: !isPrivate,
       max_collab_count: 6,
       listing_type: "auction",
-      status: "live",
-      is_active: true,
-      started_at: new Date().toISOString(),
+      ...connectingStreamFields(),
       ...cfPublic,
     }).select().single();
-    if (error) { setBusy(false); return toast.error(error.message); }
+    if (error) {
+      setBusy(false);
+      try { await cleanupFailedSetup(); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : error.message); }
+      return toast.error(error.message);
+    }
 
-    if (cfPrivate.cf_live_input_id || cfPrivate.cf_rtmps_url || cfPrivate.cf_stream_key) {
-      await supabase.from("live_stream_credentials" as any).insert({
-        stream_id: data.id,
-        cf_live_input_id: cfPrivate.cf_live_input_id ?? null,
-        cf_rtmps_url: cfPrivate.cf_rtmps_url ?? null,
-        cf_stream_key: cfPrivate.cf_stream_key ?? null,
-      });
+    const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(privateCredentialRow(data.id, cf)).select('stream_id').single();
+    if (credentialError) {
+      setBusy(false);
+      try { await cleanupFailedSetup(data.id); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : credentialError.message); }
+      return toast.error(`Flex setup was rolled back because private credentials could not be saved: ${credentialError.message}`);
     }
 
     // Pre-invite tagged users as collab participants

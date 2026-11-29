@@ -17,6 +17,12 @@
 
 # Current work
 
+## Urgent Live Auction + Flex Live security review (Nov 29, 2026; code only, no publish)
+- [x] Remove application public WHIP reads/writes; owner-only credential reads and an unapplied fail-closed backfill/drop candidate are ready. Production remains exposed until separately approved migration and function deployment. Hash and journal conflict: docs/live-obs-security-review.md.
+- [x] Add OBS provider preflight/status mapping, bounded polling, truthful save readback/rollback, persistence-first replacement and ZIP integrity tests.
+- [x] Add provisioning/stream/credential compensation, owner-only WHIP host reads and ingest-gated public LIVE state for auction/Flex without changing fees or settlement.
+- [x] Run 628 unit tests, isolated PostgreSQL role/RLS checks and mocked OBS Playwright checks at desktop/390/360. Real OBS/Cloudflare broadcasts, physical camera arrays and two-device playback remain unverified; no DB/provider/payment/publish action occurred.
+
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
 - [x] Consolidated owner requirement: real shop-name saving through existing rules, accessible accents, explicit disabled/setup-needed states for unavailable personal/store fields, unapplied schema proposal, 605 tests and desktop/390/360 isolated regression/QR verification. Hosted two-account/device persistence remains unverified; no shared writes or publishing. See docs/consolidated-owner-studio-completion.md.
 - [x] Complete integrated personal identity controls, saved focal interaction, consistent scoped store media and active featured validation; 599 tests pass, studios/QR/guest checks at 1280/390/360, real signed-out RPC 401. Media/additional appearance/location persistence and hosted account/storage verification stay gated; no shared writes. See docs/owner-customization-reconciliation.md.

@@ -48,7 +48,6 @@ type VaultPick = {
   buy_now_price?: string;
   voice_trigger?: string;
 };
-import { notifyGoingLive } from "@/lib/push.functions";
 import { TCG_TAGS, type TcgTag } from "@/lib/streamTaxonomy";
 import { useTour } from "@/components/MascotGuide";
 import { ProductAIIdentify } from "@/components/ProductAIIdentify";
@@ -61,6 +60,8 @@ import {
   stashStudioCameraStreams,
   type StudioCameraHandoff,
 } from "@/lib/studioCameraHandoff";
+import { connectingStreamFields } from '@/lib/liveIngest';
+import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
 
 export const Route = createFileRoute("/sell")({ component: Sell, head: () => ({ meta: [{ title: "Sell products — PullBid Live" }, { name: "description", content: "List products and collectibles on PullBid Live." }, { property: "og:title", content: "Sell products — PullBid Live" }, { property: "og:description", content: "List products and collectibles on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }) });
 
@@ -374,12 +375,16 @@ function Sell() {
       }
     }
     // Block if host already has an open (live or paused) stream
-    const { data: openStream } = await supabase
+    const { data: openStream, error: openStreamError } = await supabase
       .from("live_streams")
       .select("id, mode, status")
       .eq("seller_id", user!.id)
       .in("status", ["live", "paused"])
       .maybeSingle();
+    if (openStreamError) {
+      releaseStudioCameraStreams(cameraHandoffStreams);
+      return toast.error("Could not check for an existing stream. No new stream was created.");
+    }
     if (openStream) {
       releaseStudioCameraStreams(cameraHandoffStreams);
       toast.error(
@@ -392,27 +397,30 @@ function Sell() {
     const ends_at: string | null = null;
 
     // Optional: provision OBS / Cloudflare Stream input (skip when scheduling)
-    let cf: { cf_live_input_id?: string; cf_rtmps_url?: string; cf_stream_key?: string } = {};
-    let cfPublic: { cf_playback_hls?: string; cf_whip_url?: string } = {};
+    let cf: ProvisionedLiveInput | null = null;
+    let cfPublic: { cf_playback_hls?: string } = {};
     if (!isScheduled && (useObs || useCompositor)) {
-      const { data, error } = await supabase.functions.invoke("create-stream-input", {
-        body: { meta_name: streamTitle },
-      });
-      if (error || (data as any)?.error) {
+      try {
+        cf = await invokeProvisionedInput(supabase.functions.invoke, streamTitle);
+        cfPublic = publicPlaybackFields(cf);
+      } catch (error) {
         releaseStudioCameraStreams(cameraHandoffStreams);
-        toast.error("Could not set up Cloudflare Stream — check keys");
+        toast.error(error instanceof Error ? error.message : "Could not set up Cloudflare Stream");
         return;
       }
-      cf = {
-        cf_live_input_id: (data as any).live_input_id,
-        cf_rtmps_url: (data as any).rtmps_url,
-        cf_stream_key: (data as any).stream_key,
-      };
-      cfPublic = {
-        cf_playback_hls: (data as any).hls_url,
-        cf_whip_url: useCompositor ? (data as any).whip_url : null,
-      };
     }
+    const cleanupFailedSetup = async (streamId?: string) => {
+      if (!cf) return;
+      await rollbackProvisionedStream({
+        inputId: cf.live_input_id,
+        ...(streamId ? { streamId } : {}),
+        deleteStream: async id => {
+          const { error } = await supabase.from('live_streams').delete().eq('id', id).eq('seller_id', user.id);
+          if (error) throw error;
+        },
+        disableInput: id => disableProvisionedInput(id, supabase.functions.invoke),
+      });
+    };
 
     const { data, error } = await supabase
       .from("live_streams")
@@ -431,9 +439,7 @@ function Sell() {
         current_bid: Number(startingBid) || 1,
         current_item: streamTitle,
         min_bid_increment: Number(minIncrement) || 1,
-        status: isScheduled ? "scheduled" : "live",
-        is_active: !isScheduled,
-        started_at: isScheduled ? null : new Date().toISOString(),
+        ...(isScheduled || cf ? connectingStreamFields() : { status: 'live', is_active: true, started_at: new Date().toISOString() }),
         scheduled_for: scheduledIso,
         recurrence: isScheduled ? recurrence : "none",
         recurrence_until: isScheduled && recurrence !== "none" && recurrenceUntil
@@ -461,15 +467,16 @@ function Sell() {
       .single();
     if (error) {
       releaseStudioCameraStreams(cameraHandoffStreams);
+      try { await cleanupFailedSetup(); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : error.message); }
       return toast.error(error.message);
     }
-    if (cf.cf_live_input_id || cf.cf_rtmps_url || cf.cf_stream_key) {
-      await supabase.from("live_stream_credentials" as any).insert({
-        stream_id: data.id,
-        cf_live_input_id: cf.cf_live_input_id ?? null,
-        cf_rtmps_url: cf.cf_rtmps_url ?? null,
-        cf_stream_key: cf.cf_stream_key ?? null,
-      });
+    if (cf) {
+      const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(privateCredentialRow(data.id, cf)).select('stream_id').single();
+      if (credentialError) {
+        releaseStudioCameraStreams(cameraHandoffStreams);
+        try { await cleanupFailedSetup(data.id); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : credentialError.message); }
+        return toast.error(`Stream setup was rolled back because private credentials could not be saved: ${credentialError.message}`);
+      }
     }
     if (!isScheduled && useCompositor && selectedCameraIds.length > 0) {
       if (cameraHandoffStreams.length > 0) stashStudioCameraStreams(data.id, cameraHandoffStreams);
@@ -528,8 +535,7 @@ function Sell() {
       nav({ to: "/my-listings" });
       return;
     }
-    // Fire-and-forget push to followers — never block navigation.
-    notifyGoingLive({ data: { streamId: data.id } }).catch(() => {});
+    // Follower notifications wait for confirmed ingest on the host page.
     nav({ to: "/live/$id", params: { id: data.id } });
   }
 

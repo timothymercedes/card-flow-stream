@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForLiveConnection } from '@/lib/liveConnection';
+import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream } from '@/lib/studioSources';
 
 /**
  * Browser-native streaming studio.
@@ -79,22 +80,6 @@ function isCameraStartupError(e: any) {
   );
 }
 
-function deviceGroupForId(devices: MediaDeviceInfo[], deviceId?: string) {
-  if (!deviceId) return undefined;
-  return devices.find((d) => d.deviceId === deviceId)?.groupId || undefined;
-}
-
-function hasLiveVideoTrack(stream: MediaStream) {
-  return stream.getVideoTracks().some((track) => track.readyState === "live");
-}
-
-function cameraRequestKey(devices: MediaDeviceInfo[], deviceId?: string) {
-  const groupId = deviceGroupForId(devices, deviceId);
-  if (deviceId) return `device:${deviceId}`;
-  if (groupId) return `group:${groupId}`;
-  return "default";
-}
-
 function detachVideoElement(video: HTMLVideoElement) {
   video.pause();
   video.srcObject = null;
@@ -104,23 +89,6 @@ function detachVideoElement(video: HTMLVideoElement) {
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function matchesCameraDevice(source: StudioSource, devices: MediaDeviceInfo[], deviceId?: string) {
-  if (source.kind !== "camera" || !hasLiveVideoTrack(source.stream)) return false;
-  if (!deviceId) return false;
-  if (!!source.deviceId && source.deviceId === deviceId) return true;
-  // Only fall back to label match when the source has no deviceId recorded
-  // (e.g. it was started as the default camera). Never collapse different
-  // cameras together just because they share a groupId — that prevents
-  // adding a second camera on the same hub.
-  if (!source.deviceId) {
-    const device = devices.find((d) => d.deviceId === deviceId);
-    const trackLabel = source.stream.getVideoTracks()[0]?.label;
-    if (!!device?.label && (source.label === device.label || trackLabel === device.label))
-      return true;
-  }
-  return false;
 }
 
 function cameraErrorMessage(e: any) {
@@ -424,11 +392,11 @@ export function useStudio(opts: {
         const cameraCount = sourcesRef.current.filter(
           (s) => s.kind === "camera" && hasLiveVideoTrack(s.stream),
         ).length;
-        if (cameraCount >= 3) {
+        if (!canAddCamera(sourcesRef.current)) {
           setError("You can use up to 3 cameras at once. Remove one before adding another.");
           return null;
         }
-        requestKey = cameraRequestKey(devices, deviceId);
+        requestKey = cameraRequestKey(deviceId);
         if (openingCameraKeysRef.current.has(requestKey)) {
           setScene("freeform");
           setError(null);
@@ -485,7 +453,7 @@ export function useStudio(opts: {
         if (!stream) throw lastError ?? new Error("Could not access camera");
         const track = stream.getVideoTracks()[0];
         const settings = track?.getSettings();
-        const groupId = deviceGroupForId(cameraDevicesRef.current, settings?.deviceId ?? deviceId);
+        const groupId = cameraDevicesRef.current.find(device => device.deviceId === (settings?.deviceId ?? deviceId))?.groupId || undefined;
         const label =
           track?.label ||
           `Camera ${sourcesRef.current.filter((s) => s.kind === "camera").length + 1}`;
@@ -605,6 +573,9 @@ export function useStudio(opts: {
           if (video && changedStream) {
             video.srcObject = stream;
             video.play().catch(() => {});
+          }
+          if (shouldReleaseReplacedStream(existing.stream, stream, existing.ownsStream !== false)) {
+            existing.stream.getTracks().forEach(track => track.stop());
           }
           return existing.id;
         }

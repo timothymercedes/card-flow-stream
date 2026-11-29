@@ -1,117 +1,92 @@
-// Provision a Cloudflare Stream Live Input for a seller's stream.
-// Returns RTMPS URL + stream key for OBS, and HLS playback URL for viewers.
+// Provision or disable a caller-owned Cloudflare Stream Live Input.
+// Secret ingest credentials are returned only to the authenticated creator.
 import { verifyUser } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+const normalizeSecret = (value: string | undefined) => (value?.trim().replace(/^['"]|['"]$/g, "") ?? "").replace(/^Bearer\s+/i, "").trim();
+const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const providerUrl = (accountId: string, inputId = "") => `https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/live_inputs${inputId ? `/${encodeURIComponent(inputId)}` : ""}`;
 
-const normalizeSecret = (value: string | undefined) => {
-  const trimmed = value?.trim().replace(/^['"]|['"]$/g, "") ?? "";
-  return trimmed.replace(/^Bearer\s+/i, "").trim();
-};
+async function databaseOwnsInput(userId: string, inputId: string) {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return false;
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
+  const id = encodeURIComponent(inputId), uid = encodeURIComponent(userId);
+  const a = await fetch(`${url}/rest/v1/obs_profiles?select=user_id&user_id=eq.${uid}&cf_live_input_id=eq.${id}&limit=1`, { headers, signal: AbortSignal.timeout(8000) });
+  if (a.ok && ((await a.json()) as unknown[]).length > 0) return true;
+  const b = await fetch(`${url}/rest/v1/live_stream_credentials?select=stream_id,live_streams!inner(seller_id)&cf_live_input_id=eq.${id}&live_streams.seller_id=eq.${uid}&limit=1`, { headers, signal: AbortSignal.timeout(8000) });
+  return b.ok && ((await b.json()) as unknown[]).length > 0;
+}
 
-const json = (body: Record<string, unknown>, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+async function disableOwnedInput(userId: string, accountId: string, token: string, inputId: string) {
+  if (!/^[a-f0-9]{32}$/i.test(inputId)) throw new Error("Invalid live input identifier.");
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const currentResponse = await fetch(providerUrl(accountId, inputId), { headers, signal: AbortSignal.timeout(8000) });
+  const current = await currentResponse.json().catch(() => null);
+  if (!currentResponse.ok || !current?.success || current?.result?.uid !== inputId) throw new Error("Live input could not be verified.");
+  if (current.result?.meta?.pullbid_user_id !== userId && !(await databaseOwnsInput(userId, inputId))) throw new Error("Live input not found.");
+  const response = await fetch(providerUrl(accountId, inputId), { method: "PUT", headers, body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(15000) });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success || result?.result?.enabled !== false) throw new Error("Broadcast input disable was not confirmed.");
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-
   try {
     const auth = await verifyUser(req);
     if (!auth.ok) return json({ error: auth.error }, auth.status);
-
     const accountId = normalizeSecret(Deno.env.get("CLOUDFLARE_ACCOUNT_ID"));
     const apiToken = normalizeSecret(Deno.env.get("CLOUDFLARE_STREAM_API_TOKEN"));
-    if (!accountId || !apiToken) {
-      return json({ error: "Cloudflare Stream is not configured yet." }, 503);
-    }
-
+    if (!accountId || !apiToken) return json({ error: "Cloudflare Stream is not configured yet." }, 503);
     const body = await req.json().catch(() => ({}));
-    const { meta_name, diagnose } = body || {};
 
-    if (diagnose) {
-      const verify = await fetch("https://api.cloudflare.com/client/v4/user/tokens/verify", {
-        headers: { "Authorization": `Bearer ${apiToken}` },
-      }).then(r => r.json()).catch(e => ({ error: String(e) }));
-      const accts = await fetch("https://api.cloudflare.com/client/v4/accounts", {
-        headers: { "Authorization": `Bearer ${apiToken}` },
-      }).then(r => r.json()).catch(e => ({ error: String(e) }));
-      const streamProbe = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/live_inputs`, {
-        headers: { "Authorization": `Bearer ${apiToken}` },
-      }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) })).catch(e => ({ error: String(e) }));
-      return json({
-        stream_probe: { status: (streamProbe as any).status, success: (streamProbe as any).body?.success, errors: (streamProbe as any).body?.errors },
-        configured_account_id: accountId,
-        account_id_length: accountId.length,
-        token_length: apiToken.length,
-        verify,
-        accounts_visible_to_token: (accts?.result || []).map((a: any) => ({ id: a.id, name: a.name })),
-        accounts_raw_errors: accts?.errors,
-      });
+    if (body?.disable_input_id) {
+      await disableOwnedInput(auth.userId, accountId, apiToken, String(body.disable_input_id));
+      return json({ disabled: true });
     }
+    if (body?.diagnose) return json({ error: "Diagnostic provider metadata is not available from this endpoint." }, 403);
 
-    const cf = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/live_inputs`,
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          meta: { name: meta_name || "Lovable live stream" },
-          recording: { mode: "automatic", requireSignedURLs: false },
-          defaultCreator: "lovable",
-        }),
-      },
-    );
-
-    const data = await cf.json();
-    if (!cf.ok || !data.success) {
+    const cf = await fetch(providerUrl(accountId), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        meta: { name: typeof body?.meta_name === "string" ? body.meta_name.slice(0, 160) : "PullBid Live stream", pullbid_user_id: auth.userId },
+        recording: { mode: "automatic", requireSignedURLs: false }, defaultCreator: auth.userId,
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await cf.json().catch(() => null);
+    if (!cf.ok || !data?.success) {
       const code = data?.errors?.[0]?.code;
       const isAuthFailure = cf.status === 400 && code === 9106;
       const isPermission = cf.status === 403 || code === 10002 || code === 10000;
       return json({
-        error: isPermission
-          ? "Live video setup needed: the Cloudflare Stream token is missing the \"Stream: Edit\" permission. An admin must create a Cloudflare API token with Account → Stream → Edit and save it as the Stream token."
-          : isAuthFailure
-          ? "Cloudflare Stream authentication failed. Check the account ID and Stream API token."
-          : "Cloudflare Stream could not create a live input.",
-        setup_issue: isPermission || isAuthFailure,
-        providerStatus: cf.status,
-        providerCode: code ?? null,
-        details: data?.errors ?? data,
+        error: isPermission ? "Live video setup needed: Cloudflare Stream write permission is missing." : isAuthFailure ? "Cloudflare Stream authentication failed." : "Cloudflare Stream could not create a live input.",
+        setup_issue: isPermission || isAuthFailure, providerStatus: cf.status, providerCode: code ?? null,
       }, isAuthFailure ? 401 : 502);
     }
 
-    const r = data.result;
-    // RTMPS ingest: combine url + streamKey for OBS
-    const rtmps_url: string = r?.rtmps?.url || "rtmps://live.cloudflare.com:443/live/";
-    const stream_key: string = r?.rtmps?.streamKey || "";
-    const live_input_id: string = r?.uid || "";
-
-    // WebRTC/WHIP ingest URL — used by the in-browser canvas compositor.
-    // Falls back to the documented format if the API doesn't echo it back.
-    const whip_url: string =
-      r?.webRTC?.url ||
-      `https://customer-${accountId}.cloudflarestream.com/${live_input_id}/webRTC/publish`;
-
-    // HLS playback (works as soon as broadcaster goes live)
-    const hls_url = `https://customer-${accountId}.cloudflarestream.com/${live_input_id}/manifest/video.m3u8`;
-
+    const r = data.result ?? {};
+    const live_input_id = typeof r.uid === "string" ? r.uid : "";
+    const rtmps_url = typeof r?.rtmps?.url === "string" ? r.rtmps.url : "";
+    const stream_key = typeof r?.rtmps?.streamKey === "string" ? r.rtmps.streamKey : "";
+    const whip_url = typeof r?.webRTC?.url === "string" ? r.webRTC.url : "";
+    if (!/^[a-f0-9]{32}$/i.test(live_input_id) || !rtmps_url || !stream_key || !whip_url.includes("/webRTC/publish")) {
+      // A partial provider response must not leave an unowned, enabled orphan.
+      if (/^[a-f0-9]{32}$/i.test(live_input_id)) {
+        await fetch(providerUrl(accountId, live_input_id), { method: "PUT", headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+      }
+      return json({ error: "Cloudflare returned incomplete broadcast credentials. The incomplete input was disabled when possible." }, 502);
+    }
     return json({
-      live_input_id,
-      rtmps_url,
-      stream_key,
-      hls_url,
-      whip_url,
+      live_input_id, rtmps_url, stream_key, whip_url,
+      hls_url: `https://customer-${accountId}.cloudflarestream.com/${live_input_id}/manifest/video.m3u8`,
     });
-  } catch (e) {
-    return json({ error: String(e) }, 500);
+  } catch {
+    return json({ error: "Cloudflare Stream setup is temporarily unavailable." }, 503);
   }
 });

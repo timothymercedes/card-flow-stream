@@ -7,6 +7,10 @@ import { createPortal } from 'react-dom';
 import { endLiveSession } from '@/lib/liveTermination.functions';
 import { Button } from '@/components/ui/button';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
+import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/lib/liveIngest';
+import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS } from '@/lib/liveStreamAccess';
+import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields } from '@/lib/liveProvisioning';
+import { notifyGoingLive } from '@/lib/push.functions';
 import { supabase } from "@/integrations/supabase/client";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
@@ -672,7 +676,7 @@ function LiveDetail() {
   useEffect(() => {
     supabase
       .from("live_streams")
-      .select("*")
+      .select(PUBLIC_LIVE_STREAM_COLUMNS as '*')
       .eq("status", "live")
       .order("created_at", { ascending: false })
       .then(({ data }) => setAllStreams(data || []));
@@ -681,19 +685,20 @@ function LiveDetail() {
   useEffect(() => {
     supabase
       .from("live_streams")
-      .select("*")
+      .select(PUBLIC_LIVE_STREAM_COLUMNS as '*')
       .eq("id", id)
       .maybeSingle()
-      .then(async ({ data }) => {
-        // Fetch private RTMPS credentials separately (only readable by stream owner via RLS)
+      .then(async ({ data, error }) => {
+        if (error) toast.error('Stream metadata could not be loaded.');
+        // Secret ingest credentials are merged only for the verified owner.
         if (data && user && data.seller_id === user.id) {
-          const { data: cred } = await supabase
+          const { data: cred, error: credentialError } = await supabase
             .from("live_stream_credentials" as any)
-            .select("cf_live_input_id, cf_rtmps_url, cf_stream_key")
+            .select(PRIVATE_STREAM_CREDENTIAL_COLUMNS)
             .eq("stream_id", id)
             .maybeSingle();
-          if (cred) Object.assign(data, cred);
-          if (!(cred as any)?.cf_stream_key) console.warn("Missing stream key");
+          if (credentialError) toast.error('Private broadcast credentials could not be loaded.');
+          if (cred && !credentialError) Object.assign(data, cred);
         }
         setStream(data);
         if (data) {
@@ -1312,16 +1317,30 @@ function LiveDetail() {
   //   - usingObs:        Cloudflare HLS exists, no WHIP → seller broadcasts via OBS, no in-browser cam
   //   - usingCompositor: Cloudflare HLS + WHIP URL → seller broadcasts canvas-composited multi-cam from browser
   //   - else:            legacy in-app camera preview only
-  const usingCompositor = !!stream?.cf_playback_hls && !!stream?.cf_whip_url;
+  const usingCompositor = !!isSeller && !!stream?.cf_playback_hls && !!stream?.cf_whip_url;
   const usingObs = !!stream?.cf_playback_hls && !usingCompositor;
   const flexNeedsCameraSetup =
     stream?.mode === "show_off" && !!isSeller && stream?.status !== "ended" && !usingCompositor;
   const hostStudio = useStudio({
     whipUrl: stream?.cf_whip_url ?? null,
-    autoPublish: !!isSeller && usingCompositor && stream?.status === "live",
+    autoPublish: !!stream && canAutoPublishBrowser(stream.status, !!isSeller && usingCompositor, !!stream?.cf_whip_url),
     storageKey: id,
   });
   const terminateSession = useServerFn(endLiveSession);
+  useEffect(() => {
+    if (!hostStudio.publishing || !stream || !isSeller || stream.status === 'live') return;
+    let cancelled = false;
+    void (async () => {
+      const patch = ingestConnectedFields(stream.started_at ?? new Date().toISOString());
+      const { error } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user!.id);
+      if (cancelled) return;
+      if (error) return toast.error('Camera connected, but the public LIVE state could not be updated. Please retry.');
+      setStream((previous: any) => previous ? { ...previous, ...patch } : previous);
+      notifyGoingLive({ data: { streamId: id } }).catch(() => {});
+      toast.success('Broadcast connected — your room is now LIVE');
+    })();
+    return () => { cancelled = true; };
+  }, [hostStudio.publishing, stream?.id, stream?.status, isSeller, id, user?.id]);
   useEffect(() => {
     if (stream?.status !== 'ended' && stream?.status !== 'paused') return;
     hostStudio.stopPublish();
@@ -2944,7 +2963,7 @@ function LiveDetail() {
   }
 
   async function startAuction(opts?: { reserved?: boolean }) {
-    if (!isSeller) {
+    if (!canRunAuction(stream, !!isSeller)) {
       if (opts?.reserved) releaseAuctionStartLock();
       return;
     }
@@ -3300,7 +3319,7 @@ function LiveDetail() {
     if (auctionLive) await finalizeAuctionRound();
     const until = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
     const msg = pauseMessageDraft.trim().slice(0, 140) || null;
-    await supabase
+    const { error: pauseError } = await supabase
       .from("live_streams")
       .update({
         status: "paused",
@@ -3310,6 +3329,7 @@ function LiveDetail() {
         pause_started_at: new Date().toISOString(),
       } as any)
       .eq("id", id);
+    if (pauseError) return toast.error(`Could not pause the stream: ${pauseError.message}`);
     await recordStreamMinutes();
     await sendMsg(msg ? `⏸️ Host paused: ${msg}` : `⏸️ Host paused — back within 3 hours`, true);
     toast.success("Live paused — resume within 3 hours");
@@ -3317,85 +3337,71 @@ function LiveDetail() {
     setEndLiveOpen(false);
   }
   async function resumeLive() {
-    if (!isSeller) return;
-    await supabase
+    if (!isSeller || !stream) return;
+    if (stream.cf_playback_hls && !usingCompositor) {
+      if (!stream.cf_live_input_id) return toast.error('OBS input is unavailable. Reconnect OBS before resuming.');
+      const { data, error } = await supabase.functions.invoke('obs-status', { body: { live_input_id: stream.cf_live_input_id } });
+      if (error || data?.status !== 'connected' || data?.isInput !== true) return toast.error('OBS is not connected. Restart OBS ingest and retry resume.');
+    }
+    const reconnecting = usingCompositor;
+    const { error: resumeError } = await supabase
       .from("live_streams")
       .update({
-        status: "live",
-        is_active: true,
+        status: reconnecting ? 'scheduled' : "live",
+        is_active: !reconnecting,
         pause_until: null,
         ended_at: null,
         pause_message: null,
         pause_started_at: null,
       } as any)
       .eq("id", id);
-    await sendMsg(`▶️ Host is back — live resumed`, true);
-    toast.success("Live resumed");
+    if (resumeError) return toast.error(`Could not resume: ${resumeError.message}`);
+    if (!reconnecting) await sendMsg(`▶️ Host is back — live resumed`, true);
+    toast.success(reconnecting ? 'Reconnect your cameras — the room returns to LIVE after ingest connects.' : 'Live resumed');
   }
 
-  async function switchObsToBrowserCamera() {
-    if (!isSeller || !stream) return;
+  async function switchToBrowserInput(flex: boolean) {
+    if (!isSeller || !stream || stream.status === 'ended') return;
     setSwitchingToBrowserCam(true);
+    const previous = {
+      cf_live_input_id: stream.cf_live_input_id ?? null,
+      cf_rtmps_url: stream.cf_rtmps_url ?? null,
+      cf_stream_key: stream.cf_stream_key ?? null,
+      cf_whip_url: stream.cf_whip_url ?? null,
+    };
+    let input: Awaited<ReturnType<typeof invokeProvisionedInput>> | null = null;
     try {
-      const { data, error } = await supabase.functions.invoke("create-stream-input", {
-        body: { meta_name: `Browser camera — ${stream.title || id}` },
-      });
-      if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message);
-      const d = data as any;
-      const patch = { cf_playback_hls: d.hls_url, cf_whip_url: d.whip_url };
-      const { error: updateErr } = await supabase.from("live_streams").update(patch).eq("id", id);
-      if (updateErr) throw updateErr;
-      await supabase
-        .from("live_stream_credentials" as any)
-        .update({
-          cf_live_input_id: d.live_input_id ?? null,
-          cf_rtmps_url: d.rtmps_url ?? null,
-          cf_stream_key: d.stream_key ?? null,
-        })
-        .eq("stream_id", id);
-      setStream((prev: any) => (prev ? { ...prev, ...patch } : prev));
-      setCallJoined(true);
-      toast.success("Browser camera is now connected");
-    } catch (e: any) {
-      toast.error(e?.message || "Could not switch to browser camera");
-    } finally {
-      setSwitchingToBrowserCam(false);
-    }
-  }
-
-  async function enableFlexCameraStudio() {
-    if (!isSeller || !stream) return;
-    setSwitchingToBrowserCam(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("create-stream-input", {
-        body: { meta_name: `Flex cameras — ${stream.title || id}` },
-      });
-      if (error || (data as any)?.error || !(data as any)?.whip_url) {
-        throw new Error((data as any)?.error || error?.message || "Could not set up Flex cameras");
+      input = await invokeProvisionedInput(supabase.functions.invoke, `${flex ? 'Flex cameras' : 'Browser camera'} — ${stream.title || id}`);
+      const { error: credentialError } = await supabase.from('live_stream_credentials' as any)
+        .upsert(privateCredentialRow(id, input), { onConflict: 'stream_id' }).select('stream_id').single();
+      if (credentialError) {
+        await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
+        throw new Error('New camera credentials could not be saved. The previous connection was kept.');
       }
-      const d = data as any;
-      const patch = { cf_playback_hls: d.hls_url, cf_whip_url: d.whip_url };
-      const { error: updateErr } = await supabase.from("live_streams").update(patch).eq("id", id);
-      if (updateErr) throw updateErr;
-      await supabase.from("live_stream_credentials" as any).upsert(
-        {
-          stream_id: id,
-          cf_live_input_id: d.live_input_id ?? null,
-          cf_rtmps_url: d.rtmps_url ?? null,
-          cf_stream_key: d.stream_key ?? null,
-        },
-        { onConflict: "stream_id" },
-      );
-      setStream((prev: any) => (prev ? { ...prev, ...patch } : prev));
+      const patch = { ...publicPlaybackFields(input), status: 'scheduled', is_active: false };
+      const { error: playbackError } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user!.id);
+      if (playbackError) {
+        const { error: restoreError } = await supabase.from('live_stream_credentials' as any).upsert({ stream_id: id, ...previous }, { onConflict: 'stream_id' });
+        await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
+        throw new Error(restoreError ? 'Camera switch failed and credential restoration needs review.' : 'Playback could not be updated. The previous connection was restored.');
+      }
+      if (previous.cf_live_input_id && previous.cf_live_input_id !== input.live_input_id) {
+        try { await disableProvisionedInput(previous.cf_live_input_id, supabase.functions.invoke); }
+        catch { toast.warning('New camera saved, but the previous input could not be disabled. Cleanup is required.'); }
+      }
+      setStream((prev: any) => (prev ? { ...prev, ...patch, ...privateCredentialRow(id, input!) } : prev));
       setShowHostCameraEditor(true);
       setHostCameraPanelCollapsed(false);
-      toast.success("Flex camera panel is ready");
+      toast.success('Camera credentials saved. The room goes LIVE after browser ingest connects.');
     } catch (e: any) {
-      toast.error(e?.message || "Could not set up Flex cameras");
+      toast.error(e?.message || 'Could not switch to browser camera');
     } finally {
       setSwitchingToBrowserCam(false);
     }
   }
+
+  async function switchObsToBrowserCamera() { await switchToBrowserInput(false); }
+  async function enableFlexCameraStudio() { await switchToBrowserInput(true); }
 
   async function confirmEndLive() {
     if (!isSeller || endingSessionRef.current) return;

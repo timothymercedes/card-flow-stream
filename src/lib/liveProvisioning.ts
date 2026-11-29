@@ -1,0 +1,78 @@
+export type ProvisionedLiveInput = {
+  live_input_id: string;
+  rtmps_url: string;
+  stream_key: string;
+  hls_url: string;
+  whip_url: string;
+};
+
+export function parseProvisionedLiveInput(value: unknown): ProvisionedLiveInput {
+  if (!value || typeof value !== 'object') throw new Error('The broadcast provider returned an invalid setup.');
+  const input = value as Record<string, unknown>;
+  const read = (key: keyof ProvisionedLiveInput) => typeof input[key] === 'string' ? input[key].trim() : '';
+  const result = {
+    live_input_id: read('live_input_id'),
+    rtmps_url: read('rtmps_url'),
+    stream_key: read('stream_key'),
+    hls_url: read('hls_url'),
+    whip_url: read('whip_url'),
+  };
+  if (!/^[a-f0-9]{32}$/i.test(result.live_input_id) || !result.rtmps_url.startsWith('rtmps://') || !result.stream_key) {
+    throw new Error('The broadcast provider returned incomplete connection credentials.');
+  }
+  for (const key of ['hls_url', 'whip_url'] as const) {
+    try { new URL(result[key]); } catch { throw new Error('The broadcast provider returned an invalid playback or publish URL.'); }
+  }
+  if (!result.hls_url.startsWith('https://') || !result.whip_url.startsWith('https://') || !result.whip_url.includes('/webRTC/publish')) {
+    throw new Error('The broadcast provider returned an invalid playback or publish URL.');
+  }
+  return result;
+}
+
+export function privateCredentialRow(streamId: string, input: ProvisionedLiveInput) {
+  return {
+    stream_id: streamId,
+    cf_live_input_id: input.live_input_id,
+    cf_rtmps_url: input.rtmps_url,
+    cf_stream_key: input.stream_key,
+    cf_whip_url: input.whip_url,
+  };
+}
+
+export function publicPlaybackFields(input: ProvisionedLiveInput) {
+  return { cf_playback_hls: input.hls_url };
+}
+
+export async function disableProvisionedInput(
+  inputId: string,
+  invoke: (name: string, options: { body: { disable_input_id: string } }) => Promise<{ data?: unknown; error?: { message?: string } | null }>,
+) {
+  const { data, error } = await invoke('create-stream-input', { body: { disable_input_id: inputId } });
+  if (error || !data || typeof data !== 'object' || (data as Record<string, unknown>).disabled !== true) {
+    throw new Error(error?.message || 'The unused broadcast input could not be disabled. Cleanup is required.');
+  }
+}
+
+/** Best-effort compensation that always attempts both cleanup steps and never reports false success. */
+export async function rollbackProvisionedStream({ inputId, streamId, deleteStream, disableInput }: {
+  inputId: string;
+  streamId?: string;
+  deleteStream?: (streamId: string) => Promise<void>;
+  disableInput: (inputId: string) => Promise<void>;
+}) {
+  const failures: string[] = [];
+  if (streamId && deleteStream) {
+    try { await deleteStream(streamId); } catch { failures.push('stream row'); }
+  }
+  try { await disableInput(inputId); } catch { failures.push('provider input'); }
+  if (failures.length) throw new Error(`Setup failed; manual cleanup is required for: ${failures.join(' and ')}.`);
+}
+
+export async function invokeProvisionedInput(
+  invoke: (name: string, options: { body: { meta_name: string } }) => Promise<{ data?: unknown; error?: { message?: string } | null }>,
+  title: string,
+) {
+  const { data, error } = await invoke('create-stream-input', { body: { meta_name: title } });
+  if (error) throw new Error(error.message || 'Could not set up the broadcast input.');
+  return parseProvisionedLiveInput(data);
+}

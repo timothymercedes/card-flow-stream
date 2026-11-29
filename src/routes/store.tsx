@@ -24,6 +24,7 @@ import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { SellerEarningsHub } from "@/components/SellerEarningsHub";
 import { StoreCouponsManager } from "@/components/StoreCouponsManager";
 import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
+import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export const Route = createFileRoute("/store")({
   head:()=>({meta:[{title:'Seller Hub — PullBid Live'},{name:'description',content:'Manage your PullBid Live Marketplace store and public store sharing.'},{property:'og:title',content:'Seller Hub — PullBid Live'},{property:'og:description',content:'Manage your Marketplace store and public store link.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}),
@@ -311,7 +312,7 @@ function SellerHub() {
       supabase.from("profiles").select("stripe_onboarding_status, pwe_enabled, pwe_max_order_value, pwe_price_usd, pwe_stamp_price_usd, payout_hold, late_shipment_count, visibility_penalty_until, selling_restricted_until").eq("id", user.id).maybeSingle(),
       supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", user.id),
       supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", user.id),
-      supabase.from("live_streams").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }).limit(50),
+      supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("seller_id", user.id).order("created_at", { ascending: false }).limit(50),
     ]);
     const ordersData = ord.data || [];
     // Resolve buyer usernames in one batch so we can show them on each order card

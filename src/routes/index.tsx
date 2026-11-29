@@ -18,6 +18,7 @@ import { StoryRail } from "@/components/StoryRail";
 import { DepartmentNavigation } from '@/components/DepartmentNavigation';
 import { prioritizeInterestListings } from '@/lib/departmentInterests';
 import { Button } from '@/components/ui/button';
+import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -82,13 +83,13 @@ function Home() {
     const load = async () => {
       setLiveReadState('pending');
       setFlexReadState('pending');
-      let sQ = supabase.from("live_streams").select("*").eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
+      let sQ = supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
       if (interests.length > 0) sQ = sQ.in("category", interests);
       const { data: sData, error: sError } = await sQ;
       if (cancelled) return;
       setLiveReadState(sError ? 'error' : 'ready');
       if (!sError && (sData?.length || 0) === 0 && interests.length > 0) {
-        const { data: fallback, error: fallbackError } = await supabase.from("live_streams").select("*").eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
+        const { data: fallback, error: fallbackError } = await supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
         if (cancelled) return;
         setLiveReadState(fallbackError ? 'error' : 'ready');
         setStreamsAll(fallback || []);
@@ -123,7 +124,7 @@ function Home() {
         .then(({ data }) => { if (!cancelled) setTradeAll((data || []).filter(notDemo)); });
 
       const [{ count: liveCount }, { count: collectorCount }, { count: listingCount }] = await Promise.all([
-        supabase.from("live_streams").select("*", { count: "exact", head: true }).eq("status", "live").eq('is_demo',false).eq('is_private',false),
+        supabase.from("live_streams").select("id", { count: "exact", head: true }).eq("status", "live").eq('is_demo',false).eq('is_private',false),
         supabase.from("profiles").select("*", { count: "exact", head: true }),
         supabase.from("listings").select("*", { count: "exact", head: true }),
       ]);

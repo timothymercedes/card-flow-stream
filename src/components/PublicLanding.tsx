@@ -10,6 +10,7 @@ import {
 import { Turnstile } from "@/components/Turnstile";
 import heroCards from "@/assets/hero-cards.jpg";
 import logo from "@/assets/logo.png";
+import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export default function PublicLanding() {
   const [streams, setStreams] = useState<any[]>([]);
@@ -22,7 +23,7 @@ export default function PublicLanding() {
         supabase.from("live_streams").select("id,title,thumbnail_url,current_bid,category").eq("status","live").eq('is_demo',false).eq('is_private',false).order("created_at",{ascending:false}).limit(6),
         supabase.from("listings").select("id,title,image_url,price,category").order("created_at",{ascending:false}).limit(8),
         Promise.all([
-          supabase.from("live_streams").select("*",{count:"exact",head:true}).eq("status","live").eq('is_demo',false).eq('is_private',false),
+          supabase.from("live_streams").select("id",{count:"exact",head:true}).eq("status","live").eq('is_demo',false).eq('is_private',false),
           supabase.from("profiles").select("*",{count:"exact",head:true}),
           supabase.from("listings").select("*",{count:"exact",head:true}),
         ]),

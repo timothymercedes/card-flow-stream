@@ -14,6 +14,7 @@ import { ShareLiveModal } from "@/components/ShareLiveModal";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { InternationalBadge } from "@/components/InternationalBadge";
 import { Button } from '@/components/ui/button';
+import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export const Route = createFileRoute("/live/")({ component: LiveList,head:()=>({meta:[{title:'Live Auctions — PullBid Live'},{name:'description',content:'Discover public live auctions and upcoming shows on PullBid Live.'},{property:'og:title',content:'Live Auctions — PullBid Live'},{property:'og:description',content:'Browse live auctions and upcoming shows without demo activity counted as real broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
 
@@ -76,7 +77,7 @@ function LiveList() {
   async function load() {
     setLiveLoading(true);
     const [{ data: s, error: streamError }, { data: sh }] = await Promise.all([
-      supabase.from("live_streams").select("*").eq("status", "live").eq('is_demo',false).eq('is_private',false).neq("mode", "show_off").order("promotion_score", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).neq("mode", "show_off").order("promotion_score", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("scheduled_shows").select("*").gte("scheduled_for", new Date().toISOString()).order("scheduled_for", { ascending: true }),
     ]);
     setStreams((s as Stream[]) || []);
