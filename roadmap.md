@@ -18,6 +18,7 @@
 # Current work
 
 ## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Elevate personal editorial and storefront boutique presentation; 541 tests pass plus desktop/390/360 polish and studio browser checks, zero overflow/page errors; no remote writes or publishing. See docs/premium-profile-store-polish.md.
 - [x] Add authenticated personal Design Studio: crop/zoom/focal editing, avatar/cover/collage and appearance previews; save only existing fields and prepare unapplied missing-field schema.
 - [x] Add independent Store Design Studio: logo/banner editing, header/grid/image-ratio previews, existing branding saves and six eligible featured listings.
 - [x] Add canonical store QR generation, SVG/PNG downloads and print/share card; decoded actual 1200px PNGs and independent studio/browser flows pass at 1280/390/360; 541 unit tests pass, 9 pre-existing skipped.

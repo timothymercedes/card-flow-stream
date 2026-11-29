@@ -1100,3 +1100,101 @@ body.kb-open [data-bottom-nav] {
 .studio-preview-column > .flex { flex-wrap:wrap;align-items:center; }
 .studio-preview-column > .flex > div { flex-shrink:0; }
 @media(max-width:760px){.studio-preview-column > .flex { gap:12px; }.owner-design-studio .studio-preview { width:100%;max-width:100%; }.studio-product-preview { grid-template-columns:repeat(2,minmax(0,1fr)); }.studio-controls .studio-crop { width:100%; }.studio-preview-identity h3 { font-size:22px; }}
+
+/* Editorial journal + boutique commerce: scoped polish, no global brand changes. */
+.personal-profile-theme { --journal-depth:0 12px 32px color-mix(in oklch,var(--background) 60%,transparent); }
+.personal-page--approved .personal-cover { border-radius:8px;gap:6px;box-shadow:var(--journal-depth); }
+.personal-page--approved .personal-cover-caption { background:color-mix(in oklch,var(--background) 88%,transparent);backdrop-filter:blur(12px);border-radius:4px; }
+.personal-page--approved .personal-portrait { border-radius:6px;box-shadow:var(--journal-depth); }
+.personal-page--approved .personal-name h1 { font-size:48px;line-height:1.1; }
+.personal-page--approved .personal-name > p { font-size:13px; }
+.personal-page--approved .personal-bio { max-width:560px;font-size:14px;line-height:1.85; }
+.personal-page--approved .personal-counts { gap:28px; }
+.personal-page--approved .personal-counts > span { display:flex;align-items:baseline;gap:7px; }
+.personal-page--approved .personal-tabs { gap:4px;padding:6px 0 14px;margin-top:12px; }
+.personal-page--approved .personal-tabs button { flex:1;border:0;border-radius:6px;gap:10px; }
+.personal-page--approved .personal-tabs button.active { background:var(--muted);box-shadow:inset 0 -2px var(--primary); }
+.personal-page--approved .personal-composer { padding:12px 14px;border:1px solid var(--border);border-radius:6px;background:var(--card); }
+.personal-page--approved .personal-body { grid-template-columns:minmax(0,1fr) 245px;gap:44px; }
+.personal-page--approved .personal-section-heading { margin-bottom:28px; }
+.personal-page--approved .personal-post { border-color:color-mix(in oklch,var(--border) 65%,transparent);box-shadow:var(--journal-depth); }
+.personal-page--approved .personal-post-meta { padding:10px 16px; }
+.personal-page--approved .personal-story-caption { padding:20px;line-height:1.8; }
+.personal-page--approved .note-story .personal-story-caption { font-size:30px;line-height:1.35; }
+.personal-post-media { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;overflow:hidden; }
+.personal-post-media[data-media-count="0"] { display:none; }
+.personal-post-media[data-media-count="1"] { grid-template-columns:minmax(0,1fr); }
+.personal-post-media > img,.personal-post-media > video { width:100%;height:100%;min-height:0;aspect-ratio:1;object-fit:cover; }
+.personal-post-media[data-media-count="1"] > img { aspect-ratio:4/3; }
+.personal-post-media[data-media-count="3"] > :first-child { grid-column:1/-1;aspect-ratio:3/2; }
+.personal-page--approved .personal-post-actions { padding:8px 12px; }
+.personal-page--approved .personal-aside { padding-top:8px; }
+.personal-page--approved .personal-aside h3 { margin-top:22px; }
+.personal-sidebar-photos img { border-radius:4px; }
+.personal-empty { display:flex;flex-direction:column;align-items:flex-start;gap:4px; }
+.personal-profile-theme > .personal-empty { justify-content:center;min-height:55vh;padding-block:64px; }
+.personal-empty h1 { font-size:36px;line-height:1.2;max-width:620px; }
+.personal-empty > p { max-width:440px;line-height:1.8; }
+.personal-empty > svg { width:32px;height:32px; }
+.personal-gallery article { overflow:hidden;border-radius:6px; }
+.personal-dialog form { display:grid;gap:20px;margin-top:16px; }
+.personal-dialog textarea { min-height:100px; }
+.studio-heading { padding-block:14px 24px; }
+.studio-controls { gap:22px; }
+.studio-crop { border:1px solid var(--border);border-radius:6px; }
+.studio-preview { box-shadow:0 8px 24px color-mix(in oklch,var(--foreground) 8%,transparent); }
+.studio-choice select { transition:border-color .18s; }
+.studio-choice select:focus-visible { outline:2px solid var(--ring);outline-offset:2px; }
+
+.seller-boutique { --boutique-depth:0 8px 28px color-mix(in oklch,var(--foreground) 7%,transparent);padding-top:24px;padding-bottom:100px; }
+.seller-boutique .store-owner-toolbar strong { font-size:11px; }
+.store-brand-cover { isolation:isolate; }
+.seller-boutique .store-brand-cover > img,.seller-boutique .store-brand-cover > div:first-child { height:300px; }
+.store-brand-cover > div:first-child > div { padding:28px; }
+.seller-boutique .store-brand-identity { padding:24px 0 28px;margin-bottom:0; }
+.store-brand-identity h1 { font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:38px;line-height:1.2; }
+.store-brand-identity button { border-radius:6px; }
+.store-biography { max-width:760px;line-height:1.85;color:var(--muted-foreground); }
+.seller-boutique .store-section-tabs { gap:8px;margin:12px 0 28px;scrollbar-width:none; }
+.store-section-tabs button { font-size:13px;min-width:80px; }
+.store-collection-heading { display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:24px 0 20px; }
+.store-collection-heading h2,.store-empty h2,.store-about h2 { font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:30px;line-height:1.3; }
+.store-eyebrow { font-size:10px;font-weight:700;color:var(--muted-foreground); }
+.store-featured { border-bottom:1px solid var(--border);padding-bottom:28px; }
+.store-featured-rail { display:grid;grid-auto-flow:column;grid-auto-columns:200px;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px; }
+.store-featured-rail > a { scroll-snap-align:start; }
+.store-discovery { border-block:1px solid var(--border);padding:18px 0; }
+.store-discovery input,.store-discovery select { border:1px solid var(--border); }
+.store-discovery input:focus-visible,.store-discovery select:focus-visible { outline:2px solid var(--ring);outline-offset:2px; }
+.store-product { transition:transform .2s,box-shadow .2s,border-color .2s; }
+.store-product img { padding:10px;transition:transform .3s; }
+.store-product:hover { border-color:var(--primary);box-shadow:var(--boutique-depth);transform:translateY(-3px); }
+.store-product:hover img { transform:scale(1.025); }
+.store-product-info { min-height:94px;display:flex;flex-direction:column;gap:8px; }
+.store-product-info > p:last-child { font-size:14px;font-weight:700; }
+.store-empty { display:flex;align-items:center;flex-direction:column;justify-content:center;min-height:280px;padding:44px 20px;border-block:1px solid var(--border);text-align:center;gap:14px; }
+.store-empty > svg { width:32px;height:32px;color:var(--primary); }
+.store-empty p { font-size:14px;color:var(--muted-foreground);line-height:1.8;max-width:400px; }
+.store-about { max-width:720px;line-height:1.9; }
+@media(max-width:760px) {
+ .personal-page--approved .personal-name h1 { font-size:32px; }
+ .personal-page--approved .personal-body { display:block; }
+ .personal-page--approved .personal-tabs button { flex:0 0 auto;min-width:90px; }
+ .personal-page--approved .personal-composer { padding:10px; }
+ .personal-page--approved .personal-composer > button:not(.personal-prompt) { min-width:36px;min-height:44px; }
+ .personal-page--approved .personal-story-caption { padding:18px; }
+ .personal-page--approved .note-story .personal-story-caption { font-size:27px; }
+ .personal-page--approved .personal-counts { gap:20px; }
+ .seller-boutique { padding-top:16px; }
+ .seller-boutique .store-brand-cover > img,.seller-boutique .store-brand-cover > div:first-child { height:210px; }
+ .store-brand-cover > div:first-child > div { padding:18px; }
+ .store-brand-identity h1 { font-size:30px; }
+ .seller-boutique .store-brand-identity { padding:20px 0; }
+ .store-collection-heading h2,.store-empty h2 { font-size:26px; }
+ .store-featured-rail { grid-auto-columns:160px;gap:12px; }
+ .store-product-info { min-height:104px;padding:12px; }
+ .store-product-info > p:first-child { font-size:13px; }
+ .store-section-tabs button { min-width:72px; }
+ .personal-empty h1 { font-size:30px; }
+}
+@media(prefers-reduced-motion:reduce) { .store-product,.store-product img,.studio-choice select { transition:none; }.store-product:hover,.store-product:hover img { transform:none; } }

@@ -70,9 +70,10 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [] }: { list
   ];
 
   return (
-    <div className="min-w-0 space-y-5">
-      {!q && kind === "all" && category === "all" && condition === "all" && !maxPrice && featuredStoreListings(listings, featuredIds).length > 0 && <section aria-label="Featured products"><h2 className="mb-3 text-lg font-bold">Featured products</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{featuredStoreListings(listings, featuredIds).map(l => <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">{l.image_url && <img src={l.image_url} alt={l.title} className="aspect-square w-full object-cover" />}<span className="block line-clamp-2 p-2 text-xs font-semibold">{l.title}</span><span className="block px-2 pb-2 text-xs text-primary">{getListingPriceDisplay(l).label}</span></Link>)}</div></section>}
-      <div className="space-y-2">
+    <div className="store-inventory min-w-0 space-y-5">
+      {!q && kind === "all" && category === "all" && condition === "all" && !maxPrice && featuredStoreListings(listings, featuredIds).length > 0 && <section className="store-featured" aria-label="Featured products"><div className="store-collection-heading"><div><span className="store-eyebrow">SELECTED BY THE SELLER</span><h2>In the spotlight.</h2></div></div><div className="store-featured-rail">{featuredStoreListings(listings, featuredIds).map(l => <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product min-w-0 overflow-hidden rounded-lg border border-border bg-card">{l.image_url && <img src={l.image_url} alt={l.title} className="aspect-square w-full object-contain" />}<span className="block line-clamp-2 p-3 text-sm font-semibold">{l.title}</span><span className="block px-3 pb-3 text-sm font-semibold text-primary">{getListingPriceDisplay(l).label}</span></Link>)}</div></section>}
+      <div className="store-collection-heading"><div><span className="store-eyebrow">THE COLLECTION</span><h2>Find your next favorite.</h2></div><span className="text-sm text-muted-foreground">{listings.length} items</span></div>
+      <div className="store-discovery space-y-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <input
@@ -128,21 +129,21 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [] }: { list
       </div>
 
       {filtered.length === 0 ? (
-        <p className="py-12 text-center text-xs text-muted-foreground">{listings.length ? "No items match your filters." : "No active listings right now."}</p>
+        <div className="store-empty"><Package /><h2>{listings.length ? "A different search, a new find." : "The collection is taking shape."}</h2><p>{listings.length ? "No items match your filters." : "No active listings right now."}</p>{listings.length > 0 && <Button variant="outline" onClick={() => { setQ(""); setKind("all"); setCondition("all"); setCategory("all"); setMaxPrice(""); }}>Clear filters</Button>}</div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {filtered.map((l) => {
             const display = getListingPriceDisplay(l);
             return (
-              <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring">
+              <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product min-w-0 overflow-hidden rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring">
                 <div className="aspect-square overflow-hidden bg-muted">
                   {l.image_url ? (
-                    <img src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-cover" />
+                    <img src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-contain" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center"><Package className="h-8 w-8 text-muted-foreground" /></div>
                   )}
                 </div>
-                <div className="p-2">
+                <div className="store-product-info p-3">
                   <p className="line-clamp-2 text-sm font-semibold">{l.title}</p>
                   {display.kind === "offer" ? (
                     <span className="mt-1 inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">Make Offer</span>

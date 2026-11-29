@@ -273,7 +273,7 @@ function StoreContent() {
 
   return (
     <AppShell>
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6">
+      <main className="seller-boutique mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6">
         {user?.id === seller.id && buyerView && (
           <div className="mb-4 grid min-w-0 gap-3 rounded-lg bg-primary p-3 text-primary-foreground shadow-lg sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <strong className="min-w-0 text-sm">Previewing as Buyer — this is how shoppers see your store</strong>
@@ -281,7 +281,7 @@ function StoreContent() {
           </div>
         )}
         {user?.id === seller.id && !buyerView && (
-          <div className="mb-4 space-y-3 rounded-xl border border-primary bg-primary/10 p-4" data-profile-component="PublicStore">
+          <div className="store-owner-toolbar mb-4 space-y-3 border-b border-border py-4" data-profile-component="PublicStore">
             <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-primary">OWNER VIEW · YOUR STORE</strong><span className="text-xs text-muted-foreground">Only you see these controls.</span></div>
             <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap">
               <Button className="h-auto min-h-11 whitespace-normal" onClick={() => setCustomizeOpen(true)}><Paintbrush /> Customize Store</Button>
@@ -321,7 +321,7 @@ function StoreContent() {
           </Link>
         )}
 
-        <div className="relative mb-3 overflow-hidden rounded-2xl ring-1 ring-border">
+        <div className="store-brand-cover relative mb-3 overflow-hidden rounded-lg ring-1 ring-border">
           {seller.banner_url ? (
             <img src={seller.banner_url} alt="" className="h-40 w-full object-cover sm:h-64" />
           ) : (
@@ -346,7 +346,7 @@ function StoreContent() {
           </div>
         </div>
 
-        <div className="mb-4 rounded-2xl bg-card p-4" style={seller.accent_color ? { boxShadow: `inset 0 2px 0 0 ${seller.accent_color}` } : undefined}>
+        <div className="store-brand-identity mb-4 border-b border-border p-4" style={seller.accent_color ? { boxShadow: `inset 0 2px 0 0 ${seller.accent_color}` } : undefined}>
 
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex">
             <div className={`-mt-12 shrink-0 ring-4 ring-card ${storeLogo ? "rounded-2xl" : "rounded-full"}`}>
@@ -559,7 +559,7 @@ function StoreContent() {
         )}
 
         {(seller.bio || (seller.social_links && Object.keys(seller.social_links).length > 0)) && (
-          <div className="mb-3 rounded-2xl bg-card p-3 text-xs">
+          <div className="store-biography mb-3 py-4 text-sm">
             {seller.bio && <p className="whitespace-pre-wrap text-foreground">{seller.bio}</p>}
             {seller.social_links && Object.keys(seller.social_links).length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
@@ -579,7 +579,7 @@ function StoreContent() {
         )}
 
 
-        <nav aria-label="Store sections" className="mb-3 flex max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-border pb-1 text-xs">
+        <nav aria-label="Store sections" className="store-section-tabs mb-3 flex max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-border pb-1 text-xs">
 
           {([["shop", `Shop (${listings.length})`], ["trade", "Trade"], ["live", "Live"], ["reviews", `Reviews (${reviews.length})`], ["sold", "Sold"], ["about", "About"]] as const).map(([t, label]) => (
             <Button variant="ghost" aria-current={tab === t ? "page" : undefined} key={t} onClick={(e) => { setTab(t); const button = e.currentTarget; const rail = button.parentElement; if (rail) { const buttonBounds = button.getBoundingClientRect(); const railBounds = rail.getBoundingClientRect(); if (buttonBounds.left < railBounds.left) rail.scrollLeft -= railBounds.left - buttonBounds.left; else if (buttonBounds.right > railBounds.right) rail.scrollLeft += buttonBounds.right - railBounds.right; } }} className={`h-11 shrink-0 rounded-none border-b-2 px-3 py-2 text-xs ${tab === t ? "border-primary font-bold text-primary" : "border-transparent text-muted-foreground"}`}>
@@ -600,7 +600,7 @@ function StoreContent() {
                 </div>
               </div>
             ))}
-            {!vaultCards.some((c) => c.accept_trades) && <p className="col-span-full py-10 text-center text-sm text-muted-foreground">No items open to trade right now.</p>}
+            {!vaultCards.some((c) => c.accept_trades) && <div className="store-empty col-span-full"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>}
           </div>
         )}
         {tab === "live" && seller?.id && (
@@ -610,7 +610,7 @@ function StoreContent() {
           </>
         )}
         {tab === "about" && (
-          <div className="space-y-3 rounded-2xl bg-card p-4 text-sm">
+          <div className="store-about space-y-3 py-6 text-sm">
             <h2 className="font-bold">About @{seller.username}</h2>
             {seller.bio ? <p className="whitespace-pre-wrap">{seller.bio}</p> : <p className="text-muted-foreground">This seller hasn't added a store description yet.</p>}
             <p className="text-xs text-muted-foreground">{sellerCompleted} completed sales{seller.created_at ? ` · member since ${new Date(seller.created_at).toLocaleDateString()}` : ""}</p>
@@ -619,7 +619,7 @@ function StoreContent() {
 
         {tab === "sold" && (
           <>
-            {(user?.id !== seller.id || buyerView) ? <p className="py-12 text-center text-sm text-muted-foreground">Public sold-item history is unavailable.</p> : soldOrders.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">No sold items yet.</p>}
+            {(user?.id !== seller.id || buyerView) ? <div className="store-empty"><Package /><h2>Sold history is private.</h2><p>Public sold-item history is unavailable.</p></div> : soldOrders.length === 0 && <div className="store-empty"><Package /><h2>A new chapter for your shop.</h2><p>No sold items yet.</p></div>}
             <div className="space-y-2">
               {(user?.id === seller.id && !buyerView ? soldOrders : []).map((o) => (
                 <div key={o.id} className="flex gap-3 rounded-xl bg-card p-2">
