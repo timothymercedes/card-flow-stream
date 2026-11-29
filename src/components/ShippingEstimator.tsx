@@ -4,9 +4,11 @@ import { estimateShippoRates } from "@/lib/shippo.functions";
 import { Truck, Globe2, Loader2 } from "lucide-react";
 import { SHIPPING_PRESETS, type ShippingPresetKey } from "@/lib/shippingPresets";
 import { estimateShippingAndImportFees } from "@/lib/shippingEstimate";
+import type { QuoteContext } from "@/lib/shippingQuoteAccess";
 
 type Props = {
-  sellerId: string;
+  /** What is being priced; the server derives the seller from it. */
+  quoteFor: QuoteContext | null;
   presetKey?: ShippingPresetKey | null;
   weightOz?: number | null;
   lengthIn?: number | null;
@@ -34,7 +36,7 @@ type EstimateResult = {
 };
 
 export function ShippingEstimator({
-  sellerId,
+  quoteFor,
   presetKey,
   weightOz,
   lengthIn,
@@ -50,12 +52,12 @@ export function ShippingEstimator({
   const estimate = useServerFn(estimateShippoRates);
   const [state, setState] = useState<{ loading: boolean; error?: string; result?: EstimateResult }>({ loading: true });
 
-  const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(v);
+  const quoteKey = quoteFor ? JSON.stringify(quoteFor) : "";
 
   useEffect(() => {
     let cancelled = false;
     setState({ loading: true });
-    if (!isUuid(sellerId)) {
+    if (!quoteFor) {
       const fb = estimateShippingAndImportFees({
         subtotal: subtotalUsd,
         buyerCountry: buyerCountry || "US",
@@ -77,7 +79,7 @@ export function ShippingEstimator({
       try {
         const r = await estimate({
           data: {
-            sellerId,
+            quote: quoteFor,
             presetKey: presetKey || undefined,
             weightOz: weightOz ?? undefined,
             lengthIn: lengthIn ?? undefined,
@@ -120,7 +122,7 @@ export function ShippingEstimator({
       }
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [sellerId, presetKey, weightOz, lengthIn, widthIn, heightIn, buyerCountry, buyerZip]);
+  }, [quoteKey, presetKey, weightOz, lengthIn, widthIn, heightIn, buyerCountry, buyerZip]);
 
   if (state.loading) {
     return (

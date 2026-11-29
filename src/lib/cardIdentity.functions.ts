@@ -42,8 +42,17 @@ export const resolveMasterIdentity = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { vaultCardId, ...identity } = data;
-    const res = await resolveOrCreateMasterIdentity(identity);
+    const { vaultCardId, provider_keys: _requestedKeys, ...identity } = data;
+    // Provider matches come from the caller's own Vault card record, never from
+    // request input; the resolver additionally requires a server catalog entry.
+    let providerKeys: string[] = [];
+    if (vaultCardId) {
+      const { data: own } = await supabaseAdmin.from("vault_cards")
+        .select("card_identity_id").eq("id", vaultCardId).eq("user_id", context.userId).maybeSingle();
+      const key = (own as { card_identity_id?: string | null } | null)?.card_identity_id;
+      if (key) providerKeys = [key];
+    }
+    const res = await resolveOrCreateMasterIdentity({ ...identity, provider_keys: providerKeys }, { trusted: false });
     if (!res.identityId) {
       return { identityId: null, created: false, linked: false };
     }

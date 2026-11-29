@@ -972,7 +972,7 @@ function Sell() {
                 </div>
                 {user && (
                   <ShippingEstimator
-                    sellerId={user.id}
+                    quoteFor={{ kind: "self" }}
                     presetKey={shippingPreset}
                     weightOz={Number(weightOz) || undefined}
                     buyerCountry="US"

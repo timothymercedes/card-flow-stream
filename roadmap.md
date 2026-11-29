@@ -17,6 +17,10 @@
 
 # Current work
 
+## Nine-finding scan follow-up — current Main (Nov 29, 2026)
+- [x] Trace all nine findings; fix card-match, profile-look and seller-address quote paths in source with tests (see docs/security-nine-findings-review.md).
+- [ ] Apply 0072→0074→revised 0075→0076 after your explicit approval (suspended-admin roles, stream withdrawal, break slots, Bazaar storage reads); then publish and rerun the deep scan from the Security tab.
+
 ## Nov 29 security remediation verification — current Main
 - [x] Verify eight areas against exact scanner paths/current read-only metadata; close sibling offer/giveaway/Bazaar Customer/trade-create/mixed-chat gaps and preserve current store team roles; prepare fingerprint-guarded unapplied 0076 after revised 0075.
 - [x] Run 274 tests across 20 focused suites, parse all four candidates, observe automatic build OK, and rerun basic/deep scans. Exact mapping, source inventory and limitations: docs/security-remediation-nov29-review.md.

@@ -539,7 +539,7 @@ function ListingDetail() {
                 <p className="text-muted-foreground">{ship.country}</p>
               </div>
               <ShippingEstimator
-                sellerId={(listing as any).seller_id}
+                quoteFor={(listing as any).id ? { kind: "listing", listingId: (listing as any).id } : null}
                 presetKey={(listing as any).shipping_preset || "bubble"}
                 weightOz={(listing as any).weight_oz || undefined}
                 buyerCountry={ship.country}

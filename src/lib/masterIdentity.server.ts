@@ -88,11 +88,58 @@ export interface ResolveResult {
   fingerprint: string;
 }
 
+export type SharedIdentityRow = {
+  image_url?: string | null; external_ids?: unknown; provider_keys?: unknown; rarity?: string | null; confidence_score?: number | null;
+};
+
+/**
+ * Shared identities are card INFORMATION used by every owner. A signed-in
+ * member's request (untrusted) may only attach provider keys that already exist
+ * in the server-written price catalog; it never edits descriptive fields,
+ * external ids or confidence on a row someone else relies on.
+ */
+export function planSharedIdentityPatch(existing: SharedIdentityRow, input: MasterIdentityInput, verifiedKeys: string[], trusted: boolean): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  if (trusted) {
+    if (!existing.image_url && input.image_url) {
+      patch["image_url"] = input.image_url;
+      patch["image_source"] = input.image_source ?? "user";
+    }
+    if (!existing.rarity && input.rarity) patch["rarity"] = input.rarity;
+    if (existing.confidence_score == null && input.confidence_score != null) patch["confidence_score"] = input.confidence_score;
+    const current = ((existing.external_ids ?? {}) as Record<string, unknown>);
+    const mergedIds = { ...current, ...(input.external_ids ?? {}) };
+    if (Object.keys(mergedIds).length > Object.keys(current).length) patch["external_ids"] = mergedIds;
+  }
+  const existingKeys: string[] = Array.isArray(existing.provider_keys) ? existing.provider_keys as string[] : [];
+  const mergedKeys = Array.from(new Set([...existingKeys, ...verifiedKeys]));
+  if (mergedKeys.length > existingKeys.length) patch["provider_keys"] = mergedKeys;
+  return patch;
+}
+
+/** Keep only provider keys the server-written catalog already knows (users cannot write these tables). */
+export async function verifyCatalogProviderKeys(keys: string[]): Promise<string[]> {
+  const wanted = [...new Set(keys)].slice(0, 20);
+  if (!wanted.length) return [];
+  const [history, catalog] = await Promise.all([
+    supabaseAdmin.from("card_price_history").select("card_key").in("card_key", wanted).limit(200),
+    supabaseAdmin.from("pokemon_cards").select("id").in("id", wanted).limit(50),
+  ]);
+  if (history.error || catalog.error) return [];
+  const known = new Set<string>([
+    ...((history.data ?? []) as { card_key: string }[]).map((r) => r.card_key),
+    ...((catalog.data ?? []) as { id: string }[]).map((r) => r.id),
+  ]);
+  return wanted.filter((k) => known.has(k));
+}
+
 /** Resolve an existing master identity by fingerprint, or create one. */
-export async function resolveOrCreateMasterIdentity(input: MasterIdentityInput): Promise<ResolveResult> {
-  const cleanKeys = (input.provider_keys ?? [])
+export async function resolveOrCreateMasterIdentity(input: MasterIdentityInput, opts: { trusted?: boolean } = {}): Promise<ResolveResult> {
+  const trusted = opts.trusted === true;
+  const requestedKeys = (input.provider_keys ?? [])
     .map((k) => (k == null ? "" : String(k).trim()))
     .filter((k) => k.length > 0);
+  const cleanKeys = trusted ? requestedKeys : await verifyCatalogProviderKeys(requestedKeys);
   const fingerprint = await computeFingerprint(input);
   console.log("[master-identity] resolve start", JSON.stringify({
     fingerprint, name: input.name, category: input.category,
@@ -108,23 +155,20 @@ export async function resolveOrCreateMasterIdentity(input: MasterIdentityInput):
 
   if (selErr) console.warn("[master-identity] select failed", selErr.message);
 
+  // A catalog key already matched to a different identity is never re-matched by a member.
+  let ownKeys = cleanKeys;
+  if (!trusted && cleanKeys.length) {
+    const { data: claimed, error: claimErr } = await supabaseAdmin
+      .from("card_identities").select("id, provider_keys").overlaps("provider_keys", cleanKeys).limit(50);
+    const taken = new Set<string>();
+    for (const row of (claimed ?? []) as { id: string; provider_keys: string[] | null }[]) {
+      if (row.id !== existing?.id) for (const k of row.provider_keys ?? []) taken.add(k);
+    }
+    ownKeys = claimErr ? [] : cleanKeys.filter((k) => !taken.has(k));
+  }
+
   if (existing) {
-    const patch: Record<string, unknown> = {};
-    if (!existing.image_url && input.image_url) {
-      patch.image_url = input.image_url;
-      patch.image_source = input.image_source ?? "user";
-    }
-    if (!existing.rarity && input.rarity) patch.rarity = input.rarity;
-    if (existing.confidence_score == null && input.confidence_score != null) {
-      patch.confidence_score = input.confidence_score;
-    }
-    const mergedIds = { ...(((existing.external_ids ?? {}) as Record<string, unknown>)), ...(input.external_ids ?? {}) };
-    if (Object.keys(mergedIds).length > Object.keys(existing.external_ids ?? {}).length) {
-      patch.external_ids = mergedIds;
-    }
-    const existingKeys: string[] = Array.isArray(existing.provider_keys) ? existing.provider_keys : [];
-    const mergedKeys = Array.from(new Set([...existingKeys, ...cleanKeys]));
-    if (mergedKeys.length > existingKeys.length) patch.provider_keys = mergedKeys;
+    const patch = planSharedIdentityPatch(existing, input, ownKeys, trusted);
     if (Object.keys(patch).length > 0) {
       const { error: updErr } = await supabaseAdmin
         .from("card_identities").update(patch as never).eq("id", existing.id);
@@ -154,10 +198,10 @@ export async function resolveOrCreateMasterIdentity(input: MasterIdentityInput):
       rarity: input.rarity ?? null,
       image_url: input.image_url ?? null,
       image_source: input.image_source ?? null,
-      external_ids: input.external_ids ?? {},
-      provider_keys: cleanKeys,
-      confidence_score: input.confidence_score ?? null,
-      verification_status: input.verification_status ?? "unverified",
+      external_ids: trusted ? input.external_ids ?? {} : {},
+      provider_keys: ownKeys,
+      confidence_score: trusted ? input.confidence_score ?? null : null,
+      verification_status: trusted ? input.verification_status ?? "unverified" : "unverified",
       fingerprint,
     } as never)
     .select("id")

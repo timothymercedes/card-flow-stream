@@ -254,7 +254,7 @@ function Cart() {
                 <CartCoupon orderIds={items.map((o) => o.id)} applied={items.some((o) => discounts[o.id])} onApplied={load} />
                 <div className="mt-2">
                   <ShippingEstimator
-                    sellerId={sellerId}
+                    quoteFor={{ kind: "orders", orderIds: items.map((o) => o.id) }}
                     presetKey={items.length > 3 ? "small_box" : "bubble"}
                     buyerCountry={buyerCountry}
                     subtotalUsd={total}

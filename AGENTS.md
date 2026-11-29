@@ -46,5 +46,5 @@
 - Public Bazaar reads published products only; drafts stay with current authorized store staff, with media checked per request, so private catalogs cannot leak through teasers.
 - CJ Stage 2 qualification runs inside the hosted scan tick: only options with live stock, a confirmed US shipping quote and the profit floor are approved/activated, failures are rejected with a recorded reason, and a product auto-publishes with >= 1 passing option; visibility still depends on the store being active, so launch stays a separate decision.
 - Flex mature rooms use the MATURE_TAG value in tcg_tags (no schema change); avatars show to all non-blocked viewers (owner-approved).
-- Profile look (store logo, cover position, layout) is owner-edited profiles columns read by visitors via server projections.
+- Visitors get only an approved public store's https logo from the profile-look projection; personal layout/cover settings stay owner-only, so design settings never leak by profile id.
 - Marketplace accounting: see src/lib/AGENTS.md.

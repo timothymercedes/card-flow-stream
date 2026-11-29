@@ -8,6 +8,7 @@ import { getStripe } from "@/lib/stripe.server";
 import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
 import { verifyBuyerPayment } from "./stripeOwnership";
+import { minimalQuoteOrigin, quoteContextSchema, resolveQuoteSellerId, sellerAuthorizesQuotes, type QuoteListing, type QuoteOrder, type QuoteSeller } from "./shippingQuoteAccess";
 
 /**
  * Giveaway shipping is paid by the HOST (the seller running the giveaway),
@@ -181,10 +182,8 @@ const PRESET_PARCEL: Record<string, { weightOz: number; lengthIn: number; widthI
 };
 
 const EstimateInput = z.object({
-  sellerId: z.preprocess(
-    (value) => (typeof value === "string" && value.trim().length > 0 ? value : undefined),
-    z.guid().optional(),
-  ),
+  // Never a caller-chosen seller: the server derives it from this context.
+  quote: quoteContextSchema.optional(),
   presetKey: z.enum(["stamp", "pwe", "bubble", "small_box"]).optional(),
   weightOz: z.number().min(0.1).max(1500).optional(),
   lengthIn: z.number().min(1).max(108).optional(),
@@ -205,7 +204,7 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
     const widthIn = data.widthIn ?? preset.widthIn;
     const heightIn = data.heightIn ?? preset.heightIn;
 
-    if (!data.sellerId) {
+    if (!data.quote) {
       const buyerCountry = (data.buyerCountry || "US").toUpperCase();
       const isInternational = buyerCountry !== "US";
       const shipping = isInternational
@@ -220,16 +219,32 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
       };
     }
 
-    // Resolve seller address
+    // Derive the seller from a transaction the caller may price; never from caller input.
+    const quote = data.quote;
+    const rows: { listing?: QuoteListing | null; orders?: QuoteOrder[] | null } = {};
+    if (quote.kind === "listing") {
+      const { data: listing } = await supabaseAdmin.from("listings")
+        .select("id, seller_id, visibility, expires_at, closed_at, is_demo, auction_status")
+        .eq("id", quote.listingId).maybeSingle();
+      rows.listing = (listing as QuoteListing | null) ?? null;
+    } else if (quote.kind === "orders") {
+      const { data: orders } = await supabaseAdmin.from("orders")
+        .select("id, buyer_id, seller_id").in("id", [...new Set(quote.orderIds)]).eq("buyer_id", userId);
+      rows.orders = (orders as QuoteOrder[] | null) ?? [];
+    }
+    const sellerId = resolveQuoteSellerId(quote, userId, rows);
+    if (!sellerId) throw new Error("Shipping estimate unavailable for this item");
     const { data: seller } = await supabaseAdmin
       .from("profiles")
-      .select("full_name, address_line1, address_city, address_state, address_zip, address_country, is_seller")
-      .eq("id", data.sellerId)
-      .single();
-    // Only quote from accounts that actually sell; never use arbitrary members' addresses.
-    if (!seller || !(seller as any).is_seller || data.sellerId === userId) {
-      throw new Error("Shipping estimate unavailable for this seller");
+      .select("id, address_line1, address_city, address_state, address_zip, address_country, is_seller, seller_status")
+      .eq("id", sellerId)
+      .maybeSingle();
+    if (!seller || !sellerAuthorizesQuotes(seller as QuoteSeller, quote, userId)) {
+      throw new Error("Shipping estimate unavailable for this item");
     }
+    // Access log without address contents.
+    console.info(JSON.stringify({ event: "shipping_quote_origin_use", requester: userId, seller: sellerId, context: quote.kind,
+      ref: quote.kind === "listing" ? quote.listingId : quote.kind === "orders" ? quote.orderIds.length : "self" }));
 
     const sellerCountry = (seller?.address_country || "US").toUpperCase();
 
@@ -279,14 +294,7 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
       const shipment = await shippo<any>("/shipments/", {
         method: "POST",
         body: JSON.stringify({
-          address_from: {
-            name: seller.full_name || "Seller",
-            street1: seller.address_line1,
-            city: seller.address_city,
-            state: seller.address_state,
-            zip: seller.address_zip,
-            country: sellerCountry,
-          },
+          address_from: minimalQuoteOrigin(seller, sellerCountry),
           address_to: {
             name: "Buyer",
             street1: "—",
