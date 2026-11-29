@@ -12985,6 +12985,15 @@ export type Database = {
           username: string
         }[]
       }
+      security_actor_active: { Args: never; Returns: boolean }
+      security_claim_participant: {
+        Args: { _claim_id: string }
+        Returns: boolean
+      }
+      security_current_staff: {
+        Args: { _roles: Database["public"]["Enums"]["app_role"][] }
+        Returns: boolean
+      }
       seller_country: { Args: { _seller_id: string }; Returns: string }
       set_dispute_review_stage: {
         Args: {

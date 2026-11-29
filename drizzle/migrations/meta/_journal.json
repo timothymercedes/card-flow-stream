@@ -477,6 +477,13 @@
       "when": 1795904674416,
       "tag": "0067_marketplace_atomic_accounting_alias_resolution",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795976323502,
+      "tag": "0068_security_eight",
+      "breakpoints": true
     }
   ]
 }
