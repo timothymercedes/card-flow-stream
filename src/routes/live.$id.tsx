@@ -3613,17 +3613,13 @@ function LiveDetail() {
       const ids = dests.map((d) => d.stream_id);
       const [{ data: streams }, { data: pres }] = await Promise.all([
         supabase.from("live_streams").select("id, title, category, status").in("id", ids),
-        supabase
-          .from("live_stream_presence")
-          .select("stream_id")
-          .in("stream_id", ids)
-          .gte("last_seen_at", new Date(Date.now() - 90_000).toISOString()),
+        (supabase.rpc as any)("live_stream_viewer_counts", { _stream_ids: ids }),
       ]);
       if (cancelled) return;
       const byId = new Map((streams || []).map((s: any) => [s.id, s]));
       const counts: Record<string, number> = {};
       (pres || []).forEach((r: any) => {
-        counts[r.stream_id] = (counts[r.stream_id] || 0) + 1;
+        counts[r.stream_id] = r.viewers;
       });
       const enriched = dests
         .map((d) => {

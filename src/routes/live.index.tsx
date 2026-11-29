@@ -86,13 +86,12 @@ function LiveList() {
     setShows((sh as Show[]) || []);
 
     // Viewer counts: presence rows seen in last 90s
-    const cutoff = new Date(Date.now() - 90_000).toISOString();
-    const { data: pres } = await supabase
-      .from("live_stream_presence")
-      .select("stream_id")
-      .gte("last_seen_at", cutoff);
+    const liveIds = ((s as Stream[]) || []).map((x: any) => x.id);
+    const { data: pres } = liveIds.length
+      ? await (supabase.rpc as any)("live_stream_viewer_counts", { _stream_ids: liveIds })
+      : { data: [] as any[] };
     const counts: Record<string, number> = {};
-    (pres || []).forEach((r: any) => { counts[r.stream_id] = (counts[r.stream_id] || 0) + 1; });
+    (pres || []).forEach((r: any) => { counts[r.stream_id] = r.viewers; });
     setViewerCounts(counts);
   }
 

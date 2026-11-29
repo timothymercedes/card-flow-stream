@@ -540,6 +540,13 @@
       "when": 1795989659009,
       "tag": "0076_security_0081_storage_listing_arena_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795992471962,
+      "tag": "0077_security_0082_presence_profiles_lookup",
+      "breakpoints": true
     }
   ]
 }

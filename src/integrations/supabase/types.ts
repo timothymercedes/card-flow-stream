@@ -12522,6 +12522,13 @@ export type Database = {
           mod_username: string
         }[]
       }
+      live_stream_viewer_counts: {
+        Args: { _stream_ids: string[] }
+        Returns: {
+          stream_id: string
+          viewers: number
+        }[]
+      }
       lock_order_funds: {
         Args: { _notes?: string; _order_id: string; _reason: string }
         Returns: {
