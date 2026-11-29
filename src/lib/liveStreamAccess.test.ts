@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { mergePublicStreamUpdate, PRIVATE_STREAM_CREDENTIAL_KEYS, PUBLIC_LIVE_STREAM_COLUMNS } from './liveStreamAccess';
+import { describe, expect, it, vi } from 'vitest';
+import { mergePublicStreamUpdate, PRIVATE_STREAM_CREDENTIAL_KEYS, PUBLIC_LIVE_STREAM_COLUMNS, readOwnerStreamCredentials, stripPublishingCredentials } from './liveStreamAccess';
 
 describe('public live stream credential boundary', () => {
   it('keeps WHIP and ingest secrets out of the public projection', () => {
@@ -19,5 +19,29 @@ describe('public live stream credential boundary', () => {
     );
     expect(merged).toMatchObject({ id: 'stream-1', status: 'live' });
     for (const key of PRIVATE_STREAM_CREDENTIAL_KEYS) expect(merged).not.toHaveProperty(key);
+  });
+  it.each([null, 'viewer', 'unrelated-seller', 'admin', 'platform-owner'])('does not request another owner publishing credentials for %s', async viewer => {
+    const read = vi.fn(async () => ({ ready: true }));
+    expect(await readOwnerStreamCredentials(viewer, 'seller', read)).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+  it('allows the verified matching seller only', async () => {
+    const read = vi.fn(async () => ({ ready: true }));
+    expect(await readOwnerStreamCredentials('seller', 'seller', read)).toEqual({ ready: true });
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+  it('discards delayed owner credentials after logout/account or room changes', async () => {
+    let current = true;
+    let resolveRead: (() => void) | undefined;
+    const waiting = new Promise<void>(resolve => { resolveRead = resolve; });
+    const result = readOwnerStreamCredentials('seller', 'seller', async () => { await waiting; return { ready: true }; }, () => current);
+    current = false;
+    resolveRead?.();
+    expect(await result).toBeNull();
+  });
+  it('keeps public HLS while clearing an outgoing owner session', () => {
+    const row = stripPublishingCredentials({ id: 'fixture', cf_whip_url: 'fixture-private', cf_playback_hls: 'fixture-playback' });
+    expect(row.cf_playback_hls).toBe('fixture-playback');
+    expect(Object.keys(row).includes('cf_whip_url')).toBe(false);
   });
 });

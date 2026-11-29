@@ -96,7 +96,7 @@ function Home() {
       } else setStreamsAll(sData || []);
 
       const { data: showData, error: showError } = await supabase.from("live_streams")
-        .select("*").eq("status", "live").eq('is_demo',false).eq("stream_type", "show_off").eq("is_private", false)
+        .select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq("stream_type", "show_off").eq("is_private", false)
         .order("created_at", { ascending: false }).limit(40);
       if (cancelled) return;
       setShowOffAll(showData || []);

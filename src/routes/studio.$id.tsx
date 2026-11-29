@@ -22,7 +22,7 @@ import QRCode from "qrcode";
 import { useServerFn } from '@tanstack/react-start';
 import { endLiveSession } from '@/lib/liveTermination.functions';
 import { canAutoPublishBrowser, ingestConnectedFields } from '@/lib/liveIngest';
-import { PRIVATE_STREAM_CREDENTIAL_COLUMNS } from '@/lib/liveStreamAccess';
+import { PRIVATE_STREAM_CREDENTIAL_COLUMNS, readOwnerStreamCredentials } from '@/lib/liveStreamAccess';
 import { notifyGoingLive } from '@/lib/push.functions';
 
 export const Route = createFileRoute("/studio/$id")({
@@ -68,14 +68,14 @@ function Studio() {
       if (error) toast.error('Studio stream metadata could not be loaded.');
       setStream(data);
       if (data && user?.id === data.seller_id) {
-        const { data: credentials, error: credentialError } = await supabase
+        const result = await readOwnerStreamCredentials(user.id, data.seller_id, async () => await supabase
           .from('live_stream_credentials' as any)
           .select(PRIVATE_STREAM_CREDENTIAL_COLUMNS)
           .eq('stream_id', id)
-          .maybeSingle();
+          .maybeSingle(), () => active);
         if (!active) return;
-        if (credentialError) toast.error('Private broadcast credentials could not be loaded.');
-        setWhipUrl(credentialError ? null : (credentials as any)?.cf_whip_url ?? null);
+        if (result?.error) toast.error('Private broadcast credentials could not be loaded.');
+        setWhipUrl(result?.error ? null : (result?.data as any)?.cf_whip_url ?? null);
       }
       if (active) setLoading(false);
     })();

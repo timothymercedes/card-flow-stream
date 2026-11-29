@@ -26,7 +26,7 @@ import { SellerAgreementGate } from "@/components/SellerAgreementGate";
 import { OBS_CONNECTION_LABELS, OBS_STATUS_MAX_ATTEMPTS, OBS_STATUS_TIMEOUT_MS, obsPollDelay, type ObsConnectionState } from '@/lib/obsConnection';
 import { buildObsProfileZip } from '@/lib/obsProfile';
 import { connectingStreamFields, ingestConnectedFields } from '@/lib/liveIngest';
-import { disableProvisionedInput, invokeProvisionedInput, parseProvisionedLiveInput, privateCredentialRow, publicPlaybackFields, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { disableProvisionedInput, invokeProvisionedInput, parseProvisionedLiveInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
 import { useRef } from 'react';
 
 export const Route = createFileRoute("/obs-hub")({
@@ -60,7 +60,10 @@ function ObsHub() {
   const nav = useNavigate();
   const { triggerOnce } = useTour();
 
-  const [profile, setProfile] = useState<ObsProfile | null>(null);
+  const [loadedProfile, setProfile] = useState<ObsProfile | null>(null);
+  const profile = loadedProfile?.user_id === user?.id ? loadedProfile : null;
+  const activeViewer = useRef(user?.id);
+  activeViewer.current = user?.id;
   const [loading, setLoading] = useState(true);
   const [provisioning, setProvisioning] = useState(false);
   const [showKey, setShowKey] = useState(false);
@@ -79,20 +82,28 @@ function ObsHub() {
 
   // Load OBS profile
   useEffect(() => {
-    if (!user) return;
+    let active = true;
+    setProfile(null);
+    lastSavedProfile.current = null;
+    setShowKey(false);
+    setConnectionState('not_configured');
+    if (!user) { setLoading(false); return; }
+    setLoading(true);
     (async () => {
       const { data, error } = await supabase
         .from("obs_profiles" as any)
         .select("*")
         .eq("user_id", user.id)
         .maybeSingle();
-      if (error) setSetupError(`OBS profile could not be loaded: ${error.message}`);
+      if (!active) return;
+      if (error) setSetupError('OBS profile could not be loaded. Please retry.');
       setProfile(error ? null : (data as any) || null);
       lastSavedProfile.current = error ? null : (data as any) || null;
       setConnectionState((data as ObsProfile | null)?.cf_stream_key ? 'keys_ready' : 'not_configured');
       setLoading(false);
     })();
-  }, [user]);
+    return () => { active = false; };
+  }, [user?.id]);
 
   async function provision() {
     if (!user || provisioning) return;
@@ -105,8 +116,9 @@ function ObsHub() {
       const { data: saved, error } = await supabase.from('obs_profiles' as any).upsert(row).select().single();
       if (error) {
         await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
-        throw new Error(`OBS credentials could not be saved: ${error.message}`);
+        throw new Error('OBS credentials could not be saved. Please retry.');
       }
+      if (activeViewer.current !== user.id) return;
       setProfile(saved as any);
       lastSavedProfile.current = saved as any;
       setConnectionState('keys_ready');
@@ -141,6 +153,7 @@ function ObsHub() {
         await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
         throw new Error(error?.message || 'Profile changed before replacement. The new input was disabled; old credentials were kept.');
       }
+      if (activeViewer.current !== user.id) return;
       setProfile(saved as any); setConnectionState('keys_ready');
       try { await disableProvisionedInput(oldId, supabase.functions.invoke); }
       catch { setSetupError('Replacement saved, but the old input could not be disabled. Old-input cleanup is required.'); }
@@ -162,10 +175,10 @@ function ObsHub() {
       .eq("user_id", user.id)
       .select()
       .single();
-    if (version !== saveVersion.current) return;
+    if (version !== saveVersion.current || activeViewer.current !== user.id) return;
     if (error) {
       setProfile(previous);
-      setSetupError(`Defaults were not saved: ${error.message}`);
+      setSetupError('Defaults were not saved. Please retry.');
       return toast.error('Defaults save failed — your previous settings were restored.');
     }
     setProfile(data as any);
@@ -227,20 +240,22 @@ function ObsHub() {
         const { data: saved, error } = await supabase.from('obs_profiles' as any).upsert(row).select().single();
         if (error) {
           await disableProvisionedInput(newInput.live_input_id, supabase.functions.invoke).catch(() => {});
-          throw new Error(`Browser credentials could not be saved: ${error.message}`);
+          throw new Error('Browser credentials could not be saved. Please retry.');
         }
-        p = saved as any; setProfile(p); newInput = null; // Profile now owns the reused input; never disable it as an orphan.
+        p = saved as any; newInput = null; // Profile now owns the reused input; never disable it as an orphan.
+        if (activeViewer.current !== user.id) return;
+        setProfile(p);
       }
-      const title = p!.default_title?.trim() || 'PullBidLive Card Auction';
-      const tags = p!.default_tcg_tags?.length ? p!.default_tcg_tags : ['pokemon'];
-      const input: ProvisionedLiveInput = {
-        live_input_id: p!.cf_live_input_id!, rtmps_url: p!.cf_rtmps_url!, stream_key: p!.cf_stream_key!,
-        hls_url: p!.cf_playback_hls!, whip_url: p!.cf_whip_url!,
-      };
-      parseProvisionedLiveInput(input);
+      if (!p || p.user_id !== user.id) throw new Error('Your browser connection could not be verified.');
+      const title = p.default_title?.trim() || 'PullBidLive Card Auction';
+      const tags = p.default_tcg_tags?.length ? p.default_tcg_tags : ['pokemon'];
+      const input = parseProvisionedLiveInput({
+        live_input_id: p.cf_live_input_id, rtmps_url: p.cf_rtmps_url, stream_key: p.cf_stream_key,
+        hls_url: p.cf_playback_hls, whip_url: p.cf_whip_url,
+      });
       const { data, error } = await supabase.from('live_streams').insert({
-        seller_id: user.id, title, category: p!.default_category || null,
-        stream_type: p!.default_stream_type || 'auction', tcg_tags: tags, listing_type: 'auction',
+        seller_id: user.id, title, category: p.default_category || null,
+        stream_type: p.default_stream_type || 'auction', tcg_tags: tags, listing_type: 'auction',
         starting_bid: 1, current_bid: 1, current_item: title,
         ...connectingStreamFields(), ...publicPlaybackFields(input),
       }).select('id').single();
@@ -248,7 +263,7 @@ function ObsHub() {
       const { error: credentialError } = await supabase.from('live_stream_credentials' as any).insert(privateCredentialRow(data.id, input)).select('stream_id').single();
       if (credentialError) {
         await supabase.from('live_streams').delete().eq('id', data.id).eq('seller_id', user.id);
-        throw new Error(`Private stream credentials could not be saved: ${credentialError.message}`);
+        throw new Error('Private stream credentials could not be saved. Please retry.');
       }
       nav({ to: '/studio/$id', params: { id: data.id } });
     } catch (e: any) {
@@ -272,13 +287,10 @@ function ObsHub() {
         ...ingestConnectedFields(new Date().toISOString()), cf_playback_hls: profile.cf_playback_hls,
       }).select('id').single();
       if (error) throw error;
-      const { error: credentialError } = await supabase.from('live_stream_credentials' as any).insert({
-        stream_id: data.id, cf_live_input_id: profile.cf_live_input_id,
-        cf_rtmps_url: profile.cf_rtmps_url, cf_stream_key: profile.cf_stream_key, cf_whip_url: profile.cf_whip_url ?? null,
-      }).select('stream_id').single();
+      const { error: credentialError } = await supabase.from('live_stream_credentials' as any).insert(obsCredentialRow(data.id, profile)).select('stream_id').single();
       if (credentialError) {
         const { error: deleteError } = await supabase.from('live_streams').delete().eq('id', data.id).eq('seller_id', user.id);
-        throw new Error(deleteError ? 'Credential save and partial-room cleanup both failed. Review is required.' : credentialError.message);
+        throw new Error(deleteError ? 'Credential save and partial-room cleanup both failed. Review is required.' : 'Private stream credentials could not be saved.');
       }
       nav({ to: '/live/$id', params: { id: data.id } });
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not open the OBS room'); }

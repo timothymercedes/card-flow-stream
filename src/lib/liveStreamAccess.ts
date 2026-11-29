@@ -6,9 +6,27 @@ export const PUBLIC_LIVE_STREAM_COLUMNS = [
 export const PRIVATE_STREAM_CREDENTIAL_KEYS = ['cf_live_input_id', 'cf_rtmps_url', 'cf_stream_key', 'cf_whip_url'] as const;
 export const PRIVATE_STREAM_CREDENTIAL_COLUMNS = PRIVATE_STREAM_CREDENTIAL_KEYS.join(',');
 
+/** Defence in depth; database owner RLS remains the authority, never an admin UI flag. */
+export async function readOwnerStreamCredentials<T>(
+  viewerId: string | null | undefined,
+  sellerId: string | null | undefined,
+  read: () => Promise<T>,
+  isCurrent: () => boolean = () => true,
+): Promise<T | null> {
+  if (!viewerId || !sellerId || viewerId !== sellerId || !isCurrent()) return null;
+  const result = await read();
+  return isCurrent() ? result : null;
+}
+
+export function stripPublishingCredentials(row: Record<string, unknown>) {
+  const safe = { ...row };
+  for (const key of PRIVATE_STREAM_CREDENTIAL_KEYS) delete safe[key];
+  return safe;
+}
+
 /** Realtime public rows must never replace or introduce owner-only publishing credentials. */
 export function mergePublicStreamUpdate(previous: any, next: any) {
-  const merged = { ...(previous ?? {}), ...(next ?? {}) };
+  const merged = { ...(previous ?? {}), ...stripPublishingCredentials(next ?? {}) };
   for (const key of PRIVATE_STREAM_CREDENTIAL_KEYS) {
     if (previous && Object.prototype.hasOwnProperty.call(previous, key)) merged[key] = previous[key];
     else delete merged[key];

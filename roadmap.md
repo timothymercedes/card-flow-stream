@@ -17,6 +17,12 @@
 
 # Current work
 
+## WHIP launch blocker — Main review only (Nov 29, 2026)
+- [x] Prepare owner-only credential safeguards, no public WHIP fallback, safe public Flex projection and bounded errors.
+- [x] Replace combined 0069 with unapplied A (61-row preservation + owner-only stream/OBS policies) and B (attested app cutover + dependency-guarded public-column retirement).
+- [x] Run 48 focused fixture-only tests and record exact evidence and changed files in docs/live-whip-cutover-review.md; no SQL executed.
+- [ ] Production phase A, application/endpoint rollout, phase B and historical-input revocation: each blocked on separate explicit approval; no database or provider actions authorized in this turn.
+
 ## Private Flex Cloudflare playback safeguard (Nov 29, 2026; unapplied only)
 - [x] Require signed URLs and approved origins for private Flex inputs; disable private creation when provider signing is not configured.
 - [x] Add authenticated host/accepted-participant short-lived playback authorization with no guest/uninvited URL/token and fresh authorization after removal; test manifest/token/expiry without provider calls.

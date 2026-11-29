@@ -43,13 +43,21 @@ export function publicPlaybackFields(input: ProvisionedLiveInput) {
   return { cf_playback_hls: input.hls_url };
 }
 
+/** OBS already owns WHIP in its owner-only profile. Do not auto-start a competing browser publisher. */
+export function obsCredentialRow(streamId: string, profile: {
+  cf_live_input_id: string | null; cf_rtmps_url: string | null; cf_stream_key: string | null;
+}) {
+  return { stream_id: streamId, cf_live_input_id: profile.cf_live_input_id,
+    cf_rtmps_url: profile.cf_rtmps_url, cf_stream_key: profile.cf_stream_key, cf_whip_url: null };
+}
+
 export async function disableProvisionedInput(
   inputId: string,
   invoke: (name: string, options: { body: { disable_input_id: string } }) => Promise<{ data?: unknown; error?: { message?: string } | null }>,
 ) {
   const { data, error } = await invoke('create-stream-input', { body: { disable_input_id: inputId } });
   if (error || !data || typeof data !== 'object' || (data as Record<string, unknown>).disabled !== true) {
-    throw new Error(error?.message || 'The unused broadcast input could not be disabled. Cleanup is required.');
+    throw new Error('The unused broadcast input could not be disabled. Cleanup is required.');
   }
 }
 
@@ -75,11 +83,14 @@ export async function invokeProvisionedInput(
 ) {
   const { data, error } = await invoke('create-stream-input', { body: { meta_name: title, is_private: isPrivate } });
   if (error) {
-    let message = error.message || 'Could not set up the broadcast input.';
+    let message = 'Could not set up the broadcast input.';
     try {
       const payload = await error.context?.json?.() as { error?: unknown } | undefined;
-      if (typeof payload?.error === 'string') message = payload.error;
-    } catch { /* Keep the transport error when no safe provider message is available. */ }
+      // Only fixed application setup messages may cross this error boundary.
+      if (typeof payload?.error === 'string' &&
+          (payload.error === 'Private Flex is unavailable until Cloudflare Stream signed playback is configured. No private input was created.' ||
+           payload.error === 'Private broadcast storage is not ready. Stream creation is disabled until the approved storage rollout.')) message = payload.error;
+    } catch { /* Do not forward transport errors or upstream bodies. */ }
     throw new Error(message);
   }
   return parseProvisionedLiveInput(data);

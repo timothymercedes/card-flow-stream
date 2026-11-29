@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForLiveConnection } from '@/lib/liveConnection';
+import { exchangeWhipOffer } from '@/lib/whipTransport';
 import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream } from '@/lib/studioSources';
 
 /**
@@ -973,15 +974,8 @@ export function useStudio(opts: {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      const r = await fetch(whipUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/sdp" },
-        body: offer.sdp,
-      });
-      if (!r.ok) throw new Error(`WHIP ${r.status}: ${await r.text()}`);
-      const location = r.headers.get('location');
-      whipResRef.current = location ? new URL(location, whipUrl).href : null;
-      const answer = await r.text();
+      const { answer, resourceUrl } = await exchangeWhipOffer(whipUrl, offer.sdp);
+      whipResRef.current = resourceUrl;
       if (intentionalStopRef.current || pcRef.current !== pc) { pc.close(); return; }
       await pc.setRemoteDescription({ type: "answer", sdp: answer });
       if (!(await waitForLiveConnection(pc)) || intentionalStopRef.current || pcRef.current !== pc) {
@@ -990,8 +984,9 @@ export function useStudio(opts: {
       setPublishing(true);
       reconnectAttemptsRef.current = 0;
       void requestWakeLock();
-    } catch (e: any) {
-      setError(e?.message || "Could not start broadcast");
+    } catch {
+      // Network/browser exceptions can contain the private request URL as well.
+      setError('Could not connect the broadcast. Please retry.');
       teardownPc();
       setPublishing(false);
     }

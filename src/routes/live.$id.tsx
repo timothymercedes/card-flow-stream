@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
 import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/lib/liveIngest';
 import { purchaseLiveAuctionNow } from '@/lib/liveAuction';
-import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS, mergePublicStreamUpdate } from '@/lib/liveStreamAccess';
+import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS, mergePublicStreamUpdate, readOwnerStreamCredentials } from '@/lib/liveStreamAccess';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields } from '@/lib/liveProvisioning';
 import { notifyGoingLive } from '@/lib/push.functions';
 import { supabase } from "@/integrations/supabase/client";
@@ -203,6 +203,8 @@ function LiveDetail() {
   const { id } = Route.useParams();
   const nav = useNavigate();
   const { user, profile } = useAuth();
+  const activeViewer = useRef(user?.id);
+  activeViewer.current = user?.id;
   const { needsAcceptance } = useLegalStatus();
   const { triggerOnce } = useTour();
   const [stream, setStream] = useState<any>(null);
@@ -685,22 +687,27 @@ function LiveDetail() {
   }, [id]);
 
   useEffect(() => {
+    let active = true;
+    // Session changes discard the old owner's publishing material immediately.
+    setStream(null);
     supabase
       .from("live_streams")
       .select(PUBLIC_LIVE_STREAM_COLUMNS as '*')
       .eq("id", id)
       .maybeSingle()
       .then(async ({ data, error }) => {
+        if (!active) return;
         if (error) toast.error('Stream metadata could not be loaded.');
         // Secret ingest credentials are merged only for the verified owner.
         if (data && user && data.seller_id === user.id) {
-          const { data: cred, error: credentialError } = await supabase
+          const result = await readOwnerStreamCredentials(user.id, data.seller_id, async () => await supabase
             .from("live_stream_credentials" as any)
             .select(PRIVATE_STREAM_CREDENTIAL_COLUMNS)
             .eq("stream_id", id)
-            .maybeSingle();
-          if (credentialError) toast.error('Private broadcast credentials could not be loaded.');
-          if (cred && !credentialError) Object.assign(data, cred);
+            .maybeSingle(), () => active);
+          if (!active) return;
+          if (result?.error) toast.error('Private broadcast credentials could not be loaded.');
+          if (result?.data && !result.error) Object.assign(data, result.data);
         }
         setStream(data);
         if (data) {
@@ -952,9 +959,11 @@ function LiveDetail() {
       )
       .subscribe();
     return () => {
+      active = false;
+      setStream(null);
       supabase.removeChannel(ch);
     };
-  }, [id]);
+  }, [id, user?.id]);
 
   // 🆕 Presence — count viewers + announce joins to chat
   useEffect(() => {
@@ -1324,7 +1333,7 @@ function LiveDetail() {
   const flexNeedsCameraSetup =
     stream?.mode === "show_off" && !!isSeller && stream?.status !== "ended" && !usingCompositor;
   const hostStudio = useStudio({
-    whipUrl: stream?.cf_whip_url ?? null,
+    whipUrl: isSeller ? stream?.cf_whip_url ?? null : null,
     autoPublish: !!stream && canAutoPublishBrowser(stream.status, !!isSeller && usingCompositor, !!stream?.cf_whip_url),
     storageKey: id,
   });
@@ -3403,7 +3412,7 @@ function LiveDetail() {
   }
 
   async function switchToBrowserInput(flex: boolean) {
-    if (!isSeller || !stream || stream.status === 'ended') return;
+    if (!user || !isSeller || !stream || stream.status === 'ended') return;
     setSwitchingToBrowserCam(true);
     const previous = {
       cf_live_input_id: stream.cf_live_input_id ?? null,
@@ -3421,7 +3430,7 @@ function LiveDetail() {
         throw new Error('New camera credentials could not be saved. The previous connection was kept.');
       }
       const patch = { ...publicPlaybackFields(input), status: 'scheduled', is_active: false };
-      const { error: playbackError } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user!.id);
+      const { error: playbackError } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user.id);
       if (playbackError) {
         const { error: restoreError } = await supabase.from('live_stream_credentials' as any).upsert({ stream_id: id, ...previous }, { onConflict: 'stream_id' });
         await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
@@ -3431,7 +3440,9 @@ function LiveDetail() {
         try { await disableProvisionedInput(previous.cf_live_input_id, supabase.functions.invoke); }
         catch { toast.warning('New camera saved, but the previous input could not be disabled. Cleanup is required.'); }
       }
-      setStream((prev: any) => (prev ? { ...prev, ...patch, ...privateCredentialRow(id, input!) } : prev));
+      const savedCredentials = privateCredentialRow(id, input);
+      if (activeViewer.current !== user.id) return;
+      setStream((prev: any) => (prev?.id === id ? { ...prev, ...patch, ...savedCredentials } : prev));
       setShowHostCameraEditor(true);
       setHostCameraPanelCollapsed(false);
       toast.success('Camera credentials saved. The room goes LIVE after browser ingest connects.');

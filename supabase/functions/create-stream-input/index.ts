@@ -2,13 +2,14 @@
 // Secret ingest credentials are returned only to the authenticated creator.
 import { verifyUser } from "../_shared/auth.ts";
 import { confirmedPrivateRecording, liveInputRecording, PRIVATE_FLEX_SIGNING_SETUP_ERROR } from "./privacy.ts";
+import { privateWhipStorageReady } from './storage-contract.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 const normalizeSecret = (value: string | undefined) => (value?.trim().replace(/^['"]|['"]$/g, "") ?? "").replace(/^Bearer\s+/i, "").trim();
-const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const providerUrl = (accountId: string, inputId = "") => `https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/live_inputs${inputId ? `/${encodeURIComponent(inputId)}` : ""}`;
 
 async function databaseOwnsInput(userId: string, inputId: string) {
@@ -50,6 +51,18 @@ Deno.serve(async (req) => {
       return json({ disabled: true });
     }
     if (body?.diagnose) return json({ error: "Diagnostic provider metadata is not available from this endpoint." }, 403);
+
+    const databaseUrl = Deno.env.get('SUPABASE_URL');
+    const databaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!databaseUrl || !databaseKey || !(await privateWhipStorageReady(projection => fetch(
+      `${databaseUrl}/rest/v1/${projection}`, {
+        headers: { apikey: databaseKey, Authorization: `Bearer ${databaseKey}` },
+        signal: AbortSignal.timeout(8000),
+      },
+    )))) {
+      // Current shared schema lacks this field. Never provision and then fall back to public storage.
+      return json({ error: 'Private broadcast storage is not ready. Stream creation is disabled until the approved storage rollout.', setup_code: 'PRIVATE_WHIP_STORAGE_REQUIRED' }, 503);
+    }
 
     const isPrivate = body?.is_private === true;
     const signingConfigured = !!(normalizeSecret(Deno.env.get("CLOUDFLARE_STREAM_SIGNING_KEY_ID")) && normalizeSecret(Deno.env.get("CLOUDFLARE_STREAM_SIGNING_JWK")));
