@@ -5574,6 +5574,7 @@ export type Database = {
           cf_live_input_id: string | null
           cf_rtmps_url: string | null
           cf_stream_key: string | null
+          cf_whip_url: string | null
           created_at: string
           stream_id: string
           updated_at: string
@@ -5582,6 +5583,7 @@ export type Database = {
           cf_live_input_id?: string | null
           cf_rtmps_url?: string | null
           cf_stream_key?: string | null
+          cf_whip_url?: string | null
           created_at?: string
           stream_id: string
           updated_at?: string
@@ -5590,6 +5592,7 @@ export type Database = {
           cf_live_input_id?: string | null
           cf_rtmps_url?: string | null
           cf_stream_key?: string | null
+          cf_whip_url?: string | null
           created_at?: string
           stream_id?: string
           updated_at?: string
