@@ -1,3 +1,4 @@
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -42,7 +43,7 @@ function ContentArchive() {
             {shown.map((i) => (
               <article key={i.kind + i.id} className="overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="relative aspect-square bg-muted">
-                  {i.media_url && (i.is_video ? <video src={i.media_url} controls className="h-full w-full object-cover" /> : <img src={i.media_url} alt={i.caption || i.label} className="h-full w-full object-cover" />)}
+                  {i.media_url && (i.kind === "story" ? (i.is_video ? <ProtectedVideo src={i.media_url} controls className="h-full w-full object-cover" /> : <ProtectedImage src={i.media_url} alt={i.caption || i.label} className="h-full w-full object-cover" />) : i.is_video ? <video src={i.media_url} controls className="h-full w-full object-cover" /> : <img src={i.media_url} alt={i.caption || i.label} className="h-full w-full object-cover" />)}
                   <span className="absolute left-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold">{i.label}</span>
                 </div>
                 <div className="p-2 text-xs">{i.caption && <p className="line-clamp-2">{i.caption}</p>}<p className="text-muted-foreground">{new Date(i.created_at).toLocaleDateString()}</p></div>

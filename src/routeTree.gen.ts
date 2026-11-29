@@ -63,6 +63,7 @@ import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminFinanceRouteImport } from './routes/admin_.finance'
 import { Route as AdminPerformanceRouteImport } from './routes/admin_.performance'
+import { Route as ApiSecureMediaRouteImport } from './routes/api/secure-media'
 import { Route as BazaarIndexRouteImport } from './routes/bazaar.index'
 import { Route as BazaarApplyRouteImport } from './routes/bazaar.apply'
 import { Route as BazaarCartRouteImport } from './routes/bazaar.cart'
@@ -407,6 +408,11 @@ const AdminFinanceRoute = AdminFinanceRouteImport.update({
 const AdminPerformanceRoute = AdminPerformanceRouteImport.update({
   id: '/admin_/performance',
   path: '/admin/performance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSecureMediaRoute = ApiSecureMediaRouteImport.update({
+  id: '/api/secure-media',
+  path: '/api/secure-media',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BazaarIndexRoute = BazaarIndexRouteImport.update({
@@ -843,6 +849,7 @@ export interface FileRoutesByFullPath {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
+  '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -969,6 +976,7 @@ export interface FileRoutesByTo {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
+  '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1098,6 +1106,7 @@ export interface FileRoutesById {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin_/finance': typeof AdminFinanceRoute
   '/admin_/performance': typeof AdminPerformanceRoute
+  '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1228,6 +1237,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/finance'
     | '/admin/performance'
+    | '/api/secure-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -1354,6 +1364,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/finance'
     | '/admin/performance'
+    | '/api/secure-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -1482,6 +1493,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin_/finance'
     | '/admin_/performance'
+    | '/api/secure-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -1597,6 +1609,7 @@ export interface RootRouteChildren {
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminPerformanceRoute: typeof AdminPerformanceRoute
+  ApiSecureMediaRoute: typeof ApiSecureMediaRoute
   BazaarApplyRoute: typeof BazaarApplyRoute
   BazaarCartRoute: typeof BazaarCartRoute
   BazaarCheckoutRoute: typeof BazaarCheckoutRoute
@@ -2041,6 +2054,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/performance'
       fullPath: '/admin/performance'
       preLoaderRoute: typeof AdminPerformanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/secure-media': {
+      id: '/api/secure-media'
+      path: '/api/secure-media'
+      fullPath: '/api/secure-media'
+      preLoaderRoute: typeof ApiSecureMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bazaar/': {
@@ -2680,6 +2700,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminPerformanceRoute: AdminPerformanceRoute,
+  ApiSecureMediaRoute: ApiSecureMediaRoute,
   BazaarApplyRoute: BazaarApplyRoute,
   BazaarCartRoute: BazaarCartRoute,
   BazaarCheckoutRoute: BazaarCheckoutRoute,

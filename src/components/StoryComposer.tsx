@@ -75,14 +75,15 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
         if (upErr) throw upErr;
         if (!it.video) {
           try {
-            const { data: link } = await supabase.storage.from("stories").createSignedUrl(path, 600);
-            const { data: mod } = await supabase.functions.invoke("moderate-image", { body: { image_url: link?.signedUrl } });
+            // Moderation already accepts data:image. Do not mint a transferable
+            // storage capability for an upload, even for its owner.
+            const image = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Upload failed")); reader.onerror = () => reject(new Error("Upload failed")); reader.readAsDataURL(it.file); });
+            const { data: mod } = await supabase.functions.invoke("moderate-image", { body: { image_url: image } });
             if (mod && (mod as any).allowed === false) { await supabase.storage.from("stories").remove([path]); throw new Error(`Blocked: ${(mod as any).reason || "inappropriate content"}`); }
           } catch (e: any) { if (String(e?.message).startsWith("Blocked")) throw e; }
         }
-        const { data: pub } = supabase.storage.from("stories").getPublicUrl(path);
         const { error } = await supabase.from("stories").insert({
-          user_id: user.id, username: profile.username, avatar_url: profile.avatar_url, image_url: pub.publicUrl,
+          user_id: user.id, username: profile.username, avatar_url: profile.avatar_url, image_url: path,
           caption: i === 0 && caption.trim() ? caption.trim().slice(0, 300) : null, visibility,
           media_type: it.video ? "video" : "image", sequence_id: sequence, overlays: it.overlays as any,
         });

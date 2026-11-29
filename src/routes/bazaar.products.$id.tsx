@@ -23,14 +23,13 @@ const productQuery = (id: string) => queryOptions({ queryKey: ["bazaar-shopping"
 }, staleTime: 0 });
 
 export const Route = createFileRoute("/bazaar/products/$id")({
-  loader: async ({ context, params }) => { const p = await context.queryClient.ensureQueryData(productQuery(params.id)); if (!p) throw notFound(); return { title: p.title, description: p.description?.slice(0, 160) || `Shop ${p.title} from ${p.bazaar_stores.name} on PB Bazaar.`, image: p.images[0] }; },
+  loader: async ({ context, params }) => { const p = await context.queryClient.ensureQueryData(productQuery(params.id)); if (!p) throw notFound(); return { title: p.title, description: p.description?.slice(0, 160) || `Shop ${p.title} from ${p.bazaar_stores.name} on PB Bazaar.` }; },
   head: ({ loaderData }) => ({ meta: [
     { title: `${loaderData?.title ?? "Product unavailable"} — PB Bazaar` },
     { name: "description", content: loaderData?.description ?? "Browse published retail products on PB Bazaar." },
     { property: "og:title", content: `${loaderData?.title ?? "Product unavailable"} — PB Bazaar` },
     { property: "og:description", content: loaderData?.description ?? "Shop approved PB Bazaar stores." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
-    ...(loaderData?.image?.startsWith("https://") ? [{ property: "og:image", content: loaderData.image }, { name: "twitter:image", content: loaderData.image }] : []),
   ] }),
   component: ProductPage,
   notFoundComponent: () => <AppShell><div className="mx-auto max-w-6xl space-y-4 px-4 py-10"><h1 className="text-2xl font-bold">Product unavailable</h1><p className="text-muted-foreground">This product is not currently published in an open store.</p><Button asChild><Link to="/bazaar">Back to PB Bazaar</Link></Button></div></AppShell>,

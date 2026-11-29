@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { verifyTurnstileToken, hashIp } from "@/lib/turnstile.server";
+import { recordBetaRequest } from "@/lib/betaRequestSecurity";
 
 const schema = z.object({
   email: z.string().email().max(255),
@@ -52,55 +53,18 @@ export const Route = createFileRoute("/api/public/beta-request")({
         const ip = getClientIp(request);
         const ipHash = hashIp(ip);
 
-        // Rate limit: 1 request per email per 24 hours
-        const { data: recentEmail } = await supabaseAdmin
-          .from("beta_access_requests")
-          .select("id, created_at")
-          .eq("email", normalizedEmail)
-          .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-          .limit(1)
-          .maybeSingle();
-
-        if (recentEmail) {
-          return Response.json(
-            { ok: false, error: "You’ve already requested beta access with this email. Please wait for your invite." },
-            { status: 429 },
-          );
+        // Neither email existence nor throttling is disclosed. Keep the verification
+        // boundary and both existing limits, with fixed responses and no PII logs.
+        try {
+          await recordBetaRequest(supabaseAdmin, {
+            email: normalizedEmail, name: name?.trim() || null, role,
+            message: message?.trim() || null, ip_hash: ipHash,
+            user_agent: request.headers.get("user-agent") || null,
+          });
+          return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+        } catch {
+          return Response.json({ ok: false, error: "Could not save your request. Please try again." }, { status: 503, headers: { "Cache-Control": "no-store" } });
         }
-
-        // Rate limit: 10 requests per IP per hour
-        const { count: ipCount, error: ipCountError } = await supabaseAdmin
-          .from("beta_access_requests")
-          .select("*", { count: "exact", head: true })
-          .eq("ip_hash", ipHash)
-          .gte("created_at", new Date(Date.now() - 60 * 60 * 1000).toISOString());
-
-        if (ipCountError) {
-          console.error("Rate limit IP count error:", ipCountError);
-        }
-        if ((ipCount ?? 0) >= 10) {
-          return Response.json(
-            { ok: false, error: "Too many requests from this network. Please try again in an hour." },
-            { status: 429 },
-          );
-        }
-
-        // Insert request
-        const { error: insertError } = await supabaseAdmin.from("beta_access_requests").insert({
-          email: normalizedEmail,
-          name: name?.trim() || null,
-          role,
-          message: message?.trim() || null,
-          ip_hash: ipHash,
-          user_agent: request.headers.get("user-agent") || null,
-        });
-
-        if (insertError) {
-          console.error("Beta request insert error:", insertError);
-          return Response.json({ ok: false, error: "Could not save your request. Please try again." }, { status: 500 });
-        }
-
-        return Response.json({ ok: true });
       },
     },
   },

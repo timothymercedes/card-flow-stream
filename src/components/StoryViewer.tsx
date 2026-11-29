@@ -1,3 +1,4 @@
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -197,12 +198,12 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
         {/* media */}
         <div className="absolute inset-0 touch-none" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; setPaused(false); }} data-testid="story-stage">
           {s.media_type === "video" ? (
-            <video key={s.id} ref={videoRef} src={s.image_url} autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture
+            <ProtectedVideo key={s.id} ref={videoRef} src={s.image_url} autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture
               className="pointer-events-none h-full w-full object-contain"
               onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(Math.min(1, v.currentTime / Math.min(v.duration, 60))); if (v.currentTime >= 60) next(); }}
               onEnded={next} />
           ) : (
-            <img key={s.id} src={s.image_url} alt={s.caption || `Story by @${s.username}`} draggable={false} className="pointer-events-none h-full w-full object-contain" />
+            <ProtectedImage key={s.id} src={s.image_url} alt={s.caption || `Story by @${s.username}`} draggable={false} className="pointer-events-none h-full w-full object-contain" />
           )}
           {s.overlays.map((o, i) => (
             <span key={i} className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${o.kind === "sticker" ? "text-5xl drop-shadow" : "max-w-[85%] rounded-lg bg-black/55 px-3 py-1.5 text-center text-lg font-bold text-white"}`} style={{ left: `${o.x}%`, top: `${o.y}%` }}>{o.value}</span>

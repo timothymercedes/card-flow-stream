@@ -5,11 +5,12 @@ import { AppShell } from "@/components/AppShell";
 import { adminListClaims, adminDecideClaim, getEvidenceSignedUrl } from "@/lib/insurance.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { fetchProtectedMedia } from "@/lib/protectedMedia";
 import { FinancialAdminGate } from "@/components/admin/FinancialAdminGate";
 import { Shield, AlertTriangle, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/insurance-claims")({
-  head: () => ({ meta: [{ title: "Insurance claims — Admin" }] }),
+  head: () => ({ meta: [{ title: "Insurance Claims — PullBid Live Administration" }, { name: "description", content: "Authorized insurance claim review." }, { property: "og:title", content: "Insurance Claims — PullBid Live Administration" }, { property: "og:description", content: "Authorized insurance claim review." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: () => <FinancialAdminGate><AdminInsuranceClaims /></FinancialAdminGate>,
 });
 
@@ -45,10 +46,12 @@ function AdminInsuranceClaims() {
     setEvidence((data ?? []) as any);
   }
 
-  async function viewFile(path: string) {
+  async function viewFile(evidenceId: string) {
     try {
-      const { url } = await sign({ data: { filePath: path } });
-      window.open(url, "_blank");
+      const { url } = await sign({ data: { evidenceId } });
+      const blob = await fetchProtectedMedia(url);
+      window.open(blob, "_blank", "noopener,noreferrer");
+      window.setTimeout(() => URL.revokeObjectURL(blob), 60_000);
     } catch (e: any) { toast.error(e?.message || "Could not open file"); }
   }
 
@@ -120,7 +123,7 @@ function AdminInsuranceClaims() {
                 <p className="mb-1 text-xs font-semibold">Evidence ({evidence.length})</p>
                 <div className="space-y-1">
                   {evidence.map((e) => (
-                    <button key={e.id} onClick={() => viewFile(e.file_path)}
+                    <button key={e.id} onClick={() => viewFile(e.id)}
                       className="block w-full truncate rounded-lg border border-border px-2 py-1.5 text-left text-xs hover:bg-muted/30">
                       📎 {e.file_path.split("/").pop()}
                     </button>

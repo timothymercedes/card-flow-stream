@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { auditRange, orderAuditFilter } from "./orderAuditSecurity";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertOwner(supabase: any, userId: string) {
@@ -232,7 +233,9 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertOwner(supabase, userId);
-    const { since, until } = resolveRange(data);
+    const active = await supabase.rpc("security_actor_active" as any);
+    if (active.error || active.data !== true) throw new Error("Owner account is not active.");
+    const { since, until } = auditRange(data);
     let q = supabase
       .from("orders")
       .select(
@@ -245,9 +248,8 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
     if (data.sellerId) q = q.eq("seller_id", data.sellerId);
     if (data.paymentStatus) q = q.eq("payment_status", data.paymentStatus);
     if (data.search) {
-      const term = data.search.trim();
-      // Search by order number OR title
-      q = q.or(`order_number.ilike.%${term}%,title.ilike.%${term}%`);
+      const filter = orderAuditFilter(data.search);
+      if (filter) q = q.or(filter);
     }
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);

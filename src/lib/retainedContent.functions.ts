@@ -2,14 +2,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RetainedItem } from "./retainedContent";
+import { mediaReference } from "./securityMediaPolicy";
 
 async function staff(ctx: { supabase: any; userId: string }) {
-  const { data } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).in("role", ["admin", "owner", "moderator"]);
-  if (!data?.length) throw new Error("forbidden");
+  const active = await ctx.supabase.rpc("security_actor_active");
+  if (active.error || active.data !== true) throw new Error("forbidden");
+  const { data, error } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).in("role", ["admin", "owner", "moderator"]);
+  if (error || !data?.length) throw new Error("forbidden");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as any;
 }
-const storyPath = (u: string) => u.split("/stories/").pop()?.split("?")[0] || "";
 
 export const listRetainedContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -27,18 +29,16 @@ export const listRetainedContent = createServerFn({ method: "POST" })
     const { data: reps } = ids.length ? await db.from("user_reports").select("target_id").in("target_id", ids) : { data: [] };
     const counts = new Map<string, number>();
     for (const r of reps || []) counts.set(r.target_id, (counts.get(r.target_id) || 0) + 1);
-    const paths = (stories.data || []).map((s: any) => storyPath(s.image_url)).filter(Boolean);
-    const { data: signed } = paths.length ? await db.storage.from("stories").createSignedUrls(paths, 600) : { data: [] };
-    const byPath = new Map((signed || []).map((x: any) => [x.path, x.signedUrl]));
     const pick = (r: any, kind: "post" | "story"): RetainedItem => ({
       id: r.id, kind, user_id: r.user_id, caption: r.caption, created_at: r.created_at, visibility: r.visibility,
-      media_url: kind === "story" ? (byPath.get(storyPath(r.image_url)) as string) || null : r.image_url,
+      media_url: kind === "story" ? (!r.deleted_at || Date.parse(r.retain_until ?? "") > Date.now() ? mediaReference("story", r.id, true, data.reason) : null) : r.image_url,
       moderation_status: r.moderation_status, deleted_at: r.deleted_at, deleted_by: r.deleted_by, deletion_reason: r.deletion_reason,
       previous_visibility: r.previous_visibility, retain_until: r.retain_until, expires_at: r.expires_at ?? null, report_count: counts.get(r.id) || 0,
     });
     const items = [...(posts.data || []).map((r: any) => pick(r, "post")), ...(stories.data || []).map((r: any) => pick(r, "story"))]
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
-    await db.from("admin_action_log").insert({ admin_id: context.userId, action: "retained_content.viewed", target_table: "profiles", target_id: prof.id, subject_user_id: prof.id, reason: data.reason, after_state: { items: items.length, deleted: items.filter((i) => i.deleted_at).length } });
+    const audit = await db.from("admin_action_log").insert({ admin_id: context.userId, action: "retained_content.viewed", target_table: "profiles", target_id: prof.id, subject_user_id: prof.id, reason: data.reason, after_state: { items: items.length, deleted: items.filter((i) => i.deleted_at).length } });
+    if (audit.error) throw new Error("Review could not be recorded.");
     return { profile: { id: prof.id, username: prof.username }, items };
   });
 

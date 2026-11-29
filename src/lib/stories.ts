@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { mediaReference, storageObjectPath } from "./securityMediaPolicy";
 
 export type StoryOverlay = { kind: "text" | "sticker"; value: string; x: number; y: number };
 export type Story = {
@@ -17,17 +18,13 @@ export const IMAGE_SECONDS = 5;
 export const MAX_VIDEO_SECONDS = 60;
 
 export function storyPath(url: string) {
-  return url.split("/stories/").pop()?.split("?")[0] || "";
+  return storageObjectPath(url, "stories") ?? "";
 }
 
-/** Sign private story media; rows the viewer can't open are dropped. */
+/** Compatibility name: all media authorization happens at the byte-serving endpoint. */
 export async function signStories(rows: any[]): Promise<Story[]> {
-  const norm: Story[] = rows.map((r) => ({ ...r, overlays: Array.isArray(r.overlays) ? r.overlays : [], media_type: r.media_type || "image" }));
-  const paths = norm.map((r) => storyPath(r.image_url)).filter(Boolean);
-  if (!paths.length) return [];
-  const { data } = await supabase.storage.from("stories").createSignedUrls(paths, 600);
-  const by = new Map((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
-  return norm.filter((r) => by.has(storyPath(r.image_url))).map((r) => ({ ...r, image_url: by.get(storyPath(r.image_url))! }));
+  return rows.map((r) => ({ ...r, image_url: mediaReference("story", r.id),
+    overlays: Array.isArray(r.overlays) ? r.overlays : [], media_type: r.media_type || "image" }));
 }
 
 /** Group by creator, oldest first inside a group; groups with unseen stories come first. */

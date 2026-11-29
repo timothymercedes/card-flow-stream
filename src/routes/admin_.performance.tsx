@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { Activity, AlertTriangle, Gauge, RefreshCw, ShieldCheck, Trash2, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Gauge, RefreshCw, ShieldCheck, Zap } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin_/performance")({
-  head: () => ({ meta: [{ title: "Performance — Admin" }] }),
+  head: () => ({ meta: [{ title: "Performance — PullBid Live Administration" }, { name: "description", content: "Authorized performance and error monitoring." }, { property: "og:title", content: "Performance — PullBid Live Administration" }, { property: "og:description", content: "Authorized performance and error monitoring." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AdminPerformance,
 });
 
@@ -81,11 +81,6 @@ function AdminPerformance() {
   async function toggleAlert(a: Alert) {
     const { error } = await supabase.from("perf_alerts").update({ enabled: !a.enabled }).eq("id", a.id);
     if (error) toast.error(error.message); else loadAll();
-  }
-  async function purge() {
-    if (!confirm("Purge metrics older than 7 days and errors older than 30 days?")) return;
-    const { error } = await supabase.rpc("purge_old_perf_data");
-    if (error) toast.error(error.message); else { toast.success("Purged"); loadAll(); }
   }
 
   if (!user) return <AppShell><div className="p-8 text-center text-sm">Sign in.</div></AppShell>;
@@ -230,12 +225,6 @@ function AdminPerformance() {
             ))}
           </div>
         </Card>
-
-        <div className="flex justify-end">
-          <button onClick={purge} className="inline-flex items-center gap-1 rounded-md bg-muted px-3 py-1.5 text-xs">
-            <Trash2 className="h-3 w-3" /> Purge old data
-          </button>
-        </div>
 
         <p className="text-[10px] text-muted-foreground">
           Phase B (load testing): k6 scripts and capacity report to be generated in the next iteration.

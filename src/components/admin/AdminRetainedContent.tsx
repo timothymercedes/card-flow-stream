@@ -1,3 +1,4 @@
+import { ProtectedImage } from "@/components/ProtectedMedia";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -55,7 +56,7 @@ export function AdminRetainedContent() {
               const st = retainedStatus(i);
               return (
                 <article key={i.kind + i.id} className="overflow-hidden rounded-2xl border border-border bg-card">
-                  {i.media_url ? <img src={i.media_url} alt="" className="h-44 w-full object-cover" /> : <div className="flex h-24 items-center justify-center bg-muted text-xs text-muted-foreground">No media</div>}
+                  {i.media_url ? (i.kind === "story" ? <ProtectedImage src={i.media_url} alt="" className="h-44 w-full object-cover" /> : <img src={i.media_url} alt="" className="h-44 w-full object-cover" />) : <div className="flex h-24 items-center justify-center bg-muted text-xs text-muted-foreground">No media</div>}
                   <div className="space-y-1 p-3 text-xs">
                     <div className="flex flex-wrap gap-1">
                       <span className="rounded bg-muted px-1.5 py-0.5 font-bold uppercase">{i.kind}</span>

@@ -1,3 +1,4 @@
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -53,7 +54,7 @@ export function StoryHighlights({ userId }: { userId: string }) {
             <div key={h.id} role="listitem" className="flex flex-shrink-0 flex-col items-center gap-1">
               <button aria-label={`Open highlight ${h.title}`} onClick={() => { const s = h.items.map((id) => media[id]).filter(Boolean) as Story[]; if (s.length) setView(s); else toast("This highlight is empty"); }}
                 className="h-16 w-16 overflow-hidden rounded-full border-2 border-border bg-muted p-0.5">
-                {cover ? (cover.media_type === "video" ? <video src={cover.image_url} muted className="h-full w-full rounded-full object-cover" /> : <img src={cover.image_url} alt="" className="h-full w-full rounded-full object-cover" />) : <span className="flex h-full items-center justify-center text-lg font-bold">{h.title[0]}</span>}
+                {cover ? (cover.media_type === "video" ? <ProtectedVideo src={cover.image_url} muted className="h-full w-full rounded-full object-cover" /> : <ProtectedImage src={cover.image_url} alt="" className="h-full w-full rounded-full object-cover" />) : <span className="flex h-full items-center justify-center text-lg font-bold">{h.title[0]}</span>}
               </button>
               <span className="max-w-[72px] truncate text-[11px] font-medium">{h.title}</span>
               {owner && <div className="flex gap-0.5 text-muted-foreground">
@@ -118,7 +119,7 @@ function HighlightEditor({ userId, highlight, count, onClose, onSaved }: { userI
           {mine.map((s) => { const on = picked.includes(s.id); return (
             <div key={s.id} className="relative aspect-[9/16] overflow-hidden rounded-md bg-black">
               <button aria-pressed={on} aria-label={on ? "Remove story" : "Add story"} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== s.id) : [...p, s.id]))} className="h-full w-full">
-                {s.media_type === "video" ? <video src={s.image_url} muted className="h-full w-full object-cover" /> : <img src={s.image_url} alt="" className="h-full w-full object-cover" />}
+                {s.media_type === "video" ? <ProtectedVideo src={s.image_url} muted className="h-full w-full object-cover" /> : <ProtectedImage src={s.image_url} alt="" className="h-full w-full object-cover" />}
               </button>
               {on && <span className="pointer-events-none absolute left-1 top-1 rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{picked.indexOf(s.id) + 1}</span>}
               {on && <button aria-label="Use as cover" onClick={() => setCover(s.id)} className={`absolute bottom-1 right-1 rounded-full px-1 text-xs ${cover === s.id ? "bg-primary text-primary-foreground" : "bg-black/60 text-white"}`}>★</button>}

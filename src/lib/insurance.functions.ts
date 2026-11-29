@@ -2,7 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { mediaReference } from "./securityMediaPolicy";
 import { getDefaultProvider, getInsuranceProvider } from "@/server/insurance/index";
 
 // ---------- Quote ----------
@@ -16,6 +16,7 @@ export const quoteInsurance = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let coverage = data.coverageCents ?? 0;
     if (!coverage && data.orderId) {
       const { data: order } = await supabaseAdmin
@@ -44,6 +45,7 @@ export const attachInsuranceAtCheckout = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
     const { data: order } = await supabaseAdmin
       .from("orders").select("id, buyer_id, seller_id, amount, insurance_status").eq("id", data.orderId).single();
@@ -84,6 +86,7 @@ export const sellerAddInsurance = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
     const { data: order } = await supabaseAdmin
       .from("orders").select("id, seller_id, amount, insurance_status, label_url").eq("id", data.orderId).single();
@@ -123,6 +126,7 @@ export const getOrderInsurance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
     const { data: order } = await supabaseAdmin
       .from("orders")
@@ -157,6 +161,7 @@ export const submitClaim = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
     const { data: order } = await supabaseAdmin
       .from("orders").select("id, seller_id, insurance_status, insurance_provider, insurance_coverage_cents")
@@ -211,10 +216,10 @@ export const submitClaim = createServerFn({ method: "POST" })
   });
 
 // ---------- Admin: list claims ----------
-async function assertAdmin(userId: string) {
-  const { data } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId).in("role", ["owner", "admin"]);
-  if (!(data ?? []).length) throw new Error("Admin only");
+async function assertAdmin(ctx: { supabase: any; userId: string }) {
+  const active = await ctx.supabase.rpc("security_actor_active");
+  const { data, error } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).in("role", ["owner", "admin"]);
+  if (active.error || active.data !== true || error || !data?.length) throw new Error("Admin only");
 }
 
 export const adminListClaims = createServerFn({ method: "GET" })
@@ -225,7 +230,8 @@ export const adminListClaims = createServerFn({ method: "GET" })
     }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertAdmin(context);
     let q = supabaseAdmin
       .from("insurance_claims" as any)
       .select("id, order_id, claimant_user_id, reason, status, claim_amount_cents, reimbursed_cents, created_at, provider_code, admin_notes")
@@ -261,7 +267,8 @@ export const adminDecideClaim = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertAdmin(context);
     const update: any = {
       status: data.decision,
       admin_notes: data.notes ?? null,
@@ -301,26 +308,13 @@ export const adminDecideClaim = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// ---------- Signed URL for evidence file (read) ----------
+// Compatibility name: evidence UUIDs resolve to request-authorized app references only.
 export const getEvidenceSignedUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ filePath: z.string() }).parse(d))
+  .inputValidator((d) => z.object({ evidenceId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    // Verify user can see the file (admin OR owner of the claim)
-    const { data: row } = await supabaseAdmin
-      .from("insurance_claim_evidence" as any)
-      .select("uploaded_by, claim:insurance_claims(claimant_user_id)")
-      .eq("file_path", data.filePath)
-      .maybeSingle();
-    const isAdmin = await supabaseAdmin
-      .from("user_roles").select("role").eq("user_id", context.userId).in("role", ["owner", "admin"]);
-    const canRead =
-      (isAdmin.data ?? []).length > 0 ||
-      (row as any)?.uploaded_by === context.userId ||
-      (row as any)?.claim?.claimant_user_id === context.userId;
-    if (!canRead) throw new Error("Forbidden");
-    const { data: signed, error } = await supabaseAdmin.storage
-      .from("insurance-evidence").createSignedUrl(data.filePath, 60 * 10);
-    if (error) throw new Error(error.message);
-    return { url: signed.signedUrl };
+    const { data: row, error } = await context.supabase.from("insurance_claim_evidence")
+      .select("id").eq("id", data.evidenceId).maybeSingle();
+    if (error || !row) throw new Error("Media unavailable.");
+    return { url: mediaReference("claim", row.id) };
   });

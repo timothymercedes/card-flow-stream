@@ -1,3 +1,4 @@
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { StoryRail } from "@/components/StoryRail";
@@ -36,7 +37,7 @@ function StoriesPage() {
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {stories.map((s, i) => (
             <button key={s.id} onClick={() => setOpen(i)} className="relative aspect-[9/16] overflow-hidden rounded-lg bg-muted">
-              {s.media_type === "video" ? <video src={s.image_url} muted playsInline className="h-full w-full object-cover" /> : <img src={s.image_url} loading="lazy" className="h-full w-full object-cover" alt={s.caption || `Story by @${s.username}`} />}
+              {s.media_type === "video" ? <ProtectedVideo src={s.image_url} muted playsInline className="h-full w-full object-cover" /> : <ProtectedImage src={s.image_url} loading="lazy" className="h-full w-full object-cover" alt={s.caption || `Story by @${s.username}`} />}
               <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-2 py-1 text-left text-[10px] text-white">@{s.username}</span>
             </button>
           ))}
