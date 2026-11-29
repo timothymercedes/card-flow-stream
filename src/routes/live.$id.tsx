@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
 import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/lib/liveIngest';
 import { purchaseLiveAuctionNow } from '@/lib/liveAuction';
-import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS } from '@/lib/liveStreamAccess';
+import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS, mergePublicStreamUpdate } from '@/lib/liveStreamAccess';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields } from '@/lib/liveProvisioning';
 import { notifyGoingLive } from '@/lib/push.functions';
 import { supabase } from "@/integrations/supabase/client";
@@ -814,7 +814,7 @@ function LiveDetail() {
               playSfx("bid", 0.4);
               setHypeTick(Date.now());
             }
-            return next;
+            return mergePublicStreamUpdate(prev, next);
           });
         },
       )

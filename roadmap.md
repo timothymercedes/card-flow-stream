@@ -17,6 +17,9 @@
 
 # Current work
 
+## Urgent Live security revalidation (Nov 29, 2026; owner-confirmed 61 anonymously readable ended WHIP rows)
+- [x] Revalidated the unapplied private-WHIP cutover and all app reader/writer paths; fixed realtime owner-credential preservation. Actual anon/owner/viewer/public-HLS PostgREST checks, auction JWT roles, 634 app tests and mocked OBS 1280/390/360 flows pass. Real host-viewer playback/physical devices remain unverified; no production/provider access or deployment.
+
 ## Streaming audit addendum: auction RPC authorization (Nov 29, 2026; unapplied candidates only)
 - [x] Replaced client-forgeable transaction GUC with owner-derived SECURITY INVOKER trigger context; tested owner-only RLS, cohost/admin roles and anti-snipe persistence on disposable PostgreSQL/PostgREST.
 - [x] Captured current bid/finalize/sweep behavior and prepared unapplied server-side Flex denial, expiry-checked finalization, and atomic instant-win candidates without production changes.
