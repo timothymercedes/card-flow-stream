@@ -108,7 +108,11 @@ function classifyBook(args: {
 export async function computeCollectionBooks(
   supabaseAdmin: any,
   userId: string,
+  // Card catalogs (card_identities, card_sets) are staff-only tables; callers
+  // that read user data with the caller's client pass a server catalog reader.
+  catalog?: any,
 ): Promise<CollectionBook[]> {
+  const catalogDb = catalog ?? supabaseAdmin;
   const { data: cards, error } = await supabaseAdmin
     .from("vault_cards")
     .select("id, name, image_url, estimated_value, market_price, category, tcg_set, tcg_number, card_identity_id")
@@ -124,7 +128,7 @@ export async function computeCollectionBooks(
   const idMap = new Map<string, any>();
   for (let i = 0; i < identityIds.length; i += 300) {
     const slice = identityIds.slice(i, i + 300);
-    const { data: ids } = await supabaseAdmin
+    const { data: ids } = await catalogDb
       .from("card_identities")
       .select("id, set_name, set_code, number, category, image_url")
       .in("id", slice);
@@ -165,7 +169,7 @@ export async function computeCollectionBooks(
   const bookList = [...books.values()].filter((b) => b.setName && b.setName !== "Other Cards");
 
   const officialTotals = await loadSetTotals(
-    supabaseAdmin,
+    catalogDb,
     bookList.map((b) => ({ category: b.category, setName: b.setName })),
   );
 
@@ -174,7 +178,7 @@ export async function computeCollectionBooks(
   const unknownOriginal = [...new Set(unknownBooks.map((b) => b.setName))];
   for (let i = 0; i < unknownOriginal.length; i += 50) {
     const slice = unknownOriginal.slice(i, i + 50);
-    const { data: idents } = await supabaseAdmin
+    const { data: idents } = await catalogDb
       .from("card_identities")
       .select("set_name, number")
       .in("set_name", slice)
@@ -678,7 +682,8 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId, supabase } = context;
-    const books = await computeCollectionBooks(supabase, userId);
+    const { supabaseAdmin: catalogAdmin } = await import("@/integrations/supabase/client.server");
+    const books = await computeCollectionBooks(supabase, userId, catalogAdmin);
 
     // Favorited sets (collection goals) get top priority.
     const { data: goalRows } = await supabase
@@ -704,7 +709,7 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
     const nowIso = new Date().toISOString();
     const groups: any[] = [];
     for (const b of target) {
-      const { data: universe } = await supabase
+      const { data: universe } = await catalogAdmin
         .from("card_identities")
         .select("name, number, image_url, market_value_cents, rarity")
         .eq("set_name", b.setName)

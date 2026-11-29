@@ -173,8 +173,8 @@ function Market() {
     let live = true;
     void Promise.all([
       supabase.rpc("public_listing_boosts", { _department: department }),
-      supabase.from("listing_boost_settings").select("feed_percent").maybeSingle(),
-    ]).then(([b, s]) => { if (!live) return; setBoosts(((b.data as unknown) as BoostCandidate[]) ?? []); if (s.data) setFeedPercent(s.data.feed_percent); });
+      supabase.rpc("public_boost_feed_percent"),
+    ]).then(([b, s]) => { if (!live) return; setBoosts(((b.data as unknown) as BoostCandidate[]) ?? []); if (typeof s.data === "number") setFeedPercent(s.data); });
     return () => { live = false; };
   }, [department, seed]);
   const feed = useMemo(() => {

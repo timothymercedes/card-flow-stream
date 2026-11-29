@@ -12484,6 +12484,7 @@ export type Database = {
       is_bid_restricted: { Args: { _user: string }; Returns: boolean }
       is_in_quiet_hours: { Args: { _user_id: string }; Returns: boolean }
       is_seller_verified: { Args: { _user_id: string }; Returns: boolean }
+      is_staff_viewer: { Args: never; Returns: boolean }
       is_stream_staff: {
         Args: { _stream_id: string; _user: string }
         Returns: boolean
@@ -12692,6 +12693,7 @@ export type Database = {
         Args: { _amount: number; _stream_id: string }
         Returns: Json
       }
+      public_boost_feed_percent: { Args: never; Returns: number }
       public_listing_boosts: { Args: { _department?: string }; Returns: Json }
       public_profile_by_username: {
         Args: { _username: string }

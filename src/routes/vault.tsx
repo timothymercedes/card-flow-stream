@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { searchTcgCatalog } from "@/lib/catalogReads.functions";
 import { propagateIdentityPrice, resolveMasterIdentity } from "@/lib/cardIdentity.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { VaultAddItemDialog } from "@/components/VaultAddItemDialog";
@@ -407,16 +408,9 @@ function Vault() {
     const cn = cleanSearchText(opts.name).toLowerCase();
     if (!cn) return [];
     try {
-      let q = supabase
-        .from("tcg_prices")
-        .select("tcgplayer_product_id, name, set_name, number, image_url, market_price, low_price, mid_price")
-        .eq("game", game)
-        .limit(12);
-      // Prefer exact-ish match, fall back to ILIKE
-      q = q.ilike("clean_name", `%${cn}%`);
-      if (opts.set) q = q.ilike("set_name", `%${opts.set}%`);
-      const { data } = await q;
-      const rows = data || [];
+      const rows: any[] = await searchTcgCatalog({
+        data: { game, cleanName: cn, set: opts.set || undefined, limit: 12 },
+      });
       return rows.map((r: any): Alt => ({
         id: `csv-${game}-${r.tcgplayer_product_id}`,
         name: r.name,

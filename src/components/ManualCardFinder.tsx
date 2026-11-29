@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, Loader2, Clock, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { searchTcgCatalog } from "@/lib/catalogReads.functions";
 
 /**
  * PriceCharting-style fallback browser. Searches the free Pokémon TCG API
@@ -236,16 +237,15 @@ export function ManualCardFinder({ onPick, onClose, initialQuery = "" }: Props) 
         }
         // 2) Local catalog (One Piece / Lorcana / DBSFW / SW Unlimited / FAB / cached Pokémon)
         if (trimmed.length >= 2) {
-          let q = supabase
-            .from("tcg_prices")
-            .select("tcgplayer_product_id, name, set_name, number, rarity, image_url, market_price")
-            .ilike("name", `%${trimmed}%`)
-            .order("market_price", { ascending: false, nullsFirst: false })
-            .limit(30);
-          if (setQuery.trim()) q = q.ilike("set_name", `%${setQuery.trim()}%`);
-          if (number.trim()) q = q.ilike("number", `%${number.trim().split("/")[0]}%`);
-          if (rarity) q = q.ilike("rarity", `%${rarity}%`);
-          const { data } = await q;
+          const data: any[] = await searchTcgCatalog({
+            data: {
+              name: trimmed,
+              set: setQuery.trim() || undefined,
+              number: number.trim().split("/")[0] || undefined,
+              rarity: rarity || undefined,
+              limit: 30,
+            },
+          }).catch(() => []);
           for (const row of data || []) {
             const id = `tcg-${row.tcgplayer_product_id}`;
             if (list.some((c) => c.id === id)) continue;

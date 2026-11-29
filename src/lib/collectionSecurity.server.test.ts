@@ -27,7 +27,12 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   } }; return b;
 } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => { throw new Error("Privileged listing access forbidden."); } } }));
+// Only the staff-only card catalogs may be read with the server client; listings
+// and vault rows must still go through the caller's own access rules.
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: (table: string) => {
+  if (table === "card_sets" || table === "card_identities") return callerQuery(table);
+  throw new Error("Privileged listing access forbidden.");
+} } }));
 import { getMissingCardCenter } from "./collection.functions";
 beforeEach(() => { state.userId = "member"; state.calls = []; state.failListings = false; });
 describe("actual Missing Cards Center with caller RLS fixture", () => {

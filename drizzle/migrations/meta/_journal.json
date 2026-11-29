@@ -554,6 +554,27 @@
       "when": 1795992611710,
       "tag": "0078_security_0083_presence_scoped",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795993932877,
+      "tag": "0079_security_0084_real_read_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795993989749,
+      "tag": "0080_security_0085_staff_viewer_helper",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1795994204058,
+      "tag": "0081_security_0086_boost_settings_scope",
+      "breakpoints": true
     }
   ]
 }
