@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
 
 let _stripe: Stripe | null = null;
 
@@ -137,13 +138,21 @@ export function calculateFees(
     commissionRate?: number;
     /** Exact commission (weekly tiered policy); overrides commissionRate math. */
     commissionCentsOverride?: number;
+    /**
+     * Other non-processing amounts the Stripe charge also carries (shipping,
+     * sales tax, buyer-paid insurance). They never affect the platform fee
+     * threshold or commission, but they are part of the grossed-up
+     * processing-fee base. Callers still add them to the charge themselves:
+     * buyerTotal excludes them.
+     */
+    extraChargeCents?: number;
     feeSplitMode?: "buyer" | "split" | "seller_absorbed";
   },
 ) {
   const platformFee =
     typeof opts?.platformFeeCentsOverride === "number"
       ? Math.max(0, Math.round(opts.platformFeeCentsOverride))
-      : BUYER_PLATFORM_FEE_CENTS;
+      : marketplaceBuyerPlatformFeeCents(subtotalCents);
   const intlFee = opts?.isInternational
     ? Math.round(subtotalCents * INTL_PROCESSING_FEE_RATE)
     : 0;
@@ -158,19 +167,21 @@ export function calculateFees(
   const commissionCents = typeof opts?.commissionCentsOverride === "number"
     ? Math.max(0, Math.round(opts.commissionCentsOverride))
     : Math.round(subtotalCents * commissionRate);
+  const extraChargeCents = Math.max(0, Math.round(opts?.extraChargeCents ?? 0));
   const preFeeBuyerCents = subtotalCents + platformFee + intlFee;
+  const processingBaseCents = preFeeBuyerCents + extraChargeCents;
 
   const splitMode = opts?.feeSplitMode ?? "buyer";
   const buyerProcessingFee = splitMode === "seller_absorbed"
     ? 0
     : splitMode === "split"
-      ? buyerHalfStripeFeeCents(preFeeBuyerCents)
-      : grossedUpStripeFeeCents(preFeeBuyerCents);
+      ? buyerHalfStripeFeeCents(processingBaseCents)
+      : grossedUpStripeFeeCents(processingBaseCents);
   const buyerTotal = preFeeBuyerCents + buyerProcessingFee;
 
   // Actual Stripe fee Stripe will deduct from the charge on the buyer total.
   const totalProcessingFee = Math.round(
-    buyerTotal * STRIPE_PROCESSING_RATE + STRIPE_PROCESSING_FIXED_CENTS,
+    (buyerTotal + extraChargeCents) * STRIPE_PROCESSING_RATE + STRIPE_PROCESSING_FIXED_CENTS,
   );
   const sellerProcessingFee = splitMode === "seller_absorbed"
     ? totalProcessingFee
@@ -200,6 +211,8 @@ export function calculateFees(
     sellerNet,
     buyerServiceFee: platformFee,
     buyerTotal,
+    extraChargeCents,
+    processingBaseCents,
   };
 }
 

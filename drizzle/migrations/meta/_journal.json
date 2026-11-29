@@ -463,6 +463,20 @@
       "when": 1795790911101,
       "tag": "0065_grant_anon_storefront_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795904484881,
+      "tag": "0066_marketplace_atomic_payment_accounting",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795904674416,
+      "tag": "0067_marketplace_atomic_accounting_alias_resolution",
+      "breakpoints": true
     }
   ]
 }

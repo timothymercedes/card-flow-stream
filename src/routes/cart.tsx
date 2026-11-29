@@ -15,7 +15,7 @@ import { isValidShippingAddress, validateAddress, type ShippingAddress } from "@
 import { BuyerRestrictionBanner } from "@/components/BuyerRestrictionBanner";
 import { InsuranceOption } from "@/components/insurance/InsuranceOption";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
-import { calculateTaxCents, salesTaxRate } from "@/lib/salesTax";
+import { calculateOrderTaxCents, salesTaxRate } from "@/lib/salesTax";
 import { INTL_PROCESSING_FEE_RATE } from "@/lib/marketplaceFeeRates";
 import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 
@@ -268,11 +268,11 @@ function Cart() {
                   // Live fees depend on the buyer's payment count in the show; the exact amount is shown at payment.
                   const platformFeeCents = isLiveGroup ? 0 : marketplaceBuyerPlatformFeeCents(merchCents);
                   const intlFeeCents = isIntl ? Math.round(subtotalCents * INTL_PROCESSING_FEE_RATE) : 0;
-                  const taxCents = calculateTaxCents(
-                    subtotalCents,
-                    buyerAddress?.address_country,
-                    buyerAddress?.address_state,
-                  );
+                  const taxCents = items.reduce((sum, order) => {
+                    const shippingCents = Math.round(Number(order.shipping_amount || 0) * 100);
+                    const itemCents = Math.max(0, Math.round(Number(order.amount || 0) * 100) - shippingCents);
+                    return sum + calculateOrderTaxCents(itemCents, shippingCents, buyerAddress?.address_country, buyerAddress?.address_state);
+                  }, 0);
                   const taxRatePct = (salesTaxRate(buyerAddress?.address_country, buyerAddress?.address_state) * 100).toFixed(2);
                   const estTotalCents = subtotalCents + platformFeeCents + intlFeeCents + taxCents;
                   return (

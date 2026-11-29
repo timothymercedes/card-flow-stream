@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "test": "vitest run",
+    "verify:marketplace-accounting": "bash scripts/verify-marketplace-accounting.sh",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",

@@ -20,7 +20,7 @@
  * unaffected by tax. Tax never enters processing-fee gross-up or
  * commission math.
  */
-import { calculateTaxCents, salesTaxRate } from "@/lib/salesTax";
+import { calculateOrderTaxCents, salesTaxRate } from "@/lib/salesTax";
 
 export type TaxQuoteInput = {
   /** Item subtotal in cents (pre-shipping, pre-tax). */
@@ -65,7 +65,7 @@ class StateTableTaxProvider implements TaxProvider {
     const state = (input.buyerState || "").toUpperCase() || null;
     const taxableSubtotalCents = Math.max(0, Math.round(input.itemCents + input.shippingCents));
     const rate = salesTaxRate(country, state);
-    const taxCents = calculateTaxCents(taxableSubtotalCents, country, state);
+    const taxCents = calculateOrderTaxCents(input.itemCents, input.shippingCents, country, state);
     const taxed = rate > 0 && taxCents > 0;
     return {
       taxCents,

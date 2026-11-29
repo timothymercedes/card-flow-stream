@@ -302,6 +302,28 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       }
     }
 
+    // Quote tax before fee calculation: shipping, tax and buyer-paid insurance
+    // belong in processing-fee gross-up, never in the platform-fee threshold.
+    const orderTaxQuotes = await Promise.all((orderRows as any[]).map(async (o) => {
+      const orderTotalCents = Math.round(Number(o.amount) * 100);
+      const orderShippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
+      const orderItemCents = Math.max(0, orderTotalCents - orderShippingCents);
+      const q = await quoteTax({
+        itemCents: orderItemCents,
+        shippingCents: orderShippingCents,
+        buyerCountry,
+        buyerState,
+        sellerId: data.sellerId,
+      });
+      return { orderId: o.id, quote: q };
+    }));
+    const totalTaxCents = orderTaxQuotes.reduce((a, t) => a + t.quote.taxCents, 0);
+    const totalTaxableCents = orderTaxQuotes.reduce((a, t) => a + t.quote.taxableSubtotalCents, 0);
+    // Tax flows on TOP of buyerTotal and into application_fee_amount so the
+    // marketplace receives the collected tax (facilitator model). Seller
+    // payout is unaffected.
+    const insuranceCents = orderRows.reduce((sum, order) => sum + (order.insurance_paid_by === "buyer" ? order.insurance_fee_cents : 0), 0);
+
     const liveRows = (orderRows as any[]).filter((o) => !!o.stream_id);
     // Marketplace fixed-price: $1.23 once per checkout when merchandise >= $20 (PB Store/Bazaar excluded).
     const nonLiveListingIds = (orderRows as any[]).filter((o) => !o.stream_id && o.listing_id).map((o) => o.listing_id);
@@ -366,47 +388,28 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             buyerTotal: sum("buyerTotal"), liveParts: parts,
           };
         })()
-      : calculateFees(subtotalCents, { isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE, commissionCentsOverride: Array.from(commissionByOrder.values()).reduce((a, b) => a + b, 0), platformFeeCentsOverride: marketplaceFeeCents, sellerAbsorbedFeeCentsOverride: 0 });
+      : calculateFees(subtotalCents, { isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE, commissionCentsOverride: Array.from(commissionByOrder.values()).reduce((a, b) => a + b, 0), platformFeeCentsOverride: marketplaceFeeCents, sellerAbsorbedFeeCentsOverride: 0, extraChargeCents: totalShippingCents + totalTaxCents + insuranceCents });
 
-    // Tax — quoted per order via the swappable tax provider so that:
-    //  - bundled stream purchases / grouped shipping / multi-item carts
-    //    each get the correct destination-based tax
-    //  - tax is persisted on every order for accounting & refund logic
-    //  - swapping in Stripe Tax / TaxJar later only changes taxProvider.server.ts
-    const orderTaxQuotes = await Promise.all((orderRows as any[]).map(async (o) => {
-      const orderTotalCents = Math.round(Number(o.amount) * 100);
-      const orderShippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
-      const orderItemCents = Math.max(0, orderTotalCents - orderShippingCents);
-      const q = await quoteTax({
-        itemCents: orderItemCents,
-        shippingCents: orderShippingCents,
-        buyerCountry,
-        buyerState,
-        sellerId: data.sellerId,
-      });
-      return { orderId: o.id, quote: q };
-    }));
-    const totalTaxCents = orderTaxQuotes.reduce((a, t) => a + t.quote.taxCents, 0);
-    const totalTaxableCents = orderTaxQuotes.reduce((a, t) => a + t.quote.taxableSubtotalCents, 0);
-    // Tax flows on TOP of buyerTotal and into application_fee_amount so the
-    // marketplace receives the collected tax (facilitator model). Seller
-    // payout is unaffected.
-    const insuranceCents = orderRows.reduce((sum, order) => sum + (order.insurance_paid_by === "buyer" ? order.insurance_fee_cents : 0), 0);
     const buyerChargeTotal = fees.buyerTotal + totalShippingCents + totalTaxCents + insuranceCents;
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;
 
     // Idempotency key bound to (buyer, sorted order ids, amount) — safe to retry.
     const idemKey = `pi:${userId}:${[...orderIds].sort().join(",")}:${buyerChargeTotal}`;
 
-    const found = await stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 1 });
-    let customer: import("stripe").default.Customer | undefined = found.data[0];
+    // Resolve one stable Customer: retried checkouts must send identical
+    // params to reuse their idempotency key, so always pick the oldest match
+    // and make creation itself idempotent (concurrent opens cannot fork it).
+    const oldest = <T extends { created: number }>(rows: T[]) => [...rows].sort((a, b) => a.created - b.created || ((a as any).id < (b as any).id ? -1 : 1))[0];
+    const found = await stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 20 });
+    const { data: userInfo } = await context.supabase.auth.getUser();
+    const email = userInfo.user?.email;
+    const emailMatches = email ? (await stripe.customers.list({ email, limit: 20 })).data.filter((c) => c.metadata?.userId === userId) : [];
+    let customer: import("stripe").default.Customer | undefined = oldest([...found.data, ...emailMatches]);
     if (!customer) {
-      const { data: userInfo } = await context.supabase.auth.getUser();
-      const email = userInfo.user?.email;
-      const matches = email ? await stripe.customers.list({ email, limit: 1 }) : null;
-      customer = matches?.data[0];
+      const matches = email ? await stripe.customers.list({ email, limit: 20 }) : null;
+      customer = matches ? oldest(matches.data) : undefined;
       if (customer) customer = await stripe.customers.update(customer.id, { metadata: { ...customer.metadata, userId } });
-      else customer = await stripe.customers.create({ ...(email && { email }), metadata: { userId } });
+      else customer = await stripe.customers.create({ ...(email && { email }), metadata: { userId } }, { idempotencyKey: `customer:${data.environment}:${userId}` });
     }
     const session = await stripe.checkout.sessions.create({
       ui_mode: "embedded_page", mode: "payment", customer: customer.id,
@@ -489,6 +492,9 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         const orderTotal = Math.round(Number(o.amount || 0) * 100);
         const orderShipping = Math.round(Number(o.shipping_amount || 0) * 100);
         const orderItem = Math.max(0, orderTotal - orderShipping);
+        // Platform and processing fees are charged once per checkout and
+        // recorded on the first order only, so grouped orders never double them.
+        const isFirstOrder = o.id === firstOrderId;
         const orderFees = calculateFees(orderItem, {
           isInternational,
           commissionRate: trustedCommissionRate(o.commission_rate),
@@ -503,11 +509,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
           commission_rate: orderFees.commissionRate,
           commission_amount: orderFees.commissionCents / 100,
           seller_payout_amount: orderFees.sellerNet / 100,
-          final_charged_total_cents: orderFees.buyerTotal + orderShipping + (tq?.taxCents ?? 0),
+          // Processing is grossed up once on the whole charge; preserve the
+          // international fee while stamping that processing fee only once.
+          final_charged_total_cents: orderItem + orderFees.platformFee + orderFees.intlFee + orderShipping + (tq?.taxCents ?? 0) + (isFirstOrder ? fees.buyerProcessingFee : 0),
           platform_fee_cents: orderFees.platformFee,
-          processing_fee_cents: orderFees.processingFee,
-          buyer_processing_fee_cents: orderFees.buyerProcessingFee,
-          seller_processing_fee_cents: orderFees.sellerProcessingFee,
+          processing_fee_cents: isFirstOrder ? fees.processingFee : 0,
+          buyer_processing_fee_cents: isFirstOrder ? fees.buyerProcessingFee : 0,
+          seller_processing_fee_cents: isFirstOrder ? fees.sellerProcessingFee : 0,
           fee_split_mode: orderFees.feeSplitMode,
           tax_cents: tq?.taxCents ?? 0,
           taxable_subtotal_cents: tq?.taxableSubtotalCents ?? 0,

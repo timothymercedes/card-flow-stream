@@ -31,3 +31,8 @@ export function calculateTaxCents(taxableCents: number, country?: string | null,
   if (rate <= 0 || taxableCents <= 0) return 0;
   return Math.round(taxableCents * rate);
 }
+
+/** Current checkout provider taxes merchandise plus shipping, rounded per order. */
+export function calculateOrderTaxCents(itemCents: number, shippingCents: number, country?: string | null, state?: string | null): number {
+  return calculateTaxCents(Math.max(0, Math.round(itemCents + shippingCents)), country, state);
+}
