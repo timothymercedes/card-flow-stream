@@ -10,10 +10,9 @@ import { PersonalStudioIdentity, type StudioIdentity } from './PersonalStudioIde
 import { useNavigate } from '@tanstack/react-router';
 
 type Media = { id: string; slot: string; object_path: string };
-export function PersonalDesignStudio({ ownerId, name, username, identity, media, upload, remove, refresh, close }: {
+export function PersonalDesignStudio({ ownerId, name, username, identity, media, refresh, close }: {
   ownerId:string; name:string; username:string; media:Media[];
-  upload:(file:File, slot:'avatar'|'cover0'|'cover1'|'cover2')=>Promise<void>;
-  remove:(id:string)=>Promise<unknown>; refresh:()=>Promise<unknown>; close:()=>void;
+  refresh:()=>Promise<unknown>; close:()=>void;
   identity:StudioIdentity;
 }) {
   const saveLook = useServerFn(savePersonalLook);

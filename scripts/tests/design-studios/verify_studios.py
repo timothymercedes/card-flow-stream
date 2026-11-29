@@ -36,7 +36,7 @@ async def handle(route):
     if v.get('t')==9:return [decode_store(x) for x in v['a']]
     return v.get('s')
    body=r.post_data_json;data=decode_store(body['t'])['data']
-   assert set(data).issubset({'bio','accent_color','social_links','featured_listing_ids','store_logo_url','banner_url'})
+   assert set(data).issubset({'bio','accent_color','social_links','featured_listing_ids','store_logo_url','banner_url','shop_name'})
    writes.append({'table':'profiles','body':data});F.profile.update(data)
    return await route.fulfill(json={'result':F.profile})
   if 'preparePersonalMedia' in name:return await route.fulfill(json={'result':{'id':'binding-fixture','object_path':F.OWNER+'/new-fixture.jpg'}})
@@ -64,7 +64,7 @@ async def main():
   assert response.headers.get('location')=='/seller/layout.review',response.headers
   await alias.dispose()
   for width in [1280,390,360]:
-   F.profile.update(profile_layout='classic',profile_cover_position=50,featured_listing_ids=['fixture-1','fixture-2'])
+   F.profile.update(profile_layout='classic',profile_cover_position=50,shop_name='Review Card Studio',featured_listing_ids=['fixture-1','fixture-2'])
    c=await b.new_context(viewport={'width':width,'height':1800 if width==1280 else 844},accept_downloads=True,permissions=['clipboard-read','clipboard-write']);await c.route('**/*',F.handle)
    page=await c.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
    await page.goto('http://localhost:8080/@layout.review');await F.signin(page)
@@ -87,7 +87,7 @@ async def main():
    await page.reload();await page.get_by_role('heading',name='Collector journal.',exact=True).wait_for()
    saved_media=list(F.media);F.media[:]=[m for m in saved_media if m['slot'] in ['avatar','cover0']]
    await page.reload();await page.get_by_role('button',name='Design Studio',exact=True).click()
-   await page.get_by_role('slider',name='Cover panel 1 y',exact=True).fill('70')
+   await page.get_by_role('slider',name='Personal cover focal position',exact=True).fill('70')
    assert await page.get_by_role('slider',name='Personal cover focal position').input_value()=='70'
    await page.get_by_role('button',name='Save available settings',exact=True).click()
    await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
@@ -96,46 +96,41 @@ async def main():
    F.media[:]=saved_media;F.profile['profile_cover_position']=50;await page.reload()
    await page.get_by_role('button',name='Design Studio',exact=True).click()
    await page.get_by_role('slider',name='Personal avatar zoom').wait_for();await page.locator('.studio-crop img').first.wait_for()
-   await page.get_by_label('Upload Personal avatar',exact=True).set_input_files('/dev-server/src/assets/profile-demo/grading-desk.jpg')
-   assert await slider(page,'Personal avatar zoom',10)>1
-   await drag(page,'Personal avatar crop area');assert float(await page.get_by_role('slider',name='Personal avatar x').input_value())<50
-   await page.get_by_role('button',name='Reset Personal avatar crop').click();assert await page.get_by_role('slider',name='Personal avatar zoom').input_value()=='1'
-   await page.get_by_label('personal Avatar shape',exact=True).select_option('circle');await page.get_by_label('personal Avatar size',exact=True).select_option('large');await page.get_by_label('personal Avatar position',exact=True).select_option('right')
+   assert await page.get_by_label('Upload Personal avatar',exact=True).is_disabled()
+   assert await page.get_by_role('slider',name='Personal avatar zoom',exact=True).is_disabled()
+   assert await page.get_by_role('img',name='Personal avatar crop area',exact=True).is_visible()
+   for label in ['personal Avatar shape','personal Avatar size','personal Avatar position']:assert await page.get_by_label(label,exact=True).is_disabled()
    await page.get_by_label('personal Header layout',exact=True).select_option('centered')
    await page.get_by_role('button',name='390px preview',exact=True).click();assert await page.locator('.studio-preview').get_attribute('data-header-layout')=='centered'
-   await page.get_by_role('button',name='Move panel 1 right').click();await page.get_by_role('button',name='Remove panel 3',exact=True).click();await page.get_by_role('button',name='Add collage panel',exact=True).click()
-   await page.get_by_role('button',name='Tonal background',exact=True).click();await slider(page,'personal overlay',10)
+   assert await page.get_by_role('button',name='Move panel 1 right').is_disabled();assert await page.get_by_role('button',name='Remove panel 3',exact=True).is_disabled();assert await page.get_by_role('button',name='Add collage panel',exact=True).is_disabled()
+   assert await page.get_by_role('button',name='Tonal background',exact=True).is_disabled();assert await page.get_by_role('slider',name='personal overlay',exact=True).is_disabled()
    await page.locator('.studio-preview').scroll_into_view_if_needed();await snap(page,f'{width}-personal-studio-preview')
    before=len(writes);await page.get_by_role('button',name='Cancel studio',exact=True).click();assert len(writes)==before
    await page.get_by_role('button',name='Design Studio',exact=True).click();await page.get_by_label('personal Header layout',exact=True).select_option('compact');await page.get_by_role('button',name='Reset to saved',exact=True).click();assert await page.get_by_label('personal Header layout',exact=True).input_value()=='classic'
-   await slider(page,'Personal avatar zoom',4);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_role('alert').get_by_text('Image saving and removal',exact=False).wait_for()
-   await page.get_by_role('button',name='Reset to saved',exact=True).click();await page.get_by_label('personal Header layout',exact=True).select_option('centered');await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
+   await page.get_by_label('personal Header layout',exact=True).select_option('centered');await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for()
    assert F.profile['profile_layout']=='centered';assert all('store_logo_url' not in w.get('body',{}) for w in writes[before:])
    await page.get_by_role('button',name='Cancel studio',exact=True).click();await page.locator('main[data-personal-layout="centered"]').wait_for()
    await page.goto('http://localhost:8080/seller/layout.review');await page.get_by_role('button',name='Store QR & share',exact=True).click(); await page.get_by_role('dialog').get_by_role('img',name='QR code for Review Card Studio').wait_for(); await page.get_by_role('dialog').get_by_role('button',name='Close',exact=True).click(); await page.get_by_role('button',name='Customize Store',exact=True).click();await page.get_by_role('button',name='Open Store Design Studio',exact=True).click()
    await page.get_by_role('slider',name='Store logo zoom').wait_for();assert await slider(page,'Store logo zoom',10)>1
    await drag(page,'Store banner crop area');assert float(await page.get_by_role('slider',name='Store banner x').input_value())<50
-   await page.get_by_label('store Header layout',exact=True).select_option('compact');await page.get_by_label('store Grid density',exact=True).select_option('compact');await page.get_by_label('store Card image ratio',exact=True).select_option('portrait');await page.get_by_label('store Featured section',exact=True).select_option('grid');await page.get_by_role('button',name='390px preview',exact=True).click()
-   await page.get_by_label('Store typography',exact=True).select_option('clean')
-   assert await page.locator('.studio-preview').get_attribute('data-typography')=='clean'
-   await page.get_by_role('button',name='Move Live earlier',exact=True).click()
-   assert await page.locator('.studio-preview-tabs span').all_text_contents()==['Shop','Live','Trade','Reviews','Sold','About']
+   for label in ['store Header layout','store Grid density','store Card image ratio','store Featured section','Store typography']:assert await page.get_by_label(label,exact=True).is_disabled()
+   await page.get_by_role('button',name='390px preview',exact=True).click()
+   assert await page.locator('.studio-preview').get_attribute('data-typography')=='editorial'
    assert await page.get_by_role('button',name='Move Live earlier',exact=True).is_disabled()
+   assert await page.locator('.studio-preview-tabs span').all_text_contents()==['Shop','Trade','Live','Reviews','Sold','About']
    await page.get_by_role('textbox',name='Studio store title',exact=True).fill('Boutique preview title')
    await page.get_by_role('textbox',name='Studio store bio',exact=True).fill('Selected collectibles, independently branded.')
-   await page.get_by_label('Studio store accent',exact=True).fill('#10b981')
+   await page.get_by_role('button',name='Mint store accent',exact=True).click()
    await page.get_by_label('Studio website link',exact=True).fill('https://example.org/store')
    await page.get_by_role('button',name='Move featured 2 earlier',exact=True).click()
-   await page.get_by_label('Store section order',exact=True).select_option('inventory-first')
-   await page.get_by_label('Show store featured section',exact=True).uncheck()
-   assert not await page.get_by_text('Featured selection',exact=True).is_visible()
-   await page.get_by_label('Show store featured section',exact=True).check()
+   assert await page.get_by_label('Store section order',exact=True).is_disabled()
+   assert await page.get_by_label('Show store featured section',exact=True).is_disabled()
    assert await page.get_by_text('Featured selection',exact=True).is_visible()
-   await page.get_by_label('Store banner height',exact=True).fill('240')
-   await page.get_by_label('Store identity spacing',exact=True).fill('24')
-   await page.get_by_label('store Logo placement',exact=True).select_option('right')
+   assert await page.get_by_label('Store banner height',exact=True).is_disabled()
+   assert await page.get_by_label('Store identity spacing',exact=True).is_disabled()
+   assert await page.get_by_label('store Logo placement',exact=True).is_disabled()
    assert await page.get_by_role('heading',name='Boutique preview title',exact=True).is_visible()
-   assert await page.locator('.studio-preview').get_attribute('data-card-ratio')=='portrait'
+   assert await page.locator('.studio-preview').get_attribute('data-card-ratio')=='square'
    await page.get_by_role('img',name='QR code for Review Card Studio').wait_for();assert await page.get_by_role('img',name='QR code for Review Card Studio').get_attribute('data-qr-payload')=='https://pullbidlive.com/seller/layout.review'
    await page.locator('.studio-preview').scroll_into_view_if_needed();await snap(page,f'{width}-store-studio-preview')
    for format in ['PNG','SVG']:
@@ -147,10 +142,10 @@ async def main():
    before=len(writes);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for();assert any('store_logo_url' in w.get('body',{}) for w in writes[before:]);assert not any('profile_layout' in w.get('body',{}) for w in writes[before:])
    assert F.profile['bio']=='Selected collectibles, independently branded.'
    assert F.profile['featured_listing_ids']==['fixture-2','fixture-1']
-   assert F.profile['profile_layout']=='centered' and F.profile['shop_name']=='Review Card Studio'
+   assert F.profile['profile_layout']=='centered' and F.profile['shop_name']=='Boutique preview title'
    assert F.model['identity']['bio']=='Collector of cards and the stories behind them.'
-   assert await page.get_by_label('Studio store title',exact=True).input_value()=='Review Card Studio'
-   await page.get_by_role('button',name='Defaults',exact=True).click();assert await page.get_by_label('store Header layout',exact=True).input_value()=='classic'
+   assert await page.get_by_label('Studio store title',exact=True).input_value()=='Boutique preview title'
+   await page.get_by_role('button',name='Defaults',exact=True).click();assert await page.get_by_label('store Header layout',exact=True).input_value()=='classic';assert await page.get_by_label('store Header layout',exact=True).is_disabled()
    assert await page.get_by_label('Studio store bio',exact=True).input_value()=='Selected collectibles, independently branded.'
    await page.get_by_role('button',name='Cancel studio',exact=True).click()
    await page.get_by_role('dialog').get_by_role('button',name='Close',exact=True).click()

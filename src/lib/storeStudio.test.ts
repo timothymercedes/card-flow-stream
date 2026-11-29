@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {storeBrandingPatch,assertStoreReadback,STORE_SECTIONS,moveStoreSection,isActiveFeaturedListing,type StoreBrandDraft} from './storeStudio';
+import {storeBrandingPatch,assertStoreReadback,STORE_SECTIONS,STORE_ACCENT_PALETTE,moveStoreSection,isActiveFeaturedListing,isSafeStoreAccent,storeAccentContrast,type StoreBrandDraft} from './storeStudio';
 import {existingPersonalLook} from './designStudio';
 const draft:StoreBrandDraft={title:'My store',bio:'Cards for collectors',accent:'#10b981',social:{website:'https://example.org'},featuredIds:['a'],showFeatured:true,sectionOrder:'featured-first',spacing:20};
 describe('independent store studio persistence contract',()=>{
@@ -19,4 +19,6 @@ describe('independent store studio persistence contract',()=>{
  it('preserves seller-selected featured order',()=>expect(storeBrandingPatch({...draft,featuredIds:['b','a']},['a','b']).featured_listing_ids).toEqual(['b','a']));
  it('rejects unsafe social links',()=>expect(()=>storeBrandingPatch({...draft,social:{website:'javascript:alert(1)'}},['a'])).toThrow('link'));
  it('requires exact readback for every saved field',()=>{const patch=storeBrandingPatch(draft,['a']);expect(()=>assertStoreReadback(patch,{...patch,accent_color:'#000000'})).toThrow('verified');expect(()=>assertStoreReadback(patch,patch)).not.toThrow();});
+ it('accepts only the explicit safe accent palette',()=>{expect(isSafeStoreAccent('#10B981')).toBe(true);expect(isSafeStoreAccent('#123456')).toBe(false);expect(()=>storeBrandingPatch({...draft,accent:'#123456'},['a'])).toThrow('accessible store palette');});
+ it('provides a readable light or dark text pairing for every palette accent',()=>{for(const color of STORE_ACCENT_PALETTE)expect(storeAccentContrast(color.value),color.label).toBeGreaterThanOrEqual(4.5);});
 });

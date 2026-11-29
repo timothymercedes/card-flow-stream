@@ -1,5 +1,7 @@
 # Must-have owner customization — implemented versus blocked
 
+Latest consolidated result: `docs/consolidated-owner-studio-completion.md` (shop-name persistence, safe accent palette, explicit setup-needed states, unapplied proposal and 605-test verification).
+
 ## November 29 completion against current checkout
 The requested c44eb0a layout commit is an ancestor; current checkout already includes the full independent studios and canonical QR sharing, through 7ff8ac20. These were extended rather than duplicated.
 

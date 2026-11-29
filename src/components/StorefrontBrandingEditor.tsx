@@ -19,7 +19,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
   const p = branding ?? profile as any;
   const [bio, setBio] = useState<string>(p?.bio || "");
   const [bannerUrl, setBannerUrl] = useState<string>(p?.banner_url || "");
-  const [accent, setAccent] = useState<string>(p?.accent_color || "#6366f1");
+  const [accent, setAccent] = useState<string>(p?.accent_color || "#10b981");
   const [social, setSocial] = useState<Social>((p?.social_links as Social) || {});
   const [featuredText, setFeaturedText] = useState<string>(((p?.featured_listing_ids as string[]) || []).join(", "));
   const [myListings, setMyListings] = useState<any[]>([]);
@@ -27,6 +27,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
   const persistStore = useServerFn(saveStoreBranding);
   const [studioOpen, setStudioOpen] = useState(false);
   const [logoUrl,setLogoUrl] = useState<string|null>(p?.store_logo_url??null);
+  const shopNameLocked=((profile as unknown as {shop_name_changes?:number}|null)?.shop_name_changes??0)>=1&&!!p?.shop_name;
 
   useEffect(() => {
     if (!user) return;
@@ -54,7 +55,7 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
       <OwnerStoreSharing profile={p}/>
       <Button variant="outline" onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?'Close design controls':'Open Store Design Studio'}</Button>
       {listingsError&&<p role="alert" className="text-sm text-destructive">{listingsError}</p>}
-      {studioOpen&&user&&p?.id===user.id&&<OwnerDesignStudio kind="store" shareStoreApproved={isApprovedPublicStore(p)} name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image',store:{title:p?.shop_name||`${p?.username}’s Shop`,bio,accent,social:{...social},featuredIds:featuredText.split(/[,\s]+/).filter(id=>myListings.some(l=>l.id===id)),showFeatured:true,sectionOrder:'featured-first',spacing:20}}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
+      {studioOpen&&user&&p?.id===user.id&&<OwnerDesignStudio kind="store" shareStoreApproved={isApprovedPublicStore(p)} storeNameLocked={shopNameLocked} name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image',store:{title:p?.shop_name||'',bio,accent,social:{...social},featuredIds:featuredText.split(/[,\s]+/).filter(id=>myListings.some(l=>l.id===id)),showFeatured:true,sectionOrder:'featured-first',spacing:20}}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
         if(!draft.store||p?.id!==user.id)throw new Error('Only the authenticated store owner can save branding.');
         const {data:eligible,error:listingError}=await supabase.from('listings').select('id,auction_status,is_auction,listing_type,auction_ends_at').eq('seller_id',user.id).eq('visibility','public').eq('channel','marketplace').eq('is_demo',false).is('closed_at',null).gt('expires_at',new Date().toISOString()).eq('auction_status','active');
         if(listingError)throw new Error('Eligible listings could not be checked. No branding was saved.');
@@ -65,12 +66,14 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         }
         const banner=draft.panels[0];
         if(banner?.changed){if(banner.src){const file=await croppedImageFile(banner.src,banner.crop,3,'store-banner');const path=`${user.id}/banner-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['banner_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['banner_url']=null;}
-        const patch={...brandingPatch,...updates};
+        const requestedName=draft.store.title.trim();
+        if(requestedName&&(!/^[A-Za-z0-9_ -]{3,30}$/.test(requestedName)))throw new Error('Shop name must be 3–30 letters, numbers, spaces, underscores or hyphens.');
+        const patch={...brandingPatch,...updates,...(requestedName&&requestedName!==(p?.shop_name??'')?{shop_name:requestedName}:{})};
         const data=await persistStore({data:patch});
         if(!data)throw new Error('Saved store branding could not be read back.');
         setLogoUrl(data.store_logo_url);setBannerUrl(data.banner_url??'');setBio(data.bio??'');setAccent(data.accent_color??accent);setSocial((data.social_links??{}) as Social);setFeaturedText((data.featured_listing_ids??[]).join(', '));
         await onSaved?.();
-        return {...studioDraft(data.store_logo_url,[data.banner_url]),shape:'square',background:'image',store:{...draft.store,title:p?.shop_name||`${p?.username}’s Shop`,showFeatured:true,sectionOrder:'featured-first' as const,spacing:20}};
+        return {...studioDraft(data.store_logo_url,[data.banner_url]),shape:'square',background:'image',store:{...draft.store,title:data.shop_name??'',accent:data.accent_color??accent,showFeatured:true,sectionOrder:'featured-first' as const,spacing:20}};
       }} />}
 
     </div>

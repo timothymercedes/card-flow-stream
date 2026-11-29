@@ -13,10 +13,31 @@ export function moveStoreSection(order: StoreSection[], section: StoreSection, d
   const next=[...order], neighbor=next[destination];if(!neighbor)return order;
   next[index]=neighbor;next[destination]=section;return next;
 }
+export const STORE_ACCENT_PALETTE = [
+  { id: 'mint', label: 'Mint', value: '#10b981' },
+  { id: 'emerald', label: 'Emerald', value: '#059669' },
+  { id: 'charcoal', label: 'Charcoal', value: '#334155' },
+  { id: 'paper', label: 'Paper', value: '#d6d3d1' },
+  { id: 'amber', label: 'Amber', value: '#f59e0b' },
+  { id: 'iris', label: 'Iris', value: '#6366f1' },
+] as const;
+export function isSafeStoreAccent(value: string) {
+  return STORE_ACCENT_PALETTE.some(color => color.value.toLowerCase() === value.toLowerCase());
+}
+export function storeAccentContrast(value: string) {
+  const hex = value.replace('#', '');
+  const channels = [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  const [r = 0, g = 0, b = 0] = channels.map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+  const luminance = .2126 * r + .7152 * g + .0722 * b;
+  const light = (1.05) / (luminance + .05);
+  const dark = (luminance + .05) / .05;
+  return Math.max(light, dark);
+}
 export const storeSaveInput=z.object({
   bio:z.string().max(280).nullable(),accent_color:z.string().regex(/^#[0-9a-f]{6}$/i),
   social_links:z.record(z.string(),z.string().max(2048)),featured_listing_ids:z.array(z.string().uuid()).max(6),
   store_logo_url:z.string().url().nullable().optional(),banner_url:z.string().url().nullable().optional(),
+  shop_name:z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_ -]+$/).optional(),
 }).strict();
 export function assertOwnedStoreImage(value:string|null|undefined, prefix:string) {
   if(value==null)return;
@@ -26,7 +47,7 @@ export function assertOwnedStoreImage(value:string|null|undefined, prefix:string
 export type StoreBrandDraft = {title:string;bio:string;accent:string;social:Record<string,string>;featuredIds:string[];showFeatured:boolean;sectionOrder:'featured-first'|'inventory-first';spacing:number};
 export function storeBrandingPatch(draft:StoreBrandDraft,eligibleIds:string[]) {
   if(draft.bio.length>280)throw new Error('Store description must be 280 characters or fewer.');
-  if(!/^#[0-9a-f]{6}$/i.test(draft.accent))throw new Error('Choose a valid store accent color.');
+  if(!isSafeStoreAccent(draft.accent))throw new Error('Choose an accent from the accessible store palette.');
   const social:Record<string,string>={};
   for(const [platform,value]of Object.entries(draft.social)){
     if(!['website','instagram','twitter','tiktok','youtube'].includes(platform))throw new Error('Unsupported store social link.');
