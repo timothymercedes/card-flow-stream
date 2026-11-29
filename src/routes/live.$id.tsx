@@ -8,6 +8,7 @@ import { endLiveSession } from '@/lib/liveTermination.functions';
 import { Button } from '@/components/ui/button';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
 import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/lib/liveIngest';
+import { purchaseLiveAuctionNow } from '@/lib/liveAuction';
 import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS } from '@/lib/liveStreamAccess';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields } from '@/lib/liveProvisioning';
 import { notifyGoingLive } from '@/lib/push.functions';
@@ -2530,27 +2531,38 @@ function LiveDetail() {
   async function buyNowSnipe() {
     if (!stream?.snipe_price) return;
     if (!requireBuyerReady("buy")) return;
+    if (!cardGate.requireCard()) return;
     if (!user || !profile) return;
-    if (isSeller) return;
+    if (isSeller || bidInFlightRef.current) return;
     if (await openStreamFixPaymentIfNeeded()) return;
     if (!auctionLive) return toast.error("No active auction");
     const price = Number(stream.snipe_price);
-    // Force win: set bid to snipe price + bidder = me, then end immediately
-    const { error } = await supabase
-      .from("live_streams")
-      .update({
+    bidInFlightRef.current = true;
+    try {
+      const result = await purchaseLiveAuctionNow((name, args) => (supabase.rpc as any)(name, args), {
+        streamId: id,
+        buyerId: user.id,
+        expectedPrice: price,
+      });
+      setStream((previous: any) => previous ? {
+        ...previous,
         current_bid: price,
         current_bidder_id: user.id,
-        ends_at: new Date(Date.now() + 1500).toISOString(),
-        snipe_price: null,
-      })
-      .eq("id", id);
-    if (error) return toast.error(error.message);
-    safety.touch("buy_now_snipe");
-    recordPolicyAcceptance({ data: { context: "instant_win", streamId: id, metadata: { amount: price } } }).catch(() => {});
-    endedRef.current = false;
-    snapshotRef.current = false;
-    await sendMsg(`💥 SNIPE! @${profile.username} hit Buy-Now for $${price} — instant win!`, true);
+        winner_id: result.winner_id,
+        winning_bid: Number(result.amount),
+        ends_at: new Date().toISOString(),
+      } : previous);
+      safety.touch("buy_now_snipe");
+      recordPolicyAcceptance({ data: { context: "instant_win", streamId: id, metadata: { amount: price } } }).catch(() => {});
+      endedRef.current = false;
+      snapshotRef.current = false;
+      await sendMsg(`💥 SNIPE! @${profile.username} hit Buy-Now for $${price} — instant win!`, true);
+      toast.success('Instant win confirmed — your order is ready for payment');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Instant-win failed');
+    } finally {
+      bidInFlightRef.current = false;
+    }
   }
 
   // 🆕 Mod chat action — mute/timeout/ban/unblock

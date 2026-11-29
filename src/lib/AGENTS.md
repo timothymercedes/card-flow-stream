@@ -18,3 +18,4 @@
 - scripts/commission-isolated/run.sh exercises the real 0062 allocator SQL on a throwaway local Postgres, so commission evidence never writes to the shared database.
 - Unpaid commission holds are released on order delete, failure/expiry, or after 30 minutes unpaid (checked inside the allocator before tier choice); a late payment re-counts at the commission already charged. Verify with scripts/commission-isolated/stale.sh.
 - Disputes: writes go only through V7 workflow RPCs (disputeWorkflow.ts helpers); legacy direct writes run only on PGRST202 so code is safe before migration 0068.
+- Live instant-win purchases use only the atomic buy_live_auction_now RPC; browsers never choose winners or close/reprice rounds through live_streams writes, and every auction RPC rejects Flex by both mode and stream_type.

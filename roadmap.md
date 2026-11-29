@@ -17,6 +17,12 @@
 
 # Current work
 
+## Streaming audit addendum: auction RPC authorization (Nov 29, 2026; unapplied candidates only)
+- [x] Captured current bid/finalize/sweep behavior and prepared unapplied server-side Flex denial, expiry-checked finalization, and atomic instant-win candidates without production changes.
+- [x] Replaced client-decided instant-win fields with an authenticated atomic RPC call that reuses existing settlement behavior.
+- [x] Proved normal/denied/concurrent/anti-snipe/instant-win/finalize/Flex/direct-API cases on disposable PostgreSQL and PostgREST; preserved all fee, commission, payout, and settlement rules.
+- [x] Ran 631 unit tests, typecheck/build and both isolated security harnesses; documented exact hashes and remaining production-cutover dependency. Awaiting commit only.
+
 ## Urgent Live Auction + Flex Live security review (Nov 29, 2026; code only, no publish)
 - [x] Remove application public WHIP reads/writes; owner-only credential reads and an unapplied fail-closed backfill/drop candidate are ready. Production remains exposed until separately approved migration and function deployment. Hash and journal conflict: docs/live-obs-security-review.md.
 - [x] Add OBS provider preflight/status mapping, bounded polling, truthful save readback/rollback, persistence-first replacement and ZIP integrity tests.

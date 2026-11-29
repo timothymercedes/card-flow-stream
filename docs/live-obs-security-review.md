@@ -14,7 +14,7 @@ Cloudflare treats a WHIP publishing URL as a broadcast secret. Application reads
 
 **Important:** the shared database is not fixed yet. The unapplied candidate is `release-candidates/live-whip-security/0069_live_stream_whip_privacy.sql`.
 
-SHA-256: `351e9272481291fd2391c0b30877eb3b1e238234f18ce76c9b62100636608781`
+SHA-256: `8354ce1e538876a07dd1b33c689221d2f13a7342d1239ac45c9a7c5731f1f97c`
 
 The candidate:
 
