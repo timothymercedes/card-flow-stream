@@ -9,6 +9,8 @@ import { STORE_BANNER_BUCKET } from "@/lib/storefrontPresentation";
 import { OwnerDesignStudio, studioDraft } from './OwnerDesignStudio';
 import { croppedImageFile } from '@/lib/designStudio';
 import {storeBrandingPatch} from '@/lib/storeStudio';
+import { OwnerStoreSharing } from './OwnerStoreSharing';
+import { isApprovedPublicStore } from '@/lib/storeSharing';
 
 type Social = { twitter?: string; instagram?: string; tiktok?: string; youtube?: string; website?: string };
 
@@ -49,9 +51,10 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         <p className="text-xs text-muted-foreground">Marketplace storefront · @{p?.username || "username"}</p>
       </div>
       <Button asChild variant="ghost"><Link to="/settings">Manage shop name</Link></Button>
+      <OwnerStoreSharing profile={p}/>
       <Button variant="outline" onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?'Close design controls':'Open Store Design Studio'}</Button>
       {listingsError&&<p role="alert" className="text-sm text-destructive">{listingsError}</p>}
-      {studioOpen&&user&&p?.id===user.id&&<OwnerDesignStudio kind="store" name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image',store:{title:p?.shop_name||`${p?.username}’s Shop`,bio,accent,social:{...social},featuredIds:featuredText.split(/[,\s]+/).filter(id=>myListings.some(l=>l.id===id)),showFeatured:true,sectionOrder:'featured-first',spacing:20}}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
+      {studioOpen&&user&&p?.id===user.id&&<OwnerDesignStudio kind="store" shareStoreApproved={isApprovedPublicStore(p)} name={p?.shop_name||`${p?.username}’s Shop`} username={p?.username||''} initial={{...studioDraft(logoUrl,[bannerUrl||null]),shape:'square',background:'image',store:{title:p?.shop_name||`${p?.username}’s Shop`,bio,accent,social:{...social},featuredIds:featuredText.split(/[,\s]+/).filter(id=>myListings.some(l=>l.id===id)),showFeatured:true,sectionOrder:'featured-first',spacing:20}}} listings={myListings} onCancel={()=>setStudioOpen(false)} onSave={async draft=>{
         if(!draft.store||p?.id!==user.id)throw new Error('Only the authenticated store owner can save branding.');
         const {data:eligible,error:listingError}=await supabase.from('listings').select('id').eq('seller_id',user.id).eq('visibility','public').eq('channel','marketplace').eq('is_demo',false).is('closed_at',null).gt('expires_at',new Date().toISOString()).not('auction_status','in','(draft,private,cancelled)');
         if(listingError)throw new Error('Eligible listings could not be checked. No branding was saved.');

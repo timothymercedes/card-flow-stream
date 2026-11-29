@@ -23,8 +23,12 @@ import { demoListings, demoOrders, demoSellerAnalytics } from "@/lib/tutorialDem
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { SellerEarningsHub } from "@/components/SellerEarningsHub";
 import { StoreCouponsManager } from "@/components/StoreCouponsManager";
+import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
 
-export const Route = createFileRoute("/store")({ component: SellerHub });
+export const Route = createFileRoute("/store")({
+  head:()=>({meta:[{title:'Seller Hub — PullBid Live'},{name:'description',content:'Manage your PullBid Live Marketplace store and public store sharing.'},{property:'og:title',content:'Seller Hub — PullBid Live'},{property:'og:description',content:'Manage your Marketplace store and public store link.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}),
+  component: SellerHub
+});
 
 const COMMISSION = 0.05;
 
@@ -232,7 +236,7 @@ function KpiDrillModal({
 }
 
 function SellerHub() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const tutorial = useTutorialMode();
 
   // Data
@@ -605,6 +609,7 @@ function SellerHub() {
           </div>
         </div>
 
+        {!tutorial && <OwnerStoreSharing profile={profile} />}
         {/* Top KPIs — rolling 7-day totals; click any tile for full history */}
         <div className="mb-1 flex items-center justify-between px-1">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last 7 days</p>

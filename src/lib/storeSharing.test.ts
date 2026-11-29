@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {shareStoreLink,verifiedStoreAlias} from './storeSharing';
+import {shareStoreLink,verifiedStoreAlias,isApprovedPublicStore} from './storeSharing';
 import {canonicalStoreUrl} from './designStudio';
 import {buildShareUrl} from './shareEntity';
 describe('public store share/alias contract',()=>{
@@ -8,6 +8,10 @@ describe('public store share/alias contract',()=>{
  it('copies on desktop or failed native share',async()=>{const copy=vi.fn().mockResolvedValue(undefined);expect(await shareStoreLink({copy},'Store','public')).toBe('copied');expect(await shareStoreLink({copy,share:vi.fn().mockRejectedValue(new Error('unsupported'))},'Store','public')).toBe('copied');expect(copy).toHaveBeenCalledWith('public');});
  it('does not copy after user cancellation',async()=>{const copy=vi.fn();expect(await shareStoreLink({copy,share:vi.fn().mockRejectedValue(new DOMException('dismissed','AbortError'))},'Store','public')).toBe('cancelled');expect(copy).not.toHaveBeenCalled();});
  it('surfaces copy failure instead of success',async()=>{await expect(shareStoreLink({copy:vi.fn().mockRejectedValue(new Error('denied'))},'Store','public')).rejects.toThrow('denied');});
- it('maps former username only to the verified current store owner',()=>{expect(verifiedStoreAlias('old','new',[{id:'owner',username:'new'}])).toBe('new');});
+ it('maps former username only to the verified approved current store',()=>{expect(verifiedStoreAlias('old','new',[{id:'owner',username:'new',is_seller:true,seller_status:'approved'}])).toBe('new');});
+ it('does not publish a store solely because a username exists',()=>{expect(isApprovedPublicStore({id:'owner',username:'member',is_seller:false,seller_status:'approved'})).toBe(false);});
+ it('shows only approved sellers, denying pending, rejected, suspended and unknown approval',()=>{for(const seller_status of ['pending','rejected','suspended',undefined])expect(isApprovedPublicStore({id:'owner',username:'member',is_seller:true,seller_status})).toBe(false);expect(isApprovedPublicStore({id:'owner',username:'member',is_seller:true,seller_status:'approved'})).toBe(true);expect(isApprovedPublicStore(null)).toBe(false);});
+ it('rejects former-name targets that have lost seller approval',()=>{expect(verifiedStoreAlias('old','new',[{id:'owner',username:'new',is_seller:true,seller_status:'pending'}])).toBeNull();});
+ it('keeps the share URL unchanged across branding edits and persisted reloads',()=>{const saved={username:'owner.one',shop_name:'First shop',banner_url:'first',accent:'mint'};const edited=JSON.parse(JSON.stringify({...saved,shop_name:'Renamed shop',banner_url:'second',accent:'charcoal'})) as typeof saved;expect(canonicalStoreUrl(edited.username)).toBe('https://pullbidlive.com/seller/owner.one');expect(canonicalStoreUrl(edited.username)).toBe(canonicalStoreUrl(saved.username));});
  it('refuses cyclic, dangling or misdirected alias targets',()=>{expect(verifiedStoreAlias('old','old',[{id:'owner',username:'old'}])).toBeNull();expect(verifiedStoreAlias('old','new',[])).toBeNull();expect(verifiedStoreAlias('old','new',[{id:'other',username:'wrong'}])).toBeNull();});
 });

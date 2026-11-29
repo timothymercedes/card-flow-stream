@@ -29,7 +29,7 @@ import { Paintbrush, Eye, Store } from "lucide-react";
 import { storefrontPath, storefrontSocialUrl } from '@/lib/storefrontPresentation';
 import { StoreShareQR, StoreShareSheet } from '@/components/StoreShareQR';
 import { canonicalStoreUrl } from '@/lib/designStudio';
-import { verifiedStoreAlias } from '@/lib/storeSharing';
+import { verifiedStoreAlias, isApprovedPublicStore } from '@/lib/storeSharing';
 import { StoreLinkActions } from '@/components/StoreLinkActions';
 
 export const Route = createFileRoute("/seller/$username")({
@@ -186,6 +186,8 @@ function StoreContent() {
       }
       return;
     }
+    if (!isApprovedPublicStore(prof)) { setSeller(null); return; }
+    if (prof.username !== username) { await nav({to:'/seller/$username',params:{username:prof.username},replace:true}); return; }
     setSeller(prof);
     void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) setStoreLogo(l.store_logo_url); }).catch(() => {});
     const [l, o, r, fr, fg, sc, bc, vc] = await Promise.all([
@@ -235,15 +237,6 @@ function StoreContent() {
   useRealtimeTable({ name: `seller-follows-${sellerId ?? "none"}`, table: "follows", filter: sellerId ? `followee_id=eq.${sellerId}` : undefined, enabled: !!sellerId, debounceMs: 500 }, () => loadSeller());
   useRealtimeTable({ name: `seller-live-${sellerId ?? "none"}`, table: "live_streams", filter: sellerId ? `seller_id=eq.${sellerId}` : undefined, enabled: !!sellerId, debounceMs: 300 }, () => loadSeller());
 
-  async function shareProfile() {
-    const url = `${window.location.origin}/seller/${seller.username}`;
-    const text = `Check out @${seller.username} on PullBid Live`;
-    try {
-      if (navigator.share) await navigator.share({ title: text, url });
-      else { await navigator.clipboard.writeText(url); toast.success("Profile link copied"); }
-    } catch { /* user cancelled */ }
-  }
-
   const stats = useMemo(() => {
     if (!reviews.length) return { count: 0, avg: 0, ship: 0 };
     const avg = reviews.reduce((s, r) => s + Number(r.rating || 0), 0) / reviews.length;
@@ -256,8 +249,8 @@ function StoreContent() {
   if (!seller) return (
     <AppShell>
       <div className="px-6 py-16 text-center">
-        <h1 className="text-xl font-bold">Seller not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">No seller exists with @{username}.</p>
+        <h1 className="text-xl font-bold">Store unavailable</h1>
+        <p className="mt-2 text-sm text-muted-foreground">This store is not approved or is no longer available.</p>
         <Link to="/market" className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Browse Market</Link>
       </div>
     </AppShell>
@@ -314,6 +307,7 @@ function StoreContent() {
           </Link>
         )}
 
+        {!(user?.id===seller.id&&!buyerView)&&<div className="mb-4 flex flex-wrap gap-2"><StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/><StoreShareSheet username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/></div>}
         <div className="store-brand-cover relative mb-3 overflow-hidden rounded-lg ring-1 ring-border">
           {seller.banner_url ? (
             <img src={seller.banner_url} alt="" className="h-40 w-full object-cover sm:h-64" />

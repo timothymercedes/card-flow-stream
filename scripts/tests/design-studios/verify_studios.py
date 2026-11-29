@@ -111,7 +111,7 @@ async def main():
     dl=await d.value;await dl.save_as(str(D/f'{width}-qr.{format.lower()}'));assert Path(D/f'{width}-qr.{format.lower()}').stat().st_size>100
    async with page.expect_popup() as popup: await page.get_by_role('button',name='Print store card',exact=True).click()
    printed=await popup.value;await printed.wait_for_load_state();assert 'https://pullbidlive.com/seller/layout.review' in await printed.locator('body').inner_text();await printed.screenshot(path=str(D/f'{width}-print-card.png'));await printed.close()
-   await page.get_by_role('button',name='Copy Store Link',exact=True).click();assert await page.evaluate('navigator.clipboard.readText()')=='https://pullbidlive.com/seller/layout.review'
+   await page.get_by_role('region',name='Store QR sharing').get_by_role('button',name='Copy Store Link',exact=True).click();assert await page.evaluate('navigator.clipboard.readText()')=='https://pullbidlive.com/seller/layout.review'
    before=len(writes);await page.get_by_role('button',name='Save available settings',exact=True).click();await page.get_by_text('Available settings saved and read back.',exact=False).wait_for();assert any('store_logo_url' in w.get('body',{}) for w in writes[before:]);assert not any('profile_layout' in w.get('body',{}) for w in writes[before:])
    assert F.profile['bio']=='Selected collectibles, independently branded.'
    assert F.profile['featured_listing_ids']==['fixture-2','fixture-1']
