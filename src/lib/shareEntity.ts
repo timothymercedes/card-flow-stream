@@ -30,7 +30,7 @@ export function buildSharePath(e: ShareEntity): string {
     case "listing":
       return `/market/${e.id}`;
     case "storefront":
-      return `/store/${e.username}`;
+      return `/seller/${encodeURIComponent(e.username)}`;
     case "profile":
       return `/@${e.username}`;
     case "post":

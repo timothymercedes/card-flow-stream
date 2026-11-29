@@ -1,68 +1,39 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { AppShell } from "@/components/AppShell";
-import { Construction, Sparkles, Bell, ShoppingBag } from "lucide-react";
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { AppShell } from '@/components/AppShell';
+import { Button } from '@/components/ui/button';
+import { Package, ArrowRight } from 'lucide-react';
+import { DepartmentPhoto } from '@/components/DepartmentPhoto';
 
-export const Route = createFileRoute("/shop")({
-  head: () => ({
-    meta: [
-      { title: "PB Store — PullBid Live" },
-      { name: "description", content: "The PB Store is coming soon — exclusive merch, supplies, and member perks for subscribers." },
-      { property: "og:title", content: "PB Store — Coming Soon" },
-      { property: "og:description", content: "Exclusive merch, supplies, and member perks for PullBid Live subscribers." },
-    ],
-  }),
-  component: ShopComingSoon,
+export const Route = createFileRoute('/shop')({
+  head: () => ({ meta: [
+    { title: 'PB Store — Trading Cards & Collectibles | PullBid Live' },
+    { name: 'description', content: 'PB Store is PullBid Live’s dedicated trading-card and collectibles retail division. No products are currently available to purchase.' },
+    { property: 'og:title', content: 'PB Store — Trading Cards & Collectibles' },
+    { property: 'og:description', content: 'PullBid Live’s own TCG and collectibles store. The catalog is not open for purchases.' },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:url', content: 'https://pullbidlive.com/shop' },
+    { name: 'twitter:card', content: 'summary_large_image' },
+  ], links: [{ rel: 'canonical', href: 'https://pullbidlive.com/shop' }] }),
+  component: PBStore,
 });
 
-function ShopComingSoon() {
-  return (
-    <AppShell>
-      <div className="mx-auto flex w-full max-w-md flex-col items-center px-4 py-12 text-center">
-        <div className="relative mb-6">
-          <div className="absolute inset-0 animate-pulse rounded-full bg-primary/20 blur-2xl" />
-          <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br from-primary to-primary-glow shadow-[var(--shadow-primary)]">
-            <Construction className="h-12 w-12 text-primary-foreground" aria-hidden="true" />
-          </div>
-        </div>
-
-        <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
-          <Sparkles className="h-3 w-3" /> Coming Soon
-        </span>
-
-        <h1 className="text-3xl font-black tracking-tight">PB Store</h1>
-        <p className="mt-3 text-sm text-muted-foreground">
-          We're building an exclusive store for our subscriber community — premium supplies, limited merch, mystery packs, and member-only perks.
-        </p>
-
-        <div className="mt-6 grid w-full grid-cols-3 gap-2">
-          {[
-            { icon: ShoppingBag, label: "Supplies" },
-            { icon: Sparkles, label: "Mystery Packs" },
-            { icon: Bell, label: "Member Perks" },
-          ].map(({ icon: Icon, label }) => (
-            <div key={label} className="rounded-xl bg-card p-3 ring-1 ring-border">
-              <Icon className="mx-auto h-5 w-5 text-primary" aria-hidden="true" />
-              <p className="mt-1.5 text-[11px] font-semibold">{label}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-8 flex w-full flex-col gap-2">
-          <Link
-            to="/market"
-            className="rounded-xl bg-gradient-to-r from-primary to-primary-glow px-4 py-3 text-sm font-bold text-primary-foreground shadow-[var(--shadow-primary)]"
-          >
-            Browse the Market
-          </Link>
-          <Link to="/" className="rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-sm font-bold">
-            Back to Home
-          </Link>
-        </div>
-
-        <p className="mt-8 text-[11px] text-muted-foreground">
-          Want early access? Watch your notifications — subscribers get first dibs.
-        </p>
+function PBStore() {
+  return <AppShell><main className="mx-auto w-full max-w-7xl px-3 pb-12 pt-4 sm:px-6">
+    <section className="relative overflow-hidden rounded-lg">
+      <DepartmentPhoto value="collectibles" className="h-64 w-full object-cover sm:h-80" />
+      <div className="absolute inset-x-0 bottom-0 bg-background/95 px-5 py-5 sm:px-8">
+        <p className="text-xs font-semibold uppercase text-primary">PullBid Live retail</p>
+        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">PB Store</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Trading cards, TCG and related collectibles.</p>
       </div>
-    </AppShell>
-  );
+    </section>
+    <section className="border-b border-border py-8">
+      <h2 className="text-xl font-bold">The collection</h2>
+      <div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">PB Store is not open for purchases.</p></div></div>
+    </section>
+    <nav aria-label="Other shopping destinations" className="flex flex-wrap gap-3 py-6">
+      <Button asChild variant="outline"><Link to="/market">Member Marketplace<ArrowRight /></Link></Button>
+      <Button asChild variant="outline"><Link to="/bazaar">PB Bazaar<ArrowRight /></Link></Button>
+    </nav>
+  </main></AppShell>;
 }

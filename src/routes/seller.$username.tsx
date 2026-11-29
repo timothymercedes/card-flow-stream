@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuthGate } from "@/hooks/useAuthGate";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { Star, Package, ArrowLeft, ArrowLeftRight, Users, BadgeCheck, UserPlus, UserCheck, MessageCircle, Radio, Share2, Instagram, Youtube, Globe2, MessageSquare } from "lucide-react";
@@ -27,15 +27,15 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
 import { Paintbrush, Eye } from "lucide-react";
-import { personalPreviewEnabled } from '@/lib/personalProfilePreview';
+import { storefrontPath, brandingImageExtension, storefrontSocialUrl } from '@/lib/storefrontPresentation';
 
 export const Route = createFileRoute("/seller/$username")({
   validateSearch: zodValidator(z.object({ logFp: z.string().optional(), logUser: z.string().optional(), logFrom: z.string().optional(), logTo: z.string().optional(), fromIdentityAudit: z.boolean().optional() })),
   head: ({ params }) => {
     const handle = params.username;
-    const title = `@${handle} on PullBid Live — storefront, live shows & cards`;
-    const description = `Browse cards, auctions, and live streams from @${handle}. Follow for new listings and live alerts on PullBid Live.`;
-    const url = `https://pullbidlive.com/store/${handle}`;
+    const title = `@${handle} on PullBid Live — marketplace storefront & live shows`;
+    const description = `Browse listings, auctions, and live streams from @${handle}. Follow for new listings and live alerts on PullBid Live.`;
+    const url = `https://pullbidlive.com${storefrontPath(handle)}`;
     return {
       meta: [
         { title },
@@ -67,20 +67,28 @@ function Stars({ n, size = 14 }: { n: number; size?: number }) {
 
 function PublicStore() {
   const { username } = Route.useParams();
+  const { user } = useAuth();
+  return <StoreContent key={`${username}:${user?.id ?? "guest"}`} />;
+}
+
+function StoreContent() {
+  const { username } = Route.useParams();
   const { fromIdentityAudit, ...auditFilters } = Route.useSearch();
   const nav = useNavigate();
   const { user, profile: myProfile } = useAuth();
   const { requireAuth } = useAuthGate();
-  const [designPreview, setDesignPreview] = useState(false);
-  useEffect(() => { setDesignPreview(personalPreviewEnabled(import.meta.env.DEV, window.location.hostname)); }, []);
+  const readVersion = useRef(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [seller, setSeller] = useState<any>(null);
   const [storeLogo, setStoreLogo] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
   async function uploadStoreLogo(file: File) {
     if (!user) return;
-    if (file.size > 5 * 1024 * 1024) return toast.error("Logo must be under 5MB");
+    let ext: string;
+    try { ext = brandingImageExtension(file); } catch (e) { return toast.error(e instanceof Error ? e.message : "Invalid logo."); }
     setLogoBusy(true);
-    const path = `${user.id}/store-logo-${Date.now()}.${file.name.split(".").pop() || "png"}`;
+    const path = `${user.id}/store-logo-${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type });
     if (error) { setLogoBusy(false); return toast.error(error.message); }
     const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
@@ -102,8 +110,7 @@ function PublicStore() {
   const [tab, setTab] = useState<"shop" | "trade" | "live" | "reviews" | "sold" | "about">("shop");
   const [buyerView, setBuyerView] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [posts, setPosts] = useState<any[]>([]);
-  const [stories, setStories] = useState<any[]>([]);
+
   const [vaultCards, setVaultCards] = useState<any[]>([]);
   const [vaultReadFailed, setVaultReadFailed] = useState(false);
   const [sellerStats, setSellerStats] = useState<any>(null);
@@ -141,7 +148,7 @@ function PublicStore() {
       await supabase.from("notifications").insert({
         user_id: seller.id, type: "follow",
         body: `@${myProfile.username} started following you`,
-        link: `/seller/${myProfile.username}`,
+        link: `/@${myProfile.username}`,
       });
       if (pushSupported()) {
         ensurePushSubscribed(user.id).then((r) => {
@@ -171,7 +178,12 @@ function PublicStore() {
   }
 
   async function loadSeller() {
-    const { data: profRows } = await (supabase.rpc as any)("public_profile_by_username", { _username: username });
+    const version = ++readVersion.current;
+    setLoadError("");
+    try {
+    const { data: profRows, error: profileError } = await (supabase.rpc as any)("public_profile_by_username", { _username: username });
+    if (profileError) throw profileError;
+    if (version !== readVersion.current) return;
     const prof = Array.isArray(profRows) ? profRows[0] : null;
     if (!prof) {
       const { data: current } = await (supabase.rpc as any)("resolve_former_username", { _username: username });
@@ -182,31 +194,31 @@ function PublicStore() {
       return;
     }
     setSeller(prof);
-    void getProfileLook({ data: { userId: prof.id } }).then(l => setStoreLogo(l.store_logo_url)).catch(() => {});
-    const [l, o, r, fr, fg, sc, bc, ps, st, vc] = await Promise.all([
-      supabase.from("listings").select("*").eq("seller_id", prof.id).order("created_at", { ascending: false }),
-      (user ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] })),
+    void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) setStoreLogo(l.store_logo_url); }).catch(() => {});
+    const [l, o, r, fr, fg, sc, bc, vc] = await Promise.all([
+      supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }),
+      (user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] })),
       supabase.from("seller_reviews").select("*").eq("seller_id", prof.id).order("created_at", { ascending: false }),
       supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", prof.id),
       supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", prof.id),
       (supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }),
       (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id }),
-      supabase.from("posts").select("*").eq("user_id", prof.id).order("created_at", { ascending: false }).limit(40),
-      supabase.from("stories").select("*").eq("user_id", prof.id).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }),
       supabase.from("vault_cards").select("id,user_id,name,image_url,category,tcg_set,tcg_number,tcg_year,condition,estimated_value,visibility,accept_trades,created_at").eq("user_id", prof.id).eq("visibility", "public").order("created_at", { ascending: false }),
     ]);
-    setListings((l.data || []).filter(isPublicListingVisible));
+    if (version !== readVersion.current) return;
+    if (l.error || r.error || fr.error || fg.error) throw new Error("Store details could not load. Please try again.");
+    setListings((l.data || []).filter((item: any) => isPublicListingVisible(item) && (!item.expires_at || new Date(item.expires_at).getTime() > Date.now()) && (!(item.is_auction || item.listing_type === "auction") || !item.auction_ends_at || new Date(item.auction_ends_at).getTime() > Date.now())));
     setSoldOrders(o.data || []);
     setReviews(r.data || []);
     setFollowers(fr.count || 0);
     setFollowing(fg.count || 0);
     setSellerCompleted(Number(sc?.data ?? 0));
     setBuyerCompleted(Number(bc?.data ?? 0));
-    setPosts(ps.data || []);
-    setStories(st.data || []);
+
     setVaultCards(vc.data || []);
     setVaultReadFailed(!!vc.error);
     const { data: ss } = await (supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id });
+    if (version !== readVersion.current) return;
     setSellerStats(Array.isArray(ss) ? ss[0] : ss);
     const { data: live } = await supabase
       .from("live_streams")
@@ -216,7 +228,9 @@ function PublicStore() {
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    setLiveStreamId((live as any)?.id ?? null);
+    if (version === readVersion.current) setLiveStreamId((live as any)?.id ?? null);
+    } catch { if (version === readVersion.current) setLoadError("Store details could not load. Please try again."); }
+    finally { if (version === readVersion.current) setLoading(false); }
   }
   useEffect(() => { loadSeller(); }, [username]);
 
@@ -244,6 +258,8 @@ function PublicStore() {
     return { count: reviews.length, avg, ship };
   }, [reviews]);
 
+  if (loading || loadError) return <AppShell><main className="mx-auto max-w-7xl px-4 py-16" role={loadError ? "alert" : "status"}><h1 className="text-xl font-bold">{loadError ? "Store unavailable" : "Opening store…"}</h1>{loadError && <><p className="mt-2 text-sm text-muted-foreground">{loadError}</p><Button className="mt-4" onClick={() => { setLoading(true); void loadSeller(); }}>Retry</Button></>}</main></AppShell>;
+
   if (!seller) return (
     <AppShell>
       <div className="px-6 py-16 text-center">
@@ -256,7 +272,7 @@ function PublicStore() {
 
   return (
     <AppShell>
-      <div className="px-4 py-4">
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6">
         {user?.id === seller.id && buyerView && (
           <div className="mb-4 grid min-w-0 gap-3 rounded-lg bg-primary p-3 text-primary-foreground shadow-lg sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <strong className="min-w-0 text-sm">Previewing as Buyer — this is how shoppers see your store</strong>
@@ -274,11 +290,11 @@ function PublicStore() {
             </div>
           </div>
         )}
-        <Dialog open={customizeOpen} onOpenChange={setCustomizeOpen}>
+        <Dialog open={customizeOpen && user?.id === seller.id && !buyerView} onOpenChange={setCustomizeOpen}>
           <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto overscroll-contain p-4 sm:p-6 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center">
             <DialogTitle>Customize your store</DialogTitle>
             <DialogDescription>Changes apply only to your own store. Use Preview as Buyer to check how it looks.</DialogDescription>
-            <StorefrontBrandingEditor />
+            <StorefrontBrandingEditor key={customizeOpen ? "editing" : "closed"} branding={seller} onSaved={loadSeller} />
             <Button variant="outline" onClick={() => { setCustomizeOpen(false); setBuyerView(true); }}><Eye /> Preview as Buyer</Button>
           </DialogContent>
         </Dialog>
@@ -298,23 +314,23 @@ function PublicStore() {
               <Radio className="h-4 w-4 animate-pulse" />
               @{seller.username} is live now
             </span>
-            <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold">Join →</span>
+            <span className="rounded-full bg-live-foreground/20 px-3 py-1 text-[11px] font-bold">Join →</span>
           </Link>
         )}
 
         <div className="relative mb-3 overflow-hidden rounded-2xl ring-1 ring-border">
           {seller.banner_url ? (
-            <img src={seller.banner_url} alt="" className="h-32 w-full object-cover sm:h-44" />
+            <img src={seller.banner_url} alt="" className="h-40 w-full object-cover sm:h-64" />
           ) : (
-            <div className="h-32 w-full sm:h-44" style={{ background: `radial-gradient(circle at 20% 30%, ${seller.accent_color || "var(--primary)"} 0%, transparent 55%), radial-gradient(circle at 85% 70%, var(--accent) 0%, transparent 50%), linear-gradient(135deg, var(--card), var(--background))` }}>
+            <div className="h-40 w-full bg-muted sm:h-64">
               <div className="flex h-full flex-col justify-end p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">PullBid Store</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Marketplace storefront</p>
                 <p className="text-2xl font-black tracking-tight sm:text-3xl">{seller.shop_name || `${seller.display_name || seller.username}'s Shop`}</p>
               </div>
             </div>
           )}
-          <div className="absolute right-3 top-3 flex gap-2">
-            <button
+          <div className="absolute right-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-2">
+            <Button size="sm"
               type="button"
               onClick={async () => {
                 const url = `${window.location.origin}/seller/${seller.username}`;
@@ -322,7 +338,7 @@ function PublicStore() {
                 catch { toast.message(url); }
               }}
               className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground shadow-sm"
-            ><Share2 className="h-3 w-3" /> Copy store link</button>
+            ><Share2 className="h-3 w-3" /> Copy store link</Button>
             <Link to="/@{$username}" params={{ username: seller.username }} className="rounded-full bg-background/80 px-3 py-1.5 text-[11px] font-bold backdrop-blur hover:text-primary">Owner's profile</Link>
           </div>
         </div>
@@ -354,7 +370,7 @@ function PublicStore() {
             <div className="col-span-2 min-w-0 sm:flex-1">
               <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:items-start sm:justify-between">
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <p className="truncate text-lg font-bold">@{seller.username}</p>
+                  <div className="min-w-0"><h1 className="break-words text-2xl font-bold sm:text-3xl">{seller.shop_name || `${seller.username}’s Shop`}</h1><Link to="/@{$username}" params={{ username: seller.username }} className="text-sm text-muted-foreground hover:text-primary">Seller @{seller.username}</Link></div>
                   {sellerCompleted >= 100 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary"><BadgeCheck className="h-3 w-3" /> Verified Seller</span>
                   )}
@@ -363,7 +379,7 @@ function PublicStore() {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11">
-                  {user && seller.id !== user.id && (
+                  {seller.id !== user?.id && (
                     <>
                       <Button size="sm"
                         onClick={toggleFollow}
@@ -386,7 +402,7 @@ function PublicStore() {
                         <MessageCircle className="h-3 w-3" /> Message
                       </Button>
                       <Button size="sm" variant="outline"
-                        onClick={() => nav({ to: "/trades", search: { to: seller.id } })}
+                        onClick={() => { if (!user) { requireAuth("trade with this seller"); return; } nav({ to: "/trades", search: { to: seller.id } }); }}
                         className="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 text-[11px] font-bold ring-1 ring-border"
                       >
                         <ArrowLeftRight className="h-3 w-3" /> Trade
@@ -527,7 +543,7 @@ function PublicStore() {
               )}
               <div className="space-y-2">
                 {(listOpen === "followers" ? followersList : followingList)?.map((u: any) => (
-                  <Link key={u.id} to="/seller/$username" params={{ username: u.username }} onClick={() => setListOpen(null)} className="flex items-center gap-2 rounded-lg bg-muted p-2 hover:bg-muted/70">
+                  <Link key={u.id} to="/@{$username}" params={{ username: u.username }} onClick={() => setListOpen(null)} className="flex items-center gap-2 rounded-lg bg-muted p-2 hover:bg-muted/70">
                     <div className="h-8 w-8 overflow-hidden rounded-full bg-card">
                       {u.avatar_url ? <img src={u.avatar_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold">{u.username[0]?.toUpperCase()}</div>}
                     </div>
@@ -546,7 +562,8 @@ function PublicStore() {
               <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
                 {Object.entries(seller.social_links as Record<string, string>).filter(([, v]) => !!v).map(([k, v]) => {
                   const Icon = k === "instagram" ? Instagram : k === "youtube" ? Youtube : k === "discord" ? MessageSquare : Globe2;
-                  const href = /^https?:\/\//.test(v) ? v : `https://${v}`;
+                  const href = storefrontSocialUrl(k, v);
+                  if (!href) return null;
                   return (
                     <a key={k} href={href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 font-semibold text-foreground hover:bg-muted/70">
                       <Icon className="h-3 w-3" /> {k}
@@ -561,21 +578,22 @@ function PublicStore() {
 
         <nav aria-label="Store sections" className="mb-3 flex max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-border pb-1 text-xs">
 
-          {([["shop", `Shop (${listings.length})`], ["trade", `Trade (${vaultCards.filter((c) => c.accept_trades).length})`], ["live", "Live Shows"], ["reviews", `Reviews (${reviews.length})`], ["sold", `Sold (${soldOrders.length})`], ["about", "About"]] as const).map(([t, label]) => (
+          {([["shop", `Shop (${listings.length})`], ["trade", "Trade"], ["live", "Live"], ["reviews", `Reviews (${reviews.length})`], ["sold", "Sold"], ["about", "About"]] as const).map(([t, label]) => (
             <Button variant="ghost" aria-current={tab === t ? "page" : undefined} key={t} onClick={(e) => { setTab(t); const button = e.currentTarget; const rail = button.parentElement; if (rail) { const buttonBounds = button.getBoundingClientRect(); const railBounds = rail.getBoundingClientRect(); if (buttonBounds.left < railBounds.left) rail.scrollLeft -= railBounds.left - buttonBounds.left; else if (buttonBounds.right > railBounds.right) rail.scrollLeft += buttonBounds.right - railBounds.right; } }} className={`h-11 shrink-0 rounded-none border-b-2 px-3 py-2 text-xs ${tab === t ? "border-primary font-bold text-primary" : "border-transparent text-muted-foreground"}`}>
               {label}
             </Button>
           ))}
         </nav>
 
-        {tab === "shop" && <StorefrontListingsBrowser listings={listings} />}
-        {tab === "trade" && (
+        {tab === "shop" && <StorefrontListingsBrowser listings={listings} featuredIds={seller.featured_listing_ids ?? []} />}
+        {tab === "trade" && vaultReadFailed && <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Trade items are unavailable. Please try again later.</p>}
+        {tab === "trade" && !vaultReadFailed && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {vaultCards.filter((c) => c.accept_trades).map((c) => (
               <div key={c.id} className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
                 <div className="aspect-[3/4] bg-muted">{c.image_url && <img src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-cover" />}</div>
                 <div className="p-2"><p className="line-clamp-1 text-xs font-bold">{c.name}</p>
-                  {user && seller.id !== user.id && <button onClick={() => nav({ to: "/trades", search: { to: seller.id } })} className="mt-1.5 w-full rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">Propose trade</button>}
+                  {user && seller.id !== user.id && <button onClick={() => { if (!user) { requireAuth("trade with this seller"); return; } nav({ to: "/trades", search: { to: seller.id } }); }} className="mt-1.5 w-full rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">Propose trade</button>}
                 </div>
               </div>
             ))}
@@ -598,9 +616,9 @@ function PublicStore() {
 
         {tab === "sold" && (
           <>
-            {soldOrders.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">No sold items yet.</p>}
+            {(user?.id !== seller.id || buyerView) ? <p className="py-12 text-center text-sm text-muted-foreground">Public sold-item history is unavailable.</p> : soldOrders.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">No sold items yet.</p>}
             <div className="space-y-2">
-              {soldOrders.map((o) => (
+              {(user?.id === seller.id && !buyerView ? soldOrders : []).map((o) => (
                 <div key={o.id} className="flex gap-3 rounded-xl bg-card p-2">
                   <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
                     {o.item_image_url ? <img src={o.item_image_url} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5 m-auto text-muted-foreground" />}
@@ -619,7 +637,7 @@ function PublicStore() {
         {tab === "reviews" && seller && (
           <SellerReviewsPanel sellerId={seller.id} currentUserId={user?.id ?? null} />
         )}
-      </div>
+      </main>
     </AppShell>
   );
 }

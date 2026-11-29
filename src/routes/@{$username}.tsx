@@ -13,7 +13,8 @@ export const Route = createFileRoute('/@{$username}')({
     { property: 'og:title', content: `@${params.username} — PullBid Live` },
     { property: 'og:description', content: 'Collector stories on PullBid Live.' },
     { property: 'og:type', content: 'profile' }, { name: 'twitter:card', content: 'summary' },
-  ], links: [{ rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap' }] }),
+    { property: 'og:url', content: `https://pullbidlive.com/@${encodeURIComponent(params.username)}` },
+  ], links: [{ rel: 'canonical', href: `https://pullbidlive.com/@${encodeURIComponent(params.username)}` }, { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap' }] }),
 });
 function PersonalProfilePage() {
   const { username } = Route.useParams();

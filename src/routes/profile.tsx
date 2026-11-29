@@ -22,10 +22,10 @@ import { ScheduledShowsPanel } from "@/components/ScheduledShowsPanel";
 const SMS_SAFE_MODE = true;
 
 export const Route = createFileRoute("/profile")({ component: Profile, head: () => ({ meta: [
-  { title: "Your Profile — PullBid Live" },
-  { name: "description", content: "Manage your collector profile and account sign-in options." },
-  { property: "og:title", content: "Your Profile — PullBid Live" },
-  { property: "og:description", content: "Manage your PullBid Live collector account." },
+  { title: "Account & Security — PullBid Live" },
+  { name: "description", content: "Manage your private account, contact preferences, selling tools and sign-in security." },
+  { property: "og:title", content: "Account & Security — PullBid Live" },
+  { property: "og:description", content: "Private PullBid Live account management and sign-in security." },
   { property: "og:type", content: "website" },
   { name: "twitter:card", content: "summary" },
 ] , links: import.meta.env.DEV ? [{ rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap' }] : [] }) });

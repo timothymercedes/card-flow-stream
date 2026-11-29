@@ -19,9 +19,9 @@ export const Route = createFileRoute("/bazaar/")({
   validateSearch: zodValidator(z.object({ dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional() })),
   head: () => ({ meta: [
     { title: "PB Bazaar — Multi-Store Retail on PullBid Live" },
-    { name: "description", content: "Shop independent stores, official brands and PB retail in one place on PullBid Live." },
+    { name: "description", content: "Shop supplier-sourced general merchandise in PB Bazaar, separate from member Marketplace listings and PB Store collectibles." },
     { property: "og:title", content: "PB Bazaar — Shop Verified Stores" },
-    { property: "og:description", content: "Independent businesses, official brands and PullBid stores, all in PB Bazaar." },
+    { property: "og:description", content: "Supplier-sourced general merchandise with its own stores, products and cart on PullBid Live." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
@@ -54,12 +54,12 @@ function BazaarHome() {
           <span aria-current="page" className="rounded-md bg-card px-3 py-2 text-center text-foreground shadow-sm">PB Bazaar <span className="hidden text-xs font-normal text-muted-foreground sm:inline">· new, fixed price</span></span>
           <Link to="/marketplace/$department" params={{ department: marketDept.slug }} search={{}} className="rounded-md px-3 py-2 text-center text-muted-foreground hover:text-foreground">Independent Market <span className="hidden text-xs font-normal sm:inline">· sellers &amp; auctions</span></Link>
         </nav>}
-        <section className="rounded-3xl bg-gradient-to-br from-primary/20 via-card to-card p-5 ring-1 ring-border">
+        <section className="border-b border-border py-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-primary"><ShoppingBag className="h-3.5 w-3.5" /> PB Bazaar</p>
-              <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Shop verified stores & brands</h1>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">Independent businesses, official brands and PullBid retail — separate from the collector Marketplace.</p>
+              <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">PB Bazaar</h1>
+              <p className="mt-1 max-w-xl text-sm text-muted-foreground">Supplier-sourced general merchandise — separate from member Marketplace listings and PB Store collectibles.</p>
             </div>
             <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/bazaar/cart"><ShoppingCart />Bazaar cart</Link></Button></div>
           </div>
@@ -101,7 +101,7 @@ function BazaarHome() {
 
         <section>
           <h2 className="mb-2 text-lg font-extrabold">Featured stores</h2>
-          {stores.isLoading ? <p className="text-sm text-muted-foreground">Loading stores…</p> : storeList.length ? (
+          {stores.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Stores could not load.</p><Button variant="outline" className="mt-2" onClick={() => stores.refetch()}>Retry stores</Button></div> : stores.isLoading ? <p className="text-sm text-muted-foreground">Loading stores…</p> : storeList.length ? (
             <div className="flex gap-3 overflow-x-auto pb-2">{storeList.map((s) => <StoreCard key={s.id} s={s} />)}</div>
           ) : (
             <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
@@ -121,7 +121,7 @@ function BazaarHome() {
 
         <section>
           <h2 className="mb-2 text-lg font-extrabold">All products{productList.length ? ` (${productList.length})` : ""}</h2>
-          {products.isLoading ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
+          {products.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Retry products</Button></div> : products.isLoading ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{productList.map((p) => <ProductCard key={p.id} p={p} />)}</div>
           ) : <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products published yet.</p>}
         </section>

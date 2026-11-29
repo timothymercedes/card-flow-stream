@@ -17,6 +17,14 @@
 
 # Current work
 
+## Approved profile/store layout review (Nov 29, 2026; code only, no publish)
+- [x] Restore locked personal owner/visitor layout; preserve fail-closed visitor/media access and private account tools.
+- [x] Correct storefront identity/branding refresh, canonical/share/sitemap consistency, listings layout and loading/error states.
+- [x] Correct PB Store TCG/collectibles positioning; preserve separate Bazaar catalog/cart and truthful errors.
+- [x] Document exact privacy/media/consumer gaps and isolated additive rollout/rollback prerequisites outside migrations.
+- [x] Verify desktop 1280 and phones 390/360 with disposable browser fixtures; 535 tests pass (9 pre-existing skipped), automatic build/typecheck OK; 60 isolated SQL checks pass; guest direct-media HTTP 404 at all widths.
+- [ ] Full authenticated HTTP/storage audience matrix and consumer cutover: blocked on separately approved isolated auth/storage environment, object manifest and consolidated release delta; visitors stay locked. See docs/personal-profile-layout-review.md.
+
 - [x] Cart/checkout tax parity verified: shared per-order shipping-inclusive calculation, Ohio $1.44 tax and $27.53 sandbox checkout; 235 unit tests pass. Isolated signed fulfillment/replay/forgery checks executed; fixtures and prior buyer agreements removed, no acceptance or publishing.
 - [x] Isolated accounting correction: shipping_margin confirmed by existing traceability/reconciliation rules and restored with all 11 original enum values retained; Marketplace required ledger/paid/event commits are atomic and recover older partial deliveries. 235 standard tests and 9 isolated integration tests pass, including actual failed INSERT rollback/retry, signed replay, concurrent duplicates, forged HTTP 400, fee itemization and caller denial. All fixtures/agreements removed; no Main changes, acceptance or publishing. Exact results: docs/remaining-fee-verification.md.
 

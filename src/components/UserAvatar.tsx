@@ -4,7 +4,7 @@
  *  - Shows a pulsing red ring + "LIVE" pill when `isLive` is true
  *  - Clicking the avatar:
  *      • when live → goes straight to /live/$liveStreamId
- *      • otherwise → goes to /seller/$username
+ *      • otherwise → goes to /@username (personal identity)
  *  - Falls back to initials when no avatar_url
  *
  * Designed to be drop-in anywhere a user is shown (chat, bidder, winners,
@@ -86,7 +86,7 @@ export function UserAvatar({
     );
   }
 
-  // Social avatar → personal profile (preview); commercial surfaces use SellerBadge.
+  // Social avatar → personal profile; commercial surfaces use SellerBadge.
   if (personalLinks) {
     return (
       <Link

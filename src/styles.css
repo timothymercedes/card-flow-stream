@@ -1003,3 +1003,44 @@ body.kb-open [data-bottom-nav] {
   15% { opacity: 1; transform: translateY(-20px) scale(1.15); }
   100% { transform: translateY(-260px) scale(1); opacity: 0; }
 }
+
+/* Locked collector presentation, scoped away from global navigation and demo source. */
+.personal-page--approved .personal-masthead { grid-template-columns:minmax(0,1fr);gap:0; }
+.personal-page--approved .personal-cover { order:-1;height:330px; }
+.personal-page--approved .personal-identity { position:relative;display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px 26px;align-items:start;margin:0 24px;padding:0 0 24px;border-left:0;border-bottom:1px solid var(--border); }
+.personal-page--approved .personal-portrait { grid-row:1/4;width:120px;height:150px;margin-top:-48px;background:var(--background);border:5px solid var(--background); }
+.personal-page--approved .personal-portrait img { width:100%;height:100%;object-fit:cover; }
+.personal-page--approved .personal-name { margin-top:20px; }
+.personal-page--approved .personal-name h1 { font-size:40px; }
+.personal-page--approved .personal-bio { grid-column:2;white-space:pre-wrap; }
+.personal-page--approved .personal-counts,.personal-page--approved .personal-identity-actions,.personal-page--approved .personal-stories { grid-column:2; }
+.personal-page--approved .personal-counts { flex-wrap:wrap; }
+.personal-page--approved .personal-counts span { display:flex;align-items:baseline;gap:6px; }
+.personal-page--approved .personal-stories { display:flex;align-items:flex-start;gap:20px;min-width:0;max-width:100%;order:5; }
+.personal-page--approved .personal-stories > * { min-width:0;max-width:100%;margin:0; }
+.personal-page--approved .personal-stories [role=list] { margin:0; }
+.personal-page--approved .personal-counts { order:3; }
+.personal-page--approved .personal-identity-actions { order:4; }
+.personal-page--approved .personal-cover-caption { left:auto;right:20px;bottom:20px; }
+.personal-page--approved .personal-tabs { max-width:100%;overscroll-behavior-x:contain; }
+.personal-page--approved .personal-tabs button { flex-shrink:0; }
+.personal-page--approved .personal-sidebar-photos { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 24px; }
+.personal-page--approved .personal-sidebar-photos img { width:100%;aspect-ratio:1;object-fit:cover; }
+.personal-page--approved .personal-post > img { width:100%;height:auto; }
+.personal-profile-theme > .personal-empty { max-width:1104px;margin:auto;padding:48px 20px;min-height:45vh; }
+.personal-page--approved button:focus-visible,.personal-page--approved a:focus-visible { outline:2px solid var(--ring);outline-offset:3px; }
+@media(max-width:760px) {
+ .personal-page--approved { padding:20px 12px 110px; }
+ .personal-page--approved .personal-cover { height:225px; }
+ .personal-page--approved .personal-identity { grid-template-columns:80px minmax(0,1fr);gap:12px 16px;margin:0 8px; }
+ .personal-page--approved .personal-portrait { width:80px;height:100px;grid-row:1;margin-top:-28px; }
+ .personal-page--approved .personal-name { margin-top:12px; }
+ .personal-page--approved .personal-name h1 { font-size:30px; }
+ .personal-page--approved .personal-bio,.personal-page--approved .personal-counts,.personal-page--approved .personal-identity-actions,.personal-page--approved .personal-stories { grid-column:1/-1; }
+ .personal-page--approved .personal-cover-caption { right:12px;bottom:14px; }
+ .personal-page--approved .personal-cover-caption h2 { font-size:23px; }
+ .personal-page--approved .personal-post-grid > :nth-child(even) { width:100%;margin-left:0; }
+ .personal-page--approved .personal-identity-actions > button { min-height:44px;white-space:normal; }
+ .personal-page--approved .personal-post-actions { flex-wrap:wrap;justify-content:flex-start; }
+ .personal-page--approved .personal-post-actions button { min-width:40px;min-height:44px; }
+}
