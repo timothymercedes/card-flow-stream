@@ -125,10 +125,12 @@ export const contributeToChallenge = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { userId, supabase } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: ch } = await supabaseAdmin
+    // Caller-scoped read: RLS only shows active challenges or ones the caller created.
+    const { data: ch } = await supabase
       .from("community_challenges")
       .select("id, set_name, category")
       .eq("id", data.challengeId)
+      .eq("is_active", true)
       .maybeSingle();
     if (!ch) throw new Error("Challenge not found");
 
