@@ -2164,8 +2164,10 @@ export type Database = {
           buyer_username: string
           character_label: string | null
           created_at: string
+          held_until: string | null
           id: string
           order_id: string | null
+          released_at: string | null
           slot_number: number | null
           stream_id: string
           team_label: string | null
@@ -2177,8 +2179,10 @@ export type Database = {
           buyer_username: string
           character_label?: string | null
           created_at?: string
+          held_until?: string | null
           id?: string
           order_id?: string | null
+          released_at?: string | null
           slot_number?: number | null
           stream_id: string
           team_label?: string | null
@@ -2190,8 +2194,10 @@ export type Database = {
           buyer_username?: string
           character_label?: string | null
           created_at?: string
+          held_until?: string | null
           id?: string
           order_id?: string | null
+          released_at?: string | null
           slot_number?: number | null
           stream_id?: string
           team_label?: string | null
@@ -12385,8 +12391,10 @@ export type Database = {
           buyer_username: string
           character_label: string | null
           created_at: string
+          held_until: string | null
           id: string
           order_id: string | null
+          released_at: string | null
           slot_number: number | null
           stream_id: string
           team_label: string | null
@@ -13071,6 +13079,10 @@ export type Database = {
       }
       security_current_staff: {
         Args: { _roles: Database["public"]["Enums"]["app_role"][] }
+        Returns: boolean
+      }
+      security_current_stream_mod: {
+        Args: { _stream_id: string }
         Returns: boolean
       }
       security_review_current_collaborator: {

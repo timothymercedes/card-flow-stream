@@ -8,6 +8,7 @@ import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
 import { mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
+import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
 import { assertActiveBearer, requestReadClient } from "./securityAccount.server";
 
@@ -653,6 +654,7 @@ export const createStreamPromotionPaymentIntent = createServerFn({ method: "POST
     }
     if (data.amountCents > 50000) throw new Error("Maximum promotion is $500");
     if (!Number.isInteger(data.amountCents)) throw new Error("Invalid promotion amount");
+    if (!isPromotionPackage(data.amountCents)) throw new Error("Choose one of the promotion packages");
     if (data.message && data.message.length > 140) throw new Error("Message too long");
     return data;
   })

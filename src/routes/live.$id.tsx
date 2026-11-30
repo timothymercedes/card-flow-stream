@@ -758,6 +758,7 @@ function LiveDetail() {
       .from("break_slots")
       .select("*")
       .eq("stream_id", id)
+      .is("released_at", null)
       .order("created_at")
       .then(({ data }) => setBreakSlots(data || []));
 
@@ -932,7 +933,11 @@ function LiveDetail() {
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "break_slots", filter: `stream_id=eq.${id}` },
-        (p) => setBreakSlots((s) => s.map((x) => (x.id === (p.new as any).id ? p.new : x))),
+        (p) => setBreakSlots((s) =>
+          (p.new as any).released_at
+            ? s.filter((x) => x.id !== (p.new as any).id) // expired unpaid hold: spot is free again
+            : s.map((x) => (x.id === (p.new as any).id ? p.new : x)),
+        ),
       )
       .on(
         "postgres_changes",

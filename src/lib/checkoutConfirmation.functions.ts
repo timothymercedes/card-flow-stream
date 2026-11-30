@@ -10,8 +10,17 @@ export const getCheckoutConfirmation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
     try {
-      const session = await createStripeClient(data.environment).checkout.sessions.retrieve(data.sessionId);
-      if (session.metadata?.userId !== context.userId && session.metadata?.buyer_id !== context.userId) return { error: "This payment does not belong to your account." };
+      // Only look inside the caller's own Stripe customers; never fetch an arbitrary session ID.
+      if (!/^[0-9a-f-]{36}$/i.test(context.userId)) return { error: "This payment does not belong to your account." };
+      const stripe = createStripeClient(data.environment);
+      const customers = await stripe.customers.search({ query: `metadata['userId']:'${context.userId}'`, limit: 10 });
+      let session: Awaited<ReturnType<typeof stripe.checkout.sessions.list>>["data"][number] | undefined;
+      for (const customer of customers.data) {
+        const sessions = await stripe.checkout.sessions.list({ customer: customer.id, limit: 100 });
+        session = sessions.data.find((s) => s.id === data.sessionId);
+        if (session) break;
+      }
+      if (!session || (session.metadata?.userId !== context.userId && session.metadata?.buyer_id !== context.userId)) return { error: "This payment does not belong to your account." };
       return { status: paymentState(session.payment_status), test: !session.livemode };
     } catch (error) { return { error: getStripeErrorMessage(error) }; }
   });

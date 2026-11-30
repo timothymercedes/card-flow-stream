@@ -77,19 +77,30 @@ export const recordCollectionActivity = createServerFn({ method: "POST" })
 
 // Public streak leaderboard (top current streaks).
 export const getStreakLeaderboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number }) =>
     z.object({ limit: z.number().min(1).max(50).optional() }).parse(d ?? {}),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // Signed-in, active collectors only; blocked users (either direction) are hidden.
+    const { data: active, error: activeErr } = await context.supabase.rpc("security_actor_active" as any);
+    if (activeErr || active !== true) throw new Error("Unauthorized");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const limit = data.limit ?? 10;
+    const { data: blocks, error: blockErr } = await supabaseAdmin
+      .from("user_blocks")
+      .select("blocker_id, blocked_id")
+      .or(`blocker_id.eq.${context.userId},blocked_id.eq.${context.userId}`);
+    if (blockErr) throw new Error("Leaderboard unavailable");
+    const hidden = new Set((blocks ?? []).map((b: any) => (b.blocker_id === context.userId ? b.blocked_id : b.blocker_id)));
     const { data: rows } = await supabaseAdmin
       .from("collection_streaks")
       .select("user_id, current_streak, longest_streak")
       .gt("current_streak", 0)
       .order("current_streak", { ascending: false })
       .limit(limit);
-    const ids = (rows ?? []).map((r: any) => r.user_id);
+    const visible = (rows ?? []).filter((r: any) => !hidden.has(r.user_id));
+    const ids = visible.map((r: any) => r.user_id);
     const profiles = new Map<string, any>();
     if (ids.length) {
       const { data: ps } = await supabaseAdmin
@@ -98,7 +109,7 @@ export const getStreakLeaderboard = createServerFn({ method: "GET" })
         .in("id", ids);
       (ps ?? []).forEach((p: any) => profiles.set(p.id, p));
     }
-    return (rows ?? []).map((r: any) => ({
+    return visible.map((r: any) => ({
       userId: r.user_id,
       currentStreak: r.current_streak,
       longestStreak: r.longest_streak,

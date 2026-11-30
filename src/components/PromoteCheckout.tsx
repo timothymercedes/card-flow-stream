@@ -1,3 +1,4 @@
+import { PROMOTION_PACKAGES_CENTS } from "@/lib/promotionPackages";
 import { useEffect, useMemo, useState } from "react";
 import { loadStripe, Stripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
@@ -24,7 +25,7 @@ function getStripeJs(getKey: () => Promise<{ publishableKey: string }>) {
   return _stripePromise;
 }
 
-const PRESETS = [100, 500, 1000]; // $1, $5, $10
+const PRESETS = PROMOTION_PACKAGES_CENTS;
 
 function durationLabel(amountCents: number): string {
   const dollars = amountCents / 100;
@@ -43,8 +44,8 @@ export function PromoteCheckout({ streamId, streamerName, minAmount = 1, onClose
   const stripePromise = useMemo(() => getStripeJs(() => getKey()), []);
 
   const minCents = Math.max(100, Math.round(minAmount * 100));
-  const [amountCents, setAmountCents] = useState<number>(Math.max(500, minCents));
-  const [customAmount, setCustomAmount] = useState("");
+  const [amountCents, setAmountCents] = useState<number>(PRESETS.find((v) => v >= Math.max(500, minCents)) ?? PRESETS[PRESETS.length - 1]);
+  const customAmount = "";
   const [message, setMessage] = useState("");
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [fees, setFees] = useState<{ buyerTotal: number; buyerServiceFee: number } | null>(null);
@@ -103,10 +104,7 @@ export function PromoteCheckout({ streamId, streamerName, minAmount = 1, onClose
                   <button
                     key={v}
                     disabled={disabled}
-                    onClick={() => {
-                      setAmountCents(v);
-                      setCustomAmount("");
-                    }}
+                    onClick={() => setAmountCents(v)}
                     className={`flex flex-col items-center justify-center rounded-xl border py-2 text-sm font-bold transition disabled:opacity-40 ${
                       amountCents === v && !customAmount
                         ? "border-orange-500 bg-orange-500/10 text-orange-500"
@@ -120,24 +118,6 @@ export function PromoteCheckout({ streamId, streamerName, minAmount = 1, onClose
                   </button>
                 );
               })}
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground">
-                Custom amount (USD, min ${(minCents / 100).toFixed(0)})
-              </label>
-              <input
-                type="number"
-                min={minCents / 100}
-                step="1"
-                placeholder="0.00"
-                value={customAmount}
-                onChange={(e) => {
-                  setCustomAmount(e.target.value);
-                  const n = Math.round(parseFloat(e.target.value) * 100);
-                  if (Number.isFinite(n) && n >= minCents) setAmountCents(n);
-                }}
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
-              />
             </div>
             <div>
               <label className="text-xs text-muted-foreground">
