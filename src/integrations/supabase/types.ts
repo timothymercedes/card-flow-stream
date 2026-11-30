@@ -3078,6 +3078,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          parent_comment_id: string | null
           post_id: string
           user_id: string
         }
@@ -3085,6 +3086,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          parent_comment_id?: string | null
           post_id: string
           user_id: string
         }
@@ -3092,10 +3094,18 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          parent_comment_id?: string | null
           post_id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "community_comments_parent_comment_id_fkey"
+            columns: ["parent_comment_id"]
+            isOneToOne: false
+            referencedRelation: "community_comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "community_comments_post_id_fkey"
             columns: ["post_id"]
@@ -5240,6 +5250,46 @@ export type Database = {
           },
         ]
       }
+      listing_favorites: {
+        Row: {
+          created_at: string
+          listing_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          listing_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          listing_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_favorites_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listing_favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listing_favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       listings: {
         Row: {
           accepts_offers: boolean
@@ -6982,6 +7032,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          parent_comment_id: string | null
           post_id: string
           user_id: string
         }
@@ -6989,6 +7040,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          parent_comment_id?: string | null
           post_id: string
           user_id: string
         }
@@ -6996,10 +7048,18 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          parent_comment_id?: string | null
           post_id?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "personal_social_comments_parent_comment_id_fkey"
+            columns: ["parent_comment_id"]
+            isOneToOne: false
+            referencedRelation: "personal_social_comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "personal_social_comments_post_id_fkey"
             columns: ["post_id"]
@@ -7388,6 +7448,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          parent_comment_id: string | null
           post_id: string
           user_id: string
           username: string
@@ -7396,6 +7457,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          parent_comment_id?: string | null
           post_id: string
           user_id: string
           username: string
@@ -7404,11 +7466,20 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          parent_comment_id?: string | null
           post_id?: string
           user_id?: string
           username?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "post_comments_parent_comment_id_fkey"
+            columns: ["parent_comment_id"]
+            isOneToOne: false
+            referencedRelation: "post_comments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       post_edits: {
         Row: {
@@ -9073,6 +9144,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "scheduled_shows"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_content_reactions: {
+        Row: {
+          created_at: string
+          post_id: string
+          reaction: string
+          source: string
+          target_id: string
+          target_kind: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          post_id: string
+          reaction: string
+          source: string
+          target_id: string
+          target_kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          reaction?: string
+          source?: string
+          target_id?: string
+          target_kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_content_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_content_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -13286,6 +13402,20 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      social_apply_action: {
+        Args: {
+          _action: string
+          _actor: string
+          _content?: string
+          _kind?: string
+          _parent?: string
+          _post: string
+          _reaction?: string
+          _source: string
+          _target?: string
+        }
+        Returns: string
+      }
       social_audience_visible: {
         Args: { _audience: string; _owner: string }
         Returns: boolean
@@ -13295,6 +13425,10 @@ export type Database = {
         Returns: boolean
       }
       social_post_visible: { Args: { _post: string }; Returns: boolean }
+      social_reaction_summary: {
+        Args: { _actor: string; _post: string; _source: string }
+        Returns: Json
+      }
       social_users_unblocked: { Args: { _owner: string }; Returns: boolean }
       soft_delete_post: { Args: { _post_id: string }; Returns: undefined }
       soft_delete_story: { Args: { _story_id: string }; Returns: undefined }

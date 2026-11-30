@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
+import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { AppShell } from "@/components/AppShell";
 import { Pencil, Trash2, History, X, Check, Sparkles, Plus, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -10,26 +11,13 @@ import { StoryRail } from "@/components/StoryRail";
 import { SellerBadge } from "@/components/SellerBadge";
 import { LISTING_CATEGORIES, categoryEmoji, categoryLabel } from "@/lib/listingCategories";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { Button } from '@/components/ui/button';
 
-export const Route = createFileRoute("/feed")({ component: Feed });
-
-const REACTIONS = [
-  { key: "like", emoji: "👍", label: "Like" },
-  { key: "dislike", emoji: "👎", label: "Dislike" },
-  { key: "love", emoji: "❤️", label: "Love" },
-  { key: "fire", emoji: "🔥", label: "Fire" },
-  { key: "laugh", emoji: "😂", label: "Funny" },
-  { key: "wow", emoji: "😮", label: "Wow" },
-  { key: "clap", emoji: "👏", label: "Clap" },
-  { key: "money", emoji: "💯", label: "100" },
-] as const;
+export const Route = createFileRoute("/feed")({ component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
 type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean };
-type Reaction = { post_id: string; user_id: string; reaction: string };
 type Edit = { id: string; post_id: string; prev_caption: string | null; prev_image_url: string | null; action: string; edited_at: string };
 type HypePost = { id: string; title: string; body: string; category: string | null; image_url: string | null; created_at: string; source: string };
-type ReactorProfile = { id: string; username: string | null; avatar_url: string | null };
-type Comment = { id: string; post_id: string; user_id: string; username: string; content: string; created_at: string };
 
 function Feed() {
   const { user, profile } = useAuth();
@@ -37,43 +25,29 @@ function Feed() {
   const nav = useNavigate();
   const [posts, setPosts] = useState<Post[]>([]);
   const [hype, setHype] = useState<HypePost[]>([]);
-  const [reactions, setReactions] = useState<Reaction[]>([]);
-  const [comments, setComments] = useState<Comment[]>([]);
   const [caption, setCaption] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [editAllowComments, setEditAllowComments] = useState(true);
   const [historyFor, setHistoryFor] = useState<Post | null>(null);
   const [history, setHistory] = useState<Edit[]>([]);
-  const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "stories" | "drops">("all");
   const [isAdmin, setIsAdmin] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [reactorsFor, setReactorsFor] = useState<string | null>(null);
-  const [reactorProfiles, setReactorProfiles] = useState<Record<string, ReactorProfile>>({});
   const [newAllowComments, setNewAllowComments] = useState(true);
-  const [expandedComments, setExpandedComments] = useState<string | null>(null);
-  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
-  const [commentProfiles, setCommentProfiles] = useState<Record<string, ReactorProfile>>({});
 
   async function load() {
-    const [{ data: ps }, { data: rs }, { data: hs }, { data: cs }] = await Promise.all([
+    const [{ data: ps }, { data: hs }] = await Promise.all([
       supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(50),
-      supabase.from("post_reactions").select("post_id,user_id,reaction"),
       supabase.from("ai_hype_posts").select("*").order("created_at", { ascending: false }).limit(20),
-      supabase.from("post_comments").select("*").order("created_at", { ascending: true }),
     ]);
     setPosts((ps as Post[]) || []);
-    setReactions((rs as Reaction[]) || []);
     setHype((hs as HypePost[]) || []);
-    setComments((cs as Comment[]) || []);
   }
 
   useEffect(() => { load(); }, []);
   useRealtimeChannel({ name: "feed-all" }, (ch) => ch
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "post_reactions" } as any, () => load())
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "posts" } as any, () => load())
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "post_comments" } as any, () => load())
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "ai_hype_posts" } as any, () => load()));
 
   useEffect(() => {
@@ -91,79 +65,6 @@ function Feed() {
     setNewAllowComments(true);
     load();
     toast.success("Posted!");
-  }
-
-  async function react(p: Post, type: string) {
-    if (!requireAuth("react")) return;
-    if (!user) return;
-    setPickerFor(null);
-    const mine = reactions.find((r) => r.post_id === p.id && r.user_id === user.id);
-    // Optimistic update
-    setReactions((prev) => {
-      const others = prev.filter((r) => !(r.post_id === p.id && r.user_id === user.id));
-      if (mine?.reaction === type) return others; // toggle off
-      return [...others, { post_id: p.id, user_id: user.id, reaction: type }];
-    });
-    if (mine?.reaction === type) {
-      await supabase.from("post_reactions").delete().eq("post_id", p.id).eq("user_id", user.id);
-    } else if (mine) {
-      await supabase.from("post_reactions").update({ reaction: type }).eq("post_id", p.id).eq("user_id", user.id);
-    } else {
-      await supabase.from("post_reactions").insert({ post_id: p.id, user_id: user.id, reaction: type });
-      if (p.user_id !== user.id) {
-        const emoji = REACTIONS.find((r) => r.key === type)?.emoji || "👍";
-        await supabase.from("notifications").insert({
-          user_id: p.user_id, type: "reaction",
-          body: `@${profile?.username} reacted ${emoji} to your post`,
-          link: "/feed",
-        });
-      }
-    }
-  }
-
-  async function openReactors(postId: string) {
-    setReactorsFor(postId);
-    const userIds = reactions.filter((r) => r.post_id === postId).map((r) => r.user_id);
-    const missing = userIds.filter((id) => !reactorProfiles[id]);
-    if (missing.length === 0) return;
-    const { data } = await supabase.from("profiles").select("id,username,avatar_url").in("id", missing);
-    if (data) {
-      setReactorProfiles((prev) => {
-        const next = { ...prev };
-        (data as ReactorProfile[]).forEach((p) => { next[p.id] = p; });
-        return next;
-      });
-    }
-  }
-
-  async function addComment(postId: string) {
-    if (!requireAuth("comment")) return;
-    if (!user || !profile) return;
-    const text = commentInputs[postId]?.trim();
-    if (!text) return;
-    setCommentInputs((prev) => ({ ...prev, [postId]: "" }));
-    await supabase.from("post_comments").insert({
-      post_id: postId, user_id: user.id, username: profile.username, content: text,
-    });
-    // notify poster
-    const post = posts.find((p) => p.id === postId);
-    if (post && post.user_id !== user.id) {
-      await supabase.from("notifications").insert({
-        user_id: post.user_id, type: "comment",
-        body: `@${profile.username} commented on your post`,
-        link: "/feed",
-      });
-    }
-    load();
-  }
-
-  async function deleteComment(commentId: string) {
-    if (!user) return;
-    const c = comments.find((x) => x.id === commentId);
-    if (!c || c.user_id !== user.id) return;
-    if (!confirm("Delete this comment?")) return;
-    await supabase.from("post_comments").delete().eq("id", commentId);
-    load();
   }
 
   async function toggleAllowComments(p: Post) {
@@ -225,19 +126,6 @@ function Feed() {
     if (!confirm("Delete this hype post?")) return;
     const { error } = await supabase.from("ai_hype_posts").delete().eq("id", id);
     if (error) toast.error(error.message); else load();
-  }
-
-  function counts(postId: string) {
-    const list = reactions.filter((r) => r.post_id === postId);
-    const map: Record<string, number> = {};
-    list.forEach((r) => { map[r.reaction] = (map[r.reaction] || 0) + 1; });
-    const mine = user ? list.find((r) => r.user_id === user.id)?.reaction : undefined;
-    const total = list.length;
-    return { map, mine, total };
-  }
-
-  function postComments(postId: string) {
-    return comments.filter((c) => c.post_id === postId);
   }
 
   // Personalized merge: interleave posts + AI hype, filter by user interests if any
@@ -325,14 +213,10 @@ function Feed() {
               );
             }
             const p = item.data;
-            const c = counts(p.id);
             const mine = user?.id === p.user_id;
             const isEditing = editingId === p.id;
-            const topReactions = Object.entries(c.map).sort((a, b) => b[1] - a[1]).slice(0, 3);
-            const postComms = postComments(p.id);
-            const isExpanded = expandedComments === p.id;
             return (
-              <div key={p.id} className="relative rounded-xl bg-card p-3">
+              <div id={`post-${p.id}`} key={p.id} className="relative rounded-xl bg-card p-3">
                   <div className="flex items-center justify-between">
                   <SellerBadge sellerId={p.user_id} username={p.username} />
                   <div className="flex items-center gap-1">
@@ -366,108 +250,10 @@ function Feed() {
                   <p className="mt-1 text-sm">{p.caption}</p>
                 )}
                 {p.image_url && <img src={p.image_url} className="mt-2 max-h-64 w-full rounded-lg object-cover" alt="" />}
-                <div className="mt-2 flex items-center justify-between">
-                  <p className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleString()}</p>
-                  <div className="flex items-center gap-1">
-                    {topReactions.length > 0 && (
-                      <button
-                        onClick={() => openReactors(p.id)}
-                        className="flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-xs transition hover:bg-muted/80 active:scale-95"
-                        title="See who reacted"
-                      >
-                        {topReactions.map(([k, n]) => (
-                          <span key={k} className="flex items-center gap-0.5">
-                            <span>{REACTIONS.find((r) => r.key === k)?.emoji}</span>
-                            <span className="text-[10px] font-semibold text-foreground">{n}</span>
-                          </span>
-                        ))}
-                      </button>
-                    )}
-                    <button onClick={() => setPickerFor(pickerFor === p.id ? null : p.id)}
-                      className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs ${c.mine ? "bg-primary/20 text-primary" : "bg-muted"}`}>
-                      {c.mine ? REACTIONS.find((r) => r.key === c.mine)?.emoji : <Plus className="h-3 w-3" />}
-                      <span>React</span>
-                    </button>
-                  </div>
-                </div>
+                {p.image_url && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
+                <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
+                {mine && <Button variant="ghost" size="sm" onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
 
-                {/* Comments toggle + input */}
-                <div className="mt-2 flex items-center gap-2 border-t border-border/40 pt-2">
-                  <button
-                    onClick={() => setExpandedComments(isExpanded ? null : p.id)}
-                    className="flex items-center gap-1 text-xs text-muted-foreground transition hover:text-foreground"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    {postComms.length > 0 ? `${postComms.length} comment${postComms.length > 1 ? "s" : ""}` : "Comments"}
-                  </button>
-                  {mine && (
-                    <button
-                      onClick={() => toggleAllowComments(p)}
-                      className={`ml-auto text-[10px] font-semibold ${p.allow_comments ? "text-green-500" : "text-muted-foreground"}`}
-                      title={p.allow_comments ? "Comments enabled — click to disable" : "Comments disabled — click to enable"}
-                    >
-                      {p.allow_comments ? "Comments on" : "Comments off"}
-                    </button>
-                  )}
-                </div>
-
-                {isExpanded && (
-                  <div className="mt-2 space-y-2">
-                    {postComms.length === 0 && (
-                      <p className="text-xs text-muted-foreground">No comments yet</p>
-                    )}
-                    {postComms.map((comm) => (
-                      <div key={comm.id} className="flex items-start gap-2 rounded-lg bg-muted/30 p-2">
-                        <div className="mt-0.5 h-6 w-6 flex-shrink-0 rounded-full bg-muted" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold">@{comm.username}</span>
-                            {user?.id === comm.user_id && (
-                              <button onClick={() => deleteComment(comm.id)} className="text-[10px] text-muted-foreground hover:text-destructive">Delete</button>
-                            )}
-                          </div>
-                          <p className="text-xs text-foreground">{comm.content}</p>
-                          <p className="text-[10px] text-muted-foreground">{new Date(comm.created_at).toLocaleString()}</p>
-                        </div>
-                      </div>
-                    ))}
-                    {p.allow_comments ? (
-                      <div className="flex items-center gap-2">
-                        <input
-                          value={commentInputs[p.id] || ""}
-                          onChange={(e) => setCommentInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                          onKeyDown={(e) => { if (e.key === "Enter") addComment(p.id); }}
-                          placeholder="Write a comment..."
-                          className="min-w-0 flex-1 rounded-full bg-input px-3 py-1.5 text-xs outline-none"
-                        />
-                        <button
-                          onClick={() => addComment(p.id)}
-                          disabled={!commentInputs[p.id]?.trim()}
-                          className="flex-shrink-0 rounded-full bg-primary p-1.5 text-primary-foreground disabled:opacity-50"
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">Comments are turned off for this post.</p>
-                    )}
-                  </div>
-                )}
-
-                {pickerFor === p.id && (
-                  <>
-                    <button onClick={() => setPickerFor(null)} className="fixed inset-0 z-30 bg-transparent" aria-label="close" />
-                    <div className="absolute bottom-12 right-3 z-40 flex gap-1 rounded-full border border-border bg-card p-1.5 shadow-lg">
-                      {REACTIONS.map((r) => (
-                        <button key={r.key} onClick={() => react(p, r.key)}
-                          title={r.label}
-                          className={`flex h-9 w-9 items-center justify-center rounded-full text-xl transition hover:scale-125 ${c.mine === r.key ? "bg-primary/20" : ""}`}>
-                          {r.emoji}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
               </div>
             );
           })}
@@ -498,47 +284,7 @@ function Feed() {
         </div>
       )}
 
-      {reactorsFor && (() => {
-        const list = reactions.filter((r) => r.post_id === reactorsFor);
-        const grouped = REACTIONS.map((rx) => ({
-          ...rx,
-          users: list.filter((r) => r.reaction === rx.key),
-        })).filter((g) => g.users.length > 0);
-        return (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setReactorsFor(null)}>
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-card p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-sm font-bold">Reactions ({list.length})</p>
-                <button onClick={() => setReactorsFor(null)}><X className="h-4 w-4" /></button>
-              </div>
-              <div className="max-h-96 space-y-3 overflow-y-auto">
-                {grouped.map((g) => (
-                  <div key={g.key}>
-                    <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
-                      <span className="mr-1 text-base">{g.emoji}</span> {g.label} · {g.users.length}
-                    </p>
-                    <div className="space-y-1">
-                      {g.users.map((u) => {
-                        const prof = reactorProfiles[u.user_id];
-                        return (
-                          <div key={u.user_id} className="flex items-center gap-2 rounded-lg bg-muted/30 px-2 py-1.5">
-                            {prof?.avatar_url ? (
-                              <img src={prof.avatar_url} alt="" className="h-7 w-7 rounded-full object-cover" />
-                            ) : (
-                              <div className="h-7 w-7 rounded-full bg-muted" />
-                            )}
-                            <span className="text-sm">@{prof?.username || "user"}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+
     </AppShell>
   );
 }

@@ -1,3 +1,4 @@
+import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { useState } from 'react';
 import { Pencil, Trash2, Globe2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,7 +11,7 @@ type FeedPost = { id: string; image_url: string | null; caption: string | null; 
 const AUDIENCES: Record<string, string> = { public: 'Public', followers: 'Followers only', friends: 'Close friends', only_me: 'Only me' };
 
 /** Community-feed posts on the owner's profile. Edits/deletes keep a prior-version record in post_edits for staff review. */
-export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts' }: { posts: FeedPost[]; username: string; onChanged: () => Promise<void> | void; layout?: 'posts' | 'photos' }) {
+export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts', owner = true }: { posts: FeedPost[]; username: string; onChanged: () => Promise<void> | void; layout?: 'posts' | 'photos'; owner?: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [audience, setAudience] = useState('public');
@@ -55,7 +56,7 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts' 
           {layout === 'photos' && p.image_url && <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} />}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <p className="min-w-0 truncate text-xs text-muted-foreground"><span className="font-semibold text-foreground">@{username}</span> · {new Date(p.created_at).toLocaleDateString()} · <Globe2 className="inline h-3 w-3" /> {AUDIENCES[p.visibility] ?? 'Only me'}</p>
-            {editing !== p.id && (
+            {owner && editing !== p.id && (
               <div className="flex shrink-0 gap-1">
                 <Button variant="ghost" size="icon" aria-label={layout === 'photos' ? 'Edit photo caption' : 'Edit feed post'} title="Edit caption and audience" disabled={busy} onClick={() => { setEditing(p.id); setText(p.caption ?? ''); setAudience(p.visibility in AUDIENCES ? p.visibility : 'public'); }}><Pencil /></Button>
                 <Button variant="ghost" size="icon" aria-label={layout === 'photos' ? 'Delete photo post' : 'Delete feed post'} title="Delete post" disabled={busy} onClick={() => void remove(p)}><Trash2 /></Button>
@@ -76,7 +77,9 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts' 
           ) : (
             <p className="mt-2 whitespace-pre-wrap break-words text-sm">{p.caption}</p>
           )}
-          {layout === 'posts' && p.image_url && <img src={p.image_url} alt="" loading="lazy" className="mt-2 max-h-80 rounded-lg object-contain" />}
+          {layout === 'posts' && p.image_url && <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} />}
+          {p.image_url && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
+          <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
         </article>
       ))}
     </section>

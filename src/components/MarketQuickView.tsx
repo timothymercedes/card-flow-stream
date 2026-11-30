@@ -15,6 +15,7 @@ import { SellerBadge } from "@/components/SellerBadge";
 import { FollowSuggestion } from "@/components/FollowSuggestion";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { categoryEmoji, categoryLabel } from "@/lib/listingCategories";
+import { ListingFavoriteButton } from './ListingFavoriteButton';
 
 function fmtRemain(iso: string | null) {
   if (!iso) return null;
@@ -78,7 +79,7 @@ export function MarketQuickView({
 
         <div className="space-y-3 p-4">
           <div>
-            <h2 className="text-lg font-bold leading-tight">{listing.title}</h2>
+            <div className="flex items-start gap-2"><h2 className="min-w-0 flex-1 break-words text-lg font-bold leading-tight">{listing.title}</h2><ListingFavoriteButton listingId={listing.id} /></div>
             {listing.description && (
               <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{listing.description}</p>
             )}

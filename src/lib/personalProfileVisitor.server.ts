@@ -21,7 +21,7 @@ export async function optionalViewer(db: Admin, request: Request): Promise<strin
   const { data, error } = await db.auth.getUser(token);
   return error ? null : data.user?.id ?? null;
 }
-async function relationship(db: Admin, viewerId: string | null, ownerId: string): Promise<ViewerTier> {
+export async function relationship(db: Admin, viewerId: string | null, ownerId: string): Promise<ViewerTier> {
   if (viewerId === ownerId) return 'owner';
   if (!viewerId) return resolveViewerTier({ viewerId, ownerId, blockedEitherWay: false, follows: false, closeFriend: false });
   const [blocks, follow, friend] = await Promise.all([
@@ -46,7 +46,8 @@ async function findOwner(db: Admin, username: string) {
   // Not customized yet: show the same public basics the storefront already shows.
   return { user_id: profile.data.id, username: profile.data.username, display_name: profile.data.username, bio: profile.data.bio ?? null, audience: 'public', activity_audience: 'public' };
 }
-export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, activity_visible: false, tier: null, extras: null, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
+type VisitorPost = { id: string; caption: string; audience: string; source: 'feed' | 'personal'; image_url: string | null; allow_comments: boolean; pinned: boolean; collectible_id: string | null; created_at: string };
+export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, activity_visible: false, tier: null, extras: null, identity: null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
 
 /** Public-safe header extras: photo, store presence, follow counts, join date. */
 async function profileExtras(db: Admin, userId: string) {
@@ -82,11 +83,11 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     // Private social profile: show only the basics already public on the storefront
     // plus approved public feed posts. No private social posts, media or comments.
     const base = await db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle();
-    const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,created_at').eq('user_id', identity.user_id).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
+    const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,image_url,allow_comments,created_at').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     const uname = base.data?.username ?? identity.username;
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
     return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
-      posts: (legacy.data ?? []).map((l: any) => ({ id: l.id, caption: l.caption ?? '', audience: 'public', allow_comments: false, pinned: false, collectible_id: null, created_at: l.created_at })),
+      posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at })),
       media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
   }
   const audiences = allowedAudiences(tier);
@@ -97,8 +98,8 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const posts: any[] = postsRes.data ?? [];
   // Older public feed posts appear on the first page (read-only, already public in the feed).
   if (!cursor) {
-    const legacy = await db.from('posts').select('id,caption,created_at').eq('user_id', identity.user_id).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
-    for (const l of legacy.data ?? []) posts.push({ id: l.id, caption: l.caption ?? '', audience: 'public', allow_comments: false, pinned: false, collectible_id: null, created_at: l.created_at });
+    const legacy = await db.from('posts').select('id,caption,image_url,allow_comments,created_at').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
+    for (const l of legacy.data ?? []) posts.push({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed' as const, image_url: l.image_url ?? null, allow_comments: l.allow_comments, pinned: false, collectible_id: null, created_at: l.created_at });
     posts.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
   }
   const ids = posts.map(p => p.id);
@@ -122,7 +123,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     unavailable: false as const, restricted: false, staff_gate: false, activity_visible, tier, extras,
     identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio },
     // Explicit allow-listed fields only, whatever the query returned.
-    posts: projected.posts.map(p => ({ id: p.id, caption: p.caption, audience: p.audience, allow_comments: p.allow_comments, pinned: p.pinned, collectible_id: p.collectible_id, created_at: p.created_at })),
+    posts: projected.posts.map((p): VisitorPost => ({ id: p.id, caption: String(p.caption ?? ''), audience: p.audience, source: p.source === 'feed' ? 'feed' : 'personal', image_url: typeof p.image_url === 'string' ? p.image_url : null, allow_comments: p.allow_comments !== false, pinned: p.pinned === true, collectible_id: p.collectible_id, created_at: String(p.created_at) })),
     media: projected.media.map(m => ({ id: m.id, post_id: m.post_id, kind: m.kind, slot: m.slot })),
     comments: projected.comments.map(c => ({ id: c.id, post_id: c.post_id, content: c.content, created_at: c.created_at })),
     // Viewers learn counts and their own reaction, not who reacted.

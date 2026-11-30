@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -387,6 +389,7 @@ function Market() {
           </label>
           <Button variant="ghost" size="sm" onClick={() => update({ q:'', department:'all',category:'all',filters:{},sort:'shuffled' })}><X className="h-3 w-3"/> Clear</Button>
         </div>
+        <div className="mb-3 flex justify-end"><Button asChild variant="outline" size="sm"><Link to="/favorites">Saved Items</Link></Button></div>
         {searchError && <p role="alert" className="mb-3 text-sm text-destructive">{searchError} <Button variant="ghost" size="sm" onClick={loadMarket}>Retry</Button></p>}
         {loading && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -419,8 +422,8 @@ function Market() {
             const endingSoon = l.auction_ends_at && new Date(l.auction_ends_at).getTime() - Date.now() < 24 * 3600 * 1000;
             const soldOut = !l.is_auction && Number(l.sold_count ?? 0) >= Number(l.quantity ?? 1);
             return (
+              <div key={l.sponsored ? `sp-${l.boost_id}` : l.id} className="relative min-w-0">
               <button
-                key={l.sponsored ? `sp-${l.boost_id}` : l.id}
                 type="button"
                 onClick={() => setQuickView(l)}
                 className="group block w-full overflow-hidden rounded-xl bg-card text-left shadow-[var(--shadow-card)] ring-1 ring-border/60 transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-lg)] hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -457,7 +460,7 @@ function Market() {
                     </div>
                   )}
                   {l.category && (
-                    <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur">
+                    <span className="absolute right-12 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur">
                       {categoryEmoji(l.category)}
                     </span>
                   )}
@@ -496,6 +499,8 @@ function Market() {
                   )}
                 </div>
               </button>
+              <div className="absolute right-2 top-2"><ListingFavoriteButton listingId={l.id} /></div>
+              </div>
             );
           })}
         </div>

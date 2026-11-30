@@ -1,3 +1,4 @@
+import { ListingFavoriteButton } from "./ListingFavoriteButton";
 import { Link } from '@tanstack/react-router';
 import { ImageIcon } from 'lucide-react';
 import type { ShoppingListing } from '@/lib/categoryShoppingData';
@@ -5,7 +6,8 @@ import { getListingPriceDisplay } from '@/lib/listingDisplay';
 
 export function CategoryListingCard({ listing }: { listing: ShoppingListing }) {
   const display = getListingPriceDisplay(listing, true);
-  return <div className="group min-w-0 overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)] ring-1 ring-border/60 transition hover:ring-primary/50">
+  return <div className="group relative min-w-0 overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)] ring-1 ring-border/60 transition hover:ring-primary/50">
+    <div className="absolute right-2 top-2 z-10"><ListingFavoriteButton listingId={listing.id} /></div>
     <Link to="/market/$id" params={{ id: listing.id }} className="block">
     <div className="relative aspect-square overflow-hidden bg-muted">
       {listing.image_url ? <img src={listing.image_url} alt={listing.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105"/> : <div className="flex h-full items-center justify-center"><ImageIcon className="h-8 w-8 text-muted-foreground"/></div>}

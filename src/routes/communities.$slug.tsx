@@ -1,3 +1,4 @@
+import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -211,7 +212,7 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
 }) {
   const [showComments, setShowComments] = useState(false);
   return (
-    <Card className="p-3">
+    <Card id={`post-${post.id}`} className="p-3">
       <div className="flex items-start gap-2">
         <AvatarLightbox src={post.author_avatar} username={post.author_username} sizeClass="h-8 w-8" />
         <div className="min-w-0 flex-1">
@@ -221,15 +222,8 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>
           {post.image_url && <img src={post.image_url} alt="" className="mt-2 max-h-80 rounded-lg object-cover" loading="lazy" />}
-          <div className="mt-2 flex items-center gap-4 text-muted-foreground">
-            <button onClick={onToggleLike} disabled={!canInteract} className={`flex items-center gap-1 text-xs ${post.liked_by_me ? "text-primary" : ""}`}>
-              <Heart className={`h-4 w-4 ${post.liked_by_me ? "fill-current" : ""}`} /> {post.like_count}
-            </button>
-            <button onClick={() => setShowComments((s) => !s)} className="flex items-center gap-1 text-xs">
-              <MessageCircle className="h-4 w-4" /> {post.comment_count}
-            </button>
-          </div>
-          {showComments && <Comments postId={post.id} canInteract={canInteract} />}
+          {post.image_url && <PhotoHeart source="community" postId={post.id} photoId={post.id} />}
+          <SocialEngagement source="community" postId={post.id} />
         </div>
         {canDelete && (
           <button onClick={onDelete} aria-label="Delete post" className="text-muted-foreground hover:text-destructive">
@@ -238,43 +232,6 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
         )}
       </div>
     </Card>
-  );
-}
-
-function Comments({ postId, canInteract }: { postId: string; canInteract: boolean }) {
-  const qc = useQueryClient();
-  const list = useServerFn(getComments);
-  const add = useServerFn(addComment);
-  const [text, setText] = useState("");
-  const q = useQuery({ queryKey: ["comments", postId], queryFn: () => list({ data: { postId } }) });
-  const addMut = useMutation({
-    mutationFn: async () => { if (!confirmOffPlatform(text)) throw new Error("Comment not sent"); return add({ data: { postId, body: text.trim() } }); },
-    onSuccess: () => { setText(""); qc.invalidateQueries({ queryKey: ["comments", postId] }); qc.invalidateQueries({ queryKey: ["community-feed"] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const comments = q.data ?? [];
-  return (
-    <div className="mt-3 space-y-2 border-t pt-2">
-      {comments.map((c) => (
-        <div key={c.id} className="flex items-start gap-2">
-          <AvatarLightbox src={c.author_avatar} username={c.author_username} sizeClass="h-6 w-6" textClass="text-[9px]" />
-          <div className="rounded-lg bg-muted/50 px-2 py-1">
-            <AuthorLink username={c.author_username} className="text-xs font-semibold" />
-            <span className="ml-1 text-[10px] text-muted-foreground">{timeAgo(c.created_at)}</span>
-            <p className="text-xs">{c.body}</p>
-          </div>
-        </div>
-      ))}
-      {canInteract && (
-        <div className="flex items-center gap-2">
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment…" maxLength={2000}
-            onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) addMut.mutate(); }} className="h-8 text-sm" />
-          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => addMut.mutate()} disabled={!text.trim() || addMut.isPending}>
-            <Send className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
-    </div>
   );
 }
 

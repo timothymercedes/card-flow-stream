@@ -371,3 +371,9 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Official @pullbidlive account + one-time welcome DM on signup
 - [x] Staff Order Lookup by last 4 of order number (all staff roles, Marketplace/Live + Bazaar)
 - [x] Instant payment confirmation receipt email
+
+## Reactions, replies and Marketplace favorites (Nov 30, 2026)
+- [x] Shared post/comment emoji reactions, photo hearts and counters on feed, communities and owner/authorized personal profiles; existing visitor release gate preserved.
+- [x] Threaded replies and server-sent interaction notifications; identical reaction retries do not duplicate alerts.
+- [x] Marketplace saved listings with retained SOLD cards and original detail links; private/other-division listings stay unavailable.
+- [x] Shared-data approval received; exact applied protections passed isolated database tests and 72 focused tests. Real signed-in post/comment reactions, replies and refresh persistence checked using temporary private content, then cleaned up; favorites saved, read back, original listing opened and unsaved. Desktop/390px layouts checked without overflow. Sold retention tested in isolation (no real sold fixture or transaction altered); no publishing or payments.

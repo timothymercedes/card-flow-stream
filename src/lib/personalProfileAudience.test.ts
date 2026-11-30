@@ -12,6 +12,7 @@ function fakeDb(tables: Record<string, Row[]>) {
     const b: Record<string, unknown> = {
       select: () => b, order: (k: string, o?: { ascending?: boolean }) => { rows.sort((x, y) => String(x[k]).localeCompare(String(y[k])) * (o?.ascending === false ? -1 : 1)); return b; },
       eq: (k: string, v: unknown) => { rows = rows.filter(r => r[k] === v); return b; },
+      is: (k: string, v: unknown) => { rows = rows.filter(r => v === null ? r[k] == null : r[k] === v); return b; },
       ilike: (k: string, v: string) => { rows = rows.filter(r => String(r[k]).toLowerCase() === v.toLowerCase()); return b; },
       in: (k: string, v: unknown[]) => { rows = rows.filter(r => v.includes(r[k])); return b; },
       or: (expr: string) => {
@@ -96,6 +97,16 @@ describe('server projection matrix', () => {
     expect(json).toContain('Public Card');
   });
   it('platform username resolves to the same personal profile', async () => expect((await loadVisitorProfile(fakeDb(world()).db, null, 'ownershop')).identity?.username).toBe('owner.one'));
+  it('keeps feed posts linked to their original interactions and excludes deleted posts', async () => {
+    const w = world();
+    w['posts'] = [
+      { id: pid(90), user_id: O, caption: 'Feed post', image_url: 'https://example.com/photo.jpg', visibility: 'public', moderation_status: 'approved', allow_comments: true, deleted_at: null, created_at: '2026-01-05' },
+      { id: pid(91), user_id: O, caption: 'Deleted', visibility: 'public', moderation_status: 'approved', deleted_at: '2026-01-05', created_at: '2026-01-05' },
+    ];
+    const r = await loadVisitorProfile(fakeDb(w).db, F, 'owner.one');
+    expect(r.posts.find(p => p.id === pid(90))).toMatchObject({ source: 'feed', allow_comments: true, image_url: 'https://example.com/photo.jpg' });
+    expect(r.posts.some(p => p.id === pid(91))).toBe(false);
+  });
   it('owner-hidden identity hides all social content except the always-visible profile photo', async () => { const w = world(); w.personal_social_identities![0]!.audience = 'only_me'; const r = await loadVisitorProfile(fakeDb(w).db, F, 'owner.one'); expect(r.media.every(m => m.slot === 'avatar' && m.post_id === null)).toBe(true); expect(r.comments).toEqual([]); expect(r.cards).toEqual([]); expect(r.posts.every(p => p.allow_comments === false)).toBe(true); });
   it('revoked follow immediately loses followers content', async () => { const w = world(); w.follows = w.follows!.filter(f => f.follower_id !== F); expect(audiencesOf(await loadVisitorProfile(fakeDb(w).db, F, 'owner.one'))).toEqual(['public']); });
   it('removed close friend drops to follower', async () => { const w = world(); w.story_close_friends = []; expect(audiencesOf(await loadVisitorProfile(fakeDb(w).db, C, 'owner.one'))).toEqual(['followers', 'public']); });

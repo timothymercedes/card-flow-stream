@@ -1,3 +1,5 @@
+import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
+import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
@@ -52,6 +54,7 @@ function ListingDetail() {
   const [listing, setListing] = useState<any>(null);
   const [readState, setReadState] = useState<DetailReadState>('pending');
   const loadVersion = useRef(0);
+  const savedDetail = useServerFn(getSavedSoldDetail);
   const [seller, setSeller] = useState<any>(null);
   const [bids, setBids] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
@@ -127,7 +130,10 @@ function ListingDetail() {
       setListing(null);
       setSeller(null); setBids([]); setOffers([]);
     }
-    const { data: l, error } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+    const read = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+    let l: any = read.data;
+    let error: unknown = read.error;
+    if (!l && user) { try { l = await savedDetail({ data: { id } }); if (l) error = null; } catch (e) { error = e; } }
     if (version !== loadVersion.current) return;
     if (error || !l) {
       setReadState(detailReadState(l,error));
@@ -138,8 +144,8 @@ function ListingDetail() {
     {
       const [{ data: sRows }, { data: bs }, { data: os }, { data: sc }] = await Promise.all([
         (supabase.rpc as any)("public_profiles_by_ids", { _ids: [l.seller_id] }),
-        supabase.from("listing_bids").select("*").eq("listing_id", id).order("created_at", { ascending: false }),
-        supabase.from("offers").select("*").eq("listing_id", id).order("created_at", { ascending: false }),
+        l.saved_sold_detail ? Promise.resolve({ data: [] }) : supabase.from("listing_bids").select("*").eq("listing_id", id).order("created_at", { ascending: false }),
+        l.saved_sold_detail ? Promise.resolve({ data: [] }) : supabase.from("offers").select("*").eq("listing_id", id).order("created_at", { ascending: false }),
         (supabase.rpc as any)("seller_country", { _seller_id: l.seller_id }),
       ]);
       if (version !== loadVersion.current) return;
@@ -343,6 +349,7 @@ function ListingDetail() {
         <h1 className="text-xl font-bold flex items-center gap-2">
           <span className="min-w-0 flex-1 break-words">{listing.title}</span>
           <InternationalBadge enabled={listing.ships_internationally} />
+          {(!listing.channel || listing.channel === "marketplace") && <ListingFavoriteButton listingId={listing.id} />}
           <ShareButton
             entity={{ kind: "listing", id: listing.id, title: listing.title, price: listing.buy_now_price ?? listing.current_bid ?? listing.starting_bid, image: listing.image_url }}
             variant="icon"

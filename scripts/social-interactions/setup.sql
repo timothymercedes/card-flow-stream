@@ -1,0 +1,63 @@
+ALTER TABLE public.post_comments ADD COLUMN IF NOT EXISTS parent_comment_id uuid REFERENCES public.post_comments(id) ON DELETE SET NULL;
+ALTER TABLE public.community_comments ADD COLUMN IF NOT EXISTS parent_comment_id uuid REFERENCES public.community_comments(id) ON DELETE SET NULL;
+ALTER TABLE public.personal_social_comments ADD COLUMN IF NOT EXISTS parent_comment_id uuid REFERENCES public.personal_social_comments(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS post_comment_thread_idx ON public.post_comments(post_id,created_at);
+CREATE INDEX IF NOT EXISTS community_comment_thread_idx ON public.community_comments(post_id,created_at);
+CREATE INDEX IF NOT EXISTS personal_comment_thread_idx ON public.personal_social_comments(post_id,created_at);
+CREATE TABLE public.social_content_reactions (source text NOT NULL CHECK(source IN ('feed','community','personal')), post_id uuid NOT NULL, target_kind text NOT NULL CHECK(target_kind IN ('post','comment','photo')), target_id uuid NOT NULL, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, reaction text NOT NULL CHECK(reaction IN ('like','dislike','love','fire','laugh','money','wow','clap')), created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(source,target_kind,target_id,user_id), CHECK(target_kind <> 'photo' OR reaction='love'), CHECK(target_kind <> 'post' OR target_id=post_id));
+GRANT ALL ON public.social_content_reactions TO service_role;
+ALTER TABLE public.social_content_reactions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Trusted interaction handlers only" ON public.social_content_reactions TO service_role USING(current_user='service_role') WITH CHECK(current_user='service_role');
+CREATE INDEX social_content_reactions_post_idx ON public.social_content_reactions(source,post_id);
+INSERT INTO public.social_content_reactions(source,post_id,target_kind,target_id,user_id,reaction) SELECT 'feed',post_id,'post',post_id,user_id,reaction FROM public.post_reactions WHERE reaction IN ('like','dislike','love','fire','laugh','money','wow','clap') ON CONFLICT DO NOTHING;
+INSERT INTO public.social_content_reactions(source,post_id,target_kind,target_id,user_id,reaction) SELECT 'community',post_id,'post',post_id,user_id,'like' FROM public.community_post_likes ON CONFLICT DO NOTHING;
+INSERT INTO public.social_content_reactions(source,post_id,target_kind,target_id,user_id,reaction) SELECT 'personal',post_id,'post',post_id,user_id,'love' FROM public.personal_social_reactions ON CONFLICT DO NOTHING;
+CREATE TABLE public.listing_favorites (user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(user_id,listing_id));
+GRANT SELECT ON public.listing_favorites TO authenticated;
+GRANT ALL ON public.listing_favorites TO service_role;
+ALTER TABLE public.listing_favorites ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Read own saved listings" ON public.listing_favorites FOR SELECT TO authenticated USING(auth.uid()=user_id);
+CREATE POLICY "Trusted favorite handlers only" ON public.listing_favorites TO service_role USING(current_user='service_role') WITH CHECK(current_user='service_role');
+CREATE INDEX listing_favorites_recent_idx ON public.listing_favorites(user_id,created_at DESC);
+CREATE FUNCTION public.guard_social_comment_parent() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ DECLARE parent_post uuid; BEGIN IF NEW.parent_comment_id IS NOT NULL THEN IF NEW.parent_comment_id=NEW.id THEN RAISE EXCEPTION 'A comment cannot reply to itself'; END IF; EXECUTE format('SELECT post_id FROM public.%I WHERE id=$1',TG_TABLE_NAME) INTO parent_post USING NEW.parent_comment_id; IF parent_post IS DISTINCT FROM NEW.post_id THEN RAISE EXCEPTION 'Reply must belong to the same post'; END IF; END IF; IF TG_OP='UPDATE' AND NEW.parent_comment_id IS NOT NULL AND NEW.parent_comment_id IS DISTINCT FROM OLD.parent_comment_id THEN RAISE EXCEPTION 'Reply parent cannot be changed'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER guard_post_comment_parent BEFORE INSERT OR UPDATE ON public.post_comments FOR EACH ROW EXECUTE FUNCTION public.guard_social_comment_parent();
+CREATE TRIGGER guard_community_comment_parent BEFORE INSERT OR UPDATE ON public.community_comments FOR EACH ROW EXECUTE FUNCTION public.guard_social_comment_parent();
+CREATE TRIGGER guard_personal_comment_parent BEFORE INSERT OR UPDATE ON public.personal_social_comments FOR EACH ROW EXECUTE FUNCTION public.guard_social_comment_parent();
+CREATE FUNCTION public.social_reaction_summary(_source text,_post uuid,_actor uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT coalesce(jsonb_agg(x),'[]'::jsonb) FROM (SELECT target_kind AS kind,target_id,reaction,count(*)::integer AS count,bool_or(user_id=_actor) AS mine FROM public.social_content_reactions WHERE source=_source AND post_id=_post GROUP BY target_kind,target_id,reaction) x; $$;
+REVOKE ALL ON FUNCTION public.social_reaction_summary(text,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.social_reaction_summary(text,uuid,uuid) TO service_role;
+CREATE FUNCTION public.social_apply_action(_source text,_post uuid,_actor uuid,_action text,_kind text DEFAULT 'post',_target uuid DEFAULT NULL,_reaction text DEFAULT NULL,_content text DEFAULT NULL,_parent uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE tbl text; text_col text; author uuid; recipient uuid; uname text; link text; old_reaction text; result_id uuid; parent_post uuid;
+BEGIN
+IF _actor IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=_actor) THEN RAISE EXCEPTION 'Sign in required'; END IF;
+IF _source='feed' THEN tbl:='post_comments'; text_col:='content'; SELECT user_id INTO author FROM public.posts WHERE id=_post; link:='/feed#post-'||_post;
+ELSIF _source='community' THEN tbl:='community_comments'; text_col:='body'; SELECT p.user_id,'/communities/'||c.slug||'#post-'||p.id INTO author,link FROM public.community_posts p JOIN public.communities c ON c.id=p.community_id WHERE p.id=_post;
+ELSIF _source='personal' THEN tbl:='personal_social_comments'; text_col:='content'; SELECT p.user_id,'/@'||coalesce(i.username,pr.username)||'#post-'||p.id INTO author,link FROM public.personal_social_posts p JOIN public.profiles pr ON pr.id=p.user_id LEFT JOIN public.personal_social_identities i ON i.user_id=p.user_id WHERE p.id=_post;
+ELSE RAISE EXCEPTION 'Unknown content source'; END IF;
+IF author IS NULL THEN RAISE EXCEPTION 'Post unavailable'; END IF;
+SELECT username INTO uname FROM public.profiles WHERE id=_actor;
+PERFORM pg_advisory_xact_lock(hashtextextended(_source||_post::text||_actor::text,0));
+IF _action='react' THEN
+IF _kind NOT IN ('post','photo','comment') OR _target IS NULL THEN RAISE EXCEPTION 'Invalid reaction target'; END IF;
+recipient:=author;
+IF _kind='post' AND _target<>_post THEN RAISE EXCEPTION 'Invalid post target'; END IF;
+IF _kind='photo' THEN IF _source='personal' THEN IF NOT EXISTS(SELECT 1 FROM public.personal_social_media WHERE id=_target AND post_id=_post AND kind='image' AND slot='post') THEN RAISE EXCEPTION 'Photo unavailable'; END IF; ELSIF _target<>_post THEN RAISE EXCEPTION 'Invalid photo target'; END IF; IF _reaction IS NOT NULL AND _reaction<>'love' THEN RAISE EXCEPTION 'Photos can only be hearted'; END IF; END IF;
+IF _kind='comment' THEN EXECUTE format('SELECT post_id,user_id FROM public.%I WHERE id=$1',tbl) INTO parent_post,recipient USING _target; IF parent_post IS DISTINCT FROM _post THEN RAISE EXCEPTION 'Comment unavailable'; END IF; END IF;
+IF _reaction IS NOT NULL AND _reaction NOT IN ('like','dislike','love','fire','laugh','money') THEN RAISE EXCEPTION 'Invalid reaction'; END IF;
+SELECT reaction INTO old_reaction FROM public.social_content_reactions WHERE source=_source AND target_kind=_kind AND target_id=_target AND user_id=_actor;
+IF _reaction IS NULL THEN DELETE FROM public.social_content_reactions WHERE source=_source AND target_kind=_kind AND target_id=_target AND user_id=_actor;
+ELSE INSERT INTO public.social_content_reactions(source,post_id,target_kind,target_id,user_id,reaction) VALUES(_source,_post,_kind,_target,_actor,_reaction) ON CONFLICT(source,target_kind,target_id,user_id) DO UPDATE SET reaction=excluded.reaction;
+IF old_reaction IS DISTINCT FROM _reaction AND recipient<>_actor THEN PERFORM public.notify_user(_user_id=>recipient,_type=>'reaction',_category=>'social',_body=>'@'||coalesce(uname,'Collector')||' reacted '||_reaction||' to your '||_kind,_link=>link||CASE WHEN _kind='comment' THEN '&comment='||_target ELSE '' END); END IF; END IF; RETURN _target;
+ELSIF _action='comment' THEN
+IF length(btrim(coalesce(_content,''))) NOT BETWEEN 1 AND 2000 THEN RAISE EXCEPTION 'Comment must contain 1 to 2000 characters'; END IF;
+IF _parent IS NOT NULL THEN EXECUTE format('SELECT post_id,user_id FROM public.%I WHERE id=$1',tbl) INTO parent_post,recipient USING _parent; IF parent_post IS DISTINCT FROM _post THEN RAISE EXCEPTION 'Reply must belong to the same post'; END IF; END IF;
+IF _source='feed' THEN INSERT INTO public.post_comments(post_id,user_id,username,content,parent_comment_id) VALUES(_post,_actor,coalesce(uname,'Collector'),btrim(_content),_parent) RETURNING id INTO result_id; ELSE EXECUTE format('INSERT INTO public.%I(post_id,user_id,%I,parent_comment_id) VALUES($1,$2,$3,$4) RETURNING id',tbl,text_col) INTO result_id USING _post,_actor,btrim(_content),_parent; END IF;
+IF _parent IS NOT NULL AND recipient<>_actor THEN PERFORM public.notify_user(_user_id=>recipient,_type=>'comment_reply',_category=>'social',_body=>'@'||coalesce(uname,'Collector')||' replied to your comment: '||left(btrim(_content),120),_link=>link||'&comment='||result_id); END IF;
+IF author<>_actor AND (recipient IS NULL OR recipient<>author) THEN PERFORM public.notify_user(_user_id=>author,_type=>'comment',_category=>'social',_body=>'@'||coalesce(uname,'Collector')||' commented on your post: '||left(btrim(_content),120),_link=>link||'&comment='||result_id); END IF; RETURN result_id;
+ELSIF _action IN ('edit_comment','delete_comment') THEN
+EXECUTE format('SELECT post_id,user_id FROM public.%I WHERE id=$1',tbl) INTO parent_post,recipient USING _target;
+IF parent_post IS DISTINCT FROM _post OR recipient IS DISTINCT FROM _actor THEN RAISE EXCEPTION 'Only the comment author can change it'; END IF;
+IF _action='delete_comment' THEN EXECUTE format('DELETE FROM public.%I WHERE id=$1',tbl) USING _target; ELSE IF length(btrim(coalesce(_content,''))) NOT BETWEEN 1 AND 2000 THEN RAISE EXCEPTION 'Comment must contain 1 to 2000 characters'; END IF; EXECUTE format('UPDATE public.%I SET %I=$1 WHERE id=$2',tbl,text_col) USING btrim(_content),_target; END IF; RETURN _target;
+END IF; RAISE EXCEPTION 'Unknown interaction'; END $$;
+REVOKE ALL ON FUNCTION public.social_apply_action(text,uuid,uuid,text,text,uuid,text,text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.social_apply_action(text,uuid,uuid,text,text,uuid,text,text,uuid) TO service_role;

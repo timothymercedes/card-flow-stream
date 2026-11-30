@@ -194,6 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!tutorial && user && <NotificationBell />}
             {!tutorial && user && <XPBadge />}
             {/* Desktop-only quick actions */}
+            <Button asChild variant="ghost" size="icon" className="hidden md:inline-flex" title="Saved Items"><Link to="/favorites" aria-label="Saved Items"><Heart className="size-4" /></Link></Button>
             <Link to="/cart" aria-label={t("nav.cart", "Cart")} className="relative hidden h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex">
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               {cartCount > 0 && (
@@ -639,6 +640,7 @@ function PlatformSheet({
         { to: "/trades", icon: ArrowLeftRight, label: t("nav.tradeCenter", "Trade Center") },
         { to: "/collection", icon: BookOpen, label: t("nav.collectionBooks", "Collection Books") },
         { to: "/rewards", icon: Trophy, label: t("nav.rewardsCenter", "Rewards Center") },
+        { to: "/favorites", icon: Heart, label: "Saved Items" },
         { to: "/wishlist", icon: Heart, label: t("nav.wishlist", "Wishlist") },
         { to: "/arena", icon: Swords, label: t("nav.arena", "PullBid Arena") },
         { to: "/vault", icon: Lock, label: t("nav.vaultTools", "Vault Tools") },

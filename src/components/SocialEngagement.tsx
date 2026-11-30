@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Heart, MessageCircle, Plus, Reply, Send, Pencil, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { SOCIAL_REACTIONS, threadComments, type SocialSource, type ReactionSummary, type ReactionKey, type SocialComment } from '@/lib/socialInteractions';
+import { getSocialThread, setSocialReaction, addSocialComment, changeSocialComment } from '@/lib/socialInteractions.functions';
+
+function useEngagement(source: SocialSource, postId: string) {
+  const { user } = useAuth();
+  const [limit, setLimit] = useState(100);
+  const get = useServerFn(getSocialThread);
+  const client = useQueryClient();
+  const prefix = ['social-engagement', user?.id, source, postId];
+  const query = useQuery({ queryKey: [...prefix, limit], queryFn: () => get({ data: { source, postId, limit } }), enabled: !!user, retry: false, staleTime: 10_000, refetchInterval: 15_000 });
+  const refresh = () => client.invalidateQueries({ queryKey: prefix });
+  return { user, query, refresh, limit, setLimit };
+}
+
+function ReactionControl({ rows, kind, targetId, busy, choose }: { rows: ReactionSummary[]; kind: 'post' | 'comment' | 'photo'; targetId: string; busy: boolean; choose: (reaction: ReactionKey | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const items = rows.filter(r => r.kind === kind && r.target_id === targetId);
+  const mine = items.find(r => r.mine)?.reaction;
+  const select = (key: ReactionKey) => { choose(mine === key ? null : key); setOpen(false); };
+  if (kind === 'photo') return <Button type="button" variant="ghost" size="sm" aria-label="Heart photo" aria-pressed={mine === 'love'} disabled={busy} onClick={() => select('love')} className={mine ? 'text-primary' : 'text-muted-foreground'}><Heart className={mine ? 'size-4 fill-current' : 'size-4'} /><span>{items.reduce((n, r) => n + r.count, 0)}</span></Button>;
+  return <div className="flex min-w-0 flex-wrap items-center gap-1">
+    {items.map(r => <Button key={r.reaction} type="button" size="sm" variant={r.mine ? 'secondary' : 'ghost'} className="h-8 gap-1 px-2" aria-label={`${SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.label ?? r.reaction}: ${r.count}`} aria-pressed={r.mine} disabled={busy} onClick={() => select(r.reaction as ReactionKey)}><span>{SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.emoji ?? '👍'}</span><span className="text-xs tabular-nums">{r.count}</span></Button>)}
+    <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" aria-label={kind === 'comment' ? 'React to comment' : 'React to post'} disabled={busy}><Plus className="size-3.5" />React</Button></PopoverTrigger><PopoverContent className="personal-profile-theme z-[300] grid w-64 grid-cols-3 gap-1 p-2" align="start">{SOCIAL_REACTIONS.map(r => <Button key={r.key} type="button" variant={mine === r.key ? 'secondary' : 'ghost'} className="h-14 flex-col gap-1" aria-label={r.label} aria-pressed={mine === r.key} onClick={() => select(r.key)}><span className="text-xl">{r.emoji}</span><span className="text-[10px]">{r.label}</span></Button>)}</PopoverContent></Popover>
+  </div>;
+}
+
+export function PhotoHeart({ source, postId, photoId }: { source: SocialSource; postId: string; photoId: string }) {
+  const { user, query, refresh } = useEngagement(source, postId);
+  const set = useServerFn(setSocialReaction);
+  const [busy, setBusy] = useState(false);
+  if (!user) return <Button asChild size="sm" variant="ghost"><Link to="/auth"><Heart className="size-4" />Sign in to heart</Link></Button>;
+  if (!query.data) return <Button variant="ghost" size="sm" disabled={query.isPending} onClick={() => void query.refetch()}><Heart className="size-4" />{query.isError ? 'Retry hearts' : '…'}</Button>;
+  return <ReactionControl rows={query.data.reactions} kind="photo" targetId={photoId} busy={busy} choose={async reaction => { setBusy(true); try { await set({ data: { source, postId, kind: 'photo', targetId: photoId, reaction } }); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Heart could not be saved.'); } finally { setBusy(false); } }} />;
+}
+
+export function SocialEngagement({ source, postId, allowComments = true, defaultOpen = false }: { source: SocialSource; postId: string; allowComments?: boolean; defaultOpen?: boolean }) {
+  const { user, query, refresh, limit, setLimit } = useEngagement(source, postId);
+  const react = useServerFn(setSocialReaction), add = useServerFn(addSocialComment), change = useServerFn(changeSocialComment);
+  const [open, setOpen] = useState(defaultOpen);
+  const [text, setText] = useState('');
+  const [replyTo, setReplyTo] = useState<SocialComment | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const viewer = useRef(user?.id); viewer.current = user?.id;
+  useEffect(() => { setOpen(defaultOpen); setText(''); setReplyTo(null); setEditing(null); setBusy(false); }, [user?.id, source, postId, defaultOpen]);
+  useEffect(() => {
+    const match = window.location.hash.match(/^#post-([^&]+)(?:&comment=(.+))?$/);
+    if (match?.[1] === postId) {
+      setOpen(true);
+      const id = match[2] ? `comment-${match[2]}` : `post-${postId}`;
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'center' }));
+    }
+  }, [postId, query.data]);
+  const run = async (fn: () => Promise<unknown>) => { const actor = user?.id; setBusy(true); try { await fn(); if (viewer.current === actor) await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save.'); } finally { if (viewer.current === actor) setBusy(false); } };
+  if (!user) return <div className="mt-3 border-t border-border pt-2"><Button asChild variant="ghost" size="sm"><Link to="/auth"><Heart className="size-4" />Sign in to react or reply</Link></Button></div>;
+  if (query.isError) return <div className="mt-3 text-xs" role="alert">Reactions and comments unavailable. <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>Retry</Button></div>;
+  if (!query.data) return <p className="mt-3 text-xs text-muted-foreground" role="status">Loading reactions…</p>;
+  const { comments, reactions } = query.data;
+  const tree = threadComments(comments);
+  const choose = (kind: 'post' | 'comment', targetId: string, reaction: ReactionKey | null) => void run(() => react({ data: { source, postId, kind, targetId, reaction } }));
+  const renderComment = (c: SocialComment, depth = 0): React.ReactNode => <div id={`comment-${c.id}`} key={c.id} className={`${depth ? 'ml-3 border-l border-border pl-3' : ''} mt-3 min-w-0 scroll-mt-24`}>
+    <div className="flex flex-wrap items-center gap-2"><Link to="/@{$username}" params={{ username: c.username }} className="text-xs font-semibold text-primary">@{c.username}</Link><time className="text-[10px] text-muted-foreground">{new Date(c.created_at).toLocaleDateString()}</time></div>
+    <p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.content}</p>
+    <div className="mt-1 flex flex-wrap items-center gap-1"><ReactionControl rows={reactions} kind="comment" targetId={c.id} busy={busy} choose={r => choose('comment', c.id, r)} /><Button type="button" size="sm" variant="ghost" disabled={!allowComments || busy} onClick={() => { setReplyTo(c); setEditing(null); setText(''); input.current?.focus(); }}><Reply className="size-3.5" />Reply</Button>{c.user_id === user.id && <><Button variant="ghost" size="icon" className="size-8" aria-label="Edit comment" title="Edit comment" disabled={busy} onClick={() => { setEditing(c.id); setReplyTo(null); setText(c.content); input.current?.focus(); }}><Pencil className="size-3.5" /></Button><Button variant="ghost" size="icon" className="size-8" aria-label="Delete comment" title="Delete comment" disabled={busy} onClick={() => { if (confirm('Delete your comment?')) void run(() => change({ data: { source, postId, id: c.id, action: 'delete_comment' } })); }}><Trash2 className="size-3.5" /></Button></>}</div>
+    {(tree.replies.get(c.id) ?? []).map(r => renderComment(r, depth < 3 ? depth + 1 : 0))}
+  </div>;
+  return <div className="mt-3 min-w-0 border-t border-border pt-2" data-social-post={postId}>
+    <div className="flex flex-wrap items-center gap-2"><ReactionControl rows={reactions} kind="post" targetId={postId} busy={busy} choose={r => choose('post', postId, r)} /><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-label={`Comments: ${comments.length}`} aria-expanded={open}><MessageCircle className="size-4" />{comments.length}{query.data.hasMore ? '+' : ''}</Button></div>
+    {open && <div className="min-w-0">{tree.roots.map(c => renderComment(c))}{!comments.length && <p className="py-3 text-xs text-muted-foreground">No comments yet.</p>}{query.data.hasMore && <Button size="sm" variant="ghost" disabled={limit >= 2000} onClick={() => setLimit(Math.min(2000, limit + 100))}>More comments</Button>}
+      {(allowComments || editing) ? <form className="mt-3 space-y-2" onSubmit={e => { e.preventDefault(); if (!text.trim()) return; const content = text; void run(async () => { if (editing) await change({ data: { source, postId, id: editing, action: 'edit_comment', content } }); else await add({ data: { source, postId, content, parentId: replyTo?.id ?? null } }); if (viewer.current === user.id) { setText(''); setReplyTo(null); setEditing(null); } }); }}>
+        {(replyTo || editing) && <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{editing ? 'Editing your comment' : `Replying to @${replyTo?.username}`}</span><Button variant="ghost" type="button" size="icon" className="size-7" aria-label="Cancel reply or edit" onClick={() => { setReplyTo(null); setEditing(null); setText(''); }}><X className="size-3.5" /></Button></div>}
+        <div className="flex items-end gap-2"><Textarea ref={input} aria-label={replyTo ? 'Write a reply' : 'Write a comment'} placeholder={replyTo ? `Reply to @${replyTo.username}…` : 'Write a comment…'} value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={2} className="min-w-0 flex-1" /><Button type="submit" size="icon" aria-label={editing ? 'Save comment' : replyTo ? 'Send reply' : 'Send comment'} title={replyTo ? 'Send reply' : 'Send comment'} disabled={busy || !text.trim()}><Send className="size-4" /></Button></div>
+      </form> : <p className="mt-3 text-xs text-muted-foreground">Comments are turned off.</p>}
+    </div>}
+  </div>;
+}
