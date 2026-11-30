@@ -582,6 +582,13 @@
       "when": 1796001551303,
       "tag": "0082_security_0087_self_clear_and_official_communities",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796001757309,
+      "tag": "0083_security_0088_stream_moderators_scope",
+      "breakpoints": true
     }
   ]
 }
