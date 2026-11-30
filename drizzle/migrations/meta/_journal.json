@@ -729,6 +729,13 @@
       "when": 1796067823426,
       "tag": "0103_duplicate_images_and_tracking_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796068890639,
+      "tag": "0104_seller_payout_protection",
+      "breakpoints": true
     }
   ]
 }

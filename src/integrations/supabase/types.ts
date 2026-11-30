@@ -6652,6 +6652,7 @@ export type Database = {
           buyer_id: string
           buyer_processing_fee_cents: number | null
           carrier: string | null
+          carrier_delivered_at: string | null
           commission_amount: number | null
           commission_rate: number
           condition: Database["public"]["Enums"]["card_condition"] | null
@@ -6695,6 +6696,7 @@ export type Database = {
           payment_status: string
           payout_eligible_at: string | null
           payout_held: boolean
+          payout_hold_reason: string | null
           payout_paid_amount_cents: number | null
           payout_paid_at: string | null
           platform_fee_cents: number | null
@@ -6746,6 +6748,7 @@ export type Database = {
           buyer_id: string
           buyer_processing_fee_cents?: number | null
           carrier?: string | null
+          carrier_delivered_at?: string | null
           commission_amount?: number | null
           commission_rate?: number
           condition?: Database["public"]["Enums"]["card_condition"] | null
@@ -6789,6 +6792,7 @@ export type Database = {
           payment_status?: string
           payout_eligible_at?: string | null
           payout_held?: boolean
+          payout_hold_reason?: string | null
           payout_paid_amount_cents?: number | null
           payout_paid_at?: string | null
           platform_fee_cents?: number | null
@@ -6840,6 +6844,7 @@ export type Database = {
           buyer_id?: string
           buyer_processing_fee_cents?: number | null
           carrier?: string | null
+          carrier_delivered_at?: string | null
           commission_amount?: number | null
           commission_rate?: number
           condition?: Database["public"]["Enums"]["card_condition"] | null
@@ -6883,6 +6888,7 @@ export type Database = {
           payment_status?: string
           payout_eligible_at?: string | null
           payout_held?: boolean
+          payout_hold_reason?: string | null
           payout_paid_amount_cents?: number | null
           payout_paid_at?: string | null
           platform_fee_cents?: number | null
@@ -6975,6 +6981,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      payout_ledger_events: {
+        Row: {
+          actor_id: string | null
+          amount_cents: number | null
+          created_at: string
+          details: Json
+          event: string
+          id: string
+          order_id: string | null
+          reason: string | null
+          seller_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          amount_cents?: number | null
+          created_at?: string
+          details?: Json
+          event: string
+          id?: string
+          order_id?: string | null
+          reason?: string | null
+          seller_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount_cents?: number | null
+          created_at?: string
+          details?: Json
+          event?: string
+          id?: string
+          order_id?: string | null
+          reason?: string | null
+          seller_id?: string
+        }
+        Relationships: []
       }
       payout_locks: {
         Row: {
@@ -12150,6 +12192,15 @@ export type Database = {
         Args: { _restriction_id: string }
         Returns: undefined
       }
+      admin_decide_payout_hold: {
+        Args: {
+          _actor: string
+          _decision: string
+          _order_id: string
+          _reason: string
+        }
+        Returns: Json
+      }
       admin_extend_buyer_restriction: {
         Args: { _buyer: string; _days: number; _notes?: string }
         Returns: undefined
@@ -13297,6 +13348,10 @@ export type Database = {
           prev_status: string
         }[]
       }
+      notify_payout_reviewers: {
+        Args: { _body: string; _link: string }
+        Returns: undefined
+      }
       notify_user: {
         Args: {
           _body: string
@@ -13325,6 +13380,11 @@ export type Database = {
         Args: { _amount: number; _shipping: number }
         Returns: number
       }
+      order_payout_block_reason: {
+        Args: { _order_id: string }
+        Returns: string
+      }
+      payout_tier_pct: { Args: { _deliveries: number }; Returns: number }
       perf_slow_routes: {
         Args: { _limit?: number; _minutes?: number }
         Returns: {
@@ -13685,6 +13745,7 @@ export type Database = {
         }[]
       }
       run_platform_reconciliation: { Args: never; Returns: Json }
+      screen_new_seller_delivery: { Args: { _order_id: string }; Returns: Json }
       search_marketplace: {
         Args: {
           _department?: string
@@ -13757,6 +13818,8 @@ export type Database = {
         Returns: boolean
       }
       seller_country: { Args: { _seller_id: string }; Returns: string }
+      seller_payout_breakdown: { Args: { _seller: string }; Returns: Json }
+      seller_release_pct: { Args: { _seller: string }; Returns: number }
       set_dispute_review_stage: {
         Args: {
           p_dispute_id: string
