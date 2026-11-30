@@ -687,6 +687,13 @@
       "when": 1796058083745,
       "tag": "0097_social_replies_reactions_and_listing_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796063909655,
+      "tag": "0098_block_self_clearing_buyer_restrictions",
+      "breakpoints": true
     }
   ]
 }
