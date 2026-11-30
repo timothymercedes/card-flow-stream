@@ -589,6 +589,13 @@
       "when": 1796001757309,
       "tag": "0083_security_0088_stream_moderators_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796003561652,
+      "tag": "0084_security_0089_helper_probe_guards",
+      "breakpoints": true
     }
   ]
 }

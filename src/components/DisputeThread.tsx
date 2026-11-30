@@ -44,7 +44,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
         const path = m ? m[1] : entry;
         const { data } = await supabase.storage
           .from("dispute-evidence")
-          .createSignedUrl(path, 60 * 60);
+          .createSignedUrl(path, 60 * 5);
         if (data?.signedUrl) next[entry] = data.signedUrl;
       }
       if (!cancelled) setSignedUrls(next);

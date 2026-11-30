@@ -176,7 +176,28 @@ export const getComments = createServerFn({ method: "GET" })
       .eq("post_id", data.postId)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    const rows = comments ?? [];
+    let rows = comments ?? [];
+    if (rows.length === 0) return [];
+    // Respect blocks both ways for the (optional) signed-in caller.
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const auth = getRequestHeader("authorization") ?? "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (token) {
+      const { data: who } = await supabaseAdmin.auth.getUser(token);
+      const me = who?.user?.id;
+      if (me) {
+        const authors = [...new Set(rows.map((c) => c.user_id))].filter((id) => id !== me);
+        if (authors.length > 0) {
+          const { data: blocks, error: blockError } = await supabaseAdmin
+            .from("user_blocks")
+            .select("blocker_id, blocked_id")
+            .or(`and(blocker_id.eq.${me},blocked_id.in.(${authors.join(",")})),and(blocked_id.eq.${me},blocker_id.in.(${authors.join(",")}))`);
+          if (blockError) throw new Error("Comments are unavailable right now.");
+          const hidden = new Set((blocks ?? []).map((b) => (b.blocker_id === me ? b.blocked_id : b.blocker_id)));
+          rows = rows.filter((c) => !hidden.has(c.user_id));
+        }
+      }
+    }
     if (rows.length === 0) return [];
     const userIds = [...new Set(rows.map((c) => c.user_id))];
     const { data: profiles } = await supabaseAdmin
