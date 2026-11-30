@@ -8,7 +8,7 @@ export const Route = createFileRoute("/legal/privacy")({
 
 function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="May 4, 2026">
+    <LegalLayout title="Privacy Policy" updated="November 30, 2026">
       <p>This Privacy Policy explains what data PullBid Live collects, how we use it, and the choices you have.</p>
 
       <h2>1. Data We Collect</h2>
@@ -18,6 +18,9 @@ function Privacy() {
         <li><strong>Payment info:</strong> processed by Stripe. We do <strong>not</strong> store full card numbers. We store transaction IDs, amounts, payout status, and shipping address.</li>
         <li><strong>Activity:</strong> bids, orders, chat messages, DMs, giveaway entries, stream views, follows, vault entries.</li>
         <li><strong>Device:</strong> IP address, user-agent, push notification tokens.</li>
+        <li><strong>Sign-in security signals:</strong> when you sign in we record an app-generated device ID, your approximate country, and a scrambled (hashed) form of your IP address, network and browser details. We do not collect phone IMEI or hardware serial numbers. These signals are used only to protect accounts — for example, spotting sign-ins from an unusual place, duplicate accounts, or abuse of seller promotions — and are reviewed by a person before any permanent action. We never ban anyone based on IP address alone. Raw signals are deleted after 180 days.</li>
+        <li><strong>Promotion eligibility:</strong> to keep introductory seller offers to one per person or business, we store scrambled (hashed) fingerprints of your verified phone, confirmed email and payout account. These cannot be turned back into your details and are kept even if an account is deleted, only to prevent repeat enrollment.</li>
+        <li><strong>Two-step sign-in:</strong> if you turn on an authenticator app (required for staff), we store only the setup needed to check your codes.</li>
       </ul>
 
       <h2>2. How We Use Data</h2>

@@ -22,9 +22,9 @@
 - [x] One enrollment per verified person/business (phone/email/Stripe identity keys), survives deletion; admin enroll/review/override with audit log
 - [x] Device/login signals (app device ID, hashed IP, country), duplicate-account and impossible-travel flags for review (never auto-ban)
 - [x] Fraud & Security admin panel: enrollments, linked-account reviews, security events
-- [ ] Turn promotion on in checkout commission — waits on owner approval (payment change)
-- [ ] Mandatory admin MFA, payout-change MFA, owner alerts — next phase
-- [ ] Privacy Policy disclosure text for device/login signals — needs owner wording approval
+- [x] Promotion turned on in commission (owner approved Nov 30)
+- [x] Staff portal + bank-change two-step codes; owner alerts on staff new-device sign-ins
+- [x] Privacy Policy section on sign-in signals, promotion fingerprints and two-step
 
 ## Owner-content controls and missing feed posts (Nov 30, 13:44 UTC)
 - [x] Real owner feed post visible with 1-post count on desktop/390px; added refresh/retry and unknown-count handling for failed reads. Screenshot's hosted missing-post state remains unreproduced; no permissions changed.

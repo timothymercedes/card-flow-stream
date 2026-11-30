@@ -8264,6 +8264,53 @@ export type Database = {
         }
         Relationships: []
       }
+      promotion_order_usage: {
+        Row: {
+          commission_cents: number
+          created_at: string
+          enrollment_id: string
+          order_id: string
+          promo_cents: number
+          sale_cents: number
+          seller_id: string
+          standard_commission_cents: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          commission_cents: number
+          created_at?: string
+          enrollment_id: string
+          order_id: string
+          promo_cents: number
+          sale_cents: number
+          seller_id: string
+          standard_commission_cents: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          commission_cents?: number
+          created_at?: string
+          enrollment_id?: string
+          order_id?: string
+          promo_cents?: number
+          sale_cents?: number
+          seller_id?: string
+          standard_commission_cents?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promotion_order_usage_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "promotion_enrollments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       push_subscriptions: {
         Row: {
           auth_key: string
@@ -12448,6 +12495,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      apply_intro_promo_commission: {
+        Args: {
+          _at?: string
+          _order_id: string
+          _sale_cents: number
+          _seller_id: string
+          _standard_commission_cents: number
+        }
+        Returns: number
       }
       apply_live_stream_safety: {
         Args: { _stream_id?: string }

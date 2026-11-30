@@ -825,6 +825,7 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     assertAppReturnUrls(data);
+    if ((context as any).claims?.aal !== "aal2") throw new Error("Two-step verification is required to change payout details.");
     if (import.meta.env.DEV) throw new Error("Seller bank changes are disabled in preview; no live account was changed.");
     await assertCurrentPaymentActor(context.supabase, userId);
     const stripe = getStripe();

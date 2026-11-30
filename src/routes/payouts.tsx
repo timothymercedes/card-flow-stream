@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -20,6 +21,7 @@ import { SellerVerificationGate } from "@/components/SellerVerificationGate";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { BackButton } from "@/components/BackButton";
 import { PayoutBreakdown } from "@/components/PayoutBreakdown";
+import { TwoStepVerify } from "@/components/security/TwoStepVerify";
 
 export const Route = createFileRoute("/payouts")({
   head: () => ({ meta: [
@@ -56,6 +58,7 @@ function PayoutsPage() {
   const [status, setStatus] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [needMfa, setNeedMfa] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -230,6 +233,8 @@ function PayoutsPage() {
                 <Button
                   variant="outline"
                   onClick={async () => {
+                    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+                    if (aal?.currentLevel !== "aal2") { setNeedMfa(true); return; }
                     setBusy(true);
                     try {
                       const origin = window.location.origin;
@@ -251,7 +256,11 @@ function PayoutsPage() {
                 <Button variant="outline" onClick={handleSync} disabled={busy}>
                   Refresh status
                 </Button>
-
+                {needMfa && (
+                  <div className="basis-full pt-2">
+                    <TwoStepVerify reason="For your protection, changing bank or payout details needs a code from an authenticator app." onVerified={() => { setNeedMfa(false); toast.success("Verified — tap Update account details again."); }} />
+                  </div>
+                )}
               </>
             )}
           </div>

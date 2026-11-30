@@ -5,6 +5,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/useAuth";
+import { TwoStepVerify } from "@/components/security/TwoStepVerify";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -119,7 +120,9 @@ function Admin() {
 
   const isOwner = myRoles.includes("owner");
   const isAdmin = isOwner || myRoles.includes("admin");
-  const canViewAdmin = isAdmin || myRoles.includes("moderator") || myRoles.includes("support");
+  const isStaff = isAdmin || myRoles.includes("moderator") || myRoles.includes("support");
+  const [mfaOk, setMfaOk] = useState(false);
+  const canViewAdmin = isStaff && mfaOk;
   const tier = staffTier(myRoles);
   const can = (t: string) => canOpenStaffTab(myRoles, t);
 
@@ -421,6 +424,9 @@ function Admin() {
 
   if (!user) return <AppShell><div className="p-8 text-center text-sm">Sign in.</div></AppShell>;
   if (!rolesLoaded) return <AppShell><div className="p-8 text-center text-sm text-muted-foreground">Loading…</div></AppShell>;
+  if (isStaff && !mfaOk) return (
+    <AppShell><div className="p-6"><TwoStepVerify reason="Staff accounts must confirm a code from an authenticator app before opening the portal." onVerified={() => setMfaOk(true)} /></div></AppShell>
+  );
   if (!canViewAdmin) return (
     <AppShell><div className="p-8 text-center">
       <p className="text-sm text-muted-foreground">Admin access required.</p>

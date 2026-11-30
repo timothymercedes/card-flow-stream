@@ -708,6 +708,13 @@
       "when": 1796066579852,
       "tag": "0100_intro_promotion_and_account_security",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796066977958,
+      "tag": "0101_apply_intro_promotion_commission",
+      "breakpoints": true
     }
   ]
 }

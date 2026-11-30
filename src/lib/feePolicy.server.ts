@@ -55,7 +55,16 @@ export async function allocateOrderCommissions(
     });
     if (error) throw new Error(`Commission allocation failed: ${error.message}`);
     const row = Array.isArray(data) ? data[0] : data;
-    out.set(o.id, Number(row?.commission_cents ?? 0));
+    let commission = Number(row?.commission_cents ?? 0);
+    // Intro 3% promotion (owner-approved Nov 30, 2026): idempotent per order, capped and time-boxed in the DB.
+    if (process.env.INTRO_PROMO_RELEASED === "true") {
+      const promo = await admin.rpc("apply_intro_promo_commission", {
+        _order_id: o.id, _seller_id: sellerId, _sale_cents: Math.max(0, Math.round(o.itemCents)), _standard_commission_cents: commission,
+      });
+      if (promo.error) console.error("intro promo commission failed; standard commission kept", promo.error.message);
+      else if (promo.data != null) commission = Number(promo.data);
+    }
+    out.set(o.id, commission);
   }
   return out;
 }

@@ -30,6 +30,18 @@ async function flagLink(a: string, b: string, ev: LinkEvidence, context: string)
 
 export type SignalInput = { userId: string; deviceId: string; ip: string | null; userAgent: string | null; country: string | null; lat: number | null; lon: number | null };
 
+/** Owners get an alert when a staff account signs in from an unfamiliar device. */
+async function alertOwnersOfStaffLogin(userId: string, what: string) {
+  const { data: roles } = await db.from("user_roles").select("user_id,role").in("role", ["owner", "admin", "moderator", "support"]);
+  const rows = (roles ?? []) as { user_id: string; role: string }[];
+  const staffRole = rows.find((r) => r.user_id === userId)?.role;
+  if (!staffRole) return;
+  const { data: p } = await db.from("profiles").select("username").eq("id", userId).maybeSingle();
+  for (const o of rows.filter((r) => r.role === "owner" && r.user_id !== userId)) {
+    await db.rpc("notify_user", { _user_id: o.user_id, _type: "security", _category: "security", _body: `Staff sign-in alert: @${p?.username ?? "staff"} (${staffRole}) signed in ${what}.`, _link: "/admin?tab=fraud_security" }).then(() => undefined, () => undefined);
+  }
+}
+
 /** Record one session signal (at most every 6h per device) and raise review flags. Never restricts anyone. */
 export async function recordSessionSignal(s: SignalInput) {
   const device_hash = protectId("device", s.deviceId);
@@ -47,6 +59,7 @@ export async function recordSessionSignal(s: SignalInput) {
   if (history.length && !history.some((h) => h.device_hash === device_hash)) {
     const newCountry = !!s.country && !history.some((h) => h.country === s.country);
     await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country });
+    await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
   }
   const lastLocated = history.find((h) => h.lat != null && h.lon != null);
   if (lastLocated && s.lat != null && s.lon != null && isImpossibleTravel({ lat: lastLocated.lat!, lon: lastLocated.lon!, at: lastLocated.created_at }, { lat: s.lat, lon: s.lon, at: now })) {
