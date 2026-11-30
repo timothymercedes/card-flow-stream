@@ -20,7 +20,7 @@
 ## Nine selected security findings (Nov 30, 2026)
 - [x] Revalidate the three prepared privacy/sale safeguards in disposable local PostgreSQL only (authorized Nov 30); host track writes and cross-seller Vault denial also pass. No shared changes.
 - [x] Add isolated sandbox Stripe adapter and run five real-provider tests: offer/counteroffer/auction success, declined card and extra verification; pre-capture binding, duplicate events and ledger rollback pass. Signatures are local fixtures, not actual webhook delivery; shared app remains unchanged.
-- [ ] Auction-queue Buy Now also marks inventory sold before payment; isolated scope extension awaits user answer. Coordinated rollout must resolve this sibling before enabling the queue guard.
+- [x] Auction-queue Buy Now also marks inventory sold before payment; user chose to keep current scope (Nov 30), so that flow stays out of the isolated fixes. The queue guard candidate remains unapplied and untested against it.
 - [x] Caller-scoped secret achievements and blocked Arena badges fixed; safe roster/discovery/replay and fresh accepted-source playback mitigations tested in app source.
 - [x] Prepare isolated pending-only seller/counter/auction payment contracts and atomic settlement prototype; preserve intentional custom promotion budgets with tests.
 - [x] Disposable SQL tests pass for private audience/withdrawal, direct battle-log protection, queue sale-state/payment checks and atomic prototype rollback/dedupe.
