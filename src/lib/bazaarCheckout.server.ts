@@ -269,6 +269,7 @@ export async function handleBazaarStripeEvent(event: { id: string; type: string;
       }
       return new Response("Settlement failed", { status: 500 });
     }
+    await (await import("./orderReceipts.server")).sendBazaarReceipt(orderId);
     if (result === "paid_inventory_exception") await notifyAdmins("A paid PB Bazaar order needs inventory review. No refund or supplier order was made.", orderId);
     else if (result === "awaiting_fulfillment_approval") await notifyAdmins("A PB Bazaar order is paid and waiting for fulfillment approval.", orderId);
   } else if (event.type === "checkout.session.expired") {

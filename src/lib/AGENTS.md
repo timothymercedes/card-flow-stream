@@ -41,3 +41,6 @@
 - Private-show mod access uses security_current_stream_mod; unpaid Buy Now/break holds are released by marking rows (order payment triggers settle them); promotions use fixed server packages.
 - Auction charges and offer/counter acceptance leave orders awaiting_payment (PI-bound, expected total stored) and hold the queue item; only the signed payment_intent.succeeded notification marks them paid, which converts the hold into a sale. Broadcast disable trusts only the provider-side pullbid_user_id tag, never caller-writable mappings.
 - Bazaar price sort/range/stock filters read variants first then products by id (a joined read hits the statement timeout); platform revenue server fns are owner-only via has_role.
+- Signup welcome DM is sent by the profiles AFTER INSERT trigger from the account in platform_accounts('official'), deduped by welcome_messages_sent; never from the owner's personal profile.
+- Staff Order Lookup (orderLookup.functions.ts) verifies any staff role server-side, reads a bounded safe projection with the admin client and audit-logs each search, so no order RLS was widened.
+- Payment receipts send from orderReceipts.server.ts only after signed settlement, keyed receipt-<orderId>, so overlapping paths/retries never double-send.

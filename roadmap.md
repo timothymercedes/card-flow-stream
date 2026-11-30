@@ -366,3 +366,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Feed loads: /bazaar now reads bounded batches of 24 published products with one bounded price lookup instead of a 1,000-row joined query that hit the database statement timeout; "Load more products" adds the next batch. Checked on a 420px screen: 24 cards, then 48 after Load more, no page errors; store page (60 cards, prices), product page and Discover hits still render.
 - [x] New imports get a department: shared src/lib/bazaarDepartments.ts classifier (title/vendor/words) fills the Shopify import, the hosted CJ scan prefers the product's own words over a broad CJ category, and the CJ import panel preselects it. 20 tests pass.
 - [ ] Fill the department blanks on the 891 published items that have none — script ready at scripts/bazaar-departments/run.ts (dry run by default, --apply writes only null departments). Held: waits on the owner's answer about touching live data.
+
+## Staff + welcome bundle (approved Nov 30 2026)
+- [x] Official @pullbidlive account + one-time welcome DM on signup
+- [x] Staff Order Lookup by last 4 of order number (all staff roles, Marketplace/Live + Bazaar)
+- [x] Instant payment confirmation receipt email

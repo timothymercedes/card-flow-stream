@@ -8,8 +8,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket } from "lucide-react";
+import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search } from "lucide-react";
 import { SupportInbox } from "@/components/admin/SupportInbox";
+import { OrderLookup } from "@/components/admin/OrderLookup";
 import { VerificationInbox } from "@/components/admin/VerificationInbox";
 import { TutorialsAdmin } from "@/components/admin/TutorialsAdmin";
 import { AuditLogsAdmin } from "@/components/admin/AuditLogsAdmin";
@@ -50,8 +51,8 @@ const REPORT_GROUPS = [
   { key: "listings", label: "Listings", icon: Tag, types: ["listing"] },
 ] as const;
 
-type AdminTab = "reports" | "support" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip";
-const ADMIN_TABS: AdminTab[] = ["reports", "support", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip"];
+type AdminTab = "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip";
+const ADMIN_TABS: AdminTab[] = ["reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip"];
 
 
 export const Route = createFileRoute("/admin")({
@@ -537,6 +538,7 @@ function Admin() {
           const T: { key: AdminTab; label: string; count?: number; alert?: boolean; icon: any; admin?: boolean }[] = [
             { key: "reports", label: "Reports", count: openReports, alert: openReports > 0, icon: Flag },
             { key: "support", label: "Support", count: openSupport, alert: openSupport > 0, icon: LifeBuoy },
+            { key: "lookup", label: "Order Lookup", icon: Search },
             { key: "verifications", label: "Verifications", count: pendingVerifications, alert: pendingVerifications > 0, icon: BadgeCheck },
             { key: "orders", label: "Orders", count: counts.orders, alert: (counts.issues ?? 0) > 0, icon: ShoppingBag },
             { key: "disputes", label: "Disputes", count: openDisputes, alert: openDisputes > 0, icon: MessageSquare },
@@ -661,6 +663,8 @@ function Admin() {
         })()}
 
         {can(tab) && tab === "support" && <SupportInbox canModerate={isAdmin || myRoles.includes("moderator")} />}
+
+        {can(tab) && tab === "lookup" && <OrderLookup />}
 
         {can(tab) && tab === "verifications" && <VerificationInbox />}
 

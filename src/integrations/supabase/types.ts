@@ -7141,6 +7141,21 @@ export type Database = {
           },
         ]
       }
+      platform_accounts: {
+        Row: {
+          key: string
+          user_id: string
+        }
+        Insert: {
+          key: string
+          user_id: string
+        }
+        Update: {
+          key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       platform_payouts: {
         Row: {
           amount_cents: number
@@ -11154,6 +11169,21 @@ export type Database = {
           last_used_at?: string | null
           public_key?: string
           transports?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      welcome_messages_sent: {
+        Row: {
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          sent_at?: string
           user_id?: string
         }
         Relationships: []

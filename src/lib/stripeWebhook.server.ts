@@ -74,6 +74,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                 return new Response("Payment accounting failed; retry required", { status: 500 });
               }
               const duplicate = data && typeof data === "object" && !Array.isArray(data) && data["duplicate"] === true;
+              if (!duplicate) await (await import("./orderReceipts.server")).sendMarketplaceReceipts(eligibleIds);
               return Response.json(duplicate ? { received: true, duplicate: true } : { received: true });
             }
           }
@@ -224,6 +225,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                   })
                   .in("id", ids)
                   .neq("payment_status", "paid");
+                await (await import("./orderReceipts.server")).sendMarketplaceReceipts(ids);
                 // Clear any bid blocks once payment recovers
                 const { data: paid } = await supabaseAdmin.from("orders").select("buyer_id, stream_id").in("id", ids);
                 for (const o of (paid || []) as any[]) {

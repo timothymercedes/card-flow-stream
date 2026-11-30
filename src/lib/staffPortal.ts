@@ -1,8 +1,8 @@
 export type StaffRole = "owner" | "admin" | "moderator" | "support";
 
 /** Tabs each staff tier may open. Owner/admin get everything (revenue stays owner-only elsewhere). */
-const MODERATOR_TABS = ["reports", "mod_reports", "verifications", "support"] as const;
-const SUPPORT_TABS = ["support"] as const;
+const MODERATOR_TABS = ["reports", "mod_reports", "verifications", "support", "lookup"] as const;
+const SUPPORT_TABS = ["support", "lookup"] as const;
 
 export function staffTier(roles: readonly string[]): StaffRole | null {
   if (roles.includes("owner")) return "owner";
