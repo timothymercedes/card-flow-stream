@@ -1,4 +1,4 @@
-import { classifyShipItem, quoteShipping, shippingRuleLabel } from "@/lib/shippingRules";
+import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode } from "@/lib/shippingRules";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
@@ -534,8 +534,8 @@ function ListingDetail() {
           const manualShip = Number(listing.shipping_price || 0);
           const shipKind = classifyShipItem({ category: (listing as any).category, department: (listing as any).department, title: listing.title, gradingCompany: (listing as any).product_details?.grading_company ?? null });
           const shipQuote = quoteShipping(
-            [{ kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any }],
-            { carrierCents: quotedShipUsd != null ? Math.round(quotedShipUsd * 100) : null, sellerFlatCents: Math.round(manualShip * 100) },
+            [{ kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any, mode: resolveShipMode((listing as any).product_details?.shipping_mode, Math.round(manualShip * 100)), flatCents: Math.round(manualShip * 100) }],
+            { carrierCents: quotedShipUsd != null ? Math.round(quotedShipUsd * 100) : null },
           );
           const shipPrice = shipQuote.buyerCents / 100;
           const total = itemPrice + shipPrice;

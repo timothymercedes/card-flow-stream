@@ -68,7 +68,19 @@ export function envelopeCents(weightOz: number): number {
   return CARD_START_CENTS + 29 * Math.max(0, Math.ceil(weightOz) - 1);
 }
 
-export type ShipLine = { kind: ShipItemKind; quantity: number; valueCents: number; parcel?: Partial<Parcel> | null };
+/** Seller's shipping choice for a listing. "carrier" = buyer pays the live carrier rate. */
+export type SellerShipMode = "carrier" | "recommended" | "free" | "flat";
+export type ShipLine = { kind: ShipItemKind; quantity: number; valueCents: number; parcel?: Partial<Parcel> | null; mode?: SellerShipMode; flatCents?: number };
+
+/** Largest package a domestic carrier takes: 70 lb, 108" length + girth. */
+export const MAX_PACKAGE_OZ = 1120;
+export const MAX_LENGTH_PLUS_GIRTH_IN = 108;
+
+/** Older listings have no stored mode: a positive price meant the seller's own price. */
+export function resolveShipMode(mode: unknown, shippingPriceCents: number): SellerShipMode {
+  if (mode === "carrier" || mode === "recommended" || mode === "free" || mode === "flat") return mode;
+  return shippingPriceCents > 0 ? "flat" : "carrier";
+}
 
 export type ShippingQuote = {
   rule: "cards_free" | "cards_start" | "package";
@@ -77,6 +89,7 @@ export type ShippingQuote = {
   buyerCents: number;
   postageCents: number;
   sellerAbsorbsCents: number;
+  packages: number;
   cardCount: number;
   valueCents: number;
   parcel: Parcel;
@@ -116,17 +129,39 @@ export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number |
     const postageCents = useEnvelope ? envelopeCents(envelopeOz) : (carrier ?? estimateParcelCents(parcel.weightOz));
     const packaging = useEnvelope ? "envelope" : "bubble";
     if (cardCount <= CARD_FREE_MAX_COUNT) {
-      return { rule: "cards_free", packaging, tracked: !useEnvelope, buyerCents: 0, postageCents, sellerAbsorbsCents: postageCents, cardCount, valueCents, parcel };
+      return { rule: "cards_free", packaging, tracked: !useEnvelope, buyerCents: 0, postageCents, sellerAbsorbsCents: postageCents, packages: 1, cardCount, valueCents, parcel };
     }
     const buyerCents = Math.max(CARD_START_CENTS, postageCents);
-    return { rule: "cards_start", packaging, tracked: !useEnvelope, buyerCents, postageCents, sellerAbsorbsCents: 0, cardCount, valueCents, parcel };
+    return { rule: "cards_start", packaging, tracked: !useEnvelope, buyerCents, postageCents, sellerAbsorbsCents: 0, packages: 1, cardCount, valueCents, parcel };
   }
 
   const parcel = combineParcel(lines);
-  const postageCents = carrier ?? estimateParcelCents(parcel.weightOz);
-  const small = parcel.weightOz <= 13 && parcel.heightIn <= 2 && parcel.lengthIn <= 10;
-  const buyerCents = Math.max(postageCents, Math.round(opts.sellerFlatCents ?? 0));
-  return { rule: "package", packaging: small ? "bubble" : "box", tracked: true, buyerCents, postageCents, sellerAbsorbsCents: 0, cardCount, valueCents, parcel };
+  const packages = packageCount(parcel);
+  const perPackageOz = parcel.weightOz / packages;
+  const postageCents = carrier ?? estimateParcelCents(perPackageOz) * packages;
+  const small = packages === 1 && parcel.weightOz <= 13 && parcel.heightIn <= 2 && parcel.lengthIn <= 10;
+  const buyerCents = sellerChargeCents(lines, postageCents, opts.sellerFlatCents);
+  return { rule: "package", packaging: small ? "bubble" : "box", tracked: true, buyerCents, postageCents, sellerAbsorbsCents: Math.max(0, postageCents - buyerCents), packages, cardCount, valueCents, parcel };
+}
+
+/** How many physical packages a combined shipment needs (weight and size limits). */
+export function packageCount(p: Parcel): number {
+  const byWeight = Math.ceil(p.weightOz / MAX_PACKAGE_OZ);
+  const girth = 2 * (p.widthIn + p.heightIn);
+  const bySize = Math.ceil((p.lengthIn + girth) / MAX_LENGTH_PLUS_GIRTH_IN);
+  return Math.max(1, byWeight, bySize);
+}
+
+/**
+ * The seller decides the buyer's shipping charge. Any carrier-rate item makes the
+ * buyer pay the package postage; otherwise the highest seller price in the package
+ * applies once (free = 0). A shortfall is the seller's, never the platform's.
+ */
+function sellerChargeCents(lines: ShipLine[], postageCents: number, legacyFlatCents?: number | null): number {
+  const withMode = lines.some((l) => l.mode);
+  if (!withMode) return Math.max(postageCents, Math.round(legacyFlatCents ?? 0));
+  if (lines.some((l) => !l.mode || l.mode === "carrier")) return postageCents;
+  return Math.max(0, ...lines.map((l) => (l.mode === "free" ? 0 : Math.max(0, Math.round(l.flatCents ?? 0)))));
 }
 
 /** For orders charged one at a time (live wins): what this order adds to the combined package. */
@@ -134,7 +169,8 @@ export function incrementalShippingCents(totalCents: number, alreadyChargedCents
   return Math.max(0, Math.round(totalCents) - Math.max(0, Math.round(alreadyChargedCents)));
 }
 
-export function shippingRuleLabel(q: Pick<ShippingQuote, "rule" | "packaging" | "tracked">): string {
+export function shippingRuleLabel(q: Pick<ShippingQuote, "rule" | "packaging" | "tracked"> & { packages?: number }): string {
+  if ((q.packages ?? 1) > 1) return `Ships in ${q.packages} packages · carrier rate per package`;
   const pack = q.packaging === "envelope" ? "envelope" : q.packaging === "bubble" ? "tracked bubble mailer" : "tracked box";
   if (q.rule === "cards_free") return `Free shipping on 1–2 cards · ${pack}`;
   if (q.rule === "cards_start") return `Card shipping from $0.80 · ${pack}`;

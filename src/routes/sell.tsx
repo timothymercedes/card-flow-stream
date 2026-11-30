@@ -160,7 +160,8 @@ function Sell() {
   const [dims, setDims] = useState<{ l: string; w: string; h: string }>({ l: "", w: "", h: "" });
   const [estimatingPkg, setEstimatingPkg] = useState(false);
   const [pkgSource, setPkgSource] = useState<"ai" | "typical" | null>(null);
-  const [showShipAdvanced, setShowShipAdvanced] = useState(false);
+  const [shipMode, setShipMode] = useState<"recommended" | "carrier" | "free" | "flat">("carrier");
+  const [carrierCents, setCarrierCents] = useState<number | null>(null);
   const [category, setCategory] = useState<string>("pokemon");
   const [department, setDepartment] = useState("collectibles");
   const [productDetails, setProductDetails] = useState<ProductDetails>({});
@@ -592,7 +593,7 @@ function Sell() {
       tcg_set: department === "collectibles" ? tcgSet.trim() || null : null,
       tcg_year: department === "collectibles" ? tcgYear.trim() || null : null,
       department,
-      product_details: { ...productDetails, photos, ...(department === 'collectibles' && certificate.cert.trim() ? { grading_company: certificate.grader, grading_cert_number: certificate.cert.trim() } : {}) } as any,
+      product_details: { ...productDetails, photos, shipping_mode: shipMode, ...(department === 'collectibles' && certificate.cert.trim() ? { grading_company: certificate.grader, grading_cert_number: certificate.cert.trim() } : {}) } as any,
       category,
       condition: department === "collectibles" ? condition : null,
       listing_type: primary,
@@ -604,7 +605,7 @@ function Sell() {
       current_bid: enableAuction ? Number(auctionStart) : null,
       price: enableBuyNow ? Number(buyNowPrice) : null,
       buy_now_price: enableBuyNow ? Number(buyNowPrice) : null,
-      shipping_price: Number(shippingPrice) || 0,
+      shipping_price: shipMode === "free" || shipMode === "carrier" ? 0 : Number(shippingPrice) || 0,
       shipping_preset: shippingPreset,
       weight_oz: Number(weightOz) || null,
       length_in: Number(dims.l) || null,
@@ -1012,8 +1013,38 @@ function Sell() {
                 {(() => {
                   const kind = classifyShipItem({ category, department, title, gradingCompany: department === "collectibles" && certificate.cert.trim() ? certificate.grader : null });
                   const price = Math.round((Number(buyNowPrice) || Number(auctionStart) || 0) * 100);
-                  const q = quoteShipping([{ kind, quantity: 1, valueCents: price }]);
-                  return <p className="rounded-lg bg-primary/10 px-2 py-1.5 text-[11px] text-foreground">{shippingRuleLabel(q)}.{kind === "single_card" ? " Single cards ship free on 1–2 card orders (you cover postage); 3+ cards start at $0.80 for the buyer." : " The buyer pays the carrier rate for your measured package."}</p>;
+                  const parcel = { weightOz: Number(weightOz) || undefined, lengthIn: Number(dims.l) || undefined, widthIn: Number(dims.w) || undefined, heightIn: Number(dims.h) || undefined } as any;
+                  const rec = quoteShipping([{ kind, quantity: 1, valueCents: price, parcel }], { carrierCents });
+                  if (kind === "single_card") {
+                    return <p className="rounded-lg bg-primary/10 px-2 py-1.5 text-[11px] text-foreground">{shippingRuleLabel(rec)}. Single cards ship free on 1–2 card orders (you cover postage); 3+ cards start at $0.80 for the buyer.</p>;
+                  }
+                  const chosen = shipMode === "free" ? 0 : shipMode === "carrier" ? rec.postageCents : Math.round((Number(shippingPrice) || 0) * 100);
+                  const gap = Math.max(0, rec.postageCents - chosen);
+                  const opts = [
+                    ["recommended", `Use recommended ($${(rec.postageCents / 100).toFixed(2)})`],
+                    ["carrier", "Carrier rate at checkout"],
+                    ["flat", "My own price"],
+                    ["free", "Free shipping"],
+                  ] as const;
+                  return (
+                    <div className="space-y-2 rounded-lg bg-primary/10 p-2 text-[11px] text-foreground">
+                      <p><span className="font-semibold">Recommended shipping: ${(rec.postageCents / 100).toFixed(2)}</span> — estimated actual postage{rec.packages > 1 ? ` for ${rec.packages} packages` : ""}. You choose what the buyer pays.</p>
+                      <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Shipping price">
+                        {opts.map(([m, label]) => (
+                          <button key={m} type="button" role="radio" aria-checked={shipMode === m}
+                            onClick={() => { setShipMode(m); if (m === "recommended") setShippingPrice((rec.postageCents / 100).toFixed(2)); }}
+                            className={`rounded-lg px-2 py-1.5 text-left font-semibold ${shipMode === m ? "bg-primary text-primary-foreground" : "bg-background"}`}>{label}</button>
+                        ))}
+                      </div>
+                      {(shipMode === "flat" || shipMode === "recommended") && (
+                        <input type="number" min="0" step="0.01" aria-label="Buyer shipping price ($)"
+                          className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none"
+                          value={shippingPrice} onChange={(e) => { setShipMode("flat"); setShippingPrice(e.target.value); }} />
+                      )}
+                      {gap > 0 && <p role="alert" className="font-semibold text-destructive">Estimated postage is ${(rec.postageCents / 100).toFixed(2)}. With this price you may pay about ${(gap / 100).toFixed(2)} of it yourself.</p>}
+                      <p className="text-muted-foreground">Buyers who order several items from you pay one combined shipping charge.</p>
+                    </div>
+                  );
                 })()}
                 {user && (
                   <ShippingEstimator
@@ -1024,22 +1055,7 @@ function Sell() {
                     widthIn={Number(dims.w) || undefined}
                     heightIn={Number(dims.h) || undefined}
                     buyerCountry="US"
-                  />
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowShipAdvanced((v) => !v)}
-                  className="text-[10px] font-semibold text-primary"
-                >
-                  {showShipAdvanced ? "Hide" : "Advanced"} — manual flat-rate override
-                </button>
-                {showShipAdvanced && (
-                  <input
-                    type="number" min="0" step="0.01"
-                    className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none"
-                    placeholder="Manual flat shipping ($) — buyers never pay less than the carrier rate"
-                    value={shippingPrice}
-                    onChange={(e) => setShippingPrice(e.target.value)}
+                    onResolved={(r) => setCarrierCents(r.isInternational ? null : Math.round(r.amountUsd * 100))}
                   />
                 )}
               </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyShipItem, quoteShipping, incrementalShippingCents } from "./shippingRules";
+import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode } from "./shippingRules";
 
 const card = (valueCents: number, quantity = 1) => ({ kind: "single_card" as const, quantity, valueCents });
 
@@ -48,5 +48,31 @@ describe("shipping rules", () => {
   it("live wins pay only what they add to the combined package", () => {
     expect(incrementalShippingCents(80, 0)).toBe(80);
     expect(incrementalShippingCents(80, 80)).toBe(0);
+  });
+
+  const shirt = { kind: "general" as const, quantity: 1, valueCents: 2000, parcel: { weightOz: 8, lengthIn: 10, widthIn: 8, heightIn: 1 } };
+  it("seller can offer free shipping and the shortfall is shown as theirs", () => {
+    const q = quoteShipping([{ ...shirt, mode: "free" }], { carrierCents: 900 });
+    expect(q.buyerCents).toBe(0);
+    expect(q.sellerAbsorbsCents).toBe(900);
+  });
+  it("seller can charge less or more than the recommendation", () => {
+    expect(quoteShipping([{ ...shirt, mode: "flat", flatCents: 400 }], { carrierCents: 900 }).sellerAbsorbsCents).toBe(500);
+    expect(quoteShipping([{ ...shirt, mode: "flat", flatCents: 1200 }], { carrierCents: 900 }).buyerCents).toBe(1200);
+  });
+  it("shirt, shoes and two accessories from one seller pay one charge", () => {
+    const shoes = { kind: "general" as const, quantity: 1, valueCents: 6000, parcel: { weightOz: 40, lengthIn: 13, widthIn: 8, heightIn: 5 } };
+    const acc = { kind: "general" as const, quantity: 2, valueCents: 1000, parcel: { weightOz: 3, lengthIn: 6, widthIn: 4, heightIn: 1 } };
+    const q = quoteShipping([{ ...shirt, mode: "carrier" }, { ...shoes, mode: "carrier" }, { ...acc, mode: "carrier" }]);
+    expect(q.packages).toBe(1);
+    expect(q.buyerCents).toBe(q.postageCents);
+  });
+  it("oversized orders split into several packages", () => {
+    const heavy = { kind: "general" as const, quantity: 3, valueCents: 9000, parcel: { weightOz: 600, lengthIn: 20, widthIn: 15, heightIn: 10 } };
+    expect(quoteShipping([{ ...heavy, mode: "carrier" }]).packages).toBeGreaterThan(1);
+  });
+  it("older listings: a typed price means the seller's own price", () => {
+    expect(resolveShipMode(undefined, 500)).toBe("flat");
+    expect(resolveShipMode(undefined, 0)).toBe("carrier");
   });
 });
