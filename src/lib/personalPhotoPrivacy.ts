@@ -9,6 +9,15 @@ export function normalizedPhotoVisibility(value: unknown) {
   return photoPrivacy.safeParse(value).success ? value as z.infer<typeof photoPrivacy> : null;
 }
 
+/** Effective per-photo privacy for a stored media row, read with select('*') so the
+ * query never names a column the live database may not have yet. Column absent ⇒
+ * 'inherit' (no narrower setting can exist, so the post audience applies); column
+ * present with an unknown value ⇒ 'only_me' (fail closed). */
+export function effectivePhotoVisibility(row: object): z.infer<typeof photoPrivacy> {
+  if (!('photo_visibility' in row)) return 'inherit';
+  return normalizedPhotoVisibility((row as { photo_visibility: unknown }).photo_visibility) ?? 'only_me';
+}
+
 /** Only actual post images with a currently loaded parent belong in Photos. */
 export function profilePhotos<M extends { id: string; slot: string; kind: string; post_id: string | null }>(media: M[], posts: { id: string }[]) {
   const parents = new Set(posts.map(p => p.id));

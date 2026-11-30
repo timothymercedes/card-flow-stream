@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier } from './personalProfileAudience';
 
 import { visitorGateDecision, RELEASE_ENV } from './personalProfileRelease';
+import { effectivePhotoVisibility } from './personalPhotoPrivacy';
 /** Server-only gate: default OFF; when ON every request still passes the full audience checks. */
 export function assertIsolatedPersonalProfile(request: Request) {
   const d = visitorGateDecision({ releaseFlag: process.env[RELEASE_ENV], backendUrl: process.env['SUPABASE_URL'], requestUrl: request.url });
@@ -73,7 +74,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
     return { unavailable: false as const, tier, extras, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
       posts: (legacy.data ?? []).map((l: any) => ({ id: l.id, caption: l.caption ?? '', audience: 'public', allow_comments: false, pinned: false, collectible_id: null, created_at: l.created_at })),
-      media: (avatar.data ?? []).map((m: any) => ({ id: m.id, post_id: null, kind: m.kind, slot: m.slot })), comments: [], reactions: [], cards: [], nextCursor: null as number | null };
+      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], nextCursor: null as number | null };
   }
   const audiences = allowedAudiences(tier);
   const { from, to } = pageBounds(cursor);
@@ -90,12 +91,15 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const ids = posts.map(p => p.id);
   const extrasPromise = profileExtras(db, identity.user_id);
   const [mediaRes, commentsRes, reactionsRes] = await Promise.all([
-    db.from('personal_social_media').select('id,post_id,kind,slot,created_at,photo_visibility').eq('user_id', identity.user_id).or(ids.length ? `post_id.in.(${ids.join(',')}),slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})` : `slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})`).limit(500),
+    db.from('personal_social_media').select('*').eq('user_id', identity.user_id).or(ids.length ? `post_id.in.(${ids.join(',')}),slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})` : `slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})`).limit(500),
     ids.length ? db.from('personal_social_comments').select('id,post_id,content,created_at').in('post_id', ids).order('created_at').limit(500) : Promise.resolve({ data: [], error: null }),
     ids.length ? db.from('personal_social_reactions').select('post_id,user_id').in('post_id', ids).limit(2000) : Promise.resolve({ data: [], error: null }),
   ]);
   if (mediaRes.error || commentsRes.error || reactionsRes.error) throw new Error('Profile unavailable.');
-  const projected = projectForTier(tier, identity.audience, { posts, media: mediaRes.data ?? [], comments: commentsRes.data ?? [], reactions: reactionsRes.data ?? [] });
+  // Allow-list media fields immediately (object paths never leave this function) and
+  // resolve per-photo privacy whether or not the photo column has been migrated.
+  const mediaRows = ((mediaRes.data ?? []) as any[]).map(m => ({ id: m.id as string, post_id: (m.post_id ?? null) as string | null, kind: m.kind as string, slot: m.slot as string, created_at: m.created_at as string, photo_visibility: effectivePhotoVisibility(m) }));
+  const projected = projectForTier(tier, identity.audience, { posts, media: mediaRows, comments: commentsRes.data ?? [], reactions: reactionsRes.data ?? [] });
   // Collectibles: names only, only for cards the owner made public. Never images.
   const cardIds = [...new Set(projected.posts.map(p => p.collectible_id).filter((v): v is string => !!v))];
   const cardsRes = cardIds.length ? await db.from('vault_cards').select('id,name,visibility').in('id', cardIds).eq('user_id', identity.user_id) : { data: [], error: null };
@@ -117,8 +121,10 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
 /** Independent per-request media authorization: re-reads relationship facts. */
 export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
-  const m = await db.from('personal_social_media').select('id,user_id,post_id,slot,kind,object_path,photo_visibility').eq('id', mediaId).maybeSingle();
-  if (m.error || !m.data) return null;
+  const raw = await db.from('personal_social_media').select('*').eq('id', mediaId).maybeSingle();
+  if (raw.error || !raw.data) return null;
+  const r: any = raw.data;
+  const m = { data: { id: r.id as string, user_id: r.user_id as string, post_id: (r.post_id ?? null) as string | null, slot: r.slot as string, kind: r.kind as string, object_path: r.object_path as string, photo_visibility: effectivePhotoVisibility(r) } };
   const ident = await db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle();
   if (!ident.data) return null;
   const tier = await relationship(db, viewerId, m.data.user_id);

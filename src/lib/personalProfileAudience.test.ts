@@ -139,6 +139,27 @@ describe('direct media and interactions', () => {
     expect(await authorizeMedia(fakeDb(w).db, B, id)).toBeNull();
     expect(await authorizeMedia(fakeDb(w).db, F, id)).not.toBeNull();
   });
+  it('without the photo privacy column, photos follow their post audience and never leak object paths', async () => {
+    const w = world();
+    for (const r of w['personal_social_media'] ?? []) delete r['photo_visibility'];
+    const guest = await loadVisitorProfile(fakeDb(w).db, null, 'owner.one');
+    expect(guest.media.map(m => m.id).sort()).toEqual(['dddddddd-0000-4000-8000-000000000001', 'dddddddd-0000-4000-8000-000000000010']);
+    expect(JSON.stringify(guest)).not.toContain('.jpg');
+    expect(await authorizeMedia(fakeDb(w).db, null, 'dddddddd-0000-4000-8000-000000000010')).not.toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, null, 'dddddddd-0000-4000-8000-000000000011')).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, F, 'dddddddd-0000-4000-8000-000000000012')).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, B, 'dddddddd-0000-4000-8000-000000000001')).toBeNull();
+  });
+  it('an unrecognised photo privacy value hides the photo from visitors', async () => {
+    const w = world();
+    const m = w['personal_social_media']?.find(r => r['post_id'] === pid(1));
+    if (!m) throw new Error('Missing test photograph');
+    m['photo_visibility'] = 'everyone';
+    const id = String(m['id']);
+    expect((await loadVisitorProfile(fakeDb(w).db, null, 'owner.one')).media.some(r => r.id === id)).toBe(false);
+    expect(await authorizeMedia(fakeDb(w).db, U, id)).toBeNull();
+    expect(await authorizeMedia(fakeDb(w).db, O, id)).not.toBeNull();
+  });
   it('follower cannot comment on close-friends story; close friend can', async () => {
     await expect(visitorInteract(fakeDb(world()).db, F, pid(3), { kind: 'comment', content: 'hi' })).rejects.toThrow();
     const f = fakeDb(world()); await visitorInteract(f.db, C, pid(3), { kind: 'comment', content: 'hi' }); expect(f.writes).toEqual(['personal_social_comments:insert']);
