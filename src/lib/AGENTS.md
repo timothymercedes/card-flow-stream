@@ -38,3 +38,4 @@
 - Public PB Trade browsing uses a narrow caller-scoped Vault projection; private trade tabs/builders mount only signed in, and create=true preserves the sign-in return without exposing drafts across identities.
 - Rewards achievements and Arena badges read as the caller; Arena discovery applies two-way blocks and public columns, and PVP results/replays expose outcome-only counters without rewriting history. Optional public bearer validation stays in arenaAudience.server.ts to preserve the client/server boundary.
 - Nine-finding payment/queue/withdrawal candidates stay outside app imports and migrations; service-only atomic settlement and a separately approved cutover are required before any candidate can affect shared transactions.
+- Private-show mod access uses security_current_stream_mod; unpaid Buy Now/break holds are released by marking rows (order payment triggers settle them); promotions use fixed server packages.

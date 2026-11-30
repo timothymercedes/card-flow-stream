@@ -48,4 +48,3 @@
 - Flex mature rooms use the MATURE_TAG value in tcg_tags (no schema change); avatars show to all non-blocked viewers (owner-approved).
 - Visitors get only an approved public store's https logo from the profile-look projection; personal layout/cover settings stay owner-only, so design settings never leak by profile id.
 - Marketplace accounting: see src/lib/AGENTS.md.
-- Private-show mod access uses security_current_stream_mod; unpaid Buy Now/break holds are released by marking rows (order payment triggers settle them); promotions use fixed server packages.
