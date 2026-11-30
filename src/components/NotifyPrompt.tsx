@@ -77,7 +77,7 @@ export function NotifyPrompt() {
   if (mode === "status") {
     const granted = status === "granted";
     return (
-      <div className="fixed bottom-20 left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
+      <div className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
         <div className="flex items-start gap-3">
           <div
             className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full ${
@@ -111,7 +111,7 @@ export function NotifyPrompt() {
 
   // ── Permission prompt (web + native iOS/Android) ──
   return (
-    <div className="fixed bottom-20 left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
+    <div className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
           <Bell className="h-4 w-4" />
