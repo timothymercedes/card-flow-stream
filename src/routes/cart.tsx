@@ -18,6 +18,8 @@ import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { calculateOrderTaxCents, salesTaxRate } from "@/lib/salesTax";
 import { INTL_PROCESSING_FEE_RATE } from "@/lib/marketplaceFeeRates";
 import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
+import { useServerFn } from "@tanstack/react-start";
+import { syncCartShipping } from "@/lib/cartShipping.functions";
 
 export const Route = createFileRoute("/cart")({ component: Cart, head: () => ({ meta: [
   { title: "Your cart — PullBid Live" }, { name: "description", content: "Review and securely pay for your PullBid Live collectible orders." },
@@ -37,8 +39,11 @@ function Cart() {
   const [insuranceFeeCents, setInsuranceFeeCents] = useState(0);
   const [discounts, setDiscounts] = useState<Record<string, { code: string; original_amount: number; discount_amount: number }>>({});
 
+  const syncShipping = useServerFn(syncCartShipping);
   async function load() {
     if (!user) return;
+    // Combine shipping per seller and apply card/package rules before showing totals.
+    await syncShipping().catch(() => null);
     const { data } = await supabase.from("orders")
       .select("*")
       .eq("buyer_id", user.id)
@@ -252,15 +257,25 @@ function Cart() {
                   ))}
                 </div>
                 <CartCoupon orderIds={items.map((o) => o.id)} applied={items.some((o) => discounts[o.id])} onApplied={load} />
-                <div className="mt-2">
-                  <ShippingEstimator
-                    quoteFor={{ kind: "orders", orderIds: items.map((o) => o.id) }}
-                    presetKey={items.length > 3 ? "small_box" : "bubble"}
-                    buyerCountry={buyerCountry}
-                    subtotalUsd={total}
-                    compact
-                  />
-                </div>
+                {isIntl || items.some((o) => !!o.stream_id) ? (
+                  <div className="mt-2">
+                    <ShippingEstimator
+                      quoteFor={{ kind: "orders", orderIds: items.map((o) => o.id) }}
+                      presetKey={items.length > 3 ? "small_box" : "bubble"}
+                      buyerCountry={buyerCountry}
+                      subtotalUsd={total}
+                      compact
+                    />
+                  </div>
+                ) : (() => {
+                  const shipCents = items.reduce((a, o) => a + Math.round(Number(o.shipping_amount || 0) * 100), 0);
+                  return (
+                    <div className="mt-2 flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-[11px]">
+                      <span className="text-muted-foreground">Combined shipping{items.length > 1 ? ` · ${items.length} items, one package` : ""}</span>
+                      <span className="font-semibold text-foreground">{shipCents > 0 ? `$${(shipCents / 100).toFixed(2)}` : "Free"}</span>
+                    </div>
+                  );
+                })()}
                 {(() => {
                   const subtotalCents = Math.round(total * 100);
                   const merchCents = items.reduce((a, o) => a + Math.max(0, Math.round(Number(o.amount || 0) * 100) - Math.round(Number(o.shipping_amount || 0) * 100)), 0);

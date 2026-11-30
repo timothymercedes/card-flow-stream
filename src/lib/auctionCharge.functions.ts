@@ -46,7 +46,7 @@ async function loadOrderForCharge(orderId: string, userId: string) {
   const { data: order, error } = await supabaseAdmin
     .from("orders")
     .select(
-      "id,buyer_id,seller_id,amount,shipping_amount,title,payment_status,status,stream_id,stripe_payment_intent_id,commission_rate,payment_failure_count"
+      "id,buyer_id,seller_id,amount,shipping_amount,title,payment_status,status,stream_id,stripe_payment_intent_id,commission_rate,payment_failure_count,quantity,ship_country"
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -173,6 +173,11 @@ async function performCharge(opts: {
   // `orders.amount` is the buyer-facing item+shipping total; seller fees and
   // payout must be based on the item subtotal only. Shipping stays on the
   // platform side to buy labels / cover shipping margin.
+  // Trading-card shipping rules: live card wins combine into one package per buyer.
+  {
+    const { applyLiveCardShipping } = await import("./shippingEnforce.server");
+    await applyLiveCardShipping(supabaseAdmin, order);
+  }
   const orderTotalCents = Math.round(Number(order.amount) * 100);
   const shippingCents = Math.round(Number(order.shipping_amount || 0) * 100);
   const itemCents = Math.max(0, orderTotalCents - shippingCents);

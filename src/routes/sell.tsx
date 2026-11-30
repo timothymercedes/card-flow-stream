@@ -3,6 +3,8 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
+import { estimatePackage } from "@/lib/packageEstimate.functions";
+import { classifyShipItem, shippingRuleLabel, quoteShipping } from "@/lib/shippingRules";
 import { screenListingFn } from "@/lib/trustSafety.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -83,6 +85,7 @@ function Sell() {
   const tutorial = useTutorialMode();
   const nav = useNavigate();
   const screenListing = useServerFn(screenListingFn);
+  const estimatePkg = useServerFn(estimatePackage);
   const { triggerOnce } = useTour();
   useEffect(() => {
     triggerOnce("seller-welcome");
@@ -154,6 +157,9 @@ function Sell() {
   const [shippingPrice, setShippingPrice] = useState("0");
   const [shippingPreset, setShippingPreset] = useState<"stamp" | "pwe" | "bubble" | "small_box">("bubble");
   const [weightOz, setWeightOz] = useState<string>("4");
+  const [dims, setDims] = useState<{ l: string; w: string; h: string }>({ l: "", w: "", h: "" });
+  const [estimatingPkg, setEstimatingPkg] = useState(false);
+  const [pkgSource, setPkgSource] = useState<"ai" | "typical" | null>(null);
   const [showShipAdvanced, setShowShipAdvanced] = useState(false);
   const [category, setCategory] = useState<string>("pokemon");
   const [department, setDepartment] = useState("collectibles");
@@ -601,6 +607,9 @@ function Sell() {
       shipping_price: Number(shippingPrice) || 0,
       shipping_preset: shippingPreset,
       weight_oz: Number(weightOz) || null,
+      length_in: Number(dims.l) || null,
+      width_in: Number(dims.w) || null,
+      height_in: Number(dims.h) || null,
       auction_ends_at: auctionEnds,
     }).select("id").single();
     if (error) {
@@ -976,11 +985,44 @@ function Sell() {
                     />
                   </label>
                 </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["l", "w", "h"] as const).map((k) => (
+                    <label key={k} className="text-[10px] uppercase text-muted-foreground">
+                      {k === "l" ? "Length (in)" : k === "w" ? "Width (in)" : "Height (in)"}
+                      <input type="number" min="0.1" step="0.1" value={dims[k]} onChange={(e) => setDims((d) => ({ ...d, [k]: e.target.value }))} className="mt-0.5 w-full rounded-lg bg-input px-2 py-2 text-sm outline-none" />
+                    </label>
+                  ))}
+                </div>
+                <Button
+                  type="button" variant="secondary" size="sm" disabled={estimatingPkg || !title.trim()}
+                  onClick={async () => {
+                    setEstimatingPkg(true);
+                    try {
+                      const r = await estimatePkg({ data: { title: title.trim().slice(0, 200), category, department, description: desc.slice(0, 1500) } });
+                      setWeightOz(String(r.weightOz)); setDims({ l: String(r.lengthIn), w: String(r.widthIn), h: String(r.heightIn) });
+                      setShippingPreset(r.weightOz > 8 || r.heightIn > 2 ? "small_box" : r.kind === "single_card" ? "stamp" : "bubble");
+                      setPkgSource(r.source);
+                    } catch { toast.error("Couldn't estimate the package — enter the size yourself."); }
+                    finally { setEstimatingPkg(false); }
+                  }}
+                >
+                  {estimatingPkg ? "Estimating…" : "Estimate package size with AI"}
+                </Button>
+                {pkgSource && <p className="text-[11px] text-muted-foreground">{pkgSource === "ai" ? "AI estimate filled in" : "Typical size filled in"} — check it against your real package and correct anything that's off.</p>}
+                {(() => {
+                  const kind = classifyShipItem({ category, department, title, gradingCompany: department === "collectibles" && certificate.cert.trim() ? certificate.grader : null });
+                  const price = Math.round((Number(buyNowPrice) || Number(auctionStart) || 0) * 100);
+                  const q = quoteShipping([{ kind, quantity: 1, valueCents: price }]);
+                  return <p className="rounded-lg bg-primary/10 px-2 py-1.5 text-[11px] text-foreground">{shippingRuleLabel(q)}.{kind === "single_card" ? " Single cards ship free on 1–2 card orders (you cover postage); 3+ cards start at $0.80 for the buyer." : " The buyer pays the carrier rate for your measured package."}</p>;
+                })()}
                 {user && (
                   <ShippingEstimator
                     quoteFor={{ kind: "self" }}
                     presetKey={shippingPreset}
                     weightOz={Number(weightOz) || undefined}
+                    lengthIn={Number(dims.l) || undefined}
+                    widthIn={Number(dims.w) || undefined}
+                    heightIn={Number(dims.h) || undefined}
                     buyerCountry="US"
                   />
                 )}
@@ -995,7 +1037,7 @@ function Sell() {
                   <input
                     type="number" min="0" step="0.01"
                     className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none"
-                    placeholder="Manual flat shipping ($) — leave 0 to use carrier rates"
+                    placeholder="Manual flat shipping ($) — buyers never pay less than the carrier rate"
                     value={shippingPrice}
                     onChange={(e) => setShippingPrice(e.target.value)}
                   />

@@ -403,3 +403,4 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Batch C: trade labels (sender pays) + automatic trade tracking
 - [~] Batch D: required insurance enforced in cart checkout; live-auction charges and fresh carrier quotes for offers/cart still open
 - [ ] Buyer "skip signature" checkbox at checkout (server ready)
+- [x] Shipping pricing rules: cards 1–2 free / 3+ from $0.80, $20+ tracked mailer, combined per seller, package rates for other goods, AI package estimate, server enforcement at checkout and live charges. Not browser-tested signed in; not published.

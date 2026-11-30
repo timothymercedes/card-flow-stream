@@ -215,7 +215,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // Authoritative: fetch the buyer's unpaid orders for this seller from DB.
     const { data: orderRows, error: orderErr } = await context.supabase
       .from("orders")
-      .select("id, amount, shipping_amount, buyer_id, seller_id, payment_status, status, listing_id, stream_id, commission_rate, created_at, title, insurance_fee_cents, insurance_paid_by")
+      .select("id, amount, shipping_amount, buyer_id, seller_id, payment_status, status, listing_id, stream_id, commission_rate, created_at, title, insurance_fee_cents, insurance_paid_by, quantity, ship_country")
       .in("id", orderIds).eq("buyer_id", userId);
     if (orderErr) throw new Error(orderErr.message);
     if (!orderRows || orderRows.length !== orderIds.length) {
@@ -226,6 +226,12 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.seller_id !== data.sellerId) throw new Error("Order seller mismatch");
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
       if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
+    }
+    // Shipping rules: one combined, rule-based shipping charge per seller package.
+    {
+      const { applyCombinedShipping } = await import("./shippingEnforce.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
     }
     // Buyer & Seller Protection: each package with $100+ merchandise must carry buyer-paid insurance.
     {

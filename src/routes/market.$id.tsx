@@ -1,3 +1,4 @@
+import { classifyShipItem, quoteShipping, shippingRuleLabel } from "@/lib/shippingRules";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
@@ -531,7 +532,12 @@ function ListingDetail() {
         {showShip && buyNowOpen && (() => {
           const itemPrice = methodState.buyPrice * qty;
           const manualShip = Number(listing.shipping_price || 0);
-          const shipPrice = quotedShipUsd ?? manualShip;
+          const shipKind = classifyShipItem({ category: (listing as any).category, department: (listing as any).department, title: listing.title, gradingCompany: (listing as any).product_details?.grading_company ?? null });
+          const shipQuote = quoteShipping(
+            [{ kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any }],
+            { carrierCents: quotedShipUsd != null ? Math.round(quotedShipUsd * 100) : null, sellerFlatCents: Math.round(manualShip * 100) },
+          );
+          const shipPrice = shipQuote.buyerCents / 100;
           const total = itemPrice + shipPrice;
           return (
             <div className="mt-4 space-y-2 rounded-xl bg-card p-4">
@@ -557,6 +563,7 @@ function ListingDetail() {
               <div className="rounded-lg bg-muted/50 p-2 text-xs space-y-1">
                 <div className="flex justify-between"><span>Item{qty > 1 ? ` × ${qty}` : ""}</span><span>${itemPrice.toFixed(2)}</span></div>
                 <div className="flex justify-between"><span>Shipping</span><span>{shipPrice > 0 ? `$${shipPrice.toFixed(2)}` : "Free"}</span></div>
+                <p className="text-[10px] text-muted-foreground">{shippingRuleLabel(shipQuote)}. Buying more from this seller combines shipping in your cart.</p>
                 <div className="flex justify-between font-bold pt-1 border-t border-border"><span>Total</span><span>${total.toFixed(2)}</span></div>
               </div>
               <button onClick={() => placeOrder(total, shipPrice)} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground">
