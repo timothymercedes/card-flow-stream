@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarLightbox } from "@/components/AvatarLightbox";
 import { Badge } from "@/components/ui/badge";
 import { Users, Heart, MessageCircle, Trash2, ArrowLeft, Check, Send, Swords } from "lucide-react";
 import { toast } from "sonner";
@@ -213,13 +213,10 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
   return (
     <Card className="p-3">
       <div className="flex items-start gap-2">
-        <Avatar className="h-8 w-8">
-          {post.author_avatar ? <AvatarImage src={post.author_avatar} alt={post.author_username} /> : null}
-          <AvatarFallback>{post.author_username.slice(0, 2).toUpperCase()}</AvatarFallback>
-        </Avatar>
+        <AvatarLightbox src={post.author_avatar} username={post.author_username} sizeClass="h-8 w-8" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold">{post.author_username}</span>
+            <AuthorLink username={post.author_username} className="text-sm font-semibold" />
             <span className="text-xs text-muted-foreground">{timeAgo(post.created_at)}</span>
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>
@@ -260,12 +257,9 @@ function Comments({ postId, canInteract }: { postId: string; canInteract: boolea
     <div className="mt-3 space-y-2 border-t pt-2">
       {comments.map((c) => (
         <div key={c.id} className="flex items-start gap-2">
-          <Avatar className="h-6 w-6">
-            {c.author_avatar ? <AvatarImage src={c.author_avatar} alt={c.author_username} /> : null}
-            <AvatarFallback className="text-[9px]">{c.author_username.slice(0, 2).toUpperCase()}</AvatarFallback>
-          </Avatar>
+          <AvatarLightbox src={c.author_avatar} username={c.author_username} sizeClass="h-6 w-6" textClass="text-[9px]" />
           <div className="rounded-lg bg-muted/50 px-2 py-1">
-            <span className="text-xs font-semibold">{c.author_username}</span>
+            <AuthorLink username={c.author_username} className="text-xs font-semibold" />
             <span className="ml-1 text-[10px] text-muted-foreground">{timeAgo(c.created_at)}</span>
             <p className="text-xs">{c.body}</p>
           </div>
@@ -282,4 +276,10 @@ function Comments({ postId, canInteract }: { postId: string; canInteract: boolea
       )}
     </div>
   );
+}
+
+/** Username → personal profile. Profile pictures enlarge separately. */
+function AuthorLink({ username, className }: { username: string; className: string }) {
+  if (!username || username === "Collector") return <span className={className}>{username}</span>;
+  return <Link to="/@{$username}" params={{ username }} className={`${className} hover:underline`}>@{username}</Link>;
 }

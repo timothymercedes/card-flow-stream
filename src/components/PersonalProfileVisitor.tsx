@@ -10,6 +10,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { PERSONAL_PROFILE_TABS, type PersonalProfileTab } from '@/lib/personalProfilePreview';
 import { loadPersonalVisitor, interactPersonalVisitor } from '@/lib/personalProfileVisitor.functions';
+import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
+import { AvatarLightbox } from '@/components/AvatarLightbox';
 
 /** Media fetched through the server authorization route only. */
 function VisitorMedia({ id, kind, viewer }: { id: string; kind: string; viewer: string | undefined }) {
@@ -89,7 +91,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   return <main className="personal-page personal-page--approved" data-profile-view="visitor">
     <section className="personal-masthead">
       <div className="personal-identity">
-        <div className="personal-portrait">{avatar ? <VisitorMedia id={avatar.id} kind="image" viewer={viewer} /> : extras?.avatar_url ? <img src={extras.avatar_url} alt={`${identity.display_name} profile photo`} /> : <span>{identity.display_name.slice(0, 1)}</span>}</div>
+        <div className="personal-portrait">{avatar ? <VisitorMedia id={avatar.id} kind="image" viewer={viewer} /> : extras?.avatar_url ? <AvatarLightbox src={extras.avatar_url} username={identity.username} sizeClass="h-full w-full" className="rounded-[inherit]" /> : <span>{identity.display_name.slice(0, 1)}</span>}</div>
         <div className="personal-name"><h1>{identity.display_name}<em>.</em></h1><p>@{identity.username}</p></div>
         <p className="personal-bio">{identity.bio}</p>
         <div className="personal-counts"><span><strong>{extras ? followerCount : '—'}</strong> Followers</span><span><strong>{extras?.following ?? '—'}</strong> Following</span></div>
@@ -109,7 +111,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
         <div className="personal-post-media" data-media-count={media.filter(m => m.post_id === p.id).length}>{media.filter(m => m.post_id === p.id).map(m => <VisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={viewer} />)}</div>
         <div className="personal-post-actions"><Button variant="ghost" aria-label="Appreciate story" aria-pressed={mine} disabled={!viewer} onClick={() => act(() => interact({ data: { post_id: p.id, kind: 'react', value: !mine } }))}><Sparkles />{reactions.filter(r => r.post_id === p.id).length}</Button><Button variant="ghost" aria-label="Open conversation" onClick={() => setOpen(open === p.id ? null : p.id)}><MessageCircle />{comments.filter(c => c.post_id === p.id).length}</Button></div>
         {open === p.id && <div>{comments.filter(c => c.post_id === p.id).map(c => <p key={c.id}>{c.content}</p>)}{viewer && p.allow_comments ? <><Textarea aria-label="Comment" value={comment} onChange={e => setComment(e.target.value)} /><Button disabled={!comment.trim()} onClick={() => act(async () => { await interact({ data: { post_id: p.id, kind: 'comment', content: comment } }); setComment(''); })}>Add comment</Button></> : !viewer ? <Button asChild variant="outline"><Link to="/auth">Sign in to comment</Link></Button> : null}</div>}
-      </article>; })}{!posts.length && <div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary" /><h3 className="mt-2 font-bold">No posts yet</h3><p className="text-sm text-muted-foreground">When @{identity.username} shares something, it'll show up here.</p></div>}</div>{q.hasNextPage && <Button variant="outline" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>Load more stories</Button>}</>}
+      </article>; })}{!posts.length && <div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary" /><h3 className="mt-2 font-bold">No posts yet</h3><p className="text-sm text-muted-foreground">When @{identity.username} shares something, it'll show up here.</p></div>}</div><CommunityProfilePosts posts={first.communityPosts ?? []} username={identity.username} />{q.hasNextPage && <Button variant="outline" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>Load more stories</Button>}</>}
       {((tab === 'Photos' || tab === 'Videos') && !media.some(m => m.slot === 'post' && m.kind === (tab === 'Photos' ? 'image' : 'video')) || tab === 'Collectibles' && !posts.some(p => p.collectible_id) || tab === 'Activity' && !posts.length) && <div className="personal-empty"><Gem /><h3>No shared {tab.toLowerCase()} yet.</h3><p>Only content available to you appears here.</p></div>}
       {tab === 'About' && <section className="personal-about"><h2>The person behind the pulls.</h2><p>{identity.bio || 'No public biography.'}</p></section>}
       {(tab === 'Photos' || tab === 'Videos') && <div className="personal-gallery">{media.filter(m => m.slot === 'post' && m.kind === (tab === 'Photos' ? 'image' : 'video')).map(m => <article key={m.id}><VisitorMedia id={m.id} kind={m.kind} viewer={viewer} /></article>)}</div>}

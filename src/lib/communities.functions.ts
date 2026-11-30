@@ -7,6 +7,27 @@ import { detectOffPlatform } from "@/lib/offPlatform";
 import { ownCommunityLikes } from "./communityEngagement";
 const OFF_PLATFORM_ERR = "For buyer and seller protection, payments must stay on PullBid Live.";
 
+/** Respect blocks both ways for the (optional) signed-in caller; fails closed on a read error. */
+async function hideBlockedAuthors<T extends { user_id: string }>(db: any, rows: T[], unavailable: string): Promise<T[]> {
+  if (rows.length === 0) return rows;
+  const { getRequestHeader } = await import("@tanstack/react-start/server");
+  const auth = getRequestHeader("authorization") ?? "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return rows;
+  const { data: who } = await db.auth.getUser(token);
+  const me = who?.user?.id as string | undefined;
+  if (!me) return rows;
+  const authors = [...new Set(rows.map((c) => c.user_id))].filter((id) => id !== me);
+  if (authors.length === 0) return rows;
+  const { data: blocks, error } = await db
+    .from("user_blocks")
+    .select("blocker_id, blocked_id")
+    .or(`and(blocker_id.eq.${me},blocked_id.in.(${authors.join(",")})),and(blocked_id.eq.${me},blocker_id.in.(${authors.join(",")}))`);
+  if (error) throw new Error(unavailable);
+  const hidden = new Set(((blocks ?? []) as { blocker_id: string; blocked_id: string }[]).map((b) => (b.blocker_id === me ? b.blocked_id : b.blocker_id)));
+  return rows.filter((c) => !hidden.has(c.user_id));
+}
+
 // Public: list all communities. Annotated with whether the (optional) caller is a member.
 export const listCommunities = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -61,7 +82,7 @@ export const getCommunityFeed = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw new Error(error.message);
-    const rows = posts ?? [];
+    const rows = await hideBlockedAuthors(supabaseAdmin, posts ?? [], "The feed is unavailable right now.");
     if (rows.length === 0) return [];
 
     const userIds = [...new Set(rows.map((p) => p.user_id))];
@@ -178,26 +199,7 @@ export const getComments = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     let rows = comments ?? [];
     if (rows.length === 0) return [];
-    // Respect blocks both ways for the (optional) signed-in caller.
-    const { getRequestHeader } = await import("@tanstack/react-start/server");
-    const auth = getRequestHeader("authorization") ?? "";
-    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-    if (token) {
-      const { data: who } = await supabaseAdmin.auth.getUser(token);
-      const me = who?.user?.id;
-      if (me) {
-        const authors = [...new Set(rows.map((c) => c.user_id))].filter((id) => id !== me);
-        if (authors.length > 0) {
-          const { data: blocks, error: blockError } = await supabaseAdmin
-            .from("user_blocks")
-            .select("blocker_id, blocked_id")
-            .or(`and(blocker_id.eq.${me},blocked_id.in.(${authors.join(",")})),and(blocked_id.eq.${me},blocker_id.in.(${authors.join(",")}))`);
-          if (blockError) throw new Error("Comments are unavailable right now.");
-          const hidden = new Set((blocks ?? []).map((b) => (b.blocker_id === me ? b.blocked_id : b.blocker_id)));
-          rows = rows.filter((c) => !hidden.has(c.user_id));
-        }
-      }
-    }
+    rows = await hideBlockedAuthors(supabaseAdmin, rows, "Comments are unavailable right now.");
     if (rows.length === 0) return [];
     const userIds = [...new Set(rows.map((c) => c.user_id))];
     const { data: profiles } = await supabaseAdmin

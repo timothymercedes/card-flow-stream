@@ -291,7 +291,7 @@ function Home() {
                 <ArrowLeftRight className="h-8 w-8 text-primary" />
                 <p className="text-sm font-bold">No items listed for trade yet</p>
                 <p className="text-xs text-muted-foreground">Mark items in your Vault as “Open to trade” and they will show up here.</p>
-                <div className="flex gap-2"><Button asChild size="sm"><Link to="/vault">Open my Vault</Link></Button><Button asChild size="sm" variant="outline"><Link to="/trades/discover">Find matches</Link></Button></div>
+                <div className="flex gap-2"><Button asChild size="sm"><Link to="/trades">Create a trade</Link></Button><Button asChild size="sm" variant="outline"><Link to="/vault">Open my Vault</Link></Button></div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

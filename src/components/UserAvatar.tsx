@@ -13,6 +13,7 @@
 import { Link } from "@tanstack/react-router";
 import { User } from "lucide-react";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
+import { AvatarLightbox } from "@/components/AvatarLightbox";
 
 type Size = "xs" | "sm" | "md" | "lg";
 
@@ -84,6 +85,12 @@ export function UserAvatar({
         {inner}
       </Link>
     );
+  }
+
+  // A real picture enlarges on click; the username (shown beside it) opens the profile.
+  if (avatarUrl) {
+    const dims = { xs: "h-6 w-6", sm: "h-8 w-8", md: "h-10 w-10", lg: "h-14 w-14" }[size];
+    return <AvatarLightbox src={avatarUrl} username={username} sizeClass={dims} className={className} />;
   }
 
   // Social avatar → personal profile; commercial surfaces use SellerBadge.

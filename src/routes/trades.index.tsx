@@ -8,6 +8,7 @@ import {
   listMyTrades, createTrade, respondToTrade, rateTrade, getTradeBuilderData,
 } from "@/lib/trades.functions";
 import { TradeProgress } from "@/components/TradeProgress";
+import { CreateTradeDialog } from "@/components/CreateTradeDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +68,7 @@ function TradesPage() {
   const [builderUser, setBuilderUser] = useState<string | null>(search.to ?? null);
   const [counterTrade, setCounterTrade] = useState<Trade | null>(null);
   const [rating, setRating] = useState<Trade | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const listFn = useServerFn(listMyTrades);
   const respondFn = useServerFn(respondToTrade);
@@ -123,6 +125,8 @@ function TradesPage() {
             <Link to="/trades/discover"><Sparkles className="mr-1 h-3.5 w-3.5" /> Discover</Link>
           </Button>
         </div>
+        <Button className="w-full" size="lg" onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" /> Create Trade</Button>
+        <CreateTradeDialog userId={user.id} open={creating} onOpenChange={setCreating} />
 
 
         {tradesQ.isLoading && <p role="status">Loading trades…</p>}

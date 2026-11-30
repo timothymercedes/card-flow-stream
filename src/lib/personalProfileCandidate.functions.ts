@@ -35,7 +35,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me' } : null);
     const requested = data.username?.replace(/^@/, '').toLowerCase();
     const ownsRequested = !requested || requested === identity?.username?.toLowerCase() || (!!platformName && requested === platformName);
-    if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false };
+    if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false, communityPosts: [] as { id: string; body: string; image_url: string | null; created_at: string; community: { name: string; slug: string } }[] };
     // SELECT * is strictly owner-scoped to support the additive photo column before
     // rollout; return only the existing safe owner fields plus a capability flag.
     const posts = checked(postsRes), cards = checked(cardsRes);
@@ -52,7 +52,9 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     ]) : [null, null];
     const comments = commentsRes ? checked(commentsRes) : [];
     const reactions = reactionsRes ? checked(reactionsRes) : [];
-    return { unavailable: false as const, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards, legacyPhotos, legacyPhotosUnavailable: !!legacyPhotosRes.error };
+    const { loadCommunityPostsFor } = await import('./communityProfilePosts.server');
+    const communityPosts = await loadCommunityPostsFor(supabase as never, userId);
+    return { unavailable: false as const, communityPosts, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards, legacyPhotos, legacyPhotosUnavailable: !!legacyPhotosRes.error };
   });
 
 export const savePersonalIdentity = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateIdentity.parse(input))

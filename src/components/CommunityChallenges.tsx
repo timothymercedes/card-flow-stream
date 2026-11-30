@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,8 @@ export function CommunityChallenges({
   canParticipate: boolean;
 }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const signedIn = !!user;
   const list = useServerFn(getCommunityChallenges);
   const create = useServerFn(createCommunityChallenge);
   const contribute = useServerFn(contributeToChallenge);
@@ -38,6 +41,7 @@ export function CommunityChallenges({
   const challengesQ = useQuery({
     queryKey: ["community-challenges", communityId],
     queryFn: () => list({ data: { communityId } }),
+    enabled: signedIn,
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["community-challenges", communityId] });
@@ -77,7 +81,7 @@ export function CommunityChallenges({
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const challenges = challengesQ.data ?? [];
+  const challenges = Array.isArray(challengesQ.data) ? challengesQ.data : [];
 
   return (
     <Card className="space-y-3 p-3">
