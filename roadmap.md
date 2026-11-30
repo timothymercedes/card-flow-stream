@@ -27,6 +27,8 @@
 - [x] Owner/admin-only PB Store posting enforced as 0085; isolated role/status/direct-insert/channel-change/definer tests pass; Marketplace/Bazaar/settlement unchanged (approved Nov 30).
 - [x] Staff "Add product" on PB Store; home Marketplace hides expired/closed/other-division listings.
 - [ ] Owner to add first real PB Store products (needs real product photos).
+- [x] Preview-only PB Store owner management: local name/description/price/stock/visibility drafts, edit/remove/undo/reset controls; no store writes or retained history.
+- [ ] Persistent profile/store revisions and deletion review — blocked by separate shared-data/security approval; preview-only choice remains in force.
 
 ## Six-finding scan follow-up (Nov 29, 2026)
 - [x] Sold-card lock, credit grant lock + append-only ledger, story review gate, co-host withdrawal revocation, retired direct break-slot inserts (live as 0077); draft-product teaser handler removed; isolated DB checks + tests (docs/security-six-findings-review.md).

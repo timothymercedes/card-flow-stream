@@ -1,0 +1,5 @@
+# Store management review
+
+PB Store owner/admin management controls are available only on recognized previews after the existing server authority check. The management window supports local draft creation, editing name/description/price/quantity, public/private preview selection, removal confirmation, undo and reset. Closing the window or changing viewers discards its drafts. Public inventory and checkout remain unchanged.
+
+This is not a live product editor or an audit system. There are no database, storage, payment or permission changes. No edit/deletion records are retained. Existing profile controls are preserved; protected profile and store history still need separately approved shared-data changes and isolated verification. Photo management and follower-scoped store content are not activated in this review.

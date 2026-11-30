@@ -7,3 +7,4 @@
 - Avatars: a real profile picture enlarges in AvatarLightbox and never navigates; usernames link to /@username. Keeps the two click targets distinct everywhere.
 - PersonalPhotoViewer uses only caller-authorized image bytes; homepage personal avatars recheck the existing media endpoint and revoke blobs on viewer/focus changes, so enlargement never creates a raw-storage bypass.
 - Trade posts are Vault cards set accept_trades + public (CreateTradeDialog), so PB Trade/"Open for trade" read one source without a new table.
+- Store management review uses existing server-verified PB Store authority and preview-host gating with dialog-local drafts only; no writes, uploads or retained history may be implied before approval.
