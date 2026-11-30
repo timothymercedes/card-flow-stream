@@ -253,6 +253,67 @@ export const cancelOffer = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Creates the unpaid, payment-bound order for an accepted offer. */
+async function createPendingOfferOrder(p: {
+  buyerId: string; sellerId: string; title: string; amount: number; imageUrl: string | null;
+  streamId: string | null; shipName: string; paymentIntentId: string | null; expectedTotalCents: number;
+}): Promise<string> {
+  const { data: order, error } = await (await getAdminClient())
+    .from("orders")
+    .insert({
+      buyer_id: p.buyerId,
+      seller_id: p.sellerId,
+      title: p.title,
+      amount: p.amount,
+      quantity: 1,
+      item_image_url: p.imageUrl,
+      stream_id: p.streamId,
+      payment_status: "awaiting_payment",
+      status: "pending",
+      stripe_payment_intent_id: p.paymentIntentId,
+      tax_reconciliation_status: "pending",
+      tax_reconciliation_details: { payment_intent_total_cents: p.expectedTotalCents },
+      ship_address: "",
+      ship_city: "",
+      ship_zip: "",
+      ship_name: p.shipName,
+      ship_country: "US",
+    } as any)
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return (order as any).id as string;
+}
+
+/** Holds the item for this order; the paid-order trigger turns the hold into a sale. */
+async function holdQueueItemForOrder(queueItemId: string, buyerId: string, orderId: string) {
+  const nowIso = new Date().toISOString();
+  const { data, error } = await (await getAdminClient())
+    .from("auction_queue")
+    .update({
+      reserved_by: buyerId,
+      reserved_order_id: orderId,
+      reserved_until: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    } as any)
+    .eq("id", queueItemId)
+    .is("sold_to", null)
+    .or(`reserved_by.is.null,reserved_until.lt.${nowIso}`)
+    .select("id");
+  if (error || !data || data.length === 0) {
+    await failPendingOfferOrder(orderId);
+    throw new Error("Item is already sold or on hold for another buyer");
+  }
+}
+
+/** Marks an unpaid offer order failed, which releases its item hold. */
+async function failPendingOfferOrder(orderId: string) {
+  await (await getAdminClient())
+    .from("orders")
+    .update({ payment_status: "failed" } as any)
+    .eq("id", orderId)
+    .neq("payment_status", "paid");
+}
+
 export const acceptOffer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ offerId: z.string().uuid() }).parse(input))
@@ -277,15 +338,36 @@ export const acceptOffer = createServerFn({ method: "POST" })
     if (o.payment_status !== "authorized") throw new Error("Offer payment is not authorized");
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Offer has expired");
 
-    // Capture payment
     const stripe = await getStripeClient();
     await verifyOfferIntent(stripe, o, aq.host_id);
+    const authorized = await stripe.paymentIntents.retrieve(o.payment_intent_id);
+
+    // Buyer profile for ship_name fallback
+    const { data: buyer } = await supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", o.buyer_id)
+      .maybeSingle();
+
+    // The order starts unpaid and bound to this payment; only the signed
+    // payment notification marks it paid (and the item sold via its hold).
+    const orderId = await createPendingOfferOrder({
+      buyerId: o.buyer_id, sellerId: aq.host_id, title: aq.title, amount: o.amount,
+      imageUrl: aq.image_url, streamId: aq.stream_id, shipName: (buyer as any)?.username || "",
+      paymentIntentId: o.payment_intent_id, expectedTotalCents: authorized.amount,
+    });
+    await holdQueueItemForOrder(aq.id, o.buyer_id, orderId);
+    await stripe.paymentIntents.update(o.payment_intent_id, {
+      metadata: { ...(authorized.metadata || {}), order_id: orderId, offer_id: o.id, buyer_id: o.buyer_id },
+    });
+
     let captured: any;
     try {
       captured = await stripe.paymentIntents.capture(o.payment_intent_id, undefined, {
         idempotencyKey: `offer:capture:${o.id}`,
       });
     } catch (e: any) {
+      await failPendingOfferOrder(orderId);
       await (await getAdminClient())
         .from("queue_offers" as any)
         .update({
@@ -299,73 +381,34 @@ export const acceptOffer = createServerFn({ method: "POST" })
       throw new Error(`Payment capture failed — offer voided. ${e?.message || ""}`);
     }
 
-    // Only create a paid order once Stripe confirms the capture actually
-    // settled for this offer's buyer, item and amount.
     const settled = checkOfferCaptureSettled(captured, o);
     if (!settled.ok) {
       await logAbuse(o.buyer_id, "capture_failed", aq.id, o.id, { reason: settled.reason });
-      throw new Error("Payment has not settled yet — no order was created. Please try again shortly.");
+      throw new Error("Payment has not settled yet. The order will confirm once payment is verified.");
     }
 
-    // Buyer profile for ship_name fallback
-    const { data: buyer } = await supabase
-      .from("profiles")
-      .select("username")
-      .eq("id", o.buyer_id)
-      .maybeSingle();
-
-    // Create paid order (buyer fills shipping post-acceptance)
-    const { data: order, error: orderErr } = await (await getAdminClient())
-      .from("orders")
-      .insert({
-        buyer_id: o.buyer_id,
-        seller_id: aq.host_id,
-        title: aq.title,
-        amount: o.amount,
-        quantity: 1,
-        item_image_url: aq.image_url,
-        stream_id: aq.stream_id,
-        payment_status: "awaiting_payment",
-        status: "pending",
-        ship_address: "",
-        ship_city: "",
-        ship_zip: "",
-        ship_name: (buyer as any)?.username || "",
-        ship_country: "US",
-      } as any)
-      .select("id")
-      .single();
-    if (orderErr) throw new Error(orderErr.message);
-
-    // Weekly tiered commission (5% first $500 / 8% above, ET week), allocated only after
-    // Stripe confirmed settlement, through the same row-locked, order-idempotent allocator
-    // as Marketplace and Live checkouts. Retries reuse the order's existing allocation.
-    const paidAt = new Date().toISOString();
+    // Weekly tiered commission via the shared row-locked, order-idempotent allocator.
     const itemCents = Math.round(Number(o.amount) * 100);
     const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
     let commissionCents = 0;
     try {
       const commissionByOrder = await allocateOrderCommissions(
-        await getAdminClient(), aq.host_id, [{ id: (order as any).id, itemCents }], true,
+        await getAdminClient(), aq.host_id, [{ id: orderId, itemCents }], true,
       );
-      commissionCents = commissionByOrder.get((order as any).id) ?? 0;
+      commissionCents = commissionByOrder.get(orderId) ?? 0;
     } catch (e: any) {
-      // Money is already captured: never leave the buyer's order unpaid. Flag for review.
-      console.error("offer commission allocation failed; order needs commission review", (order as any).id, e?.message);
-      await logAbuse(o.buyer_id, "capture_failed", aq.id, o.id, { commission_allocation_failed: true, order_id: (order as any).id });
+      console.error("offer commission allocation failed; order needs commission review", orderId, e?.message);
+      await logAbuse(o.buyer_id, "capture_failed", aq.id, o.id, { commission_allocation_failed: true, order_id: orderId });
     }
     await (await getAdminClient())
       .from("orders")
       .update({
-        paid_at: paidAt,
-        stripe_payment_intent_id: o.payment_intent_id,
-        payment_status: "paid",
         commission_amount: commissionCents / 100,
         seller_payout_amount: Math.max(0, itemCents - commissionCents) / 100,
       } as any)
-      .eq("id", (order as any).id);
+      .eq("id", orderId);
+    const order = { id: orderId };
 
-    // Mark offer accepted + queue item sold
     await (await getAdminClient())
       .from("queue_offers" as any)
       .update({
@@ -373,20 +416,9 @@ export const acceptOffer = createServerFn({ method: "POST" })
         payment_status: "captured",
         accepted_at: new Date().toISOString(),
         captured_at: new Date().toISOString(),
-        order_id: (order as any).id,
+        order_id: orderId,
       })
       .eq("id", o.id);
-
-    await (await getAdminClient())
-      .from("auction_queue")
-      .update({
-        sold_to: o.buyer_id,
-        sold_at: new Date().toISOString(),
-        order_id: (order as any).id,
-        status: "sold",
-      } as any)
-      .eq("id", aq.id)
-      .is("sold_to", null);
 
     // Decline sibling active offers (pending OR countered) — release their authorizations
     const { data: siblings } = await (await getAdminClient())
@@ -563,6 +595,26 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const counterCents = Math.round(Number(o.counter_amount) * 100);
 
+    // Buyer profile for ship_name fallback
+    const { data: buyer } = await supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", o.buyer_id)
+      .maybeSingle();
+
+    // Unpaid order + item hold first; the signed payment notification settles both.
+    const orderId = await createPendingOfferOrder({
+      buyerId: o.buyer_id, sellerId: o.auction_queue.host_id, title: o.auction_queue.title,
+      amount: o.counter_amount, imageUrl: o.auction_queue.image_url, streamId: o.auction_queue.stream_id,
+      shipName: (buyer as any)?.username || "", paymentIntentId: null, expectedTotalCents: counterCents,
+    });
+    try {
+      await holdQueueItemForOrder(o.auction_queue.id, o.buyer_id, orderId);
+    } catch (e) {
+      await failPendingOfferOrder(orderId);
+      throw e;
+    }
+
     // Release old PI, create new one at counter_amount, capture immediately.
     if (o.payment_intent_id) {
       await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
@@ -584,51 +636,28 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
             kind: "queue_offer_counter_accept",
             queue_item_id: o.queue_item_id,
             offer_id: o.id,
+            order_id: orderId,
             buyer_id: o.buyer_id,
             seller_id: o.auction_queue.host_id,
           },
         },
         { idempotencyKey: `offer:counter_accept:${o.id}:${counterCents}` },
       );
-      if (pi.status !== "succeeded") {
+      await (await getAdminClient()).from("orders")
+        .update({ stripe_payment_intent_id: pi.id } as any).eq("id", orderId);
+      if (pi.status !== "succeeded" && pi.status !== "processing") {
         await stripe.paymentIntents.cancel(pi.id).catch(() => {});
+        await failPendingOfferOrder(orderId);
         await logAbuse(userId, "capture_failed", o.queue_item_id, o.id, { pi_status: pi.status });
         throw new Error("Could not capture counter payment. Try a different card.");
       }
       newPiId = pi.id;
     } catch (e: any) {
+      await failPendingOfferOrder(orderId);
       await logAbuse(userId, "capture_failed", o.queue_item_id, o.id, { error: e?.message });
       throw new Error(e?.message || "Counter payment failed");
     }
-
-    // Buyer profile for ship_name fallback
-    const { data: buyer } = await supabase
-      .from("profiles")
-      .select("username")
-      .eq("id", o.buyer_id)
-      .maybeSingle();
-
-    const { data: order, error: orderErr } = await (await getAdminClient())
-      .from("orders")
-      .insert({
-        buyer_id: o.buyer_id,
-        seller_id: o.auction_queue.host_id,
-        title: o.auction_queue.title,
-        amount: o.counter_amount,
-        quantity: 1,
-        item_image_url: o.auction_queue.image_url,
-        stream_id: o.auction_queue.stream_id,
-        payment_status: "paid",
-        status: "pending",
-        ship_address: "",
-        ship_city: "",
-        ship_zip: "",
-        ship_name: (buyer as any)?.username || "",
-        ship_country: "US",
-      } as any)
-      .select("id")
-      .single();
-    if (orderErr) throw new Error(orderErr.message);
+    const order = { id: orderId };
 
     await (await getAdminClient())
       .from("queue_offers" as any)
@@ -642,20 +671,9 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
         captured_at: new Date().toISOString(),
         last_action_by: "buyer",
         last_action_at: new Date().toISOString(),
-        order_id: (order as any).id,
+        order_id: orderId,
       })
       .eq("id", o.id);
-
-    await (await getAdminClient())
-      .from("auction_queue")
-      .update({
-        sold_to: o.buyer_id,
-        sold_at: new Date().toISOString(),
-        order_id: (order as any).id,
-        status: "sold",
-      } as any)
-      .eq("id", o.auction_queue.id)
-      .is("sold_to", null);
 
     // Decline sibling active offers
     const { data: siblings } = await (await getAdminClient())

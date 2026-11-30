@@ -38,6 +38,7 @@ import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
 
 type ChargeResult =
   | { status: "paid"; paymentIntentId: string }
+  | { status: "processing"; paymentIntentId: string }
   | { status: "requires_action"; clientSecret: string; paymentIntentId: string }
   | { status: "failed"; message: string };
 
@@ -153,6 +154,15 @@ async function performCharge(opts: {
   // off-session charge against a buyer whose order was already closed out.
   if (order.status === "cancelled" || ["cancelled", "refunded"].includes(order.payment_status || "")) {
     return { status: "failed", message: "Order is cancelled or refunded — charge blocked." };
+  }
+
+  // A prior charge that already went through is awaiting its signed payment
+  // notification; never start a second charge for the same order.
+  if (order.stripe_payment_intent_id) {
+    const prior = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id).catch(() => null);
+    if (prior && (prior.status === "succeeded" || prior.status === "processing") && prior.metadata?.order_id === orderId) {
+      return { status: "processing", paymentIntentId: prior.id };
+    }
   }
 
   const pm = await loadDefaultPaymentMethod(userId, paymentMethodOverrideId);
@@ -314,21 +324,22 @@ async function performCharge(opts: {
         tax_provider: tax.provider,
         tax_country: tax.country,
         tax_state: tax.state,
-        tax_reconciliation_status: intent.status === "succeeded" ? "matched" : "pending",
+        // Settlement is confirmed only by the signed payment notification.
+        tax_reconciliation_status: "pending",
         tax_reconciliation_details: {
           stripe_payment_intent_amount: buyerChargeTotal,
+          payment_intent_total_cents: buyerChargeTotal,
           item_cents: itemCents,
           shipping_cents: shippingCents,
           tax_cents: taxCents,
         },
-        payment_status: intent.status === "succeeded" ? "paid" : "processing",
-        paid_at: intent.status === "succeeded" ? new Date().toISOString() : null,
       })
       .eq("id", orderId);
 
 
-    if (intent.status === "succeeded") {
-      return { status: "paid", paymentIntentId: intent.id };
+    if (intent.status === "succeeded" || intent.status === "processing") {
+      // Never mark paid here: the verified payment notification settles the order.
+      return { status: "processing" as const, paymentIntentId: intent.id };
     }
 
     // Off-session 3DS / SCA can't be completed in the background — the

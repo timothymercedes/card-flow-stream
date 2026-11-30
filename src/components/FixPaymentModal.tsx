@@ -49,8 +49,8 @@ export function FixPaymentModal({
     setBusy(true);
     try {
       const res = await retry({ data: { orderId: order!.id } });
-      if (res.status === "paid") {
-        toast.success("Payment successful · you're back in!");
+      if (res.status === "paid" || res.status === "processing") {
+        toast.success(res.status === "paid" ? "Payment successful · you're back in!" : "Card charged · confirming payment");
         onResolved?.();
         onClose();
       } else if (res.status === "requires_action") {

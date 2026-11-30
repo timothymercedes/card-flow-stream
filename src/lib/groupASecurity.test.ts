@@ -24,10 +24,20 @@ describe("Finding 10: offers become paid only after settled capture", () => {
   it("rejects a different intent id", () => {
     expect(checkOfferCaptureSettled({ ...good, id: "pi_2" }, offer).ok).toBe(false);
   });
-  it("acceptOffer checks settlement before inserting the paid order", () => {
+  it("offer actions never mark orders paid; only the signed notification does", () => {
     const code = src("src/lib/offers.functions.ts");
     expect(code.indexOf("checkOfferCaptureSettled(captured, o)")).toBeGreaterThan(-1);
-    expect(code.indexOf("checkOfferCaptureSettled(captured, o)")).toBeLessThan(code.indexOf('payment_status: "paid"'));
+    expect(code).not.toContain('payment_status: "paid"');
+    expect(code).not.toMatch(/sold_to:\s*o\.buyer_id/);
+  });
+  it("auction charges never mark orders paid directly", () => {
+    const code = src("src/lib/auctionCharge.functions.ts");
+    expect(code).not.toMatch(/payment_status:\s*intent\.status/);
+    expect(code).toContain("payment_intent_total_cents: buyerChargeTotal");
+  });
+  it("fee preview reads the show as the caller", () => {
+    const code = src("src/lib/buyerFeePreview.functions.ts");
+    expect(code).not.toMatch(/supabaseAdmin\s*\.from\("live_streams"\)/);
   });
 });
 

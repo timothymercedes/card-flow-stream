@@ -1091,8 +1091,8 @@ function LiveDetail() {
       try {
         const { chargeAuctionWinner } = await import("@/lib/auctionCharge.functions");
         const res = await chargeAuctionWinner({ data: { orderId } });
-        if (res.status === "paid") {
-          toast.success("✓ Auto-charged · you're paid up");
+        if (res.status === "processing") {
+          toast.success("✓ Card charged · confirming payment");
         } else if (res.status === "failed") {
           // Order info for the modal
           const { data: o } = await supabase

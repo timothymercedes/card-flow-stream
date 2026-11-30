@@ -33,11 +33,14 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
         bundleDiscountActive: false,
       };
     }
-    const { data: stream } = await supabaseAdmin
+    // Read as the caller so private-show audience rules apply; an unseen
+    // stream returns nothing and no pricing is revealed.
+    const { data: stream } = await context.supabase
       .from("live_streams")
       .select("seller_id,current_bid,shipping_price")
       .eq("id", streamId)
       .maybeSingle();
+    if (!stream) throw new Error("Show not found");
     const sellerId = (stream as any)?.seller_id;
     const itemCents = Math.max(0, Math.round(Number(data.currentBidCents ?? Math.round(Number((stream as any)?.current_bid || 0) * 100))));
     const requestedShippingCents = Math.max(0, Math.round(Number(data.shippingCents ?? Math.round(Number((stream as any)?.shipping_price || 0) * 100))));

@@ -804,15 +804,17 @@ Deno.serve(async (req) => {
       identityId = resolvedId || incomingIdentityId;
       console.log("[card-price] master identity resolved", identityId);
       const mkt = (payload.price as any)?.market as number | null;
-      if (identityId && typeof mkt === "number" && mkt > 0) {
+      // Privileged price writes go only to an identity the server resolved
+      // itself, never to a caller-supplied ID.
+      if (resolvedId && typeof mkt === "number" && mkt > 0) {
         await setIdentityMarketPrice({
-          identity_id: identityId,
+          identity_id: resolvedId,
           market_cents: Math.round(mkt * 100),
           source: payload.primary_source || null,
           verification_status: verificationStatus as any,
         });
         await recordObservation({
-          identity_id: identityId,
+          identity_id: resolvedId,
           source: payload.primary_source || "aggregate",
           price_cents: Math.round(mkt * 100),
         });
