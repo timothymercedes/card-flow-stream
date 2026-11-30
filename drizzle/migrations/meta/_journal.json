@@ -603,6 +603,13 @@
       "when": 1796012183950,
       "tag": "0085_pb_store_admin_owner_posting",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796039051425,
+      "tag": "0086_security_private_show_and_battle_log_guards",
+      "breakpoints": true
     }
   ]
 }

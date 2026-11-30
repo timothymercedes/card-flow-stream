@@ -352,3 +352,5 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 ## Security batch status (Nov 29)
 - 0072, 0074, 0075, 0076 all live. 12 historical break slots without an order kept untouched (excluded from 0075 preflight only).
 - Open: deep scan (agent_security_v2) not re-runnable from agent tools; last saved deep results predate the migrations. Owner should rerun it from the Security view.
+
+- Nov 30: user approved both. Applied private-show + battle-log safeguards (migration 0086). HELD: forged-sale guard — applying it now would block queue offer acceptance and auction-queue Buy Now, which still mark items sold before payment; it must ship together with the payment cutover (offers/counteroffers/auctions settle only from signed Stripe notifications). Waiting on user to confirm Buy Now joins that cutover.

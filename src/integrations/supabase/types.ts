@@ -13055,6 +13055,18 @@ export type Database = {
         Args: { _roles: Database["public"]["Enums"]["app_role"][] }
         Returns: boolean
       }
+      security_review_current_collaborator: {
+        Args: { _stream: string; _viewer: string }
+        Returns: boolean
+      }
+      security_review_current_publisher: {
+        Args: { _stream: string }
+        Returns: boolean
+      }
+      security_review_stream_can_read: {
+        Args: { _stream: string }
+        Returns: boolean
+      }
       seller_country: { Args: { _seller_id: string }; Returns: string }
       set_dispute_review_stage: {
         Args: {
