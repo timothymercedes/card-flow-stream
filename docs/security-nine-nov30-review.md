@@ -44,3 +44,39 @@ Read source for each place below; these are not all live end-to-end checks.
 ## Release state
 
 No migration, permission, payment, provider, storage, production-record change or deployment was made. Release candidates are outside application imports and migration directories. Only the two fully addressed read findings may be marked fixed; partial and unapplied work stays active.
+
+## Authorized isolated revalidation — November 30, 05:57 UTC
+
+The release-state paragraph above describes the earlier review. This follow-up was explicitly authorized for disposable database tests and Stripe **test-mode** payments only.
+
+### Rule
+Private battle details stay private; a withdrawn collaborator loses private-show access; only verified payment plus successful required accounting can mark a purchase paid or inventory sold. Paid, refunded, closed and historical shared records remain untouched.
+
+### Executed evidence
+- `bash release-candidates/security-nine/run-guards.sh privacy-only` passed: private room/roster/track access, accepted sibling source retention, withdrawal cleanup, stale membership denial, host access, direct historical-log denial, forged host sale denial, unpaid settlement denial and retained history.
+- Additional isolated checks prove host track insert/update still work while stale participants cannot publish, and even a matching paid order cannot sell another seller's Vault card.
+- `bash release-candidates/security-nine/run-guards.sh stripe-isolated` passed five real-provider tests. Each of seller offers, buyer counters and auctions creates one idempotent sandbox intent, binds it to a local pending purchase **before** authorization/capture, verifies a real 50-cent test charge and real Stripe success event, and stays unpaid/unsold after synchronous capture.
+- Real declined-card and extra-verification responses leave local payment and inventory pending/open. Test authorizations that did not settle were cancelled; successful **test** charges/event evidence is retained. No transfers, supplier orders or customer/shared application records were created or changed.
+- The Stripe SDK verifies locally signed copies of real provider events, rejects a tampered body, and permits settlement only after verification. **This is not evidence of actual Stripe-signed HTTP delivery**: the fixture uses a randomly generated local signing secret and does not contact the shared webhook.
+- Required-ledger failure rolls back paid/sold/event changes. Two separate concurrent PostgreSQL sessions handling the same event produce one settlement, one duplicate response and one ledger row. Attempts to re-prepare a sold source fail without another charge.
+- The ordinary review suite also passed 37 tests. The five real-provider tests skip by default; only the explicit disposable-database command enables them.
+
+### Related paths read in this follow-up
+| Path or flow | Current compliance and release dependency |
+|---|---|
+| Arena direct challenge/rematch (`arena.functions.ts`) | Audience checks precede opponent computation; owner history selects safe columns; replay strips historical private power. Direct table log permissions still need separately approved candidate application. |
+| Private Flex token issuance (`privateFlexPlayback.functions.ts`) | Requires current participant plus accepted host-bound source, fails on lookup errors; existing tokens can survive until expiry. |
+| Private room/roster/track reads and withdrawal function (prepared SQL) | Tested restrictive read/write policies and cleanup in disposable fixtures only; no claim of live enforcement or exact production-schema compatibility. |
+| Seller inbox and My Offers | Existing screens call the existing synchronous offer handlers and show success after return. They need processing-state/readback integration before candidate rollout. |
+| `acceptOffer`, `buyerAcceptCounter` | Current app still captures and mutates paid/sold state synchronously; isolated replacement tested, not wired to application. |
+| Live auto-charge and FixPaymentModal | Still consume `paid` directly from the existing auction handler; processing status, failure/retry UI and signed-result readback must be integrated in isolation before cutover. |
+| `performCharge`, `chargeAuctionWinner`, `retryAuctionCharge` | Shared synchronous settlement unchanged; isolated preparation/retry contract uses stable purchase/intent binding. Saved-card replacement after a failed attempt is not yet implemented in the prototype. |
+| Managed signed webhook and `processStripeEvent` | Managed webhook verifies signatures and excludes ordinary sandbox payments from shared fulfillment. Legacy live fulfillment and fee/commission integration remain unchanged. No shared webhook edits. |
+| `acceptQueueOffer` | Delegates to the current synchronous seller acceptance; requires the same coordinated future adapter cutover. |
+| `buyNowQueueItem` | Additional sibling gap: creates an unpaid order then directly marks queue sold. Left unchanged under isolated selected-finding scope; extension requested. Queue-guard rollout must not silently break this flow. |
+| Existing Vault sale trigger migration and prepared replacement | Existing trigger marks linked Vault sold from queue state; isolated replacement validates paid order and seller ownership. No shared trigger execution or change. |
+
+### Remaining limits
+These tests validate the isolated adapter/prototype, **not a completed app payment replacement**. Real signed webhook delivery, original saved-card/offer authorization reuse, failure/expiry/replacement-intent lifecycle, original fee/tax/weekly commission allocation, sibling offer cancellation, host/buyer processing UI, exact shared-schema compatibility and provider/network races still require implementation and end-to-end testing in an isolated app environment. The local ledger uses synthetic zero commission; it is not the production allocator.
+
+No shared SQL, settings, permissions, payment records, live charges, supplier fulfillment or publication changed. The three database-dependent findings and three payment findings remain open; applying/publishing still requires separate approval.
