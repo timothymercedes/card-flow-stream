@@ -6682,6 +6682,9 @@ export type Database = {
           item_image_url: string | null
           label_cost_cents: number | null
           label_purchased_at: string | null
+          label_refund_requested_at: string | null
+          label_refund_status: string | null
+          label_transaction_id: string | null
           label_url: string | null
           last_ship_reminder_at: string | null
           listing_id: string | null
@@ -6690,6 +6693,8 @@ export type Database = {
           order_number: string | null
           packed_at: string | null
           paid_at: string | null
+          parcel_dims: Json | null
+          parcel_weight_oz: number | null
           payment_failed_at: string | null
           payment_failure_count: number
           payment_retry_deadline: string | null
@@ -6712,12 +6717,14 @@ export type Database = {
           seller_processing_fee_cents: number | null
           seller_stripe_account_id: string | null
           ship_address: string
+          ship_address_validated_at: string | null
           ship_city: string
           ship_country: string
           ship_name: string
           ship_reminder_count: number
           ship_state: string | null
           ship_zip: string
+          shipment_insured_cents: number | null
           shipment_verification_code: string | null
           shipment_verified_at: string | null
           shipped_at: string | null
@@ -6725,6 +6732,8 @@ export type Database = {
           shipping_due_at: string | null
           shipping_margin_cents: number | null
           shipping_status: Database["public"]["Enums"]["shipping_status"]
+          signature_required: boolean
+          signature_waived: boolean
           status: string
           stream_id: string | null
           stripe_charge_id: string | null
@@ -6778,6 +6787,9 @@ export type Database = {
           item_image_url?: string | null
           label_cost_cents?: number | null
           label_purchased_at?: string | null
+          label_refund_requested_at?: string | null
+          label_refund_status?: string | null
+          label_transaction_id?: string | null
           label_url?: string | null
           last_ship_reminder_at?: string | null
           listing_id?: string | null
@@ -6786,6 +6798,8 @@ export type Database = {
           order_number?: string | null
           packed_at?: string | null
           paid_at?: string | null
+          parcel_dims?: Json | null
+          parcel_weight_oz?: number | null
           payment_failed_at?: string | null
           payment_failure_count?: number
           payment_retry_deadline?: string | null
@@ -6808,12 +6822,14 @@ export type Database = {
           seller_processing_fee_cents?: number | null
           seller_stripe_account_id?: string | null
           ship_address: string
+          ship_address_validated_at?: string | null
           ship_city: string
           ship_country?: string
           ship_name: string
           ship_reminder_count?: number
           ship_state?: string | null
           ship_zip: string
+          shipment_insured_cents?: number | null
           shipment_verification_code?: string | null
           shipment_verified_at?: string | null
           shipped_at?: string | null
@@ -6821,6 +6837,8 @@ export type Database = {
           shipping_due_at?: string | null
           shipping_margin_cents?: number | null
           shipping_status?: Database["public"]["Enums"]["shipping_status"]
+          signature_required?: boolean
+          signature_waived?: boolean
           status?: string
           stream_id?: string | null
           stripe_charge_id?: string | null
@@ -6874,6 +6892,9 @@ export type Database = {
           item_image_url?: string | null
           label_cost_cents?: number | null
           label_purchased_at?: string | null
+          label_refund_requested_at?: string | null
+          label_refund_status?: string | null
+          label_transaction_id?: string | null
           label_url?: string | null
           last_ship_reminder_at?: string | null
           listing_id?: string | null
@@ -6882,6 +6903,8 @@ export type Database = {
           order_number?: string | null
           packed_at?: string | null
           paid_at?: string | null
+          parcel_dims?: Json | null
+          parcel_weight_oz?: number | null
           payment_failed_at?: string | null
           payment_failure_count?: number
           payment_retry_deadline?: string | null
@@ -6904,12 +6927,14 @@ export type Database = {
           seller_processing_fee_cents?: number | null
           seller_stripe_account_id?: string | null
           ship_address?: string
+          ship_address_validated_at?: string | null
           ship_city?: string
           ship_country?: string
           ship_name?: string
           ship_reminder_count?: number
           ship_state?: string | null
           ship_zip?: string
+          shipment_insured_cents?: number | null
           shipment_verification_code?: string | null
           shipment_verified_at?: string | null
           shipped_at?: string | null
@@ -6917,6 +6942,8 @@ export type Database = {
           shipping_due_at?: string | null
           shipping_margin_cents?: number | null
           shipping_status?: Database["public"]["Enums"]["shipping_status"]
+          signature_required?: boolean
+          signature_waived?: boolean
           status?: string
           stream_id?: string | null
           stripe_charge_id?: string | null
@@ -7955,6 +7982,7 @@ export type Database = {
           agreements_completed_at: string | null
           agreements_review_required: boolean
           agreements_version: string
+          allow_signature_waiver: boolean
           avatar_url: string | null
           avg_response_minutes: number | null
           balance_cents: number
@@ -8044,6 +8072,7 @@ export type Database = {
           agreements_completed_at?: string | null
           agreements_review_required?: boolean
           agreements_version?: string
+          allow_signature_waiver?: boolean
           avatar_url?: string | null
           avg_response_minutes?: number | null
           balance_cents?: number
@@ -8133,6 +8162,7 @@ export type Database = {
           agreements_completed_at?: string | null
           agreements_review_required?: boolean
           agreements_version?: string
+          allow_signature_waiver?: boolean
           avatar_url?: string | null
           avg_response_minutes?: number | null
           balance_cents?: number
@@ -9483,6 +9513,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      shippo_webhook_events: {
+        Row: {
+          event_key: string
+          order_id: string | null
+          received_at: string
+          tracking_status: string | null
+        }
+        Insert: {
+          event_key: string
+          order_id?: string | null
+          received_at?: string
+          tracking_status?: string | null
+        }
+        Update: {
+          event_key?: string
+          order_id?: string | null
+          received_at?: string
+          tracking_status?: string | null
+        }
+        Relationships: []
       }
       shop_name_history: {
         Row: {
@@ -10890,6 +10941,10 @@ export type Database = {
           completed_at: string | null
           created_at: string
           from_carrier: string | null
+          from_carrier_delivered_at: string | null
+          from_carrier_status: string | null
+          from_label_transaction_id: string | null
+          from_label_url: string | null
           from_received_at: string | null
           from_shipped_at: string | null
           from_tracking: string | null
@@ -10899,6 +10954,10 @@ export type Database = {
           parent_trade_id: string | null
           status: string
           to_carrier: string | null
+          to_carrier_delivered_at: string | null
+          to_carrier_status: string | null
+          to_label_transaction_id: string | null
+          to_label_url: string | null
           to_received_at: string | null
           to_shipped_at: string | null
           to_tracking: string | null
@@ -10911,6 +10970,10 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           from_carrier?: string | null
+          from_carrier_delivered_at?: string | null
+          from_carrier_status?: string | null
+          from_label_transaction_id?: string | null
+          from_label_url?: string | null
           from_received_at?: string | null
           from_shipped_at?: string | null
           from_tracking?: string | null
@@ -10920,6 +10983,10 @@ export type Database = {
           parent_trade_id?: string | null
           status?: string
           to_carrier?: string | null
+          to_carrier_delivered_at?: string | null
+          to_carrier_status?: string | null
+          to_label_transaction_id?: string | null
+          to_label_url?: string | null
           to_received_at?: string | null
           to_shipped_at?: string | null
           to_tracking?: string | null
@@ -10932,6 +10999,10 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           from_carrier?: string | null
+          from_carrier_delivered_at?: string | null
+          from_carrier_status?: string | null
+          from_label_transaction_id?: string | null
+          from_label_url?: string | null
           from_received_at?: string | null
           from_shipped_at?: string | null
           from_tracking?: string | null
@@ -10941,6 +11012,10 @@ export type Database = {
           parent_trade_id?: string | null
           status?: string
           to_carrier?: string | null
+          to_carrier_delivered_at?: string | null
+          to_carrier_status?: string | null
+          to_label_transaction_id?: string | null
+          to_label_url?: string | null
           to_received_at?: string | null
           to_shipped_at?: string | null
           to_tracking?: string | null
@@ -13613,6 +13688,16 @@ export type Database = {
         }
       }
       record_stream_minutes: { Args: { _stream_id: string }; Returns: number }
+      record_trade_shipment_status: {
+        Args: {
+          _raw?: Json
+          _side: string
+          _status: string
+          _tracking: string
+          _trade_id: string
+        }
+        Returns: undefined
+      }
       record_unpaid_auction_win: { Args: { _buyer_id: string }; Returns: Json }
       redeem_store_coupon: {
         Args: { _buyer: string; _code: string; _order_ids: string[] }
@@ -13840,6 +13925,10 @@ export type Database = {
           _tracking_status?: string
         }
         Returns: undefined
+      }
+      shipping_status_rank: {
+        Args: { _s: Database["public"]["Enums"]["shipping_status"] }
+        Returns: number
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }

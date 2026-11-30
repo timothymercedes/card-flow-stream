@@ -736,6 +736,20 @@
       "when": 1796068890639,
       "tag": "0104_seller_payout_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796069655799,
+      "tag": "0105_shipping_safety_batch_a",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796069787504,
+      "tag": "0106_trade_carrier_tracking",
+      "breakpoints": true
     }
   ]
 }

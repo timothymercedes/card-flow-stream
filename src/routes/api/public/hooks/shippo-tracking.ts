@@ -5,7 +5,7 @@
 // Event types: "track_updated"
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 type ShippoStatus = "UNKNOWN" | "PRE_TRANSIT" | "TRANSIT" | "DELIVERED" | "RETURNED" | "FAILURE";
 
@@ -63,6 +63,26 @@ export const Route = createFileRoute("/api/public/hooks/shippo-tracking")({
           return new Response("missing tracking", { status: 400 });
         }
 
+        // Duplicate delivery of the same scan is acknowledged once and ignored.
+        const eventKey = createHash("sha256")
+          .update([trackingNumber || "", metadata || "", status, data?.tracking_status?.status_date || "", statusDetails].join("|"))
+          .digest("hex");
+        const { data: seen } = await supabaseAdmin.from("shippo_webhook_events" as any)
+          .select("event_key").eq("event_key", eventKey).maybeSingle();
+        if (seen) return new Response(JSON.stringify({ ok: true, duplicate: true }), { status: 200 });
+
+        // Trade shipments: metadata "trade:<tradeId>:<from|to>".
+        const tradeMatch = metadata ? /^trade:([0-9a-f-]{36}):(from|to)$/i.exec(metadata) : null;
+        if (tradeMatch) {
+          const { error } = await supabaseAdmin.rpc("record_trade_shipment_status" as any, {
+            _trade_id: tradeMatch[1], _side: tradeMatch[2]!.toLowerCase(), _tracking: trackingNumber ?? null,
+            _status: status, _raw: data,
+          });
+          if (error) { console.error("[shippo-tracking] trade rpc error", error); return new Response("retry", { status: 500 }); }
+          await supabaseAdmin.from("shippo_webhook_events" as any).insert({ event_key: eventKey, tracking_status: status } as any);
+          return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        }
+
         // Find order — prefer metadata (we set it = order.id), else tracking_number
         let orderId: string | null = null;
         if (metadata && /^[0-9a-f-]{36}$/i.test(metadata)) orderId = metadata;
@@ -80,7 +100,11 @@ export const Route = createFileRoute("/api/public/hooks/shippo-tracking")({
         }
 
         const { data: order } = await supabaseAdmin
-          .from("orders").select("first_scan_at").eq("id", orderId).single();
+          .from("orders").select("first_scan_at, tracking_number").eq("id", orderId).maybeSingle();
+        // Metadata must agree with the order's current label (a refunded/replaced label is ignored).
+        if (!order || (trackingNumber && order.tracking_number && order.tracking_number !== trackingNumber)) {
+          return new Response(JSON.stringify({ ok: true, ignored: "stale label" }), { status: 200 });
+        }
         const mapped = mapStatus(status, !!order?.first_scan_at);
 
         if (mapped) {
@@ -93,7 +117,10 @@ export const Route = createFileRoute("/api/public/hooks/shippo-tracking")({
             _message: statusDetails || null,
             _raw: data,
           });
-          if (error) console.error("[shippo-tracking] rpc error", error);
+          if (error) {
+            console.error("[shippo-tracking] rpc error", error);
+            return new Response("retry", { status: 500 }); // let Shippo retry
+          }
         } else {
           // Just log unknown events to the audit trail
           await supabaseAdmin.from("shipment_events").insert({
@@ -107,6 +134,8 @@ export const Route = createFileRoute("/api/public/hooks/shippo-tracking")({
           } as any);
         }
 
+        await supabaseAdmin.from("shippo_webhook_events" as any)
+          .insert({ event_key: eventKey, order_id: orderId, tracking_status: status } as any);
         return new Response(JSON.stringify({ ok: true }), {
           status: 200, headers: { "Content-Type": "application/json" },
         });

@@ -396,3 +396,10 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Duplicate photo/listing detection, tracking-number reuse checks — waits on approval
 - [ ] Signup protections: disposable-email block, step-up phone/email verification for risky or high-value actions — waits on approval
 - [ ] Automatic temporary holds at score 85+ with human review — waits on approval
+
+## Shippo shipping (Nov 30, 2026)
+- [x] Batch A: address check, $100+ insurance + signature, real package size, unused-label refunds, webhook dedupe/no backwards status
+- [x] Batch B: admin All shipments + Shippo status
+- [x] Batch C: trade labels (sender pays) + automatic trade tracking
+- [~] Batch D: required insurance enforced in cart checkout; live-auction charges and fresh carrier quotes for offers/cart still open
+- [ ] Buyer "skip signature" checkbox at checkout (server ready)

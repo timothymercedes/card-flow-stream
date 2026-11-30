@@ -7,6 +7,7 @@ import { sortRatesCheapestFirst, pickRecommendedRate } from "@/lib/shippingPrese
 import { getStripe } from "@/lib/stripe.server";
 import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
+import { packageProtection, shippoExtra, labelRefundable } from "@/lib/shippingProtection";
 import { verifyBuyerPayment } from "./stripeOwnership";
 import { minimalQuoteOrigin, quoteContextSchema, resolveQuoteSellerId, sellerAuthorizesQuotes, type QuoteListing, type QuoteOrder, type QuoteSeller } from "./shippingQuoteAccess";
 
@@ -108,7 +109,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
 
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
+      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
@@ -116,12 +117,43 @@ export const getShippoRates = createServerFn({ method: "POST" })
 
     const { data: seller } = await supabaseAdmin
       .from("profiles")
-      .select("full_name, address_line1, address_city, address_state, address_zip, address_country, phone")
+      .select("full_name, address_line1, address_city, address_state, address_zip, address_country, phone, allow_signature_waiver")
       .eq("id", order.seller_id)
       .single();
     if (!seller?.address_line1 || !seller.address_zip) {
       throw new Error("Set your seller shipping address in your profile first");
     }
+
+    // USPS labels need the sender's email (and phone); never shown to the buyer.
+    const { data: sellerAuth } = await supabaseAdmin.auth.admin.getUserById(order.seller_id);
+    const sellerEmail = sellerAuth?.user?.email || "";
+    if (!seller.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
+    const addressTo = {
+      name: order.ship_name,
+      street1: order.ship_address,
+      city: order.ship_city,
+      state: order.ship_state,
+      zip: order.ship_zip,
+      country: order.ship_country || "US",
+    };
+    // Validate the buyer's address with the carrier before quoting.
+    const checked = await shippo<any>("/addresses/", {
+      method: "POST",
+      body: JSON.stringify({ ...addressTo, validate: true }),
+    });
+    const vr = checked?.validation_results;
+    if (vr && vr.is_valid === false) {
+      const why = (vr.messages || []).map((m: any) => m.text).filter(Boolean).join("; ");
+      throw new Error(`The buyer's address couldn't be verified${why ? `: ${why}` : ""}. Message the buyer to confirm it.`);
+    }
+
+    // $100+ packages: insured for full value + signature (unless buyer waived and seller allows).
+    const valueCents = Math.max(0, Math.round(Number((order as any).amount ?? 0) * 100) - Math.round(Number((order as any).shipping_amount ?? 0) * 100));
+    const protection = packageProtection(valueCents, {
+      buyerWaivedSignature: !!(order as any).signature_waived,
+      sellerAllowsWaiver: !!(seller as any).allow_signature_waiver,
+    });
+    const extra = shippoExtra(protection, String((order as any).title || "Collectible"));
 
     const shipment = await shippo<any>("/shipments/", {
       method: "POST",
@@ -134,15 +166,10 @@ export const getShippoRates = createServerFn({ method: "POST" })
           zip: seller.address_zip,
           country: seller.address_country || "US",
           phone: seller.phone || "",
+          email: sellerEmail,
         },
-        address_to: {
-          name: order.ship_name,
-          street1: order.ship_address,
-          city: order.ship_city,
-          state: order.ship_state,
-          zip: order.ship_zip,
-          country: order.ship_country || "US",
-        },
+        address_to: addressTo,
+        ...(extra ? { extra } : {}),
         parcels: [{
           length: String(data.lengthIn),
           width: String(data.widthIn),
@@ -165,7 +192,17 @@ export const getShippoRates = createServerFn({ method: "POST" })
     }));
     const rates = sortRatesCheapestFirst(rawRates);
     const recommended = pickRecommendedRate(rates) as any;
-    return { shipmentId: shipment.object_id, rates, recommendedRateId: recommended?.objectId ?? null };
+    await supabaseAdmin.from("orders").update({
+      parcel_weight_oz: data.weightOz,
+      parcel_dims: { lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn },
+      signature_required: protection.signature,
+      ship_address_validated_at: vr?.is_valid ? new Date().toISOString() : null,
+    } as any).eq("id", order.id);
+    return {
+      shipmentId: shipment.object_id, rates, recommendedRateId: recommended?.objectId ?? null,
+      protection: { insuredUsd: protection.insureCents / 100, signature: protection.signature, required: protection.required },
+      addressVerified: !!vr?.is_valid,
+    };
   });
 
 // =====================================================================
@@ -366,7 +403,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     const { userId } = context;
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, buyer_id, title, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, ship_zip, ship_country")
+      .select("id, seller_id, buyer_id, title, amount, shipping_amount, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, ship_zip, ship_country")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
@@ -374,6 +411,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
 
     // Bind the caller-supplied rate to this order's shipment before paying for
     // it: the quote must run from the seller's address to the buyer's address.
+    let shipmentExtra: any = null;
     {
       const rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
       const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
@@ -389,8 +427,16 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
         .select("address_zip, address_country")
         .eq("id", order.seller_id)
         .single();
+      shipmentExtra = shipment?.extra ?? null;
       const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: sellerAddr as any });
       if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
+    }
+
+    // Packages worth $100+ must carry insurance; refuse rates quoted without it.
+    const requiredProtection = packageProtection(Math.max(0, Math.round(Number((order as any).amount ?? 0) * 100) - Math.round(Number((order as any).shipping_amount ?? 0) * 100)));
+    const insuredUsd = Number(shipmentExtra?.insurance?.amount ?? 0);
+    if (requiredProtection.required && insuredUsd * 100 < requiredProtection.insureCents) {
+      throw new Error("This package needs insurance. Refresh rates and pick one again.");
     }
 
     const isReissue = !!(order as any).tracking_number;
@@ -434,7 +480,8 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     // Label purchased — DO NOT mark as shipped. Carrier first-scan webhook
     // (or admin manual override) is what flips us to 'shipped' and starts
     // the 24h payout-eligibility timer.
-    const insuranceActive = (order as any).insurance_status === "requested" || (order as any).insurance_status === "active";
+    // Insurance is "active" only when the carrier label really includes it.
+    const insuranceActive = insuredUsd > 0;
     await supabaseAdmin
       .from("orders")
       .update({
@@ -444,6 +491,9 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
         label_url: tx.label_url || null,
         shipping_status: "label_created",
         label_purchased_at: new Date().toISOString(),
+        label_transaction_id: tx.object_id || null,
+        label_refund_status: null,
+        shipment_insured_cents: insuredUsd > 0 ? Math.round(insuredUsd * 100) : null,
         ...(insuranceActive
           ? {
               insurance_status: "active",
@@ -573,4 +623,209 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       labelUrl: tx.label_url,
       carrier: tx.rate?.provider,
     };
+  });
+
+// =====================================================================
+// Unused-label refund — only before the carrier's first scan.
+// =====================================================================
+export const refundShippoLabel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ orderId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("id, seller_id, label_transaction_id, shipping_status, first_scan_at, label_refund_status, tracking_number")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (!order) throw new Error("Order not found");
+    if ((order as any).seller_id !== context.userId) throw new Error("Only the seller can refund this label");
+    if (!labelRefundable(order as any)) throw new Error("This label can't be refunded (already scanned by the carrier or already refunded).");
+
+    const refund = await shippo<any>("/refunds/", {
+      method: "POST",
+      body: JSON.stringify({ transaction: (order as any).label_transaction_id, async: false }),
+    });
+    const status = String(refund?.status || "QUEUED").toUpperCase();
+    if (status === "ERROR") throw new Error("The carrier declined this refund.");
+
+    await supabaseAdmin.from("orders").update({
+      label_refund_status: status,
+      label_refund_requested_at: new Date().toISOString(),
+      tracking_number: null, tracking_url: null, label_url: null, carrier: null,
+      shipping_status: "pending_shipment",
+    } as any).eq("id", (order as any).id);
+    await supabaseAdmin.from("shipment_events").insert({
+      order_id: (order as any).id,
+      shipping_status: "pending_shipment",
+      source: "shippo_label_refund",
+      message: `Unused label refund ${status.toLowerCase()}`,
+      raw: { refund_id: refund?.object_id, tracking_number: (order as any).tracking_number },
+    } as any);
+    return { status };
+  });
+
+// Seller setting: let buyers skip signature on $100+ packages.
+export const setSignatureWaiverPolicy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ allow: z.boolean() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { error } = await supabaseAdmin.from("profiles").update({ allow_signature_waiver: data.allow } as any).eq("id", context.userId);
+    if (error) throw new Error("Couldn't save setting");
+    return { allow: data.allow };
+  });
+
+// Shippo connection status for admins (no secrets returned).
+export const getShippoStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId);
+    if (!(roles || []).some((r: any) => r.role === "owner" || r.role === "admin")) throw new Error("Not allowed");
+    const key = process.env.SHIPPO_API_KEY || "";
+    const mode = key.startsWith("shippo_test_") ? "test" : key.startsWith("shippo_live_") ? "live" : key ? "unknown" : "missing";
+    let reachable = false; let carriers: string[] = [];
+    try {
+      const r = await shippo<any>("/carrier_accounts/?results=50");
+      reachable = true;
+      carriers = [...new Set<string>((r.results || []).filter((a: any) => a.active).map((a: any) => String(a.carrier)))].sort();
+    } catch { reachable = false; }
+    const { data: last } = await supabaseAdmin.from("shippo_webhook_events" as any).select("received_at").order("received_at", { ascending: false }).limit(1).maybeSingle();
+    return { mode, reachable, carriers, webhookSecretSet: !!process.env.SHIPPO_WEBHOOK_SECRET, lastWebhookAt: (last as any)?.received_at ?? null };
+  });
+
+// =====================================================================
+// Trade labels — each sender pays for their own label with their saved card.
+// =====================================================================
+async function tradeSideFor(tradeId: string, userId: string) {
+  const { data: t } = await supabaseAdmin.from("trades")
+    .select("id, from_user, to_user, status, from_tracking, to_tracking").eq("id", tradeId).maybeSingle();
+  if (!t) throw new Error("Trade not found");
+  const side = (t as any).from_user === userId ? "from" : (t as any).to_user === userId ? "to" : null;
+  if (!side) throw new Error("Only a trader can ship this trade");
+  const recipientId = side === "from" ? (t as any).to_user : (t as any).from_user;
+  return { trade: t as any, side: side as "from" | "to", recipientId: recipientId as string };
+}
+
+const TradeQuoteInput = z.object({
+  tradeId: z.string().uuid(),
+  weightOz: z.number().min(0.1).max(1500),
+  lengthIn: z.number().min(1).max(108),
+  widthIn: z.number().min(1).max(108),
+  heightIn: z.number().min(0.1).max(108),
+});
+
+export const quoteTradeLabel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => TradeQuoteInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { side, recipientId } = await tradeSideFor(data.tradeId, context.userId);
+    const cols = "full_name, address_line1, address_city, address_state, address_zip, address_country, phone";
+    const [{ data: me }, { data: them }] = await Promise.all([
+      supabaseAdmin.from("profiles").select(cols).eq("id", context.userId).single(),
+      supabaseAdmin.from("profiles").select(cols).eq("id", recipientId).single(),
+    ]);
+    if (!me?.address_line1 || !me.address_zip) throw new Error("Add your shipping address in your profile first");
+    if (!them?.address_line1 || !them.address_zip) throw new Error("Your trade partner hasn't added a shipping address yet");
+    const addr = (p: any) => ({ name: p.full_name || "Trader", street1: p.address_line1, city: p.address_city, state: p.address_state, zip: p.address_zip, country: p.address_country || "US", phone: p.phone || "" });
+    if (!me.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
+    const { data: meAuth } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const shipment = await shippo<any>("/shipments/", {
+      method: "POST",
+      body: JSON.stringify({
+        address_from: { ...addr(me), email: meAuth?.user?.email || "" }, address_to: addr(them),
+        parcels: [{ length: String(data.lengthIn), width: String(data.widthIn), height: String(data.heightIn), distance_unit: "in", weight: String(data.weightOz), mass_unit: "oz" }],
+        metadata: `trade:${data.tradeId}:${side}`,
+        async: false,
+      }),
+    });
+    const rates = sortRatesCheapestFirst((shipment.rates || []).map((r: any) => ({
+      objectId: r.object_id, provider: r.provider, service: r.servicelevel?.name, amount: r.amount, currency: r.currency, days: r.estimated_days,
+    })));
+    return { rates }; // recipient's address is never returned to the sender
+  });
+
+export const buyTradeLabel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ tradeId: z.string().uuid(), rateId: z.string().min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { trade, side } = await tradeSideFor(data.tradeId, context.userId);
+    if (trade[`${side}_tracking`]) throw new Error("You've already added a shipment for this trade");
+    const rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
+    const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
+    const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
+    if (shipment?.metadata !== `trade:${data.tradeId}:${side}`) throw new Error("This rate doesn't match this trade. Get rates again.");
+    const costCents = Math.round(Number(rate.amount ?? 0) * 100);
+
+    // Sender pays: require a saved card before buying anything.
+    const pm = await loadHostDefaultPaymentMethod(context.userId);
+    if (!pm?.stripe_customer_id || !pm?.stripe_payment_method_id) throw new Error("Add a saved card in Settings to buy a trade label.");
+    const stripe = getStripe();
+    await verifyBuyerPayment(stripe, pm.stripe_customer_id, pm.stripe_payment_method_id, context.userId);
+    const intent = await stripe.paymentIntents.create({
+      amount: costCents, currency: "usd", customer: pm.stripe_customer_id, payment_method: pm.stripe_payment_method_id,
+      off_session: true, confirm: true, description: `Trade shipping label (${rate.provider ?? "carrier"})`,
+      metadata: { kind: "trade_shipping_label", trade_id: data.tradeId, side, user_id: context.userId },
+    }, { idempotencyKey: `trade-label:${data.tradeId}:${side}:${data.rateId}` });
+    if (intent.status !== "succeeded") throw new Error("Your card couldn't be charged for this label.");
+
+    const tx = await shippo<any>("/transactions/", { method: "POST", body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false, metadata: `trade:${data.tradeId}:${side}` }) });
+    if (tx.status !== "SUCCESS") {
+      await stripe.refunds.create({ payment_intent: intent.id }, { idempotencyKey: `trade-label-refund:${intent.id}` });
+      throw new Error("The carrier couldn't create this label. Your card was refunded.");
+    }
+    const { error } = await context.supabase.rpc("trade_action", {
+      p_trade: data.tradeId, p_action: "ship", p_carrier: String(rate.provider ?? "Carrier"),
+      p_tracking: tx.tracking_number, p_body: undefined as any, p_issue: undefined as any,
+    });
+    if (error) console.error("trade_action ship after label failed", error.message);
+    await supabaseAdmin.from("trades").update({ [`${side}_label_url`]: tx.label_url, [`${side}_label_transaction_id`]: tx.object_id } as any).eq("id", data.tradeId);
+    try {
+      await shippo("/tracks/", { method: "POST", body: JSON.stringify({ carrier: String(rate.provider).toLowerCase(), tracking_number: tx.tracking_number, metadata: `trade:${data.tradeId}:${side}` }) });
+    } catch (e) { console.error("trade track registration failed", e); }
+    return { labelUrl: tx.label_url as string, trackingNumber: tx.tracking_number as string, carrier: rate.provider as string, costUsd: costCents / 100 };
+  });
+
+// Admin: every shipment (orders + trades) with status, carrier and protection. No street addresses.
+export const listAllShipmentsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ filter: z.enum(["all", "problems", "delayed"]).default("all") }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId);
+    if (!(roles || []).some((r: any) => r.role === "owner" || r.role === "admin")) throw new Error("Not allowed");
+    let q = supabaseAdmin.from("orders")
+      .select("id, title, buyer_id, seller_id, carrier, tracking_number, shipping_status, label_purchased_at, first_scan_at, carrier_delivered_at, signature_required, shipment_insured_cents, insurance_status, label_refund_status, payment_status")
+      .not("tracking_number", "is", null)
+      .order("label_purchased_at", { ascending: false, nullsFirst: false })
+      .limit(200);
+    if (data.filter === "problems") q = q.in("shipping_status", ["delivery_failed", "returned", "lost_package"]);
+    if (data.filter === "delayed") q = q.eq("shipping_status", "label_created").lt("label_purchased_at", new Date(Date.now() - 48 * 3600_000).toISOString());
+    const { data: orders, error } = await q;
+    if (error) throw new Error("Couldn't load shipments");
+    const { data: trades } = await supabaseAdmin.from("trades")
+      .select("id, from_user, to_user, status, from_carrier, from_tracking, from_carrier_status, from_carrier_delivered_at, to_carrier, to_tracking, to_carrier_status, to_carrier_delivered_at")
+      .or("from_tracking.not.is.null,to_tracking.not.is.null").order("updated_at", { ascending: false }).limit(100);
+    const ids = [...new Set([...(orders || []).flatMap((o: any) => [o.buyer_id, o.seller_id]), ...(trades || []).flatMap((t: any) => [t.from_user, t.to_user])])];
+    const { data: profs } = ids.length ? await supabaseAdmin.from("profiles").select("id, username").in("id", ids) : { data: [] as any[] };
+    const name = new Map((profs || []).map((p: any) => [p.id, p.username || String(p.id).slice(0, 8)]));
+    const { data: disputes } = (orders || []).length ? await supabaseAdmin.from("disputes").select("order_id").in("order_id", (orders || []).map((o: any) => o.id)).is("closed_at", null) : { data: [] as any[] };
+    const disputed = new Set((disputes || []).map((d: any) => d.order_id));
+    return {
+      orders: (orders || []).map((o: any) => ({ ...o, buyer: name.get(o.buyer_id), seller: name.get(o.seller_id), disputed: disputed.has(o.id) })),
+      trades: (trades || []).map((t: any) => ({ ...t, fromName: name.get(t.from_user), toName: name.get(t.to_user) })),
+    };
+  });
+
+// Buyer: skip signature on a $100+ package, only when that seller allows it.
+export const setSignatureWaiver = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderId: z.string().uuid(), waived: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: o } = await supabaseAdmin.from("orders").select("id, buyer_id, seller_id, label_purchased_at").eq("id", data.orderId).maybeSingle();
+    if (!o || (o as any).buyer_id !== context.userId) throw new Error("Order not found");
+    if ((o as any).label_purchased_at) throw new Error("The label is already printed");
+    if (data.waived) {
+      const { data: s } = await supabaseAdmin.from("profiles").select("allow_signature_waiver").eq("id", (o as any).seller_id).maybeSingle();
+      if (!(s as any)?.allow_signature_waiver) throw new Error("This seller requires a signature");
+    }
+    await supabaseAdmin.from("orders").update({ signature_waived: data.waived } as any).eq("id", data.orderId);
+    return { waived: data.waived };
   });

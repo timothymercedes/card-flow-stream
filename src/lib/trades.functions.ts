@@ -199,6 +199,15 @@ export const updateTradeProgress = createServerFn({ method: "POST" })
       p_tracking: data.tracking, p_body: data.body, p_issue: data.issueId,
     });
     if (error) throw new Error(error.message);
+    // Register carrier tracking so delivery updates arrive automatically (best-effort).
+    if (data.action === "ship" && data.carrier && data.tracking) {
+      const { data: t } = await context.supabase.from("trades").select("from_user, to_user").eq("id", data.tradeId).maybeSingle();
+      const side = t?.from_user === context.userId ? "from" : t?.to_user === context.userId ? "to" : null;
+      if (side) {
+        const { registerShippoTrack } = await import("./shippoClient.server");
+        await registerShippoTrack(data.carrier, data.tracking, `trade:${data.tradeId}:${side}`);
+      }
+    }
     return { status };
   });
 

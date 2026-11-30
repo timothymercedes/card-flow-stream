@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Truck, CheckCircle2, Flag } from "lucide-react";
+import { TradeLabelBuyer } from "@/components/TradeLabelBuyer";
 
 type Trade = Awaited<ReturnType<typeof listMyTrades>>[number];
 export function TradeProgress({ trade: t, refresh, readOnly = false }: { trade: Trade; refresh: () => void; readOnly?: boolean }) {
@@ -33,10 +34,12 @@ export function TradeProgress({ trade: t, refresh, readOnly = false }: { trade: 
         <p className="font-semibold">{side === mine ? "Your shipment" : "Their shipment"}</p>
         <p className="text-muted-foreground">{t.items.some((i: any) => i.owner_side === side) ? t[`${side}_shipped_at`] ? `Shipped ${new Date(t[`${side}_shipped_at`]).toLocaleString()}` : "Not shipped yet" : "No cards to ship"}</p>
         {t[`${side}_tracking`] && <p className="break-all">{t[`${side}_carrier`]} · {t[`${side}_tracking`]}</p>}
+        {(t as any)[`${side}_carrier_status`] && <p>Carrier: {(t as any)[`${side}_carrier_delivered_at`] ? "Delivered" : String((t as any)[`${side}_carrier_status`]).replace("_", " ").toLowerCase()}</p>}
         <p>{t[`${oppositeSide(side)}_received_at`] ? "Receipt confirmed" : "Receipt not confirmed"}</p>
       </div>)}
     </div>
     {t.has_unresolved_issue && <p className="text-sm text-destructive" role="status">Unresolved issue — completion paused; cards remain locked.</p>}
+    {!readOnly && myCards && !t[`${mine}_tracking`] && <TradeLabelBuyer tradeId={t.id} onDone={refresh} />}
     {!readOnly && myCards && !t[`${other}_received_at`] && <div className="flex flex-wrap gap-2">
       <Input aria-label="Your carrier" placeholder="Carrier" value={carrier} onChange={(e) => setCarrier(e.target.value)} maxLength={80} disabled={busy} className="sm:w-36" />
       <Input aria-label="Your tracking number" placeholder="Tracking number" value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={120} disabled={busy} className="sm:w-52" />

@@ -15,7 +15,9 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { toast } from "sonner";
-import { getShippoRates, buyShippoLabel } from "@/lib/shippo.functions";
+import { getShippoRates, buyShippoLabel, refundShippoLabel } from "@/lib/shippo.functions";
+import { labelRefundable } from "@/lib/shippingProtection";
+import { SignatureWaiverSetting } from "@/components/SignatureWaiverSetting";
 import { SHIPPING_PRESETS, suggestPreset, type ShippingPresetKey } from "@/lib/shippingPresets";
 import { OrderCancellation } from "@/components/OrderCancellation";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
@@ -267,6 +269,8 @@ function SellerHub() {
   const [tracking, setTracking] = useState<Record<string, string>>({});
   const [carrier, setCarrier] = useState<Record<string, string>>({});
   const [rates, setRates] = useState<Record<string, any[]>>({});
+  const [customDims, setCustomDims] = useState<Record<string, { weightOz: string; lengthIn: string; widthIn: string; heightIn: string }>>({});
+  const [protectionInfo, setProtectionInfo] = useState<Record<string, { insuredUsd: number; signature: boolean; required: boolean; addressVerified: boolean }>>({});
   const [ratesLoading, setRatesLoading] = useState<Record<string, boolean>>({});
   const [labelUrls, setLabelUrls] = useState<Record<string, string>>({});
   const [preset, setPreset] = useState<Record<string, ShippingPresetKey>>({});
@@ -431,8 +435,13 @@ function SellerHub() {
     setRatesLoading((s) => ({ ...s, [o.id]: true }));
     try {
       const res = await getShippoRates({
-        data: { orderId: o.id, weightOz: p.weightOz, lengthIn: p.lengthIn, widthIn: p.widthIn, heightIn: p.heightIn },
+        data: (() => {
+          const c = customDims[o.id];
+          const n = (v: string | undefined, d: number) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : d; };
+          return { orderId: o.id, weightOz: n(c?.weightOz, p.weightOz), lengthIn: n(c?.lengthIn, p.lengthIn), widthIn: n(c?.widthIn, p.widthIn), heightIn: n(c?.heightIn, p.heightIn) };
+        })(),
       });
+      if (res.protection) setProtectionInfo((s) => ({ ...s, [o.id]: { ...res.protection, addressVerified: !!res.addressVerified } }));
       setRates((s) => ({ ...s, [o.id]: res.rates }));
       setRecommended((s) => ({ ...s, [o.id]: res.recommendedRateId ?? null }));
       if (!res.rates.length) toast.error("No rates available — check addresses");
@@ -781,6 +790,20 @@ function SellerHub() {
                         🖨️ Print Label
                       </button>
                     )}
+                    {labelRefundable(o) && (
+                      <button
+                        onClick={async () => {
+                          if (!confirm("Refund this unused label? You'll need to buy a new one to ship.")) return;
+                          try { const r = await refundShippoLabel({ data: { orderId: o.id } }); toast.success(`Refund ${r.status.toLowerCase()}`); load(); }
+                          catch (e: any) { toast.error(e.message || "Refund failed"); }
+                        }}
+                        className="ml-2 mt-2 inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-[11px] font-bold"
+                      >
+                        ↩️ Refund unused label
+                      </button>
+                    )}
+                    {o.label_refund_status && <p className="text-[11px] text-muted-foreground">Label refund: {String(o.label_refund_status).toLowerCase()}</p>}
+                    {o.signature_required && <p className="text-[11px] text-muted-foreground">✍️ Signature required{o.shipment_insured_cents ? ` · insured $${(o.shipment_insured_cents / 100).toFixed(2)}` : ""}</p>}
 
                     {ordersTab === "to_ship" && o.payment_status === "paid" && o.shipping_due_at && (() => {
                       const dueMs = new Date(o.shipping_due_at).getTime() - Date.now();
@@ -838,6 +861,26 @@ function SellerHub() {
                               {ratesLoading[o.id] ? "Loading..." : (rates[o.id] ? "Refresh" : "Get Rates")}
                             </button>
                           </div>
+                          <div className="mt-2 grid grid-cols-4 gap-1">
+                            {(["weightOz", "lengthIn", "widthIn", "heightIn"] as const).map((k) => (
+                              <input
+                                key={k}
+                                aria-label={{ weightOz: "Actual weight (oz)", lengthIn: "Length (in)", widthIn: "Width (in)", heightIn: "Height (in)" }[k]}
+                                placeholder={{ weightOz: "oz", lengthIn: "L in", widthIn: "W in", heightIn: "H in" }[k]}
+                                inputMode="decimal"
+                                value={customDims[o.id]?.[k] ?? ""}
+                                onChange={(e) => { setCustomDims((s) => ({ ...s, [o.id]: { ...(s[o.id] ?? { weightOz: "", lengthIn: "", widthIn: "", heightIn: "" }), [k]: e.target.value } })); setRates((s) => ({ ...s, [o.id]: [] })); }}
+                                className="rounded-md bg-input px-1.5 py-1 text-[10px] outline-none"
+                              />
+                            ))}
+                          </div>
+                          <p className="mt-1 text-[9px] text-muted-foreground">Enter the real package weight and size, or pick a preset below.</p>
+                          {protectionInfo[o.id] && (
+                            <p className="mt-1 text-[10px] text-muted-foreground">
+                              {protectionInfo[o.id]!.addressVerified ? "✅ Address verified" : "Address not verified"}
+                              {protectionInfo[o.id]!.required && ` · insured $${protectionInfo[o.id]!.insuredUsd.toFixed(2)}${protectionInfo[o.id]!.signature ? " · signature required" : ""}`}
+                            </p>
+                          )}
                           <div className="mt-2 grid grid-cols-4 gap-1">
                             {(Object.keys(SHIPPING_PRESETS) as ShippingPresetKey[])
                               .filter((k) => {
@@ -1014,6 +1057,7 @@ function SellerHub() {
                     </div>
                   );
                 })}
+                {user?.id && <SignatureWaiverSetting userId={user.id} />}
                 <div className="rounded-xl border border-primary/30 bg-card p-3 space-y-2">
                   <p className="text-sm font-bold">Economy / PWE settings</p>
                   <p className="text-[11px] text-muted-foreground">Control untracked stamp & PWE shipping for low-value cards. Orders above the cap automatically upgrade to a tracked option.</p>

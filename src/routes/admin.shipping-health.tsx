@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { adminReleasePayout } from "@/lib/payouts.functions";
 import { getShippingHealth } from "@/lib/adminShippingHealth.functions";
 import { FinancialAdminGate } from "@/components/admin/FinancialAdminGate";
+import { AdminShipmentsPanel } from "@/components/admin/AdminShipmentsPanel";
 
 export const Route = createFileRoute("/admin/shipping-health")({
   head: () => ({ meta: [{ title: "Shipping health — Admin" }] }),
@@ -39,6 +40,7 @@ function Page() {
     <AppShell>
       <div className="px-4 py-6 max-w-6xl mx-auto space-y-6">
         <h1 className="text-2xl font-bold">Shipping Health</h1>
+        <AdminShipmentsPanel />
 
         <Card className="p-4">
           <h2 className="font-semibold mb-3">Open fraud flags ({flagged.length})</h2>

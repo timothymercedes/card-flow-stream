@@ -227,6 +227,24 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
       if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
     }
+    // Buyer & Seller Protection: each package with $100+ merchandise must carry buyer-paid insurance.
+    {
+      const { packageProtection } = await import("./shippingProtection");
+      const { getDefaultProvider } = await import("@/server/insurance");
+      for (const o of orderRows as any[]) {
+        const merchCents = Math.max(0, Math.round(Number(o.amount) * 100) - Math.round(Number(o.shipping_amount || 0) * 100));
+        const p = packageProtection(merchCents);
+        if (!p.required || (o.insurance_paid_by === "buyer" && Number(o.insurance_fee_cents) > 0)) continue;
+        const provider = getDefaultProvider();
+        const q = await provider.quote({ coverageCents: p.insureCents });
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("orders").update({
+          insurance_status: "requested", insurance_provider: provider.code, insurance_coverage_cents: p.insureCents,
+          insurance_fee_cents: q.feeCents, insurance_paid_by: "buyer", insurance_added_post_purchase: false,
+        } as any).eq("id", o.id).eq("payment_status", "awaiting_payment");
+        o.insurance_fee_cents = q.feeCents; o.insurance_paid_by = "buyer";
+      }
+    }
     if (data.environment === "live") await verifyConnectOwner(stripe, (sellerAcct as any).stripe_account_id, data.sellerId);
     const orderTotalCents = (orderRows as any[]).reduce(
       (a, o) => a + Math.round(Number(o.amount) * 100),

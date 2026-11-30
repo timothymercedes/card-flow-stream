@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { getShippoStatus, listAllShipmentsFn } from "@/lib/shippo.functions";
+
+type Filter = "all" | "problems" | "delayed";
+
+export function AdminShipmentsPanel() {
+  const status = useServerFn(getShippoStatus);
+  const list = useServerFn(listAllShipmentsFn);
+  const [st, setSt] = useState<Awaited<ReturnType<typeof getShippoStatus>> | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof listAllShipmentsFn>> | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [err, setErr] = useState("");
+  useEffect(() => { status().then(setSt).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => { setData(null); list({ data: { filter } }).then(setData).catch((e) => setErr(e.message)); }, [filter]);
+  return <div className="space-y-4">
+    <Card className="p-4">
+      <h2 className="mb-2 font-semibold">Shippo connection</h2>
+      {!st ? <p className="text-sm text-muted-foreground">Checking…</p> : <div className="grid gap-1 text-sm sm:grid-cols-2">
+        <p>Mode: <strong>{st.mode === "test" ? "Test (no real postage)" : st.mode}</strong></p>
+        <p>Reachable: <strong>{st.reachable ? "Yes" : "No"}</strong></p>
+        <p>Tracking updates secret: <strong>{st.webhookSecretSet ? "Set" : "Missing"}</strong></p>
+        <p>Last tracking update: <strong>{st.lastWebhookAt ? new Date(st.lastWebhookAt).toLocaleString() : "None yet"}</strong></p>
+        <p className="sm:col-span-2 break-words">Carriers: {st.carriers.join(", ") || "none"}</p>
+      </div>}
+    </Card>
+    <Card className="p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto font-semibold">All shipments</h2>
+        {(["all", "delayed", "problems"] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>
+          {f === "all" ? "All" : f === "delayed" ? "No scan 48h+" : "Failed / returned / lost"}
+        </Button>)}
+      </div>
+      {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      {!data ? <p className="text-sm text-muted-foreground">Loading…</p> : <div className="max-h-[32rem] space-y-2 overflow-auto">
+        {data.orders.map((o: any) => <div key={o.id} className="rounded border border-border p-2 text-sm">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><p className="truncate font-medium">{o.title}</p><span className="text-xs">{String(o.shipping_status).replace(/_/g, " ")}</span></div>
+          <p className="text-xs text-muted-foreground break-all">{o.carrier} · {o.tracking_number} · seller @{o.seller} → buyer @{o.buyer}</p>
+          <p className="text-xs text-muted-foreground">
+            {o.signature_required ? "Signature · " : ""}{o.shipment_insured_cents ? `Insured $${(o.shipment_insured_cents / 100).toFixed(2)} · ` : ""}
+            {o.label_refund_status ? `Label refund ${String(o.label_refund_status).toLowerCase()} · ` : ""}{o.disputed ? "Open dispute · " : ""}
+            {o.carrier_delivered_at ? `Delivered ${new Date(o.carrier_delivered_at).toLocaleString()}` : o.label_purchased_at ? `Label ${new Date(o.label_purchased_at).toLocaleDateString()}` : ""}
+          </p>
+        </div>)}
+        {data.orders.length === 0 && <p className="text-sm text-muted-foreground">No order shipments here.</p>}
+        {filter === "all" && data.trades.length > 0 && <h3 className="pt-2 text-sm font-semibold">Trades</h3>}
+        {filter === "all" && data.trades.map((t: any) => <div key={t.id} className="rounded border border-border p-2 text-xs">
+          <p>@{t.fromName} → @{t.toName}: {t.from_carrier ?? "—"} {t.from_tracking ?? "not shipped"} · {t.from_carrier_delivered_at ? "delivered" : (t.from_carrier_status ?? "")}</p>
+          <p>@{t.toName} → @{t.fromName}: {t.to_carrier ?? "—"} {t.to_tracking ?? "not shipped"} · {t.to_carrier_delivered_at ? "delivered" : (t.to_carrier_status ?? "")}</p>
+        </div>)}
+      </div>}
+    </Card>
+  </div>;
+}

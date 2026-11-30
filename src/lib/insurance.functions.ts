@@ -48,11 +48,16 @@ export const attachInsuranceAtCheckout = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
     const { data: order } = await supabaseAdmin
-      .from("orders").select("id, buyer_id, seller_id, amount, insurance_status").eq("id", data.orderId).single();
+      .from("orders").select("id, buyer_id, seller_id, amount, shipping_amount, insurance_status").eq("id", data.orderId).single();
     if (!order) throw new Error("Order not found");
     if (order.buyer_id !== userId) throw new Error("Only buyer can change insurance at checkout");
     if ((order as any).insurance_status === "active") throw new Error("Insurance already active");
 
+    const merchCents = Math.max(0, Math.round(Number(order.amount) * 100) - Math.round(Number((order as any).shipping_amount || 0) * 100));
+    const { packageProtection } = await import("./shippingProtection");
+    if (!data.optIn && packageProtection(merchCents).required) {
+      throw new Error("Packages worth $100 or more must be insured.");
+    }
     if (!data.optIn) {
       await supabaseAdmin.from("orders").update({
         insurance_status: "none", insurance_fee_cents: 0, insurance_coverage_cents: 0,
@@ -60,7 +65,7 @@ export const attachInsuranceAtCheckout = createServerFn({ method: "POST" })
       return { ok: true, status: "none" };
     }
 
-    const coverage = data.coverageCents ?? Math.round(Number(order.amount) * 100);
+    const coverage = merchCents > 0 ? merchCents : (data.coverageCents ?? Math.round(Number(order.amount) * 100));
     const provider = getDefaultProvider();
     const quote = await provider.quote({ coverageCents: coverage });
 
