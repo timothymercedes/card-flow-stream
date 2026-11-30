@@ -30,7 +30,7 @@ export function useLegalStatus(): LegalStatus {
     setChecking(true);
     const profileQuery = supabase
       .from("profiles")
-      .select("age_verified,tos_accepted,guidelines_accepted,agreements_version,agreements_review_required")
+      .select("tos_accepted,guidelines_accepted,agreements_version,agreements_review_required")
       .eq("id", user.id)
       .maybeSingle();
     const docsQuery = supabase
@@ -42,7 +42,6 @@ export function useLegalStatus(): LegalStatus {
 
     const [{ data: profile }, { data: docs }] = await Promise.all([profileQuery, docsQuery]);
     const profileOk = !!profile &&
-      (profile as any).age_verified === true &&
       (profile as any).tos_accepted === true &&
       (profile as any).guidelines_accepted === true &&
       (profile as any).agreements_version === REQUIRED_LEGAL_VERSION &&

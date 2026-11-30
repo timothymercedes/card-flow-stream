@@ -74,7 +74,7 @@ export function CollabPanel({
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "stream_collab_join_requests", filter: `stream_id=eq.${streamId}` } as any, () => setReloadTick((n) => n + 1)));
 
   async function invite(u: Profile) {
-    if (!u.age_verified) return toast.error(`@${u.username} isn't age-verified (18+) yet`);
+    if (!u.age_verified) return toast.error(`@${u.username} isn't 18+ verified yet (needs approved ID or seller verification)`);
     if (u.id === hostId) return toast.error("That's you");
     const { error } = await supabase.from("stream_collab_invites").insert({
       stream_id: streamId, host_id: hostId, host_username: hostUsername,

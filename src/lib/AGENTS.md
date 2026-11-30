@@ -52,3 +52,4 @@
 - Device/login signals store only one-way hashes (app device UUID, IP, /24 network) plus country; shared device/network alone stays below the link-review threshold and nothing auto-bans. Security tables are service-role only, read through owner/admin-checked server fns.
 
 - Staff portal and payout-detail changes require Supabase TOTP (aal2): UI via components/security/TwoStepVerify, server checks claims.aal on createConnectUpdateLink; staff new-device sign-ins notify owners.
+- Age (18+) verification is server-derived only (approved identity verification or Stripe charges enabled) via is_server_age_verified and a profiles sync trigger; legal acceptance is attestation only, so users can't self-grant collab access.

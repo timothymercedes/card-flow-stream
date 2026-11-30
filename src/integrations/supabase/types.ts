@@ -13153,6 +13153,7 @@ export type Database = {
       is_bid_restricted: { Args: { _user: string }; Returns: boolean }
       is_in_quiet_hours: { Args: { _user_id: string }; Returns: boolean }
       is_seller_verified: { Args: { _user_id: string }; Returns: boolean }
+      is_server_age_verified: { Args: { _uid: string }; Returns: boolean }
       is_staff_member: { Args: { _user_id: string }; Returns: boolean }
       is_staff_viewer: { Args: never; Returns: boolean }
       is_stream_staff: {

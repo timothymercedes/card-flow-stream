@@ -715,6 +715,13 @@
       "when": 1796066977958,
       "tag": "0101_apply_intro_promotion_commission",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796067582925,
+      "tag": "0102_server_verified_age_gate",
+      "breakpoints": true
     }
   ]
 }
