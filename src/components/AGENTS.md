@@ -11,3 +11,5 @@
 - People search: public suggestions use privacy-filtered search_users (guests see stores only); admin pickers use admin-checked searchUsersFn (also full user IDs).
 
 - Owner photo actions reuse existing post adapters; avatar captions and media removal stay visibly unavailable until retained-history approval. Profile source failures are explicit, never zero-post states.
+- Staff portal tabs per role come only from src/lib/staffPortal.ts (owner > admin > moderator > support) so the menu, tabs and deep links agree; database policies remain the real enforcement.
+- Staff conduct flags reuse moderation_reports (category staff_conduct) to avoid a schema change; moderators can read that queue.

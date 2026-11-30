@@ -29,6 +29,8 @@ import { sendTestPush } from "@/lib/push.functions";
 import { cancelOrderAction } from "@/lib/order-actions.functions";
 import { DisputeThread } from "@/components/DisputeThread";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { canOpenStaffTab, defaultStaffTab, staffTier, STAFF_PORTAL_TITLE } from "@/lib/staffPortal";
+import { StaffActivityDrawer, formatAssigned } from "@/components/admin/StaffActivityDrawer";
 
 type Role = "owner" | "admin" | "moderator" | "support";
 const ROLE_BADGES: Record<Role, string> = {
@@ -87,7 +89,8 @@ function Admin() {
   const [reportFilter, setReportFilter] = useState<typeof REPORT_GROUPS[number]["key"]>("all");
   const [reportStatus, setReportStatus] = useState<"open" | "all">("open");
   const [banForm, setBanForm] = useState({ user_id: "", username: "", reason: "", type: "suspension", days: "7" });
-  const [roles, setRoles] = useState<{ user_id: string; role: Role; username?: string }[]>([]);
+  const [roles, setRoles] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null }[]>([]);
+  const [activityFor, setActivityFor] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null } | null>(null);
   const [roleForm, setRoleForm] = useState({ username: "", role: "moderator" as Role });
   const [orders, setOrders] = useState<any[]>([]);
   const [orderFilter, setOrderFilter] = useState<"all" | "issues">(search.filter === "all" ? "all" : "issues");
@@ -95,7 +98,7 @@ function Admin() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [nameChanges, setNameChanges] = useState<any[]>([]);
 
-  useEffect(() => { if (ADMIN_TABS.includes(search.tab as AdminTab)) setTab(search.tab as AdminTab); }, [search.tab]);
+  useEffect(() => { if (ADMIN_TABS.includes(search.tab as AdminTab) && (!rolesLoaded || canOpenStaffTab(myRoles, search.tab as string))) setTab(search.tab as AdminTab); }, [search.tab, rolesLoaded, myRoles]);
   useEffect(() => { if (search.filter === "all" || search.filter === "issues") setOrderFilter(search.filter); }, [search.filter]);
 
   const [userQuery, setUserQuery] = useState("");
@@ -108,11 +111,17 @@ function Admin() {
   const isOwner = myRoles.includes("owner");
   const isAdmin = isOwner || myRoles.includes("admin");
   const canViewAdmin = isAdmin || myRoles.includes("moderator") || myRoles.includes("support");
+  const tier = staffTier(myRoles);
+  const can = (t: string) => canOpenStaffTab(myRoles, t);
 
   useEffect(() => {
     if (!user) { setRolesLoaded(true); return; }
     supabase.from("user_roles").select("role").eq("user_id", user.id)
-      .then(({ data }) => { setMyRoles(((data || []) as any[]).map(r => r.role)); setRolesLoaded(true); });
+      .then(({ data }) => {
+        const mine = ((data || []) as any[]).map(r => r.role) as Role[];
+        setMyRoles(mine); setRolesLoaded(true);
+        setTab((t) => canOpenStaffTab(mine, t) ? t : defaultStaffTab(mine) as AdminTab);
+      });
   }, [user]);
 
   async function loadAll() {
@@ -127,8 +136,8 @@ function Admin() {
   }
 
   async function loadRoles() {
-    const { data } = await supabase.from("user_roles").select("user_id, role");
-    const list = (data || []) as { user_id: string; role: Role }[];
+    const { data } = await supabase.from("user_roles").select("user_id, role, created_at");
+    const list = (data || []) as { user_id: string; role: Role; created_at: string | null }[];
     if (list.length === 0) { setRoles([]); return; }
     const { data: profs } = await supabase.from("profiles").select("id, username").in("id", list.map(r => r.user_id));
     const map = new Map((profs || []).map((p: any) => [p.id, p.username]));
@@ -415,7 +424,7 @@ function Admin() {
         <div className="rounded-3xl bg-gradient-to-br from-primary/25 via-accent/40 to-card p-5 shadow-[var(--shadow-card)] ring-1 ring-border">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight lg:text-3xl"><ShieldCheck className="h-6 w-6" /> Admin</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight lg:text-3xl"><ShieldCheck className="h-6 w-6" /> {tier ? STAFF_PORTAL_TITLE[tier] : "Admin"}</h1>
           {myRoles.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {myRoles.map(r => (
@@ -432,15 +441,21 @@ function Admin() {
                 <Crown className="h-3.5 w-3.5" /> Finance
               </Link>
             )}
+            {isAdmin && (
             <Link to="/admin/trades" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
               <Rocket className="h-3.5 w-3.5 rotate-90" /> Trades
             </Link>
+            )}
+            {isAdmin && (
             <Link to="/admin/boosts" className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary ring-1 ring-primary/30 active:scale-[0.98]">
               <Rocket className="h-3.5 w-3.5" /> Boosts
             </Link>
+            )}
+            {isAdmin && (
             <Link to="/admin/push-subscriptions" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
               <Bell className="h-3.5 w-3.5" /> Push
             </Link>
+            )}
             {isAdmin && (
               <Link to="/admin/collection-wheel" className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground ring-1 ring-accent/30 active:scale-[0.98]">
                 <Trophy className="h-3.5 w-3.5" /> Reward Wheel
@@ -461,12 +476,14 @@ function Admin() {
                 <Car className="h-3.5 w-3.5" /> Vehicles
               </Link>
             )}
+            {isAdmin && (
             <Link to="/admin/performance" className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow-[var(--shadow-primary)] active:scale-[0.98]">
               <Gauge className="h-3.5 w-3.5" /> Performance
             </Link>
+            )}
           </div>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">Welcome back, commander 👋 Here is what is happening across PullBid Live right now.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{tier === "moderator" ? "Community safety: reports, verifications and support conversations." : tier === "support" ? "Customer care: help members through the support inbox." : "Welcome back, commander 👋 Here is what is happening across PullBid Live right now."}</p>
         </div>
         {isAdmin && (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -542,7 +559,7 @@ function Admin() {
           ];
           return (
             <nav aria-label="Admin sections" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7">
-              {T.filter(t => !t.admin || isAdmin).map(t => {
+              {T.filter(t => can(t.key)).map(t => {
                 const Icon = t.icon; const active = tab === t.key;
                 return (
                   <button key={t.key} onClick={() => setTab(t.key)} aria-current={active ? "page" : undefined}
@@ -592,7 +609,7 @@ function Admin() {
           </div>
         )}
 
-        {tab === "reports" && (() => {
+        {can("reports") && tab === "reports" && (() => {
           const group = REPORT_GROUPS.find(g => g.key === reportFilter)!;
           const filtered = reports.filter(r =>
             (group.types.length === 0 || (group.types as readonly string[]).includes(r.target_type)) &&
@@ -643,11 +660,11 @@ function Admin() {
           );
         })()}
 
-        {tab === "support" && <SupportInbox canModerate={isAdmin || myRoles.includes("moderator")} />}
+        {can(tab) && tab === "support" && <SupportInbox canModerate={isAdmin || myRoles.includes("moderator")} />}
 
-        {tab === "verifications" && <VerificationInbox />}
+        {can(tab) && tab === "verifications" && <VerificationInbox />}
 
-        {tab === "orders" && (
+        {can(tab) && tab === "orders" && (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setOrderFilter("issues")} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "issues" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Issues only</button>
@@ -787,7 +804,7 @@ function Admin() {
           </div>
         )}
 
-        {tab === "disputes" && (
+        {can("disputes") && tab === "disputes" && (
           <div className="space-y-2">
             {disputes.map((d) => (
               <AdminDisputeRow
@@ -879,8 +896,12 @@ function Admin() {
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${ROLE_BADGES[r.role]}`}>
                       {r.role === "owner" && <Crown className="h-3 w-3" />} {r.role}
                     </span>
-                    <p className="truncate text-xs font-bold">@{r.username || r.user_id.slice(0, 8)}</p>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold">@{r.username || r.user_id.slice(0, 8)}</p>
+                      <p className="truncate text-[10px] text-muted-foreground">{formatAssigned(r.created_at)}</p>
+                    </div>
                   </div>
+                  <button onClick={() => setActivityFor(r)} className="ml-auto mr-2 shrink-0 rounded-lg bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary">View activity →</button>
                   {r.role !== "owner" && (isOwner || r.role !== "admin") && (
                     <button onClick={() => removeRole(r.user_id, r.role)}
                       className="rounded-lg bg-destructive/20 p-1.5 text-destructive" title="Remove role">
@@ -890,6 +911,7 @@ function Admin() {
                 </div>
               ))}
               {roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No role assignments.</p>}
+              <StaffActivityDrawer staff={activityFor} onOpenChange={(o) => { if (!o) setActivityFor(null); }} />
             </div>
           </div>
         )}
@@ -901,7 +923,7 @@ function Admin() {
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch />}
-        {tab === "mod_reports" && isAdmin && <AdminReportsQueue />}
+        {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue />}
         {tab === "mod_disputes" && isAdmin && <AdminDisputesQueue />}
         {tab === "evidence" && isAdmin && <AdminEvidenceQueue />}
         {tab === "mod_audit" && isAdmin && <AdminAuditLog />}

@@ -38,6 +38,7 @@ import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/logo.png";
 import { CategoryMenu } from '@/components/CategoryMenu';
+import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
 import { AdministrationLegacyShell } from '@/components/admin/AdministrationLegacyShell';
 
 // Primary nav — shown on desktop top bar AND in mobile bottom bar (trimmed)
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [isSeller, setIsSeller] = useState(false);
   const [isStaff, setIsStaff] = useState(false);
+  const [staffTitle, setStaffTitle] = useState("Admin Portal");
   const [cartCount, setCartCount] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -88,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     supabase.from("profiles").select("seller_status").eq("id", user.id).maybeSingle()
       .then(({ data }) => setIsSeller(data?.seller_status === "approved"));
     supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner","admin","moderator","support"])
-      .then(({ data }) => setIsStaff((data?.length ?? 0) > 0));
+      .then(({ data }) => { setIsStaff((data?.length ?? 0) > 0); setStaffTitle(STAFF_PORTAL_TITLE[staffTier((data ?? []).map((r: any) => r.role)) ?? "admin"]); });
     refreshCart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tutorial]);
@@ -305,7 +307,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <Link to="/admin" className="font-bold text-warning"><Crown className="mr-2 h-4 w-4" />Admin Portal</Link>
+                      <Link to="/admin" className="font-bold text-warning"><Crown className="mr-2 h-4 w-4" />{staffTitle}</Link>
                     </DropdownMenuItem>
                   </>
                 )}

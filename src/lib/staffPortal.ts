@@ -1,0 +1,33 @@
+export type StaffRole = "owner" | "admin" | "moderator" | "support";
+
+/** Tabs each staff tier may open. Owner/admin get everything (revenue stays owner-only elsewhere). */
+const MODERATOR_TABS = ["reports", "mod_reports", "verifications", "support"] as const;
+const SUPPORT_TABS = ["support"] as const;
+
+export function staffTier(roles: readonly string[]): StaffRole | null {
+  if (roles.includes("owner")) return "owner";
+  if (roles.includes("admin")) return "admin";
+  if (roles.includes("moderator")) return "moderator";
+  if (roles.includes("support")) return "support";
+  return null;
+}
+
+export function canOpenStaffTab(roles: readonly string[], tab: string): boolean {
+  const tier = staffTier(roles);
+  if (tier === "owner") return true;
+  if (tier === "admin") return tab !== "revenue";
+  if (tier === "moderator") return (MODERATOR_TABS as readonly string[]).includes(tab);
+  if (tier === "support") return (SUPPORT_TABS as readonly string[]).includes(tab);
+  return false;
+}
+
+export function defaultStaffTab(roles: readonly string[]): string {
+  return staffTier(roles) === "support" ? "support" : "reports";
+}
+
+export const STAFF_PORTAL_TITLE: Record<StaffRole, string> = {
+  owner: "Owner Portal",
+  admin: "Admin Portal",
+  moderator: "Moderator Workspace",
+  support: "Support Desk",
+};
