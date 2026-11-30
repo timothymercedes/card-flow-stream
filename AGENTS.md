@@ -48,6 +48,4 @@
 - Flex mature rooms use the MATURE_TAG value in tcg_tags (no schema change); avatars show to all non-blocked viewers (owner-approved).
 - Visitors get only an approved public store's https logo from the profile-look projection; personal layout/cover settings stay owner-only, so design settings never leak by profile id.
 - Marketplace accounting: see src/lib/AGENTS.md.
-- Stream moderator access to private show data goes through security_current_stream_mod (manual host grants or currently accepted collaborators); revoked/unverified collaboration rows grant nothing.
-- Unpaid holds (live-show Buy Now 30 min, break spots 15 min) are released by marking rows, never deleting; payment state triggers on orders settle or release them, and late payments raise financial_integrity_alerts.
-- Stream promotions accept only server-defined packages (src/lib/promotionPackages.ts); checkout confirmation searches only the caller's own Stripe customers.
+- Private-show mod access uses security_current_stream_mod; unpaid Buy Now/break holds are released by marking rows (order payment triggers settle them); promotions use fixed server packages.
