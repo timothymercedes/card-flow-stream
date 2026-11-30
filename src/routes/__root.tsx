@@ -116,7 +116,7 @@ function RootComponent() {
             </BetaGate>
             <RealtimeStatusBadge />
             <BidAnnouncer />
-            <Toaster />
+            <Toaster position="top-center" />
           </MascotTourProvider>
         </AuthGateProvider>
       </AuthProvider>

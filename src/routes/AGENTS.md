@@ -1,0 +1,1 @@
+- Vault adds never call generate-card-image (real/catalog images only; old AI visuals stay labeled). Toaster is top-center so it never covers phone action bars.

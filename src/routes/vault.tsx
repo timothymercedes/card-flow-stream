@@ -748,7 +748,7 @@ function Vault() {
       if (force) toast.info("All cards already have images");
       return;
     }
-    if (force) { setEnriching(true); toast.info(`Generating images for ${missing.length} card${missing.length > 1 ? "s" : ""}…`); }
+    if (force) { setEnriching(true); toast.info(`Finding official images for ${missing.length} card${missing.length > 1 ? "s" : ""}…`); }
     let updated = 0;
     for (const c of missing.slice(0, force ? 200 : 25)) {
       const original = c.original_image_url || (looksLikeUserUpload(c.image_url) ? c.image_url : null);
@@ -761,7 +761,8 @@ function Vault() {
       let aiImg = c.ai_image_url || null;
       // Generate AI images for every legacy card that does not already have one;
       // keep catalog/user photos in the gallery as secondary references.
-      if ((force || !aiImg) && c.name) {
+      // New AI artwork is no longer generated; existing AI visuals stay labeled.
+      if (false as boolean) {
         try {
           const { data: gen } = await supabase.functions.invoke("generate-card-image", {
             body: { name: c.name, category: c.category || undefined, set: c.tcg_set || undefined, year: c.tcg_year || undefined, tcg_number: c.tcg_number || undefined },
@@ -960,7 +961,7 @@ function Vault() {
 
       // Prefer the real catalog image; generate AI art only if there is none.
       let primaryImg = m.image || null;
-      if (!primaryImg && m.name) {
+      if (false as boolean) {
         try {
           const { data: gen } = await supabase.functions.invoke("generate-card-image", {
             body: { name: m.name, category: m.category || card.category, set: m.set, year: m.year, tcg_number: m.number },
@@ -1442,8 +1443,8 @@ function Vault() {
         setAlternatives(matches);
         setAltIndex(0);
         applyAlternative(matches[0]);
-      } else if (!imageUrl) {
-        // Fallback: AI-generated artwork only if no real match found
+      } else if (false as boolean) {
+        // AI artwork is no longer generated for new Vault cards
         try {
           const { data: img } = await supabase.functions.invoke("generate-card-image", {
             body: { name: data?.name || name, category: data?.category || category, set: data?.set || tcgSet, year: data?.year || tcgYear, tcg_number: data?.tcg_number || tcgNumber },
@@ -1498,7 +1499,7 @@ function Vault() {
         value = priceFor(condition, marketCp.NM || variantPrice || value, marketCp);
       }
     }
-    if (!finalImage) {
+    if (false as boolean) {
       try {
         const { data: img } = await supabase.functions.invoke("generate-card-image", {
           body: { name: finalName, category: cat, set: setName2, year: year2, tcg_number: num2 },
@@ -1955,7 +1956,7 @@ function Vault() {
       });
       finalImage = matches.find((m) => m.image)?.image || null;
     }
-    if (!finalImage && r.name && r.name !== "Unknown Card") {
+    if (false as boolean) {
       try {
         const { data: img } = await supabase.functions.invoke("generate-card-image", {
           body: { name: r.name, category: r.category, set: r.set, year: r.year, tcg_number: r.tcg_number },
