@@ -34,6 +34,9 @@ import { DisputeThread } from "@/components/DisputeThread";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { canOpenStaffTab, defaultStaffTab, staffTier, STAFF_PORTAL_TITLE } from "@/lib/staffPortal";
 import { StaffActivityDrawer, formatAssigned } from "@/components/admin/StaffActivityDrawer";
+import { UserActivityDrawer } from "@/components/admin/UserActivityDrawer";
+import { FraudSecurityCenter } from "@/components/admin/FraudSecurityCenter";
+import { staffSearchFn } from "@/lib/trustSafety.functions";
 
 type Role = "owner" | "admin" | "moderator" | "support";
 const ROLE_BADGES: Record<Role, string> = {
@@ -53,8 +56,8 @@ const REPORT_GROUPS = [
   { key: "listings", label: "Listings", icon: Tag, types: ["listing"] },
 ] as const;
 
-type AdminTab = "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access" | "seller_badges";
-const ADMIN_TABS: AdminTab[] = ["reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access", "seller_badges"];
+type AdminTab = "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access" | "seller_badges" | "fraud_security";
+const ADMIN_TABS: AdminTab[] = ["reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access", "seller_badges", "fraud_security"];
 
 
 export const Route = createFileRoute("/admin")({
@@ -106,6 +109,9 @@ function Admin() {
 
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<any[]>([]);
+  const [searchExtra, setSearchExtra] = useState<{ kind: string; orders: any[]; reports: any[] } | null>(null);
+  const [activityUser, setActivityUser] = useState<string | null>(null);
+  const runStaffSearch = useServerFn(staffSearchFn);
   const [signupStats, setSignupStats] = useState<{ total: number; last_24h: number; last_7d: number } | null>(null);
   const [recentSignups, setRecentSignups] = useState<any[]>([]);
   const [sendingTest, setSendingTest] = useState(false);
@@ -252,11 +258,12 @@ function Admin() {
   }
 
   async function searchUsers() {
-    if (!userQuery.trim()) { setUserResults([]); return; }
-    const { data } = await supabase.from("profiles")
-      .select("id, username, avatar_url, is_seller, seller_status, created_at, live_verified")
-      .ilike("username", `%${userQuery.trim()}%`).limit(25);
-    setUserResults((data as any[]) || []);
+    if (!userQuery.trim()) { setUserResults([]); setSearchExtra(null); return; }
+    try {
+      const r = await runStaffSearch({ data: { term: userQuery.trim() } });
+      setUserResults(r.users as any[]);
+      setSearchExtra({ kind: r.kind, orders: r.orders, reports: r.reports });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Search failed"); }
   }
 
   async function toggleLiveVerified(u: { id: string; username: string; live_verified?: boolean }) {
@@ -555,6 +562,7 @@ function Admin() {
             { key: "seller_badges" as const, label: "Seller Badges", icon: ShieldCheck, admin: true },
             ...(isOwner ? [{ key: "private_access" as const, label: "Private Access Log", icon: ShieldCheck, admin: true }] : []),
             { key: "vip", label: "VIP Reviews", icon: Trophy, admin: true },
+            { key: "fraud_security", label: "Fraud & Security", icon: ShieldCheck, admin: true },
             { key: "buyer_risk", label: "Buyer Risk", icon: ShieldCheck, admin: true },
             { key: "mod_users", label: "Mod: Users", icon: UserIcon, admin: true },
             { key: "mod_reports", label: "Mod: Reports", count: counts.modReports, alert: (counts.modReports ?? 0) > 0, icon: Flag, admin: true },
@@ -745,7 +753,7 @@ function Admin() {
               <div className="flex gap-2">
                 <input value={userQuery} onChange={(e) => setUserQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && searchUsers()}
-                  placeholder="Username (partial OK)"
+                  placeholder="Username, order # (or last 4), date YYYY-MM-DD, or report/user ID"
                   className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
                 <button onClick={searchUsers} className="rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground">Search</button>
               </div>
@@ -763,8 +771,8 @@ function Admin() {
                           {u.is_seller ? "Seller" : "Buyer"} · {new Date(u.created_at).toLocaleDateString()}
                         </p>
                       </div>
-                      <Link to="/@{$username}" params={{ username: u.username }}
-                        className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">View</Link>
+                      <button onClick={() => setActivityUser(u.id)}
+                        className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">Activity</button>
                     </div>
                   ))}
                 </div>
@@ -785,7 +793,7 @@ function Admin() {
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Link to="/@{$username}" params={{ username: u.username }} className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">View profile</Link>
+                    <button onClick={() => setActivityUser(u.id)} className="rounded-lg bg-primary/15 px-3 py-1 text-[10px] font-bold text-primary">Activity</button>
                     <Link to="/seller/$username" params={{ username: u.username }} className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">Store</Link>
                     {!activeSusp && (
                       <>
@@ -808,7 +816,30 @@ function Admin() {
                 </div>
               );
             })}
-            {userQuery && userResults.length === 0 && <p className="py-8 text-center text-xs text-muted-foreground">No users matched.</p>}
+            {searchExtra && searchExtra.orders.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase text-muted-foreground">Orders</p>
+                {searchExtra.orders.map((o) => (
+                  <div key={o.id} className="rounded-xl bg-card p-2.5 text-xs">
+                    <p className="font-bold">{o.orderNumber} · {o.title} · ${Number(o.amount).toFixed(2)}</p>
+                    <p className="text-[10px] text-muted-foreground">{o.status} · {new Date(o.createdAt).toLocaleString()} · buyer {o.buyer ? `@${o.buyer}` : "—"} · seller {o.seller ? `@${o.seller}` : "—"}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {searchExtra && searchExtra.reports.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase text-muted-foreground">Reports</p>
+                {searchExtra.reports.map((r) => (
+                  <div key={r.id} className="rounded-xl bg-card p-2.5 text-xs">
+                    <p className="font-bold">{r.category} · {r.status}</p>
+                    <p className="text-[10px] text-muted-foreground">{new Date(r.createdAt).toLocaleString()} · about {r.subject ? `@${r.subject}` : "—"} · by {r.reporter ? `@${r.reporter}` : "—"}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {userQuery && searchExtra && userResults.length === 0 && searchExtra.orders.length === 0 && searchExtra.reports.length === 0 && <p className="py-8 text-center text-xs text-muted-foreground">Nothing matched.</p>}
+            <UserActivityDrawer userId={activityUser} onOpenChange={(o) => !o && setActivityUser(null)} />
           </div>
         )}
 
@@ -932,6 +963,7 @@ function Admin() {
         {tab === "seller_badges" && (isOwner || isAdmin) && <SellerBadgesAdmin />}
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
+        {tab === "fraud_security" && isAdmin && <FraudSecurityCenter />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch />}
         {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue />}
         {tab === "mod_disputes" && isAdmin && <AdminDisputesQueue />}

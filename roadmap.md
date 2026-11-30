@@ -377,3 +377,12 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Threaded replies and server-sent interaction notifications; identical reaction retries do not duplicate alerts.
 - [x] Marketplace saved listings with retained SOLD cards and original detail links; private/other-division listings stay unavailable.
 - [x] Shared-data approval received; exact applied protections passed isolated database tests and 72 focused tests. Real signed-in post/comment reactions, replies and refresh persistence checked using temporary private content, then cleaned up; favorites saved, read back, original listing opened and unsaved. Desktop/390px layouts checked without overflow. Sold retention tested in isolation (no real sold fixture or transaction altered); no publishing or payments.
+
+## Trust & Safety system (Nov 30 2026)
+- [x] Users tab: Activity drawer, clickable usernames, one search for username / order # / date / report or user ID
+- [x] Fraud & Security tab: 0–100 risk queue (low/medium/high), open fraud flags, active holds — read-only, no auto bans
+- [ ] Restriction appeals for members + staff appeal inbox — waits on owner approval of new database tables
+- [ ] AI listing check before publishing (counterfeit, prohibited items, scam links) + review queue — waits on approval
+- [ ] Duplicate photo/listing detection, tracking-number reuse checks — waits on approval
+- [ ] Signup protections: disposable-email block, step-up phone/email verification for risky or high-value actions — waits on approval
+- [ ] Automatic temporary holds at score 85+ with human review — waits on approval
