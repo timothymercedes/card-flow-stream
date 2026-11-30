@@ -13,6 +13,8 @@ import { AgreementModal } from "@/components/AgreementModal";
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { SellerReviewsPanel } from "@/components/SellerReviewsPanel";
 import { SellerTrustBadges } from "@/components/SellerTrustBadges";
+import { ProfileBadges } from "@/components/ProfileBadges";
+import { TrustedSellerProgress } from "@/components/TrustedSellerProgress";
 import { SellerResponseBadges } from "@/components/SellerResponseBadges";
 import { BuyerTrustBadges } from "@/components/BuyerTrustBadges";
 import { ScheduledShowsPanel } from "@/components/ScheduledShowsPanel";
@@ -340,10 +342,12 @@ function AccountProfile() {
 
         {/* Trust + response badges (own view) */}
         <div className="flex flex-wrap items-center gap-1">
-          <SellerTrustBadges sellerId={user.id} />
+          <ProfileBadges userId={user.id} />
+          <SellerTrustBadges sellerId={user.id} exclude={["verified", "trusted"]} />
           <SellerResponseBadges sellerId={user.id} />
           <BuyerTrustBadges userId={user.id} compact />
         </div>
+        <TrustedSellerProgress />
 
         {/* Failed-payment / restriction banner */}
         {restriction && (

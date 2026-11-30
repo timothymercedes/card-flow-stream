@@ -18,7 +18,7 @@ const TIER_CLS: Record<string, string> = {
   silver: "bg-slate-400/15 text-slate-200 ring-slate-300/30",
 };
 
-export function SellerTrustBadges({ sellerId, compact = false }: { sellerId: string; compact?: boolean }) {
+export function SellerTrustBadges({ sellerId, compact = false, exclude = [] }: { sellerId: string; compact?: boolean; exclude?: string[] }) {
   const [badges, setBadges] = useState<Badge[]>([]);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export function SellerTrustBadges({ sellerId, compact = false }: { sellerId: str
     let cancelled = false;
     (async () => {
       const { data } = await (supabase.rpc as any)("get_seller_badges", { _seller_id: sellerId });
-      if (!cancelled) setBadges(Array.isArray(data) ? data : []);
+      if (!cancelled) setBadges(Array.isArray(data) ? (data as Badge[]).filter((b) => !exclude.includes(b.badge)) : []);
     })();
     return () => { cancelled = true; };
   }, [sellerId]);

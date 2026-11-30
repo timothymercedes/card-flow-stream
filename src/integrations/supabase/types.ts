@@ -8483,6 +8483,69 @@ export type Database = {
           },
         ]
       }
+      seller_badge_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          metrics: Json | null
+          note: string | null
+          seller_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          metrics?: Json | null
+          note?: string | null
+          seller_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          metrics?: Json | null
+          note?: string | null
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      seller_badge_status: {
+        Row: {
+          admin_note: string | null
+          admin_state: string
+          evaluated_at: string
+          metrics: Json
+          seller_id: string
+          trusted_active: boolean
+          trusted_eligible: boolean
+          updated_at: string
+        }
+        Insert: {
+          admin_note?: string | null
+          admin_state?: string
+          evaluated_at?: string
+          metrics?: Json
+          seller_id: string
+          trusted_active?: boolean
+          trusted_eligible?: boolean
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string | null
+          admin_state?: string
+          evaluated_at?: string
+          metrics?: Json
+          seller_id?: string
+          trusted_active?: boolean
+          trusted_eligible?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       seller_commission_adjustments: {
         Row: {
           adjustment_type: string
@@ -11695,6 +11758,19 @@ export type Database = {
           username: string
         }[]
       }
+      admin_list_seller_badges: {
+        Args: never
+        Returns: {
+          admin_note: string
+          admin_state: string
+          evaluated_at: string
+          metrics: Json
+          seller_id: string
+          trusted_active: boolean
+          trusted_eligible: boolean
+          username: string
+        }[]
+      }
       admin_list_verification_requests: {
         Args: { _limit?: number }
         Returns: {
@@ -11849,6 +11925,10 @@ export type Database = {
           payout_drift: number
           scanned_orders: number
         }[]
+      }
+      admin_set_seller_badge: {
+        Args: { _action: string; _note: string; _seller: string }
+        Returns: undefined
       }
       admin_set_verification_status: {
         Args: { _reason?: string; _status: string; _target_user: string }
@@ -12282,6 +12362,10 @@ export type Database = {
           tier: Database["public"]["Enums"]["seller_trust_tier"]
         }[]
       }
+      compute_trusted_seller_metrics: {
+        Args: { _seller: string }
+        Returns: Json
+      }
       confirm_live_stream_active: {
         Args: { _stream_id: string }
         Returns: undefined
@@ -12365,6 +12449,7 @@ export type Database = {
         Returns: string
       }
       enforce_late_shipments: { Args: never; Returns: Json }
+      evaluate_trusted_seller: { Args: { _seller: string }; Returns: boolean }
       expire_listing_boosts: { Args: never; Returns: number }
       extend_flex_live_session: {
         Args: { _stream_id: string }
@@ -12444,6 +12529,7 @@ export type Database = {
           following: number
         }[]
       }
+      get_my_trusted_progress: { Args: never; Returns: Json }
       get_notify_targets: {
         Args: { _category: string; _user_ids: string[] }
         Returns: {
@@ -12474,6 +12560,14 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      get_profile_badges: {
+        Args: { _user_id: string }
+        Returns: {
+          badge: string
+          label: string
+          tier: string
+        }[]
       }
       get_seller_badges: {
         Args: { _seller_id: string }
@@ -12970,6 +13064,7 @@ export type Database = {
         Args: { _buyer: string; _code: string; _order_ids: string[] }
         Returns: number
       }
+      reevaluate_all_trusted_sellers: { Args: never; Returns: number }
       refresh_seller_shipping_analytics: { Args: never; Returns: undefined }
       refresh_seller_vip_review: {
         Args: { _seller_id: string; _week_start: string }

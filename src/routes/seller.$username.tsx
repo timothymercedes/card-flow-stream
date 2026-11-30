@@ -11,6 +11,7 @@ import { ensurePushSubscribed, pushSupported } from "@/lib/push";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { SellerTrustBadges } from "@/components/SellerTrustBadges";
+import { ProfileBadges } from "@/components/ProfileBadges";
 import { SellerResponseBadges } from "@/components/SellerResponseBadges";
 import { SellerReviewsPanel } from "@/components/SellerReviewsPanel";
 import { BuyerTrustBadges } from "@/components/BuyerTrustBadges";
@@ -455,7 +456,8 @@ function StoreContent() {
         {sellerStats && Number(sellerStats.completed_sales || 0) > 0 && (
           <div className="mb-4 space-y-2">
             <div className="flex flex-wrap items-center gap-1">
-              <SellerTrustBadges sellerId={seller.id} />
+              <ProfileBadges userId={seller.id} className="mt-1" />
+              <SellerTrustBadges sellerId={seller.id} exclude={["verified", "trusted"]} />
               <SellerResponseBadges sellerId={seller.id} />
               <BuyerTrustBadges userId={seller.id} compact />
             </div>
