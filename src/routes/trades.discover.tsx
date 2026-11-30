@@ -13,7 +13,7 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 
 export const Route = createFileRoute("/trades/discover")({
-  validateSearch: zodValidator(z.object({ q: z.string().optional() })),
+  validateSearch: zodValidator(z.object({ q: z.string().optional(), mutual: z.boolean().optional(), sort: z.string().optional() })),
   head: () => ({
     meta: [
       { title: "Trade Discovery — PullBid Live" },
@@ -36,6 +36,7 @@ type Opp = Awaited<ReturnType<typeof getTradeDiscovery>>["opportunities"][number
 function DiscoverPage() {
   const { user } = useAuth();
   const search = Route.useSearch();
+  const nav = Route.useNavigate();
   const discover = useServerFn(getTradeDiscovery);
   const q = useQuery({
     queryKey: ["trade-discovery"],
@@ -58,12 +59,13 @@ function DiscoverPage() {
 
   const term = (search.q ?? "").trim().toLowerCase();
   const opps = (q.data?.opportunities ?? []).filter((o) => {
+    if (search.mutual && !o.mutual) return false;
     if (!term) return true;
     return [...o.theyHave, ...o.iCanOffer].some((c) => {
       const reason = "reason" in c ? c.reason : "";
       return `${c.name} ${reason}`.toLowerCase().includes(term);
     });
-  });
+  }).sort((a, b) => search.sort === "most" ? b.theyHaveCount - a.theyHaveCount : 0);
 
   return (
     <AppShell>
@@ -79,6 +81,18 @@ function DiscoverPage() {
             <p className="text-xs text-muted-foreground">Collectors who own cards you need — based on your wishlist & sets in progress.</p>
           </div>
         </header>
+
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Trade filters">
+          <label className="flex min-w-[180px] flex-1 items-center gap-2 rounded-lg bg-card px-3 py-2 ring-1 ring-border">
+            <Search className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <input aria-label="Search trade cards" value={search.q ?? ""} onChange={(e) => nav({ search: (p) => ({ ...p, q: e.target.value || undefined }), replace: true })} placeholder="Search card names…" className="w-full bg-transparent text-sm outline-none" />
+          </label>
+          <select aria-label="Sort trade matches" value={search.sort === "most" ? "most" : "best"} onChange={(e) => nav({ search: (p) => ({ ...p, sort: e.target.value === "most" ? "most" : undefined }) })} className="rounded-lg bg-card px-2 py-2 text-sm ring-1 ring-border">
+            <option value="best">Best matches</option>
+            <option value="most">Most cards you need</option>
+          </select>
+          <Button type="button" size="sm" variant={search.mutual ? "default" : "outline"} aria-pressed={!!search.mutual} onClick={() => nav({ search: (p) => ({ ...p, mutual: search.mutual ? undefined : true }) })}><Repeat className="h-3.5 w-3.5" />Mutual only</Button>
+        </div>
 
         {q.isLoading && <p className="py-12 text-center text-sm text-muted-foreground">Finding trade matches…</p>}
 

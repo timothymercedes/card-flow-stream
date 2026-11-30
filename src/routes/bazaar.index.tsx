@@ -6,7 +6,8 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { AppShell } from "@/components/AppShell";
 import { ShoppingBag, ShoppingCart, Store, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BAZAAR_DEPARTMENTS, BAZAAR_PAGE_SIZE, fetchActiveStores, fetchNewProducts } from "@/lib/bazaar";
+import { BAZAAR_DEPARTMENTS, fetchActiveStores, fetchBazaarProducts, type BazaarSort } from "@/lib/bazaar";
+import { BAZAAR_PRICE_BANDS, priceBandCents } from "@/lib/shopFilters";
 import { ProductCard, StoreCard, type BazaarProductRow, type BazaarStoreRow } from "@/components/bazaar/BazaarCards";
 import { BazaarImage } from "@/components/bazaar/BazaarImage";
 import { formatCents, lowestPriceCents } from "@/lib/bazaar";
@@ -15,7 +16,7 @@ import { BAZAAR_DEPT } from '@/components/DepartmentChoiceDialog';
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 
 export const Route = createFileRoute("/bazaar/")({
-  validateSearch: zodValidator(z.object({ dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional() })),
+  validateSearch: zodValidator(z.object({ dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional(), sort: z.string().optional(), price: z.string().optional(), stock: z.boolean().optional() })),
   head: () => ({ meta: [
     { title: "PB Bazaar — Multi-Store Retail on PullBid Live" },
     { name: "description", content: "Shop supplier-sourced general merchandise in PB Bazaar, separate from member Marketplace listings and PB Store collectibles." },
@@ -28,23 +29,26 @@ export const Route = createFileRoute("/bazaar/")({
 });
 
 function BazaarHome() {
-  const { dept, type } = Route.useSearch();
+  const { dept, type, sort: rawSort, price, stock } = Route.useSearch();
+  const sort: BazaarSort = rawSort === "price_asc" || rawSort === "price_desc" ? rawSort : "newest";
+  const band = priceBandCents(price);
   const nav = Route.useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const stores = useQuery({ queryKey: ["bazaar", "stores"], queryFn: fetchActiveStores });
   const products = useInfiniteQuery({
-    queryKey: ["bazaar", "products", dept ?? ""],
+    queryKey: ["bazaar", "products", dept ?? "", sort, price ?? "", !!stock],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchNewProducts(dept, pageParam as number),
-    getNextPageParam: (last, _all, lastParam) => (last.length >= BAZAAR_PAGE_SIZE ? (lastParam as number) + 1 : undefined),
+    queryFn: ({ pageParam }) => fetchBazaarProducts(dept, pageParam as number, { sort, ...band, ...(stock ? { inStock: true } : {}) }),
+    getNextPageParam: (last, _all, lastParam) => (last.more ? (lastParam as number) + 1 : undefined),
   });
 
   const marketKey = dept ? Object.keys(BAZAAR_DEPT).find((k) => BAZAAR_DEPT[k] === dept) : undefined;
   const marketDept = marketKey ? SHOPPING_DEPARTMENTS.find((d) => d.value === marketKey) : undefined;
   const term = q.trim().toLowerCase();
   const storeList = ((stores.data ?? []) as BazaarStoreRow[]).filter((s) => (!type || s.store_type === type) && (!term || s.name.toLowerCase().includes(term)));
-  const loadedProducts = (products.data?.pages.flat() ?? []) as unknown as BazaarProductRow[];
+  const loadedProducts = [...new Map((products.data?.pages.flatMap((pg) => pg.items) ?? []).map((p) => [p.id, p])).values()] as unknown as BazaarProductRow[];
+  const activeFilters = (price ? 1 : 0) + (stock ? 1 : 0) + (sort !== "newest" ? 1 : 0);
   const productList = loadedProducts.filter((p) => !term || p.title.toLowerCase().includes(term) || (p.brand ?? "").toLowerCase().includes(term) || (p.department ?? "").toLowerCase().includes(term));
   const pill = (active: boolean) => `shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${active ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:text-foreground"}`;
   const photoKey: Record<string,string> = {Fashion:'fashion',Footwear:'footwear',Electronics:'electronics',Home:'home',Beauty:'beauty',Tools:'tools',Automotive:'automotive','Sports & Outdoors':'sports_outdoors','Toys & Hobbies':'collectibles',Collectibles:'collectibles'};
@@ -122,12 +126,30 @@ function BazaarHome() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-lg font-extrabold">All products{productList.length ? ` (${productList.length})` : ""}</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-extrabold">All products{productList.length ? ` (${productList.length}${products.hasNextPage ? "+" : ""})` : ""}</h2>
+            <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">Sort by
+              <select aria-label="Sort products" value={sort} onChange={(e) => nav({ search: (p) => ({ ...p, sort: e.target.value === "newest" ? undefined : e.target.value }) })} className="rounded-lg bg-card px-2 py-1.5 text-sm text-foreground ring-1 ring-border">
+                <option value="newest">Newest arrivals</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+              </select>
+            </label>
+          </div>
+          <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Price and availability filters">
+            {BAZAAR_PRICE_BANDS.map((b) => <button key={b.value} type="button" aria-pressed={price === b.value} className={pill(price === b.value)} onClick={() => nav({ search: (p) => ({ ...p, price: price === b.value ? undefined : b.value }) })}>{b.label}</button>)}
+            <button type="button" aria-pressed={!!stock} className={pill(!!stock)} onClick={() => nav({ search: (p) => ({ ...p, stock: stock ? undefined : true }) })}>In stock only</button>
+            {activeFilters > 0 && <button type="button" className="shrink-0 px-2 text-xs font-semibold text-primary" onClick={() => nav({ search: (p) => ({ ...p, sort: undefined, price: undefined, stock: undefined }) })}>Clear filters ({activeFilters})</button>}
+          </div>
           {products.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Retry products</Button></div> : products.isPending ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{productList.map((p) => <ProductCard key={p.id} p={p} />)}</div>
               {products.hasNextPage && <div className="mt-4 flex justify-center"><Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Loading more…" : "Load more products"}</Button></div>}
             </>
+          ) : products.hasNextPage ? (
+            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm text-muted-foreground">No matches in this batch.</p><Button variant="outline" className="mt-3" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Searching…" : "Search more products"}</Button></div>
+          ) : activeFilters > 0 ? (
+            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match these filters.</p><Button variant="outline" className="mt-3" onClick={() => nav({ search: (p) => ({ ...p, sort: undefined, price: undefined, stock: undefined }) })}>Clear filters</Button></div>
           ) : dept ? (
             <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
               <p className="text-sm font-semibold">No {dept} items are published yet.</p>

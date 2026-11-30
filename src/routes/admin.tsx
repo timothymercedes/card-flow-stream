@@ -530,7 +530,7 @@ function Admin() {
             { key: "tutorials", label: "Tutorials", count: counts.tutorials, icon: Video, admin: true },
             { key: "audit", label: "Audit Log", icon: FileText, admin: true },
             { key: "beta", label: "Beta Invites", count: counts.beta, icon: Sparkles, admin: true },
-            { key: "revenue", label: "Revenue", icon: Crown, admin: true },
+            ...(isOwner ? [{ key: "revenue" as const, label: "Revenue", icon: Crown, admin: true }] : []),
             { key: "vip", label: "VIP Reviews", icon: Trophy, admin: true },
             { key: "buyer_risk", label: "Buyer Risk", icon: ShieldCheck, admin: true },
             { key: "mod_users", label: "Mod: Users", icon: UserIcon, admin: true },
@@ -897,7 +897,7 @@ function Admin() {
         {tab === "tutorials" && isAdmin && <TutorialsAdmin />}
         {tab === "audit" && isAdmin && <AuditLogsAdmin />}
         {tab === "beta" && isAdmin && <BetaInvitesAdmin />}
-        {tab === "revenue" && isAdmin && <PlatformRevenueAdmin />}
+        {tab === "revenue" && isOwner && <PlatformRevenueAdmin />}
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch />}

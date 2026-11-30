@@ -65,6 +65,49 @@ export async function fetchNewProducts(dept?: string, page = 0) {
   return withVariants((data ?? []) as ProductHead[]);
 }
 
+export type BazaarSort = "newest" | "price_asc" | "price_desc";
+export type BazaarFilters = { sort?: BazaarSort; minCents?: number; maxCents?: number; inStock?: boolean };
+/** Variant rows read per price-ordered page; several variants can belong to one product. */
+export const BAZAAR_PRICE_PAGE_ROWS = 96;
+
+/** True when the shopper picked a price sort, price range or in-stock filter. */
+export function usesPriceQuery(f: BazaarFilters) {
+  return f.sort === "price_asc" || f.sort === "price_desc" || f.minCents !== undefined || f.maxCents !== undefined || !!f.inStock;
+}
+
+/** Unique product ids in first-seen order from price-ordered variant rows. */
+export function uniqueProductIds(rows: { product_id: string }[]) {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const r of rows) if (!seen.has(r.product_id)) { seen.add(r.product_id); out.push(r.product_id); }
+  return out;
+}
+
+/**
+ * One page of published products with sorting and filters. Price sort/range and stock read the
+ * variants table first (a joined read times out), then load those products keeping price order.
+ */
+export async function fetchBazaarProducts(dept: string | undefined, page: number, f: BazaarFilters) {
+  if (!usesPriceQuery(f)) { const items = await fetchNewProducts(dept, page); return { items, more: items.length >= BAZAAR_PAGE_SIZE }; }
+  const from = Math.max(0, Math.trunc(page)) * BAZAAR_PRICE_PAGE_ROWS;
+  let vq = supabase.from("bazaar_product_variants").select("product_id, price_cents").eq("is_active", true);
+  if (f.minCents !== undefined) vq = vq.gte("price_cents", f.minCents);
+  if (f.maxCents !== undefined) vq = vq.lte("price_cents", f.maxCents);
+  if (f.inStock) vq = vq.gt("quantity", 0);
+  vq = f.sort === "newest" || !f.sort ? vq.order("created_at", { ascending: false }) : vq.order("price_cents", { ascending: f.sort === "price_asc" });
+  const { data: vrows, error } = await vq.range(from, from + BAZAAR_PRICE_PAGE_ROWS - 1);
+  if (error) throw error;
+  const ids = uniqueProductIds((vrows ?? []) as { product_id: string }[]);
+  const more = (vrows ?? []).length >= BAZAAR_PRICE_PAGE_ROWS;
+  if (!ids.length) return { items: [], more };
+  let pq = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published").in("id", ids);
+  if (dept) pq = pq.eq("department", dept);
+  const { data, error: pErr } = await pq;
+  if (pErr) throw pErr;
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const ordered = ((data ?? []) as ProductHead[]).sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  return { items: await withVariants(ordered), more };
+}
+
 /** Search published Bazaar products by title or brand (public safe columns only). */
 export async function searchBazaarProducts(term: string, limit = 12) {
   const clean = term.replace(/[%,()*]/g, " ").trim();

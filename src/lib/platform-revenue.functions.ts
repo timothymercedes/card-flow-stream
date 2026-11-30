@@ -3,10 +3,10 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getStripe } from "@/lib/stripe.server";
 
-async function assertAdmin(supabase: any, userId: string) {
-  const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
-  const roles = ((data ?? []) as any[]).map((r) => r.role);
-  if (!roles.includes("admin") && !roles.includes("owner")) throw new Error("forbidden");
+/** Site earnings are owner-only; admins and other staff are refused. */
+async function assertOwner(supabase: any, userId: string) {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "owner" });
+  if (error || data !== true) throw new Error("forbidden: owner role required");
 }
 
 export const getPlatformRevenueSummaryFn = createServerFn({ method: "POST" })
@@ -14,7 +14,7 @@ export const getPlatformRevenueSummaryFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ sinceDays: z.number().int().min(0).max(3650).optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertAdmin(supabase, userId);
+    await assertOwner(supabase, userId);
 
     const since = data.sinceDays
       ? new Date(Date.now() - data.sinceDays * 86400000).toISOString()
@@ -83,7 +83,7 @@ export const listPlatformRevenueFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertAdmin(supabase, userId);
+    await assertOwner(supabase, userId);
     const { data: rows, error } = await supabase.rpc("admin_list_platform_revenue" as any, {
       _limit: data.limit ?? 100,
       _offset: data.offset ?? 0,

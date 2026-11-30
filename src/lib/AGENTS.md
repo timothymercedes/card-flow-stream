@@ -40,3 +40,4 @@
 - Nine-finding payment/queue/withdrawal candidates stay outside app imports and migrations; service-only atomic settlement and a separately approved cutover are required before any candidate can affect shared transactions.
 - Private-show mod access uses security_current_stream_mod; unpaid Buy Now/break holds are released by marking rows (order payment triggers settle them); promotions use fixed server packages.
 - Auction charges and offer/counter acceptance leave orders awaiting_payment (PI-bound, expected total stored) and hold the queue item; only the signed payment_intent.succeeded notification marks them paid, which converts the hold into a sale. Broadcast disable trusts only the provider-side pullbid_user_id tag, never caller-writable mappings.
+- Bazaar price sort/range/stock filters read variants first then products by id (a joined read hits the statement timeout); platform revenue server fns are owner-only via has_role.
