@@ -16,6 +16,7 @@ import { SellerReviewsPanel } from "@/components/SellerReviewsPanel";
 import { BuyerTrustBadges } from "@/components/BuyerTrustBadges";
 import { getProfileLook } from "@/lib/profileLook.functions";
 import { StorefrontListingsBrowser } from "@/components/StorefrontListingsBrowser";
+import { EmptyStoreSuggestions } from "@/components/EmptyStoreSuggestions";
 import { UpcomingShowsSection } from "@/components/UpcomingShowsSection";
 import { FollowNotificationPrefs } from "@/components/FollowNotificationPrefs";
 import { ShareButton } from "@/components/ShareButton";
@@ -566,7 +567,7 @@ function StoreContent() {
           ))}
         </nav>
 
-        {tab === "shop" && <StorefrontListingsBrowser listings={listings} featuredIds={seller.featured_listing_ids ?? []} />}
+        {tab === "shop" && <StorefrontListingsBrowser listings={listings} featuredIds={seller.featured_listing_ids ?? []} sellerId={seller.id} isOwner={!!user && user.id === seller.id} />}
         {tab === "trade" && vaultReadFailed && <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Trade items are unavailable. Please try again later.</p>}
         {tab === "trade" && !vaultReadFailed && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -578,7 +579,7 @@ function StoreContent() {
                 </div>
               </div>
             ))}
-            {!vaultCards.some((c) => c.accept_trades) && <div className="store-empty col-span-full"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>}
+            {!vaultCards.some((c) => c.accept_trades) && <div className="col-span-full"><div className="store-empty"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>{(!user || user.id !== seller.id) && <EmptyStoreSuggestions excludeSellerId={seller.id} mode="trade" />}</div>}
           </div>
         )}
         {tab === "live" && seller?.id && (

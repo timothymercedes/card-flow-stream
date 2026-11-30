@@ -4,13 +4,14 @@ import { Package, Search } from "lucide-react";
 import { matchesProductSearch } from "@/lib/marketplaceDepartments";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { Button } from "@/components/ui/button";
+import { EmptyStoreSuggestions } from "@/components/EmptyStoreSuggestions";
 import { featuredStoreListings, storefrontKindMatches, storefrontPrice } from "@/lib/storefrontPresentation";
 
 type Listing = any;
 type Sort = "newest" | "ending_soon" | "price_low" | "price_high";
 type Kind = "all" | "buy_now" | "auction" | "offer";
 
-export function StorefrontListingsBrowser({ listings, featuredIds = [] }: { listings: Listing[]; featuredIds?: string[] }) {
+export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId, isOwner = false }: { listings: Listing[]; featuredIds?: string[]; sellerId?: string; isOwner?: boolean }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
   const [kind, setKind] = useState<Kind>("all");
@@ -129,7 +130,10 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [] }: { list
       </div>
 
       {filtered.length === 0 ? (
+        <>
         <div className="store-empty"><Package /><h2>{listings.length ? "A different search, a new find." : "The collection is taking shape."}</h2><p>{listings.length ? "No items match your filters." : "No active listings right now."}</p>{listings.length > 0 && <Button variant="outline" onClick={() => { setQ(""); setKind("all"); setCondition("all"); setCategory("all"); setMaxPrice(""); }}>Clear filters</Button>}</div>
+        {listings.length === 0 && !isOwner && <EmptyStoreSuggestions excludeSellerId={sellerId} />}
+        </>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {filtered.map((l) => {

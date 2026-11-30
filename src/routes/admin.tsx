@@ -18,6 +18,7 @@ import { PlatformRevenueAdmin } from "@/components/admin/PlatformRevenueAdmin";
 import { AdminVipQueue } from "@/components/admin/AdminVipQueue";
 import { BuyerRiskQueue } from "@/components/admin/BuyerRiskQueue";
 import { AdminUserSearch } from "@/components/admin/AdminUserSearch";
+import { AdminUserPicker } from "@/components/admin/AdminUserPicker";
 import { AdminReportsQueue } from "@/components/admin/AdminReportsQueue";
 import { AdminDisputesQueue } from "@/components/admin/AdminDisputesQueue";
 import { AdminEvidenceQueue } from "@/components/admin/AdminEvidenceQueue";
@@ -137,8 +138,9 @@ function Admin() {
   }
 
   async function assignRole() {
-    if (!roleForm.username) return toast.error("Enter a username");
-    const { data: prof } = await supabase.from("profiles").select("id").eq("username", roleForm.username).maybeSingle();
+    const uname = roleForm.username.trim().replace(/^@+/, "");
+    if (!uname) return toast.error("Enter a username");
+    const { data: prof } = await supabase.from("profiles").select("id").ilike("username", uname).maybeSingle();
     if (!prof) return toast.error("User not found");
     const { error } = await (supabase.rpc as any)("admin_assign_role", { _target_user: (prof as any).id, _role: roleForm.role });
     if (error) return toast.error(error.message);
@@ -185,7 +187,7 @@ function Admin() {
     if (ids.length) {
       const { data: profs } = await supabase.from("profiles").select("id, username, shop_name").in("id", ids);
       const m = new Map(((profs as any[]) || []).map((p) => [p.id, p]));
-      rows.forEach((r: any) => { const p = m.get(r.user_id); r.current = p ? `@${p.username}${p.shop_name ? ` · ${p.shop_name}` : ""}` : r.user_id.slice(0, 8); });
+      rows.forEach((r: any) => { const p = m.get(r.user_id); r.username = p?.username ?? null; r.current = p ? `@${p.username}${p.shop_name ? ` · ${p.shop_name}` : ""}` : r.user_id.slice(0, 8); });
     }
     setNameChanges(rows);
   }
@@ -579,7 +581,7 @@ function Admin() {
                       <td className="p-3"><span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{r.kind}</span></td>
                       <td className="p-3 text-muted-foreground line-through">{r.old}</td>
                       <td className="p-3 font-bold">{r.next}</td>
-                      <td className="p-3"><Link to="/admin/identity/$id" params={{ id: r.user_id }} className="text-primary hover:underline">{r.current}</Link></td>
+                      <td className="p-3">{r.username ? <Link to="/@{$username}" params={{ username: r.username }} className="text-primary hover:underline">{r.current}</Link> : <span className="text-muted-foreground">{r.current}</span>}</td>
                       <td className="p-3 capitalize">{r.by}</td>
                     </tr>
                   ))}
@@ -858,8 +860,7 @@ function Admin() {
           <div className="space-y-3">
             <div className="rounded-xl bg-card p-4 space-y-2">
               <p className="flex items-center gap-2 text-sm font-bold"><UserCog className="h-4 w-4" /> Assign role</p>
-              <input placeholder="Username" value={roleForm.username} onChange={(e) => setRoleForm({ ...roleForm, username: e.target.value })}
-                className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
+              <AdminUserPicker value={roleForm.username} onChange={(username) => setRoleForm({ ...roleForm, username })} />
               <select value={roleForm.role} onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value as Role })}
                 className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none">
                 {isOwner && <option value="admin">Admin</option>}

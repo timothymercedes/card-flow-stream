@@ -89,7 +89,7 @@ function DiscoverPage() {
     debounceRef.current = window.setTimeout(async () => {
       const like = `%${q}%`;
       const [{ data: users }, { data: cards }, { data: streamsByTitle }, { data: queueMatches }] = await Promise.all([
-        (supabase.rpc as any)("search_users", { _query: q, _limit: 25 }),
+        (supabase.rpc as any)("search_users", { _query: q.replace(/^@+/, ""), _limit: 25 }),
         searchMarketplace(q,"all",{},1,20).then(result => ({ data: result.items })).catch(() => ({ data: [] })),
         supabase.from("live_streams")
           .select("id,title,thumbnail_url,seller_id,current_item")
