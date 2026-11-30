@@ -1,3 +1,5 @@
+import { useServerFn } from "@tanstack/react-start";
+import { screenListingFn } from "@/lib/trustSafety.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -72,6 +74,7 @@ function BulkSell() {
     setTray((t) => t.filter((u) => u !== url));
   }
 
+  const screenListing = useServerFn(screenListingFn);
   const errors = items.map((it) => validateBulkItem(it));
   const ready = items.length > 0 && errors.every((e) => !e);
 
@@ -82,9 +85,16 @@ function BulkSell() {
       const { data: prof } = await supabase.from("profiles").select("is_seller").eq("id", user.id).maybeSingle();
       if (!prof?.is_seller) await supabase.from("profiles").update({ is_seller: true }).eq("id", user.id);
       // One insert = all listings publish together or none do.
-      const { error } = await supabase.from("listings").insert(items.map((it) => bulkItemToListing(it, user.id)) as any);
+      // Rows start as drafts; each goes public only after the same safety screening single listings get.
+      const { data: created, error } = await supabase.from("listings").insert(items.map((it) => ({ ...bulkItemToListing(it, user.id), visibility: "draft" })) as any).select("id");
       if (error) return toast.error(`Batch not published: ${error.message}`);
-      toast.success(`${items.length} listings published`);
+      let held = 0;
+      for (const row of (created ?? []) as { id: string }[]) {
+        const r = await screenListing({ data: { listingId: row.id } }).catch(() => null);
+        if (r?.outcome === "in_review") held++;
+      }
+      if (held) toast.message(`${items.length - held} listings published; ${held} getting a quick safety review before going live.`);
+      else toast.success(`${items.length} listings published`);
       nav({ to: "/my-listings" });
     } finally { setPublishing(false); }
   }

@@ -1,3 +1,4 @@
+import { isPlausibleTracking } from "@/lib/listingScreening";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SellerCommissionCard } from "@/components/SellerCommissionCard";
 import { useEffect, useMemo, useState } from "react";
@@ -384,6 +385,7 @@ function SellerHub() {
   async function ship(o: any) {
     const tn = tracking[o.id];
     if (!tn) return toast.error("Add tracking number");
+    if (!isPlausibleTracking(tn)) return toast.error("That doesn't look like a real tracking number. Copy it from your shipping label.");
     const c = carrier[o.id] || null;
     const { error } = await supabase.from("orders").update({
       status: "shipped", tracking_number: tn, carrier: c, shipped_at: new Date().toISOString(),

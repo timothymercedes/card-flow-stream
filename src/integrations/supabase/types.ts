@@ -5379,6 +5379,7 @@ export type Database = {
           categories: string[]
           created_at: string
           id: string
+          image_sha256: string | null
           listing_id: string
           model: string | null
           reasons: string | null
@@ -5393,6 +5394,7 @@ export type Database = {
           categories?: string[]
           created_at?: string
           id?: string
+          image_sha256?: string | null
           listing_id: string
           model?: string | null
           reasons?: string | null
@@ -5407,6 +5409,7 @@ export type Database = {
           categories?: string[]
           created_at?: string
           id?: string
+          image_sha256?: string | null
           listing_id?: string
           model?: string | null
           reasons?: string | null

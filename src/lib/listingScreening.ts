@@ -18,3 +18,17 @@ export function decideVerdict(raw: unknown): ScreenResult {
 export function publishAfterScreen(v: ScreenVerdict): boolean {
   return v === "allow" || v === "unchecked";
 }
+
+/** A main photo already used by a different seller always needs a human look, whatever the AI said. */
+export function applyDuplicateImage(r: ScreenResult): ScreenResult {
+  return { verdict: r.verdict === "block" ? "block" : "review", riskScore: Math.max(r.riskScore, 60), categories: [...new Set([...r.categories, "duplicate_image"])], reasons: `${r.reasons} | main photo matches another seller's listing`.slice(0, 600) };
+}
+
+/** Mirrors the database tracking check so sellers get a friendly message before saving. */
+export function isPlausibleTracking(raw: string): boolean {
+  const t = raw.replace(/[\s-]/g, "").toUpperCase();
+  if (t.length < 8 || t.length > 40 || !/^[A-Z0-9]+$/.test(t)) return false;
+  if (/^(.)\1+$/.test(t)) return false;
+  if ("01234567890123456789012345678901234567890".includes(t) || "98765432109876543210987654321098765432109".includes(t)) return false;
+  return !/(TEST|FAKE|NONE|NULL|XXXX)/.test(t);
+}
