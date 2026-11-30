@@ -17,6 +17,15 @@
 
 # Current work
 
+## Nine selected security findings (Nov 30, 2026)
+- [x] Caller-scoped secret achievements and blocked Arena badges fixed; safe roster/discovery/replay and fresh accepted-source playback mitigations tested in app source.
+- [x] Prepare isolated pending-only seller/counter/auction payment contracts and atomic settlement prototype; preserve intentional custom promotion budgets with tests.
+- [x] Disposable SQL tests pass for private audience/withdrawal, direct battle-log protection, queue sale-state/payment checks and atomic prototype rollback/dedupe.
+- [x] Full app suite 1,022 passed + 3 later bearer tests, nine pre-existing skipped; 37 review tests; real owner read-only Rewards/MeekM profile checks; basic rescan and build OK. See docs/security-nine-nov30-review.md.
+- [ ] Complete private-room/track/withdrawal, direct historical-log permission and forged-sale enforcement — blocked by separate approval of unapplied SQL candidates.
+- [ ] Wire production-equivalent sandbox provider signature/payment adapters and complete concurrency/end-to-end verification before separately approved payment cutover; current three synchronous settlement paths unchanged.
+- [ ] Promotion scan warning remains active: custom budgets are deliberate, fixed-package pricing is not approved. No deployment authorized.
+
 ## Personal profile follow-up (Nov 30, 2026)
 - [x] Full, uncropped portrait and shared enlarged viewer; authorized avatars now in Photos. Real owner picture and gallery enlargement verified on phone/desktop; visitor uses the same viewer but MeekM has no picture to exercise.
 - [x] Distinct Post labels, per-tab owner actions and accessible audience selection; homepage privacy-checked personal photo, approved store-logo fallback and two-letter initials. Real owner photo appears in homepage feed; 1,008 tests pass, nine pre-existing isolated tests skipped.

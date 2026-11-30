@@ -68,18 +68,20 @@ export const syncCollectorRewards = createServerFn({ method: "POST" })
 export const getRewardsOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { userId } = context;
+    const { userId, supabase } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const [{ data: wallet }, { data: defs }, { data: claims }, { data: ach }, { data: userAch }, { data: tx }] =
+    const [{ data: wallet }, { data: defs }, { data: claims }, { data: ach, error: achievementError }, { data: userAch }, { data: tx }] =
       await Promise.all([
         supabaseAdmin.from("credit_wallets").select("balance, lifetime_earned, lifetime_spent").eq("user_id", userId).maybeSingle(),
         supabaseAdmin.from("reward_definitions").select("*").eq("is_active", true).order("sort_order"),
         supabaseAdmin.from("reward_claims").select("*").eq("user_id", userId),
-        supabaseAdmin.from("achievements").select("*").order("sort_order"),
+        supabase.from("achievements").select("*").order("sort_order"),
         supabaseAdmin.from("user_achievements").select("achievement_id, unlocked_at").eq("user_id", userId),
         supabaseAdmin.from("credit_transactions").select("amount, balance_after, source, description, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(50),
       ]);
+
+    if (achievementError) throw new Error("Achievements are temporarily unavailable.");
 
     const defMap = new Map<string, any>((defs ?? []).map((d: any) => [d.id, d]));
     const unlockedAch = new Set((userAch ?? []).map((a: any) => a.achievement_id));

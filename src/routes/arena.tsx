@@ -66,6 +66,10 @@ export const Route = createFileRoute("/arena")({
     meta: [
       { title: "PullBid Arena — Battle Your Digital Companions" },
       { name: "description", content: "Unlock digital companions from your real card collection, train them, and battle other collectors. Real cards are never at risk." },
+      { property: "og:title", content: "PullBid Arena — Battle Your Digital Companions" },
+      { property: "og:description", content: "Discover collectors and battle digital companions while your real cards stay safe." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ArenaPage,
@@ -139,6 +143,10 @@ function ArenaPage() {
   const postFeedFn = useServerFn(postBattleToFeed);
   const fighterFn = useServerFn(ensureCompanionFighter);
   const canLoadArena = !!user && !!session && !authLoading;
+  useEffect(() => {
+    setProfileUserId(null); setBattleResult(null); setReplay(null); setSelectedMine(null);
+    setBattleFor(null); setTrainFor(null); setStatsFor(null); setCustomizeFor(null);
+  }, [user?.id]);
 
   // Generate a card-accurate battle figure once per companion (cached server-side).
   const fighterM = useMutation({
@@ -157,7 +165,7 @@ function ArenaPage() {
 
 
   const myQ = useQuery({
-    queryKey: ["arena", "mine"],
+    queryKey: ["arena", "mine", user?.id],
     queryFn: () => listFn(),
     enabled: canLoadArena,
     retry: false,
@@ -169,14 +177,14 @@ function ArenaPage() {
   );
 
   const oppQ = useQuery({
-    queryKey: ["arena", "opponents", category],
+    queryKey: ["arena", "opponents", user?.id, category],
     queryFn: () => oppFn({ data: { category } }),
     enabled: canLoadArena,
     retry: false,
   });
 
   const historyQ = useQuery({
-    queryKey: ["arena", "history"],
+    queryKey: ["arena", "history", user?.id],
     queryFn: () => historyFn(),
     enabled: canLoadArena,
     retry: false,
@@ -184,7 +192,7 @@ function ArenaPage() {
 
   const claimsFn = useServerFn(getMissionClaims);
   const claimFn = useServerFn(claimMission);
-  const claimsQ = useQuery({ queryKey: ["arena", "claims"], queryFn: () => claimsFn(), enabled: canLoadArena, retry: false });
+  const claimsQ = useQuery({ queryKey: ["arena", "claims", user?.id], queryFn: () => claimsFn(), enabled: canLoadArena, retry: false });
   const claimM = useMutation({
     mutationFn: (missionKey: string) => claimFn({ data: { missionKey } }),
     onSuccess: (r) => {
@@ -195,24 +203,24 @@ function ArenaPage() {
     onError: (e: any) => toast.error(e?.message || "Could not claim reward"),
   });
 
-  const badgesQ = useQuery({ queryKey: ["arena", "badges"], queryFn: () => badgesFn(), enabled: canLoadArena, retry: false });
-  const cosmeticsQ = useQuery({ queryKey: ["arena", "cosmetics"], queryFn: () => cosmeticsFn(), enabled: canLoadArena, retry: false });
+  const badgesQ = useQuery({ queryKey: ["arena", "badges", user?.id], queryFn: () => badgesFn(), enabled: canLoadArena, retry: false });
+  const cosmeticsQ = useQuery({ queryKey: ["arena", "cosmetics", user?.id], queryFn: () => cosmeticsFn(), enabled: canLoadArena, retry: false });
   const equipped = useMemo(() => equippedClasses(cosmeticsQ.data?.owned), [cosmeticsQ.data]);
-  const recentQ = useQuery({ queryKey: ["arena", "recent"], queryFn: () => recentFn(), enabled: canLoadArena, retry: false });
+  const recentQ = useQuery({ queryKey: ["arena", "recent", user?.id], queryFn: () => recentFn(), enabled: canLoadArena, retry: false });
   const searchQ = useQuery({
-    queryKey: ["arena", "collectors", searchTerm],
+    queryKey: ["arena", "collectors", user?.id, searchTerm],
     queryFn: () => searchFn({ data: { query: searchTerm } }),
     enabled: canLoadArena,
     retry: false,
   });
   const profileQ = useQuery({
-    queryKey: ["arena", "profile", profileUserId],
-    queryFn: () => profileFn({ data: { userId: profileUserId! } }),
+    queryKey: ["arena", "profile", user?.id, profileUserId],
+    queryFn: () => { if (!profileUserId) throw new Error("Choose a collector."); return profileFn({ data: { userId: profileUserId } }); },
     enabled: canLoadArena && !!profileUserId,
     retry: false,
   });
 
-  const lbQ = useQuery({ queryKey: ["arena", "leaderboards", category], queryFn: () => lbFn({ data: { category } }) });
+  const lbQ = useQuery({ queryKey: ["arena", "leaderboards", user?.id, category], queryFn: () => lbFn({ data: { category } }), enabled: !authLoading });
 
   const syncM = useMutation({
     mutationFn: () => syncFn(),

@@ -13,6 +13,7 @@ import { arenaCategoryFor } from "@/lib/arenaCategories";
 import { MISSION_MAP } from "@/lib/arenaTraining";
 import { ARENA_DAILY_CHALLENGES, CHALLENGE_MAP } from "@/lib/arenaChallenges";
 import { COSMETIC_MAP } from "@/lib/arenaCosmetics";
+import { ARENA_PUBLIC_COLUMNS, filterArenaAuthors, publicArenaRounds, requireArenaAudience } from './arenaPrivacy';
 
 
 type CompanionRow = {
@@ -156,11 +157,14 @@ export const getPublicCompanions = createServerFn({ method: "GET" })
   .inputValidator((d: { userId: string }) => d)
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { arenaRequestViewer } = await import('./arenaAudience.server');
+    const viewerId = await arenaRequestViewer(supabaseAdmin);
     const { data: rows, error } = await supabaseAdmin
-      .from("arena_companions").select("*").eq("user_id", data.userId)
+      .from("arena_companions").select(ARENA_PUBLIC_COLUMNS).eq("user_id", data.userId)
       .order("wins", { ascending: false });
     if (error) throw new Error(error.message);
-    return { companions: ((rows || []) as unknown as CompanionRow[]).map(publicProjection) };
+    const visible = await filterArenaAuthors(supabaseAdmin, (rows || []) as unknown as CompanionRow[], viewerId);
+    return { companions: visible.map(publicProjection) };
   });
 
 // ---- Find opponents (other users' companions, limited stats) ----
@@ -175,7 +179,7 @@ export async function fetchOpponentsCore(
   category?: string,
   community?: string,
 ) {
-  let q = admin.from("arena_companions").select("*").neq("user_id", userId).limit(60);
+  let q = admin.from("arena_companions").select(ARENA_PUBLIC_COLUMNS).neq("user_id", userId).limit(60);
   if (category && category !== "all") q = q.eq("arena_category", category);
   else if (community && community !== "general") q = q.eq("community", community);
   const { data: rows, error } = await q;
@@ -193,7 +197,8 @@ export const findOpponents = createServerFn({ method: "POST" })
     const { userId } = context;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      return await fetchOpponentsCore(supabaseAdmin, userId, data.category, data.community);
+      const result = await fetchOpponentsCore(supabaseAdmin, userId, data.category, data.community);
+      return { opponents: await filterArenaAuthors(supabaseAdmin, result.opponents, userId) };
     } catch (err) {
       console.error("findOpponents failed:", err);
       return { opponents: [] as ReturnType<typeof publicProjection>[] };
@@ -223,7 +228,8 @@ async function resolvePvpBattle(
     const mp = power(me); const tp = power(them);
     const w = mp >= tp ? "mine" : "theirs";
     if (w === "mine") myRounds++; else theirRounds++;
-    log.push({ round: r, mine: Math.round(mp), theirs: Math.round(tp), winner: w });
+    // Outcome-only counters preserve the animation contract without revealing private combat power.
+    log.push({ round: r, mine: w === "mine" ? 1 : 0, theirs: w === "theirs" ? 1 : 0, winner: w });
   }
   const iWon = myRounds > theirRounds;
   const winner = iWon ? me : them;
@@ -304,6 +310,10 @@ export const challengeAndResolve = createServerFn({ method: "POST" })
     if (e1 || !mine) throw new Error("Your companion was not found");
     if (mine.user_id !== userId) throw new Error("Not your companion");
 
+    const { data: opponentOwner, error: ownerError } = await supabaseAdmin
+      .from("arena_companions").select("user_id").eq("id", data.opponentCompanionId).maybeSingle();
+    if (ownerError || !opponentOwner) throw new Error("Opponent companion not found");
+    await requireArenaAudience(context.supabase, opponentOwner.user_id);
     const { data: opp, error: e2 } = await supabaseAdmin
       .from("arena_companions").select("*").eq("id", data.opponentCompanionId).maybeSingle();
     if (e2 || !opp) throw new Error("Opponent companion not found");
@@ -324,6 +334,7 @@ export const challengeUser = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { userId } = context;
     if (data.targetUserId === userId) throw new Error("You cannot battle yourself");
+    await requireArenaAudience(context.supabase, data.targetUserId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: mine, error: e1 } = await supabaseAdmin
@@ -638,22 +649,24 @@ export const getLeaderboards = createServerFn({ method: "GET" })
   .inputValidator((d?: { category?: string }) => ({ category: d?.category ?? "all" }))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { arenaRequestViewer } = await import('./arenaAudience.server');
+    const viewerId = await arenaRequestViewer(supabaseAdmin);
     const cat = data.category;
     const scope = (q: any) => (cat && cat !== "all" ? q.eq("arena_category", cat) : q);
 
     const [mostWins, longestStreak] = await Promise.all([
-      scope(supabaseAdmin.from("arena_companions").select("*")).order("wins", { ascending: false }).limit(20),
-      scope(supabaseAdmin.from("arena_companions").select("*")).order("longest_win_streak", { ascending: false }).limit(20),
+      scope(supabaseAdmin.from("arena_companions").select(ARENA_PUBLIC_COLUMNS)).order("wins", { ascending: false }).limit(20),
+      scope(supabaseAdmin.from("arena_companions").select(ARENA_PUBLIC_COLUMNS)).order("longest_win_streak", { ascending: false }).limit(20),
     ]);
-    const projW = ((mostWins.data || []) as unknown as CompanionRow[]).map(publicProjection);
-    const projS = ((longestStreak.data || []) as unknown as CompanionRow[]).map(publicProjection);
+    const projW = (await filterArenaAuthors(supabaseAdmin, (mostWins.data || []) as unknown as CompanionRow[], viewerId)).map(publicProjection);
+    const projS = (await filterArenaAuthors(supabaseAdmin, (longestStreak.data || []) as unknown as CompanionRow[], viewerId)).map(publicProjection);
 
     // Top trainers: aggregate season_wins by user (within scope).
     const { data: all } = await scope(
       supabaseAdmin.from("arena_companions").select("user_id, season_wins, wins, trophies"),
     );
     const byUser = new Map<string, { user_id: string; season_wins: number; wins: number; trophies: number }>();
-    for (const r of (all || []) as any[]) {
+    for (const r of await filterArenaAuthors(supabaseAdmin, (all || []) as Array<{ user_id: string; season_wins: number; wins: number; trophies: number }>, viewerId)) {
       const e = byUser.get(r.user_id) || { user_id: r.user_id, season_wins: 0, wins: 0, trophies: 0 };
       e.season_wins += r.season_wins; e.wins += r.wins; e.trophies += r.trophies;
       byUser.set(r.user_id, e);
@@ -690,11 +703,12 @@ export const searchCollectors = createServerFn({ method: "POST" })
     if (data.query) pq = pq.ilike("username", `%${data.query}%`);
     const { data: profiles, error } = await pq;
     if (error) throw new Error(error.message);
-    const ids = (profiles || []).map((p: any) => p.id);
+    const visibleProfiles = await filterArenaAuthors(supabaseAdmin, (profiles || []).map((p: any) => ({ ...p, user_id: p.id })), userId);
+    const ids = visibleProfiles.map((p: any) => p.id);
     if (ids.length === 0) return { collectors: [] as any[] };
 
     const { data: comps } = await supabaseAdmin
-      .from("arena_companions").select("*").in("user_id", ids);
+      .from("arena_companions").select(ARENA_PUBLIC_COLUMNS).in("user_id", ids);
     const byUser = new Map<string, CompanionRow[]>();
     for (const c of ((comps || []) as unknown as CompanionRow[])) {
       const arr = byUser.get(c.user_id) || []; arr.push(c); byUser.set(c.user_id, arr);
@@ -703,7 +717,7 @@ export const searchCollectors = createServerFn({ method: "POST" })
       .from("follows").select("followee_id").eq("follower_id", userId).in("followee_id", ids);
     const following = new Set((follows || []).map((f: any) => f.followee_id));
 
-    const collectors = (profiles || []).map((p: any) => {
+    const collectors = visibleProfiles.map((p: any) => {
       const agg = aggregateUser(byUser.get(p.id) || []);
       return {
         user_id: p.id, username: p.username, avatar_url: p.avatar_url,
@@ -719,6 +733,7 @@ export const getArenaProfile = createServerFn({ method: "POST" })
   .inputValidator((d: { userId: string }) => d)
   .handler(async ({ context, data }) => {
     const { userId } = context;
+    await requireArenaAudience(context.supabase, data.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: profile } = await supabaseAdmin
@@ -726,12 +741,13 @@ export const getArenaProfile = createServerFn({ method: "POST" })
     if (!profile) throw new Error("Collector not found");
 
     const { data: comps } = await supabaseAdmin
-      .from("arena_companions").select("*").eq("user_id", data.userId).order("arena_rank", { ascending: false });
+      .from("arena_companions").select(ARENA_PUBLIC_COLUMNS).eq("user_id", data.userId).order("arena_rank", { ascending: false });
     const rows = (comps || []) as unknown as CompanionRow[];
     const agg = aggregateUser(rows);
 
-    const { data: badges } = await supabaseAdmin
+    const { data: badges, error: badgeError } = await context.supabase
       .from("arena_badges").select("badge_key").eq("user_id", data.userId);
+    if (badgeError) throw new Error("Collector unavailable.");
     const { data: f } = await supabaseAdmin
       .from("follows").select("followee_id").eq("follower_id", userId).eq("followee_id", data.userId).maybeSingle();
 
@@ -791,8 +807,9 @@ export const getRecentOpponents = createServerFn({ method: "GET" })
 
     const { data: profiles } = await supabaseAdmin
       .from("profiles").select("id, username, avatar_url").in("id", ids);
-    const pmap = new Map((profiles || []).map((p: any) => [p.id, p]));
-    const opponents = ids.map((id) => {
+    const visibleProfiles = await filterArenaAuthors(supabaseAdmin, (profiles || []).map((p: any) => ({ ...p, user_id: p.id })), userId);
+    const pmap = new Map(visibleProfiles.map((p: any) => [p.id, p]));
+    const opponents = ids.filter(id => pmap.has(id)).map((id) => {
       const p = pmap.get(id) as any;
       return {
         user_id: id, username: p?.username ?? "Collector",
@@ -1127,6 +1144,11 @@ export const getBattleReplay = createServerFn({ method: "POST" })
     const iAmChallenger = b.challenger_id === userId;
     const iAmOpponent = b.opponent_id === userId;
     if (!iAmChallenger && !iAmOpponent) throw new Error("This is not your battle");
+    if (b.battle_type !== "pve" && b.battle_type !== "boss") {
+      const otherUserId = iAmChallenger ? b.opponent_id : b.challenger_id;
+      if (!otherUserId) throw new Error("Opponent unavailable.");
+      await requireArenaAudience(context.supabase, otherUserId);
+    }
 
     const ids = [b.challenger_companion_id, b.opponent_companion_id].filter(Boolean) as string[];
     const { data: comps } = await supabaseAdmin
@@ -1136,7 +1158,8 @@ export const getBattleReplay = createServerFn({ method: "POST" })
     const opponentC = b.opponent_companion_id ? (cmap.get(b.opponent_companion_id) as any) : null;
 
     // The stored log is always from the challenger's perspective ("mine").
-    const rawLog = (b.log || []) as ReplayLog;
+    const storedLog = (b.log || []) as ReplayLog;
+    const rawLog = b.battle_type === "pve" || b.battle_type === "boss" ? storedLog : publicArenaRounds(storedLog);
     const log: ReplayLog = iAmChallenger
       ? rawLog
       : rawLog.map((r) => ({ round: r.round, mine: r.theirs, theirs: r.mine, winner: r.winner === "mine" ? "theirs" : "mine" }));

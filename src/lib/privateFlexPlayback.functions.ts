@@ -18,10 +18,13 @@ export async function issuePrivateFlexPlayback({ data, context, signing }: {
 
     let acceptedParticipant = false;
     if (stream.seller_id !== userId) {
-      const { data: participant, error: participantError } = await supabase.from('stream_collab_participants')
-        .select('id').eq('stream_id', data.streamId).eq('user_id', userId).maybeSingle();
-      if (participantError) throw new Error('Private playback authorization is temporarily unavailable.');
-      acceptedParticipant = !!participant;
+      const [participant, invite, request] = await Promise.all([
+        supabase.from('stream_collab_participants').select('id').eq('stream_id', data.streamId).eq('user_id', userId).maybeSingle(),
+        supabase.from('stream_collab_invites').select('id').eq('stream_id', data.streamId).eq('host_id', stream.seller_id).eq('invitee_id', userId).eq('status', 'accepted').limit(1),
+        supabase.from('stream_collab_join_requests').select('id').eq('stream_id', data.streamId).eq('host_id', stream.seller_id).eq('requester_id', userId).eq('status', 'accepted').limit(1),
+      ]);
+      if (participant.error || invite.error || request.error) throw new Error('Private playback authorization is temporarily unavailable.');
+      acceptedParticipant = !!participant.data && ((invite.data?.length ?? 0) > 0 || (request.data?.length ?? 0) > 0);
     }
     if (!canAuthorizePrivateFlexPlayback({
       userId,

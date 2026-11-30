@@ -18,6 +18,10 @@ export const Route = createFileRoute("/rewards")({
     meta: [
       { title: "Rewards Center — PullBid Live" },
       { name: "description", content: "Claim set completion rewards, collector milestones, achievements, and PullBid Credits." },
+      { property: "og:title", content: "Rewards Center — PullBid Live" },
+      { property: "og:description", content: "Track your collecting achievements, milestones and PullBid Credits." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: RewardsPage,
@@ -33,7 +37,7 @@ function RewardsPage() {
   const claim = useServerFn(claimReward);
 
   const q = useQuery({
-    queryKey: ["rewards-overview"],
+    queryKey: ["rewards-overview", user?.id],
     queryFn: () => getOverview(),
     enabled: !!user,
   });

@@ -20,13 +20,15 @@ beforeAll(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function database(stream: Record<string, unknown> | null, participant: { id: string } | null = null, fail = false) {
+function database(stream: Record<string, unknown> | null, participant: { id: string } | null = null, fail = false, acceptedSource = !!participant) {
   return {
     from(table: string) {
       const query = {
         select: () => query,
         eq: () => query,
+        limit: () => query,
         maybeSingle: async () => fail ? { data: null, error: { message: 'private database detail' } } : { data: table === 'live_streams' ? stream : participant, error: null },
+        then: (resolve: (result: { data: Array<{ id: string }>; error: null }) => void) => resolve({ data: acceptedSource ? [{ id: 'accepted-source' }] : [], error: null }),
       };
       return query;
     },
@@ -42,7 +44,7 @@ function configureSigning() {
   vi.stubEnv('CLOUDFLARE_STREAM_SIGNING_KEY_ID', keyId);
   vi.stubEnv('CLOUDFLARE_STREAM_SIGNING_JWK', encodedJwk);
 }
-function tokenFrom(url: string) { return new URL(url).pathname.split('/')[1]!; }
+function tokenFrom(url: string) { const token = new URL(url).pathname.split('/')[1]; if (!token) throw new Error('Token missing'); return token; }
 
 describe('private Flex authenticated playback authorization', () => {
   it('issues a five-minute signed path token to the host without exposing key material', async () => {
@@ -67,6 +69,10 @@ describe('private Flex authenticated playback authorization', () => {
     for (const patch of [{ is_private: false }, { status: 'ended' }, { is_active: false }, { mode: 'auction' }, { stream_type: 'auction' }]) {
       await expect(handler({ data: { streamId }, context: { userId: 'host', supabase: database({ ...privateStream, ...patch }) } })).rejects.toThrow('host and accepted participants');
     }
+  });
+  it('refuses a new playback token after accepted invitation withdrawal even with stale membership', async () => {
+    configureSigning();
+    await expect(handler({ data: { streamId }, context: { userId: 'removed', supabase: database(privateStream, { id: 'stale-membership' }, false, false) } })).rejects.toThrow('host and accepted participants');
   });
   it('fails closed with an explicit provider setup blocker when signing is absent', async () => {
     await expect(handler({ data: { streamId }, context: { userId: 'host', supabase: database(privateStream) } })).rejects.toThrow('signing setup');

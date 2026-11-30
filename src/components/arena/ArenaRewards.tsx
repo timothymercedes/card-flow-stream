@@ -33,9 +33,9 @@ export function ArenaRewards({ category = "all" }: { category?: string }) {
   const claimSetFn = useServerFn(claimSetReward);
   const canLoadArena = !!user && !!session && !authLoading;
 
-  const challQ = useQuery({ queryKey: ["arena", "challenges"], queryFn: () => challengesFn(), enabled: canLoadArena, retry: false });
-  const cosmQ = useQuery({ queryKey: ["arena", "cosmetics"], queryFn: () => cosmeticsFn(), enabled: canLoadArena, retry: false });
-  const setQ = useQuery({ queryKey: ["arena", "set-rewards"], queryFn: () => setRewardsFn(), enabled: canLoadArena, retry: false });
+  const challQ = useQuery({ queryKey: ["arena", "challenges", user?.id], queryFn: () => challengesFn(), enabled: canLoadArena, retry: false });
+  const cosmQ = useQuery({ queryKey: ["arena", "cosmetics", user?.id], queryFn: () => cosmeticsFn(), enabled: canLoadArena, retry: false });
+  const setQ = useQuery({ queryKey: ["arena", "set-rewards", user?.id], queryFn: () => setRewardsFn(), enabled: canLoadArena, retry: false });
 
   const claimM = useMutation({
     mutationFn: (key: string) => claimFn({ data: { challengeKey: key } }),
