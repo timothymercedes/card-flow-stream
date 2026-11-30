@@ -77,6 +77,7 @@ export function MoreFromSeller({
             .eq("seller_id", sellerId)
             .neq("id", excludeId)
             .gt("expires_at", nowIso)
+            .eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
             .order("created_at", { ascending: false })
             .limit(12),
         );
@@ -99,6 +100,7 @@ export function MoreFromSeller({
           .eq("category", category)
           .neq("id", excludeId)
           .gt("expires_at", nowIso)
+            .eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
           .order("created_at", { ascending: false })
           .limit(20);
         if (sellerId) q = q.neq("seller_id", sellerId);

@@ -21,7 +21,7 @@ export default function PublicLanding() {
     (async () => {
       const [{ data: s }, { data: l }, [{ count: live }, { count: coll }, { count: ll }]] = await Promise.all([
         supabase.from("live_streams").select("id,title,thumbnail_url,current_bid,category").eq("status","live").eq('is_demo',false).eq('is_private',false).order("created_at",{ascending:false}).limit(6),
-        supabase.from("listings").select("id,title,image_url,price,category").order("created_at",{ascending:false}).limit(8),
+        supabase.from("listings").select("id,title,image_url,price,category").eq("channel","marketplace").eq("visibility","public").eq("is_demo",false).is("closed_at",null).gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(8),
         Promise.all([
           supabase.from("live_streams").select("id",{count:"exact",head:true}).eq("status","live").eq('is_demo',false).eq('is_private',false),
           supabase.from("profiles").select("*",{count:"exact",head:true}),

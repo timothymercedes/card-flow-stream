@@ -73,7 +73,7 @@ function StoreProducts() {
       const { data, error } = await supabase.from('listings')
         .select('id,title,image_url,buy_now_price,price,quantity,sold_count')
         .eq('channel', 'pb_store').eq('visibility', 'public').eq('is_demo', false)
-        .gt('expires_at', new Date().toISOString())
+        .gt('expires_at', new Date().toISOString()).is('closed_at', null).eq('auction_status', 'active')
         .order('created_at', { ascending: false }).limit(60);
       if (error) throw error;
       return (data ?? []) as StoreProduct[];
