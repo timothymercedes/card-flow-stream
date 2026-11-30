@@ -2,6 +2,8 @@ import { CameraCheck } from "@/components/CameraCheck";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { screenListingFn } from "@/lib/trustSafety.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 const CardScanner = lazy(() =>
@@ -80,6 +82,7 @@ function Sell() {
   const { user, profile } = useAuth();
   const tutorial = useTutorialMode();
   const nav = useNavigate();
+  const screenListing = useServerFn(screenListingFn);
   const { triggerOnce } = useTour();
   useEffect(() => {
     triggerOnce("seller-welcome");
@@ -571,9 +574,10 @@ function Sell() {
 
     const primary = enableAuction ? "auction" : enableBuyNow ? "buy_now" : enableOffers ? "offer" : "buy_now";
 
-    const { error } = await supabase.from("listings").insert({
+    const { data: created, error } = await supabase.from("listings").insert({
       seller_id: user.id,
       channel: "marketplace",
+      visibility: "draft",
       title,
       description: desc,
       image_url: imageUrl || null,
@@ -598,14 +602,16 @@ function Sell() {
       shipping_preset: shippingPreset,
       weight_oz: Number(weightOz) || null,
       auction_ends_at: auctionEnds,
-    });
+    }).select("id").single();
     if (error) {
       const msg = /image_url|image/i.test(error.message)
         ? "Photo upload didn't save. Please re-upload your front and back photos and try again."
         : error.message;
       return toast.error(msg);
     }
-    toast.success("Listing created");
+    const screen = await screenListing({ data: { listingId: created.id } }).catch(() => null);
+    if (screen?.outcome === "in_review") toast.message("Listing submitted — it's getting a quick safety review before it goes live.");
+    else toast.success("Listing created");
     nav({ to: "/market" });
     } finally { setCreatingListing(false); }
   }

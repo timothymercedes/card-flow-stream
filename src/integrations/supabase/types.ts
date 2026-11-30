@@ -5290,6 +5290,59 @@ export type Database = {
           },
         ]
       }
+      listing_moderation_checks: {
+        Row: {
+          categories: string[]
+          created_at: string
+          id: string
+          listing_id: string
+          model: string | null
+          reasons: string | null
+          review_status: string
+          reviewed_at: string | null
+          reviewer_id: string | null
+          risk_score: number
+          seller_id: string
+          verdict: string
+        }
+        Insert: {
+          categories?: string[]
+          created_at?: string
+          id?: string
+          listing_id: string
+          model?: string | null
+          reasons?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          risk_score?: number
+          seller_id: string
+          verdict: string
+        }
+        Update: {
+          categories?: string[]
+          created_at?: string
+          id?: string
+          listing_id?: string
+          model?: string | null
+          reasons?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          risk_score?: number
+          seller_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_moderation_checks_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       listings: {
         Row: {
           accepts_offers: boolean
@@ -8196,6 +8249,48 @@ export type Database = {
           listing_id?: string | null
           seller_id?: string
           stream_id?: string | null
+        }
+        Relationships: []
+      }
+      restriction_appeals: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decision_note: string | null
+          id: string
+          message: string
+          restriction_kind: string
+          restriction_ref: string | null
+          reviewer_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decision_note?: string | null
+          id?: string
+          message: string
+          restriction_kind: string
+          restriction_ref?: string | null
+          reviewer_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decision_note?: string | null
+          id?: string
+          message?: string
+          restriction_kind?: string
+          restriction_ref?: string | null
+          reviewer_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

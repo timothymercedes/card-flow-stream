@@ -208,6 +208,7 @@ function PaymentSection() {
     <div className="rounded-xl bg-card p-4 space-y-2 text-sm">
       <p>Manage saved payment methods at checkout.</p>
       <Link to="/payouts" className="inline-block text-xs font-bold text-primary">Seller payouts →</Link>
+      <Link to="/appeals" className="inline-block text-xs font-bold text-primary">Account limits & appeals →</Link>
     </div>
   );
 }
