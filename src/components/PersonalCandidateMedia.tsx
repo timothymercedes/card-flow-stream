@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { PersonalPhotoViewer } from './PersonalPhotoViewer';
 
 /** Authenticated blob delivery: no public URL, signed URL or raw-URL fallback.
  * Re-fetches after focus; revokes object URLs on unmount/viewer changes. */
@@ -27,5 +28,5 @@ export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: stri
   }, [path, viewer]);
   if (!url) return <div className="personal-empty" role="status">{failed ? 'Media unavailable' : 'Loading media…'}</div>;
   if (decodeFailed===url) return <div className="personal-empty" role="status">Media unavailable</div>;
-  return kind === 'video' ? <video src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="w-full" /> : <img src={url} onError={()=>setDecodeFailed(url)} alt={alt} loading="lazy" />;
+  return kind === 'video' ? <video src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="w-full" /> : <PersonalPhotoViewer key={url} src={url} onError={()=>setDecodeFailed(url)} alt={alt} />;
 }

@@ -17,6 +17,11 @@
 
 # Current work
 
+## Personal profile follow-up (Nov 30, 2026)
+- [x] Full, uncropped portrait and shared enlarged viewer; authorized avatars now in Photos. Real owner picture and gallery enlargement verified on phone/desktop; visitor uses the same viewer but MeekM has no picture to exercise.
+- [x] Distinct Post labels, per-tab owner actions and accessible audience selection; homepage privacy-checked personal photo, approved store-logo fallback and two-letter initials. Real owner photo appears in homepage feed; 1,008 tests pass, nine pre-existing isolated tests skipped.
+- [ ] 48-hour Stories, upload/privacy persistence and admin/owner-only retained revisions/deleted media on profile — user chose preview-only Nov 30; shared changes and visitor release remain unapproved. No retained-history or 48-hour persistence claimed.
+
 ## Store/home follow-up (Nov 30, 2026)
 - [x] PB Trade browsable while signed out; verified real signed-in return opens Create Trade and loads owner Vault; guest phone/desktop checks pass.
 - [x] Owner/admin-only PB Store posting enforced as 0085; isolated role/status/direct-insert/channel-change/definer tests pass; Marketplace/Bazaar/settlement unchanged (approved Nov 30).

@@ -19,10 +19,10 @@ describe('per-photo privacy boundary', () => {
     expect(normalizedPhotoVisibility(undefined)).toBeNull();
     expect(canSeePhoto('guest', undefined, 'public')).toBe(false);
   });
-  it('Photos includes actual post images only, not avatars, videos, orphan rows or duplicates', () => {
+  it('Photos includes profile pictures and post images, excluding videos, orphan rows and duplicates', () => {
     const photo = { id:'photo',slot:'post',kind:'image',post_id:'post' };
     const result=profilePhotos([photo,photo,{...photo,id:'avatar',slot:'avatar',post_id:null},{...photo,id:'video',kind:'video'},{...photo,id:'orphan',post_id:'missing'}],[{id:'post'}]);
-    expect(result.map(m=>m.id)).toEqual(['photo']);
+    expect(result.map(m=>m.id)).toEqual(['photo','avatar']);
   });
   it('rejects actor/path/parent injection in photo requests', () => {
     for(const extra of [{user_id:'another'},{post_id:id},{object_path:'another/photo'}]) expect(photoPrivacyInput.safeParse({id,photo_visibility:'public',...extra}).success).toBe(false);

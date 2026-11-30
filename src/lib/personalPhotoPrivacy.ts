@@ -18,9 +18,9 @@ export function effectivePhotoVisibility(row: object): z.infer<typeof photoPriva
   return normalizedPhotoVisibility((row as { photo_visibility: unknown }).photo_visibility) ?? 'only_me';
 }
 
-/** Only actual post images with a currently loaded parent belong in Photos. */
+/** Authorized profile pictures and images with a loaded parent belong in Photos. */
 export function profilePhotos<M extends { id: string; slot: string; kind: string; post_id: string | null }>(media: M[], posts: { id: string }[]) {
   const parents = new Set(posts.map(p => p.id));
   const seen = new Set<string>();
-  return media.filter(m => m.kind === 'image' && m.slot === 'post' && !!m.post_id && parents.has(m.post_id) && !seen.has(m.id) && !!seen.add(m.id));
+  return media.filter(m => m.kind === 'image' && (m.slot === 'avatar' && !m.post_id || m.slot === 'post' && !!m.post_id && parents.has(m.post_id)) && !seen.has(m.id) && !!seen.add(m.id));
 }

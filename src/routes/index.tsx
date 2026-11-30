@@ -19,6 +19,7 @@ import { DepartmentNavigation } from '@/components/DepartmentNavigation';
 import { prioritizeInterestListings } from '@/lib/departmentInterests';
 import { Button } from '@/components/ui/button';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
+import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -321,7 +322,7 @@ function Home() {
               {posts.length === 0 && <EmptyMini text={t("home.empty_posts")} />}
               {posts.slice(0, hubTab === "all" ? 4 : 12).map((p) => (
                 <article key={p.id} className="flex gap-3 rounded-2xl bg-card p-3 ring-1 ring-border">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-black text-primary">{(p.username?.[0] || "?").toUpperCase()}</span>
+                  <FeedAuthorAvatar userId={p.user_id} username={p.username ?? ''} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <Link to="/@{$username}" params={{ username: p.username }} className="truncate text-xs font-bold hover:text-primary">@{p.username}</Link>
