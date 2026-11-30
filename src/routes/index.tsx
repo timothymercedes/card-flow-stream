@@ -102,11 +102,13 @@ function Home() {
       setShowOffAll(showData || []);
       setFlexReadState(showError ? 'error' : 'ready');
 
-      let lQ = supabase.from("listings").select("*").order("created_at", { ascending: false }).limit(80);
+      // Marketplace only, and only listings any visitor could see: staff sessions can read expired/private rows, which must never surface here.
+      const liveListings = () => supabase.from("listings").select("*").eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(80);
+      let lQ = liveListings();
       const { data: lData } = await lQ;
       if (cancelled) return;
       if ((lData?.length || 0) === 0 && interests.length > 0) {
-        const { data: fb } = await supabase.from("listings").select("*").order("created_at", { ascending: false }).limit(80);
+        const { data: fb } = await liveListings();
         if (cancelled) return;
         setListingsAll((fb || []).filter(isPublicListingVisible).filter(notDemo));
       } else setListingsAll((lData || []).filter(isPublicListingVisible).filter(notDemo));
@@ -126,7 +128,7 @@ function Home() {
       const [{ count: liveCount }, { count: collectorCount }, { count: listingCount }] = await Promise.all([
         supabase.from("live_streams").select("id", { count: "exact", head: true }).eq("status", "live").eq('is_demo',false).eq('is_private',false),
         supabase.from("profiles").select("*", { count: "exact", head: true }),
-        supabase.from("listings").select("*", { count: "exact", head: true }),
+        supabase.from("listings").select("id", { count: "exact", head: true }).eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()),
       ]);
       if (!cancelled) setStats({ live: liveCount, collectors: collectorCount, listings: listingCount });
     };

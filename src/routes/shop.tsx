@@ -1,7 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/ui/button';
-import { Package, ArrowRight, ShoppingCart } from 'lucide-react';
+import { Package, ArrowRight, ShoppingCart, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { useAuth } from '@/hooks/useAuth';
+import { canManagePbStore } from '@/lib/pbStore.functions';
+import { AddPbStoreProductDialog } from '@/components/AddPbStoreProductDialog';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { DepartmentPhoto } from '@/components/DepartmentPhoto';
@@ -30,8 +35,13 @@ function PBStore() {
       </div>
     </section>
     <section className="border-b border-border py-8">
-      <h2 className="text-xl font-bold">The collection</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Fixed prices only — Add to Cart or Buy Now. No auctions, bids or offers.</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold">The collection</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Fixed prices only — Add to Cart or Buy Now. No auctions, bids or offers.</p>
+        </div>
+        <StaffAddProduct />
+      </div>
       <StoreProducts />
     </section>
     <nav aria-label="Other shopping destinations" className="flex flex-wrap gap-3 py-6">
@@ -40,6 +50,19 @@ function PBStore() {
     </nav>
   </main></AppShell>;
 }
+/** Owner/admin only: the server decides who may add products. */
+function StaffAddProduct() {
+  const { user } = useAuth();
+  const check = useServerFn(canManagePbStore);
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['pb-store-can-manage', user?.id], queryFn: () => check(), enabled: !!user, retry: false, staleTime: 60_000 });
+  if (!q.data?.allowed) return null;
+  return <>
+    <Button size="sm" className="shrink-0" onClick={() => setOpen(true)}><Plus />Add product</Button>
+    <AddPbStoreProductDialog open={open} onOpenChange={setOpen} />
+  </>;
+}
+
 type StoreProduct = { id: string; title: string; image_url: string | null; buy_now_price: number | null; price: number | null; quantity: number | null; sold_count: number | null };
 
 /** PB Store items: listings in the pb_store channel that are public and not expired (database read rules apply). */
