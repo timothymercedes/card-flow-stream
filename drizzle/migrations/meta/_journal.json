@@ -610,6 +610,27 @@
       "when": 1796039051425,
       "tag": "0086_security_private_show_and_battle_log_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796039267914,
+      "tag": "0087_live_show_buy_now_payment_confirmed_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796039361447,
+      "tag": "0088_live_show_buy_now_retry_reuses_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796039402666,
+      "tag": "0089_live_show_buy_now_cancel_payment_only",
+      "breakpoints": true
     }
   ]
 }

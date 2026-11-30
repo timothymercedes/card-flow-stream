@@ -143,7 +143,7 @@ export function PreBidPanel({
     setBusy(item.id);
     try {
       await buyNowFn({ data: { queueItemId: item.id } });
-      toast.success("Added to cart — finish checkout to confirm");
+      toast.success("Held for you for 30 minutes — finish checkout to buy it");
       nav({ to: "/cart" });
     } catch (e: any) {
       toast.error(e?.message || "Buy Now failed");

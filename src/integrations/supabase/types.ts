@@ -731,6 +731,9 @@ export type Database = {
           position: number
           prebid_enabled: boolean
           quantity: number
+          reserved_by: string | null
+          reserved_order_id: string | null
+          reserved_until: string | null
           reveal_mode: string | null
           sale_type: string
           scheduled_show_id: string | null
@@ -763,6 +766,9 @@ export type Database = {
           position?: number
           prebid_enabled?: boolean
           quantity?: number
+          reserved_by?: string | null
+          reserved_order_id?: string | null
+          reserved_until?: string | null
           reveal_mode?: string | null
           sale_type?: string
           scheduled_show_id?: string | null
@@ -795,6 +801,9 @@ export type Database = {
           position?: number
           prebid_enabled?: boolean
           quantity?: number
+          reserved_by?: string | null
+          reserved_order_id?: string | null
+          reserved_until?: string | null
           reveal_mode?: string | null
           sale_type?: string
           scheduled_show_id?: string | null
@@ -12730,6 +12739,15 @@ export type Database = {
       }
       purge_old_notifications: { Args: never; Returns: number }
       purge_old_perf_data: { Args: never; Returns: number }
+      queue_buy_now_reserve: {
+        Args: {
+          _buyer: string
+          _hold_minutes?: number
+          _item: string
+          _ship_name?: string
+        }
+        Returns: string
+      }
       rate_limit_card_scan: { Args: { _user_id: string }; Returns: Json }
       rearm_next_round: { Args: { _stream_id: string }; Returns: Json }
       recalc_seller_trust: {
