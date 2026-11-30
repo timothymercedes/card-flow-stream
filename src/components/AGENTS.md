@@ -9,3 +9,5 @@
 - Trade posts are Vault cards set accept_trades + public (CreateTradeDialog), so PB Trade/"Open for trade" read one source without a new table.
 - Store management review uses existing server-verified PB Store authority and preview-host gating with dialog-local drafts only; no writes, uploads or retained history may be implied before approval.
 - People search: public suggestions use privacy-filtered search_users (guests see stores only); admin pickers use admin-checked searchUsersFn (also full user IDs).
+
+- Owner photo actions reuse existing post adapters; avatar captions and media removal stay visibly unavailable until retained-history approval. Profile source failures are explicit, never zero-post states.

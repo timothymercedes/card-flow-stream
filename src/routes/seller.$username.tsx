@@ -274,6 +274,8 @@ function StoreContent() {
               <Button className="h-auto min-h-11 whitespace-normal" onClick={() => setCustomizeOpen(true)}><Paintbrush /> Customize Store</Button>
               <Button className="h-auto min-h-11 whitespace-normal" variant="outline" onClick={() => setBuyerView(true)}><Eye /> Preview as Buyer</Button>
               <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/store">Seller Hub</Link></Button>
+              <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/my-listings"><Package />Manage listings</Link></Button>
+              <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/vault"><ArrowLeftRight />Manage trade items</Link></Button>
               <Button className="h-auto min-h-11 whitespace-normal" asChild variant="ghost"><Link to="/@{$username}" params={{ username: seller.username }}>My Personal Profile</Link></Button>
               <StoreShareSheet username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />
               <StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />

@@ -17,6 +17,11 @@
 
 # Current work
 
+## Owner-content controls and missing feed posts (Nov 30, 13:44 UTC)
+- [x] Real owner feed post visible with 1-post count on desktop/390px; added refresh/retry and unknown-count handling for failed reads. Screenshot's hosted missing-post state remains unreproduced; no permissions changed.
+- [x] Photos bounded to 220px desktop/200px phone, full-image enlargement checked, existing feed caption/editor and cancelled deletion checked without writes; store management shortcuts hide in buyer view. 38 tests pass and automatic build OK.
+- [ ] Full edit/caption/delete/audience controls for every profile and store content type, with retained staff-only history — persistence remains blocked by separately approved retention/privacy schema and isolated validation; no destructive media deletion or publishing.
+
 ## Nine selected security findings (Nov 30, 2026)
 - [x] Revalidate the three prepared privacy/sale safeguards in disposable local PostgreSQL only (authorized Nov 30); host track writes and cross-seller Vault denial also pass. No shared changes.
 - [x] Add isolated sandbox Stripe adapter and run five real-provider tests: offer/counteroffer/auction success, declined card and extra verification; pre-capture binding, duplicate events and ledger rollback pass. Signatures are local fixtures, not actual webhook delivery; shared app remains unchanged.

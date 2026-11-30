@@ -4,12 +4,13 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { PersonalPhotoViewer } from './PersonalPhotoViewer';
 
 type FeedPost = { id: string; image_url: string | null; caption: string | null; created_at: string; visibility: string; allow_comments: boolean };
 const AUDIENCES: Record<string, string> = { public: 'Public', followers: 'Followers only', friends: 'Close friends', only_me: 'Only me' };
 
 /** Community-feed posts on the owner's profile. Edits/deletes keep a prior-version record in post_edits for staff review. */
-export function FeedProfilePosts({ posts, username, onChanged }: { posts: FeedPost[]; username: string; onChanged: () => Promise<void> | void }) {
+export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts' }: { posts: FeedPost[]; username: string; onChanged: () => Promise<void> | void; layout?: 'posts' | 'photos' }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [audience, setAudience] = useState('public');
@@ -48,15 +49,16 @@ export function FeedProfilePosts({ posts, username, onChanged }: { posts: FeedPo
   };
 
   return (
-    <section aria-label="Feed posts" className="mt-6 space-y-3" data-testid="feed-profile-posts">
+    <section aria-label={layout === 'photos' ? 'Feed photographs' : 'Feed posts'} className={layout === 'photos' ? 'personal-gallery personal-photo-gallery' : 'mt-6 space-y-3'} data-testid="feed-profile-posts">
       {posts.map((p) => (
-        <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
+        <article id={layout === 'posts' ? `post-${p.id}` : undefined} key={p.id} className="rounded-lg border border-border bg-card p-4">
+          {layout === 'photos' && p.image_url && <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} />}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
             <p className="min-w-0 truncate text-xs text-muted-foreground"><span className="font-semibold text-foreground">@{username}</span> · {new Date(p.created_at).toLocaleDateString()} · <Globe2 className="inline h-3 w-3" /> {AUDIENCES[p.visibility] ?? 'Only me'}</p>
             {editing !== p.id && (
               <div className="flex shrink-0 gap-1">
-                <Button variant="ghost" size="icon" aria-label="Edit feed post" disabled={busy} onClick={() => { setEditing(p.id); setText(p.caption ?? ''); setAudience(p.visibility in AUDIENCES ? p.visibility : 'public'); }}><Pencil /></Button>
-                <Button variant="ghost" size="icon" aria-label="Delete feed post" disabled={busy} onClick={() => void remove(p)}><Trash2 /></Button>
+                <Button variant="ghost" size="icon" aria-label={layout === 'photos' ? 'Edit photo caption' : 'Edit feed post'} title="Edit caption and audience" disabled={busy} onClick={() => { setEditing(p.id); setText(p.caption ?? ''); setAudience(p.visibility in AUDIENCES ? p.visibility : 'public'); }}><Pencil /></Button>
+                <Button variant="ghost" size="icon" aria-label={layout === 'photos' ? 'Delete photo post' : 'Delete feed post'} title="Delete post" disabled={busy} onClick={() => void remove(p)}><Trash2 /></Button>
               </div>
             )}
           </div>
@@ -74,7 +76,7 @@ export function FeedProfilePosts({ posts, username, onChanged }: { posts: FeedPo
           ) : (
             <p className="mt-2 whitespace-pre-wrap break-words text-sm">{p.caption}</p>
           )}
-          {p.image_url && <img src={p.image_url} alt="" loading="lazy" className="mt-2 max-h-80 rounded-lg object-contain" />}
+          {layout === 'posts' && p.image_url && <img src={p.image_url} alt="" loading="lazy" className="mt-2 max-h-80 rounded-lg object-contain" />}
         </article>
       ))}
     </section>
