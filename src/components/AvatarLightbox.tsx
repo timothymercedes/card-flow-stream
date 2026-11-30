@@ -29,7 +29,7 @@ export function AvatarLightbox({
   const face = (
     <span className={`flex ${sizeClass} shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ${className}`}>
       {showImage ? (
-        <img src={src ?? undefined} alt="" className="h-full w-full object-contain" loading="lazy" onError={() => setBroken(true)} />
+        <img src={src ?? undefined} alt="" className="h-full w-full object-cover object-center" loading="lazy" onError={() => setBroken(true)} />
       ) : (
         <span className={`font-bold text-muted-foreground ${textClass}`}>{initials}</span>
       )}

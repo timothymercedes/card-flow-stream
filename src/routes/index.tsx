@@ -318,10 +318,10 @@ function Home() {
 
         {(hubTab === "all" || hubTab === "feed") && (
           <HubBlock title="Community feed" to="/feed" show={hubTab === "all"} icon={Newspaper}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={`grid gap-3 ${posts.length > 1 ? "sm:grid-cols-2" : ""}`}>
               {posts.length === 0 && <EmptyMini text={t("home.empty_posts")} />}
               {posts.slice(0, hubTab === "all" ? 4 : 12).map((p) => (
-                <article key={p.id} className="flex gap-3 rounded-2xl bg-card p-3 ring-1 ring-border">
+                <article key={p.id} className="flex gap-3 rounded-2xl bg-card p-4 ring-1 ring-border">
                   <FeedAuthorAvatar userId={p.user_id} username={p.username ?? ''} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -330,6 +330,7 @@ function Home() {
                     </div>
                     <p className="mt-0.5 line-clamp-3 text-sm">{p.caption}</p>
                     {p.image_url && <img src={p.image_url} loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} className="mt-2 max-h-40 w-full rounded-lg object-cover" alt="" />}
+                    <Link to="/feed" className="mt-2 inline-block text-[11px] font-semibold text-primary hover:underline">Like, comment or share →</Link>
                   </div>
                 </article>
               ))}
