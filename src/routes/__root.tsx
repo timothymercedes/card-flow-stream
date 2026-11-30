@@ -13,6 +13,7 @@ import { TutorialModeBootstrap } from "@/components/TutorialModeBootstrap";
 import { PerfMonitorBootstrap } from "@/components/PerfMonitorBootstrap";
 import { RealtimeStatusBadge } from "@/components/RealtimeStatusBadge";
 import { BetaGate, BETA_MODE_ENABLED } from "@/components/BetaGate";
+import { SessionSignalRecorder } from "@/components/SessionSignalRecorder";
 import { BidAnnouncer } from "@/components/BidAnnouncer";
 import { AuthGateProvider } from "@/hooks/useAuthGate";
 import { CapacitorBootstrap } from "@/components/CapacitorBootstrap";
@@ -110,6 +111,7 @@ function RootComponent() {
             <TutorialModeBootstrap />
             <PerfMonitorBootstrap />
             <CapacitorBootstrap />
+            <SessionSignalRecorder />
             <BetaGate>
               <Outlet />
               <LegalGate />

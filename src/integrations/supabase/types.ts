@@ -176,6 +176,90 @@ export type Database = {
         }
         Relationships: []
       }
+      account_link_reviews: {
+        Row: {
+          context: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          note: string | null
+          reasons: string[]
+          reviewer_id: string | null
+          score: number
+          status: string
+          user_a: string
+          user_b: string
+        }
+        Insert: {
+          context?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          note?: string | null
+          reasons?: string[]
+          reviewer_id?: string | null
+          score?: number
+          status?: string
+          user_a: string
+          user_b: string
+        }
+        Update: {
+          context?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          note?: string | null
+          reasons?: string[]
+          reviewer_id?: string | null
+          score?: number
+          status?: string
+          user_a?: string
+          user_b?: string
+        }
+        Relationships: []
+      }
+      account_security_signals: {
+        Row: {
+          country: string | null
+          created_at: string
+          device_hash: string | null
+          id: string
+          ip_hash: string | null
+          kind: string
+          lat: number | null
+          lon: number | null
+          network_hash: string | null
+          ua_hash: string | null
+          user_id: string
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          device_hash?: string | null
+          id?: string
+          ip_hash?: string | null
+          kind?: string
+          lat?: number | null
+          lon?: number | null
+          network_hash?: string | null
+          ua_hash?: string | null
+          user_id: string
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          device_hash?: string | null
+          id?: string
+          ip_hash?: string | null
+          kind?: string
+          lat?: number | null
+          lon?: number | null
+          network_hash?: string | null
+          ua_hash?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       achievements: {
         Row: {
           category: string
@@ -8082,6 +8166,104 @@ export type Database = {
         }
         Relationships: []
       }
+      promotion_enrollment_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: Json
+          enrollment_id: string | null
+          id: string
+          note: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          enrollment_id?: string | null
+          id?: string
+          note?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: Json
+          enrollment_id?: string | null
+          id?: string
+          note?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promotion_enrollment_events_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "promotion_enrollments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      promotion_enrollments: {
+        Row: {
+          activated_at: string | null
+          activated_by: string | null
+          cap_cents: number
+          created_at: string
+          created_by: string | null
+          expires_at: string | null
+          id: string
+          identity_keys: string[]
+          linked_user_ids: string[]
+          note: string | null
+          program: string
+          rate_bps: number
+          status: string
+          updated_at: string
+          used_cents: number
+          user_id: string | null
+        }
+        Insert: {
+          activated_at?: string | null
+          activated_by?: string | null
+          cap_cents?: number
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          identity_keys?: string[]
+          linked_user_ids?: string[]
+          note?: string | null
+          program?: string
+          rate_bps?: number
+          status?: string
+          updated_at?: string
+          used_cents?: number
+          user_id?: string | null
+        }
+        Update: {
+          activated_at?: string | null
+          activated_by?: string | null
+          cap_cents?: number
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string | null
+          id?: string
+          identity_keys?: string[]
+          linked_user_ids?: string[]
+          note?: string | null
+          program?: string
+          rate_bps?: number
+          status?: string
+          updated_at?: string
+          used_cents?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: {
           auth_key: string
@@ -8648,6 +8830,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      security_events: {
+        Row: {
+          created_at: string
+          details: Json
+          event: string
+          id: string
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          risk_level: string
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          event: string
+          id?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          risk_level?: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          event?: string
+          id?: string
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          risk_level?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: []
       }
       seller_badge_audit: {
         Row: {
@@ -13122,6 +13343,7 @@ export type Database = {
       }
       purge_old_notifications: { Args: never; Returns: number }
       purge_old_perf_data: { Args: never; Returns: number }
+      purge_old_security_signals: { Args: never; Returns: number }
       queue_buy_now_reserve: {
         Args: {
           _buyer: string

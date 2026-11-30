@@ -17,6 +17,15 @@
 
 # Current work
 
+## Intro promotion + account/international security (Nov 30, 2026)
+- [x] 3% intro promotion: pure rules (14 days, $3,000 net cap, refunds, overflow) + tests
+- [x] One enrollment per verified person/business (phone/email/Stripe identity keys), survives deletion; admin enroll/review/override with audit log
+- [x] Device/login signals (app device ID, hashed IP, country), duplicate-account and impossible-travel flags for review (never auto-ban)
+- [x] Fraud & Security admin panel: enrollments, linked-account reviews, security events
+- [ ] Turn promotion on in checkout commission — waits on owner approval (payment change)
+- [ ] Mandatory admin MFA, payout-change MFA, owner alerts — next phase
+- [ ] Privacy Policy disclosure text for device/login signals — needs owner wording approval
+
 ## Owner-content controls and missing feed posts (Nov 30, 13:44 UTC)
 - [x] Real owner feed post visible with 1-post count on desktop/390px; added refresh/retry and unknown-count handling for failed reads. Screenshot's hosted missing-post state remains unreproduced; no permissions changed.
 - [x] Photos bounded to 220px desktop/200px phone, full-image enlargement checked, existing feed caption/editor and cancelled deletion checked without writes; store management shortcuts hide in buyer view. 38 tests pass and automatic build OK.

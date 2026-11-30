@@ -1,0 +1,16 @@
+import { describe, it, expect } from "vitest";
+import { splitSaleForPromo, promoRemainingCents, usedAfterRefund, promoDisplayStatus } from "@/lib/introPromotion";
+
+const start = "2026-12-01T12:00:00Z";
+const day = (n: number) => new Date(new Date(start).getTime() + n * 86_400_000);
+const active = (used = 0) => ({ status: "active", activatedAt: start, usedCents: used });
+
+describe("intro seller promotion", () => {
+  it("charges 3% inside the allowance", () => { expect(splitSaleForPromo(active(), 10_000, day(1))).toEqual({ promoCents: 10_000, standardCents: 0, promoCommissionCents: 300 }); });
+  it("a sale crossing $3,000 splits: $200 at 3%, $300 back to normal", () => { const r = splitSaleForPromo(active(280_000), 50_000, day(2)); expect(r.promoCents).toBe(20_000); expect(r.standardCents).toBe(30_000); });
+  it("after the cap everything is normal commission", () => { expect(splitSaleForPromo(active(300_000), 5_000, day(3)).promoCents).toBe(0); expect(promoDisplayStatus(active(300_000), day(3))).toBe("cap_reached"); });
+  it("ends after 14 days even under the cap", () => { expect(promoRemainingCents(active(1_000), day(13.9))).toBe(299_000); expect(promoRemainingCents(active(1_000), day(14))).toBe(0); expect(promoDisplayStatus(active(1_000), day(14))).toBe("expired"); });
+  it("not active before an admin activates it", () => { expect(splitSaleForPromo({ status: "eligible", activatedAt: null, usedCents: 0 }, 5_000, day(1)).promoCents).toBe(0); });
+  it("refunds and returns give allowance back, never below zero", () => { expect(usedAfterRefund(100_000, 30_000)).toBe(70_000); expect(usedAfterRefund(10_000, 50_000)).toBe(0); });
+  it("revoked enrollments get nothing", () => { expect(promoRemainingCents({ status: "revoked", activatedAt: start, usedCents: 0 }, day(1))).toBe(0); });
+});

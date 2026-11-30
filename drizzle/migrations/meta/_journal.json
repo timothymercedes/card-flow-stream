@@ -701,6 +701,13 @@
       "when": 1796065887111,
       "tag": "0099_appeals_and_listing_screening",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796066579852,
+      "tag": "0100_intro_promotion_and_account_security",
+      "breakpoints": true
     }
   ]
 }
