@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { csvCell } from "@/lib/csvSafe";
 import { requestPayoutFn, getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
 import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
+import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const PLATFORM_FEE = 0.05;
@@ -181,6 +182,9 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
     available_cents: number; pending_cents: number; locked_cents: number;
     in_flight_cents: number; owed_cents: number; payable_cents: number;
     instant_pct: number; tier: TrustTier; frozen: boolean;
+    total_earnings_cents: number; on_hold_cents: number; completed_deliveries: number;
+    countdowns: { order_id: string; title: string | null; release_at: string; amount_cents: number }[];
+    holds: { order_id: string; title: string | null; reason: string; amount_cents: number }[];
   } | null>(null);
   const [trust, setTrust] = useState<{ completed_deliveries: number; manual_override_pct: number | null } | null>(null);
   const requestPayoutCall = useServerFn(requestPayoutFn);
@@ -221,6 +225,10 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   }, [user, getPayable, getTrust]);
 
   useEffect(() => { load(); }, [load]);
+
+  const refreshPayable = useCallback(async () => {
+    try { setServerPayable((await getPayable({})) as any); } catch { /* keep last values */ }
+  }, [getPayable]);
 
   useEffect(() => {
     if (!user) return;
@@ -388,6 +396,20 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
           instantPct={serverPayable.instant_pct}
           frozen={serverPayable.frozen}
           manualOverride={trust?.manual_override_pct != null}
+        />
+      )}
+
+      {serverPayable && (
+        <PayoutStatusPanel
+          totalCents={serverPayable.total_earnings_cents}
+          pendingCents={serverPayable.pending_cents}
+          availableCents={serverPayable.available_cents}
+          onHoldCents={serverPayable.on_hold_cents}
+          releasePct={serverPayable.instant_pct}
+          deliveries={serverPayable.completed_deliveries}
+          countdowns={serverPayable.countdowns}
+          holds={serverPayable.holds}
+          onCountdownDone={refreshPayable}
         />
       )}
 

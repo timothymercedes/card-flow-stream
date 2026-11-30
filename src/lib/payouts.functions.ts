@@ -16,23 +16,9 @@ export const getAvailableBalance = createServerFn({ method: "GET" })
       .eq("seller_id", userId)
       .maybeSingle();
 
-    // Pending (held) = paid orders without payout_eligible_at yet, minus refunds
-    const { data: pending } = await supabaseAdmin
-      .from("orders")
-      .select("seller_payout_amount, payout_eligible_at, refunded_amount, payout_paid_amount_cents")
-      .eq("seller_id", userId)
-      .eq("payment_status", "paid")
-      .is("payout_paid_at", null);
-
-    let pendingCents = 0;
-    for (const o of pending ?? []) {
-      const refunded = Number(o.refunded_amount ?? 0);
-      const eligibleAt = o.payout_eligible_at ? new Date(o.payout_eligible_at as string) : null;
-      const isPending = !eligibleAt || eligibleAt.getTime() > Date.now();
-      if (!isPending || refunded > 0) continue;
-      const owed = Math.max(0, Math.round(Number(o.seller_payout_amount ?? 0) * 100) - (o.payout_paid_amount_cents ?? 0));
-      pendingCents += owed;
-    }
+    // Pending/held figures come from the same database rules that gate withdrawals.
+    const { data: bd } = await supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId });
+    const pendingCents = Number((bd as any)?.pending_cents ?? 0) + Number((bd as any)?.on_hold_cents ?? 0);
 
     const { data: holds } = await supabaseAdmin
       .from("account_holds").select("id, reason").eq("user_id", userId).eq("status", "active");
@@ -72,25 +58,38 @@ export const adminReleasePayout = createServerFn({ method: "POST" })
     const { data: ownerRole } = await supabaseAdmin.rpc("has_role" as any, { _user_id: userId, _role: "owner" });
     if (!role && !ownerRole) throw new Error("Admin only");
 
-    const { error } = await supabaseAdmin
-      .from("orders")
-      .update({ payout_eligible_at: new Date().toISOString() } as any)
-      .eq("id", data.orderId);
+    // Mandatory checks (carrier delivery, disputes, investigations) live in the database
+    // function and cannot be skipped; every decision is written to the payout ledger.
+    const { data: result, error } = await supabaseAdmin.rpc("admin_decide_payout_hold" as any, {
+      _actor: userId,
+      _order_id: data.orderId,
+      _decision: "release",
+      _reason: data.reason,
+    });
     if (error) throw new Error(error.message);
 
     await supabaseAdmin.from("admin_action_log" as any).insert({
       admin_id: userId,
-      action: "release_payout",
+      action: "release_payout_hold",
       target_id: data.orderId,
       notes: data.reason,
     } as any).then(() => null, () => null);
 
-    await supabaseAdmin.from("shipment_events").insert({
-      order_id: data.orderId,
-      source: "admin_manual_release",
-      message: `Payout released by admin: ${data.reason}`,
-    } as any);
+    return { ok: true, stillBlocked: ((result as any)?.still_blocked ?? null) as string | null };
+  });
 
+// Admin-only: place a payout hold on an order (recorded in the payout ledger).
+export const adminHoldPayout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await supabaseAdmin.rpc("admin_decide_payout_hold" as any, {
+      _actor: context.userId,
+      _order_id: data.orderId,
+      _decision: "hold",
+      _reason: data.reason,
+    });
+    if (error) throw new Error(error.message);
     return { ok: true };
   });
 
@@ -120,16 +119,12 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId } = context;
 
-    const [{ data: bal }, { data: trust }, { data: locks }, { data: inflight }, { data: hold }, { data: pendingRows }] =
+    const [{ data: bd }, { data: trust }, { data: locks }, { data: inflight }, { data: hold }] =
       await Promise.all([
-        supabaseAdmin
-          .from("v_seller_available_balance" as any)
-          .select("available_cents")
-          .eq("seller_id", userId)
-          .maybeSingle(),
+        supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId }),
         supabaseAdmin
           .from("seller_trust" as any)
-          .select("tier, instant_release_pct, manual_override_pct, frozen")
+          .select("tier, completed_deliveries, instant_release_pct, manual_override_pct, frozen")
           .eq("user_id", userId)
           .maybeSingle(),
         supabaseAdmin
@@ -148,51 +143,46 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
           .eq("user_id", userId)
           .eq("status", "active")
           .maybeSingle(),
-        supabaseAdmin
-          .from("orders")
-          .select("seller_payout_amount, payout_eligible_at, refunded_amount, payout_paid_amount_cents")
-          .eq("seller_id", userId)
-          .eq("payment_status", "paid")
-          .is("payout_paid_at", null),
       ]);
 
-    const available_cents = Number((bal as any)?.available_cents ?? 0);
-
-    let pending_cents = 0;
-    for (const o of (pendingRows as any[]) ?? []) {
-      const refunded = Number(o.refunded_amount ?? 0);
-      const eligibleAt = o.payout_eligible_at ? new Date(o.payout_eligible_at as string) : null;
-      const isPending = !eligibleAt || eligibleAt.getTime() > Date.now();
-      if (!isPending || refunded > 0) continue;
-      const owed = Math.max(
-        0,
-        Math.round(Number(o.seller_payout_amount ?? 0) * 100) - (o.payout_paid_amount_cents ?? 0),
-      );
-      pending_cents += owed;
-    }
-
+    const b = (bd ?? {}) as any;
+    const available_cents = Number(b.available_cents ?? 0);
+    const pending_cents = Number(b.pending_cents ?? 0);
+    const on_hold_cents = Number(b.on_hold_cents ?? 0);
     const locked_cents = ((locks as any[]) ?? []).reduce((s, l) => s + Number(l.amount_cents ?? 0), 0);
     const in_flight_cents = ((inflight as any[]) ?? []).reduce((s, p) => s + Number(p.amount_cents ?? 0), 0);
     const owed_cents = Number((hold as any)?.balance_owed_cents ?? 0);
 
     const frozen = !!(trust as any)?.frozen;
-    const instant_pct =
-      (trust as any)?.manual_override_pct == null
-        ? Number((trust as any)?.instant_release_pct ?? 0)
-        : Number((trust as any).manual_override_pct);
-
+    const instant_pct = Number(b.release_pct ?? 10);
     const payable_cents = frozen
       ? 0
       : Math.max(0, available_cents - locked_cents - in_flight_cents - owed_cents);
 
     return {
+      total_earnings_cents: Number(b.total_earnings_cents ?? 0),
+      paid_out_cents: Number(b.paid_out_cents ?? 0),
       available_cents,
       pending_cents,
+      on_hold_cents,
       locked_cents,
       in_flight_cents,
       owed_cents,
       payable_cents,
       instant_pct,
+      completed_deliveries: Number((trust as any)?.completed_deliveries ?? 0),
+      countdowns: ((b.countdowns ?? []) as any[]).map((c) => ({
+        order_id: String(c.order_id),
+        title: (c.title ?? null) as string | null,
+        release_at: String(c.release_at),
+        amount_cents: Number(c.amount_cents ?? 0),
+      })),
+      holds: ((b.holds ?? []) as any[]).map((h) => ({
+        order_id: String(h.order_id),
+        title: (h.title ?? null) as string | null,
+        reason: String(h.reason ?? "payout_hold"),
+        amount_cents: Number(h.amount_cents ?? 0),
+      })),
       tier: ((trust as any)?.tier ?? "new") as string,
       frozen,
     };
@@ -252,4 +242,45 @@ export const getSellerShippingAnalytics = createServerFn({ method: "GET" })
       .eq("seller_id", userId)
       .maybeSingle();
     return { analytics: data ?? null };
+  });
+
+// Owner/admin: orders whose payout is held, with the screening signals and ledger trail.
+export const listPayoutHoldsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context;
+    const [{ data: isAdmin }, { data: isOwner }] = await Promise.all([
+      supabaseAdmin.rpc("has_role" as any, { _user_id: userId, _role: "admin" }),
+      supabaseAdmin.rpc("has_role" as any, { _user_id: userId, _role: "owner" }),
+    ]);
+    if (!isAdmin && !isOwner) throw new Error("Admin only");
+
+    const { data: orders } = await supabaseAdmin
+      .from("orders")
+      .select("id, title, seller_id, buyer_id, seller_payout_amount, payout_hold_reason, carrier_delivered_at, payout_eligible_at")
+      .eq("payout_held", true)
+      .order("carrier_delivered_at", { ascending: false, nullsFirst: false })
+      .limit(100);
+    const ids = ((orders as any[]) ?? []).map((o) => o.id);
+    const { data: events } = ids.length
+      ? await supabaseAdmin
+          .from("payout_ledger_events" as any)
+          .select("order_id, event, reason, details, actor_id, created_at")
+          .in("order_id", ids)
+          .order("created_at", { ascending: false })
+      : { data: [] as any[] };
+    return {
+      holds: ((orders as any[]) ?? []).map((o) => ({
+        order_id: o.id as string,
+        title: (o.title ?? null) as string | null,
+        seller_id: o.seller_id as string,
+        amount_cents: Math.round(Number(o.seller_payout_amount ?? 0) * 100),
+        reason: (o.payout_hold_reason ?? "payout_hold") as string,
+        carrier_delivered_at: (o.carrier_delivered_at ?? null) as string | null,
+        signals: (((events as any[]) ?? []).find((e) => e.order_id === o.id && e.event === "hold_placed")?.details?.signals ?? []) as string[],
+        history: ((events as any[]) ?? [])
+          .filter((e) => e.order_id === o.id)
+          .map((e) => ({ event: String(e.event), reason: (e.reason ?? null) as string | null, at: String(e.created_at) })),
+      })),
+    };
   });

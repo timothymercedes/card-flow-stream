@@ -1,15 +1,13 @@
 import { Shield, ShieldCheck, ShieldAlert, TrendingUp, Lock } from "lucide-react";
+import { PAYOUT_TIERS } from "@/lib/payoutTiers";
 
 export type TrustTier = "new" | "bronze" | "silver" | "gold" | "platinum" | "diamond";
 
-const TIERS: { tier: TrustTier; min: number; pct: number; label: string; color: string }[] = [
-  { tier: "new",      min: 0,   pct: 10,  label: "New seller", color: "text-muted-foreground" },
-  { tier: "bronze",   min: 26,  pct: 25,  label: "Bronze",     color: "text-amber-600" },
-  { tier: "silver",   min: 51,  pct: 40,  label: "Silver",     color: "text-zinc-400" },
-  { tier: "gold",     min: 76,  pct: 50,  label: "Gold",       color: "text-amber-400" },
-  { tier: "platinum", min: 101, pct: 75,  label: "Platinum",   color: "text-cyan-300" },
-  { tier: "diamond",  min: 200, pct: 100, label: "Diamond",    color: "text-fuchsia-300" },
-];
+const COLORS: Record<string, string> = {
+  new: "text-muted-foreground", bronze: "text-amber-600", silver: "text-zinc-400", gold: "text-amber-400",
+};
+// Single source: src/lib/payoutTiers.ts (matches the database schedule).
+const TIERS = PAYOUT_TIERS.map((t) => ({ tier: t.key as TrustTier, min: t.min, pct: t.pct, label: t.label, color: COLORS[t.key] }));
 
 export function TrustTierCard({
   tier,
@@ -24,7 +22,7 @@ export function TrustTierCard({
   frozen?: boolean;
   manualOverride?: boolean;
 }) {
-  const cur = TIERS.find((t) => t.tier === tier)!;
+  const cur = [...TIERS].reverse().find((t) => deliveries >= t.min) ?? TIERS[0];
   const next = TIERS.find((t) => t.min > deliveries);
   const progress = next ? Math.min(100, ((deliveries - cur.min) / (next.min - cur.min)) * 100) : 100;
 
@@ -43,7 +41,7 @@ export function TrustTierCard({
           </div>
         </div>
         <div className="text-right">
-          <p className="text-[10px] uppercase text-muted-foreground">Instant release</p>
+          <p className="text-[10px] uppercase text-muted-foreground">Payout release</p>
           <p className="text-base font-bold text-primary">
             {frozen ? "0%" : `${instantPct}%`}
             {manualOverride && !frozen && <span className="ml-1 text-[10px] text-amber-500">(adjusted)</span>}

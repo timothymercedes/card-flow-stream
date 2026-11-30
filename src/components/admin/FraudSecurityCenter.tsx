@@ -7,6 +7,7 @@ import { RiskBadge } from "./RiskBadge";
 import { UserActivityDrawer } from "./UserActivityDrawer";
 import { TrustReviewQueues } from "./TrustReviewQueues";
 import { PromotionAbusePanel } from "./PromotionAbusePanel";
+import { PayoutHoldsPanel } from "./PayoutHoldsPanel";
 
 type Queue = Awaited<ReturnType<typeof getRiskQueueFn>>;
 
@@ -34,6 +35,7 @@ export function FraudSecurityCenter() {
         <button onClick={refresh} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
       </div>
       <TrustReviewQueues />
+      <PayoutHoldsPanel />
       <PromotionAbusePanel />
       {error && <p className="rounded-lg bg-destructive/15 p-2 text-xs text-destructive">{error}</p>}
       {!data && !error && <p className="py-8 text-center text-xs text-muted-foreground">Loading risk queue…</p>}

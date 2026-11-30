@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { Clock, Lock, Wallet, Hourglass, TrendingUp } from "lucide-react";
+import { payoutTierFor, DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
+
+type Countdown = { order_id: string; title: string | null; release_at: string; amount_cents: number };
+type Hold = { order_id: string; title: string | null; reason: string; amount_cents: number };
+
+const HOLD_LABEL: Record<string, string> = {
+  new_seller_screening: "Extra review (new seller check)",
+  admin_hold: "Held by PullBid review",
+  active_dispute: "Open dispute",
+  fraud_flag: "Under security review",
+  delivery_investigation: "Delivery investigation",
+  payout_hold: "Payout on hold",
+};
+
+const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [active]);
+  return now;
+}
+
+function left(ms: number) {
+  if (ms <= 0) return "releasing…";
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
+}
+
+export function PayoutStatusPanel(props: {
+  totalCents: number;
+  pendingCents: number;
+  availableCents: number;
+  onHoldCents: number;
+  releasePct: number;
+  deliveries: number;
+  countdowns: Countdown[];
+  holds: Hold[];
+  onCountdownDone?: () => void;
+}) {
+  const now = useNow(props.countdowns.length > 0);
+  const tier = payoutTierFor(props.deliveries);
+  const anyDone = props.countdowns.some((c) => new Date(c.release_at).getTime() <= now);
+  const { onCountdownDone } = props;
+  useEffect(() => { if (anyDone) onCountdownDone?.(); }, [anyDone, onCountdownDone]);
+
+  return (
+    <div className="rounded-xl bg-card p-4" data-testid="payout-status">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat icon={<Wallet className="h-4 w-4" />} label="Total earnings" value={usd(props.totalCents)} />
+        <Stat icon={<Hourglass className="h-4 w-4" />} label="Pending" value={usd(props.pendingCents)} />
+        <Stat icon={<TrendingUp className="h-4 w-4" />} label="Available" value={usd(props.availableCents)} accent />
+        <Stat icon={<Lock className="h-4 w-4" />} label="On delivery hold" value={usd(props.onHoldCents)} />
+      </div>
+
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        {tier.label} tier · {props.releasePct}% of each order unlocks {DELIVERY_RELEASE_HOURS} hours after the carrier confirms delivery.
+        {tier.next
+          ? ` ${tier.remainingToNext} more completed ${tier.remainingToNext === 1 ? "delivery" : "deliveries"} to reach ${tier.next.label} (${tier.next.pct}%).`
+          : " You're at the top tier."}
+      </p>
+
+      {props.countdowns.length > 0 && (
+        <div className="mt-3 space-y-1.5">
+          <p className="text-[10px] font-semibold uppercase text-muted-foreground">Releasing soon</p>
+          {props.countdowns.map((c) => (
+            <div key={c.order_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
+              <span className="min-w-0 truncate">{c.title ?? "Order"} · {usd(c.amount_cents)}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 font-mono text-primary">
+                <Clock className="h-3 w-3" />{left(new Date(c.release_at).getTime() - now)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {props.holds.length > 0 && (
+        <div className="mt-3 space-y-1.5">
+          <p className="text-[10px] font-semibold uppercase text-muted-foreground">On hold</p>
+          {props.holds.map((h) => (
+            <div key={h.order_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
+              <span className="min-w-0 truncate">{h.title ?? "Order"} · {HOLD_LABEL[h.reason] ?? "On hold"}</span>
+              <span className="shrink-0 font-semibold">{usd(h.amount_cents)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <p className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">{icon}{label}</p>
+      <p className={`truncate text-base font-bold ${accent ? "text-primary" : ""}`}>{value}</p>
+    </div>
+  );
+}

@@ -8,7 +8,8 @@
 7. [ ] Fix notification pop-up covering bulk-listing buttons on phones
 8. [ ] Trade final receipt fix (achievement reward) — on hold, you chose to keep database unchanged
 9. [ ] Open listing boosts to all sellers (currently staff-only while Stripe is in test mode)
-10. [ ] Seller earnings release schedule (25/50/75/100 = 10/30/70/95%) — app still uses the old schedule; needs payment approval
+10. [x] Seller payout protection (10/30/70/95% at 0/50/75/100 deliveries, 4h after carrier delivery, first-5 screening, audited holds) — Nov 30
+16. [ ] Decide when the unreleased part of each order (e.g. 90% for new sellers) becomes withdrawable — waiting on your answer
 11. [ ] Shopify live carrier-rate test at checkout
 12. [ ] 90-day automatic purge of deleted posts/Stories
 13. [ ] Tours in other languages (English only today)
