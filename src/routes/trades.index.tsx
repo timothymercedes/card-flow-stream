@@ -9,6 +9,7 @@ import {
 } from "@/lib/trades.functions";
 import { TradeProgress } from "@/components/TradeProgress";
 import { CreateTradeDialog } from "@/components/CreateTradeDialog";
+import { OpenTradeCards } from "@/components/OpenTradeCards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +26,7 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 
 export const Route = createFileRoute("/trades/")({
-  validateSearch: zodValidator(z.object({ to: z.string().optional(), q: z.string().optional(), card: z.string().optional() })),
+  validateSearch: zodValidator(z.object({ to: z.string().optional(), q: z.string().optional(), card: z.string().optional(), create: z.boolean().optional() })),
   head: () => ({
     meta: [
       { title: "Trade Center — PullBid Live" },
@@ -73,6 +74,25 @@ function TradesPage() {
   const listFn = useServerFn(listMyTrades);
   const respondFn = useServerFn(respondToTrade);
 
+  useEffect(() => {
+    setBuilderUser(user ? search.to ?? null : null);
+    setCounterTrade(null);
+    setRating(null);
+    setCreating(Boolean(user && search.create));
+  }, [user?.id, search.to, search.create]);
+
+  function startCreating() {
+    if (!user) {
+      navigate({ to: "/auth", search: { returnTo: "/trades?create=true" } });
+      return;
+    }
+    setCreating(true);
+  }
+
+  function changeCreating(open: boolean) {
+    setCreating(open);
+    if (!open && search.create) navigate({ to: "/trades", search: { ...search, create: undefined }, replace: true });
+  }
 
   const tradesQ = useQuery({
     queryKey: ["trades", "mine", user?.id],
@@ -98,19 +118,6 @@ function TradesPage() {
   const active = useMemo(() => trades.filter((t) => ["accepted", "shipped", "delivered"].includes(t.status)), [trades]);
   const history = useMemo(() => trades.filter((t) => ["completed", "cancelled", "countered"].includes(t.status)), [trades]);
 
-  if (!user) {
-    return (
-      <AppShell>
-        <div className="mx-auto max-w-md p-8 text-center">
-          <ArrowLeftRight className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
-          <h1 className="mb-2 text-xl font-bold">Trade Center</h1>
-          <p className="mb-4 text-muted-foreground">Sign in to build trades and track your offers.</p>
-          <Button onClick={() => navigate({ to: "/auth" })}>Sign in</Button>
-        </div>
-      </AppShell>
-    );
-  }
-
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
@@ -125,10 +132,11 @@ function TradesPage() {
             <Link to="/trades/discover"><Sparkles className="mr-1 h-3.5 w-3.5" /> Discover</Link>
           </Button>
         </div>
-        <Button className="w-full" size="lg" onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" /> Create Trade</Button>
-        <CreateTradeDialog userId={user.id} open={creating} onOpenChange={setCreating} />
+        <Button className="w-full" size="lg" onClick={startCreating}><Plus className="mr-1 h-4 w-4" /> Create Trade</Button>
+        {user && <CreateTradeDialog key={user.id} userId={user.id} open={creating} onOpenChange={changeCreating} />}
+        <OpenTradeCards {...(user ? { viewerId: user.id } : {})} />
 
-
+        {user ? <>
         {tradesQ.isLoading && <p role="status">Loading trades…</p>}
         {tradesQ.error && <div role="alert"><p>{tradesQ.error.message}</p><Button variant="outline" onClick={() => tradesQ.refetch()}>Retry</Button></div>}
         <Tabs defaultValue="incoming">
@@ -195,9 +203,10 @@ function TradesPage() {
             ))}
           </TabsContent>
         </Tabs>
+        </> : <div className="border-t border-border py-4 text-center"><Button asChild variant="outline"><Link to="/auth" search={{ returnTo: "/trades" }}>Sign in to see your offers</Link></Button></div>}
       </div>
 
-      {builderUser && (
+      {user && builderUser && (
         <TradeBuilder
           toUser={builderUser}
           initialCard={search.card}
@@ -207,7 +216,7 @@ function TradesPage() {
         />
       )}
 
-      {rating && <RatingDialog trade={rating} onClose={() => setRating(null)} onDone={() => { setRating(null); refresh(); }} />}
+      {user && rating && <RatingDialog trade={rating} onClose={() => setRating(null)} onDone={() => { setRating(null); refresh(); }} />}
     </AppShell>
   );
 }

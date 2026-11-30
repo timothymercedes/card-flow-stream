@@ -56,6 +56,7 @@ export function CreateTradeDialog({ userId, open, onOpenChange }: { userId: stri
     toast.success(msg);
     qc.invalidateQueries({ queryKey: ["create-trade-vault", userId] });
     qc.invalidateQueries({ queryKey: ["trade-builder", userId] });
+    qc.invalidateQueries({ queryKey: ["open-trade-cards"] });
     reset(); onOpenChange(false);
   };
 

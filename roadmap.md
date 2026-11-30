@@ -18,9 +18,10 @@
 # Current work
 
 ## Store/home follow-up (Nov 30, 2026)
+- [x] PB Trade browsable while signed out; verified real signed-in return opens Create Trade and loads owner Vault; guest phone/desktop checks pass.
+- [x] Owner/admin-only PB Store posting enforced as 0085; isolated role/status/direct-insert/channel-change/definer tests pass; Marketplace/Bazaar/settlement unchanged (approved Nov 30).
 - [x] Staff "Add product" on PB Store; home Marketplace hides expired/closed/other-division listings.
 - [ ] Owner to add first real PB Store products (needs real product photos).
-- [ ] Decide: block non-staff from creating PB Store listings at the database level (needs database approval).
 
 ## Six-finding scan follow-up (Nov 29, 2026)
 - [x] Sold-card lock, credit grant lock + append-only ledger, story review gate, co-host withdrawal revocation, retired direct break-slot inserts (live as 0077); draft-product teaser handler removed; isolated DB checks + tests (docs/security-six-findings-review.md).

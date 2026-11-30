@@ -11,6 +11,9 @@ describe("authentication completion", () => {
   it("retains same-origin destinations and filters", () => {
     expect(safeAuthReturnTo("/vault?category=sports", "https://pullbidlive.com")).toBe("/vault?category=sports");
   });
+  it("returns Create Trade sign-ins to the open trade form", () => {
+    expect(safeAuthReturnTo("/trades?create=true", "https://pullbidlive.com")).toBe("/trades?create=true");
+  });
   it("rejects external and sign-in-loop destinations", () => {
     expect(safeAuthReturnTo("//evil.example/vault", "https://pullbidlive.com")).toBe("/");
     expect(safeAuthReturnTo("/auth?returnTo=/auth", "https://pullbidlive.com")).toBe("/");
