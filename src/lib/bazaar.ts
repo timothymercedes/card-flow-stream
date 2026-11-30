@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { BAZAAR_DEPARTMENTS } from "./bazaarDepartments";
 
 export type BazaarStoreType = "independent" | "brand" | "pb_owned";
 
@@ -8,9 +9,7 @@ export const STORE_TYPE_LABEL: Record<BazaarStoreType, string> = {
   pb_owned: "Retail Partner Store",
 };
 
-export const BAZAAR_DEPARTMENTS = [
-  "Fashion", "Footwear", "Electronics", "Home", "Beauty", "Tools", "Automotive", "Sports & Outdoors", "Toys & Hobbies", "Collectibles",
-] as const;
+export { BAZAAR_DEPARTMENTS };
 
 /** Normalize a store name into a public URL slug (3-48 chars, a-z 0-9 dashes). */
 export function slugifyStoreName(name: string): string {
@@ -31,7 +30,23 @@ export function lowestPriceCents(variants: { price_cents: number; is_active?: bo
 export const formatCents = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 const STORE_COLS = "id, slug, name, store_type, logo_url, cover_url, description, category, verification_status, shipping_policy, return_policy, processing_days, published_at";
-const PRODUCT_COLS = "id, store_id, title, department, images, brand, published_at, bazaar_product_variants(price_cents, compare_at_cents, quantity, is_active, options)";
+const PRODUCT_HEAD = "id, store_id, title, department, images, brand, published_at";
+const VARIANT_COLS = "product_id, price_cents, compare_at_cents, quantity, is_active, options";
+
+/** Products per request. Large joined reads have hit the database statement timeout and blanked the feed. */
+export const BAZAAR_PAGE_SIZE = 24;
+
+type ProductHead = { id: string };
+type Variant = { product_id: string; price_cents: number; compare_at_cents: number | null; quantity: number; is_active: boolean; options: unknown };
+
+/** Attach each product's active variants with one bounded lookup; a failed price read leaves prices blank, not the feed empty. */
+async function withVariants<T extends ProductHead>(rows: T[]): Promise<(T & { bazaar_product_variants: Variant[] })[]> {
+  if (!rows.length) return [];
+  const { data } = await supabase.from("bazaar_product_variants").select(VARIANT_COLS).in("product_id", rows.map((r) => r.id)).eq("is_active", true);
+  const byId = new Map<string, Variant[]>();
+  for (const v of (data ?? []) as Variant[]) byId.set(v.product_id, [...(byId.get(v.product_id) ?? []), v]);
+  return rows.map((r) => ({ ...r, bazaar_product_variants: byId.get(r.id) ?? [] }));
+}
 
 export async function fetchActiveStores() {
   const { data, error } = await supabase.from("bazaar_stores").select(STORE_COLS).eq("status", "active").order("published_at", { ascending: false }).limit(48);
@@ -39,12 +54,15 @@ export async function fetchActiveStores() {
   return data ?? [];
 }
 
-export async function fetchNewProducts(dept?: string) {
-  let q = supabase.from("bazaar_products").select(PRODUCT_COLS).eq("status", "published").order("published_at", { ascending: false }).limit(1000);
+/** One page of published products, newest first; `page` is a zero-based batch of BAZAAR_PAGE_SIZE. */
+export async function fetchNewProducts(dept?: string, page = 0) {
+  const from = Math.max(0, Math.trunc(page)) * BAZAAR_PAGE_SIZE;
+  let q = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published")
+    .order("published_at", { ascending: false }).range(from, from + BAZAAR_PAGE_SIZE - 1);
   if (dept) q = q.eq("department", dept);
   const { data, error } = await q;
   if (error) throw error;
-  return data ?? [];
+  return withVariants((data ?? []) as ProductHead[]);
 }
 
 /** Search published Bazaar products by title or brand (public safe columns only). */
@@ -52,18 +70,20 @@ export async function searchBazaarProducts(term: string, limit = 12) {
   const clean = term.replace(/[%,()*]/g, " ").trim();
   if (!clean) return [];
   const like = `%${clean}%`;
-  const { data, error } = await supabase.from("bazaar_products").select(PRODUCT_COLS).eq("status", "published").or(`title.ilike.${like},brand.ilike.${like}`).order("published_at", { ascending: false }).limit(limit);
+  const { data, error } = await supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published")
+    .or(`title.ilike.${like},brand.ilike.${like}`).order("published_at", { ascending: false }).limit(limit);
   if (error) throw error;
-  return data ?? [];
+  return withVariants((data ?? []) as ProductHead[]);
 }
 
 export async function fetchStoreBySlug(slug: string) {
   const { data, error } = await supabase.from("bazaar_stores").select(STORE_COLS).eq("slug", slug).eq("status", "active").maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const { data: products, error: pErr } = await supabase.from("bazaar_products").select(PRODUCT_COLS).eq("store_id", data.id).eq("status", "published").order("published_at", { ascending: false }).limit(60);
+  const { data: products, error: pErr } = await supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("store_id", data.id).eq("status", "published")
+    .order("published_at", { ascending: false }).limit(60);
   if (pErr) throw pErr;
-  return { store: data, products: products ?? [] };
+  return { store: data, products: await withVariants((products ?? []) as ProductHead[]) };
 }
 
 /** Parse "Size: M, Color: Black" into { Size: "M", Color: "Black" }. Bare text becomes { Option: text }. */

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCents, BAZAAR_DEPARTMENTS } from "@/lib/bazaar";
+import { guessBazaarDepartment } from "@/lib/bazaarDepartments";
 import { DEMO_LABEL } from "@/lib/suppliers/cjImport";
 import { getCJStatus, testCJConnection, searchCJProducts, getCJProductDetail, importCJProduct } from "@/lib/cjSupplier.functions";
 
@@ -98,7 +99,7 @@ function ProductPanel({ p, demo, onClose, onImport }: { p: Detail; demo: boolean
   const [sel, setSel] = useState<Set<string>>(() => new Set(p.variants.filter((v) => (v.stock ?? 0) > 0).map((v) => v.vid)));
   const [title, setTitle] = useState(p.title.slice(0, 160));
   const [desc, setDesc] = useState(p.description);
-  const [dept, setDept] = useState<string>("");
+  const [dept, setDept] = useState<string>(() => guessBazaarDepartment(`${p.title} ${p.categoryName ?? ""}`) ?? "");
   const [img, setImg] = useState(0);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);

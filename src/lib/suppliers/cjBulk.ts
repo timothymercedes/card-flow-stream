@@ -1,5 +1,6 @@
 /** Pure rules for the CJ bulk catalog scan (browser-safe, no secrets). */
 import type { PricingRule } from "@/lib/bazaarPricing";
+import { guessBazaarDepartment } from "@/lib/bazaarDepartments";
 import { landedPrice, profitBreakdown, type ProfitBreakdown } from "./cjImport";
 
 export const BULK_PAGE_SIZE = 100;
@@ -40,8 +41,12 @@ export function advance(c: Cursor, pageItems: number, total: number, categories:
   return next >= categories ? { catIndex: next, page: 1, offset: 0, done: true } : { catIndex: next, page: 1, offset: 0 };
 }
 
-const DEPT: [RegExp, string][] = [[/shoe|bag/i, "Footwear"], [/clothing|jewel|watch/i, "Fashion"], [/electronic|phone|computer|office/i, "Electronics"], [/beauty|health|hair/i, "Beauty"], [/improvement/i, "Tools"], [/home|garden|furniture|pet/i, "Home"], [/automobile|motorcycle/i, "Automotive"], [/sport|outdoor/i, "Sports & Outdoors"], [/toy|kid|bab/i, "Toys & Hobbies"]];
+const DEPT: [RegExp, string][] = [[/shoe|bag/i, "Footwear"], [/clothing|apparel|jewel|watch/i, "Fashion"], [/electronic|phone|computer|office/i, "Electronics"], [/beauty|health|hair/i, "Beauty"], [/improvement/i, "Tools"], [/home|garden|furniture|pet/i, "Home"], [/automobile|motorcycle/i, "Automotive"], [/sport|outdoor/i, "Sports & Outdoors"], [/toy|kid|bab/i, "Toys & Hobbies"]];
 export const departmentFor = (top: string): string | null => DEPT.find(([r]) => r.test(top))?.[1] ?? null;
+
+/** The product's own words win over a broad CJ category ("Apparel" also holds shoes); the category is the fallback. */
+export const departmentForProduct = (top: string, title: string | null | undefined): string | null =>
+  guessBazaarDepartment(title) ?? departmentFor(top);
 
 export type OptionIn = { vid: string; costCents: number; stockUS: number; stockOther: number };
 /** Preserve all in-stock options; quote the actual warehouse origin. */

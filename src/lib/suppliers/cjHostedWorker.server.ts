@@ -13,7 +13,7 @@ import type { CJDropshippingAdapter } from "./cjAdapter.server";
 import { htmlToText, CJ_SUPPLIER_NAME } from "./cjImport";
 import { cheapestQuote, landedPrice } from "./cjImport";
 import { productDecision, qualifyVariant, REQUALIFY_AFTER_HOURS } from "./cjQualify";
-import { advance, departmentFor, emptyState, outcomeFor, pickOptions, priceOption, BULK_PAGE_SIZE, LEASE_SECONDS, type BulkState, type RejectReason } from "./cjBulk";
+import { advance, departmentForProduct, emptyState, outcomeFor, pickOptions, priceOption, BULK_PAGE_SIZE, LEASE_SECONDS, type BulkState, type RejectReason } from "./cjBulk";
 
 type Db = SupabaseClient<Database>;
 type Cat = { id: string; name: string; parent: string; top: string; topId: string };
@@ -55,7 +55,7 @@ async function importFast(ctx: Ctx, item: { ref: string; imageUrl: string | null
   const skuDup = await db.from("bazaar_supplier_product_links").select("product_id").eq("supplier_id", ctx.supplierId).in("supplier_sku", ok.map((x) => x.o.vid)).limit(1);
   if (skuDup.data?.length) return { r: "duplicate", productId: skuDup.data[0].product_id };
 
-  const prod = await db.from("bazaar_products").insert({ store_id: ctx.storeId, title: (d.title || "Untitled").slice(0, 160), description: htmlToText(d.description) || null, department: departmentFor(cat.top), images: [...new Set([...d.images, ...d.variants.flatMap((v) => v.imageUrl ? [v.imageUrl] : [])])], status: "draft", condition: "new" }).select("id").single();
+  const prod = await db.from("bazaar_products").insert({ store_id: ctx.storeId, title: (d.title || "Untitled").slice(0, 160), description: htmlToText(d.description) || null, department: departmentForProduct(cat.top, d.title), images: [...new Set([...d.images, ...d.variants.flatMap((v) => v.imageUrl ? [v.imageUrl] : [])])], status: "draft", condition: "new" }).select("id").single();
   if (prod.error) throw new Error(prod.error.message);
   try {
     // Batched writes: one insert each for options, supplier links and audit events.

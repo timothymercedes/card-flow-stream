@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { markupCents, variantOptions, shopifySku, stripHtml, type ShopifyProduct } from "./shopifyImport";
+import { guessBazaarDepartment } from "./bazaarDepartments";
 
 async function assertAdmin(db: any, uid: string) {
   const { data } = await db.rpc("is_bazaar_admin", { _uid: uid });
@@ -62,7 +63,7 @@ export const importShopifyProducts = createServerFn({ method: "POST" }).middlewa
         const skus = p.variants.map(shopifySku);
         const { data: dup } = await db.from("bazaar_product_variants").select("id").in("sku", skus).limit(1);
         if (dup?.length) { skipped++; continue; }
-        const prod = await db.from("bazaar_products").insert({ store_id: store.id, title: p.title.slice(0, 160), description: stripHtml(p.body_html) || null, brand: p.vendor || null, images: p.images.map((i) => i.src).slice(0, 12), status: "draft", condition: "new" }).select("id").single();
+        const prod = await db.from("bazaar_products").insert({ store_id: store.id, title: p.title.slice(0, 160), description: stripHtml(p.body_html) || null, brand: p.vendor || null, department: guessBazaarDepartment([p.title, p.vendor, p.product_type].filter(Boolean).join(" ")), images: p.images.map((i) => i.src).slice(0, 12), status: "draft", condition: "new" }).select("id").single();
         if (prod.error) throw new Error(prod.error.message);
         for (const v of p.variants) {
           const vr = await db.from("bazaar_product_variants").insert({ product_id: prod.data.id, sku: shopifySku(v), options: variantOptions(p, v), price_cents: markupCents(v.price, data.markupPct), quantity: Math.max(0, v.inventory_quantity ?? 0), is_active: false });
