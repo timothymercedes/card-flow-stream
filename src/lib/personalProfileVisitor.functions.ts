@@ -27,3 +27,26 @@ export const interactPersonalVisitor = createServerFn({ method: 'POST' })
     if (data.kind === 'comment' && !data.content) throw new Error('Comment text required.');
     return s.visitorInteract(db, viewer, data.post_id, data.kind === 'react' ? { kind: 'react', value: !!data.value } : { kind: 'comment', content: data.content! });
   });
+
+// Staff may open a private profile only after writing a reason; every opening is
+// recorded in an owner-only log, and the visit count is returned to the staff member.
+export const staffOpenPrivateProfile = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ username: z.string().min(1).max(40), reason: z.string().trim().min(10).max(1000) }).parse(input))
+  .handler(async ({ data }) => {
+    const request = getRequest();
+    const s = await import('./personalProfileVisitor.server');
+    try { s.assertIsolatedPersonalProfile(request); } catch { return { ...s.UNAVAILABLE, visits: 0 }; }
+    const db = await s.admin();
+    const viewer = await s.optionalViewer(db, request);
+    if (!viewer) throw new Error('Sign in required.');
+    const role = await s.staffRoleOf(db, viewer);
+    if (!role) throw new Error('Only staff can open private pages.');
+    const target = await s.resolveProfileOwner(db, data.username);
+    if (!target) return { ...s.UNAVAILABLE, visits: 0 };
+    const me = await db.from('profiles').select('username').eq('id', viewer).maybeSingle();
+    const ins = await db.from('staff_private_access_log').insert({ staff_id: viewer, staff_username: me.data?.username ?? null, staff_role: role, target_user_id: target.user_id, target_username: target.username, page: `/@${target.username}`, reason: data.reason });
+    if (ins.error) throw new Error('Access could not be recorded, so the page stays closed.');
+    const count = await db.from('staff_private_access_log').select('id', { count: 'exact', head: true }).eq('staff_id', viewer).eq('target_user_id', target.user_id);
+    const profile = await s.loadVisitorProfile(db, viewer, data.username, undefined, true);
+    return { ...profile, visits: count.count ?? 1 };
+  });

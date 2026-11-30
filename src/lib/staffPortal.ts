@@ -1,5 +1,8 @@
 export type StaffRole = "owner" | "admin" | "moderator" | "support";
 
+/** Owner-only: revenue and the staff private-access log. */
+const OWNER_ONLY_TABS: readonly string[] = ["revenue", "private_access"];
+
 /** Tabs each staff tier may open. Owner/admin get everything (revenue stays owner-only elsewhere). */
 const MODERATOR_TABS = ["reports", "mod_reports", "verifications", "support", "lookup"] as const;
 const SUPPORT_TABS = ["support", "lookup"] as const;
@@ -15,7 +18,7 @@ export function staffTier(roles: readonly string[]): StaffRole | null {
 export function canOpenStaffTab(roles: readonly string[], tab: string): boolean {
   const tier = staffTier(roles);
   if (tier === "owner") return true;
-  if (tier === "admin") return tab !== "revenue";
+  if (tier === "admin") return !OWNER_ONLY_TABS.includes(tab);
   if (tier === "moderator") return (MODERATOR_TABS as readonly string[]).includes(tab);
   if (tier === "support") return (SUPPORT_TABS as readonly string[]).includes(tab);
   return false;

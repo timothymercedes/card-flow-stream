@@ -7,6 +7,9 @@ describe("staff portal access", () => {
     expect(canOpenStaffTab(["admin"], "suspensions")).toBe(true);
     expect(canOpenStaffTab(["admin"], "revenue")).toBe(false);
     expect(canOpenStaffTab(["owner"], "revenue")).toBe(true);
+    expect(canOpenStaffTab(["admin"], "private_access")).toBe(false);
+    expect(canOpenStaffTab(["moderator"], "private_access")).toBe(false);
+    expect(canOpenStaffTab(["owner"], "private_access")).toBe(true);
   });
   it("moderators get safety tools only", () => {
     expect(canOpenStaffTab(["moderator"], "reports")).toBe(true);

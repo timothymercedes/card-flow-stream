@@ -311,7 +311,7 @@ function StoreContent() {
           </Link>
         )}
 
-        {!(user?.id===seller.id&&!buyerView)&&<div className="mb-4 flex flex-wrap gap-2"><StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/><StoreShareSheet username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/></div>}
+        {!(user?.id===seller.id&&!buyerView)&&<div className="mb-4 flex flex-wrap gap-2"><StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/></div>}
         <div className="store-brand-cover relative mb-3 overflow-hidden rounded-lg ring-1 ring-border">
           {seller.banner_url ? (
             <img src={seller.banner_url} alt="" className="h-40 w-full object-cover sm:h-64" />

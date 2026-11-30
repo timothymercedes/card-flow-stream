@@ -36,17 +36,17 @@ async function relationship(db: Admin, viewerId: string | null, ownerId: string)
 async function findOwner(db: Admin, username: string) {
   const uuid = /^[0-9a-f-]{36}$/i;
   if (!/^[a-z0-9_.-]{1,40}$/i.test(username) || uuid.test(username)) return null;
-  const direct = await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience').eq('username', username.toLowerCase()).maybeSingle();
+  const direct = await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('username', username.toLowerCase()).maybeSingle();
   if (direct.data) return direct.data;
   // Platform usernames (feeds, comments, search) map to the same person's social identity.
   const profile = await db.from('profiles').select('id,username,bio').ilike('username', username).maybeSingle();
   if (!profile.data) return null;
-  const linked = (await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience').eq('user_id', profile.data.id).maybeSingle()).data;
+  const linked = (await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('user_id', profile.data.id).maybeSingle()).data;
   if (linked) return linked;
   // Not customized yet: show the same public basics the storefront already shows.
-  return { user_id: profile.data.id, username: profile.data.username, display_name: profile.data.username, bio: profile.data.bio ?? null, audience: 'public' };
+  return { user_id: profile.data.id, username: profile.data.username, display_name: profile.data.username, bio: profile.data.bio ?? null, audience: 'public', activity_audience: 'public' };
 }
-export const UNAVAILABLE = { unavailable: true as const, tier: null, extras: null, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
+export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, activity_visible: false, tier: null, extras: null, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
 
 /** Public-safe header extras: photo, store presence, follow counts, join date. */
 async function profileExtras(db: Admin, userId: string) {
@@ -61,19 +61,31 @@ async function profileExtras(db: Admin, userId: string) {
   return { profile_id: userId, avatar_url: (d.avatar_url as string | null) ?? null, has_personal: !!ident.data, has_store: d.is_seller === true || (listings.count ?? 0) > 0, shop_name: (d.shop_name as string | null) ?? null, followers: fers.count ?? 0, following: fing.count ?? 0, joined: (d.created_at as string | null) ?? null, cover_position: (d.profile_cover_position as number | null) ?? 50, layout: ((d.profile_layout as string | null) ?? 'classic') as 'classic' | 'centered' | 'compact' };
 }
 
-export async function loadVisitorProfile(db: Admin, viewerId: string | null, username: string, cursor?: number) {
+/** Staff tier of a user from user_roles, or null. */
+export async function staffRoleOf(db: Admin, userId: string): Promise<string | null> {
+  const r = await db.from('user_roles').select('role').eq('user_id', userId);
+  const roles = ((r.data ?? []) as { role: string }[]).map(x => x.role);
+  return ['owner', 'admin', 'moderator', 'support'].find(x => roles.includes(x)) ?? null;
+}
+export async function resolveProfileOwner(db: Admin, username: string) { return findOwner(db, username); }
+
+/** staffAccess: set only after a staff reason was logged; gives close-friend level access (never 'only me'). */
+export async function loadVisitorProfile(db: Admin, viewerId: string | null, username: string, cursor?: number, staffAccess = false) {
   const identity = await findOwner(db, username);
   if (!identity) return UNAVAILABLE;
-  const tier = await relationship(db, viewerId, identity.user_id);
+  let tier = await relationship(db, viewerId, identity.user_id);
+  if (staffAccess && tier !== 'owner') tier = 'friend';
   if (tier === 'blocked') return UNAVAILABLE;
+  const activity_visible = canSee(tier, (identity as { activity_audience?: string }).activity_audience ?? 'public');
   if (!canSeeIdentity(tier, identity.audience)) {
+    const staff_gate = !!viewerId && !!(await staffRoleOf(db, viewerId));
     // Private social profile: show only the basics already public on the storefront
     // plus approved public feed posts. No private social posts, media or comments.
     const base = await db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle();
     const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,created_at').eq('user_id', identity.user_id).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     const uname = base.data?.username ?? identity.username;
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
-    return { unavailable: false as const, tier, extras, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
+    return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
       posts: (legacy.data ?? []).map((l: any) => ({ id: l.id, caption: l.caption ?? '', audience: 'public', allow_comments: false, pinned: false, collectible_id: null, created_at: l.created_at })),
       media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
   }
@@ -107,7 +119,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const cards = (cardsRes.data ?? []).filter(c => c.visibility === 'public').map(c => ({ id: c.id, name: c.name }));
   const extras = await extrasPromise;
   return {
-    unavailable: false as const, tier, extras,
+    unavailable: false as const, restricted: false, staff_gate: false, activity_visible, tier, extras,
     identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio },
     // Explicit allow-listed fields only, whatever the query returned.
     posts: projected.posts.map(p => ({ id: p.id, caption: p.caption, audience: p.audience, allow_comments: p.allow_comments, pinned: p.pinned, collectible_id: p.collectible_id, created_at: p.created_at })),

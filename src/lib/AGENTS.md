@@ -44,3 +44,4 @@
 - Signup welcome DM is sent by the profiles AFTER INSERT trigger from the account in platform_accounts('official'), deduped by welcome_messages_sent; never from the owner's personal profile.
 - Staff Order Lookup (orderLookup.functions.ts) verifies any staff role server-side, reads a bounded safe projection with the admin client and audit-logs each search, so no order RLS was widened.
 - Payment receipts send from orderReceipts.server.ts only after signed settlement, keyed receipt-<orderId>, so overlapping paths/retries never double-send.
+- Staff can't be blocked/stream-banned (is_staff_member() in DB triggers). Staff open private profiles only via staffOpenPrivateProfile: reason logged to owner-only staff_private_access_log before data returns; grants close-friend tier, never "only me". Activity tab visibility (activity_audience) is decided in the visitor projection.

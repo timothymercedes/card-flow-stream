@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { Gem, Lock, MessageCircle, Sparkles, Pin, Share2, UserPlus, UserCheck } from 'lucide-react';
+import { Gem, Lock, ShieldCheck, MessageCircle, Sparkles, Pin, Share2, UserPlus, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { PERSONAL_PROFILE_TABS, type PersonalProfileTab } from '@/lib/personalProfilePreview';
-import { loadPersonalVisitor, interactPersonalVisitor } from '@/lib/personalProfileVisitor.functions';
+import { loadPersonalVisitor, interactPersonalVisitor, staffOpenPrivateProfile } from '@/lib/personalProfileVisitor.functions';
 import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
 import { AvatarLightbox } from '@/components/AvatarLightbox';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';
@@ -52,7 +52,11 @@ const LABELS: Record<string, string> = { public: 'Public', followers: 'Followers
 export function PersonalProfileVisitor({ username }: { username: string }) {
   const { session } = useAuth();
   const viewer = session?.user.id;
-  const load = useServerFn(loadPersonalVisitor), interact = useServerFn(interactPersonalVisitor);
+  const load = useServerFn(loadPersonalVisitor), interact = useServerFn(interactPersonalVisitor), staffOpen = useServerFn(staffOpenPrivateProfile);
+  type StaffView = Awaited<ReturnType<typeof staffOpenPrivateProfile>>;
+  const [staffView, setStaffView] = useState<StaffView | null>(null);
+  const [staffReason, setStaffReason] = useState('');
+  const [staffBusy, setStaffBusy] = useState(false);
   const client = useQueryClient();
   const key = ['personal-visitor', viewer ?? 'guest', username];
   const q = useInfiniteQuery({ queryKey: key, initialPageParam: 0, queryFn: ({ pageParam }) => load({ data: { username, cursor: pageParam } }), getNextPageParam: last => last.nextCursor ?? undefined, staleTime: 30_000, retry: false });
@@ -62,7 +66,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   const [error, setError] = useState('');
   const [following, setFollowing] = useState(false);
   const [followDelta, setFollowDelta] = useState(0);
-  useEffect(() => { setOpen(null); setComment(''); setError(''); setTab('Posts'); }, [viewer, username]);
+  useEffect(() => { setOpen(null); setComment(''); setError(''); setTab('Posts'); setStaffView(null); setStaffReason(''); }, [viewer, username]);
   const ownerId = q.data?.pages[0]?.extras?.profile_id;
   useEffect(() => {
     setFollowDelta(0);
@@ -71,9 +75,9 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   }, [viewer, ownerId]);
   if (q.isPending) return <div className="personal-empty" role="status" aria-live="polite">Opening personal profile…</div>;
   if (q.isError) return <div className="personal-empty" role="alert"><Lock /><h1>Profile couldn’t load</h1><p>Something went wrong. Please try again.</p><Button onClick={() => q.refetch()}>Try again</Button></div>;
-  const first = q.data.pages[0];
+  const first = staffView ?? q.data.pages[0];
   if (!first || first.unavailable) return <div className="personal-empty" data-profile-state="unavailable"><Lock /><h1>This profile isn’t available to you.</h1><p>It may be private, or it may not exist.</p><Button asChild variant="outline"><Link to="/">Back to PullBid Live</Link></Button></div>;
-  const pages = q.data.pages.filter(p => !p.unavailable);
+  const pages = staffView ? [staffView] : q.data.pages.filter(p => !p.unavailable);
   const posts = pages.flatMap(p => p.posts), media = pages.flatMap(p => p.media), comments = pages.flatMap(p => p.comments), reactions = pages.flatMap(p => p.reactions), cards = pages.flatMap(p => p.cards);
   const slot = (s: string) => media.find(m => m.slot === s);
   const act = async (fn: () => Promise<unknown>) => { setError(''); try { await fn(); await client.invalidateQueries({ queryKey: key }); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to save.'); } };
@@ -109,6 +113,14 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
       </div>
       <div className="personal-cover">{(['cover0', 'cover1', 'cover2'] as const).map(s => { const m = slot(s); return <div key={s} className="personal-candidate-panel">{m ? <VisitorMedia id={m.id} kind="image" viewer={viewer} /> : <div className="personal-empty"><Gem /></div>}</div>; })}<div className="personal-cover-caption"><span>COLLECTOR JOURNAL / 01</span><h2>Stories worth keeping.</h2></div></div>
     </section>
+    {first.restricted && first.staff_gate && !staffView && <section className="mx-auto my-4 max-w-2xl rounded-xl border border-primary/40 bg-card p-4" data-testid="staff-access-gate">
+      <h2 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck className="h-5 w-5 text-primary" />Staff access to a private profile</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Write why you need to open this page (for example a report, dispute or support case). Your reason and this visit are recorded for the site owner.</p>
+      <Textarea className="mt-3" aria-label="Reason for access" value={staffReason} maxLength={1000} onChange={e => setStaffReason(e.target.value)} placeholder="Reason for opening this private profile…" />
+      <Button className="mt-3" disabled={staffBusy || staffReason.trim().length < 10} onClick={async () => { setStaffBusy(true); try { const res = await staffOpen({ data: { username, reason: staffReason.trim() } }); if (res.unavailable) toast.error('This profile is not available.'); else { setStaffView(res); toast.success(`Access recorded · visit #${res.visits}`); } } catch (e) { toast.error(e instanceof Error ? e.message : 'Access could not be recorded.'); } finally { setStaffBusy(false); } }}>Open with reason</Button>
+      {staffReason.trim().length > 0 && staffReason.trim().length < 10 && <p className="mt-2 text-xs text-muted-foreground">Please write at least 10 characters.</p>}
+    </section>}
+    {staffView && <p className="mx-auto my-3 max-w-2xl rounded-lg border border-primary/40 bg-card px-3 py-2 text-sm" role="status"><ShieldCheck className="mr-1 inline h-4 w-4 text-primary" />Staff view · visit #{staffView.visits} to this profile is on record.</p>}
     <nav className="personal-tabs" aria-label="Personal profile sections">{PERSONAL_PROFILE_TABS.map((t, i) => <Button key={t} variant="ghost" className={tab === t ? 'active' : ''} aria-pressed={tab === t} onClick={() => setTab(t)}><span>0{i + 1}</span>{t}</Button>)}</nav>
     <div className="personal-body"><section className="personal-timeline">
       {tab === 'Posts' && <><div className="personal-section-heading"><h2>The latest chapter.</h2><span>{posts.length} stories</span></div><div className="personal-post-grid">{posts.map((p, i) => { const mine = reactions.some(r => r.post_id === p.id && r.mine); return <article id={`post-${p.id}`} key={p.id} className={`personal-post ${media.some(m => m.post_id === p.id) ? 'photo-story' : 'note-story'} ${p.collectible_id ? 'collectible-story' : ''} ${i === 0 ? 'lead-story' : ''}`}>
@@ -118,11 +130,12 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
         <div className="personal-post-actions"><Button variant="ghost" aria-label="Appreciate story" aria-pressed={mine} disabled={!viewer} onClick={() => act(() => interact({ data: { post_id: p.id, kind: 'react', value: !mine } }))}><Sparkles />{reactions.filter(r => r.post_id === p.id).length}</Button><Button variant="ghost" aria-label="Open conversation" onClick={() => setOpen(open === p.id ? null : p.id)}><MessageCircle />{comments.filter(c => c.post_id === p.id).length}</Button></div>
         {open === p.id && <div>{comments.filter(c => c.post_id === p.id).map(c => <p key={c.id}>{c.content}</p>)}{viewer && p.allow_comments ? <><Textarea aria-label="Comment" value={comment} onChange={e => setComment(e.target.value)} /><Button disabled={!comment.trim()} onClick={() => act(async () => { await interact({ data: { post_id: p.id, kind: 'comment', content: comment } }); setComment(''); })}>Add comment</Button></> : !viewer ? <Button asChild variant="outline"><Link to="/auth">Sign in to comment</Link></Button> : null}</div>}
       </article>; })}{!posts.length && <div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary" /><h3 className="mt-2 font-bold">No posts yet</h3><p className="text-sm text-muted-foreground">When @{identity.username} shares something, it'll show up here.</p></div>}</div><CommunityProfilePosts posts={first.communityPosts ?? []} username={identity.username} />{q.hasNextPage && <Button variant="outline" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>Load more stories</Button>}</>}
-      {((tab === 'Photos' && !photos.length && !extras?.avatar_url || tab === 'Videos' && !media.some(m => m.slot === 'post' && m.kind === 'video')) || tab === 'Collectibles' && !posts.some(p => p.collectible_id) || tab === 'Activity' && !posts.length) && <div className="personal-empty"><Gem /><h3>No shared {tab.toLowerCase()} yet.</h3><p>Only content available to you appears here.</p></div>}
+      {((tab === 'Photos' && !photos.length && !extras?.avatar_url || tab === 'Videos' && !media.some(m => m.slot === 'post' && m.kind === 'video')) || tab === 'Collectibles' && !posts.some(p => p.collectible_id) || tab === 'Activity' && first.activity_visible && !posts.length) && <div className="personal-empty"><Gem /><h3>No shared {tab.toLowerCase()} yet.</h3><p>Only content available to you appears here.</p></div>}
       {tab === 'About' && <section className="personal-about"><h2>The person behind the pulls.</h2><p>{identity.bio || 'No public biography.'}</p></section>}
       {(tab === 'Photos' || tab === 'Videos') && <div className="personal-gallery personal-photo-gallery">{tab === 'Photos' && !avatar && extras?.avatar_url && <article><PersonalPhotoViewer src={extras.avatar_url} alt="Profile picture" /></article>}{(tab === 'Photos' ? photos : media.filter(m => m.slot === 'post' && m.kind === 'video')).map(m => <article key={m.id}><VisitorMedia id={m.id} kind={m.kind} viewer={viewer} />{m.post_id && <p className="p-3 text-sm">{posts.find(p => p.id === m.post_id)?.caption}</p>}</article>)}</div>}
       {tab === 'Collectibles' && <div className="personal-gallery">{posts.filter(p => p.collectible_id).map(p => <article key={p.id}><Gem /><h3>{cards.find(c => c.id === p.collectible_id)?.name ?? 'Private collectible'}</h3><p>{p.caption}</p></article>)}</div>}
-      {tab === 'Activity' && posts.map(p => <p key={p.id} className="personal-activity">Shared a story · {new Date(p.created_at).toLocaleDateString()}</p>)}
+      {tab === 'Activity' && !first.activity_visible && <div className="personal-empty"><Lock /><h3>Activity is private.</h3><p>This member chose who can see their activity.</p></div>}
+      {tab === 'Activity' && first.activity_visible && posts.map(p => <p key={p.id} className="personal-activity">Shared a story · {new Date(p.created_at).toLocaleDateString()}</p>)}
       {error && <p role="alert" className="text-destructive">{error}</p>}
     </section><aside className="personal-aside"><span className="personal-eyebrow">ABOUT</span><h3>The collector.</h3><p>{identity.bio || "No public biography."}</p>{media.some(m => m.slot === "post" && m.kind === "image") && <><h3>Photographs.</h3><div className="personal-sidebar-photos">{media.filter(m => m.slot === "post" && m.kind === "image").slice(0, 3).map(m => <VisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={viewer} />)}</div></>}{extras?.has_store && <div className="personal-separate-links"><Button asChild><Link to="/seller/$username" params={{ username }}>Open store →</Link></Button></div>}</aside></div>
   </main>;

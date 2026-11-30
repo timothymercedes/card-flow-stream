@@ -7011,6 +7011,7 @@ export type Database = {
       }
       personal_social_identities: {
         Row: {
+          activity_audience: string
           audience: string
           bio: string
           created_at: string
@@ -7019,6 +7020,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          activity_audience?: string
           audience?: string
           bio?: string
           created_at?: string
@@ -7027,6 +7029,7 @@ export type Database = {
           username: string
         }
         Update: {
+          activity_audience?: string
           audience?: string
           bio?: string
           created_at?: string
@@ -9132,6 +9135,42 @@ export type Database = {
           title?: string
           updated_at?: string
           viewer_can_spin?: boolean
+        }
+        Relationships: []
+      }
+      staff_private_access_log: {
+        Row: {
+          created_at: string
+          id: string
+          page: string
+          reason: string
+          staff_id: string
+          staff_role: string
+          staff_username: string | null
+          target_user_id: string
+          target_username: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          page: string
+          reason: string
+          staff_id: string
+          staff_role: string
+          staff_username?: string | null
+          target_user_id: string
+          target_username?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          page?: string
+          reason?: string
+          staff_id?: string
+          staff_role?: string
+          staff_username?: string | null
+          target_user_id?: string
+          target_username?: string | null
         }
         Relationships: []
       }
@@ -12531,6 +12570,7 @@ export type Database = {
       is_bid_restricted: { Args: { _user: string }; Returns: boolean }
       is_in_quiet_hours: { Args: { _user_id: string }; Returns: boolean }
       is_seller_verified: { Args: { _user_id: string }; Returns: boolean }
+      is_staff_member: { Args: { _user_id: string }; Returns: boolean }
       is_staff_viewer: { Args: never; Returns: boolean }
       is_stream_staff: {
         Args: { _stream_id: string; _user: string }

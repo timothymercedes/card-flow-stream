@@ -150,6 +150,7 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
     if (!s || !user) return toast.error("Sign in to block");
     if (!confirm(`Block @${s.username}? You won't see each other's stories.`)) return;
     const { error } = await supabase.from("user_blocks").insert({ blocker_id: user.id, blocked_id: s.user_id });
+    if (error && /staff|admins/i.test(error.message)) return toast.error("Staff members cannot be blocked");
     if (error && !error.message.includes("duplicate")) return toast.error(error.message);
     toast.success(`@${s.username} blocked`); onChanged?.(); onClose();
   }

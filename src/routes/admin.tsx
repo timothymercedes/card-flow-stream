@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search } from "lucide-react";
 import { SupportInbox } from "@/components/admin/SupportInbox";
 import { OrderLookup } from "@/components/admin/OrderLookup";
+import { StaffPrivateAccessLog } from "@/components/admin/StaffPrivateAccessLog";
 import { VerificationInbox } from "@/components/admin/VerificationInbox";
 import { TutorialsAdmin } from "@/components/admin/TutorialsAdmin";
 import { AuditLogsAdmin } from "@/components/admin/AuditLogsAdmin";
@@ -51,8 +52,8 @@ const REPORT_GROUPS = [
   { key: "listings", label: "Listings", icon: Tag, types: ["listing"] },
 ] as const;
 
-type AdminTab = "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip";
-const ADMIN_TABS: AdminTab[] = ["reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip"];
+type AdminTab = "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access";
+const ADMIN_TABS: AdminTab[] = ["reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access"];
 
 
 export const Route = createFileRoute("/admin")({
@@ -550,6 +551,7 @@ function Admin() {
             { key: "audit", label: "Audit Log", icon: FileText, admin: true },
             { key: "beta", label: "Beta Invites", count: counts.beta, icon: Sparkles, admin: true },
             ...(isOwner ? [{ key: "revenue" as const, label: "Revenue", icon: Crown, admin: true }] : []),
+            ...(isOwner ? [{ key: "private_access" as const, label: "Private Access Log", icon: ShieldCheck, admin: true }] : []),
             { key: "vip", label: "VIP Reviews", icon: Trophy, admin: true },
             { key: "buyer_risk", label: "Buyer Risk", icon: ShieldCheck, admin: true },
             { key: "mod_users", label: "Mod: Users", icon: UserIcon, admin: true },
@@ -924,6 +926,7 @@ function Admin() {
         {tab === "audit" && isAdmin && <AuditLogsAdmin />}
         {tab === "beta" && isAdmin && <BetaInvitesAdmin />}
         {tab === "revenue" && isOwner && <PlatformRevenueAdmin />}
+        {tab === "private_access" && isOwner && <StaffPrivateAccessLog />}
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch />}

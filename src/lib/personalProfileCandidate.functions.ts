@@ -21,7 +21,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     // Ownership comes only from the verified session (userId), never from the browser-supplied username.
     // All owner reads run in parallel (one round trip instead of seven in a row).
     const [identityResult, profileResult, postsRes, mediaRes, cardsRes, legacyPhotosRes, feedPostsRes] = await Promise.all([
-      supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience').eq('user_id', userId).maybeSingle(),
+      supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('username').eq('id', userId).maybeSingle(),
       supabase.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('personal_social_media').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
@@ -33,7 +33,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     if (profileResult.error) throw new Error(profileResult.error.message);
     const platformName = (profileResult.data?.username ?? '').toLowerCase();
     // Fallback: first visit before any social identity row exists. Safe fields only; privacy defaults to Only Me.
-    const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me' } : null);
+    const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me', activity_audience: 'public' } : null);
     const requested = data.username?.replace(/^@/, '').toLowerCase();
     const ownsRequested = !requested || requested === identity?.username?.toLowerCase() || (!!platformName && requested === platformName);
     if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false, feedPostsUnavailable: false, feedPosts: [] as { id: string; image_url: string | null; caption: string | null; created_at: string; visibility: string; allow_comments: boolean }[], communityPosts: [] as { id: string; body: string; image_url: string | null; created_at: string; community: { name: string; slug: string } }[] };
@@ -126,4 +126,14 @@ export const removePersonalMedia = createServerFn({ method: 'POST' }).middleware
     checked(await context.supabase.storage.from('personal-profile-media').remove([item.object_path]));
     checked(await context.supabase.from('personal_social_media').delete().eq('id', item.id).eq('user_id', context.userId).select('id'));
     return { ok: true };
+  });
+/** Owner-only: who may see the profile Activity tab. Enforced by the visitor projection. */
+export const savePersonalActivityAudience = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ activity_audience: z.enum(['public', 'followers', 'friends', 'only_me']) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const upd = await context.supabase.from('personal_social_identities').update({ activity_audience: data.activity_audience }).eq('user_id', context.userId).select('activity_audience').maybeSingle();
+    if (upd.error) throw new Error(upd.error.message);
+    if (!upd.data) throw new Error('Save your profile details first, then choose who sees your activity.');
+    if (upd.data.activity_audience !== data.activity_audience) throw new Error('Setting could not be verified.');
+    return upd.data;
   });

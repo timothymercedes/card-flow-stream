@@ -19,6 +19,7 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [banned, setBanned] = useState(false);
+  const [targetIsStaff, setTargetIsStaff] = useState(false);
 
   useEffect(() => {
     if (!open || !meId) return;
@@ -27,6 +28,8 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
       const { data: b } = await supabase.from("user_blocks").select("blocker_id")
         .eq("blocker_id", meId).eq("blocked_id", targetUserId).maybeSingle();
       if (!cancelled) setBlocked(!!b);
+      const { data: staff } = await supabase.rpc("is_staff_member", { _user_id: targetUserId });
+      if (!cancelled) setTargetIsStaff(staff === true);
       if (streamId) {
         const { data: s } = await supabase.from("stream_user_bans").select("id")
           .eq("stream_id", streamId).eq("banned_user_id", targetUserId).maybeSingle();
@@ -45,7 +48,7 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
     const { error } = await supabase.from("user_blocks").insert({ blocker_id: meId!, blocked_id: targetUserId });
     setBusy(false);
     if (error) {
-      if (error.message?.includes("Admins")) return toast.error("Admins cannot be blocked");
+      if (/staff|admins/i.test(error.message ?? "")) return toast.error("Staff members cannot be blocked");
       if (error.code !== "23505") return toast.error(error.message);
     }
     setBlocked(true);
@@ -71,7 +74,7 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
     const { error } = await (supabase.from("stream_user_bans") as any).insert(payload);
     setBusy(false);
     if (error) {
-      if (error.message?.includes("Admins")) return toast.error("Admins cannot be banned");
+      if (/staff|admins/i.test(error.message ?? "")) return toast.error("Staff members cannot be banned");
       if (error.code !== "23505") return toast.error(error.message);
     }
     setBanned(true);
@@ -110,15 +113,17 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
             aria-hidden
           />
           <div className="absolute left-0 top-5 z-50 min-w-[160px] rounded-lg border border-white/10 bg-card p-1 text-xs shadow-2xl">
-            <button
+            {targetIsStaff && !blocked ? (
+              <p className="px-2 py-1.5 text-muted-foreground">Staff member · can’t be blocked</p>
+            ) : <button
               disabled={busy}
               onClick={blocked ? unblock : block}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-foreground hover:bg-muted"
             >
               {blocked ? <Undo2 className="h-3.5 w-3.5" /> : <UserX className="h-3.5 w-3.5" />}
               {blocked ? `Unblock @${targetUsername}` : `Block @${targetUsername}`}
-            </button>
-            {isStreamStaff && streamId && (
+            </button>}
+            {isStreamStaff && streamId && !targetIsStaff && (
               <button
                 disabled={busy}
                 onClick={banned ? unban : ban}
