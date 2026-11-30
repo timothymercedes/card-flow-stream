@@ -1,5 +1,6 @@
 // PullBid Arena — server functions. Real cards are NEVER at risk; only digital
 // companions, XP, ranks, trophies and cosmetics are affected by anything here.
+import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -1204,7 +1205,8 @@ export const getArenaFeed = createServerFn({ method: "GET" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: posts, error } = await supabaseAdmin
+    // Caller-scoped read so RLS applies the two-way block rule.
+    const { data: posts, error } = await context.supabase
       .from("arena_feed_posts").select("*")
       .order("created_at", { ascending: false }).limit(40);
     if (error) throw new Error(error.message);
@@ -1266,10 +1268,11 @@ export const likeFeedPost = createServerFn({ method: "POST" })
 // ---- Comments on a feed post (read) ----
 export const getFeedComments = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { postId: string }) => d)
-  .handler(async ({ data }) => {
+  .inputValidator((d: { postId: string }) => z.object({ postId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
+    // Caller-scoped read so RLS hides comments across blocks.
+    const { data: rows, error } = await context.supabase
       .from("arena_feed_comments").select("*").eq("post_id", data.postId)
       .order("created_at", { ascending: true }).limit(100);
     if (error) throw new Error(error.message);

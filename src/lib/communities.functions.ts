@@ -13,6 +13,7 @@ export const listCommunities = createServerFn({ method: "GET" }).handler(async (
   const { data, error } = await supabaseAdmin
     .from("communities")
     .select("id, slug, name, category, description, emoji, cover_url, member_count, post_count")
+    .eq("is_official", true) // only official hubs are public (matches RLS)
     .order("member_count", { ascending: false });
   if (error) throw new Error(error.message);
   return data ?? [];
@@ -39,6 +40,7 @@ export const getCommunity = createServerFn({ method: "GET" })
       .from("communities")
       .select("id, slug, name, category, description, emoji, cover_url, member_count, post_count")
       .eq("slug", data.slug)
+      .eq("is_official", true) // only official hubs are public (matches RLS)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!community) throw new Error("Community not found");

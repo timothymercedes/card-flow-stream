@@ -575,6 +575,13 @@
       "when": 1795994204058,
       "tag": "0081_security_0086_boost_settings_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796001551303,
+      "tag": "0082_security_0087_self_clear_and_official_communities",
+      "breakpoints": true
     }
   ]
 }

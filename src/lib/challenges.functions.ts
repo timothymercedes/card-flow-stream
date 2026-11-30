@@ -68,9 +68,10 @@ export const getCommunityChallenges = createServerFn({ method: "GET" })
     z.object({ communityId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { userId } = context;
+    const { userId, supabase } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows } = await supabaseAdmin
+    // Caller-scoped read: RLS hides inactive challenges from everyone but their creator and staff.
+    const { data: rows } = await supabase
       .from("community_challenges")
       .select("id, community_id, title, description, set_name, category, target_count, ends_at, is_active, created_by")
       .eq("community_id", data.communityId)
