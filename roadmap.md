@@ -3,9 +3,9 @@
 2. [x] Story Highlights under profile bio (create, name, cover, reorder, delete) — needs database approval
 3. [x] Story privacy, report/block, notifications on reactions/replies; test on phone + desktop
 4. [ ] Test single listing with multiple photos on the selling page
-5. [ ] Live auction queue items: require 2-10 real photos (no AI)
-6. [ ] Remove AI card-image fallback from Vault card adding (keep "AI visual" label only for existing Vault images)
-7. [ ] Fix notification pop-up covering bulk-listing buttons on phones
+5. [x] Live auction queue items: require 2-10 real photos (no AI) — enforced in the app Dec 1; extra photos are stored once the photo list is added to the database (awaiting your answer); database-level rejection waits until after publishing
+6. [x] Remove AI card-image fallback from Vault card adding (keep "AI visual" label only for existing Vault images) — verified in code Dec 1
+7. [x] Fix notification pop-up covering bulk-listing buttons on phones — pop-ups sit at the top; verified in code Dec 1
 8. [ ] Trade final receipt fix (achievement reward) — on hold, you chose to keep database unchanged
 9. [ ] Open listing boosts to all sellers (currently staff-only while Stripe is in test mode)
 10. [x] Seller payout protection (10/30/70/95% at 0/50/75/100 deliveries, 4h after carrier delivery, first-5 screening, audited holds) — Nov 30
@@ -25,9 +25,9 @@
 - [ ] Activate shipping-debt recording/recovery/refunds — approved Dec 1; isolated SQL ledger, matching balance/allocator rules, partial carry-forward, immutable audit, notifications and concurrent retry tests passed; seller disclosure verified on real payout page. NOT installed/enabled in shared DB: requires provider-backed future-available cash retention verification under the existing destination-charge model; no transfer reversals/bank debits authorized
 - [x] Build and separately test seller shipping-debt ledger: exact shortfalls, partial future-available recovery/carry-forward, refund restoration, duplicate/concurrent protection, seller-only access, audit/notices, and pre-activation seller disclosure — no production activation
 - [x] Prepare and test untracked envelope timing: buyer receipt confirmation OR exactly 14 problem-free days after mailing — approved Dec 1; not activated
-- [ ] Activate envelope release in existing payout gates — blocked on separately approved database integration; dispute/fraud/chargeback/investigation gates must remain
-- [ ] Buyer delivery choices at checkout (tracked upgrade, 2–3 day, express) — field 0107 applied after isolated test; signed carrier choices built for sandbox only; 55 shipping/checkout checks pass and real Shippo test API returned 12 choices; owner cart is empty, so paid end-to-end verification remains open
-- [ ] Buyer's $0.80 stays with PullBid Live when the seller uses their own stamp — needs your decision
+- [ ] Activate envelope release in existing payout gates — built Dec 1: database change in scripts/envelope-release (31 isolated checks pass, replaced functions verified identical to live), seller "mailed" and buyer "I received it" wired with a safe fallback; waiting only on your answer to apply it to the shared database
+- [ ] Buyer delivery choices at checkout (tracked upgrade, 2–3 day, express) — field 0107 applied after isolated test; signed carrier choices built for sandbox only; 55 shipping/checkout checks pass and real Shippo test API returned 12 choices; real sandbox checkout through the new delivery step passes (decline + success, order stays unpaid); choosing a carrier upgrade end-to-end still needs a second buyer account because sellers cannot quote their own purchases (scripts/delivery-choice-e2e.py is ready)
+- [ ] Seller stamp credit: buyer's $0.80 goes to the seller on own-stamp envelopes (your decision Dec 1) — rule + 5 tests prepared in src/lib/sellerStampCredit.ts; NOT applied to payments: shipping is kept by the platform in every checkout path (cart, live, offers) and their ledgers, so it needs the same payment-flow verification as shipping-debt recovery
 - [ ] Checkout charges the size-based estimate, not a fresh carrier quote; live show and Marketplace orders from one seller ship separately
 
 ## Intro promotion + account/international security (Nov 30, 2026)

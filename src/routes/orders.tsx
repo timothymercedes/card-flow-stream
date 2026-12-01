@@ -15,6 +15,8 @@ import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { MyOffers } from "@/components/MyOffers";
 import { StripeCheckout } from "@/components/StripeCheckout";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
+import { useServerFn } from "@tanstack/react-start";
+import { confirmEnvelopeReceivedFn } from "@/lib/envelopeRelease.functions";
 
 export const Route = createFileRoute("/orders")({ component: Orders });
 
@@ -111,7 +113,14 @@ function Orders() {
     setPaying(paying === o.id ? null : o.id);
   }
 
+  const confirmEnvelopeReceived = useServerFn(confirmEnvelopeReceivedFn);
   async function deliver(o: any) {
+    // Untracked envelopes: the server records the buyer's confirmation (it releases the seller's earnings).
+    if (o.envelope_mailed_at && !o.buyer_received_at) {
+      const r = await confirmEnvelopeReceived({ data: { orderId: o.id } }).catch(() => ({ ok: false as const, unavailable: false as const, error: "Couldn't confirm. Please try again." }));
+      if (r.ok) { toast.success("Thanks — marked as received"); load(); return; }
+      if (!r.unavailable) return toast.error(r.error);
+    }
     const { error } = await supabase.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", o.id);
     if (error) return toast.error(error.message);
     await supabase.from("notifications").insert({ user_id: o.seller_id, type: "order", body: `Buyer marked "${o.title}" as delivered ✅`, link: "/store" });
@@ -268,7 +277,10 @@ function Orders() {
                   </button>
                 )}
                 {pay === "paid" && o.status === "shipped" && (
-                  <button onClick={() => deliver(o)} className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">Mark Delivered</button>
+                  <>
+                    {o.envelope_mailed_at && <p className="mt-2 text-[11px] text-muted-foreground">Mailed without tracking — allow 3–7 business days. Tell us when it arrives, or report a problem if it doesn't.</p>}
+                    <button onClick={() => deliver(o)} className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">{o.envelope_mailed_at ? "I received it" : "Mark Delivered"}</button>
+                  </>
                 )}
                 {o.status === "delivered" && (
                   reviews[o.id] ? (

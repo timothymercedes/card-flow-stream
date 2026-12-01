@@ -13,6 +13,7 @@ const CardScanner = lazy(() =>
 );
 import { ListingPhotoManager } from "@/components/ListingPhotoManager";
 import { validateListingPhotos } from "@/lib/listingPhotos";
+import { VAULT_PHOTO_COLUMNS, realVaultPhotos, validateQueuePhotos, writeQueueWithPhotos } from "@/lib/queuePhotos";
 import { CertificateVerification } from '@/components/CertificateVerification';
 import { certificateNumber, type CertificateSubmission } from '@/lib/grading';
 import { ShippingEstimator } from "@/components/ShippingEstimator";
@@ -503,13 +504,17 @@ function Sell() {
       const ids = prebidVaultPicks.map((v) => v.id);
       const { data: stillAvail } = await supabase
         .from("vault_cards")
-        .select("id")
+        .select(`id, ${VAULT_PHOTO_COLUMNS}`)
         .in("id", ids)
         .eq("status", "available");
-      const availSet = new Set(((stillAvail as any[]) || []).map((r) => r.id));
-      const picks = prebidVaultPicks.filter((v) => availSet.has(v.id));
-      const skipped = prebidVaultPicks.length - picks.length;
+      const availRows = new Map(((stillAvail as any[]) || []).map((r) => [r.id as string, realVaultPhotos(r)]));
+      const available = prebidVaultPicks.filter((v) => availRows.has(v.id));
+      const skipped = prebidVaultPicks.length - available.length;
       if (skipped > 0) toast.message(`${skipped} card(s) skipped — already sold`);
+      // Items sold live need 2–10 real photos, never AI images.
+      const picks = available.filter((v) => validateQueuePhotos(availRows.get(v.id) ?? []) === null);
+      const noPhotos = available.length - picks.length;
+      if (noPhotos > 0) toast.message(`${noPhotos} card(s) not added to your queue — they need at least 2 real photos (front and back). Add them from the show with photos.`, { duration: 8000 });
       const rows = picks.map((v, i) => {
         const val = Number(v.estimated_value || 0);
         const startFromOverride = Number(v.starting_bid);
@@ -527,7 +532,8 @@ function Sell() {
           position: i,
           title,
           quantity: 1,
-          image_url: v.image_url || null,
+          image_url: availRows.get(v.id)?.[0] ?? null,
+          photos: availRows.get(v.id) ?? [],
           sale_type: "prebid",
           starting_bid: start,
           duration_seconds: Number(defaultTimerSec) || 30,
@@ -538,7 +544,7 @@ function Sell() {
         };
       });
       if (rows.length > 0) {
-        const { error: qErr } = await supabase.from("auction_queue" as any).insert(rows as any);
+        const { error: qErr } = await writeQueueWithPhotos(rows, (r) => supabase.from("auction_queue" as any).insert(r as any));
         if (qErr) toast.error(`Pre-B seeding: ${qErr.message}`);
       }
     }

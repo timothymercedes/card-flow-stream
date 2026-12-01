@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Plus, Trash2, Play, ChevronUp, ChevronDown, ListOrdered, RotateCw, ImagePlus, Eye, EyeOff, Package, Zap, Pencil, X, Library, Check } from "lucide-react";
+import { Plus, Trash2, Play, ChevronUp, ChevronDown, ListOrdered, RotateCw, Eye, EyeOff, Package, Zap, Pencil, X, Library, Check } from "lucide-react";
+
+import { ListingPhotoManager } from "@/components/ListingPhotoManager";
+import { listingGallery } from "@/lib/listingPhotos";
+import { VAULT_PHOTO_COLUMNS, realVaultPhotos, validateQueuePhotos, writeQueueWithPhotos, type VaultPhotoSource } from "@/lib/queuePhotos";
 
 type SaleType = "prebid" | "buynow" | "either" | "offer";
 
@@ -12,6 +16,7 @@ type QueueItem = {
   position: number;
   title: string;
   image_url: string | null;
+  photos?: string[] | null;
   starting_bid: number;
   duration_seconds: number;
   snipe_price: number | null;
@@ -25,8 +30,11 @@ type QueueItem = {
   sold_to?: string | null;
 };
 
-type Listing = { id: string; title: string; price: number | null; image_url: string | null };
-type VaultCard = { id: string; name: string; image_url: string | null; estimated_value: number | null; tcg_set: string | null; tcg_number: string | null };
+type Listing = { id: string; title: string; price: number | null; image_url: string | null; back_image_url?: string | null; product_details?: unknown };
+type VaultCard = VaultPhotoSource & { id: string; name: string; image_url: string | null; estimated_value: number | null; tcg_set: string | null; tcg_number: string | null };
+
+const insertQueue = (rows: Record<string, unknown>[]) =>
+  writeQueueWithPhotos(rows, (r) => supabase.from("auction_queue" as any).insert(r as any));
 
 /**
  * AuctionQueuePanel — host preloads items before going live; viewers see "up next".
@@ -65,7 +73,7 @@ export function AuctionQueuePanel({
     image_url: "",
     trigger_word: "",
   });
-  const [uploading, setUploading] = useState(false);
+  const [draftPhotos, setDraftPhotos] = useState<string[]>([]);
   const [listings, setListings] = useState<Listing[]>([]);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [vaultLoading, setVaultLoading] = useState(false);
@@ -75,7 +83,6 @@ export function AuctionQueuePanel({
   const [triggerInput, setTriggerInput] = useState("");
   const [vaultSearch, setVaultSearch] = useState("");
   const [editing, setEditing] = useState<QueueItem | null>(null);
-  const [editUploading, setEditUploading] = useState(false);
 
   useEffect(() => {
     if (!streamId) return;
@@ -98,22 +105,12 @@ export function AuctionQueuePanel({
     return () => { alive = false; supabase.removeChannel(ch); };
   }, [streamId]);
 
-  async function uploadImage(file: File): Promise<string | null> {
-    if (!isHost) return null;
-    setUploading(true);
-    const ext = file.name.split(".").pop() || "jpg";
-    const path = `${hostId}/queue-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("show-banners").upload(path, file, { upsert: true });
-    setUploading(false);
-    if (error) { toast.error(error.message); return null; }
-    const { data } = supabase.storage.from("show-banners").getPublicUrl(path);
-    return data.publicUrl;
-  }
-
   async function addItem() {
     if (!isHost) return;
     const title = draft.title.trim();
     if (!title) return toast.error("Add a title");
+    const photoErr = validateQueuePhotos(draftPhotos);
+    if (photoErr) return toast.error(photoErr);
     const qty = Math.max(1, Math.min(999, Number(draft.quantity) || 1));
     const nextPos = items.length > 0 ? Math.max(...items.map((i) => i.position)) + 1 : 0;
 
@@ -123,7 +120,8 @@ export function AuctionQueuePanel({
       position: nextPos,
       title,
       quantity: qty,
-      image_url: draft.image_url || null,
+      image_url: draftPhotos[0] ?? null,
+      photos: draftPhotos,
       sale_type: draft.sale_type,
       trigger_word: draft.trigger_word.trim().toLowerCase() || null,
       scheduled_show_id: scheduledShowId || null,
@@ -152,22 +150,25 @@ export function AuctionQueuePanel({
       base.min_offer = draft.min_offer ? Number(draft.min_offer) : null;
     }
 
-    const { error } = await supabase.from("auction_queue" as any).insert(base);
-    if (error) return toast.error(error.message);
+    const { error } = await insertQueue([base]);
+    if (error) return toast.error(error.message || "Couldn't add the item");
+    setDraftPhotos([]);
     setDraft({ title: "", sale_type: "prebid", starting_bid: 1, duration_seconds: 30, snipe_price: "", buy_now_price: "", min_offer: "", quantity: 1, image_url: "", trigger_word: "" });
     setAdding(false);
   }
 
   async function loadListings() {
-    const { data } = await supabase.from("listings").select("id, title, price, image_url")
+    const { data } = await supabase.from("listings").select("id, title, price, image_url, back_image_url, product_details")
       .eq("seller_id", hostId).order("created_at", { ascending: false }).limit(40);
     setListings((data as any[] as Listing[]) || []);
     setImporting(true);
   }
 
   async function importListing(l: Listing) {
+    const photos = listingGallery(l);
+    if (validateQueuePhotos(photos)) return toast.error(`"${l.title}" needs at least 2 real photos before it can be sold live. Add photos to the listing first.`);
     const nextPos = items.length > 0 ? Math.max(...items.map((i) => i.position)) + 1 : 0;
-    const { error } = await supabase.from("auction_queue" as any).insert({
+    const { error } = await insertQueue([{
       stream_id: streamId,
       host_id: hostId,
       position: nextPos,
@@ -176,10 +177,11 @@ export function AuctionQueuePanel({
       duration_seconds: 30,
       snipe_price: l.price,
       quantity: 1,
-      image_url: l.image_url,
+      image_url: photos[0] ?? null,
+      photos,
       scheduled_show_id: scheduledShowId || null,
-    } as any);
-    if (error) return toast.error(error.message);
+    }]);
+    if (error) return toast.error(error.message || "Couldn't add the listing");
     toast.success(`Added "${l.title}" from your listings`);
   }
 
@@ -188,7 +190,7 @@ export function AuctionQueuePanel({
     setVaultLoading(true);
     const { data } = await supabase
       .from("vault_cards")
-      .select("id, name, image_url, estimated_value, tcg_set, tcg_number")
+      .select(`id, name, estimated_value, tcg_set, tcg_number, ${VAULT_PHOTO_COLUMNS}`)
       .eq("user_id", hostId)
       .eq("status", "available")
       .order("created_at", { ascending: false })
@@ -208,19 +210,27 @@ export function AuctionQueuePanel({
   async function addVaultSelected() {
     if (vaultSelected.size === 0) return toast.error("Pick at least one card");
     setVaultAdding(true);
-    const picks = vaultCards.filter((v) => vaultSelected.has(v.id));
+    const chosen = vaultCards.filter((v) => vaultSelected.has(v.id));
+    const picks = chosen.filter((v) => validateQueuePhotos(realVaultPhotos(v)) === null);
+    const missing = chosen.length - picks.length;
+    if (picks.length === 0) {
+      setVaultAdding(false);
+      return toast.error("These cards need at least 2 real photos (front and back) before they can be sold live. Add them with \"Add item\" and take photos.");
+    }
     let pos = items.length > 0 ? Math.max(...items.map((i) => i.position)) + 1 : 0;
     const rows = picks.map((v) => {
       const val = Number(v.estimated_value || 0);
       const start = val > 0 ? Math.max(1, Math.floor(val * 0.5)) : 1;
       const title = [v.name, v.tcg_set, v.tcg_number].filter(Boolean).join(" · ");
+      const photos = realVaultPhotos(v);
       return {
         stream_id: streamId,
         host_id: hostId,
         position: pos++,
         title: title || v.name,
         quantity: 1,
-        image_url: v.image_url || null,
+        image_url: photos[0] ?? null,
+        photos,
         sale_type: "prebid" as SaleType,
         starting_bid: start,
         duration_seconds: 30,
@@ -228,10 +238,11 @@ export function AuctionQueuePanel({
         scheduled_show_id: scheduledShowId || null,
       };
     });
-    const { error } = await supabase.from("auction_queue" as any).insert(rows as any);
+    const { error } = await insertQueue(rows);
     setVaultAdding(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(error.message || "Couldn't add the cards");
     toast.success(`Added ${picks.length} card${picks.length === 1 ? "" : "s"} to Pre-B`);
+    if (missing > 0) toast.message(`${missing} card${missing === 1 ? "" : "s"} skipped — they need at least 2 real photos (front and back).`, { duration: 7000 });
     setVaultSelected(new Set());
     setVaultOpen(false);
   }
@@ -283,22 +294,10 @@ export function AuctionQueuePanel({
 
   async function saveEdit(patch: Partial<QueueItem> & { id: string }): Promise<void> {
     const { id: itemId, ...rest } = patch;
-    const { error } = await supabase.from("auction_queue" as any).update(rest as any).eq("id", itemId);
-    if (error) { toast.error(error.message); return; }
+    const { error } = await writeQueueWithPhotos([rest], (r) => supabase.from("auction_queue" as any).update(r[0] as any).eq("id", itemId));
+    if (error) { toast.error(error.message || "Couldn't save the item"); return; }
     toast.success("Item updated");
     setEditing(null);
-  }
-
-  async function uploadEditImage(file: File): Promise<string | null> {
-    if (!isHost) return null;
-    setEditUploading(true);
-    const ext = file.name.split(".").pop() || "jpg";
-    const path = `${hostId}/queue-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("show-banners").upload(path, file, { upsert: true });
-    setEditUploading(false);
-    if (error) { toast.error(error.message); return null; }
-    const { data } = supabase.storage.from("show-banners").getPublicUrl(path);
-    return data.publicUrl;
   }
 
   async function startByTrigger() {
@@ -486,6 +485,7 @@ export function AuctionQueuePanel({
                               {[v.tcg_set, v.tcg_number].filter(Boolean).join(" · ") || "—"}
                               {val > 0 && <span className="ml-1 text-emerald-300">· est ${val.toFixed(0)}</span>}
                             </p>
+                            {realVaultPhotos(v).length < 2 && <p className="text-[10px] font-bold text-amber-300">Needs 2 real photos to sell live</p>}
                           </div>
                         </button>
                       );
@@ -558,17 +558,8 @@ export function AuctionQueuePanel({
             placeholder="Card / item title"
             className="w-full rounded-md bg-white/10 px-2 py-1.5 text-xs placeholder:text-white/40 focus:outline-none"
           />
-          <div className="flex items-center gap-2">
-            {draft.image_url && <img src={draft.image_url} alt="" className="h-10 w-10 rounded object-cover" />}
-            <label className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md bg-white/10 px-2 py-1.5 text-[11px] hover:bg-white/15">
-              <ImagePlus className="h-3 w-3" />
-              {uploading ? "Uploading…" : draft.image_url ? "Replace photo" : "Add photo (optional)"}
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
-                const f = e.target.files?.[0]; if (!f) return;
-                const url = await uploadImage(f);
-                if (url) setDraft((d) => ({ ...d, image_url: url }));
-              }} />
-            </label>
+          <div className="rounded-md bg-card p-2 text-card-foreground">
+            <ListingPhotoManager value={draftPhotos} onChange={setDraftPhotos} label="Photos" />
           </div>
 
           {/* Conditional price fields by sale type */}
@@ -750,8 +741,6 @@ export function AuctionQueuePanel({
           item={editing}
           onClose={() => setEditing(null)}
           onSave={saveEdit}
-          uploadImage={uploadEditImage}
-          uploading={editUploading}
         />
       )}
     </div>
@@ -762,17 +751,13 @@ function EditItemModal({
   item,
   onClose,
   onSave,
-  uploadImage,
-  uploading,
 }: {
   item: QueueItem;
   onClose: () => void;
   onSave: (patch: Partial<QueueItem> & { id: string }) => Promise<void>;
-  uploadImage: (file: File) => Promise<string | null>;
-  uploading: boolean;
 }) {
   const [title, setTitle] = useState(item.title);
-  const [imageUrl, setImageUrl] = useState(item.image_url || "");
+  const [photos, setPhotos] = useState<string[]>(() => (item.photos?.length ? item.photos : item.image_url ? [item.image_url] : []));
   const [saleType, setSaleType] = useState<SaleType>((item.sale_type as SaleType) || "prebid");
   const [startingBid, setStartingBid] = useState(String(item.starting_bid ?? 1));
   const [buyNow, setBuyNow] = useState(String(item.buy_now_price ?? item.snipe_price ?? ""));
@@ -782,10 +767,13 @@ function EditItemModal({
 
   async function handleSave() {
     if (!title.trim()) return toast.error("Title required");
+    const photoErr = validateQueuePhotos(photos);
+    if (photoErr) return toast.error(photoErr);
     const patch: any = {
       id: item.id,
       title: title.trim(),
-      image_url: imageUrl || null,
+      image_url: photos[0] ?? null,
+      photos,
       sale_type: saleType,
       trigger_word: trigger.trim().toLowerCase() || null,
       quantity: Math.max(1, Math.min(999, Number(quantity) || 1)),
@@ -830,27 +818,7 @@ function EditItemModal({
             className="mt-1 w-full rounded-md border border-border bg-background px-2 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40" />
         </label>
 
-        <div>
-          <span className="text-[10px] font-bold uppercase text-muted-foreground">Image</span>
-          <div className="mt-1 flex items-center gap-2">
-            {imageUrl
-              ? <img src={imageUrl} alt="" className="h-14 w-14 rounded-md object-cover ring-1 ring-border" />
-              : <div className="grid h-14 w-14 place-items-center rounded-md bg-muted text-[10px] font-bold text-muted-foreground">No image</div>}
-            <label className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md bg-muted px-2 py-2 text-xs font-bold hover:bg-muted/70">
-              <ImagePlus className="h-3 w-3" />
-              {uploading ? "Uploading…" : imageUrl ? "Replace photo" : "Upload photo"}
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
-                const f = e.target.files?.[0]; if (!f) return;
-                const url = await uploadImage(f);
-                if (url) setImageUrl(url);
-              }} />
-            </label>
-            {imageUrl && (
-              <button onClick={() => setImageUrl("")}
-                className="rounded-md bg-rose-500/15 px-2 py-2 text-[10px] font-bold text-rose-400">Remove</button>
-            )}
-          </div>
-        </div>
+        <ListingPhotoManager value={photos} onChange={setPhotos} label="Photos" />
 
         {(saleType === "prebid" || saleType === "either") && (
           <div className="grid grid-cols-3 gap-2">

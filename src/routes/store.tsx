@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useRealtimeChannel } from "@/lib/realtime";
 import { toast } from "sonner";
 import { getShippoRates, buyShippoLabel, refundShippoLabel } from "@/lib/shippo.functions";
+import { markEnvelopeMailedFn } from "@/lib/envelopeRelease.functions";
 import { labelRefundable } from "@/lib/shippingProtection";
 import { SignatureWaiverSetting } from "@/components/SignatureWaiverSetting";
 import { SHIPPING_PRESETS, suggestPreset, type ShippingPresetKey } from "@/lib/shippingPresets";
@@ -277,6 +278,7 @@ function SellerHub() {
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
   const [refunding, setRefunding] = useState<string | null>(null);
   const refundOrderServer = useServerFn(refundOrderAction);
+  const markEnvelopeMailed = useServerFn(markEnvelopeMailedFn);
 
   async function refundBuyer(o: any) {
     if (!window.confirm(`Refund $${Number((o.amount || 0) + (o.shipping_amount || 0)).toFixed(2)} to ${o.ship_name || "the buyer"}? This pulls funds back from your payout and cannot be undone.`)) return;
@@ -459,7 +461,15 @@ function SellerHub() {
 
   async function buyLabel(o: any, rateId: string) {
     if (rateId.startsWith("flat-")) {
-      // Flag the order as shipped via untracked letter mail.
+      // Untracked letter mail: the server records the mailing time, which starts
+      // the payout countdown (buyer confirms receipt, or 14 problem-free days).
+      const mailed = await markEnvelopeMailed({ data: { orderId: o.id } }).catch(() => ({ ok: false as const, unavailable: false as const, error: "Couldn't mark this order as mailed. Please try again." }));
+      if (mailed.ok) {
+        toast.message("Marked as mailed (untracked). Drop it in any USPS mailbox. Your earnings for this order release when the buyer marks it received, or after 14 days with no problem reported.", { duration: 9000 });
+        load();
+        return;
+      }
+      if (!mailed.unavailable) { toast.error(mailed.error); return; }
       await supabase.from("orders").update({
         status: "shipped", carrier: "USPS (untracked)",
         shipped_at: new Date().toISOString(),

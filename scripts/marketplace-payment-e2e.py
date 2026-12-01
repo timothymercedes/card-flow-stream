@@ -123,6 +123,9 @@ async def run_case(page, user_id, outcome):
         await page.goto(ORIGIN + "/cart")
         await expect(page.get_by_text(title, exact=True)).to_be_visible(timeout=45000)
         await page.get_by_role("button", name=re.compile(r"^Checkout \$")).click()
+        # Test checkout first offers delivery choices; this self-order fixture has no carrier quote
+        # (sellers cannot quote their own purchases), so it continues with the existing shipping.
+        await page.get_by_role("region", name="Choose delivery").get_by_role("button", name="Continue with existing shipping", exact=True).click(timeout=60000)
         await expect(page.get_by_text("Test mode — no real money charged; your orders remain unpaid.", exact=True)).to_be_visible(timeout=30000)
         frame = await checkout_frame(page)
         await fill_card(frame, "4242424242424242" if outcome == "success" else "4000000000000002")
