@@ -55,18 +55,20 @@ export async function fetchActiveStores() {
 }
 
 /** One page of published products, newest first; `page` is a zero-based batch of BAZAAR_PAGE_SIZE. */
-export async function fetchNewProducts(dept?: string, page = 0) {
+export async function fetchNewProducts(dept?: string, page = 0, search = "") {
   const from = Math.max(0, Math.trunc(page)) * BAZAAR_PAGE_SIZE;
   let q = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published")
     .order("published_at", { ascending: false }).range(from, from + BAZAAR_PAGE_SIZE - 1);
   if (dept) q = q.eq("department", dept);
+  const filter = bazaarSearchFilter(search);
+  if (filter) q = q.or(filter);
   const { data, error } = await q;
   if (error) throw error;
   return withVariants((data ?? []) as ProductHead[]);
 }
 
 export type BazaarSort = "newest" | "price_asc" | "price_desc";
-export type BazaarFilters = { sort?: BazaarSort; minCents?: number; maxCents?: number; inStock?: boolean };
+export type BazaarFilters = { sort?: BazaarSort; minCents?: number; maxCents?: number; inStock?: boolean; search?: string };
 /** Variant rows read per price-ordered page; several variants can belong to one product. */
 export const BAZAAR_PRICE_PAGE_ROWS = 96;
 
@@ -87,8 +89,9 @@ export function uniqueProductIds(rows: { product_id: string }[]) {
  * variants table first (a joined read times out), then load those products keeping price order.
  */
 export async function fetchBazaarProducts(dept: string | undefined, page: number, f: BazaarFilters) {
-  if (!usesPriceQuery(f)) { const items = await fetchNewProducts(dept, page); return { items, more: items.length >= BAZAAR_PAGE_SIZE }; }
+  if (!usesPriceQuery(f)) { const items = await fetchNewProducts(dept, page, f.search); return { items, more: items.length >= BAZAAR_PAGE_SIZE }; }
   const from = Math.max(0, Math.trunc(page)) * BAZAAR_PRICE_PAGE_ROWS;
+  const filter = bazaarSearchFilter(f.search ?? "");
   let vq = supabase.from("bazaar_product_variants").select("product_id, price_cents").eq("is_active", true);
   if (f.minCents !== undefined) vq = vq.gte("price_cents", f.minCents);
   if (f.maxCents !== undefined) vq = vq.lte("price_cents", f.maxCents);
@@ -101,6 +104,7 @@ export async function fetchBazaarProducts(dept: string | undefined, page: number
   if (!ids.length) return { items: [], more };
   let pq = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published").in("id", ids);
   if (dept) pq = pq.eq("department", dept);
+  if (filter) pq = pq.or(filter);
   const { data, error: pErr } = await pq;
   if (pErr) throw pErr;
   const rank = new Map(ids.map((id, i) => [id, i]));
@@ -108,13 +112,20 @@ export async function fetchBazaarProducts(dept: string | undefined, page: number
   return { items: await withVariants(ordered), more };
 }
 
-/** Search published Bazaar products by title or brand (public safe columns only). */
+/** Shared quoted search expression; punctuation cannot become PostgREST operators. */
+export function bazaarSearchFilter(term: string): string | null {
+  const clean = term.replace(/[%,()*_"\\]/g, " ").trim();
+  if (!clean) return null;
+  const like = `"%${clean}%"`;
+  return `title.ilike.${like},brand.ilike.${like},department.ilike.${like}`;
+}
+
+/** Search published Bazaar products by title, brand or department (public safe columns only). */
 export async function searchBazaarProducts(term: string, limit = 12) {
-  const clean = term.replace(/[%,()*]/g, " ").trim();
-  if (!clean) return [];
-  const like = `%${clean}%`;
+  const filter = bazaarSearchFilter(term);
+  if (!filter) return [];
   const { data, error } = await supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published")
-    .or(`title.ilike.${like},brand.ilike.${like}`).order("published_at", { ascending: false }).limit(limit);
+    .or(filter).order("published_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return withVariants((data ?? []) as ProductHead[]);
 }

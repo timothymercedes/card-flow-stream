@@ -14,6 +14,7 @@ import { formatCents, lowestPriceCents } from "@/lib/bazaar";
 import { DepartmentPhoto } from '@/components/DepartmentPhoto';
 import { BAZAAR_DEPT } from '@/components/DepartmentChoiceDialog';
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 export const Route = createFileRoute("/bazaar/")({
   validateSearch: zodValidator(z.object({ dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional(), sort: z.string().optional(), price: z.string().optional(), stock: z.boolean().optional() })),
@@ -35,21 +36,23 @@ function BazaarHome() {
   const nav = Route.useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const term = q.trim().toLowerCase();
+  const searchTerm = useDebouncedValue(term);
+  const searchUpdating = term !== searchTerm;
   const stores = useQuery({ queryKey: ["bazaar", "stores"], queryFn: fetchActiveStores });
   const products = useInfiniteQuery({
-    queryKey: ["bazaar", "products", dept ?? "", sort, price ?? "", !!stock],
+    queryKey: ["bazaar", "products", dept ?? "", sort, price ?? "", !!stock, searchTerm],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => fetchBazaarProducts(dept, pageParam as number, { sort, ...band, ...(stock ? { inStock: true } : {}) }),
+    queryFn: ({ pageParam }) => fetchBazaarProducts(dept, pageParam as number, { sort, ...band, ...(stock ? { inStock: true } : {}), search: searchTerm }),
     getNextPageParam: (last, _all, lastParam) => (last.more ? (lastParam as number) + 1 : undefined),
   });
 
   const marketKey = dept ? Object.keys(BAZAAR_DEPT).find((k) => BAZAAR_DEPT[k] === dept) : undefined;
   const marketDept = marketKey ? SHOPPING_DEPARTMENTS.find((d) => d.value === marketKey) : undefined;
-  const term = q.trim().toLowerCase();
   const storeList = ((stores.data ?? []) as BazaarStoreRow[]).filter((s) => (!type || s.store_type === type) && (!term || s.name.toLowerCase().includes(term)));
   const loadedProducts = [...new Map((products.data?.pages.flatMap((pg) => pg.items) ?? []).map((p) => [p.id, p])).values()] as unknown as BazaarProductRow[];
   const activeFilters = (price ? 1 : 0) + (stock ? 1 : 0) + (sort !== "newest" ? 1 : 0);
-  const productList = loadedProducts.filter((p) => !term || p.title.toLowerCase().includes(term) || (p.brand ?? "").toLowerCase().includes(term) || (p.department ?? "").toLowerCase().includes(term));
+  const productList = searchUpdating ? [] : loadedProducts;
   const pill = (active: boolean) => `shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${active ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:text-foreground"}`;
   const photoKey: Record<string,string> = {Fashion:'fashion',Footwear:'footwear',Electronics:'electronics',Home:'home',Beauty:'beauty',Tools:'tools',Automotive:'automotive','Sports & Outdoors':'sports_outdoors','Toys & Hobbies':'collectibles',Collectibles:'collectibles'};
 
@@ -73,7 +76,7 @@ function BazaarHome() {
             <label className="flex items-center gap-2 rounded-xl bg-background px-3 py-2 ring-1 ring-border">
               <Search className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") setOpen(false); }} placeholder="Search stores, brands or products…" className="w-full bg-transparent text-sm outline-none" aria-label="Search PB Bazaar" aria-expanded={open && !!term} role="combobox" />
-              {q && <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setOpen(false); }} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>}
+              {q && <Button type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={() => { setQ(""); setOpen(false); }} className="shrink-0 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></Button>}
             </label>
             {open && term && (
               <div role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-96 overflow-y-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-lg ring-1 ring-border">
@@ -91,8 +94,8 @@ function BazaarHome() {
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm">{p.title}</span><span className="block text-[11px] text-muted-foreground">{p.checking ? "Coming soon" : price !== null ? formatCents(price) : ""}{p.department ? ` · ${p.department}` : ""}</span></span>
                   </Link>
                 ); })}
-                {!storeList.length && !productList.length ? <p className="px-2 py-3 text-sm text-muted-foreground">No stores or items match “{q.trim()}”.</p> : (
-                  <button type="button" onClick={() => setOpen(false)} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-primary hover:bg-accent">See all results for “{q.trim()}” ({storeList.length + productList.length})</button>
+                {searchUpdating || products.isPending ? <p role="status" className="px-2 py-3 text-sm text-muted-foreground">Searching products…</p> : products.isError ? <div role="alert" className="px-2 py-3"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" onClick={() => products.refetch()}>Retry search</Button></div> : !storeList.length && !productList.length && !products.hasNextPage ? <p className="px-2 py-3 text-sm text-muted-foreground">No stores or items match “{q.trim()}”.</p> : (
+                  <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="mt-1 w-full justify-start whitespace-normal text-left text-sm font-semibold text-primary">See all results for “{q.trim()}” ({storeList.length + productList.length}{products.hasNextPage ? "+" : ""})</Button>
                 )}
               </div>
             )}
@@ -141,13 +144,15 @@ function BazaarHome() {
             <button type="button" aria-pressed={!!stock} className={pill(!!stock)} onClick={() => nav({ search: (p) => ({ ...p, stock: stock ? undefined : true }) })}>In stock only</button>
             {activeFilters > 0 && <button type="button" className="shrink-0 px-2 text-xs font-semibold text-primary" onClick={() => nav({ search: (p) => ({ ...p, sort: undefined, price: undefined, stock: undefined }) })}>Clear filters ({activeFilters})</button>}
           </div>
-          {products.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Retry products</Button></div> : products.isPending ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
+          {searchUpdating ? <p role="status" className="text-sm text-muted-foreground">Searching products…</p> : products.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Retry products</Button></div> : products.isPending ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{productList.map((p) => <ProductCard key={p.id} p={p} />)}</div>
               {products.hasNextPage && <div className="mt-4 flex justify-center"><Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Loading more…" : "Load more products"}</Button></div>}
             </>
           ) : products.hasNextPage ? (
             <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm text-muted-foreground">No matches in this batch.</p><Button variant="outline" className="mt-3" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Searching…" : "Search more products"}</Button></div>
+          ) : term ? (
+            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match “{q.trim()}”.</p><Button variant="outline" className="mt-3" onClick={() => { setQ(""); setOpen(false); }}>Clear search</Button></div>
           ) : activeFilters > 0 ? (
             <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match these filters.</p><Button variant="outline" className="mt-3" onClick={() => nav({ search: (p) => ({ ...p, sort: undefined, price: undefined, stock: undefined }) })}>Clear filters</Button></div>
           ) : dept ? (

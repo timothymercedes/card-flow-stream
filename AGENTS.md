@@ -48,3 +48,4 @@
 - Flex mature rooms use the MATURE_TAG value in tcg_tags (no schema change); avatars show to all non-blocked viewers (owner-approved).
 - Visitors get only an approved public store's https logo from the profile-look projection; personal layout/cover settings stay owner-only, so design settings never leak by profile id.
 - Marketplace accounting: see src/lib/AGENTS.md.
+- Bazaar home search shares the published-product query and cache key with the grid; match title/brand/department in the database before newest-product pagination. Price/stock pages preserve their bounded variant-first reads and expose further batches instead of declaring no matches while pages remain; joined catalog reads time out.
