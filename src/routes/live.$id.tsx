@@ -118,6 +118,8 @@ import { CollabPanel } from "@/components/CollabPanel";
 import { ViewerListModal } from "@/components/ViewerListModal";
 import { Users2, ChevronDown, Store, ShieldOff } from "lucide-react";
 import { useVoiceCommands } from "@/hooks/useVoiceCommands";
+import { useSaleEvidenceCapture } from "@/hooks/useSaleEvidenceCapture";
+import { SaleEvidenceHud } from "@/components/live/SaleEvidenceHud";
 import { useCloudflareCalls } from "@/hooks/useCloudflareCalls";
 import { CoHostStage } from "@/components/CoHostStage";
 import { useTour } from "@/components/MascotGuide";
@@ -1680,12 +1682,21 @@ function LiveDetail() {
   const auctionFinished = !!stream?.ends_at && remaining <= 0;
   const voicePausedForAuction = auctionLive || auctionStartBusy || auctionFinalizing;
 
-  // Auto-end auction round when timer hits 0 (seller drives this); snapshot at T-2s
+  // Live Sale evidence: item photos (F8, voice, camera button, automatic backup) and a short clip per order.
+  const evidence = useSaleEvidenceCapture({
+    enabled: !!isSeller && stream?.status === "live" && stream?.mode !== "show_off",
+    streamId: id,
+    userId: user?.id,
+    videoRef,
+    reservedPhrases: [stream?.voice_trigger_phrase || "next", ...queueVoiceItems.map((q) => q.voice_trigger)],
+  });
+
+  // Auto-end auction round when timer hits 0 (seller drives this); automatic backup photo at T-2s
   useEffect(() => {
     if (!isSeller || !stream || stream.status !== "live" || !stream.ends_at) return;
     if (!snapshotRef.current && remaining > 0 && remaining <= 2000) {
       snapshotRef.current = true;
-      captureSnapshot();
+      void evidence.takePhoto("auto_backup");
     }
     if (endedRef.current) return;
     if (remaining <= 0) {
@@ -1772,8 +1783,9 @@ function LiveDetail() {
   }, [isSeller, id]);
 
   const voice = useVoiceCommands({
-    enabled: !!isSeller && !!stream?.voice_trigger_enabled,
-    commands: voicePausedForAuction ? [] : [
+    enabled: !!isSeller && (!!stream?.voice_trigger_enabled || evidence.voiceCommands.length > 0),
+    // The photo phrase stays active during a running auction; auction commands keep their own on/off switch.
+    commands: [...evidence.voiceCommands, ...(voicePausedForAuction || !stream?.voice_trigger_enabled ? [] : [
       // 🆕 Per-card voice triggers FIRST so specific card phrases win over
       // the generic "next" trigger when both could match the same utterance.
       ...queueVoiceItems.map((q) => ({
@@ -1874,7 +1886,7 @@ function LiveDetail() {
           setEndLiveOpen(true);
         },
       },
-    ],
+    ])],
 
   });
   // Keep `voiceListening` flag in sync for the existing badge UI
@@ -2215,38 +2227,6 @@ function LiveDetail() {
     });
     return () => timers.forEach(clearTimeout);
   }, [messages]);
-
-  async function captureSnapshot(): Promise<string | null> {
-    try {
-      const v = videoRef.current;
-      if (!v || !v.videoWidth) return null;
-      const canvas = document.createElement("canvas");
-      canvas.width = v.videoWidth;
-      canvas.height = v.videoHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return null;
-      ctx.drawImage(v, 0, 0);
-      const blob: Blob | null = await new Promise((res) =>
-        canvas.toBlob((b) => res(b), "image/jpeg", 0.85),
-      );
-      if (!blob) return null;
-      const path = `${user!.id}/${id}-${Date.now()}.jpg`;
-      const { error } = await supabase.storage
-        .from("order-snapshots")
-        .upload(path, blob, { contentType: "image/jpeg", upsert: true });
-      if (error) {
-        console.error(error);
-        return null;
-      }
-      const { data: pub } = supabase.storage.from("order-snapshots").getPublicUrl(path);
-      const url = pub.publicUrl;
-      await supabase.from("live_streams").update({ item_image_url: url }).eq("id", id);
-      return url;
-    } catch (e) {
-      console.error(e);
-      return null;
-    }
-  }
 
   async function sendMsg(
     content: string,
@@ -3376,14 +3356,6 @@ function LiveDetail() {
     safety.touch("auction_finalized");
     const winnerId = stream.current_bidder_id;
     const winningBid = Number(stream.current_bid || 0);
-    // Snapshot capture is a UX nicety the seller does before calling server finalize
-    let snapshot = stream.item_image_url;
-    if (!snapshot && isSeller) {
-      snapshot = await captureSnapshot();
-      if (snapshot) {
-        await supabase.from("live_streams").update({ item_image_url: snapshot }).eq("id", id);
-      }
-    }
 
     // 🔒 Server-authoritative finalize: locks winner, creates order, receipt,
     // notifications, audit log, listing/vault sync — all atomically.
@@ -3397,6 +3369,8 @@ function LiveDetail() {
       releaseAuctionFinalizing();
       return;
     }
+    // Attach this round's photo(s) and clip to exactly this order; never blocks the sale.
+    if (isSeller && finRes?.order_id && !finRes.no_winner) void evidence.attachToOrder(String(finRes.order_id));
 
     if (winnerId && finRes && !finRes.no_winner) {
       const winnerUsername = finRes.winner_username || "buyer";
@@ -8440,6 +8414,10 @@ function LiveDetail() {
         <div className="pointer-events-auto fixed left-3 top-20 z-30 hidden w-56 sm:block">
           <SupporterLeaderboard streamId={stream.id} />
         </div>
+      )}
+      {!!isSeller && stream?.status === "live" && stream?.mode !== "show_off" && (
+        <SaleEvidenceHud hud={evidence.hud} phrase={evidence.phrase} voiceOn={evidence.voiceOn} voiceSupported={voice.supported} recording={evidence.recording}
+          onShoot={() => { void evidence.takePhoto("manual_touch"); }} onSavePhrase={evidence.savePhrase} onVoiceToggle={(on) => { void evidence.setVoiceOn(on); }} />
       )}
       {soldBanner && (
         <SoldBanner

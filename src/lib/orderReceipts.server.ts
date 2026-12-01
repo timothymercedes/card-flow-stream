@@ -26,8 +26,9 @@ export async function sendMarketplaceReceipts(orderIds: string[]): Promise<void>
       const { email, username } = await recipient(o.buyer_id);
       if (!email) continue;
       const cents = Math.round(Number(o.amount ?? 0) * 100);
+      const { data: ev } = o.stream_id ? await (supabaseAdmin as any).from("live_sale_evidence_orders").select("photo_status").eq("order_id", o.id).maybeSingle() : { data: null };
       await sendTemplateEmail("order-receipt", email, {
-        templateData: { username, division: o.stream_id ? "Live" : "Marketplace", total: usd(cents), ordersPath: "/orders",
+        templateData: { username, evidenceNote: ev?.photo_status === "verified", division: o.stream_id ? "Live" : "Marketplace", total: usd(cents), ordersPath: "/orders",
           lines: [{ orderNumber: o.order_number ?? o.id.slice(0, 8), title: o.title ?? "Your item", amount: usd(cents) }] },
         idempotencyKey: `receipt-${o.id}`,
       }).catch((e) => console.error("receipt email failed", o.id, e));

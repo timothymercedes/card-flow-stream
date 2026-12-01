@@ -60,6 +60,7 @@ import { Route as AdminIdentityAuditRouteImport } from './routes/admin.identity-
 import { Route as AdminInsuranceClaimsRouteImport } from './routes/admin.insurance-claims'
 import { Route as AdminPushSubscriptionsRouteImport } from './routes/admin.push-subscriptions'
 import { Route as AdminRecoveryRouteImport } from './routes/admin.recovery'
+import { Route as AdminSaleEvidenceRouteImport } from './routes/admin.sale-evidence'
 import { Route as AdminShippingHealthRouteImport } from './routes/admin.shipping-health'
 import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
@@ -399,6 +400,11 @@ const AdminPushSubscriptionsRoute = AdminPushSubscriptionsRouteImport.update({
 const AdminRecoveryRoute = AdminRecoveryRouteImport.update({
   id: '/recovery',
   path: '/recovery',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSaleEvidenceRoute = AdminSaleEvidenceRouteImport.update({
+  id: '/sale-evidence',
+  path: '/sale-evidence',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminShippingHealthRoute = AdminShippingHealthRouteImport.update({
@@ -884,6 +890,7 @@ export interface FileRoutesByFullPath {
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
+  '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
@@ -1017,6 +1024,7 @@ export interface FileRoutesByTo {
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
+  '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
@@ -1153,6 +1161,7 @@ export interface FileRoutesById {
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
+  '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
@@ -1290,6 +1299,7 @@ export interface FileRouteTypes {
     | '/admin/insurance-claims'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
+    | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/trades'
     | '/admin/vehicles'
@@ -1423,6 +1433,7 @@ export interface FileRouteTypes {
     | '/admin/insurance-claims'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
+    | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/trades'
     | '/admin/vehicles'
@@ -1558,6 +1569,7 @@ export interface FileRouteTypes {
     | '/admin/insurance-claims'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
+    | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/trades'
     | '/admin/vehicles'
@@ -2113,6 +2125,13 @@ declare module '@tanstack/react-router' {
       path: '/recovery'
       fullPath: '/admin/recovery'
       preLoaderRoute: typeof AdminRecoveryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sale-evidence': {
+      id: '/admin/sale-evidence'
+      path: '/sale-evidence'
+      fullPath: '/admin/sale-evidence'
+      preLoaderRoute: typeof AdminSaleEvidenceRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/shipping-health': {
@@ -2704,6 +2723,7 @@ interface AdminRouteChildren {
   AdminInsuranceClaimsRoute: typeof AdminInsuranceClaimsRoute
   AdminPushSubscriptionsRoute: typeof AdminPushSubscriptionsRoute
   AdminRecoveryRoute: typeof AdminRecoveryRoute
+  AdminSaleEvidenceRoute: typeof AdminSaleEvidenceRoute
   AdminShippingHealthRoute: typeof AdminShippingHealthRoute
   AdminTradesRoute: typeof AdminTradesRoute
   AdminVehiclesRoute: typeof AdminVehiclesRoute
@@ -2723,6 +2743,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInsuranceClaimsRoute: AdminInsuranceClaimsRoute,
   AdminPushSubscriptionsRoute: AdminPushSubscriptionsRoute,
   AdminRecoveryRoute: AdminRecoveryRoute,
+  AdminSaleEvidenceRoute: AdminSaleEvidenceRoute,
   AdminShippingHealthRoute: AdminShippingHealthRoute,
   AdminTradesRoute: AdminTradesRoute,
   AdminVehiclesRoute: AdminVehiclesRoute,

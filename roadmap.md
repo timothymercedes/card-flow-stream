@@ -494,3 +494,12 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Saved settings + unchangeable copy on every Live order prepared and tested (23 isolated database checks)
 - [x] Database change applied Dec 1 (0114, approved): saved settings per seller, new shows start with them, every new Live order keeps a locked copy; existing orders and shows unchanged
 - [ ] Try it signed in as a seller across two shows (I cannot sign in as a seller)
+
+## Live Sale evidence and buyer receipts (Dec 1, 2026) — approved as one project
+- [x] Database records, private storage and rules (0116), 58 isolated checks pass
+- [x] Seller capture: F8, voice phrase (changeable mid-show), camera button, automatic backup, per-order clip
+- [x] Server verification, private viewing for buyer/seller/staff
+- [x] Buyer order evidence + show receipt; receipt email note
+- [x] Staff evidence search, stored amounts, holds, two-approval video removal, audit trail
+- [ ] Signed-in live show run-through with a real camera (seller + buyer accounts) — not yet done
+- [ ] At launch (needs your approval): turn on the hourly retention job and the missing-evidence alerts

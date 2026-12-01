@@ -175,6 +175,7 @@ const Action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("approve_deletion"), requestId: uuid, text: z.string().min(20).max(2000) }),
   z.object({ type: z.literal("reject_deletion"), requestId: uuid, text: z.string().min(10).max(1000) }),
 ]);
+export type EvidenceActionInput = z.infer<typeof Action>;
 /** Owner/admin case actions. Runs as the signed-in person, so the database records exactly who acted and enforces the two-person rule. */
 export const adminEvidenceAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
