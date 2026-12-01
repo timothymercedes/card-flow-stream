@@ -471,8 +471,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Database change prepared with rollback; 39 of 39 throwaway-database checks pass (scripts/tax-accounting-isolated/run.sh)
 - [x] Historical check: no tax entries, no platform payouts — nothing to correct
 - [x] Refunded tax is now recorded against tax held (the old step failed silently)
-- [ ] Apply the database change (withdrawal limit + trend + tax report) — waiting on your approval
-- [ ] Restrict who can add earnings-ledger entries — separate change, waiting on your approval
+- [x] Database change applied Dec 1 (0111, approved): withdrawal limit and trend leave tax out, owner-only tax report added; tested function versions matched before applying; ledger and payout rows unchanged (0 and 0)
+- [x] Earnings-ledger entries restricted to the server (0112, approved and applied Dec 1): visitors and members are refused, confirmed with a real visitor request
 - [ ] Look at the owner finance page signed in as owner (I cannot sign in as you)
 ### Stage 2 — Refund recovery (not started; begins after your Stage 1 sign-off)
 ### Stage 3 — Destination-based tax, product tax classes, seller tax notices, 1099-K setup (not started)

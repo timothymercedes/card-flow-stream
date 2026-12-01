@@ -12858,6 +12858,18 @@ export type Database = {
           scanned_orders: number
         }[]
       }
+      admin_sales_tax_summary: {
+        Args: { _since?: string; _until?: string }
+        Returns: {
+          all_time_held_cents: number
+          collected_cents: number
+          division: string
+          entry_count: number
+          environment: string
+          held_cents: number
+          refunded_cents: number
+        }[]
+      }
       admin_set_seller_badge: {
         Args: { _action: string; _note: string; _seller: string }
         Returns: undefined
@@ -13847,6 +13859,10 @@ export type Database = {
       place_live_bid: {
         Args: { _amount: number; _stream_id: string }
         Returns: Json
+      }
+      platform_revenue_kind_is_tax: {
+        Args: { _kind: Database["public"]["Enums"]["platform_revenue_kind"] }
+        Returns: boolean
       }
       public_boost_feed_percent: {
         Args: Record<PropertyKey, never>

@@ -778,6 +778,20 @@
       "when": 1796136864430,
       "tag": "0110_stripe_test_accounts_tighten_access",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796143276291,
+      "tag": "0111_tax_accounting_separation",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796143328625,
+      "tag": "0112_ledger_write_lockdown",
+      "breakpoints": true
     }
   ]
 }
