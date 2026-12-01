@@ -1,3 +1,5 @@
+import { lotLabel } from "./bulkLots";
+
 const CONDITION_LABELS: Record<string, string> = {
   NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged",
 };
@@ -19,6 +21,7 @@ export function listingChips(l: ChipSource, max = 3): string[] {
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   const grade = text(pd["grading_company"]) && text(pd["grade"]) ? `${text(pd["grading_company"])} ${text(pd["grade"])}` : null;
   const chips = [
+    lotLabel(pd),
     conditionLabel(text(pd["condition"]) ?? l.condition),
     grade, text(pd["brand"]) ?? text(pd["make"]), text(pd["model"]), text(pd["year"]), text(l.tcg_set),
   ];

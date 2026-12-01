@@ -1,4 +1,5 @@
 import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, resolveCardShip } from "@/lib/shippingRules";
+import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
@@ -374,7 +375,8 @@ function ListingDetail() {
         {seller?.username && <Link to="/seller/$username" params={{ username: seller.username }} className="mt-2 flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/15"><span>Seller: {seller.shop_name || `@${seller.username}`}</span><span>See all their items →</span></Link>}
         {listing.description && <p className="mt-3 text-sm">{listing.description}</p>}
         {listing.product_details?.grading_cert_number && CERT_GRADERS.includes(listing.product_details.grading_company as CertificateGrader) && <CertificateVerification value={{ grader: listing.product_details.grading_company, cert: listing.product_details.grading_cert_number }} />}
-        {listing.product_details && <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{Object.entries(listing.product_details).filter(([key]) => key !== 'photos').map(([key,value]) => <div key={key}><dt className="capitalize text-muted-foreground">{key.replaceAll('_',' ')}</dt><dd>{String(value)}</dd></div>)}</dl>}
+        {isBulkLot(listing.product_details) && <div className="mt-3 rounded-xl bg-primary/10 px-3 py-2 text-xs ring-1 ring-primary/20"><p className="font-bold text-primary">{lotLabel(listing.product_details)}</p><p className="mt-0.5 text-muted-foreground">Everything in this lot is sold together for one price{lotEachLabel(Number(listing.price ?? listing.buy_now_price), listing.product_details) ? ` — ${lotEachLabel(Number(listing.price ?? listing.buy_now_price), listing.product_details)}` : ''}.</p></div>}
+        {listing.product_details && <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">{Object.entries(listing.product_details).filter(([key]) => !['photos','sale_format','lot_count'].includes(key)).map(([key,value]) => <div key={key}><dt className="capitalize text-muted-foreground">{key.replaceAll('_',' ')}</dt><dd>{String(value)}</dd></div>)}</dl>}
 
         {!isSeller && ackHook.isIntl && (
           <div className="mt-3">
@@ -532,7 +534,7 @@ function ListingDetail() {
         {showShip && buyNowOpen && (() => {
           const itemPrice = methodState.buyPrice * qty;
           const manualShip = Number(listing.shipping_price || 0);
-          const shipKind = classifyShipItem({ category: (listing as any).category, department: (listing as any).department, title: listing.title, gradingCompany: (listing as any).product_details?.grading_company ?? null });
+          const shipKind = classifyShipItem({ category: (listing as any).category, department: (listing as any).department, title: listing.title, gradingCompany: (listing as any).product_details?.grading_company ?? null, bulkLot: isBulkLot((listing as any).product_details) });
           const shipLine = { kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any, mode: resolveShipMode((listing as any).product_details?.shipping_mode, Math.round(manualShip * 100)), flatCents: Math.round(manualShip * 100), cardShip: resolveCardShip((listing as any).product_details?.card_shipping, (listing as any).product_details?.shipping_mode) };
           // Cards: the package (envelope or tracked mailer) comes from the rules, so quote the carrier for that package.
           const baseQuote = quoteShipping([shipLine]);

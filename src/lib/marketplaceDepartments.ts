@@ -28,7 +28,7 @@ export function filterFields(department: string) {
   return department === 'all' ? ['brand'] : detailFields(department).map(f => f === 'mileage' ? 'max_mileage' : f);
 }
 export function retainCommonFilters(filters: ProductDetails) {
-  return Object.fromEntries(Object.entries(filters).filter(([k]) => ['min_price','max_price','brand','kind','sort'].includes(k)));
+  return Object.fromEntries(Object.entries(filters).filter(([k]) => ['min_price','max_price','brand','kind','sort','sale_format'].includes(k)));
 }
 export function matchesProductSearch(listing: Record<string, unknown>, query: string) {
   const department = listingDepartment(listing);

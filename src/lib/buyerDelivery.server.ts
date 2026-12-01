@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
 import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, type ShipLine } from "./shippingRules";
+import { isBulkLot } from "./bulkLots";
 import { minimalQuoteOrigin, sellerAuthorizesQuotes } from "./shippingQuoteAccess";
 import { packageProtection, shippoExtra } from "./shippingProtection";
 
@@ -50,7 +51,7 @@ async function deliveryContext(db: Db, buyerId: string, orderIds: string[]) {
     if (sellerCountry !== buyerCountry && (l.ships_internationally === false || (l.blocked_countries || []).some((c: string)=>c.toUpperCase()===buyerCountry))) throw new Error("The seller does not ship this item to your country");
     const parcel: Record<string,number> = {};
     for (const [column,prop] of [["weight_oz","weightOz"],["length_in","lengthIn"],["width_in","widthIn"],["height_in","heightIn"]] as const) if (Number(l[column]) > 0) parcel[prop] = Number(l[column]);
-    return { kind: classifyShipItem({category:l.category,department:l.department,title:l.title,gradingCompany:l.product_details?.grading_company}),
+    return { kind: classifyShipItem({category:l.category,department:l.department,title:l.title,gradingCompany:l.product_details?.grading_company,bulkLot:isBulkLot(l.product_details)}),
       quantity: Math.max(1,Number(o.quantity || 1)),valueCents: Math.max(0,cents(o.amount)-cents(o.shipping_amount)),parcel,
       mode: resolveShipMode(l.product_details?.shipping_mode,cents(l.shipping_price)), flatCents:cents(l.shipping_price),cardShip:resolveCardShip(l.product_details?.card_shipping,l.product_details?.shipping_mode) };
   });

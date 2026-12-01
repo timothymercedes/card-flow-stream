@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { SaveSearchButton } from "@/components/SaveSearchButton";
 import { filterFields, retainCommonFilters, GENERAL_CONDITIONS } from "@/lib/marketplaceDepartments";
 import { searchMarketplace } from "@/lib/marketplaceSearch";
+import { LOT_FORMAT } from "@/lib/bulkLots";
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 import { interleaveBoosts, type BoostCandidate } from "@/lib/listingBoosts";
 
@@ -353,6 +354,10 @@ function Market() {
                 ))}
               </div>
             </div>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-card px-3 py-2.5 ring-1 ring-border/60">
+              <span className="min-w-0"><span className="block text-sm font-semibold">Bulk lots only</span><span className="block text-xs text-muted-foreground">Several items sold together for one price.</span></span>
+              <input type="checkbox" aria-label="Bulk lots only" className="size-4 shrink-0 accent-primary" checked={filters.sale_format === LOT_FORMAT} onChange={e => update({ filters: { ...filters, sale_format: e.target.checked ? LOT_FORMAT : '' } })} />
+            </label>
             <div className="grid grid-cols-2 gap-3">
               {['min_price', 'max_price', ...detailKeys].map(key => {
                 const label = key === 'min_price' ? 'Min price ($)' : key === 'max_price' ? 'Max price ($)' : key.replaceAll('_', ' ');

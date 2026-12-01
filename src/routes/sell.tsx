@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { estimatePackage } from "@/lib/packageEstimate.functions";
 import { classifyShipItem, quoteShipping, type CardShipOption } from "@/lib/shippingRules";
+import { isBulkLot, lotFields, validateLot, validateStock, MAX_STOCK } from "@/lib/bulkLots";
 import { screenListingFn } from "@/lib/trustSafety.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -167,6 +168,7 @@ function Sell() {
   const [category, setCategory] = useState<string>("pokemon");
   const [department, setDepartment] = useState("collectibles");
   const [productDetails, setProductDetails] = useState<ProductDetails>({});
+  const [stock, setStock] = useState("1");
   const [photos, setPhotos] = useState<string[]>([]);
   const [certificate, setCertificate] = useState<CertificateSubmission>({ grader: 'PSA', cert: '' });
   const imageUrl = photos[0] ?? "";
@@ -557,7 +559,7 @@ function Sell() {
     nav({ to: "/live/$id", params: { id: data.id } });
   }
 
-  const shipKind = classifyShipItem({ category, department, title, gradingCompany: department === "collectibles" && certificate.cert.trim() ? certificate.grader : null });
+  const shipKind = classifyShipItem({ category, department, title, gradingCompany: department === "collectibles" && certificate.cert.trim() ? certificate.grader : null, bulkLot: isBulkLot(productDetails) });
   const isCardListing = shipKind === "single_card";
 
   async function createListing() {
@@ -565,6 +567,10 @@ function Sell() {
     if (department === 'collectibles' && certificate.cert.trim() && !certificateNumber(certificate.cert)) return toast.error('Enter a valid grading certificate number');
     const detailsError = validateProductDetails(productDetails, department);
     if (detailsError) return toast.error(detailsError);
+    const lotError = validateLot(productDetails);
+    if (lotError) return toast.error(lotError);
+    const stockError = validateStock(stock, { buyNow: enableBuyNow, auction: enableAuction, offers: enableOffers, trades: enableTrades });
+    if (stockError) return toast.error(stockError);
     if (department !== "collectibles" && !productDetails.condition) return toast.error("Select a product condition");
     if (!title.trim()) return toast.error("Add a title");
     if (!desc.trim()) return toast.error("Add a description");
@@ -615,6 +621,7 @@ function Sell() {
       current_bid: enableAuction ? Number(auctionStart) : null,
       price: enableBuyNow ? Number(buyNowPrice) : null,
       buy_now_price: enableBuyNow ? Number(buyNowPrice) : null,
+      quantity: Number(stock),
       shipping_price: isCardListing || shipMode === "free" || shipMode === "carrier" ? 0 : Number(shippingPrice) || 0,
       shipping_preset: shippingPreset,
       weight_oz: Number(weightOz) || null,
@@ -867,9 +874,9 @@ function Sell() {
                 />
               </div>}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <p className="sm:col-span-2 text-xs text-muted-foreground">Listing several items? <Link to="/sell/bulk" className="font-semibold text-primary underline">Use bulk listing</Link></p><div className="sm:col-span-2"><ListingPhotoManager value={photos} onChange={setPhotos} label={department === "collectibles" ? "Photos (front, back + extras)" : "Product photos"} /></div>
+                <p className="sm:col-span-2 text-xs text-muted-foreground">Listing many different items separately? <Link to="/sell/bulk" className="font-semibold text-primary underline">List them all at once</Link></p><div className="sm:col-span-2"><ListingPhotoManager value={photos} onChange={setPhotos} label={department === "collectibles" ? "Photos (front, back + extras)" : "Product photos"} /></div>
               </div>
-              <ProductAIIdentify department={department} images={[imageUrl, backImageUrl].filter(Boolean)} hint={title} details={productDetails} onApply={(p) => { if (p.title) setTitle(p.title); if (p.description) setDesc(p.description); setProductDetails(p.details); }} />
+              <ProductAIIdentify department={department} images={[imageUrl, backImageUrl].filter(Boolean)} hint={title} details={productDetails} onApply={(p) => { if (p.title) setTitle(p.title); if (p.description) setDesc(p.description); setProductDetails({ ...p.details, ...lotFields(productDetails) }); }} />
               <MarketplaceProductDetails department={department} category={category} details={productDetails} onChange={(d,c,details) => { setDepartment(d); setCategory(c); setProductDetails(details); }} />
               {department === "collectibles" && <div>
                 <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
@@ -910,6 +917,18 @@ function Sell() {
                       value={buyNowPrice}
                       onChange={(e) => setBuyNowPrice(e.target.value)}
                     />
+                  )}
+                  {enableBuyNow && (
+                    <label className="block text-xs text-muted-foreground">How many do you have?
+                      <input
+                        type="number" min="1" max={MAX_STOCK} step="1" inputMode="numeric"
+                        aria-label="Number in stock"
+                        className="mt-1 w-full rounded-xl bg-input px-4 py-3 text-sm text-foreground outline-none"
+                        value={stock}
+                        onChange={(e) => setStock(e.target.value)}
+                      />
+                      <span className="mt-1 block text-[11px]">{isBulkLot(productDetails) ? "Number of identical lots you can sell. The price is for one lot." : "For identical items. Buyers choose how many; the price is for one."} More than one works with Buy Now only.</span>
+                    </label>
                   )}
                   <Toggle
                     label="Auction"

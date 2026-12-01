@@ -434,3 +434,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Appeal filing/review screens, cross-track owner independence and staffing: require separate implementation approval.
 - [ ] Automatic-cancellation refund execution: requires separately approved payment fix; existing cancellation logic preserved.
 - [ ] Publish corrected disclosures/reacceptance version: requires explicit owner authorization.
+
+## Bulk selling (Dec 1 2026)
+- [x] Bulk lot: several items as one listing at one price (form, tile label, filter, package shipping)
+- [x] Several identical items: seller sets how many are in stock (Buy Now only), buyer picks how many
+- [ ] Owner to try the listing form signed in (bulk lot + stock fields) — preview sign-in blocks automated check

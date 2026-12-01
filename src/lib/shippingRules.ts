@@ -43,6 +43,8 @@ export function classifyShipItem(input: {
   department?: string | null;
   title?: string | null;
   gradingCompany?: string | null;
+  /** Seller marked the listing as a bulk lot: never the single-card envelope rate. */
+  bulkLot?: boolean;
 }): ShipItemKind {
   const cat = (input.category || "").toLowerCase();
   const dept = (input.department || "").toLowerCase();
@@ -53,7 +55,7 @@ export function classifyShipItem(input: {
   if (!cardContext) return "general";
   if (input.gradingCompany || /\b(psa|bgs|cgc|sgc|tag|beckett)\s*\d|\bslab(bed)?\b|\bgraded\b/.test(t)) return "graded_card";
   if (/\b(booster (box|pack|bundle)|etb|elite trainer|sealed|case|blister|tin|collection box|display|starter deck|structure deck|premium collection)\b/.test(t)) return "sealed";
-  if (/\b(lot|bulk|bundle|binder collection|collection of|\d{2,}\s*(x\s*)?cards)\b/.test(t)) return "bulk_lot";
+  if (input.bulkLot || /\b(lot|bulk|bundle|binder collection|collection of|\d{2,}\s*(x\s*)?cards)\b/.test(t)) return "bulk_lot";
   return "single_card";
 }
 

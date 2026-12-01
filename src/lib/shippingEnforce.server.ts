@@ -3,6 +3,7 @@
 // rule-based amount (and never less than estimated postage), whatever the
 // browser stored. Domestic only; international orders keep their carrier quote.
 import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, incrementalShippingCents, type ShipLine } from "./shippingRules";
+import { isBulkLot } from "./bulkLots";
 
 type Db = any;
 type OrderLike = {
@@ -36,7 +37,7 @@ export async function applyCombinedShipping(db: Db, orders: OrderLike[]): Promis
 
   const lines: ShipLine[] = eligible.map((o) => {
     const l = byId.get(o.listing_id as string);
-    const kind = classifyShipItem({ category: l.category, department: l.department, title: l.title ?? o.title, gradingCompany: l.product_details?.grading_company ?? null });
+    const kind = classifyShipItem({ category: l.category, department: l.department, title: l.title ?? o.title, gradingCompany: l.product_details?.grading_company ?? null, bulkLot: isBulkLot(l.product_details) });
     const parcel: Record<string, number> = {};
     if (Number(l.weight_oz) > 0) parcel["weightOz"] = Number(l.weight_oz);
     if (Number(l.length_in) > 0) parcel["lengthIn"] = Number(l.length_in);

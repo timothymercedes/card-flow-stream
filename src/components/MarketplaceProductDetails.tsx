@@ -2,6 +2,7 @@ import { MARKET_DEPARTMENTS, GENERAL_CONDITIONS, detailFields, type ProductDetai
 import { LISTING_CATEGORIES } from '@/lib/listingCategories';
 import { VehicleDetailsFields } from '@/components/VehicleDetailsFields';
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
+import { isBulkLot, lotFields, setLot, MIN_LOT_COUNT } from '@/lib/bulkLots';
 
 export function MarketplaceProductDetails({ department, category, details, onChange }: {
   department: string; category: string; details: ProductDetails;
@@ -10,7 +11,7 @@ export function MarketplaceProductDetails({ department, category, details, onCha
   const fieldClass = 'mt-1 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground';
   return <div className="space-y-3">
     <label className="block text-xs text-muted-foreground">Department
-      <select aria-label="Department" className={fieldClass} value={department} onChange={e => onChange(e.target.value, e.target.value === 'collectibles' ? 'pokemon' : e.target.value, {})}>
+      <select aria-label="Department" className={fieldClass} value={department} onChange={e => onChange(e.target.value, e.target.value === 'collectibles' ? 'pokemon' : e.target.value, lotFields(details))}>
         {MARKET_DEPARTMENTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
       </select>
     </label>
@@ -33,6 +34,16 @@ export function MarketplaceProductDetails({ department, category, details, onCha
       {detailFields(department).filter(k => !(department === 'automotive' && k === 'mileage')).map(key => <label key={key} className="block text-xs capitalize text-muted-foreground">{key.replaceAll('_',' ')}
         <input aria-label={`Product ${key.replaceAll('_',' ')}`} maxLength={200} type={['year','mileage'].includes(key) ? 'number' : 'text'} min="0" className={fieldClass} value={details[key] ?? ''} onChange={e => onChange(department,category,{...details,[key]:e.target.value})}/>
       </label>)}
+    </div>
+    <div className="rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" aria-label="Sell as a bulk lot" className="mt-0.5 size-4 accent-primary" checked={isBulkLot(details)} onChange={e => onChange(department, category, setLot(details, e.target.checked, details.lot_count ?? ''))} />
+        <span className="min-w-0"><span className="block text-sm font-semibold text-foreground">Sell as a bulk lot</span><span className="block text-xs text-muted-foreground">Several items sold together for one price — for example 200 mixed cards, a box of tools or a bundle of clothes.</span></span>
+      </label>
+      {isBulkLot(details) && <label className="mt-3 block text-xs text-muted-foreground">How many items are in the lot?
+        <input aria-label="Items in the lot" type="number" min={MIN_LOT_COUNT} step="1" inputMode="numeric" placeholder="e.g. 200" className={fieldClass} value={details.lot_count ?? ''} onChange={e => onChange(department, category, setLot(details, true, e.target.value))} />
+        <span className="mt-1 block text-[11px]">Show the whole lot in your photos. Lots ship as a package at the real postage cost.</span>
+      </label>}
     </div>
     {department === 'automotive' && <VehicleDetailsFields details={details} fieldClass={fieldClass} onChange={d => onChange(department, category, d)} />}
   </div>;
