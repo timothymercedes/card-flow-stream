@@ -3392,6 +3392,7 @@ function LiveDetail() {
     }
     // Attach this round's photo(s) and clip to exactly this order; never blocks the sale.
     if (isSeller && finRes?.order_id && !finRes.no_winner) void evidence.attachToOrder(String(finRes.order_id));
+    if (isSeller && finRes?.no_winner) evidence.clearRound();
 
     if (winnerId && finRes && !finRes.no_winner) {
       const winnerUsername = finRes.winner_username || "buyer";

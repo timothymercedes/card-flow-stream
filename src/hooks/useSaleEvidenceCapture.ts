@@ -110,6 +110,9 @@ export function useSaleEvidenceCapture(o: { enabled: boolean; streamId: string; 
     patch({ video: "verified" });
   }, [enabled, videoRef, reportFailure, confirmPlayback, external]);
 
+  /** A round that ended without a sale: its pictures must never be carried over to the next item's order. */
+  const clearRound = useCallback(() => { round.current = {}; setHud((x) => ({ ...x, ready: null })); }, []);
+
   // F8 anywhere on the page, except while typing.
   useEffect(() => {
     if (!enabled) return;
@@ -148,5 +151,5 @@ export function useSaleEvidenceCapture(o: { enabled: boolean; streamId: string; 
   }, [enabled, userId, streamId, attachToOrder]);
 
   const voiceCommands = useMemo(() => (enabled && voiceOn ? [{ phrase, cooldownMs: 2500, action: () => { void takePhoto("manual_voice"); } }] : []), [enabled, voiceOn, phrase, takePhoto]);
-  return { phrase, voiceOn, setVoiceOn, savePhrase, takePhoto, attachToOrder, hud, recording, voiceCommands };
+  return { phrase, voiceOn, setVoiceOn, savePhrase, takePhoto, attachToOrder, clearRound, hud, recording, voiceCommands };
 }

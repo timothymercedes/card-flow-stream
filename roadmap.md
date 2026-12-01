@@ -504,6 +504,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Staff (owner, admin, moderator, support) pass the private-beta screen without an invite code, decided on the server; ordinary members still see it — tested signed in as both (Dec 1)
 - [x] OBS notice with required tick box on the show setup screen, OBS Hub and host room; auctions blocked until ticked — setup screen tested in the browser; OBS Hub and host room not yet tested with a real OBS connection
 - [ ] OBS shows cannot save item photos or sale clips at all (camera never reaches the page) — decide whether to accept this or build a capture path for OBS
-- [ ] Two-account live show rehearsal (bids, order, photo/clip, buyer receipt) — waiting on your answers about which seller account to use and whether to keep the test records
+- [ ] BLOCKER: nobody can bid in a live show. A database rule on live shows (live_streams_restrict_bidder_update) still refers to stream-key and description fields that were removed, so every bid is refused; last successful bid was May 22, 2026. Needs a database change with your approval, tested on a throwaway database first
+- [ ] Two-account live show rehearsal — ran Dec 1 with a temporary test seller and buyer up to the bid, which the blocker above refused; order, photo/clip verification and buyer receipt still untested. Re-run after the bidding fix (keep the test records, your choice)
+- [x] An unsold round's photos are discarded so they can never attach to the next item's order (found in rehearsal, Dec 1)
 - [ ] Record each seller's OBS acknowledgment permanently (today it is kept only in their browser tab) — needs database approval
 - [ ] At launch (needs your approval): turn on the hourly retention job and the missing-evidence alerts
