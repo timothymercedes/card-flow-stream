@@ -1,0 +1,254 @@
+{
+  "ranAt": "2026-12-01T15:37:11.971Z",
+  "livemode": false,
+  "seller": "acct_1Uht6dE4x3q2SWON",
+  "results": [
+    {
+      "name": "test seller account with transfers active",
+      "ok": true,
+      "detail": "acct_1Uht6dE4x3q2SWON transfers=active"
+    },
+    {
+      "name": "5% reserve: released money is within 95% and the reserve stays with the platform",
+      "ok": true,
+      "detail": "released 2850 of 9500 earnings; reserve 475 never sent"
+    },
+    {
+      "name": "partial refund ($40): seller share reversed and confirmed before the buyer refund",
+      "ok": true,
+      "detail": "reversed 1140 (40% of 2850), then refund re_3Uht6gEFKvOVcKUh0ELretoB 4000; order: reversal_created > reversal_confirmed > refund_confirmed"
+    },
+    {
+      "name": "retry of the same refund: nothing reversed or refunded twice",
+      "ok": true,
+      "detail": "two retries (one with the saved case lost): still reversed 1140, refunded 4000, 1 refund"
+    },
+    {
+      "name": "two retries at the same moment: one reversal, one refund",
+      "ok": true,
+      "detail": "second partial refund $30 run twice at once (fulfilled/fulfilled): reversed total 1995 (70% of 2850), refunded 7000, 2 refunds"
+    },
+    {
+      "name": "full refund of the rest: every released cent comes back first",
+      "ok": true,
+      "detail": "reversed total 2850 of 2850, charge refunded 10000; order: reversal_created > reversal_confirmed > refund_confirmed"
+    },
+    {
+      "name": "refund beyond the charge is refused and changes nothing",
+      "ok": true,
+      "detail": "refused: Refund exceeds the charge"
+    },
+    {
+      "name": "refunds never send money to the seller (transfer count unchanged)",
+      "ok": true,
+      "detail": "still 2 transfers totalling 2850; reserve untouched"
+    },
+    {
+      "name": "refund before any release needs no seller money",
+      "ok": true,
+      "detail": "refund re_3Uht70EFKvOVcKUh1BNS1z2U 2500; reversals: 0"
+    },
+    {
+      "name": "seller withdraws the whole balance to the bank (test payout)",
+      "ok": true,
+      "detail": "withdrew 5415 (pending); seller available now 0"
+    },
+    {
+      "name": "seller with no balance: outcome of the reverse-first refund",
+      "ok": true,
+      "detail": "Stripe ACCEPTED the reversal (seller balance goes negative at Stripe); reversed 5415 then refunded 6000; shortfall 5415 recorded and flagged for staff; seller balance available=-5415 pending=0; order: reversal_created > reversal_confirmed > seller_debt_recorded > refund_confirmed"
+    },
+    {
+      "name": "retry of the no-balance case never duplicates anything",
+      "ok": true,
+      "detail": "status still refunded; reversed 5415, refunded 6000, refunds 1"
+    }
+  ],
+  "cases": [
+    {
+      "caseKey": "A1-mx4v0qv1",
+      "orderId": "A-mx4v0qv1",
+      "sellerId": "rrf-mx4v0qv1",
+      "environment": "sandbox",
+      "status": "refunded",
+      "refundCents": 4000,
+      "reversedCents": 1140,
+      "sellerDebtCents": 0,
+      "sellerNegativeBalanceCents": 0,
+      "keepReview": false,
+      "needsAdminReview": false,
+      "reviewReason": null,
+      "refundId": "re_3Uht6gEFKvOVcKUh0ELretoB",
+      "events": [
+        {
+          "at": "2026-12-01T15:36:43.112Z",
+          "type": "planned",
+          "detail": "refund=4000 transferred=2850 to_reverse=1140"
+        },
+        {
+          "at": "2026-12-01T15:36:43.936Z",
+          "type": "reversal_created",
+          "detail": "trr_1Uht6lEFKvOVcKUhWTjBClj0 1140 from tr_3Uht6gEFKvOVcKUh0u3iwLWc"
+        },
+        {
+          "at": "2026-12-01T15:36:44.125Z",
+          "type": "reversal_confirmed",
+          "detail": "seller share reversed in total: 1140"
+        },
+        {
+          "at": "2026-12-01T15:36:45.312Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht6gEFKvOVcKUh0ELretoB 4000"
+        },
+        {
+          "at": "2026-12-01T15:36:46.443Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht6gEFKvOVcKUh0ELretoB 4000"
+        }
+      ]
+    },
+    {
+      "caseKey": "A2-mx4v0qv1",
+      "orderId": "A-mx4v0qv1",
+      "sellerId": "rrf-mx4v0qv1",
+      "environment": "sandbox",
+      "status": "refunded",
+      "refundCents": 3000,
+      "reversedCents": 0,
+      "sellerDebtCents": 0,
+      "sellerNegativeBalanceCents": 0,
+      "keepReview": false,
+      "needsAdminReview": false,
+      "reviewReason": null,
+      "refundId": "re_3Uht6gEFKvOVcKUh0hIXU4xr",
+      "events": [
+        {
+          "at": "2026-12-01T15:36:52.494Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht6gEFKvOVcKUh0hIXU4xr 3000"
+        }
+      ]
+    },
+    {
+      "caseKey": "A3-mx4v0qv1",
+      "orderId": "A-mx4v0qv1",
+      "sellerId": "rrf-mx4v0qv1",
+      "environment": "sandbox",
+      "status": "refunded",
+      "refundCents": 3000,
+      "reversedCents": 855,
+      "sellerDebtCents": 0,
+      "sellerNegativeBalanceCents": 0,
+      "keepReview": false,
+      "needsAdminReview": false,
+      "reviewReason": null,
+      "refundId": "re_3Uht6gEFKvOVcKUh0GjzlegV",
+      "events": [
+        {
+          "at": "2026-12-01T15:36:53.746Z",
+          "type": "planned",
+          "detail": "refund=3000 transferred=2850 to_reverse=855"
+        },
+        {
+          "at": "2026-12-01T15:36:54.557Z",
+          "type": "reversal_created",
+          "detail": "trr_1Uht6wEFKvOVcKUh0m4tL8Up 855 from tr_3Uht6gEFKvOVcKUh0VdR78ZN"
+        },
+        {
+          "at": "2026-12-01T15:36:54.750Z",
+          "type": "reversal_confirmed",
+          "detail": "seller share reversed in total: 2850"
+        },
+        {
+          "at": "2026-12-01T15:36:55.970Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht6gEFKvOVcKUh0GjzlegV 3000"
+        }
+      ]
+    },
+    {
+      "caseKey": "B1-mx4v0qv1",
+      "orderId": "B-mx4v0qv1",
+      "sellerId": "rrf-mx4v0qv1",
+      "environment": "sandbox",
+      "status": "refunded",
+      "refundCents": 2500,
+      "reversedCents": 0,
+      "sellerDebtCents": 0,
+      "sellerNegativeBalanceCents": 0,
+      "keepReview": false,
+      "needsAdminReview": false,
+      "reviewReason": null,
+      "refundId": "re_3Uht70EFKvOVcKUh1BNS1z2U",
+      "events": [
+        {
+          "at": "2026-12-01T15:37:00.211Z",
+          "type": "planned",
+          "detail": "refund=2500 transferred=0 to_reverse=0"
+        },
+        {
+          "at": "2026-12-01T15:37:00.379Z",
+          "type": "reversal_confirmed",
+          "detail": "seller share reversed in total: 0"
+        },
+        {
+          "at": "2026-12-01T15:37:01.750Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht70EFKvOVcKUh1BNS1z2U 2500"
+        }
+      ]
+    },
+    {
+      "caseKey": "C1-mx4v0qv1",
+      "orderId": "C-mx4v0qv1",
+      "sellerId": "rrf-mx4v0qv1",
+      "environment": "sandbox",
+      "status": "refunded",
+      "refundCents": 6000,
+      "reversedCents": 5415,
+      "sellerDebtCents": 0,
+      "sellerNegativeBalanceCents": 5415,
+      "keepReview": true,
+      "needsAdminReview": true,
+      "reviewReason": "Seller's Stripe balance is below zero after the take-back",
+      "refundId": "re_3Uht74EFKvOVcKUh1ZzJjh1A",
+      "events": [
+        {
+          "at": "2026-12-01T15:37:06.980Z",
+          "type": "planned",
+          "detail": "refund=6000 transferred=5415 to_reverse=5415"
+        },
+        {
+          "at": "2026-12-01T15:37:07.950Z",
+          "type": "reversal_created",
+          "detail": "trr_1Uht79EFKvOVcKUhta2uCCsf 5415 from tr_3Uht74EFKvOVcKUh1R2QjAq9"
+        },
+        {
+          "at": "2026-12-01T15:37:08.131Z",
+          "type": "reversal_confirmed",
+          "detail": "seller share reversed in total: 5415"
+        },
+        {
+          "at": "2026-12-01T15:37:08.452Z",
+          "type": "seller_debt_recorded",
+          "detail": "5415 negative Stripe balance for seller rrf-mx4v0qv1"
+        },
+        {
+          "at": "2026-12-01T15:37:08.452Z",
+          "type": "admin_review_flagged",
+          "detail": "Seller's Stripe balance is below zero after the take-back"
+        },
+        {
+          "at": "2026-12-01T15:37:09.374Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht74EFKvOVcKUh1ZzJjh1A 6000"
+        },
+        {
+          "at": "2026-12-01T15:37:11.444Z",
+          "type": "refund_confirmed",
+          "detail": "re_3Uht74EFKvOVcKUh1ZzJjh1A 6000"
+        }
+      ]
+    }
+  ]
+}

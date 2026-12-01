@@ -457,3 +457,10 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Bulk lot: several items as one listing at one price (form, tile label, filter, package shipping)
 - [x] Several identical items: seller sets how many are in stock (Buy Now only), buyer picks how many
 - [ ] Owner to try the listing form signed in (bulk lot + stock fields) — preview sign-in blocks automated check
+
+## Refund order fix and tax audit (Dec 1, 2026)
+- [x] Refund after seller was paid: take back the seller's share first, confirm it, then refund the buyer; failed take-back keeps the refund pending with debt + admin review. Built and tested in Stripe test mode; not connected to the live refund button (real checkout still uses the old charge model).
+- [x] Fake-money tests: partial, full, repeated, simultaneous retries, seller with no balance, over-refund, 5% reserve (12 Stripe test-mode scenarios, 16 automated tests)
+- [ ] Table for pending refunds / seller debt / review flag — prepared and checked on a throwaway database; owner answered "Not yet"
+- [ ] Connect reverse-first refunds to the app's refund actions and a staff review screen — waits on the table and the charge-model cutover approval
+- [x] Tax system audit report (read-only)
