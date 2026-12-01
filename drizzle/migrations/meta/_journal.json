@@ -806,6 +806,13 @@
       "when": 1796150312947,
       "tag": "0114_live_shipping_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796150433312,
+      "tag": "0115_live_shipping_settings_tighten_access",
+      "breakpoints": true
     }
   ]
 }

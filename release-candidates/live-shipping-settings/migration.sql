@@ -83,3 +83,7 @@ BEGIN
 END $$;
 CREATE TRIGGER orders_shipping_snapshot_locked BEFORE UPDATE OF shipping_settings_snapshot ON public.orders
   FOR EACH ROW EXECUTE FUNCTION public.orders_shipping_snapshot_locked();
+-- 0115 (approved Dec 1, 2026): the shared database grants new tables to visitors by default, so access was reset to the tested set.
+REVOKE ALL ON public.live_shipping_settings FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.live_shipping_settings TO authenticated;
+GRANT ALL ON public.live_shipping_settings TO service_role;
