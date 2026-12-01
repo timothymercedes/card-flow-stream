@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Truck, RotateCw, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getBuyerDeliveryChoices } from "@/lib/buyerDelivery.functions";
+import type { DeliveryOption, DeliverySelection } from "@/lib/buyerDelivery";
+
+type Props = { orderIds: string[]; onContinue: (selection: DeliverySelection | null, option: DeliveryOption | null) => void };
+export function BuyerDeliveryChoices({ orderIds, onContinue }: Props) {
+  const getChoices = useServerFn(getBuyerDeliveryChoices);
+  const [quote, setQuote] = useState<{ token: string; options: DeliveryOption[]; expiresAt: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState("standard");
+  const [refresh, setRefresh] = useState(0);
+  const ids = orderIds.slice().sort().join(",");
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setQuote(null); setError(null); setSelected("standard");
+    getChoices({ data: { orderIds: ids.split(",").filter(Boolean) } }).then((result) => {
+      if (cancelled) return;
+      if (result.ok) setQuote(result); else setError(result.error);
+    }).catch(() => { if (!cancelled) setError("Delivery choices are temporarily unavailable."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [ids, refresh, getChoices]);
+  const option = quote?.options.find((o) => o.id === selected) ?? null;
+  return <section className="space-y-3" aria-label="Choose delivery">
+    <h3 className="flex items-center gap-2 font-semibold"><Truck className="size-4 text-primary" /> Delivery</h3>
+    <p className="text-xs text-muted-foreground">Test checkout only. Delivery times are carrier estimates, not guarantees.</p>
+    {loading ? <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Checking carrier services…</div> : error ? <>
+      <p role="status" className="text-sm text-muted-foreground">{error}</p>
+      <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}><RotateCw /> Retry</Button>
+    </> : <fieldset className="max-h-72 space-y-2 overflow-y-auto">
+      <legend className="sr-only">Delivery service</legend>
+      {quote?.options.map((o) => <label key={o.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-accent">
+        <input type="radio" name="buyer-delivery" value={o.id} checked={selected === o.id} onChange={() => setSelected(o.id)} className="mt-1 shrink-0 accent-primary" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{o.label}</span>
+          {o.carrier && <span className="block break-words text-xs text-muted-foreground">{o.carrier} · {o.service}</span>}
+          {o.postageCents > o.buyerCents && <span className="block text-xs text-muted-foreground">Seller shipping contribution: ${((o.postageCents - o.buyerCents) / 100).toFixed(2)}</span>}
+        </span>
+        <span className="shrink-0 text-sm font-semibold">{o.buyerCents === 0 ? "Free" : `$${(o.buyerCents / 100).toFixed(2)}`}</span>
+      </label>)}
+    </fieldset>}
+    <Button className="w-full" disabled={loading || (!error && !option)} onClick={() => {
+      if (quote && option) {
+        if (quote.expiresAt <= Date.now()) { setRefresh((v) => v + 1); return; }
+        onContinue({ token: quote.token, optionId: option.id }, option);
+      } else if (error) onContinue(null, null);
+    }}>Continue {error ? "with existing shipping" : "to test payment"}</Button>
+  </section>;
+}

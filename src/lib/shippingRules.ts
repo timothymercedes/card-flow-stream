@@ -128,17 +128,17 @@ function combineParcel(lines: ShipLine[]): Parcel {
  * carrierCents: live carrier quote for the package when known.
  * sellerFlatCents: the seller's own shipping price (only ever raises a paid-shipping charge).
  */
-export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number | null; sellerFlatCents?: number | null } = {}): ShippingQuote {
+export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number | null; sellerFlatCents?: number | null; forceTracked?: boolean } = {}): ShippingQuote {
   const valueCents = lines.reduce((a, l) => a + Math.max(0, Math.round(l.valueCents)), 0);
   const cardCount = lines.filter((l) => l.kind === "single_card").reduce((a, l) => a + Math.max(1, Math.floor(l.quantity)), 0);
   const onlyCards = lines.length > 0 && lines.every((l) => l.kind === "single_card");
   const carrier = opts.carrierCents != null && opts.carrierCents > 0 ? Math.round(opts.carrierCents) : null;
 
   if (onlyCards) {
-    const pkg = cardPackage(lines, carrier);
+    const pkg = cardPackage(lines, carrier, opts.forceTracked);
     // Free-shipping cards ride along: the buyer pays only what the paid cards would cost alone.
     const paid = lines.filter((l) => l.cardShip !== "free");
-    const buyerCents = paid.length === lines.length ? pkg.postageCents : paid.length ? cardPackage(paid, carrier).postageCents : 0;
+    const buyerCents = paid.length === lines.length ? pkg.postageCents : paid.length ? cardPackage(paid, carrier, opts.forceTracked).postageCents : 0;
     return {
       rule: buyerCents > 0 ? "cards_start" : "cards_free", packaging: pkg.useEnvelope ? "envelope" : "bubble", tracked: !pkg.useEnvelope,
       buyerCents, postageCents: pkg.postageCents, sellerAbsorbsCents: Math.max(0, pkg.postageCents - buyerCents),
@@ -156,11 +156,11 @@ export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number |
 }
 
 /** One package of raw cards: envelope under $20 and 3.5 oz, otherwise a tracked bubble mailer. */
-function cardPackage(lines: ShipLine[], carrier: number | null): { useEnvelope: boolean; parcel: Parcel; postageCents: number } {
+function cardPackage(lines: ShipLine[], carrier: number | null, forceTracked = false): { useEnvelope: boolean; parcel: Parcel; postageCents: number } {
   const count = lines.reduce((a, l) => a + Math.max(1, Math.floor(l.quantity)), 0);
   const value = lines.reduce((a, l) => a + Math.max(0, Math.round(l.valueCents)), 0);
   const envelopeOz = Math.round((ENVELOPE_BASE_OZ + TOPLOADED_CARD_OZ * count) * 100) / 100;
-  const useEnvelope = !lines.some((l) => l.cardShip === "tracked") && value < CARD_TRACKED_VALUE_CENTS && envelopeOz <= ENVELOPE_MAX_OZ;
+  const useEnvelope = !forceTracked && !lines.some((l) => l.cardShip === "tracked") && value < CARD_TRACKED_VALUE_CENTS && envelopeOz <= ENVELOPE_MAX_OZ;
   const parcel: Parcel = useEnvelope
     ? { weightOz: envelopeOz, lengthIn: 6, widthIn: 4, heightIn: 0.25 }
     : { weightOz: Math.round((1.5 + TOPLOADED_CARD_OZ * count) * 10) / 10, lengthIn: 7, widthIn: 5, heightIn: 1 };

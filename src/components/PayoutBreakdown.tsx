@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Receipt, ArrowDownCircle, AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { ShippingRecoveryPolicy } from "@/components/ShippingRecoveryPolicy";
 
 type Recovery = {
   id: string;
@@ -126,6 +127,7 @@ export function PayoutBreakdown() {
           ))}
         </ul>
       )}
+      <ShippingRecoveryPolicy />
     </div>
   );
 }

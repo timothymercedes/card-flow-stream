@@ -1,0 +1,100 @@
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
+import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, type ShipLine } from "./shippingRules";
+import { minimalQuoteOrigin, sellerAuthorizesQuotes } from "./shippingQuoteAccess";
+import { packageProtection, shippoExtra } from "./shippingProtection";
+
+type Db = any;
+const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
+const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+function key() {
+  const value = process.env['SHIPPO_API_KEY'];
+  if (!value) throw new Error("Carrier delivery choices are unavailable");
+  return value;
+}
+function sign(quote: DeliveryQuote) {
+  const body = Buffer.from(JSON.stringify(quote)).toString("base64url");
+  return `${body}.${createHmac("sha256",key()).update(`buyer-delivery:v1:${body}`).digest("hex")}`;
+}
+function decode(token: string): DeliveryQuote {
+  const [body, signature, extra] = token.split(".");
+  if (!body || !signature || extra) throw new Error("Invalid delivery quote");
+  const expected = createHmac("sha256",key()).update(`buyer-delivery:v1:${body}`).digest("hex");
+  const a = Buffer.from(signature), b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a,b)) throw new Error("Invalid delivery quote");
+  return deliveryQuoteSchema.parse(JSON.parse(Buffer.from(body,"base64url").toString()));
+}
+async function deliveryContext(db: Db, buyerId: string, orderIds: string[]) {
+  if (!orderIds.length || new Set(orderIds).size !== orderIds.length) throw new Error("Invalid cart");
+  const { data: orders, error } = await db.from("orders").select("id,buyer_id,seller_id,amount,shipping_amount,quantity,listing_id,stream_id,status,payment_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country,created_at")
+    .eq("buyer_id",buyerId).in("id",orderIds);
+  if (error || orders?.length !== orderIds.length) throw new Error("Delivery unavailable for this cart");
+  const first = orders[0];
+  if (!first || orders.some((o: any) => o.payment_status !== "awaiting_payment" || !o.listing_id || o.stream_id || o.seller_id !== first.seller_id || ["cancelled","canceled","refunded","closed"].includes(o.status))) {
+    throw new Error("Delivery choices are available for unpaid Marketplace and PB Store items only");
+  }
+  const destination = (o: any) => [o.ship_address,o.ship_city,o.ship_state,o.ship_zip,o.ship_country].map((s) => String(s || "").trim().toUpperCase());
+  if (!first.ship_address || !first.ship_city || !first.ship_zip || orders.some((o: any) => hash(destination(o)) !== hash(destination(first)))) throw new Error("Use one complete shipping address per checkout");
+  const { data: listings, error: listingError } = await db.from("listings").select("id,title,category,department,product_details,weight_oz,length_in,width_in,height_in,shipping_price,channel,ships_internationally,blocked_countries").in("id",orders.map((o: any)=>o.listing_id));
+  if (listingError) throw new Error("Item delivery details unavailable");
+  const byId = new Map<string, any>((listings || []).map((l: any)=>[l.id,l]));
+  const { data: seller, error: sellerError } = await db.from("profiles").select("id,is_seller,seller_status,address_line1,address_city,address_state,address_zip,address_country").eq("id",first.seller_id).maybeSingle();
+  if (sellerError || !seller?.address_zip || !seller.address_line1) throw new Error("The seller needs a return address before carrier choices are available");
+  if (!sellerAuthorizesQuotes(seller, {kind:"orders",orderIds}, buyerId)) throw new Error("Carrier delivery choices are unavailable for this seller");
+  const sellerCountry = String(seller.address_country || "US").toUpperCase();
+  const buyerCountry = String(first.ship_country || "US").toUpperCase();
+  const international = sellerCountry !== "US" || buyerCountry !== "US";
+  const lines: ShipLine[] = orders.map((o: any) => {
+    const l = byId.get(o.listing_id);
+    if (!l || ![null,undefined,"marketplace","pb_store"].includes(l.channel)) throw new Error("This division uses its own shipping checkout");
+    if (sellerCountry !== buyerCountry && (l.ships_internationally === false || (l.blocked_countries || []).some((c: string)=>c.toUpperCase()===buyerCountry))) throw new Error("The seller does not ship this item to your country");
+    const parcel: Record<string,number> = {};
+    for (const [column,prop] of [["weight_oz","weightOz"],["length_in","lengthIn"],["width_in","widthIn"],["height_in","heightIn"]] as const) if (Number(l[column]) > 0) parcel[prop] = Number(l[column]);
+    return { kind: classifyShipItem({category:l.category,department:l.department,title:l.title,gradingCompany:l.product_details?.grading_company}),
+      quantity: Math.max(1,Number(o.quantity || 1)),valueCents: Math.max(0,cents(o.amount)-cents(o.shipping_amount)),parcel,
+      mode: resolveShipMode(l.product_details?.shipping_mode,cents(l.shipping_price)), flatCents:cents(l.shipping_price),cardShip:resolveCardShip(l.product_details?.card_shipping,l.product_details?.shipping_mode) };
+  });
+  const base = quoteShipping(lines);
+  if (base.packages !== 1) throw new Error("This shipment needs multiple packages; faster-service choices are not available yet");
+  const fingerprint = hash({ orders: [...orders].sort((a,b)=>a.id.localeCompare(b.id)).map((o)=>({id:o.id,itemCents:cents(o.amount)-cents(o.shipping_amount),quantity:o.quantity,destination:destination(o)})), lines, origin:[seller.address_zip,seller.address_country,seller.address_city,seller.address_state] });
+  return {orders,first,seller,sellerCountry,buyerCountry,international,lines,base,fingerprint};
+}
+export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string[]) {
+  const c = await deliveryContext(db,buyerId,orderIds);
+  // Tracking requires a real mailer, not an envelope parcel sent to a package carrier.
+  const parcel = c.base.packaging === "envelope" ? {weightOz:Math.round((1.5+c.base.cardCount*0.4)*10)/10,lengthIn:7,widthIn:5,heightIn:1} : c.base.parcel;
+  const protection = packageProtection(c.base.valueCents);
+  const response = await fetch("https://api.goshippo.com/shipments/",{method:"POST",headers:{Authorization:`ShippoToken ${key()}`,"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify({
+    address_from:minimalQuoteOrigin(c.seller,c.sellerCountry),
+    address_to:{name:c.first.ship_name,street1:c.first.ship_address,city:c.first.ship_city,state:c.first.ship_state,zip:c.first.ship_zip,country:c.buyerCountry},
+    parcels:[{length:String(parcel.lengthIn),width:String(parcel.widthIn),height:String(parcel.heightIn),distance_unit:"in",weight:String(parcel.weightOz),mass_unit:"oz"}],
+    extra:shippoExtra(protection,"Marketplace order"),async:false,
+  })});
+  if (!response.ok) throw new Error("Carrier delivery choices are temporarily unavailable");
+  const shipment: any = await response.json();
+  const rates = (shipment.rates || []).filter((r: any)=>r.currency==="USD" && Number(r.amount)>0 && r.object_id && !/letter|envelope|media mail|library mail/i.test(r.servicelevel?.name || ""))
+    .sort((a: any,b: any)=>Number(a.amount)-Number(b.amount)).slice(0,50);
+  const cheapest = rates[0];
+  if (!cheapest) throw new Error("No carrier delivery services are available for this address");
+  const baseline = c.base.packaging === "envelope" && !c.international ? c.base : quoteShipping(c.lines,{carrierCents:cents(cheapest.amount),forceTracked:c.international});
+  const options: DeliveryOption[] = [{id:"standard",label:baseline.packaging==="envelope" && !c.international ? "Seller’s standard · top-loader envelope" : "Seller’s standard · tracked delivery",buyerCents:baseline.buyerCents,postageCents:baseline.postageCents,days:null,tracked:baseline.tracked || c.international,carrier:null,service:null}];
+  for (const rate of rates) {
+    const rateCents = cents(rate.amount);
+    if (rateCents < baseline.postageCents) continue;
+    const days = Number.isInteger(rate.estimated_days) && rate.estimated_days>0 ? rate.estimated_days : null;
+    options.push({id:rate.object_id,label:carrierDeliveryLabel(days),buyerCents:upgradedBuyerShippingCents(baseline.buyerCents,baseline.postageCents,rateCents),postageCents:rateCents,days,tracked:true,carrier:String(rate.provider || "Carrier"),service:String(rate.servicelevel?.name || "Tracked")});
+  }
+  const quote: DeliveryQuote = {buyerId,sellerId:c.first.seller_id,orderIds:[...orderIds].sort(),fingerprint:c.fingerprint,expiresAt:Date.now()+15*60*1000,options};
+  return {token:sign(quote),options,expiresAt:quote.expiresAt};
+}
+/** Sandbox-only: do not alter shared payment, amount, payout or fulfillment fields. */
+export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows: any[],selection: DeliverySelection) {
+  const orderIds = orderRows.map((o)=>String(o.id));
+  const c = await deliveryContext(db,buyerId,orderIds);
+  const quote = decode(selection.token);
+  const option = verifyDeliveryChoice(quote,{buyerId,sellerId:c.first.seller_id,orderIds,fingerprint:c.fingerprint,nowMs:Date.now(),optionId:selection.optionId});
+  const firstId = [...orderRows].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0]?.id;
+  for (const o of orderRows) { const merch = cents(o.amount)-cents(o.shipping_amount); o.shipping_amount=o.id===firstId?option.buyerCents/100:0; o.amount=merch/100+o.shipping_amount; }
+  const {error} = await db.from("orders").update({delivery_choice:{...selection,environment:"sandbox"}}).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds);
+  if (error) throw new Error("Could not save the test delivery choice");
+}

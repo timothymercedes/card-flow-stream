@@ -11,6 +11,7 @@ import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
 import { assertActiveBearer, requestReadClient } from "./securityAccount.server";
+import { deliverySelectionSchema } from "./buyerDelivery";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
 function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }) {
@@ -186,6 +187,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     orderIds: z.array(z.string().uuid()).min(1).max(50).optional(),
     subtotalCents: z.number().int().nonnegative().optional(),
     environment: z.enum(["sandbox", "live"]), returnUrl: z.string().url(),
+    deliverySelection: deliverySelectionSchema.optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -231,7 +233,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     {
       const { applyCombinedShipping } = await import("./shippingEnforce.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
+      if (data.deliverySelection) {
+        if (data.environment !== "sandbox") throw new Error("Buyer delivery upgrades are not released for live payments.");
+        const { applySandboxBuyerDelivery } = await import("./buyerDelivery.server");
+        await applySandboxBuyerDelivery(supabaseAdmin, userId, orderRows as any[], data.deliverySelection);
+      } else {
+        await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
+      }
     }
     // Buyer & Seller Protection: each package with $100+ merchandise must carry buyer-paid insurance.
     {

@@ -6,6 +6,9 @@ import { createMarketplaceCheckout } from "@/lib/stripe-connect.functions";
 import { paymentEnvironment } from "@/lib/paymentConfirmation";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { Loader2 } from "lucide-react";
+import { BuyerDeliveryChoices } from "@/components/BuyerDeliveryChoices";
+import { Button } from "@/components/ui/button";
+import type { DeliverySelection, DeliveryOption } from "@/lib/buyerDelivery";
 
 interface Props {
   sellerId: string;
@@ -23,16 +26,21 @@ export function StripeCheckout(props: Props) {
   const [secret, setSecret] = useState<string>();
   const [error, setError] = useState<string>();
   const [version, setVersion] = useState(0);
+  const [delivery, setDelivery] = useState<{ selection: DeliverySelection | null; option: DeliveryOption | null } | null>(null);
   const ids = (props.orderIds ?? (props.orderId ? [props.orderId] : [])).join(",");
+  const testDelivery = token?.startsWith("pk_test_") === true;
+  useEffect(() => { setDelivery(null); }, [ids, props.sellerId]);
   useEffect(() => {
     let cancelled = false;
     setSecret(undefined); setError(undefined);
+    if (testDelivery && !delivery) return;
     void (async () => {
       try {
         const environment = paymentEnvironment(token);
         const result = await create({ data: {
           sellerId: props.sellerId, orderIds: ids.split(",").filter(Boolean),
           environment,
+          ...(delivery?.selection ? { deliverySelection: delivery.selection } : {}),
           returnUrl: `${window.location.origin}/checkout/return?test=${environment === "sandbox"}&session_id={CHECKOUT_SESSION_ID}`,
         } });
         if ("error" in result) throw new Error(result.error);
@@ -41,8 +49,10 @@ export function StripeCheckout(props: Props) {
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : "Unable to start checkout"); }
     })();
     return () => { cancelled = true; };
-  }, [props.sellerId, ids, create, version]);
+  }, [props.sellerId, ids, create, version, delivery, testDelivery]);
+  if (testDelivery && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} onContinue={(selection, option) => setDelivery({ selection, option })} />;
   return <div className="space-y-4">
+    {delivery?.option && <div className="flex items-start justify-between gap-2 border-b border-border pb-3"><div className="min-w-0 text-sm"><p className="font-medium">{delivery.option.label}</p><p className="text-muted-foreground">Delivery: {delivery.option.buyerCents === 0 ? "Free" : `$${(delivery.option.buyerCents / 100).toFixed(2)}`}</p></div><Button variant="ghost" size="sm" onClick={() => setDelivery(null)}>Change</Button></div>}
     {token?.startsWith("pk_test_") && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">Test mode — no real money charged; your orders remain unpaid.</p>}
     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : secret ?
       <EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider> :

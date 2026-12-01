@@ -6658,6 +6658,7 @@ export type Database = {
           condition: Database["public"]["Enums"]["card_condition"] | null
           created_at: string
           delivered_at: string | null
+          delivery_choice: Json | null
           description: string | null
           dropoff_scanned_at: string | null
           fee_absorbed_by: string | null
@@ -6763,6 +6764,7 @@ export type Database = {
           condition?: Database["public"]["Enums"]["card_condition"] | null
           created_at?: string
           delivered_at?: string | null
+          delivery_choice?: Json | null
           description?: string | null
           dropoff_scanned_at?: string | null
           fee_absorbed_by?: string | null
@@ -6868,6 +6870,7 @@ export type Database = {
           condition?: Database["public"]["Enums"]["card_condition"] | null
           created_at?: string
           delivered_at?: string | null
+          delivery_choice?: Json | null
           description?: string | null
           dropoff_scanned_at?: string | null
           fee_absorbed_by?: string | null

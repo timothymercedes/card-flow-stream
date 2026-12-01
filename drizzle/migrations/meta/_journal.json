@@ -750,6 +750,13 @@
       "when": 1796069787504,
       "tag": "0106_trade_carrier_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796090720369,
+      "tag": "0107_orders_buyer_delivery_choice",
+      "breakpoints": true
     }
   ]
 }
