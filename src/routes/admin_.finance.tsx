@@ -36,6 +36,7 @@ import {
   resolveIntegrityAlertFn,
 } from "@/lib/integrity.functions";
 import { runStripeReconciliationFn } from "@/lib/stripe-reconcile.functions";
+import { TAX_DIVISION_LABEL, type SalesTaxReport } from "@/lib/revenueKinds";
 
 
 export const Route = createFileRoute("/admin_/finance")({
@@ -84,6 +85,9 @@ const KIND_LABEL: Record<string, string> = {
   tip_fee: "Tip platform fee",
   promotion: "Promotion revenue",
   shipping_adjustment_fee: "Shipping adj. fee",
+  shipping_margin: "Shipping margin",
+  sales_tax_collected: "Sales tax collected (held, not earnings)",
+  sales_tax_refund: "Sales tax refunded to buyer",
   refund_loss: "Refund losses",
   dispute_loss: "Dispute losses",
   stripe_processing_fee: "Stripe processing fee",
@@ -401,12 +405,17 @@ function OverviewTab({ overview, loading, trend }: any) {
         </Section>
       </div>
 
-      <Section title="Net profit (period)" right={<span className="text-xs text-muted-foreground">Platform net + shipping margin</span>}>
+      <Section title="Net profit (period)" right={<span className="text-xs text-muted-foreground">Platform net + shipping margin · sales tax excluded</span>}>
         <div className="text-2xl font-extrabold tabular-nums text-emerald-500">{fmt(netProfit)}</div>
       </Section>
 
-      <Section title="Revenue trend">
+      <SalesTaxHeld tax={o.salesTax} />
+
+      <Section title="Revenue trend" right={<span className="text-xs text-muted-foreground">Earnings only</span>}>
         <TrendBars rows={trend ?? []} />
+        {o.salesTax && !o.salesTax.protectionActive && o.salesTax.allTimeHeldCents !== 0 && (
+          <p className="mt-2 text-[11px] text-amber-500">This chart still includes sales tax until the database change is approved.</p>
+        )}
       </Section>
 
       <Section title="Breakdown by type">
@@ -421,6 +430,41 @@ function OverviewTab({ overview, loading, trend }: any) {
         </ul>
       </Section>
     </div>
+  );
+}
+
+function SalesTaxHeld({ tax }: { tax?: SalesTaxReport }) {
+  if (!tax) return null;
+  return (
+    <Section title="Sales tax held for tax authorities" right={<span className="text-xs text-muted-foreground">Not earnings · not withdrawable</span>}>
+      {!tax.protectionActive && (
+        <p className="mb-2 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-500">
+          The figures on this page already leave sales tax out. The withdrawal limit and the trend chart are corrected in the database only after you approve that change.
+        </p>
+      )}
+      <dl className="space-y-1.5 text-xs">
+        <Row k="Collected from buyers (period)" v={fmt(tax.periodCollectedCents)} />
+        <Row k="Returned to buyers with refunds (period)" v={fmt(-tax.periodRefundedCents)} />
+        <Row k="Change in tax held (period)" v={fmt(tax.periodHeldCents)} />
+        <Row k="Total tax held (all-time)" v={fmt(tax.allTimeHeldCents)} bold />
+      </dl>
+      {tax.divisions.length > 0 && (
+        <ul className="mt-3 space-y-1 text-xs">
+          {tax.divisions.map((d) => (
+            <li key={`${d.division}-${d.environment}`} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 text-muted-foreground">
+                {TAX_DIVISION_LABEL[d.division] ?? d.division}
+                {d.environment !== "production" && <span className="ml-1 rounded bg-muted px-1 text-[10px]">test mode · not real money</span>}
+              </span>
+              <span className="shrink-0 font-bold tabular-nums">{fmt(d.allTimeHeldCents)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        This money is owed to tax authorities and is kept out of Platform Net, Net profit and Withdrawable. Tax filing and payment to the states are not set up yet.
+      </p>
+    </Section>
   );
 }
 
@@ -516,9 +560,12 @@ function PlatformTab({ overview, ledger, payouts, onWithdraw }: any) {
             { value: "owner_personal", label: "Move to my personal seller balance" },
           ]}
         />
+        <p className="mt-2 text-[10px] text-muted-foreground">
+          Sales tax held ({fmt(overview.salesTax?.allTimeHeldCents ?? 0)}) is not part of this balance and cannot be withdrawn.
+        </p>
       </Section>
 
-      <Section title="Platform commission ledger">
+      <Section title="Platform ledger (earnings and sales tax entries)">
         <div className="max-h-96 overflow-y-auto">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-card text-muted-foreground">

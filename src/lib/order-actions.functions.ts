@@ -69,14 +69,21 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
     })
     .eq("id", order.id);
 
-  try {
-    await supabaseAdmin.from("platform_revenue").insert({
-      kind: "sales_tax_refund",
-      amount_cents: -Number(order.tax_cents || 0),
-      order_id: order.id,
-      stripe_refund_id: (refund as any).id,
-    } as any);
-  } catch {}
+  // Refunded tax leaves the "held for tax authorities" total. One entry per Stripe refund, even on retries.
+  const refundedTaxCents = Number(order.tax_cents || 0);
+  if (refundedTaxCents > 0) {
+    const { error: taxLedgerError } = await (supabaseAdmin as any).rpc("log_platform_revenue", {
+      _kind: "sales_tax_refund",
+      _amount_cents: -refundedTaxCents,
+      _seller_id: order.seller_id ?? null,
+      _buyer_id: order.buyer_id ?? null,
+      _order_id: order.id,
+      _stripe_pi: pi,
+      _stripe_event: `refund:${confirmed.id}:tax:${order.id}`,
+      _meta: { stripe_refund_id: confirmed.id },
+    });
+    if (taxLedgerError) console.error("sales tax refund ledger entry failed", order.id, taxLedgerError.message);
+  }
 
   return "refunded";
 }

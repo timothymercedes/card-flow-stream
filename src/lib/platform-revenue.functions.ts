@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getStripe } from "@/lib/stripe.server";
+import { splitRevenueSummary } from "./revenueKinds";
 
 /** Site earnings are owner-only; admins and other staff are refused. */
 async function assertOwner(supabase: any, userId: string) {
@@ -23,15 +24,8 @@ export const getPlatformRevenueSummaryFn = createServerFn({ method: "POST" })
     const { data: rows, error } = await supabase.rpc("admin_revenue_summary" as any, { _since: since });
     if (error) throw new Error(error.message);
 
-    const byKind: Record<string, { total_cents: number; count: number }> = {};
-    let grossCents = 0;
-    let lossesCents = 0;
-    for (const r of (rows ?? []) as any[]) {
-      const cents = Number(r.total_cents || 0);
-      byKind[r.kind] = { total_cents: cents, count: Number(r.count || 0) };
-      if (cents >= 0) grossCents += cents; else lossesCents += cents;
-    }
-    const netCents = grossCents + lossesCents;
+    // Sales tax is held for tax authorities: reported on its own, never inside earnings.
+    const { byKind, grossCents, lossesCents, netCents, tax } = splitRevenueSummary(rows as any[]);
 
     // Stripe balance (platform account)
     let balance: { available_cents: number; pending_cents: number; currency: string } | null = null;
@@ -67,6 +61,7 @@ export const getPlatformRevenueSummaryFn = createServerFn({ method: "POST" })
       grossCents,
       lossesCents,
       netCents,
+      salesTax: tax,
       balance,
       payouts: { paid_cents: payoutsPaidCents, count: payoutsCount },
     };

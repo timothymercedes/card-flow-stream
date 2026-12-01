@@ -464,3 +464,15 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Table for pending refunds / seller debt / review flag — prepared and checked on a throwaway database; owner answered "Not yet"
 - [ ] Connect reverse-first refunds to the app's refund actions and a staff review screen — waits on the table and the charge-model cutover approval
 - [x] Tax system audit report (read-only)
+
+## Financial safeguards, staged (approved Dec 1, 2026)
+### Stage 1 — Tax accounting protection
+- [x] Earnings, net profit and breakdowns on the owner finance pages leave sales tax out and show tax held on its own
+- [x] Database change prepared with rollback; 39 of 39 throwaway-database checks pass (scripts/tax-accounting-isolated/run.sh)
+- [x] Historical check: no tax entries, no platform payouts — nothing to correct
+- [x] Refunded tax is now recorded against tax held (the old step failed silently)
+- [ ] Apply the database change (withdrawal limit + trend + tax report) — waiting on your approval
+- [ ] Restrict who can add earnings-ledger entries — separate change, waiting on your approval
+- [ ] Look at the owner finance page signed in as owner (I cannot sign in as you)
+### Stage 2 — Refund recovery (not started; begins after your Stage 1 sign-off)
+### Stage 3 — Destination-based tax, product tax classes, seller tax notices, 1099-K setup (not started)

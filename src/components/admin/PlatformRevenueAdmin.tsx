@@ -14,6 +14,8 @@ const KIND_LABEL: Record<string, string> = {
   promotion: "Promotion revenue",
   shipping_adjustment_fee: "Shipping adj. fee",
   shipping_margin: "Shipping margin",
+  sales_tax_collected: "Sales tax collected (held, not earnings)",
+  sales_tax_refund: "Sales tax refunded to buyer",
   refund_loss: "Refund losses",
   dispute_loss: "Dispute losses",
   stripe_processing_fee: "Stripe processing fee",
@@ -79,6 +81,7 @@ export function PlatformRevenueAdmin() {
         <Stat icon={<TrendingUp className="h-4 w-4" />} label="Gross fees" value={fmt(s.grossCents)} accent="text-emerald-500" />
         <Stat icon={<TrendingDown className="h-4 w-4" />} label="Refund / dispute losses" value={fmt(s.lossesCents)} accent="text-destructive" />
         <Stat icon={<Receipt className="h-4 w-4" />} label="Net platform earnings" value={fmt(s.netCents)} accent="text-primary" />
+        <Stat icon={<Receipt className="h-4 w-4" />} label="Sales tax held" value={fmt(s.salesTax.heldCents)} sub="Not earnings · owed to tax authorities" />
         <Stat icon={<Wallet className="h-4 w-4" />} label="Stripe available" value={s.balance ? fmt(s.balance.available_cents) : "—"} />
         <Stat icon={<Clock className="h-4 w-4" />} label="Stripe pending" value={s.balance ? fmt(s.balance.pending_cents) : "—"} />
         <Stat icon={<TrendingUp className="h-4 w-4" />} label="Completed payouts" value={fmt(s.payouts.paid_cents)} sub={`${s.payouts.count} transfer(s)`} />
@@ -142,7 +145,9 @@ export function PlatformRevenueAdmin() {
         <span>
           Platform commissions are routed to the platform Stripe account via Connect{" "}
           <span className="font-mono">application_fee_amount</span> and never enter seller payable
-          balances. Owner / admin accounts are exempt from trust-tier payout restrictions.
+          balances. Owner / admin accounts are exempt from trust-tier payout restrictions. Sales tax
+          collected from buyers is held for tax authorities: it is left out of the earnings above, and
+          the Stripe balance shown here can include it.
         </span>
       </div>
     </div>

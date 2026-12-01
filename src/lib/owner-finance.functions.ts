@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { auditRange, orderAuditFilter } from "./orderAuditSecurity";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { buildSalesTaxReport, fallbackSalesTaxReport, splitRevenueSummary, withoutHeldTax } from "./revenueKinds";
 
 async function assertOwner(supabase: any, userId: string) {
   const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
@@ -35,43 +36,55 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
     await assertOwner(supabase, userId);
     const { since, until } = resolveRange(data);
 
-    const [revSummary, platformBalance, shipping, personal] = await Promise.all([
+    const [revSummary, platformBalance, shipping, personal, taxSummary] = await Promise.all([
       supabase.rpc("admin_revenue_summary" as any, { _since: since }),
       supabase.rpc("compute_platform_available" as any),
       supabase.rpc("admin_shipping_margin" as any, { _since: since, _until: until }),
       supabase.rpc("admin_personal_sales_summary" as any, { _since: since, _until: until }),
+      supabase.rpc("admin_sales_tax_summary" as any, { _since: since, _until: until }),
     ]);
 
     if (revSummary.error) throw new Error(revSummary.error.message);
     if (platformBalance.error) throw new Error(platformBalance.error.message);
     if (shipping.error) throw new Error(shipping.error.message);
     if (personal.error) throw new Error(personal.error.message);
+    // PGRST202 = the tax report is not in the database yet; any other failure is a real error.
+    const taxReportMissing = taxSummary.error?.code === "PGRST202";
+    if (taxSummary.error && !taxReportMissing) throw new Error(taxSummary.error.message);
 
-    const byKind: Record<string, { total_cents: number; count: number }> = {};
-    let grossCents = 0;
-    let lossesCents = 0;
-    for (const r of (revSummary.data ?? []) as any[]) {
-      const cents = Number(r.total_cents || 0);
-      byKind[r.kind] = { total_cents: cents, count: Number(r.count || 0) };
-      if (cents >= 0) grossCents += cents;
-      else lossesCents += cents;
-    }
+    // Sales tax is held for tax authorities: it never counts as gross, losses or net earnings.
+    const { byKind, grossCents, lossesCents, tax: periodTax } = splitRevenueSummary(revSummary.data as any[]);
 
     const plat = Array.isArray(platformBalance.data) ? platformBalance.data[0] : platformBalance.data;
     const ship = Array.isArray(shipping.data) ? shipping.data[0] : shipping.data;
     const pers = Array.isArray(personal.data) ? personal.data[0] : personal.data;
+
+    let platform = {
+      netEarningsCents: Number(plat?.net_earnings_cents ?? 0),
+      pendingPayoutsCents: Number(plat?.payouts_pending_cents ?? 0),
+      completedPayoutsCents: Number(plat?.payouts_completed_cents ?? 0),
+      availableCents: Number(plat?.available_cents ?? 0),
+    };
+    let salesTax = buildSalesTaxReport(taxSummary.data as any[]);
+    if (taxReportMissing) {
+      // Until the database change is approved it still counts tax as earnings, so take it out here.
+      let allTimeTax = periodTax;
+      if (since) {
+        const allTime = await supabase.rpc("admin_revenue_summary" as any, { _since: null });
+        if (allTime.error) throw new Error(allTime.error.message);
+        allTimeTax = splitRevenueSummary(allTime.data as any[]).tax;
+      }
+      platform = withoutHeldTax(platform, allTimeTax.heldCents);
+      salesTax = fallbackSalesTaxReport(periodTax, allTimeTax);
+    }
 
     return {
       byKind,
       grossCents,
       lossesCents,
       netCents: grossCents + lossesCents,
-      platform: {
-        netEarningsCents: Number(plat?.net_earnings_cents ?? 0),
-        pendingPayoutsCents: Number(plat?.payouts_pending_cents ?? 0),
-        completedPayoutsCents: Number(plat?.payouts_completed_cents ?? 0),
-        availableCents: Number(plat?.available_cents ?? 0),
-      },
+      platform,
+      salesTax,
       shipping: {
         chargedCents: Number(ship?.shipping_charged_cents ?? 0),
         labelCostCents: Number(ship?.label_cost_cents ?? 0),
