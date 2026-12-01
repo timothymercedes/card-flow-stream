@@ -477,10 +477,20 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 ### Stage 2 — Refund recovery (not started; begins after your Stage 1 sign-off)
 ### Stage 3 — Destination-based tax, product tax classes, seller tax notices, 1099-K setup (not started)
 
-## Shipping Margin Revenue (Dec 1, 2026)
-- [x] Rules, private label-cost recording, seller label options without prices, Owner Finance section — built and tested (86 isolated database checks, 26 app tests)
-- [ ] Apply the database change — waits for your approval (.lovable/reviews/shipping-margin-revenue.md)
-- [ ] Who covers a label shortfall (PullBid Live vs seller) — waits for your answer; Seller Agreement wording follows it
-- [ ] How sellers choose a label with prices hidden — waits for your answer
+## Shipping Margin Revenue and shortfalls (Dec 1, 2026)
+- [x] Rules, private label-cost recording, Owner Finance section — built and tested
+- [x] Revised for the Permanent Shipping Responsibility Policy: seller covers shortfalls they cause, carrier adjustments/refunds/cancellations go to review, PullBid Live pays only verified own errors, no forgiveness allowance, disputes block deductions (136 isolated database checks)
+- [x] PullBid Live picks the label: seller gets only the cheapest suitable label, server refuses any other
+- [x] Seller Agreement wording updated to the new policy
+- [ ] Apply the database change — owner answered "Not yet" (.lovable/reviews/shipping-margin-revenue.md)
+- [ ] Staff screen to review shortfall cases and seller screen to view/dispute them — after the database change is approved
+- [ ] Switch on deductions of a seller's share (seller-adjustment process) — needs separate approval
 - [ ] After approval: buy a test-mode label through the seller screen and confirm Owner Finance with your sign-in
 - [ ] Label re-issue fees to sellers never record today (silent failure) — needs your decision
+
+## Persistent Live auction shipping (Dec 1, 2026)
+- [x] Live room keeps the seller's shipping across sales and starts a new show with the last show's shipping (no database change needed)
+- [x] Seller can set the shipping price in the Live room; Seller Hub shows Live auction shipping
+- [x] Saved settings + unchangeable copy on every Live order prepared and tested (23 isolated database checks)
+- [ ] Apply the database change — waits for your approval (.lovable/reviews/live-shipping-settings.md)
+- [ ] Try it signed in as a seller across two shows (I cannot sign in as a seller)

@@ -21,10 +21,10 @@ UPDATE orders SET shipping_status = 'shipped', shipped_at = now(), status = 'shi
 SELECT t('3 once shipped, $3.00 is recorded as PullBid Live shipping revenue', posted(:o1) = 300 AND entries(:o1) = 1);
 SELECT t('4 the entry is PullBid Live revenue tied to the order, division Marketplace',
   (SELECT kind = 'shipping_margin' AND meta->>'division' = 'marketplace' AND meta->>'classification' = 'margin' FROM platform_revenue WHERE order_id = :o1 AND kind = 'shipping_margin'));
-SELECT t('5 Live order: buyer paid $4.00, label $6.50 -> $2.50 shipping expense', record_label_purchase(:o2, 'tx2', 650, 'UPS', 'Ground', 'production') = 'recorded');
+SELECT t('5 Live order: buyer paid $4.00, label $6.50 is recorded', record_label_purchase(:o2, 'tx2', 650, 'UPS', 'Ground', 'production') = 'recorded');
 UPDATE orders SET shipping_status = 'in_transit', shipped_at = now() WHERE id = :o2;
-SELECT t('6 the shortfall is a PullBid Live expense (-250), division Live', posted(:o2) = -250
-  AND (SELECT meta->>'classification' = 'expense' AND meta->>'division' = 'live' FROM platform_revenue WHERE order_id = :o2 AND kind = 'shipping_margin'));
+SELECT t('6 the $2.50 shortfall is the seller''s responsibility, not a PullBid Live expense (ledger 0), division Live', posted(:o2) = 0 AND entries(:o2) = 0
+  AND (SELECT state = 'seller_responsible' AND shortfall_cents = 250 AND division = 'live' AND origin = 'label_purchase' FROM shipping_shortfall_cases WHERE order_id = :o2));
 
 -- ===== Never counted twice =====
 SELECT t('7 the same label reported again is ignored', record_label_purchase(:o1, 'tx1', 500, 'USPS', 'Ground Advantage', 'production') = 'duplicate' AND posted(:o1) = 300 AND entries(:o1) = 1);
@@ -64,22 +64,26 @@ SELECT record_label_purchase(:o5, 'tx5', 500, 'USPS', 'x', 'production');
 UPDATE orders SET shipping_status = 'shipped', shipped_at = now() WHERE id = :o5;
 SELECT t('21 shipped: +300', posted(:o5) = 300);
 UPDATE orders SET payment_status = 'refunded', refunded_amount = 28.00 WHERE id = :o5;
-SELECT t('22 full refund after shipping: buyer shipping returned, label already used -> -$5.00 expense', posted(:o5) = -500 AND entries(:o5) = 2);
+SELECT t('22 full refund after shipping: the $3.00 margin is taken back and the $5.00 label goes to review, not to anyone automatically', posted(:o5) = 0 AND entries(:o5) = 2
+  AND (SELECT state = 'under_review' AND shortfall_cents = 500 AND origin = 'order_refund' FROM shipping_shortfall_cases WHERE order_id = :o5));
 UPDATE orders SET payment_status = 'refunded' WHERE id = :o5;
-SELECT t('23 the refund reported again adds nothing', posted(:o5) = -500 AND entries(:o5) = 2);
+SELECT t('23 the refund reported again adds nothing', posted(:o5) = 0 AND entries(:o5) = 2 AND (SELECT count(*) = 1 FROM shipping_shortfall_events WHERE order_id = :o5));
 SELECT record_label_purchase(:o6, 'tx6', 500, 'USPS', 'x', 'production');
 UPDATE orders SET shipping_status = 'shipped', shipped_at = now() WHERE id = :o6;
 UPDATE orders SET refunded_amount = 10.00 WHERE id = :o6;
 SELECT t('24 partial refund of $10 (inside the $20 merchandise): shipping margin unchanged', posted(:o6) = 300 AND entries(:o6) = 1);
 UPDATE orders SET refunded_amount = 24.00 WHERE id = :o6;
-SELECT t('25 partial refund of $24: $4 of shipping returned -> $4.00 - $5.00 = -$1.00', posted(:o6) = -100 AND entries(:o6) = 2);
+SELECT t('25 partial refund of $24: $4 of shipping returned -> margin removed, $1.00 difference under review', posted(:o6) = 0 AND entries(:o6) = 2
+  AND (SELECT state = 'under_review' AND shortfall_cents = 100 FROM shipping_shortfall_cases WHERE order_id = :o6));
 SELECT record_label_purchase(:o7, 'tx7', 500, 'USPS', 'x', 'production');
 UPDATE orders SET status = 'cancelled' WHERE id = :o7;
 SELECT t('26 cancelled before shipping while still paid: no margin taken, no loss yet (shipping still held)', posted(:o7) = 0);
 UPDATE orders SET payment_status = 'refunded', refunded_amount = 28.00 WHERE id = :o7;
-SELECT t('27 cancelled and refunded with a label that was paid for: -$5.00 expense', posted(:o7) = -500);
+SELECT t('27 cancelled and refunded with a label that was paid for: $5.00 goes to review (no automatic charge, no expense yet)', posted(:o7) = 0
+  AND (SELECT state = 'under_review' AND shortfall_cents = 500 AND origin = 'cancelled_order' FROM shipping_shortfall_cases WHERE order_id = :o7));
 SELECT record_label_refund('tx7', 'rf7', 'SUCCESS');
-SELECT t('28 the unused label is refunded by the carrier: the expense is cleared (0)', posted(:o7) = 0 AND entries(:o7) = 2);
+SELECT t('28 the unused label is refunded by the carrier: the case is cleared', posted(:o7) = 0 AND entries(:o7) = 0
+  AND (SELECT state = 'cleared' AND shortfall_cents = 0 FROM shipping_shortfall_cases WHERE order_id = :o7));
 
 -- ===== Carrier adjustments =====
 SELECT record_label_purchase(:o8, 'tx8', 500, 'USPS', 'x', 'production');
@@ -98,13 +102,14 @@ SELECT t('33 a test-mode label never enters the earnings ledger', posted(:o10) =
 SELECT record_label_purchase(:o9, 'tx9', 500, 'USPS', 'x', 'production');
 UPDATE orders SET shipping_status = 'shipped', shipped_at = now() WHERE id = :o9;
 RESET ROLE;
--- ledger now: 1000 commission + o1 300 + o2 -250 + o4 350 + o13 800 + o5 -500 + o6 -100 + o7 0 + o8 200 + o9 300 = 2100
+-- ledger now: 1000 commission + o1 300 + o4 350 + o13 800 + o8 200 + o9 300 = 2950
+-- label money owed or under review: o2 250 + o5 500 + o6 100 = 850 -> withdrawable 2100
 SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-0000000000aa';
-SELECT t('34 shipping margin is part of the withdrawable balance (1000 + 1100 = 2100)', net_earnings_cents = 2100 AND available_cents = 2100) FROM compute_platform_available();
+SELECT t('34 shipping margin is withdrawable; label money owed by sellers or under review is not (2950 - 850 = 2100)', net_earnings_cents = 2950 AND available_cents = 2100) FROM compute_platform_available();
 RESET ROLE;
 INSERT INTO disputes (id, order_id, status) VALUES ('40000000-0000-4000-8000-000000000001', :o9, 'open');
 SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-0000000000aa';
-SELECT t('35 dispute opened on an order: its $3.00 margin is held, withdrawable drops to 1800', available_cents = 1800 AND net_earnings_cents = 2100) FROM compute_platform_available();
+SELECT t('35 dispute opened on an order: its $3.00 margin is held, withdrawable drops to 1800', available_cents = 1800 AND net_earnings_cents = 2950) FROM compute_platform_available();
 SELECT t('36 withdrawing 1 cent more than the unheld balance is refused', denied($$SELECT request_platform_payout(1801, 'platform_bank')$$, 'exceeds available'));
 RESET ROLE;
 UPDATE disputes SET resolved_at = now(), closed_at = now() WHERE order_id = :o9;
@@ -115,7 +120,7 @@ RESET ROLE;
 UPDATE order_cancellations SET resolved_at = now() WHERE order_id = :o8;
 UPDATE orders SET payment_status = 'chargeback' WHERE id = :o9;
 SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-0000000000aa';
-SELECT t('38 chargeback: buyer shipping is gone, the label was used -> margin becomes a -$5.00 expense (2100 - 800 = 1300)', available_cents = 1300 AND posted('20000000-0000-4000-8000-000000000009') = -500) FROM compute_platform_available();
+SELECT t('38 chargeback: buyer shipping is gone, the label was used -> margin removed and $5.00 under review (2100 - 300 - 500 = 1300)', available_cents = 1300 AND posted('20000000-0000-4000-8000-000000000009') = 0) FROM compute_platform_available();
 SELECT t('39 a shipping expense is never treated as a hold', (SELECT sum(on_hold_cents) FROM admin_shipping_revenue_summary()) = 0);
 SELECT t('40 withdrawal within the balance works and the limit follows', (request_platform_payout(1300, 'platform_bank')).amount_cents = 1300
   AND (SELECT available_cents FROM compute_platform_available()) = 0);
@@ -127,7 +132,7 @@ SELECT t('41 report Marketplace: net equals the ledger for Marketplace orders (8
   net_cents = (SELECT sum(amount_cents) FROM platform_revenue pr JOIN orders o ON o.id = pr.order_id WHERE pr.kind = 'shipping_margin' AND o.stream_id IS NULL)
   AND net_cents = margin_cents - expense_cents AND environment = 'production')
   FROM admin_shipping_revenue_summary() WHERE division = 'marketplace' AND environment = 'production';
-SELECT t('42 report Live on its own line: collected 400, label cost 650, expense 250', shipping_collected_cents = 400 AND label_cost_cents = 650 AND expense_cents = 250 AND margin_cents = 0)
+SELECT t('42 report Live on its own line: collected 400, label cost 650, seller shortfall 250, no PullBid Live expense', shipping_collected_cents = 400 AND label_cost_cents = 650 AND seller_shortfall_cents = 250 AND expense_cents = 0 AND margin_cents = 0)
   FROM admin_shipping_revenue_summary() WHERE division = 'live';
 SELECT t('43 report shows the test-mode label separately (collected 800, cost 500) and it is not in the ledger', shipping_collected_cents = 800 AND label_cost_cents = 500 AND net_cents = 300)
   FROM admin_shipping_revenue_summary() WHERE environment = 'test';
@@ -157,7 +162,7 @@ SELECT t('49 if recording fails, the order update still succeeds and the owner g
   (SELECT refunded_amount = 26.00 FROM orders WHERE id = :o14) AND EXISTS (SELECT 1 FROM financial_integrity_alerts WHERE kind = 'shipping_margin_reconcile_failed' AND order_id = :o14));
 ALTER TABLE platform_revenue DROP CONSTRAINT tmp_block;
 SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-0000000000aa';
-SELECT t('50 the re-check then repairs it ($8 - $6 shipping refunded = $2 collected, label $5 -> -$3.00)', corrected_cents = -600 AND posted('20000000-0000-4000-8000-000000000014') = -300) FROM admin_reconcile_shipping_margins();
+SELECT t('50 the re-check then repairs it ($8 - $6 shipping refunded = $2 collected, label $5 -> margin removed, $3.00 under review)', corrected_cents = -300 AND posted('20000000-0000-4000-8000-000000000014') = 0) FROM admin_reconcile_shipping_margins();
 RESET ROLE;
 
 -- ===== Privacy: buyer =====

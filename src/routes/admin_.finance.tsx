@@ -512,8 +512,12 @@ function ShippingRevenue({ report }: { report?: ShippingRevenueReport }) {
           <dl className="space-y-1.5 text-xs">
             <Row k="Shipping collected from buyers" v={fmt(report.collectedCents)} />
             <Row k="Actual label costs" v={fmt(-report.labelCostCents)} />
-            <Row k="Shipping margin" v={fmt(report.marginCents)} accent="text-emerald-500" />
-            <Row k="Shipping expenses (label cost above what the buyer paid)" v={fmt(-report.expenseCents)} accent="text-destructive" />
+            <Row k="PullBid Live shipping revenue (surplus)" v={fmt(report.marginCents)} accent="text-emerald-500" />
+            <Row k="PullBid Live shipping expenses (verified PullBid Live errors only)" v={fmt(-report.expenseCents)} accent="text-destructive" />
+            <Row k="Seller shipping shortfalls (seller responsible)" v={fmt(report.sellerShortfallCents)} />
+            <Row k="Shortfalls under review or disputed (charged to nobody yet)" v={fmt(report.underReviewCents)} />
+            <Row k="Shortfalls already settled by sellers" v={fmt(report.shortfallSettledCents)} />
+            <Row k="Label money still out (not withdrawable)" v={fmt(-report.shortfallOutstandingCents)} accent="text-destructive" />
             <Row k="Waiting to ship (not earned yet)" v={fmt(report.pendingCents)} />
             <Row k="On hold (dispute, chargeback or open cancellation)" v={fmt(report.onHoldCents)} />
             <Row k="Available shipping revenue" v={fmt(report.availableCents)} accent="text-emerald-500" bold />

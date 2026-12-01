@@ -137,6 +137,8 @@ import { LiveMobileHostCard } from "@/components/LiveMobileHostCard";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { previewBuyerFee } from "@/lib/buyerFeePreview.functions";
 import { useServerFn } from "@tanstack/react-start";
+import { getMyLiveShippingSettings, saveMyLiveShippingSettings } from "@/lib/liveShippingSettings.functions";
+import { liveShippingKey, normalizeLiveShipping } from "@/lib/liveShippingSettings";
 import { listPublicUpcomingQueue } from "@/lib/publicUpcomingQueue";
 import { authorizePrivateFlexPlayback } from '@/lib/privateFlexPlayback.functions';
 
@@ -661,11 +663,56 @@ function LiveDetail() {
   } | null>(null);
   const lastChatTsRef = useRef<number>(0);
 
+  // Persistent Live shipping: the seller's saved shipping (or what carried over from their last show)
+  // is applied when the room opens, and is never reset by a sale, by ending a show or by a new show.
+  const loadLiveShipping = useServerFn(getMyLiveShippingSettings);
+  const saveLiveShipping = useServerFn(saveMyLiveShippingSettings);
+  const [liveShipReady, setLiveShipReady] = useState(false);
+  const [liveShipTouched, setLiveShipTouched] = useState(0);
+  const liveShipSavedKeyRef = useRef("");
+  const streamIdForShipping = stream?.id as string | undefined;
+  useEffect(() => {
+    if (!isSeller || !streamIdForShipping) return;
+    let active = true;
+    setLiveShipReady(false);
+    loadLiveShipping()
+      .then((r) => {
+        const s = r.settings;
+        if (!active || !s) return;
+        shipPresetManualRef.current = true; // the seller already chose: stop auto-switching per item
+        setEditShipPreset(s.preset);
+        setEditShipMethod(s.method);
+        setEditShipPrice(String(s.priceCents / 100));
+        setEditWeight(String(s.weightOz));
+        setEditWeightUnit("oz");
+        if (r.source === "saved") liveShipSavedKeyRef.current = liveShippingKey(s);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setLiveShipReady(true); });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSeller, streamIdForShipping]);
+
+  // When the seller changes shipping on purpose, remember it for every later sale and show.
+  useEffect(() => {
+    if (!isSeller || !liveShipReady || !shipPresetManualRef.current) return;
+    const weightOz = editWeightUnit === "lbs" ? (Number(editWeight) || 0) * 16 : Number(editWeight) || 0;
+    const s = normalizeLiveShipping({ preset: editShipPreset, method: editShipMethod, priceCents: Math.round((Number(editShipPrice) || 0) * 100), weightOz });
+    if (!s || liveShippingKey(s) === liveShipSavedKeyRef.current) return;
+    const t = setTimeout(() => {
+      saveLiveShipping({ data: { ...s, applyToOpenShows: false } })
+        .then((r) => { if (r.ok) liveShipSavedKeyRef.current = liveShippingKey(s); })
+        .catch(() => {});
+    }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSeller, liveShipReady, liveShipTouched, editShipPreset, editShipMethod, editShipPrice, editWeight, editWeightUnit]);
+
   // 🆕 Auto-persist host's shipping price/method to live_streams whenever the
   // preset or weight changes — so buyers/viewers see the updated price in
   // real time without waiting for the host to start the next auction.
   useEffect(() => {
-    if (!isSeller || !stream) return;
+    if (!isSeller || !stream || !liveShipReady) return;
     const price = Number(editShipPrice) || 0;
     const method = editShipMethod || "";
     if (
@@ -680,7 +727,7 @@ function LiveDetail() {
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editShipPrice, editShipMethod, isSeller, id, (stream as any)?.shipping_price, (stream as any)?.shipping_method]);
+  }, [editShipPrice, editShipMethod, isSeller, id, liveShipReady, (stream as any)?.shipping_price, (stream as any)?.shipping_method]);
 
 
   useEffect(() => {
@@ -5631,6 +5678,7 @@ function LiveDetail() {
                           onChange={async (e) => {
                             const key = e.target.value as ShippingPresetKey;
                             shipPresetManualRef.current = true;
+                            setLiveShipTouched((n) => n + 1);
                             setEditShipPreset(key);
                             const p = SHIPPING_PRESETS[key];
                             const auto =
@@ -5728,30 +5776,32 @@ function LiveDetail() {
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block text-[11px] text-muted-foreground">
-                        Shipping price ($) <span className="text-emerald-400">· auto</span>
+                        Shipping price ($) <span className="text-emerald-400">· saved</span>
                         <input
                           type="number"
+                          min="0"
+                          step="0.01"
                           value={editShipPrice}
-                          disabled
-                          readOnly
-                          placeholder="auto"
-                          className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none opacity-70"
+                          onChange={(e) => { shipPresetManualRef.current = true; setLiveShipTouched((n) => n + 1); setEditShipPrice(e.target.value); }}
+                          placeholder="0.00"
+                          className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none"
                         />
                       </label>
                       <label className="block text-[11px] text-muted-foreground">
                         Method label
                         <input
                           value={editShipMethod}
-                          onChange={(e) => setEditShipMethod(e.target.value)}
+                          onChange={(e) => { shipPresetManualRef.current = true; setLiveShipTouched((n) => n + 1); setEditShipMethod(e.target.value); }}
                           placeholder="e.g. USPS Ground"
                           className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none"
                         />
                       </label>
                     </div>
                     <p className="text-[10px] text-muted-foreground">
-                      Weight: {weightOz.toFixed(1)} oz · Shipping is auto-quoted from package size —
-                      host can't override. Real carrier rate is finalized via Shippo at checkout for
-                      tracked options.
+                      Weight: {weightOz.toFixed(1)} oz · Your shipping is saved and used for every sale and
+                      every future show until you change it. Changes apply to new sales only. If a label
+                      costs more than the buyer paid because of the package you send, the difference is
+                      your responsibility.
                     </p>
                   </>
                 );
@@ -6793,6 +6843,7 @@ function LiveDetail() {
                               onChange={async (e) => {
                                 const key = e.target.value as ShippingPresetKey;
                                 shipPresetManualRef.current = true;
+                                setLiveShipTouched((n) => n + 1);
                                 setEditShipPreset(key);
                                 const p = SHIPPING_PRESETS[key];
                                 const auto =

@@ -84,3 +84,8 @@ CREATE FUNCTION public.posted(_o uuid) RETURNS bigint LANGUAGE sql AS
 CREATE FUNCTION public.entries(_o uuid) RETURNS bigint LANGUAGE sql AS
   $$ SELECT count(*) FROM public.platform_revenue WHERE kind='shipping_margin' AND order_id=_o $$;
 GRANT EXECUTE ON FUNCTION public.posted(uuid), public.entries(uuid), public.ledger_fingerprint() TO anon, authenticated, service_role;
+-- Seller notifications (same signature as the shared database); the harness only counts them.
+CREATE TABLE public.notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, type text, category text, body text, link text, created_at timestamptz NOT NULL DEFAULT now());
+CREATE FUNCTION public.notify_user(_user_id uuid, _type text, _category text, _body text, _link text) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public AS
+$$ INSERT INTO public.notifications(user_id, type, category, body, link) VALUES (_user_id, _type, _category, _body, _link) $$;
+GRANT SELECT ON public.notifications TO service_role;

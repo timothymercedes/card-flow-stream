@@ -193,14 +193,14 @@ export const getShippoRates = createServerFn({ method: "POST" })
       days: r.estimated_days,
     }));
     const pricedRates = sortRatesCheapestFirst(rawRates);
-    // Shipping-cost privacy: sellers get carrier, service and speed only, limited to options the
-    // buyer's shipping payment covers (cheapest when none fit). Giveaway hosts are billed the exact
-    // label cost on their own card, so they still see it.
+    // PullBid Live picks the label: the seller gets only the cheapest suitable option, as carrier,
+    // service and speed with no price. Giveaway hosts are billed the exact label cost on their own
+    // card, so they still see every option and its price.
     const hostPaysLabel = !!(order as any).is_giveaway;
     const rates: any[] = hostPaysLabel
       ? pricedRates
-      : sellerLabelOptions(pricedRates as any, Math.round(Number((order as any).shipping_amount ?? 0) * 100));
-    const picked = pickRecommendedRate(pricedRates) as any;
+      : sellerLabelOptions(pricedRates as any);
+    const picked = hostPaysLabel ? (pickRecommendedRate(pricedRates) as any) : null;
     const recommended = rates.find((r) => r.objectId === picked?.objectId) ?? rates[0] ?? null;
     await supabaseAdmin.from("orders").update({
       parcel_weight_oz: data.weightOz,
@@ -440,14 +440,14 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       shipmentExtra = shipment?.extra ?? null;
       const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: sellerAddr as any });
       if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
-      // PullBid Live pays for the label, so the seller may only use an option the buyer's shipping
-      // covers (or the cheapest one). Giveaway hosts pay the label themselves and may pick any.
+      // PullBid Live picks the label: only the cheapest suitable option may be bought, whatever the
+      // browser sends. Giveaway hosts pay the label themselves and may pick any.
       if (!(order as any).is_giveaway) {
         const toCents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
         const all = (Array.isArray(shipment?.rates) ? shipment.rates : []).map((r: any) => toCents(r?.amount)).filter((c: number) => c > 0);
         const rateCents = toCents(rate?.amount);
         const cheapest = all.length ? Math.min(...all) : rateCents;
-        if (!labelChoiceAllowed(rateCents, cheapest, toCents((order as any).shipping_amount))) {
+        if (!labelChoiceAllowed(rateCents, cheapest)) {
           throw new Error("That delivery option isn't available for this order. Refresh the options and pick again.");
         }
       }

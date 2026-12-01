@@ -1,8 +1,10 @@
 -- Shipping Margin Revenue (Marketplace + Live). PREPARED, NOT APPLIED: needs owner approval.
 -- Shipping margin = shipping the buyer paid - the final cost of the label(s) PullBid Live bought.
--- It is PullBid Live revenue (or a PullBid Live expense when negative), never seller earnings.
+-- A surplus is PullBid Live shipping revenue, never seller earnings. A shortfall is the seller's responsibility
+-- unless a reviewer verifies a PullBid Live error; only that verified part is a PullBid Live shipping expense.
 -- PB Store and PB Bazaar orders are not tracked here; their shipping rules are unchanged.
--- No existing row is changed. Additive only: 2 tables, 1 constraint, 2 triggers, functions.
+-- No existing row is changed. Additive only: 4 tables, 1 constraint, 3 triggers, functions.
+-- Recording only: nothing here deducts money from a seller.
 
 -- 1. Private label costs: one row per label bought. Buyers and sellers have no access.
 CREATE TABLE public.shipping_label_costs (
@@ -80,24 +82,87 @@ $$;
 REVOKE ALL ON FUNCTION public.order_shipping_division(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.order_shipping_division(uuid) TO service_role;
 
--- 6. One order's shipping position. The single place the margin rules are written.
+-- 6. Shipping shortfalls: one case per order whose label(s) cost more than the buyer's shipping.
+--    Responsibility policy:
+--      * the seller is responsible when the shortfall comes from the label bought for the package as the seller
+--        described and packed it (seller-selected, free or discounted shipping, wrong weight/size, extra items);
+--      * carrier adjustments, cancelled orders with a paid label and refunded buyer shipping are NEVER assigned
+--        automatically: they wait for a human review of the quote, the final charge, the package and tracking;
+--      * PullBid Live pays only the part a reviewer verifies was caused by its own calculation, software or
+--        carrier integration; that part alone becomes a PullBid Live shipping expense;
+--      * a seller may dispute; nothing under review or disputed can be charged.
+--    Recording only: no function here deducts money from a seller.
+CREATE TABLE public.shipping_shortfall_cases (
+  order_id                uuid NOT NULL REFERENCES public.orders(id),
+  environment             text NOT NULL CHECK (environment IN ('production','test')),
+  seller_id               uuid NOT NULL,
+  division                text NOT NULL CHECK (division IN ('marketplace','live')),
+  shortfall_cents         bigint NOT NULL CHECK (shortfall_cents >= 0),
+  origin                  text NOT NULL CHECK (origin IN ('label_purchase','carrier_adjustment','order_refund','cancelled_order')),
+  state                   text NOT NULL CHECK (state IN ('seller_responsible','under_review','disputed','decided','cleared')),
+  platform_share_cents    bigint NOT NULL DEFAULT 0 CHECK (platform_share_cents >= 0),
+  decided_shortfall_cents bigint,
+  reason_code             text,
+  seller_explanation      text,
+  review_notes            text,
+  evidence                jsonb NOT NULL DEFAULT '{}'::jsonb,
+  dispute_note            text,
+  disputed_at             timestamptz,
+  decided_by              uuid,
+  decided_at              timestamptz,
+  recovered_cents         bigint NOT NULL DEFAULT 0 CHECK (recovered_cents >= 0),
+  created_at              timestamptz NOT NULL DEFAULT now(),
+  updated_at              timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (order_id, environment)
+);
+CREATE INDEX shipping_shortfall_cases_seller_idx ON public.shipping_shortfall_cases(seller_id);
+GRANT SELECT ON public.shipping_shortfall_cases TO authenticated;
+GRANT ALL ON public.shipping_shortfall_cases TO service_role;
+ALTER TABLE public.shipping_shortfall_cases ENABLE ROW LEVEL SECURITY;
+-- Sellers never read this table (it holds private review notes); they read their own cases through my_shipping_shortfalls().
+CREATE POLICY "Owner and admins read shortfall cases" ON public.shipping_shortfall_cases FOR SELECT TO authenticated
+  USING (public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
+
+CREATE TABLE public.shipping_shortfall_events (
+  event_key    text PRIMARY KEY,
+  order_id     uuid NOT NULL,
+  environment  text NOT NULL,
+  kind         text NOT NULL CHECK (kind IN ('opened','amount_changed','disputed','decided','recovered','cleared')),
+  amount_cents bigint NOT NULL,
+  actor_id     uuid,
+  details      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX shipping_shortfall_events_order_idx ON public.shipping_shortfall_events(order_id);
+GRANT SELECT ON public.shipping_shortfall_events TO authenticated;
+GRANT SELECT, INSERT ON public.shipping_shortfall_events TO service_role;
+ALTER TABLE public.shipping_shortfall_events ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Owner and admins read shortfall events" ON public.shipping_shortfall_events FOR SELECT TO authenticated
+  USING (public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
+CREATE TRIGGER shipping_shortfall_events_append_only BEFORE UPDATE OR DELETE ON public.shipping_shortfall_events
+  FOR EACH ROW EXECUTE FUNCTION public.shipping_label_cost_events_append_only();
+
+-- 6b. One order's shipping position. The single place the money rules are written.
 --    collected  = shipping the buyer paid and still has not been refunded (refunds reduce merchandise first)
 --    label_cost = purchase cost + carrier adjustments - confirmed carrier refunds
---    target     = what the earnings ledger should hold for this order right now:
---                 shipped                         -> collected - label_cost (margin, or expense when negative)
---                 not shipped, order still open   -> 0 (nothing is earned until the package ships)
---                 not shipped, cancelled/refunded -> only a loss, if a label was paid for and not refunded
+--    surplus    -> PullBid Live shipping revenue, once the package ships
+--    shortfall  -> split by the case: the verified PullBid Live share is a PullBid Live shipping expense,
+--                  the seller's share is a seller shipping shortfall, the rest is under review
+--    target     = what the earnings ledger should hold: surplus, or minus the PullBid Live share. Never the seller's share.
 CREATE FUNCTION public.order_shipping_position(_order_id uuid, _environment text DEFAULT 'production')
-RETURNS TABLE(division text, labels bigint, collected_cents bigint, label_cost_cents bigint, shipped boolean, closed boolean, on_hold boolean, target_cents bigint)
+RETURNS TABLE(division text, labels bigint, collected_cents bigint, label_cost_cents bigint, shipped boolean, closed boolean, on_hold boolean,
+              target_cents bigint, shortfall_cents bigint, purchase_shortfall_cents bigint, adjustments_cents bigint,
+              platform_expense_cents bigint, seller_shortfall_cents bigint, review_cents bigint, recovered_cents bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE o public.orders%ROWTYPE; _ship bigint; _merch bigint; _refunded bigint;
+DECLARE o public.orders%ROWTYPE; c public.shipping_shortfall_cases%ROWTYPE; _ship bigint; _merch bigint; _refunded bigint; _base bigint; _raw bigint;
 BEGIN
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND THEN RETURN; END IF;
   division := public.order_shipping_division(_order_id);
-  SELECT count(*), COALESCE(sum(c.cost_cents + c.adjustment_cents - c.refunded_cents), 0)
-    INTO labels, label_cost_cents
-    FROM public.shipping_label_costs c WHERE c.order_id = _order_id AND c.environment = _environment;
+  SELECT count(*), COALESCE(sum(l.cost_cents + l.adjustment_cents - l.refunded_cents), 0),
+         COALESCE(sum(GREATEST(l.cost_cents - l.refunded_cents, 0)), 0), COALESCE(sum(GREATEST(l.adjustment_cents, 0)), 0)
+    INTO labels, label_cost_cents, _base, adjustments_cents
+    FROM public.shipping_label_costs l WHERE l.order_id = _order_id AND l.environment = _environment;
   _ship := round(COALESCE(o.shipping_amount, 0) * 100)::bigint;
   _merch := GREATEST(round(COALESCE(o.amount, 0) * 100)::bigint - _ship, 0);
   _refunded := round(COALESCE(o.refunded_amount, 0) * 100)::bigint;
@@ -109,15 +174,97 @@ BEGIN
   on_hold := o.payment_status IN ('chargeback','disputed')
     OR EXISTS (SELECT 1 FROM public.disputes d WHERE d.order_id = o.id AND d.closed_at IS NULL AND d.resolved_at IS NULL)
     OR EXISTS (SELECT 1 FROM public.order_cancellations x WHERE x.order_id = o.id AND x.resolved_at IS NULL);
+  _raw := collected_cents - label_cost_cents;
+  shortfall_cents := CASE WHEN labels > 0 AND division IS NOT NULL AND (shipped OR closed) THEN GREATEST(-_raw, 0) ELSE 0 END;
+  -- the part explained by the label as bought against the shipping the buyer was charged
+  purchase_shortfall_cents := LEAST(shortfall_cents, GREATEST(_base - _ship, 0));
+  SELECT * INTO c FROM public.shipping_shortfall_cases s WHERE s.order_id = _order_id AND s.environment = _environment;
+  platform_expense_cents := LEAST(COALESCE(c.platform_share_cents, 0), shortfall_cents);
+  seller_shortfall_cents := CASE WHEN c.state IN ('seller_responsible','decided') THEN shortfall_cents - platform_expense_cents ELSE 0 END;
+  review_cents := shortfall_cents - platform_expense_cents - seller_shortfall_cents;
+  recovered_cents := COALESCE(c.recovered_cents, 0);
   target_cents := CASE
     WHEN labels = 0 OR division IS NULL THEN 0
-    WHEN shipped THEN collected_cents - label_cost_cents
-    WHEN closed THEN LEAST(collected_cents - label_cost_cents, 0)
+    WHEN shipped THEN CASE WHEN _raw >= 0 THEN _raw ELSE -platform_expense_cents END
+    WHEN closed THEN -platform_expense_cents
     ELSE 0 END;
   RETURN NEXT;
 END $$;
 REVOKE ALL ON FUNCTION public.order_shipping_position(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.order_shipping_position(uuid, text) TO service_role;
+
+-- 6c. Tell the seller, in plain words, about a charge or a review on their account. Never blocks the accounting.
+CREATE FUNCTION public.shipping_shortfall_notify(_seller uuid, _order_id uuid, _body text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  PERFORM public.notify_user(_user_id => _seller, _type => 'shipping_shortfall', _category => 'orders', _body => _body, _link => '/store');
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.shipping_shortfall_notify(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+
+-- 6d. Open, update or clear the shortfall case for one order. Records the supporting details used for review:
+--     original label quote, final carrier charge, adjustments, package details and tracking.
+CREATE FUNCTION public.sync_shipping_shortfall_case(_order_id uuid, _environment text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE p record; c public.shipping_shortfall_cases%ROWTYPE; o public.orders%ROWTYPE; _found boolean; _origin text; _state text; _ev jsonb; _n bigint;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('shipping-margin:' || _order_id::text, 0));
+  SELECT * INTO p FROM public.order_shipping_position(_order_id, _environment);
+  IF NOT FOUND OR p.division IS NULL THEN RETURN; END IF;
+  SELECT * INTO c FROM public.shipping_shortfall_cases s WHERE s.order_id = _order_id AND s.environment = _environment FOR UPDATE;
+  _found := FOUND;
+  IF NOT _found AND p.shortfall_cents = 0 THEN RETURN; END IF;
+  IF _found AND c.shortfall_cents = p.shortfall_cents AND (p.shortfall_cents = 0 OR c.state <> 'cleared') THEN RETURN; END IF;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  _origin := CASE WHEN p.shortfall_cents > p.purchase_shortfall_cents AND p.adjustments_cents > 0 THEN 'carrier_adjustment'
+                  WHEN NOT p.shipped THEN 'cancelled_order'
+                  WHEN p.shortfall_cents > p.purchase_shortfall_cents THEN 'order_refund'
+                  ELSE 'label_purchase' END;
+  _ev := jsonb_build_object(
+    'shipping_charged_cents', round(COALESCE(o.shipping_amount, 0) * 100)::bigint,
+    'shipping_collected_cents', p.collected_cents,
+    'final_label_charge_cents', p.label_cost_cents,
+    'carrier_adjustments_cents', p.adjustments_cents,
+    'tracking_number', to_jsonb(o)->>'tracking_number',
+    'carrier', to_jsonb(o)->>'carrier',
+    'package', to_jsonb(o)->'parcel_dims',
+    'delivery_choice', to_jsonb(o)->'delivery_choice',
+    'labels', (SELECT COALESCE(jsonb_agg(jsonb_build_object('transaction_id', l.transaction_id, 'carrier', l.carrier, 'service', l.service,
+                 'original_quote_cents', l.cost_cents, 'adjustment_cents', l.adjustment_cents, 'refunded_cents', l.refunded_cents,
+                 'refund_status', l.refund_status) ORDER BY l.created_at), '[]'::jsonb)
+               FROM public.shipping_label_costs l WHERE l.order_id = _order_id AND l.environment = _environment));
+  SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_events e WHERE e.order_id = _order_id AND e.environment = _environment;
+  IF NOT _found THEN
+    _state := CASE WHEN _origin = 'label_purchase' THEN 'seller_responsible' ELSE 'under_review' END;
+    INSERT INTO public.shipping_shortfall_cases(order_id, environment, seller_id, division, shortfall_cents, origin, state, evidence)
+    VALUES (_order_id, _environment, o.seller_id, p.division, p.shortfall_cents, _origin, _state, _ev);
+    INSERT INTO public.shipping_shortfall_events(event_key, order_id, environment, kind, amount_cents, details)
+    VALUES (_order_id::text || ':' || _environment || ':' || _n, _order_id, _environment, 'opened', p.shortfall_cents, jsonb_build_object('origin', _origin, 'state', _state));
+  ELSE
+    _state := CASE
+      WHEN p.shortfall_cents = 0 THEN 'cleared'
+      WHEN c.state = 'cleared' THEN CASE WHEN _origin = 'label_purchase' THEN 'seller_responsible' ELSE 'under_review' END
+      WHEN c.state = 'disputed' THEN 'disputed'
+      WHEN c.state = 'decided' THEN CASE WHEN p.shortfall_cents > COALESCE(c.decided_shortfall_cents, 0) THEN 'under_review' ELSE 'decided' END
+      WHEN c.state = 'seller_responsible' AND _origin <> 'label_purchase' THEN 'under_review'
+      ELSE c.state END;
+    UPDATE public.shipping_shortfall_cases s SET shortfall_cents = p.shortfall_cents, origin = CASE WHEN p.shortfall_cents = 0 THEN s.origin ELSE _origin END,
+           state = _state, evidence = _ev, updated_at = now()
+     WHERE s.order_id = _order_id AND s.environment = _environment;
+    INSERT INTO public.shipping_shortfall_events(event_key, order_id, environment, kind, amount_cents, details)
+    VALUES (_order_id::text || ':' || _environment || ':' || _n, _order_id, _environment,
+            CASE WHEN p.shortfall_cents = 0 THEN 'cleared' ELSE 'amount_changed' END, p.shortfall_cents,
+            jsonb_build_object('origin', _origin, 'state', _state, 'previous_cents', c.shortfall_cents, 'previous_state', c.state));
+  END IF;
+  IF _environment = 'production' AND p.shortfall_cents > 0 AND (NOT _found OR _state IS DISTINCT FROM c.state OR p.shortfall_cents > c.shortfall_cents) THEN
+    PERFORM public.shipping_shortfall_notify(o.seller_id, _order_id, CASE WHEN _state = 'seller_responsible'
+      THEN 'The shipping label for one of your orders cost $' || to_char(p.shortfall_cents / 100.0, 'FM999990.00') || ' more than the buyer paid for shipping. This difference is your responsibility. Open Seller Hub to see the details or to dispute it.'
+      ELSE 'A shipping cost difference of $' || to_char(p.shortfall_cents / 100.0, 'FM999990.00') || ' on one of your orders is being reviewed. Nothing is charged while it is under review.' END);
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.sync_shipping_shortfall_case(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_shipping_shortfall_case(uuid, text) TO service_role;
 
 -- 7. Bring the earnings ledger to the target with one signed correcting entry. Running it again adds nothing,
 --    so duplicate carrier events, retries and repeated order updates can never count a margin twice.
@@ -126,6 +273,7 @@ RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE p record; _posted bigint; _entries bigint; _delta bigint; _seller uuid;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('shipping-margin:' || _order_id::text, 0));
+  PERFORM public.sync_shipping_shortfall_case(_order_id, 'production');
   SELECT * INTO p FROM public.order_shipping_position(_order_id, 'production');
   IF NOT FOUND THEN RETURN 0; END IF;
   SELECT COALESCE(sum(amount_cents), 0), count(*) INTO _posted, _entries
@@ -136,14 +284,122 @@ BEGIN
   INSERT INTO public.platform_revenue(kind, amount_cents, seller_id, order_id, stripe_event_id, notes, meta)
   VALUES ('shipping_margin', _delta, _seller, _order_id,
           'shipping-margin:' || _order_id::text || ':' || (_entries + 1)::text,
-          CASE WHEN p.target_cents < 0 THEN 'Shipping expense' ELSE 'Shipping margin' END || ' (' || COALESCE(_reason, 'reconcile') || ')',
+          CASE WHEN p.target_cents < 0 THEN 'PullBid Live shipping expense' ELSE 'Shipping margin' END || ' (' || COALESCE(_reason, 'reconcile') || ')',
           jsonb_build_object('division', p.division, 'collected_cents', p.collected_cents, 'label_cost_cents', p.label_cost_cents,
                              'target_cents', p.target_cents, 'previous_cents', _posted, 'reason', _reason,
+                             'seller_shortfall_cents', p.seller_shortfall_cents, 'under_review_cents', p.review_cents,
                              'classification', CASE WHEN p.target_cents < 0 THEN 'expense' ELSE 'margin' END));
   RETURN _delta;
 END $$;
 REVOKE ALL ON FUNCTION public.reconcile_order_shipping_margin(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reconcile_order_shipping_margin(uuid, text) TO service_role;
+
+-- 7b. Seller disputes a shortfall assigned to them. From that moment nothing can be charged until a reviewer decides.
+CREATE FUNCTION public.dispute_shipping_shortfall(_order_id uuid, _note text, _environment text DEFAULT 'production')
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE c public.shipping_shortfall_cases%ROWTYPE; _uid uuid := auth.uid(); _n bigint;
+BEGIN
+  IF _uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  IF length(trim(COALESCE(_note, ''))) NOT BETWEEN 10 AND 1000 THEN RAISE EXCEPTION 'Please explain the dispute in 10 to 1000 characters'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('shipping-margin:' || _order_id::text, 0));
+  SELECT * INTO c FROM public.shipping_shortfall_cases s WHERE s.order_id = _order_id AND s.environment = _environment AND s.seller_id = _uid FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Shipping charge not found'; END IF;
+  IF c.state = 'disputed' THEN RETURN 'duplicate'; END IF;
+  IF c.state <> 'seller_responsible' THEN RAISE EXCEPTION 'This shipping charge cannot be disputed here'; END IF;
+  IF c.recovered_cents > 0 THEN RAISE EXCEPTION 'This shipping charge was already settled; contact support'; END IF;
+  UPDATE public.shipping_shortfall_cases s SET state = 'disputed', dispute_note = trim(_note), disputed_at = now(), updated_at = now()
+   WHERE s.order_id = _order_id AND s.environment = _environment;
+  SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_events e WHERE e.order_id = _order_id AND e.environment = _environment;
+  INSERT INTO public.shipping_shortfall_events(event_key, order_id, environment, kind, amount_cents, actor_id)
+  VALUES (_order_id::text || ':' || _environment || ':' || _n, _order_id, _environment, 'disputed', c.shortfall_cents, _uid);
+  RETURN 'disputed';
+END $$;
+REVOKE ALL ON FUNCTION public.dispute_shipping_shortfall(uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.dispute_shipping_shortfall(uuid, text, text) TO authenticated, service_role;
+
+-- 7c. Reviewer decision (owner or admin). _platform_cents is the part verified as PullBid Live's own error;
+--     the rest stays with the seller. The seller always receives a written explanation; review notes stay private.
+CREATE FUNCTION public.admin_decide_shipping_shortfall(_order_id uuid, _platform_cents bigint, _reason_code text, _seller_explanation text,
+                                                       _review_notes text DEFAULT NULL, _environment text DEFAULT 'production')
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE c public.shipping_shortfall_cases%ROWTYPE; _uid uuid := auth.uid(); _n bigint;
+BEGIN
+  IF _uid IS NULL OR NOT (public.has_role(_uid, 'owner'::public.app_role) OR public.has_role(_uid, 'admin'::public.app_role)) THEN
+    RAISE EXCEPTION 'forbidden: owner or admin role required';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('shipping-margin:' || _order_id::text, 0));
+  SELECT * INTO c FROM public.shipping_shortfall_cases s WHERE s.order_id = _order_id AND s.environment = _environment FOR UPDATE;
+  IF NOT FOUND OR c.state = 'cleared' THEN RAISE EXCEPTION 'No open shipping shortfall for this order'; END IF;
+  IF _platform_cents IS NULL OR _platform_cents < 0 OR _platform_cents > c.shortfall_cents THEN RAISE EXCEPTION 'PullBid Live share must be between 0 and the shortfall'; END IF;
+  IF c.shortfall_cents - _platform_cents < c.recovered_cents THEN
+    RAISE EXCEPTION 'The seller already paid more than their share; return the difference first';
+  END IF;
+  IF _platform_cents > 0 AND COALESCE(_reason_code, '') NOT IN ('platform_calculation_error','platform_software_error','carrier_integration_error') THEN
+    RAISE EXCEPTION 'A verified PullBid Live error is required for PullBid Live to pay';
+  END IF;
+  IF _platform_cents = 0 AND COALESCE(_reason_code, '') NOT IN ('seller_selected_shipping','inaccurate_package_information','additional_merchandise','contents_differ_from_order','free_or_discounted_shipping') THEN
+    RAISE EXCEPTION 'A seller responsibility reason is required';
+  END IF;
+  IF length(trim(COALESCE(_seller_explanation, ''))) < 10 THEN RAISE EXCEPTION 'An explanation for the seller is required'; END IF;
+  UPDATE public.shipping_shortfall_cases s SET state = 'decided', platform_share_cents = _platform_cents, decided_shortfall_cents = c.shortfall_cents,
+         reason_code = _reason_code, seller_explanation = trim(_seller_explanation), review_notes = _review_notes,
+         decided_by = _uid, decided_at = now(), updated_at = now()
+   WHERE s.order_id = _order_id AND s.environment = _environment;
+  SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_events e WHERE e.order_id = _order_id AND e.environment = _environment;
+  INSERT INTO public.shipping_shortfall_events(event_key, order_id, environment, kind, amount_cents, actor_id, details)
+  VALUES (_order_id::text || ':' || _environment || ':' || _n, _order_id, _environment, 'decided', c.shortfall_cents, _uid,
+          jsonb_build_object('platform_cents', _platform_cents, 'seller_cents', c.shortfall_cents - _platform_cents, 'reason_code', _reason_code));
+  IF _environment = 'production' THEN
+    PERFORM public.reconcile_order_shipping_margin(_order_id, 'shortfall_decided');
+    PERFORM public.shipping_shortfall_notify(c.seller_id, _order_id, 'A shipping cost difference on one of your orders was reviewed. Your share: $'
+      || to_char((c.shortfall_cents - _platform_cents) / 100.0, 'FM999990.00') || '. ' || trim(_seller_explanation));
+  END IF;
+  RETURN 'decided';
+END $$;
+REVOKE ALL ON FUNCTION public.admin_decide_shipping_shortfall(uuid, bigint, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_decide_shipping_shortfall(uuid, bigint, text, text, text, text) TO authenticated, service_role;
+
+-- 7d. Record that part of a seller's share was settled through the authorized seller-adjustment process.
+--     Server only, and nothing in the app calls it yet. It refuses anything under review, disputed or above the seller's share.
+CREATE FUNCTION public.record_shipping_shortfall_recovery(_order_id uuid, _amount_cents bigint, _event_key text, _environment text DEFAULT 'production')
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE c public.shipping_shortfall_cases%ROWTYPE; p record;
+BEGIN
+  IF NULLIF(trim(_event_key), '') IS NULL OR _amount_cents IS NULL OR _amount_cents <= 0 THEN RAISE EXCEPTION 'Invalid recovery'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('shipping-margin:' || _order_id::text, 0));
+  IF EXISTS (SELECT 1 FROM public.shipping_shortfall_events WHERE event_key = 'recovery:' || _event_key) THEN RETURN 'duplicate'; END IF;
+  SELECT * INTO c FROM public.shipping_shortfall_cases s WHERE s.order_id = _order_id AND s.environment = _environment FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'No shipping shortfall for this order'; END IF;
+  SELECT * INTO p FROM public.order_shipping_position(_order_id, _environment);
+  IF _amount_cents > p.seller_shortfall_cents - c.recovered_cents THEN RAISE EXCEPTION 'Nothing chargeable: amount exceeds the seller''s confirmed share'; END IF;
+  UPDATE public.shipping_shortfall_cases s SET recovered_cents = s.recovered_cents + _amount_cents, updated_at = now()
+   WHERE s.order_id = _order_id AND s.environment = _environment;
+  INSERT INTO public.shipping_shortfall_events(event_key, order_id, environment, kind, amount_cents)
+  VALUES ('recovery:' || _event_key, _order_id, _environment, 'recovered', _amount_cents);
+  IF _environment = 'production' THEN
+    PERFORM public.shipping_shortfall_notify(c.seller_id, _order_id, 'A shipping cost difference of $' || to_char(_amount_cents / 100.0, 'FM999990.00') || ' was settled from your earnings. Open Seller Hub for the details.');
+  END IF;
+  RETURN 'recorded';
+END $$;
+REVOKE ALL ON FUNCTION public.record_shipping_shortfall_recovery(uuid, bigint, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_shipping_shortfall_recovery(uuid, bigint, text, text) TO service_role;
+
+-- 7e. What a seller may see about charges against their own account: the amounts that explain the charge,
+--     the reason and the written explanation. Never the private review notes, and never PullBid Live's margin.
+CREATE FUNCTION public.my_shipping_shortfalls()
+RETURNS TABLE(order_id uuid, environment text, shortfall_cents bigint, your_share_cents bigint, under_review_cents bigint, settled_cents bigint,
+              buyer_shipping_cents bigint, label_charge_cents bigint, origin text, state text, reason_code text, explanation text,
+              can_dispute boolean, opened_at timestamptz, updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT s.order_id, s.environment, s.shortfall_cents, p.seller_shortfall_cents, p.review_cents, s.recovered_cents,
+         p.collected_cents, p.label_cost_cents, s.origin, s.state, s.reason_code, s.seller_explanation,
+         s.state = 'seller_responsible' AND s.recovered_cents = 0, s.created_at, s.updated_at
+  FROM public.shipping_shortfall_cases s CROSS JOIN LATERAL public.order_shipping_position(s.order_id, s.environment) p
+  WHERE s.seller_id = auth.uid() AND auth.uid() IS NOT NULL
+  ORDER BY s.created_at DESC
+$$;
+REVOKE ALL ON FUNCTION public.my_shipping_shortfalls() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.my_shipping_shortfalls() TO authenticated, service_role;
 
 -- 8. Label bought. Server only. The same carrier transaction replayed is ignored; a conflicting replay is refused.
 CREATE FUNCTION public.record_label_purchase(_order_id uuid, _transaction_id text, _cost_cents bigint, _carrier text, _service text, _environment text, _currency text DEFAULT 'USD')
@@ -171,6 +427,7 @@ BEGIN
   END IF;
   INSERT INTO public.shipping_label_cost_events(event_key, transaction_id, order_id, kind, amount_cents)
   VALUES ('purchase:' || _transaction_id, _transaction_id, _order_id, 'purchased', _cost_cents);
+  PERFORM public.sync_shipping_shortfall_case(_order_id, _environment);
   PERFORM public.reconcile_order_shipping_margin(_order_id, 'label_purchased');
   RETURN 'recorded';
 END $$;
@@ -208,6 +465,7 @@ BEGIN
   INSERT INTO public.shipping_label_cost_events(event_key, transaction_id, order_id, kind, amount_cents)
   VALUES (_key, _transaction_id, c.order_id, 'refund_' || _state, _amount)
   ON CONFLICT (event_key) DO NOTHING;
+  PERFORM public.sync_shipping_shortfall_case(c.order_id, c.environment);
   PERFORM public.reconcile_order_shipping_margin(c.order_id, 'label_refund_' || _state);
   RETURN _state;
 END $$;
@@ -231,6 +489,7 @@ BEGIN
    WHERE transaction_id = _transaction_id;
   INSERT INTO public.shipping_label_cost_events(event_key, transaction_id, order_id, kind, amount_cents, actor_id, notes)
   VALUES ('adjust:' || _event_key, _transaction_id, c.order_id, 'adjusted', _delta_cents, _actor, _notes);
+  PERFORM public.sync_shipping_shortfall_case(c.order_id, c.environment);
   PERFORM public.reconcile_order_shipping_margin(c.order_id, 'label_adjusted');
   RETURN 'recorded';
 END $$;
@@ -245,6 +504,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.shipping_label_costs c WHERE c.order_id = NEW.id) THEN RETURN NEW; END IF;
   BEGIN
     PERFORM public.reconcile_order_shipping_margin(NEW.id, 'order_updated');
+    IF EXISTS (SELECT 1 FROM public.shipping_label_costs c WHERE c.order_id = NEW.id AND c.environment = 'test') THEN
+      PERFORM public.sync_shipping_shortfall_case(NEW.id, 'test');
+    END IF;
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO public.financial_integrity_alerts(severity, kind, order_id, details)
     VALUES ('high', 'shipping_margin_reconcile_failed', NEW.id, jsonb_build_object('error', SQLERRM));
@@ -272,7 +534,18 @@ $$;
 REVOKE ALL ON FUNCTION public.shipping_margin_on_hold_cents() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.shipping_margin_on_hold_cents() TO service_role;
 
--- 13. Withdrawable platform balance: identical to today, minus shipping margin that is on hold.
+-- 12b. Label money PullBid Live has paid out and not yet got back or written off: shortfalls that are the
+--      seller's share or still under review. It is not an expense yet, but it is not money that can be withdrawn.
+CREATE FUNCTION public.shipping_shortfall_outstanding_cents() RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(sum(GREATEST(s.shortfall_cents - LEAST(s.platform_share_cents, s.shortfall_cents) - s.recovered_cents, 0)), 0)::bigint
+  FROM public.shipping_shortfall_cases s WHERE s.environment = 'production' AND s.state <> 'cleared'
+$$;
+REVOKE ALL ON FUNCTION public.shipping_shortfall_outstanding_cents() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.shipping_shortfall_outstanding_cents() TO service_role;
+
+-- 13. Withdrawable platform balance: identical to today, minus shipping margin that is on hold and
+--     minus label money still owed by sellers or under review.
 --     request_platform_payout() reads this function, so the withdrawal limit follows automatically.
 CREATE OR REPLACE FUNCTION public.compute_platform_available()
  RETURNS TABLE(net_earnings_cents bigint, payouts_pending_cents bigint, payouts_completed_cents bigint, available_cents bigint)
@@ -295,7 +568,7 @@ BEGIN
     FROM platform_payouts WHERE status IN ('requested','processing');
   SELECT COALESCE(SUM(amount_cents), 0) INTO _done
     FROM platform_payouts WHERE status = 'completed';
-  _held := public.shipping_margin_on_hold_cents();
+  _held := public.shipping_margin_on_hold_cents() + public.shipping_shortfall_outstanding_cents();
 
   net_earnings_cents := _net;
   payouts_pending_cents := _pending;
@@ -305,12 +578,14 @@ BEGIN
 END;
 $function$;
 
--- 14. Owner Finance report: shipping collected, label cost, margin, expense, pending, on hold, available.
+-- 14. Owner Finance report, kept as separate figures: shipping collected, label cost, PullBid Live shipping revenue,
+--     PullBid Live shipping expense, seller shipping shortfalls, under review, settled, pending, on hold, available.
 --     One line per division and environment. Test-mode labels are reported but never enter the earnings ledger.
 CREATE FUNCTION public.admin_shipping_revenue_summary(_since timestamptz DEFAULT NULL, _until timestamptz DEFAULT NULL)
 RETURNS TABLE(division text, environment text, label_count bigint, order_count bigint, shipping_collected_cents bigint,
               label_cost_cents bigint, margin_cents bigint, expense_cents bigint, net_cents bigint, pending_cents bigint,
-              on_hold_cents bigint, available_cents bigint, label_refunds_cents bigint, adjustments_cents bigint)
+              on_hold_cents bigint, available_cents bigint, label_refunds_cents bigint, adjustments_cents bigint,
+              seller_shortfall_cents bigint, under_review_cents bigint, shortfall_settled_cents bigint, shortfall_outstanding_cents bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   PERFORM public._assert_owner();
@@ -322,7 +597,9 @@ BEGIN
       WHERE (_since IS NULL OR c.created_at >= _since) AND (_until IS NULL OR c.created_at < _until)
       GROUP BY c.order_id, c.division, c.environment
     ), pos AS (
-      SELECT lab.*, p.collected_cents AS collected, p.label_cost_cents AS cost, p.shipped, p.closed, p.on_hold, p.target_cents AS target
+      SELECT lab.*, p.collected_cents AS collected, p.label_cost_cents AS cost, p.shipped, p.closed, p.on_hold, p.target_cents AS target,
+             p.seller_shortfall_cents AS seller_short, p.review_cents AS review, p.recovered_cents AS settled,
+             GREATEST(p.shortfall_cents - p.platform_expense_cents - p.recovered_cents, 0) AS outstanding
       FROM lab CROSS JOIN LATERAL public.order_shipping_position(lab.order_id, lab.e) p
     )
     SELECT pos.d, pos.e, sum(pos.n)::bigint, count(*)::bigint,
@@ -333,9 +610,13 @@ BEGIN
            COALESCE(sum(pos.target), 0)::bigint,
            COALESCE(sum(GREATEST(pos.collected - pos.cost, 0)) FILTER (WHERE NOT pos.shipped AND NOT pos.closed), 0)::bigint,
            COALESCE(sum(GREATEST(pos.target, 0)) FILTER (WHERE pos.on_hold), 0)::bigint,
-           (COALESCE(sum(pos.target), 0) - COALESCE(sum(GREATEST(pos.target, 0)) FILTER (WHERE pos.on_hold), 0))::bigint,
+           (COALESCE(sum(pos.target), 0) - COALESCE(sum(GREATEST(pos.target, 0)) FILTER (WHERE pos.on_hold), 0) - COALESCE(sum(pos.outstanding), 0))::bigint,
            COALESCE(sum(pos.refunds), 0)::bigint,
-           COALESCE(sum(pos.adjustments), 0)::bigint
+           COALESCE(sum(pos.adjustments), 0)::bigint,
+           COALESCE(sum(pos.seller_short), 0)::bigint,
+           COALESCE(sum(pos.review), 0)::bigint,
+           COALESCE(sum(pos.settled), 0)::bigint,
+           COALESCE(sum(pos.outstanding), 0)::bigint
     FROM pos GROUP BY pos.d, pos.e ORDER BY 1, 2;
 END $$;
 REVOKE ALL ON FUNCTION public.admin_shipping_revenue_summary(timestamptz, timestamptz) FROM PUBLIC, anon;

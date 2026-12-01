@@ -68,10 +68,10 @@ describe("owner finance overview: shipping margin revenue", () => {
   it("after: reports collected, label cost, margin, expense and available for real money only", async () => {
     const o = await handler({ data: {}, context: { userId: "owner", supabase: withShipping({ error: null, data: [
       { division: "marketplace", environment: "production", label_count: 1, order_count: 1, shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, expense_cents: 0, net_cents: 300, available_cents: 300 },
-      { division: "live", environment: "production", label_count: 1, order_count: 1, shipping_collected_cents: 400, label_cost_cents: 650, margin_cents: 0, expense_cents: 250, net_cents: -250, available_cents: -250 },
+      { division: "live", environment: "production", label_count: 1, order_count: 1, shipping_collected_cents: 400, label_cost_cents: 650, margin_cents: 0, expense_cents: 0, net_cents: 0, available_cents: -250, seller_shortfall_cents: 250, shortfall_outstanding_cents: 250 },
       { division: "marketplace", environment: "test", label_count: 1, order_count: 1, shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, net_cents: 300, available_cents: 300 },
     ] }) } });
-    expect(o.shippingRevenue).toMatchObject({ active: true, collectedCents: 1200, labelCostCents: 1150, marginCents: 300, expenseCents: 250, netCents: 50, availableCents: 50 });
+    expect(o.shippingRevenue).toMatchObject({ active: true, collectedCents: 1200, labelCostCents: 1150, marginCents: 300, expenseCents: 0, netCents: 300, availableCents: 50, sellerShortfallCents: 250, shortfallOutstandingCents: 250 });
   });
   it("fails loudly on any other shipping report error", async () => {
     await expect(handler({ data: {}, context: { userId: "owner", supabase: withShipping({ data: null, error: { code: "42501", message: "permission denied" } }) } })).rejects.toThrow("permission denied");

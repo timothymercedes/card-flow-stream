@@ -7,8 +7,20 @@ describe("shipping margin revenue", () => {
   it("buyer pays $8.00, label costs $5.00: $3.00 belongs to PullBid Live", () => {
     expect(shippingPosition(base).targetCents).toBe(300);
   });
-  it("a label that costs more than the buyer paid is a PullBid Live shipping expense", () => {
-    expect(shippingPosition({ ...base, division: "live", amountCents: 1400, shippingCents: 400, labelNetCostCents: [650] }).targetCents).toBe(-250);
+  it("single card charged $0.80, label $2.00: the $1.20 is the seller's shortfall, not a PullBid Live expense", () => {
+    const p = shippingPosition({ ...base, amountCents: 580, shippingCents: 80, labelNetCostCents: [200], sellerAssigned: true });
+    expect(p).toMatchObject({ shortfallCents: 120, sellerShortfallCents: 120, platformExpenseCents: 0, underReviewCents: 0, targetCents: 0 });
+  });
+  it("free shipping chosen by the seller: the whole label is the seller's shortfall", () => {
+    expect(shippingPosition({ ...base, amountCents: 2000, shippingCents: 0, labelNetCostCents: [450], sellerAssigned: true })).toMatchObject({ sellerShortfallCents: 450, targetCents: 0 });
+  });
+  it("a shortfall not yet assigned (carrier adjustment, refund, cancellation) is under review: charged to nobody", () => {
+    expect(shippingPosition({ ...base, labelNetCostCents: [1050] })).toMatchObject({ shortfallCents: 250, underReviewCents: 250, sellerShortfallCents: 0, platformExpenseCents: 0, targetCents: 0 });
+  });
+  it("only a verified PullBid Live error becomes a PullBid Live shipping expense; a split leaves the rest with the seller", () => {
+    expect(shippingPosition({ ...base, labelNetCostCents: [950], platformShareCents: 150, sellerAssigned: true })).toMatchObject({ platformExpenseCents: 150, sellerShortfallCents: 0, targetCents: -150 });
+    expect(shippingPosition({ ...base, labelNetCostCents: [1000], platformShareCents: 80, sellerAssigned: true })).toMatchObject({ platformExpenseCents: 80, sellerShortfallCents: 120, targetCents: -80 });
+    expect(shippingPosition({ ...base, labelNetCostCents: [850], platformShareCents: 999, sellerAssigned: true }).targetCents).toBe(-50);
   });
   it("nothing is earned until the order ships; it shows as pending", () => {
     const p = shippingPosition({ ...base, shipped: false, orderStatus: "pending" });
@@ -21,17 +33,17 @@ describe("shipping margin revenue", () => {
   it("a carrier adjustment changes the margin by exactly that amount", () => {
     expect(shippingPosition({ ...base, labelNetCostCents: [620] }).targetCents).toBe(180);
   });
-  it("full refund after shipping: buyer shipping returned, the used label becomes an expense", () => {
-    expect(shippingPosition({ ...base, paymentStatus: "refunded", refundedCents: 2800 }).targetCents).toBe(-500);
+  it("full refund after shipping: the margin is taken back and the used label goes to review", () => {
+    expect(shippingPosition({ ...base, paymentStatus: "refunded", refundedCents: 2800 })).toMatchObject({ targetCents: 0, underReviewCents: 500 });
   });
   it("partial refunds reduce merchandise first, then shipping", () => {
     expect(shippingPosition({ ...base, refundedCents: 1000 }).targetCents).toBe(300);
-    expect(shippingPosition({ ...base, refundedCents: 2400 }).targetCents).toBe(-100);
+    expect(shippingPosition({ ...base, refundedCents: 2400 })).toMatchObject({ targetCents: 0, underReviewCents: 100 });
   });
-  it("cancelled before shipping: no margin; a paid-for label is a loss only once the buyer is refunded", () => {
+  it("cancelled before shipping: no margin; a paid-for label goes to review once the buyer is refunded", () => {
     expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled" }).targetCents).toBe(0);
-    expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled", paymentStatus: "refunded", refundedCents: 2800 }).targetCents).toBe(-500);
-    expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled", paymentStatus: "refunded", refundedCents: 2800, labelNetCostCents: [0] }).targetCents).toBe(0);
+    expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled", paymentStatus: "refunded", refundedCents: 2800 })).toMatchObject({ targetCents: 0, underReviewCents: 500 });
+    expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled", paymentStatus: "refunded", refundedCents: 2800, labelNetCostCents: [0] })).toMatchObject({ targetCents: 0, shortfallCents: 0 });
   });
   it("PB Store / PB Bazaar orders and orders without an app label are not tracked", () => {
     expect(shippingPosition({ ...base, division: null }).targetCents).toBe(0);
@@ -46,15 +58,19 @@ describe("shipping cost privacy for sellers", () => {
     { objectId: "c", provider: "UPS", service: "Next Day Air", amount: "42.10", days: 1 },
   ];
   it("seller options never carry the label price", () => {
-    const options = sellerLabelOptions(rates, 800);
+    const options = sellerLabelOptions(rates);
     expect(JSON.stringify(options)).not.toMatch(/amount|5\.00|8\.00|42\.10/);
-    expect(options.map((o) => o.objectId)).toEqual(["a", "b"]);
   });
-  it("only options the buyer's shipping covers are offered; the cheapest when none fit", () => {
-    expect(sellerLabelOptions(rates, 100).map((o) => o.objectId)).toEqual(["a"]);
-    expect(labelChoiceAllowed(4210, 500, 800)).toBe(false);
-    expect(labelChoiceAllowed(800, 500, 800)).toBe(true);
-    expect(labelChoiceAllowed(500, 500, 0)).toBe(true);
+  it("PullBid Live picks: the seller is given only the cheapest suitable label, whatever order the carrier lists them in", () => {
+    expect(sellerLabelOptions(rates).map((o) => o.objectId)).toEqual(["a"]);
+    expect(sellerLabelOptions([...rates].reverse()).map((o) => o.objectId)).toEqual(["a"]);
+    expect(sellerLabelOptions([{ objectId: "z", amount: "0" }])).toEqual([]);
+  });
+  it("the server refuses any label dearer than the cheapest one", () => {
+    expect(labelChoiceAllowed(800, 500)).toBe(false);
+    expect(labelChoiceAllowed(4210, 500)).toBe(false);
+    expect(labelChoiceAllowed(500, 500)).toBe(true);
+    expect(labelChoiceAllowed(0, 500)).toBe(false);
   });
 });
 
@@ -68,10 +84,10 @@ describe("label environment and owner report", () => {
   it("report headline counts real money only and keeps test-mode lines separate", () => {
     const r = buildShippingRevenueReport([
       { division: "marketplace", environment: "production", shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, expense_cents: 0, net_cents: 300, available_cents: 300 },
-      { division: "live", environment: "production", shipping_collected_cents: 400, label_cost_cents: 650, margin_cents: 0, expense_cents: 250, net_cents: -250, available_cents: -250 },
-      { division: "marketplace", environment: "test", shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, net_cents: 300, available_cents: 300 },
+      { division: "live", environment: "production", shipping_collected_cents: 400, label_cost_cents: 650, margin_cents: 0, expense_cents: 0, net_cents: 0, available_cents: -250, seller_shortfall_cents: 250, shortfall_outstanding_cents: 250 },
+      { division: "marketplace", environment: "test", shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, net_cents: 300, available_cents: 300, seller_shortfall_cents: 999 },
     ]);
-    expect(r).toMatchObject({ collectedCents: 1200, labelCostCents: 1150, marginCents: 300, expenseCents: 250, netCents: 50, availableCents: 50 });
+    expect(r).toMatchObject({ collectedCents: 1200, labelCostCents: 1150, marginCents: 300, expenseCents: 0, netCents: 300, availableCents: 50, sellerShortfallCents: 250, underReviewCents: 0, shortfallOutstandingCents: 250 });
     expect(r.lines).toHaveLength(3);
   });
 });

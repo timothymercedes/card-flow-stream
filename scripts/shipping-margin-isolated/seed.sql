@@ -6,6 +6,6 @@ SELECT ('20000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        CASE n WHEN 2 THEN NULL WHEN 3 THEN '10000000-0000-4000-8000-000000000002'::uuid WHEN 12 THEN '10000000-0000-4000-8000-000000000003'::uuid ELSE '10000000-0000-4000-8000-000000000001'::uuid END,
        CASE n WHEN 2 THEN '30000000-0000-4000-8000-000000000001'::uuid END,
        CASE n WHEN 2 THEN 14.00 ELSE 28.00 END, CASE n WHEN 2 THEN 4.00 ELSE 8.00 END, 'paid'
-FROM generate_series(1, 14) n;
+FROM generate_series(1, 26) n;
 -- existing earnings so the withdrawable balance has a baseline: 1000 commission
 INSERT INTO platform_revenue (kind, amount_cents, order_id) VALUES ('marketplace_commission', 1000, '20000000-0000-4000-8000-000000000001');
