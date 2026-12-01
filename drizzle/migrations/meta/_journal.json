@@ -757,6 +757,13 @@
       "when": 1796090720369,
       "tag": "0107_orders_buyer_delivery_choice",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796094405316,
+      "tag": "0108_envelope_payout_release_and_queue_photos",
+      "breakpoints": true
     }
   ]
 }

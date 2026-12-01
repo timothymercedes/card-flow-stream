@@ -812,6 +812,7 @@ export type Database = {
           image_url: string | null
           min_offer: number | null
           order_id: string | null
+          photos: Json | null
           position: number
           prebid_enabled: boolean
           quantity: number
@@ -847,6 +848,7 @@ export type Database = {
           image_url?: string | null
           min_offer?: number | null
           order_id?: string | null
+          photos?: Json | null
           position?: number
           prebid_enabled?: boolean
           quantity?: number
@@ -882,6 +884,7 @@ export type Database = {
           image_url?: string | null
           min_offer?: number | null
           order_id?: string | null
+          photos?: Json | null
           position?: number
           prebid_enabled?: boolean
           quantity?: number
@@ -6651,6 +6654,7 @@ export type Database = {
           auction_number: number | null
           buyer_id: string
           buyer_processing_fee_cents: number | null
+          buyer_received_at: string | null
           carrier: string | null
           carrier_delivered_at: string | null
           commission_amount: number | null
@@ -6661,6 +6665,7 @@ export type Database = {
           delivery_choice: Json | null
           description: string | null
           dropoff_scanned_at: string | null
+          envelope_mailed_at: string | null
           fee_absorbed_by: string | null
           fee_index: number | null
           fee_split_mode: string | null
@@ -6757,6 +6762,7 @@ export type Database = {
           auction_number?: number | null
           buyer_id: string
           buyer_processing_fee_cents?: number | null
+          buyer_received_at?: string | null
           carrier?: string | null
           carrier_delivered_at?: string | null
           commission_amount?: number | null
@@ -6767,6 +6773,7 @@ export type Database = {
           delivery_choice?: Json | null
           description?: string | null
           dropoff_scanned_at?: string | null
+          envelope_mailed_at?: string | null
           fee_absorbed_by?: string | null
           fee_index?: number | null
           fee_split_mode?: string | null
@@ -6863,6 +6870,7 @@ export type Database = {
           auction_number?: number | null
           buyer_id?: string
           buyer_processing_fee_cents?: number | null
+          buyer_received_at?: string | null
           carrier?: string | null
           carrier_delivered_at?: string | null
           commission_amount?: number | null
@@ -6873,6 +6881,7 @@ export type Database = {
           delivery_choice?: Json | null
           description?: string | null
           dropoff_scanned_at?: string | null
+          envelope_mailed_at?: string | null
           fee_absorbed_by?: string | null
           fee_index?: number | null
           fee_split_mode?: string | null
@@ -12987,6 +12996,10 @@ export type Database = {
         Args: { _seller: string }
         Returns: Json
       }
+      confirm_envelope_received: {
+        Args: { _buyer: string; _order_id: string }
+        Returns: Json
+      }
       confirm_live_stream_active: {
         Args: { _stream_id: string }
         Returns: undefined
@@ -13411,6 +13424,10 @@ export type Database = {
           _stripe_pi?: string
         }
         Returns: string
+      }
+      mark_envelope_mailed: {
+        Args: { _order_id: string; _seller: string }
+        Returns: Json
       }
       mark_order_packed: {
         Args: { _order_id: string }
