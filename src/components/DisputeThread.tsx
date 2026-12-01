@@ -32,24 +32,29 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
   }
   useEffect(() => { load(); }, [disputeId]);
 
-  // Resolve stored entries (storage paths or legacy public URLs) to short-lived signed URLs.
+  // Load evidence through the signed-in session on every view. No shareable link
+  // is created, so access ends as soon as the viewer's permission is removed.
   useEffect(() => {
     const entries: string[] = dispute?.evidence_urls || [];
     if (entries.length === 0) { setSignedUrls({}); return; }
     let cancelled = false;
+    const created: string[] = [];
     (async () => {
       const next: Record<string, string> = {};
       for (const entry of entries) {
         const m = entry.match(/dispute-evidence\/(.+)$/);
-        const path = m ? m[1] : entry;
-        const { data } = await supabase.storage
-          .from("dispute-evidence")
-          .createSignedUrl(path, 60 * 5);
-        if (data?.signedUrl) next[entry] = data.signedUrl;
+        const path = (m ? m[1]! : entry).split("?")[0]!;
+        const { data } = await supabase.storage.from("dispute-evidence").download(path);
+        if (cancelled) return;
+        if (data) {
+          const url = URL.createObjectURL(data);
+          created.push(url);
+          next[entry] = url;
+        }
       }
       if (!cancelled) setSignedUrls(next);
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; created.forEach((u) => URL.revokeObjectURL(u)); };
   }, [dispute?.evidence_urls]);
 
   async function send() {

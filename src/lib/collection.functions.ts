@@ -402,11 +402,14 @@ export const getMissingCardFinder = createServerFn({ method: "GET" })
           .eq("is_demo", false)
           .gt("expires_at", nowIso)
           .limit(400),
-        supabaseAdmin
+        // Read shows as the caller so database audience rules apply; private
+        // shows the caller may not watch never appear.
+        context.supabase
           .from("live_streams")
           .select("id, title, thumbnail_url, seller_id, current_tcg_number, current_tcg_set, is_active")
           .eq("current_tcg_set", setName)
           .eq("is_active", true)
+          .eq("is_private", false)
           .limit(100),
         // Read other collectors' cards as the caller so database privacy rules
         // decide which vaults are visible; private vaults never appear.

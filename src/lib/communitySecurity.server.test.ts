@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const state = vi.hoisted(() => ({ userId: "viewer" as string | null, reads: [] as string[], token: "" as string, blocks: [] as { blocker_id: string; blocked_id: string }[] }));
+const state = vi.hoisted(() => ({ userId: "viewer" as string | null, reads: [] as string[], token: "" as string, blocks: [] as { blocker_id: string; blocked_id: string }[], profileReads: [] as (string | undefined)[] }));
 function query(table: string) {
   state.reads.push(table);
   let rows: any[] = table === "community_posts" ? [{ id: "11111111-1111-4111-8111-111111111111", user_id: "author", body: "post", like_count: 7, community_id: "22222222-2222-4222-8222-222222222222" }]
@@ -22,15 +22,31 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: query, auth: { getUser: async () => ({ data: { user: state.token ? { id: "viewer" } : null } }) } } }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: () => (state.token ? `Bearer ${state.token}` : undefined) }));
+vi.mock("./securityAccount.server", () => ({ requestReadClient: (authorization?: string) => ({ rpc: async (name: string) => {
+  if (name !== "public_profiles_by_ids") throw new Error("unexpected rpc");
+  state.profileReads.push(authorization);
+  // Mirrors the database rule: signed-out callers get seller profiles only.
+  return { data: authorization ? [{ id: "author", username: "realname", avatar_url: null }] : [], error: null };
+} }) }));
 import { getCommunityFeed, getMyCommunityLikes } from "./communities.functions";
 const communityId = "22222222-2222-4222-8222-222222222222", postId = "11111111-1111-4111-8111-111111111111";
-beforeEach(() => { state.userId = "viewer"; state.reads = []; state.token = ""; state.blocks = []; });
+beforeEach(() => { state.userId = "viewer"; state.reads = []; state.token = ""; state.blocks = []; state.profileReads = []; });
 describe("actual community endpoint ownership", () => {
   it("preserves public feed and aggregate counts with no private engagement query", async () => {
     state.userId = null;
     const posts = await getCommunityFeed({ data: { communityId } });
     expect(posts[0]?.like_count).toBe(7); expect(posts[0]?.liked_by_me).toBe(false);
     expect(state.reads.includes("community_post_likes")).toBe(false);
+  });
+  it("names authors only through the caller-level profile projection", async () => {
+    const anon = await getCommunityFeed({ data: { communityId } });
+    expect(anon[0]?.author_username).toBe("Collector");
+    expect(state.profileReads).toEqual([undefined]);
+    expect(state.reads.includes("profiles")).toBe(false);
+    state.token = "t";
+    const signedIn = await getCommunityFeed({ data: { communityId } });
+    expect(signedIn[0]?.author_username).toBe("realname");
+    expect(state.profileReads[1]).toBe("Bearer t");
   });
   it("hides feed posts from people the signed-in viewer blocked or who blocked them", async () => {
     state.token = "t";

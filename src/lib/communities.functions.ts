@@ -85,11 +85,16 @@ export const getCommunityFeed = createServerFn({ method: "GET" })
     const rows = await hideBlockedAuthors(supabaseAdmin, posts ?? [], "The feed is unavailable right now.");
     if (rows.length === 0) return [];
 
+    // Author names come from the caller-level profile projection, so signed-out
+    // visitors only see profiles the database shows to the public.
     const userIds = [...new Set(rows.map((p) => p.user_id))];
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, username, avatar_url")
-      .in("id", userIds);
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { requestReadClient } = await import("./securityAccount.server");
+    const authorization = getRequestHeader("authorization") ?? "";
+    const reader = requestReadClient(authorization.startsWith("Bearer ") && authorization.slice(7) ? authorization : undefined);
+    const { data: profiles } = (await (reader.rpc as any)("public_profiles_by_ids", { _ids: userIds })) as {
+      data: { id: string; username: string | null; avatar_url: string | null }[] | null;
+    };
     const pmap = new Map((profiles ?? []).map((p) => [p.id, p]));
 
     return rows.map((p) => ({

@@ -89,4 +89,11 @@ describe("Finding 1: Missing Card Finder respects Vault privacy", () => {
     expect(fn).toMatch(/context\.supabase\s*\.from\("vault_cards"\)/);
     expect(fn).not.toMatch(/supabaseAdmin\s*\.from\("vault_cards"\)/);
   });
+  it("reads live shows as the caller and never lists private shows", () => {
+    const code = src("src/lib/collection.functions.ts");
+    const fn = code.slice(code.indexOf("export const getMissingCardFinder"), code.indexOf("Collection Goals"));
+    expect(fn).toMatch(/context\.supabase\s*\.from\("live_streams"\)/);
+    expect(fn).not.toMatch(/supabaseAdmin\s*\.from\("live_streams"\)/);
+    expect(fn).toMatch(/\.eq\("is_private", false\)/);
+  });
 });
