@@ -53,3 +53,27 @@ describe("owner finance overview keeps sales tax out of earnings", () => {
     await expect(handler({ data: {}, context: { userId: "owner", supabase } })).rejects.toThrow("permission denied");
   });
 });
+
+describe("owner finance overview: shipping margin revenue", () => {
+  const balance = { net_earnings_cents: 1300, payouts_pending_cents: 0, payouts_completed_cents: 0, available_cents: 1300 };
+  const tax = { data: [], error: null };
+  function withShipping(report: { data: unknown; error: unknown }) {
+    const base = db(tax, balance);
+    return { ...base, rpc: async (name: string) => (name === "admin_shipping_revenue_summary" ? report : base.rpc(name)) };
+  }
+  it("before the database change is approved: says tracking is not switched on and invents no numbers", async () => {
+    const o = await handler({ data: {}, context: { userId: "owner", supabase: withShipping({ data: null, error: { code: "PGRST202", message: "Could not find the function" } }) } });
+    expect(o.shippingRevenue).toMatchObject({ active: false, marginCents: 0, netCents: 0, lines: [] });
+  });
+  it("after: reports collected, label cost, margin, expense and available for real money only", async () => {
+    const o = await handler({ data: {}, context: { userId: "owner", supabase: withShipping({ error: null, data: [
+      { division: "marketplace", environment: "production", label_count: 1, order_count: 1, shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, expense_cents: 0, net_cents: 300, available_cents: 300 },
+      { division: "live", environment: "production", label_count: 1, order_count: 1, shipping_collected_cents: 400, label_cost_cents: 650, margin_cents: 0, expense_cents: 250, net_cents: -250, available_cents: -250 },
+      { division: "marketplace", environment: "test", label_count: 1, order_count: 1, shipping_collected_cents: 800, label_cost_cents: 500, margin_cents: 300, net_cents: 300, available_cents: 300 },
+    ] }) } });
+    expect(o.shippingRevenue).toMatchObject({ active: true, collectedCents: 1200, labelCostCents: 1150, marginCents: 300, expenseCents: 250, netCents: 50, availableCents: 50 });
+  });
+  it("fails loudly on any other shipping report error", async () => {
+    await expect(handler({ data: {}, context: { userId: "owner", supabase: withShipping({ data: null, error: { code: "42501", message: "permission denied" } }) } })).rejects.toThrow("permission denied");
+  });
+});

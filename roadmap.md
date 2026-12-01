@@ -476,3 +476,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Look at the owner finance page signed in as owner (I cannot sign in as you)
 ### Stage 2 — Refund recovery (not started; begins after your Stage 1 sign-off)
 ### Stage 3 — Destination-based tax, product tax classes, seller tax notices, 1099-K setup (not started)
+
+## Shipping Margin Revenue (Dec 1, 2026)
+- [x] Rules, private label-cost recording, seller label options without prices, Owner Finance section — built and tested (86 isolated database checks, 26 app tests)
+- [ ] Apply the database change — waits for your approval (.lovable/reviews/shipping-margin-revenue.md)
+- [ ] Who covers a label shortfall (PullBid Live vs seller) — waits for your answer; Seller Agreement wording follows it
+- [ ] How sellers choose a label with prices hidden — waits for your answer
+- [ ] After approval: buy a test-mode label through the seller screen and confirm Owner Finance with your sign-in
+- [ ] Label re-issue fees to sellers never record today (silent failure) — needs your decision

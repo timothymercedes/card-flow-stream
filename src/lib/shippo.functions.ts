@@ -9,6 +9,8 @@ import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
 import { packageProtection, shippoExtra, labelRefundable } from "@/lib/shippingProtection";
 import { verifyBuyerPayment } from "./stripeOwnership";
+import { labelChoiceAllowed, sellerLabelOptions } from "./shippingMargin";
+import { recordLabelPurchase, recordLabelRefund } from "./shippingMargin.server";
 import { minimalQuoteOrigin, quoteContextSchema, resolveQuoteSellerId, sellerAuthorizesQuotes, type QuoteListing, type QuoteOrder, type QuoteSeller } from "./shippingQuoteAccess";
 
 /**
@@ -109,7 +111,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
 
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
+      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, is_giveaway, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
@@ -190,8 +192,16 @@ export const getShippoRates = createServerFn({ method: "POST" })
       currency: r.currency,
       days: r.estimated_days,
     }));
-    const rates = sortRatesCheapestFirst(rawRates);
-    const recommended = pickRecommendedRate(rates) as any;
+    const pricedRates = sortRatesCheapestFirst(rawRates);
+    // Shipping-cost privacy: sellers get carrier, service and speed only, limited to options the
+    // buyer's shipping payment covers (cheapest when none fit). Giveaway hosts are billed the exact
+    // label cost on their own card, so they still see it.
+    const hostPaysLabel = !!(order as any).is_giveaway;
+    const rates: any[] = hostPaysLabel
+      ? pricedRates
+      : sellerLabelOptions(pricedRates as any, Math.round(Number((order as any).shipping_amount ?? 0) * 100));
+    const picked = pickRecommendedRate(pricedRates) as any;
+    const recommended = rates.find((r) => r.objectId === picked?.objectId) ?? rates[0] ?? null;
     await supabaseAdmin.from("orders").update({
       parcel_weight_oz: data.weightOz,
       parcel_dims: { lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn },
@@ -430,6 +440,17 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       shipmentExtra = shipment?.extra ?? null;
       const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: sellerAddr as any });
       if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
+      // PullBid Live pays for the label, so the seller may only use an option the buyer's shipping
+      // covers (or the cheapest one). Giveaway hosts pay the label themselves and may pick any.
+      if (!(order as any).is_giveaway) {
+        const toCents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+        const all = (Array.isArray(shipment?.rates) ? shipment.rates : []).map((r: any) => toCents(r?.amount)).filter((c: number) => c > 0);
+        const rateCents = toCents(rate?.amount);
+        const cheapest = all.length ? Math.min(...all) : rateCents;
+        if (!labelChoiceAllowed(rateCents, cheapest, toCents((order as any).shipping_amount))) {
+          throw new Error("That delivery option isn't available for this order. Refresh the options and pick again.");
+        }
+      }
     }
 
     // Packages worth $100+ must carry insurance; refuse rates quoted without it.
@@ -510,7 +531,8 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       shipping_status: "label_created",
       source: "shippo_label_purchase",
       message: `Label purchased via ${tx.rate?.provider ?? "carrier"}`,
-      raw: { tracking_number: tx.tracking_number, rate: tx.rate },
+      // Buyers and sellers can read this history: carrier and service only, never the label price.
+      raw: { tracking_number: tx.tracking_number, carrier: tx.rate?.provider ?? null, service: tx.rate?.servicelevel?.name ?? null },
     } as any);
 
     // Register webhook tracking with Shippo (best-effort) so we get scan updates
@@ -529,17 +551,16 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       console.error("Shippo track registration failed", e);
     }
 
-    // Phase 3: record real label cost + shipping margin → platform_revenue
-    if (!isReissue && labelCostCents > 0) {
-      const { error: marginErr } = await supabaseAdmin.rpc(
-        "record_label_purchase" as any,
-        {
-          _order_id: order.id,
-          _label_cost_cents: labelCostCents,
-          _carrier: tx.rate?.provider ?? null,
-        },
-      );
-      if (marginErr) console.error("record_label_purchase failed", marginErr);
+    // Shipping Margin Revenue: every label PullBid Live pays for is recorded privately (owner/admin
+    // only). Giveaway labels are billed to the host's own card below, so they are not part of it.
+    if (!isGiveaway && labelCostCents > 0) {
+      await recordLabelPurchase(supabaseAdmin as any, {
+        orderId: order.id,
+        transactionId: tx.object_id || null,
+        costCents: labelCostCents,
+        carrier: tx.rate?.provider ?? null,
+        service: tx.rate?.servicelevel?.name ?? null,
+      });
     }
 
     // Giveaway shipping → bill the host's saved card for the actual label cost.
@@ -647,6 +668,11 @@ export const refundShippoLabel = createServerFn({ method: "POST" })
     });
     const status = String(refund?.status || "QUEUED").toUpperCase();
     if (status === "ERROR") throw new Error("The carrier declined this refund.");
+    // The label cost only comes back once the carrier confirms; until then it still counts.
+    await recordLabelRefund(supabaseAdmin as any, {
+      orderId: (order as any).id, transactionId: String((order as any).label_transaction_id),
+      refundId: refund?.object_id ? String(refund.object_id) : null, status,
+    });
 
     await supabaseAdmin.from("orders").update({
       label_refund_status: status,
