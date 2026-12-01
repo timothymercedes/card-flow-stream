@@ -16,6 +16,7 @@ export const Route = createFileRoute("/api/public/stripe/test-webhook")({
       stripe = getTestStripe();
       event = await stripe.webhooks.constructEventAsync(await request.text(), signature, secret);
     } catch { return new Response("Invalid webhook", { status: 400 }); }
+    if (!event || typeof event !== "object") return new Response("Invalid webhook", { status: 400 });
     // A live event signed for this address is never applied to anything.
     if (event.livemode !== false) return Response.json({ received: true, ignored: "not a test event" });
     if (event.type !== "account.updated" && event.type !== "capability.updated") return Response.json({ received: true, ignored: event.type });

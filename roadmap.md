@@ -25,9 +25,14 @@
 - [x] Seller status (not started / incomplete / pending / restricted / complete) from what Stripe actually enabled, incl. transfers; Seller Hub and Payouts read it
 - [x] Real seller's profile status corrected to complete (it was never written by any code; only the Stripe account table was)
 - [x] Test-mode webhook address built (/api/public/stripe/test-webhook): test events only, own signing secret, writes only the test table
-- [ ] Owner: add STRIPE_TEST_SECRET_KEY — blocks every step below
-- [ ] Create the test-mode webhook in Stripe and add STRIPE_TEST_WEBHOOK_SECRET
-- [ ] Run the full test: new seller signs up in the app, completes Stripe-hosted test setup, account saved against the right seller, webhook sync, Seller Hub status, retry/resume/isolation, transfer eligibility with test funds
+- [x] STRIPE_TEST_SECRET_KEY and STRIPE_TEST_WEBHOOK_SECRET saved (Dec 1); test-mode webhook we_…WTaVl created in Stripe test mode for the preview address (account.updated, capability.updated, connected accounts)
+- [x] Test seller signed up in the app: accepted agreements, Payouts created one Stripe Express test account, saved against the right seller in the test table, retry resumed the same account, Payouts showed "Setup not finished"
+- [x] Webhook sync: Stripe delivered a real test update to the preview and the test row was refreshed; unsigned, wrong-secret, altered, stale, live-marked and real-seller-account messages were refused or ignored
+- [x] Fake-money seller transfers in Stripe test mode (SCT_OWN_TEST_KEY=1 bun scripts/sct-sandbox/run.ts): 10% and 30% tier releases, no double pay, over-transfer refused, partial/full refund take-backs — 14 pass
+- [ ] FAILED: refund after the seller's share was already sent — Stripe refused for insufficient platform balance; the hold-funds design must take back the seller transfer before (or together with) the buyer refund
+- [ ] Finish Stripe's hosted test form as a person (Stripe shows a human-check puzzle the agent cannot solve): owner opens Payouts in the preview, clicks Connect, uses the "Use test…" buttons; then confirm status turns Ready, Seller Hub shows it, and transfers are enabled
+- [ ] Seller Hub payout status in the browser while signed in — not checked
+- [ ] scripts/tests/live-auction-security/verify_auction_guards.sh no longer runs (points at a retired file); repair the script before relying on it
 - [ ] Other real-key payment paths (tips, promotions, saved cards, revenue pages) still use the live key on built preview addresses — needs your decision before changing
 - [ ] Live Stripe webhook does not yet send seller account updates (needs your approval to change live Stripe settings)
 
