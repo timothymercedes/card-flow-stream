@@ -87,7 +87,7 @@ BEGIN
   IF v_order_id IS NULL THEN
     INSERT INTO public.shipping_scans(order_id, scanned_by, code, kind, result, carrier, suggested_status, ai_confidence, ai_metadata)
       VALUES (NULL, auth.uid(), _code, _kind,
-        CASE WHEN EXISTS (SELECT 1 FROM public.orders o WHERE o.tracking_number = _code) THEN 'mismatch' ELSE 'unmatched' END,
+        'unmatched',
         _carrier, _suggested_status, _confidence, _metadata);
     order_id := NULL; prev_status := NULL; new_status := NULL; result := 'unmatched';
     RETURN NEXT; RETURN;

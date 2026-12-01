@@ -40,3 +40,5 @@ DO $$ BEGIN PERFORM * FROM register_shipping_scan('TRACKA000001'); RAISE EXCEPTI
 EXCEPTION WHEN OTHERS THEN IF SQLERRM <> 'Not authorized' THEN RAISE; END IF; RAISE NOTICE 'ok: signed-out register refused'; END $$;
 DO $$ BEGIN PERFORM * FROM apply_ai_shipment_scan('TRACKA000001'); RAISE EXCEPTION 'FAIL: signed-out apply allowed';
 EXCEPTION WHEN OTHERS THEN IF SQLERRM <> 'Not authorized' THEN RAISE; END IF; RAISE NOTICE 'ok: signed-out apply refused'; END $$;
+-- A photo scan of someone else's tracking number is recorded exactly like an unknown code.
+SELECT pg_temp.ok((SELECT count(*)=0 FROM shipping_scans WHERE result='mismatch'), 'no scan row reveals that another seller order exists');
