@@ -3,6 +3,7 @@ import { isMissingRpc as isMissingDisputeRpc } from "./disputeWorkflow";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkOrderPaymentSettled, splitByPaidInventory } from "@/lib/orderSettlement";
 import { getStripe } from "@/lib/stripe.server";
+import { saveConnectSnapshot } from "@/lib/connectStatus";
 
 /** Preserve the existing oversell protection for both legacy and atomic fulfillment. */
 async function idsPassingPaidInventory(pi: any, ids: string[]): Promise<string[]> {
@@ -102,17 +103,8 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
         try {
           switch (event.type) {
             case "account.updated": {
-              const account: any = event.data.object;
-              await supabaseAdmin
-                .from("stripe_accounts")
-                .update({
-                  charges_enabled: account.charges_enabled,
-                  payouts_enabled: account.payouts_enabled,
-                  details_submitted: account.details_submitted,
-                  country: account.country,
-                  default_currency: account.default_currency,
-                })
-                .eq("stripe_account_id", account.id);
+              // Live events only reach this point; the live table and the seller's profile status move together.
+              await saveConnectSnapshot(supabaseAdmin as any, "live", event.data.object as any);
               break;
             }
             case "payment_intent.succeeded": {

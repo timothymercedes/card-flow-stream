@@ -17,13 +17,14 @@ export function bazaarCheckoutReturnUrl(origin: string, orderId: string): string
 }
 
 /** Approved destinations only. Checkout never accepts redirect parameters or alternate paths. */
-export function validatePaymentReturnUrl(raw: string, configured: string | undefined, checkout = true): string {
+export function validatePaymentReturnUrl(raw: string, configured: string | undefined, checkout = true, previewAllowed = checkout): string {
   try {
     const url = new URL(raw);
     const origin = trustedCheckoutOrigin(configured);
     // Localhost and this project's preview are permitted only for sandbox confirmation.
-    const preview = url.origin === "http://localhost:8080" || url.origin === "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app";
-    if (url.username || url.password || url.hash || (!productionOrigins.has(url.origin) && !(checkout && preview))) throw new Error();
+    const preview = url.origin === "http://localhost:8080" || url.origin === "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app"
+      || url.origin === "https://project--c81c8301-d89c-4830-8ab7-06f678968bc1-dev.lovable.app";
+    if (url.username || url.password || url.hash || (!productionOrigins.has(url.origin) && !(previewAllowed && preview))) throw new Error();
     if (checkout) {
       if (url.pathname !== "/checkout/return") throw new Error();
       for (const key of url.searchParams.keys()) if (!["test", "session_id"].includes(key)) throw new Error();

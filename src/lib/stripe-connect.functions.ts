@@ -12,11 +12,13 @@ import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
 import { assertActiveBearer, requestReadClient } from "./securityAccount.server";
 import { deliverySelectionSchema } from "./buyerDelivery";
+import { connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectStatus";
+import { connectStripe, currentConnectEnv } from "./connectEnv.server";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
-function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }) {
-  data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"], false);
-  data.refreshUrl = validatePaymentReturnUrl(data.refreshUrl, process.env["PUBLIC_APP_URL"], false);
+function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }, previewAllowed = false) {
+  data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"], false, previewAllowed);
+  data.refreshUrl = validatePaymentReturnUrl(data.refreshUrl, process.env["PUBLIC_APP_URL"], false, previewAllowed);
 }
 
 async function getOptionalPaymentActor() {
@@ -40,7 +42,8 @@ export const getStripePublishableKey = createServerFn({ method: "GET" }).handler
 });
 
 /**
- * Create or retrieve a Stripe Express account for the seller and return an onboarding link.
+ * Create or reuse the seller's own Stripe Express account and return an onboarding link.
+ * Previews use Stripe test mode and a separate test table; only the published site uses real accounts.
  */
 export const createConnectOnboardingLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -51,42 +54,38 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    assertAppReturnUrls(data);
-    if (import.meta.env.DEV) throw new Error("Seller bank setup is unavailable in preview; no live account was changed.");
+    const env = currentConnectEnv();
+    assertAppReturnUrls(data, env === "test");
     await assertCurrentPaymentActor(context.supabase, userId);
-    const stripe = getStripe();
+    const stripe = connectStripe(env);
+    const accounts = () => (supabaseAdmin as any).from(connectTable(env));
 
-    // Look up existing account
-    const { data: existing, error: lookupError } = await supabaseAdmin
-      .from("stripe_accounts")
-      .select("stripe_account_id")
-      .eq("seller_id", userId)
-      .maybeSingle();
-
-    if (lookupError) throw new Error("Seller account lookup is unavailable.");
-    let stripeAccountId = (existing as any)?.stripe_account_id as string | undefined;
+    const readOwn = async () => {
+      const { data: existing, error } = await accounts().select("stripe_account_id").eq("seller_id", userId).maybeSingle();
+      if (error) throw new Error("Seller account lookup is unavailable.");
+      return (existing as any)?.stripe_account_id as string | undefined;
+    };
+    let stripeAccountId = await readOwn();
 
     if (!stripeAccountId) {
-      // Get email from auth
       const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
       const email = userData.user?.email;
-
+      // The same key on a retry returns the same Stripe account instead of creating a second one.
       const account = await stripe.accounts.create({
         type: "express",
-        email,
+        ...(email ? { email } : {}),
         capabilities: {
           card_payments: { requested: true },
           transfers: { requested: true },
         },
         metadata: { seller_id: userId },
-      });
+      }, { idempotencyKey: `connect-account:${env}:${userId}` });
+      const { error: saveError } = await accounts().insert({ seller_id: userId, stripe_account_id: account.id });
+      if (saveError) {
+        // A second click may have saved it first; anything else is a real failure.
+        if ((await readOwn()) !== account.id) throw new Error("Seller account could not be saved.");
+      }
       stripeAccountId = account.id;
-
-      const { error: saveError } = await supabaseAdmin.from("stripe_accounts").insert({
-        seller_id: userId,
-        stripe_account_id: stripeAccountId,
-      });
-      if (saveError) throw new Error("Seller account could not be saved.");
     }
 
     await verifyConnectOwner(stripe, stripeAccountId, userId);
@@ -98,11 +97,11 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
       type: "account_onboarding",
     });
 
-    return { url: link.url, stripeAccountId };
+    return { url: link.url, stripeAccountId, environment: env };
   });
 
 /**
- * Sync the seller's Stripe account status (charges_enabled, payouts_enabled, details_submitted).
+ * Read the seller's account from Stripe and store what Stripe has actually enabled.
  */
 export const syncConnectAccountStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -111,12 +110,12 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     try {
-      if (import.meta.env.DEV) return { connected: false as const, error: "Live seller account sync is disabled in preview." };
+      const env = currentConnectEnv();
       await assertCurrentPaymentActor(context.supabase, userId);
-      const stripe = getStripe();
+      const stripe = connectStripe(env);
 
-      const { data: row } = await supabaseAdmin
-        .from("stripe_accounts")
+      const { data: row } = await (supabaseAdmin as any)
+        .from(connectTable(env))
         .select("stripe_account_id")
         .eq("seller_id", userId)
         .maybeSingle();
@@ -127,23 +126,17 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
 
       const account = await verifyConnectOwner(stripe, (row as any).stripe_account_id, userId);
       await assertCurrentPaymentActor(context.supabase, userId);
-
-      await supabaseAdmin
-        .from("stripe_accounts")
-        .update({
-          charges_enabled: (account as any).charges_enabled,
-          payouts_enabled: (account as any).payouts_enabled,
-          details_submitted: (account as any).details_submitted,
-          country: (account as any).country,
-          default_currency: (account as any).default_currency,
-        })
-        .eq("seller_id", userId);
+      const saved = await saveConnectSnapshot(supabaseAdmin as any, env, account as any);
+      if (!saved || saved.sellerId !== userId) throw new Error("Seller account ownership could not be verified.");
 
       return {
         connected: true as const,
-          charges_enabled: (account as any).charges_enabled,
-          payouts_enabled: (account as any).payouts_enabled,
-          details_submitted: (account as any).details_submitted,
+        charges_enabled: saved.chargesEnabled,
+        payouts_enabled: saved.payoutsEnabled,
+        details_submitted: saved.detailsSubmitted,
+        transfers_active: saved.transfersActive,
+        onboarding_status: saved.status,
+        environment: env,
       };
     } catch (e: any) {
       // Never log provider response bodies.
@@ -154,6 +147,11 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
     }
   });
 
+/** Which Stripe mode this address uses for seller payout setup, and whether test mode is ready. */
+export const getConnectEnvironment = createServerFn({ method: "GET" }).handler(async () => {
+  const environment = currentConnectEnv();
+  return { environment, ready: environment === "live" || isStripeTestKey(process.env["STRIPE_TEST_SECRET_KEY"]) };
+});
 
 /**
  * Get the seller's current Connect status from our database.
@@ -163,13 +161,17 @@ export const getMyConnectStatus = createServerFn({ method: "GET" }).handler(asyn
   if (!actor) return null;
 
   try {
-    const { data, error } = await actor.db
-      .from("stripe_accounts")
-      .select("stripe_account_id, charges_enabled, payouts_enabled, details_submitted, deliveries_count")
+    const environment = currentConnectEnv();
+    const columns = environment === "live"
+      ? "stripe_account_id, charges_enabled, payouts_enabled, details_submitted, deliveries_count"
+      : "stripe_account_id, charges_enabled, payouts_enabled, details_submitted, transfers_active, onboarding_status";
+    const { data, error } = await (actor.db as any)
+      .from(connectTable(environment))
+      .select(columns)
       .eq("seller_id", actor.userId)
       .maybeSingle();
     if (error) throw error;
-    return data ?? null;
+    return data ? { ...(data as Record<string, unknown>), environment } : null;
   } catch (error) {
     void error;
     return null;
@@ -830,11 +832,11 @@ export const createConnectLoginLink = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (import.meta.env.DEV) throw new Error("Live seller dashboard access is disabled in preview.");
+    const env = currentConnectEnv();
     await assertCurrentPaymentActor(context.supabase, userId);
-    const stripe = getStripe();
-    const { data: row } = await supabaseAdmin
-      .from("stripe_accounts")
+    const stripe = connectStripe(env);
+    const { data: row } = await (supabaseAdmin as any)
+      .from(connectTable(env))
       .select("stripe_account_id")
       .eq("seller_id", userId)
       .maybeSingle();
@@ -858,13 +860,13 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    assertAppReturnUrls(data);
+    const env = currentConnectEnv();
+    assertAppReturnUrls(data, env === "test");
     if ((context as any).claims?.aal !== "aal2") throw new Error("Two-step verification is required to change payout details.");
-    if (import.meta.env.DEV) throw new Error("Seller bank changes are disabled in preview; no live account was changed.");
     await assertCurrentPaymentActor(context.supabase, userId);
-    const stripe = getStripe();
-    const { data: row } = await supabaseAdmin
-      .from("stripe_accounts")
+    const stripe = connectStripe(env);
+    const { data: row } = await (supabaseAdmin as any)
+      .from(connectTable(env))
       .select("stripe_account_id")
       .eq("seller_id", userId)
       .maybeSingle();
@@ -908,7 +910,7 @@ export const adminCreateConnectLoginLink = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (import.meta.env.DEV) throw new Error("Live seller dashboard access is disabled in preview.");
+    if (currentConnectEnv() !== "live") throw new Error("Live seller dashboard access is disabled in preview.");
     const { data: roles, error: roleError } = await context.supabase
       .from("user_roles")
       .select("role")

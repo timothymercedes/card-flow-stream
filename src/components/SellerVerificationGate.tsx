@@ -8,6 +8,7 @@ import { useTutorialMode } from "@/lib/tutorialMode";
 import {
   createConnectOnboardingLink,
   syncConnectAccountStatus,
+  getConnectEnvironment,
 } from "@/lib/stripe-connect.functions";
 import { toast } from "sonner";
 
@@ -19,7 +20,7 @@ import { toast } from "sonner";
  *
  * Pairs with SellerAgreementGate (legal acceptance).
  */
-export function SellerVerificationGate({ children }: { children: React.ReactNode }) {
+export function SellerVerificationGate({ children, setupPage = false }: { children: React.ReactNode; setupPage?: boolean }) {
   const { user, loading } = useAuth();
   const tutorial = useTutorialMode();
   const [checking, setChecking] = useState(true);
@@ -28,6 +29,7 @@ export function SellerVerificationGate({ children }: { children: React.ReactNode
   const [busy, setBusy] = useState(false);
   const createLink = useServerFn(createConnectOnboardingLink);
   const sync = useServerFn(syncConnectAccountStatus);
+  const getEnvironment = useServerFn(getConnectEnvironment);
 
   useEffect(() => {
     if (tutorial) {
@@ -41,6 +43,12 @@ export function SellerVerificationGate({ children }: { children: React.ReactNode
       return;
     }
     (async () => {
+      // The payout setup page stays open in Stripe test mode so a test seller can connect there;
+      // selling pages keep checking the real account.
+      if (setupPage) {
+        const mode = await getEnvironment().catch(() => null);
+        if (mode?.environment === "test") { setVerified(true); setChecking(false); return; }
+      }
       const { data } = await supabase
         .from("stripe_accounts" as any)
         .select("charges_enabled, payouts_enabled, details_submitted")
@@ -51,7 +59,7 @@ export function SellerVerificationGate({ children }: { children: React.ReactNode
       setSubmitted(!!sa.details_submitted);
       setChecking(false);
     })();
-  }, [user, loading, tutorial]);
+  }, [user, loading, tutorial, setupPage]);
 
   if (tutorial) return <>{children}</>;
   if (loading || checking) return null;

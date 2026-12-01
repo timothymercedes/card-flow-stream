@@ -9,6 +9,7 @@ import {
   getMyConnectStatus,
   createConnectLoginLink,
   createConnectUpdateLink,
+  getConnectEnvironment,
 } from "@/lib/stripe-connect.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -54,11 +55,15 @@ function PayoutsPage() {
   const createLink = useServerFn(createConnectOnboardingLink);
   const loginLink = useServerFn(createConnectLoginLink);
   const updateLink = useServerFn(createConnectUpdateLink);
+  const getEnvironment = useServerFn(getConnectEnvironment);
 
   const [status, setStatus] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [needMfa, setNeedMfa] = useState(false);
+  const [mode, setMode] = useState<{ environment: "test" | "live"; ready: boolean } | null>(null);
+
+  useEffect(() => { getEnvironment().then(setMode).catch(() => setMode(null)); }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -160,16 +165,24 @@ function PayoutsPage() {
     );
   }
 
-  const ready = status?.charges_enabled && status?.payouts_enabled;
+  const ready = status?.charges_enabled && status?.payouts_enabled && status?.details_submitted && status?.transfers_active !== false;
+  const statusLabel = ({ incomplete: "Setup not finished", pending: "Stripe is reviewing your details", restricted: "Stripe needs more information", complete: "Ready to receive payouts" } as Record<string, string>)[String(status?.onboarding_status ?? "")];
 
   return (
     <AppShell>
     <SellerAgreementGate>
-    <SellerVerificationGate>
+    <SellerVerificationGate setupPage>
     <div className="mx-auto w-full max-w-2xl px-4 py-8 space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Payouts</h1>
-        {import.meta.env.DEV && <p role="status" className="mt-2 text-sm text-muted-foreground">Preview only — live seller bank setup and withdrawals are disabled. No real funds will move.</p>}
+        {mode?.environment === "test" && (
+          <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+            <strong>Stripe test mode.</strong>{" "}
+            {mode.ready
+              ? "Payout setup here creates a test account only. No real bank details are needed and no real funds will move."
+              : "Test payout setup is not switched on yet, so accounts cannot be connected from this preview."}
+          </p>
+        )}
         <p className="text-muted-foreground">Connect your Stripe account to receive payments from buyers.</p>
       </div>
 
@@ -200,6 +213,8 @@ function PayoutsPage() {
               <StatusRow label="Charges enabled" ok={!!status.charges_enabled} />
               <StatusRow label="Payouts enabled" ok={!!status.payouts_enabled} />
               <StatusRow label="Details submitted" ok={!!status.details_submitted} />
+              {typeof status.transfers_active === "boolean" && <StatusRow label="Can receive transfers" ok={status.transfers_active} />}
+              {statusLabel && <div className="col-span-2 text-muted-foreground">Status: <span className="font-medium text-foreground">{statusLabel}</span></div>}
               <div className="text-muted-foreground">
                 Deliveries: <span className="text-foreground font-medium">{status.deliveries_count ?? 0}</span>
               </div>

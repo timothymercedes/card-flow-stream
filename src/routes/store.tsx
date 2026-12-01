@@ -4,6 +4,7 @@ import { SellerCommissionCard } from "@/components/SellerCommissionCard";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { refundOrderAction } from "@/lib/order-actions.functions";
+import { getConnectEnvironment, getMyConnectStatus } from "@/lib/stripe-connect.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -279,6 +280,8 @@ function SellerHub() {
   const [refunding, setRefunding] = useState<string | null>(null);
   const refundOrderServer = useServerFn(refundOrderAction);
   const markEnvelopeMailed = useServerFn(markEnvelopeMailedFn);
+  const connectEnvironment = useServerFn(getConnectEnvironment);
+  const connectStatus = useServerFn(getMyConnectStatus);
 
   async function refundBuyer(o: any) {
     if (!window.confirm(`Refund $${Number((o.amount || 0) + (o.shipping_amount || 0)).toFixed(2)} to ${o.ship_name || "the buyer"}? This pulls funds back from your payout and cannot be undone.`)) return;
@@ -334,6 +337,11 @@ function SellerHub() {
     setReviews(revs.data || []);
     const pp = prof.data as any;
     setPayoutStatus(pp?.stripe_onboarding_status || "not_started");
+    // The payout account itself is the source of truth (test account in previews, real one when published).
+    Promise.all([connectEnvironment(), connectStatus()]).then(([mode, acct]: [any, any]) => {
+      if (acct) setPayoutStatus(acct.onboarding_status ?? (acct.charges_enabled && acct.payouts_enabled && acct.details_submitted ? "complete" : "incomplete"));
+      else if (mode?.environment === "test") setPayoutStatus("not_started");
+    }).catch(() => {});
     setSellerStanding({
       payout_hold: pp?.payout_hold ?? false,
       late_shipment_count: pp?.late_shipment_count ?? 0,

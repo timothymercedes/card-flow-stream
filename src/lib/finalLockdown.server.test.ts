@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertBuyerCustomer, assertConnectOwner, ownedCustomers, verifyBuyerPayment, verifyConnectOwner, assertCurrentPaymentActor, resolveOwnedCustomer, verifyOfferIntent } from "./stripeOwnership";
-const state = vi.hoisted(() => ({ rows: {} as Record<string, any[]>, provider: null as any, adminReads: 0, reads: [] as string[], writes: [] as string[], failure: false, active: true, identity: "caller" }));
+const state = vi.hoisted(() => ({ rows: {} as Record<string, any[]>, provider: null as any, adminReads: 0, reads: [] as string[], writes: [] as string[], failure: false, active: true, identity: "caller", url: "https://pullbidlive.com/", testProvider: null as any }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const b: any = { middleware: () => b, inputValidator: () => b, handler: (h: any) => h }; return b; } }));
-vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://app.invalid") }));
+vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request(state.url) }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("./securityAccount.server", () => ({ assertActiveBearer: vi.fn(), requestReadClient: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { state.adminReads++; return client(false); } }));
 vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [] }));
-vi.mock("@/lib/stripe.server", () => ({ getStripe: () => state.provider, calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
+vi.mock("@/lib/stripe.server", () => ({ getStripe: () => state.provider, getTestStripe: () => { if (!state.testProvider) throw new Error("Stripe test mode is not set up yet"); return state.testProvider; }, calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
 import { getTradeDiscovery, getTradeBuilderData, createTrade, respondToTrade } from "./trades.functions";
 import { existsSync, readFileSync } from "node:fs";
@@ -33,13 +33,13 @@ function client(rls: boolean) {
       maybeSingle: async () => ({ data: rows[0] ?? null, error: state.failure ? {} : null }),
       then: (resolve: any) => Promise.resolve({ data: rows, error: state.failure ? {} : null }).then(resolve),
     }; return q;
-  }, auth: { getUser: async () => ({ data: { user: { id: state.identity } }, error: null }) },
+  }, auth: { getUser: async () => ({ data: { user: { id: state.identity } }, error: null }), admin: { getUserById: async () => ({ data: { user: { email: "fixture@example.invalid" } }, error: null }) } },
     rpc: async (name: string) => ({ data: name === "security_actor_active" ? state.active : name === "security_current_staff" ? (state.rows["user_roles"] ?? []).some((r) => r.user_id === "caller" && ["admin", "owner"].includes(r.role)) : true, error: null }) };
 }
 const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2" } } });
 beforeEach(() => {
-  vi.stubEnv("DEV", false); vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External calls forbidden."); }));
-  state.adminReads = 0; state.reads = []; state.writes = []; state.failure = false; state.active = true; state.identity = "caller";
+  vi.stubEnv("DEV", false); vi.stubEnv("LIVE_SELLER_SALES_RELEASED", "true"); vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External calls forbidden."); }));
+  state.url = "https://pullbidlive.com/"; state.testProvider = null; state.adminReads = 0; state.reads = []; state.writes = []; state.failure = false; state.active = true; state.identity = "caller";
   state.rows = { stripe_accounts: [{ seller_id: "caller", stripe_account_id: "acct_fixture" }], user_roles: [{ user_id: "caller", role: "admin" }] };
   state.provider = { accounts: { retrieve: vi.fn(async () => ({ id: "acct_fixture", metadata: { seller_id: "caller" } })), createLoginLink: vi.fn(async () => ({ url: "owner-link" })) }, accountLinks: { create: vi.fn(async () => ({ url: "owner-link" })) } };
 });
@@ -121,6 +121,52 @@ describe("actual Connect link handlers with fixture provider only", () => {
   it("refuses payout-detail changes without two-step verification", async () => {
     await expect((createConnectUpdateLink as any)({ data: urls, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal1" } } })).rejects.toThrow("Two-step verification");
     expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
+  });
+
+  describe("previews use Stripe test mode only", () => {
+    const previewUrls = { returnUrl: "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app/payouts?from=stripe", refreshUrl: "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app/payouts" };
+    const testProvider = () => ({ accounts: { retrieve: vi.fn(async (id: string) => ({ id, metadata: { seller_id: "caller" } })), create: vi.fn(async () => ({ id: "acct_testnew" })), createLoginLink: vi.fn(async () => ({ url: "test-login" })) }, accountLinks: { create: vi.fn(async () => ({ url: "test-link" })) } });
+    beforeEach(() => { state.url = "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app/_serverFn/x"; });
+    it.each([createConnectLoginLink, createConnectUpdateLink, createConnectOnboardingLink])("never falls back to the live key when the test key is missing", async (fn) => {
+      await expect(run(fn, previewUrls)).rejects.toThrow("Stripe test mode is not set up yet");
+      expect(state.provider.accounts.retrieve).not.toHaveBeenCalled(); expect(state.provider.accountLinks.create).not.toHaveBeenCalled();
+      expect(state.writes).toEqual([]);
+    });
+    it("creates one test account for a new seller and saves it only in the test table", async () => {
+      state.testProvider = testProvider();
+      // The seller already has a real account; a preview must neither read nor reuse it.
+      expect(await run(createConnectOnboardingLink, previewUrls)).toMatchObject({ url: "test-link", stripeAccountId: "acct_testnew", environment: "test" });
+      expect(state.testProvider.accounts.create).toHaveBeenCalledWith(expect.objectContaining({ type: "express", metadata: { seller_id: "caller" }, capabilities: { card_payments: { requested: true }, transfers: { requested: true } } }), { idempotencyKey: "connect-account:test:caller" });
+      expect(state.writes).toEqual(["stripe_test_accounts"]); expect(state.reads).not.toContain("stripe_accounts");
+      expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
+      expect(state.testProvider.accountLinks.create).toHaveBeenCalledWith(expect.objectContaining({ account: "acct_testnew", type: "account_onboarding", return_url: previewUrls.returnUrl }));
+    });
+    it("resumes the existing test account instead of creating another", async () => {
+      state.testProvider = testProvider(); state.rows["stripe_test_accounts"] = [{ seller_id: "caller", stripe_account_id: "acct_testexisting" }];
+      expect(await run(createConnectOnboardingLink, previewUrls)).toMatchObject({ stripeAccountId: "acct_testexisting" });
+      expect(state.testProvider.accounts.create).not.toHaveBeenCalled(); expect(state.writes).toEqual([]);
+    });
+    it("refuses a test account that Stripe says belongs to another seller", async () => {
+      state.testProvider = testProvider(); state.rows["stripe_test_accounts"] = [{ seller_id: "caller", stripe_account_id: "acct_testexisting" }];
+      state.testProvider.accounts.retrieve.mockResolvedValue({ id: "acct_testexisting", metadata: { seller_id: "other" } });
+      await expect(run(createConnectOnboardingLink, previewUrls)).rejects.toThrow("Seller account ownership could not be verified.");
+      expect(state.testProvider.accountLinks.create).not.toHaveBeenCalled();
+    });
+    it("another seller's test account is never returned to the caller", async () => {
+      state.testProvider = testProvider(); state.rows["stripe_test_accounts"] = [{ seller_id: "other", stripe_account_id: "acct_testother" }];
+      expect(await run(createConnectOnboardingLink, previewUrls)).toMatchObject({ stripeAccountId: "acct_testnew" });
+      expect(state.testProvider.accountLinks.create).not.toHaveBeenCalledWith(expect.objectContaining({ account: "acct_testother" }));
+    });
+    it("staff login links to real seller dashboards stay unavailable", async () => {
+      state.testProvider = testProvider();
+      await expect(run(adminCreateConnectLoginLink, { sellerId: "caller" })).rejects.toThrow("disabled in preview");
+      expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
+    });
+  });
+  it("the published site keeps using the real account and refuses preview return addresses", async () => {
+    await expect(run(createConnectOnboardingLink, { returnUrl: "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app/payouts?from=stripe", refreshUrl: "https://pullbidlive.com/payouts" })).rejects.toThrow("Invalid payment return address.");
+    expect(await run(createConnectOnboardingLink, urls)).toMatchObject({ environment: "live", stripeAccountId: "acct_fixture" });
+    expect(state.reads).not.toContain("stripe_test_accounts");
   });
 
   it.each([createConnectLoginLink, createConnectUpdateLink, createConnectOnboardingLink])("denies suspended actors before any provider lookup", async (fn) => {

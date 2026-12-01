@@ -18,6 +18,19 @@
 
 # Current work
 
+## Seller payout setup in Stripe test mode (Dec 1, 2026)
+- [x] Previews use only a dedicated Stripe test key (STRIPE_TEST_SECRET_KEY, must start sk_test_) and never fall back to the live key; the published site keeps the real account
+- [x] Test seller accounts saved in their own test-only table (0109/0110, approved Dec 1; 21 throwaway-database checks pass); real payout accounts untouched
+- [x] One account per seller on retries, resume of unfinished setup, and ownership checks — covered by tests in both modes
+- [x] Seller status (not started / incomplete / pending / restricted / complete) from what Stripe actually enabled, incl. transfers; Seller Hub and Payouts read it
+- [x] Real seller's profile status corrected to complete (it was never written by any code; only the Stripe account table was)
+- [x] Test-mode webhook address built (/api/public/stripe/test-webhook): test events only, own signing secret, writes only the test table
+- [ ] Owner: add STRIPE_TEST_SECRET_KEY — blocks every step below
+- [ ] Create the test-mode webhook in Stripe and add STRIPE_TEST_WEBHOOK_SECRET
+- [ ] Run the full test: new seller signs up in the app, completes Stripe-hosted test setup, account saved against the right seller, webhook sync, Seller Hub status, retry/resume/isolation, transfer eligibility with test funds
+- [ ] Other real-key payment paths (tips, promotions, saved cards, revenue pages) still use the live key on built preview addresses — needs your decision before changing
+- [ ] Live Stripe webhook does not yet send seller account updates (needs your approval to change live Stripe settings)
+
 ## Stage 1 — Stripe payment foundation (Dec 1, 2026) — see docs/stage1-payment-foundation-report.md
 - [x] Lock real seller sales (Marketplace checkout, live-show charges, offers) behind LIVE_SELLER_SALES_RELEASED; refunds marked complete only when Stripe confirms; tests pass
 - [ ] Publish so the lock is in force — real checkout is open on the published site until then; needs your authorization

@@ -1,5 +1,5 @@
 {
-  "ranAt": "2026-12-01T12:49:54.714Z",
+  "ranAt": "2026-12-01T14:54:12.970Z",
   "platform": "acct_1TTHMDCqPFhfPudT",
   "livemode": false,
   "seller": "",
@@ -12,7 +12,7 @@
     {
       "name": "buyer payment stays with the platform (no automatic seller transfer)",
       "ok": true,
-      "detail": "pi_3UhqVBCqPFhfPudT0QeNRzVb $100.00 succeeded, transfers at purchase: 0"
+      "detail": "pi_3UhsRTCqPFhfPudT10nMOvCh $100.00 succeeded, transfers at purchase: 0"
     },
     {
       "name": "failed buyer payment creates no charge and no transfer",
@@ -52,17 +52,17 @@
     {
       "name": "partial refund reverses the matching share of released seller funds",
       "ok": true,
-      "detail": "refund re_3UhqVBCqPFhfPudT0qmFDF06 $40.00 succeeded; nothing released yet, so no seller money to reverse"
+      "detail": "refund re_3UhsRTCqPFhfPudT1OXcAIcm $40.00 succeeded; nothing released yet, so no seller money to reverse"
     },
     {
       "name": "duplicate refund request with the same key refunds once",
       "ok": true,
-      "detail": "re_3UhqVBCqPFhfPudT0qmFDF06 returned again; charge refunded total 4000"
+      "detail": "re_3UhsRTCqPFhfPudT1OXcAIcm returned again; charge refunded total 4000"
     },
     {
       "name": "full refund of the rest reverses every remaining released cent",
       "ok": true,
-      "detail": "refund re_3UhqVBCqPFhfPudT085YdpkA status=succeeded; charge refunded 10000"
+      "detail": "refund re_3UhsRTCqPFhfPudT12MKfPyZ status=succeeded; charge refunded 10000"
     },
     {
       "name": "Stripe refuses reversing more than was transferred",
@@ -73,12 +73,12 @@
     {
       "name": "Stripe refuses refunding more than was charged",
       "ok": true,
-      "detail": "refused: Charge ch_3UhqVBCqPFhfPudT0mgoDW4j has already been refunded."
+      "detail": "refused: Charge ch_3UhsRTCqPFhfPudT1gGcq8S0 has already been refunded."
     },
     {
       "name": "refund before release needs no seller money",
       "ok": true,
-      "detail": "refund re_3UhqVICqPFhfPudT1EnrHQWo status=succeeded; transfers: 0"
+      "detail": "refund re_3UhsRaCqPFhfPudT1UTK97jf status=succeeded; transfers: 0"
     },
     {
       "name": "refund after seller already withdrew: who funds it",

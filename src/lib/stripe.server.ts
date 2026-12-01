@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
+import { isStripeTestKey } from "./connectStatus";
 
 let _stripe: Stripe | null = null;
 
@@ -10,6 +11,15 @@ export function getStripe(): Stripe {
     _stripe = new Stripe(key, { apiVersion: "2024-12-18.acacia" as any });
   }
   return _stripe;
+}
+
+/** Test-mode client for seller payout setup outside the published site. Refuses anything but a Stripe test key. */
+let _testStripe: Stripe | null = null;
+export function getTestStripe(): Stripe {
+  const key = process.env["STRIPE_TEST_SECRET_KEY"];
+  if (!isStripeTestKey(key)) throw new Error("Stripe test mode is not set up yet, so test seller accounts are unavailable.");
+  if (!_testStripe) _testStripe = new Stripe(key, { apiVersion: "2024-12-18.acacia" as any });
+  return _testStripe;
 }
 
 const getEnv = (key: string): string => {

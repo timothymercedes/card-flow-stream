@@ -764,6 +764,20 @@
       "when": 1796094405316,
       "tag": "0108_envelope_payout_release_and_queue_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796136744369,
+      "tag": "0109_stripe_test_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796136864430,
+      "tag": "0110_stripe_test_accounts_tighten_access",
+      "breakpoints": true
     }
   ]
 }
