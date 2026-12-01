@@ -86,10 +86,10 @@ def appendix(letter_, title):
 def h2(text):
     S.append(CondPageBreak(96)); S.append(_mark(Paragraph(esc(text), st_h2), 1, text))
 def h3(text): S.append(CondPageBreak(50)); S.append(Paragraph(esc(text), st_h3))
-def t(head, rows, widths, first_bold=True, keep=None):
+def t(head, rows, widths, first_bold=True, keep=None, compact=False):
     data = [[Paragraph(esc(c), st_head) for c in head]]
     for r in rows:
-        data.append([Paragraph(esc(c), st_cellb if (j == 0 and first_bold) else st_cell) for j, c in enumerate(r)])
+        data.append([Paragraph(esc(c), (PS("compact", fontName="DVB" if j == 0 and first_bold else "DV", fontSize=8, leading=10) if compact else (st_cellb if j == 0 and first_bold else st_cell))) for j, c in enumerate(r)])
     tot = float(sum(widths))
     tb = Table(data, colWidths=[CW * w / tot for w in widths], repeatRows=1)
     tb.setStyle(TableStyle([
@@ -359,7 +359,7 @@ note("First winner closes the listing", "When a listing allows several buying me
 h2("3.4 Search and discovery")
 b(["Search across all departments, with filters such as brand, price and department-specific details.",
    "Discover page, department pages and a Shop page.",
-   "Favorites (saved listings), a Wishlist that alerts the member when a wanted item is listed or offered for trade, and Bookmarks for shows.",
+   "Favorites (saved listings), a collectibles Wishlist that alerts the member when a wanted card is listed or offered for trade, and Bookmarks for shows.",
    "Promoted listings appear in the feed but never push a real search result out of place (Chapter 8)."])
 h2("3.5 Orders, cancellations, refunds and returns")
 flow(["Order created", "Paid", "Label made / mailed", "In transit", "Delivered", "Earnings released"])
@@ -512,7 +512,7 @@ t(["When", "What happens", "Status"], [
 p("A second hourly check, kept in the stored rules, also watches overdue orders: a daily reminder, a late mark 6 business days after payment, a payout hold and 14 days of reduced store visibility at 9 business days, and a staff audit entry at 14 business days. Because the 72-hour cancellation normally comes first, its later steps are rarely reached. Both checks were switched on at review time. {ACTIVE}")
 note("Not changed, and not yet a rule", "The 3-business-day deadline and the reminder, late-flag and 72-hour cancellation steps are unchanged in Version 1.1. A proposed requirement for a carrier acceptance scan within 24–48 hours on Marketplace and Live orders is still being finalized by the owner. It is {NOT IMPLEMENTED} and must not be quoted to sellers.")
 h2("7.3 Seller balances and payouts")
-note("The payout rule, stated plainly", "A seller can withdraw 10% of each delivered order's earnings at first. That rises to 30% at 50 lifetime deliveries, 70% at 75 and 95% at 100. The remaining 5% stays reserved under the current rules. Nothing is released by the passing of time. {ACTIVE}")
+note("The payout rule, stated plainly", "A seller can withdraw 10% of each delivered order's earnings at first. That rises to 30% at 50 lifetime deliveries, 70% at 75 and 95% at 100. The remaining 5% is permanently reserved under the verified current implementation. Nothing is released by the passing of time. {ACTIVE}")
 t(["Level", "Lifetime delivered orders", "Share the seller can withdraw", "Share still held"], [
  ["Starter", "0–49", "10%", "90%"],
  ["Bronze", "50–74", "30%", "70%"],
@@ -521,7 +521,7 @@ t(["Level", "Lifetime delivered orders", "Share the seller can withdraw", "Share
 ], [18, 28, 30, 24])
 b(["When earnings release: 4 hours after the carrier confirms delivery, for tracked orders. {ACTIVE}",
    "How the held share is paid: there is no date on which it unlocks. When a seller reaches the next level, the higher percentage is applied to all of their delivered orders, and the difference becomes available. {ACTIVE}",
-   "The last 5% has no release step in the current rules. Whether and when it is ever paid is an open owner decision (Chapter 19).",
+   "The final 5% is permanently reserved under the current implementation. It is not a time-based hold and does not unlock after 100 deliveries.",
    "A new seller's first 5 deliveries get extra screening. {ACTIVE}",
    "Envelope orders (trading cards under $20 mailed without tracking): the seller marks the order as mailed; earnings release when the buyer confirms receipt or 14 days after mailing with no problem reported, whichever comes first. No real order has used this yet. {ACTIVE}",
    "Earnings never release while a dispute, fraud review, chargeback, refund or staff hold is open. {ACTIVE}",
@@ -1094,7 +1094,7 @@ t(["#", "Finding", "Why it matters", "Recommendation"], [
  ["5", "Staffing for appeals: three administrators exist. One dispute where both sides appeal twice needs four different administrators for the appeals, besides whoever made the first decision.", "Appeals could stall.", "Add administrators, or decide how reviewers are shared between the two sides."],
  ["6", "Corrected legal wording is in the working copy only. Agreement version numbers were not raised.", "Customers still read the old wording until the site is published; existing members are not asked to accept the new wording.", "Authorize a publish; decide whether to raise the versions so members re-accept."],
  ["7", "Sales tax is collected by the platform from a simplified table of state rates. Registration and payment of that tax to the states were not reviewed.", "Rates may be wrong for some locations; the platform holds tax it must account for.", "Get tax advice; decide on a full tax service for Marketplace and Live."],
- ["8", "The last 5% of a seller's earnings has no release step.", "Sellers will ask when they receive it.", "Decide whether it is ever paid, and when."],
+ ["8", "The last 5% is permanently reserved under the verified current implementation.", "Sellers must understand it does not unlock with time or deliveries.", "Keep this disclosure clear. Any future reserve-policy change needs separate approval."],
  ["9", "Four demo streams from May 2026 are still marked live.", "They may be shown to visitors as live shows.", "End them from Admin → Recovery."],
  ["10", "No moderator or support accounts exist; three admins hold full access.", "Day-to-day work needs full-access accounts.", "Create limited accounts before adding team members."],
  ["11", "No real order, dispute or appeal has run under the current rules.", "Rules are tested but unproven with real customers.", "Run one full practice order, dispute and appeal with test accounts."],
@@ -1210,12 +1210,9 @@ t(["Section", "Coverage", "What could not be fully documented"], [
  ["16 Procedures", "Proposed", "Written for this handbook; need owner adoption."],
  ["18 Inventory", "Complete at feature level", "Not every individual screen control is listed."],
  ["1 Overview, 11 Community, 17 Troubleshooting, 19 Issues", "Complete", "—"],
-], [24, 24, 52])
-b(["Screenshots are not included. Most screens need a signed-in buyer, seller or staff account, and capturing them would have meant acting inside real accounts. They can be added in a later version.",
-   "Diagrams are simple step charts.",
-   "Figures are a snapshot of December 1, 2026 and will change."])
-sp(14)
-t(["Reviewed and approved by (owner)", "Date", "Version"], [["\u00a0<br/>\u00a0", "", "Version 1.1"]], [50, 25, 25], first_bold=False)
+], [24, 24, 52], compact=True)
+p("No customer screenshots are included. Diagrams are step charts. Figures are a December 1, 2026 snapshot and will change.")
+t(["Reviewed and approved by (owner)", "Date", "Version"], [["________________________", "____________", "Version 1.1"]], [50, 25, 25], first_bold=False)
 
 # ======================================================================= BUILD
 def build(out):

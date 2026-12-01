@@ -416,3 +416,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [~] Batch D: required insurance enforced in cart checkout; live-auction charges and fresh carrier quotes for offers/cart still open
 - [ ] Buyer "skip signature" checkbox at checkout (server ready)
 - [x] Shipping pricing rules: cards 1–2 free / 3+ from $0.80, $20+ tracked mailer, combined per seller, package rates for other goods, AI package estimate, server enforcement at checkout and live charges. Not browser-tested signed in; not published.
+
+## Handbook v1.1 and legal disclosures (Dec 1, 2026)
+- [x] Correct four legal pages without changing financial, shipping, dispute or database logic; nothing published.
+- [x] Incorporate full per-party sequential appeal policy and multi-category positioning, with division-specific rules.
+- [x] Generate and visually inspect the consolidated 59-page v1.1 PDF; 88 focused tests and eight desktop/phone legal checks passed; downloadable PDF and verification report delivered.
+- [ ] Appeal filing/review screens, cross-track owner independence and staffing: require separate implementation approval.
+- [ ] Automatic-cancellation refund execution: requires separately approved payment fix; existing cancellation logic preserved.
+- [ ] Publish corrected disclosures/reacceptance version: requires explicit owner authorization.

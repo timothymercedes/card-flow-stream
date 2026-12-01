@@ -49,3 +49,5 @@
 - Visitors get only an approved public store's https logo from the profile-look projection; personal layout/cover settings stay owner-only, so design settings never leak by profile id.
 - Marketplace accounting: see src/lib/AGENTS.md.
 - Bazaar home search shares the published-product query and cache key with the grid; match title/brand/department in the database before newest-product pagination. Price/stock pages preserve their bounded variant-first reads and expose further batches instead of declaring no matches while pages remain; joined catalog reads time out.
+
+- Legal dispute-appeal disclosures reuse LegalAppealPolicy; handbook generation stays in scripts/handbook outside app imports so document work cannot alter dispute or payment enforcement.
