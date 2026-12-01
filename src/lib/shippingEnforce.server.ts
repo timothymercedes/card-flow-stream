@@ -2,7 +2,7 @@
 // Recomputes combined shipping right before a charge so buyers always pay the
 // rule-based amount (and never less than estimated postage), whatever the
 // browser stored. Domestic only; international orders keep their carrier quote.
-import { classifyShipItem, quoteShipping, resolveShipMode, incrementalShippingCents, type ShipLine } from "./shippingRules";
+import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, incrementalShippingCents, type ShipLine } from "./shippingRules";
 
 type Db = any;
 type OrderLike = {
@@ -44,7 +44,7 @@ export async function applyCombinedShipping(db: Db, orders: OrderLike[]): Promis
     if (Number(l.height_in) > 0) parcel["heightIn"] = Number(l.height_in);
     const flatCents = cents(l.shipping_price);
     const mode = resolveShipMode(l.product_details?.shipping_mode, flatCents);
-    return { kind, quantity: Math.max(1, Number(o.quantity || 1)), valueCents: Math.max(0, cents(o.amount) - cents(o.shipping_amount)), parcel, mode, flatCents };
+    return { kind, quantity: Math.max(1, Number(o.quantity || 1)), valueCents: Math.max(0, cents(o.amount) - cents(o.shipping_amount)), parcel, mode, flatCents, cardShip: resolveCardShip(l.product_details?.card_shipping, l.product_details?.shipping_mode) };
   });
   const q = quoteShipping(lines);
   const sorted = [...eligible].sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));

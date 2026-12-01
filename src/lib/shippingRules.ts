@@ -1,7 +1,8 @@
 // PullBid Live shipping rules (pure, client-safe).
-// Individual raw trading cards: 1–2 cards ship free (seller absorbs postage);
-// 3+ cards start at $0.80 and rise with weight/packaging/carrier cost.
-// Card orders worth $20+ upgrade from an envelope to a tracked bubble mailer.
+// Individual raw trading cards (shipped in a top loader): 1–2 cards cost the
+// buyer $0.80; 3+ cards rise with weight. The seller may instead offer free
+// shipping (seller pays postage) or require a tracked bubble mailer.
+// Card orders worth $20+ always upgrade from an envelope to a tracked bubble mailer.
 // Everything else (slabs, sealed, bulk, accessories, general merchandise)
 // pays the real package cost. Buyers never pay less than estimated postage
 // on paid-shipping orders, so seller typos can't create shipping losses.
@@ -10,10 +11,22 @@
 export type ShipItemKind = "single_card" | "graded_card" | "sealed" | "bulk_lot" | "accessory" | "general";
 export type Parcel = { weightOz: number; lengthIn: number; widthIn: number; heightIn: number };
 
-export const CARD_FREE_MAX_COUNT = 2;
 export const CARD_START_CENTS = 80;
 export const CARD_TRACKED_VALUE_CENTS = 2000;
 const ENVELOPE_MAX_OZ = 3.5;
+/** Envelope plus one card in a top loader; each further top-loaded card adds the same. */
+const ENVELOPE_BASE_OZ = 0.2;
+const TOPLOADED_CARD_OZ = 0.4;
+
+/** A card listing's shipping choice: $0.80-start envelope, tracked mailer, or seller-paid. */
+export type CardShipOption = "standard" | "tracked" | "free";
+export function resolveCardShip(option: unknown, shippingMode?: unknown): CardShipOption {
+  if (option === "standard" || option === "tracked" || option === "free") return option;
+  return shippingMode === "free" ? "free" : "standard";
+}
+
+/** "Charizard in top loader" is a card; "25 top loaders" is a supply. */
+const PROTECTED_CARD = /(?:\b(?:in|with|inside|includes?|comes (?:in|with)|ships? (?:in|with)|shipped (?:in|with))|w\/|\+)\s*(?:(?:a|an|its|the|new|free|hard|soft|penny|rigid|semi[- ]?rigid|plastic)\s+)*(?:top ?loaders?|hard ?loaders?|sleeves?|card savers?)\b|\b(?:top ?loaders?|hard ?loaders?|sleeves?|card savers?)\s+included\b/g;
 
 const CARD_CATEGORIES = new Set([
   "pokemon", "one_piece", "magic", "mtg", "yugioh", "dragon_ball", "lorcana",
@@ -31,10 +44,11 @@ export function classifyShipItem(input: {
   title?: string | null;
   gradingCompany?: string | null;
 }): ShipItemKind {
-  const t = ` ${(input.title || "").toLowerCase()} `;
   const cat = (input.category || "").toLowerCase();
   const dept = (input.department || "").toLowerCase();
   const cardContext = isCardCategory(cat) && (!dept || dept === "collectibles" || dept === "trading_cards");
+  const raw = ` ${(input.title || "").toLowerCase()} `;
+  const t = cardContext && !/supplies|accessor/.test(cat) ? raw.replace(PROTECTED_CARD, " ") : raw;
   if (/supplies|accessor/.test(cat) || /\b(sleeves?|top ?loaders?|deck box|playmat|binder|card saver|penny sleeves?|storage box)\b/.test(t)) return cardContext || /supplies/.test(cat) ? "accessory" : "general";
   if (!cardContext) return "general";
   if (input.gradingCompany || /\b(psa|bgs|cgc|sgc|tag|beckett)\s*\d|\bslab(bed)?\b|\bgraded\b/.test(t)) return "graded_card";
@@ -63,14 +77,14 @@ export function estimateParcelCents(weightOz: number): number {
   return Math.round(895 + (oz - 16) * 30);
 }
 
-/** Letter-mail estimate for raw cards in an envelope: $0.80 + 29¢ per extra ounce. */
+/** Letter-mail charge for cards in an envelope: $0.80 for the first ounce (1–2 top-loaded cards) + 29¢ per extra ounce. */
 export function envelopeCents(weightOz: number): number {
   return CARD_START_CENTS + 29 * Math.max(0, Math.ceil(weightOz) - 1);
 }
 
 /** Seller's shipping choice for a listing. "carrier" = buyer pays the live carrier rate. */
 export type SellerShipMode = "carrier" | "recommended" | "free" | "flat";
-export type ShipLine = { kind: ShipItemKind; quantity: number; valueCents: number; parcel?: Partial<Parcel> | null; mode?: SellerShipMode; flatCents?: number };
+export type ShipLine = { kind: ShipItemKind; quantity: number; valueCents: number; parcel?: Partial<Parcel> | null; mode?: SellerShipMode; flatCents?: number; cardShip?: CardShipOption };
 
 /** Largest package a domestic carrier takes: 70 lb, 108" length + girth. */
 export const MAX_PACKAGE_OZ = 1120;
@@ -121,18 +135,15 @@ export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number |
   const carrier = opts.carrierCents != null && opts.carrierCents > 0 ? Math.round(opts.carrierCents) : null;
 
   if (onlyCards) {
-    const envelopeOz = 0.25 + 0.15 * cardCount;
-    const useEnvelope = valueCents < CARD_TRACKED_VALUE_CENTS && envelopeOz <= ENVELOPE_MAX_OZ;
-    const parcel: Parcel = useEnvelope
-      ? { weightOz: Math.round(envelopeOz * 10) / 10, lengthIn: 6, widthIn: 4, heightIn: 0.25 }
-      : { weightOz: Math.round((2 + 0.25 * cardCount) * 10) / 10, lengthIn: 7, widthIn: 5, heightIn: 1 };
-    const postageCents = useEnvelope ? envelopeCents(envelopeOz) : (carrier ?? estimateParcelCents(parcel.weightOz));
-    const packaging = useEnvelope ? "envelope" : "bubble";
-    if (cardCount <= CARD_FREE_MAX_COUNT) {
-      return { rule: "cards_free", packaging, tracked: !useEnvelope, buyerCents: 0, postageCents, sellerAbsorbsCents: postageCents, packages: 1, cardCount, valueCents, parcel };
-    }
-    const buyerCents = Math.max(CARD_START_CENTS, postageCents);
-    return { rule: "cards_start", packaging, tracked: !useEnvelope, buyerCents, postageCents, sellerAbsorbsCents: 0, packages: 1, cardCount, valueCents, parcel };
+    const pkg = cardPackage(lines, carrier);
+    // Free-shipping cards ride along: the buyer pays only what the paid cards would cost alone.
+    const paid = lines.filter((l) => l.cardShip !== "free");
+    const buyerCents = paid.length === lines.length ? pkg.postageCents : paid.length ? cardPackage(paid, carrier).postageCents : 0;
+    return {
+      rule: buyerCents > 0 ? "cards_start" : "cards_free", packaging: pkg.useEnvelope ? "envelope" : "bubble", tracked: !pkg.useEnvelope,
+      buyerCents, postageCents: pkg.postageCents, sellerAbsorbsCents: Math.max(0, pkg.postageCents - buyerCents),
+      packages: 1, cardCount, valueCents, parcel: pkg.parcel,
+    };
   }
 
   const parcel = combineParcel(lines);
@@ -142,6 +153,19 @@ export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number |
   const small = packages === 1 && parcel.weightOz <= 13 && parcel.heightIn <= 2 && parcel.lengthIn <= 10;
   const buyerCents = sellerChargeCents(lines, postageCents, opts.sellerFlatCents);
   return { rule: "package", packaging: small ? "bubble" : "box", tracked: true, buyerCents, postageCents, sellerAbsorbsCents: Math.max(0, postageCents - buyerCents), packages, cardCount, valueCents, parcel };
+}
+
+/** One package of raw cards: envelope under $20 and 3.5 oz, otherwise a tracked bubble mailer. */
+function cardPackage(lines: ShipLine[], carrier: number | null): { useEnvelope: boolean; parcel: Parcel; postageCents: number } {
+  const count = lines.reduce((a, l) => a + Math.max(1, Math.floor(l.quantity)), 0);
+  const value = lines.reduce((a, l) => a + Math.max(0, Math.round(l.valueCents)), 0);
+  const envelopeOz = Math.round((ENVELOPE_BASE_OZ + TOPLOADED_CARD_OZ * count) * 100) / 100;
+  const useEnvelope = !lines.some((l) => l.cardShip === "tracked") && value < CARD_TRACKED_VALUE_CENTS && envelopeOz <= ENVELOPE_MAX_OZ;
+  const parcel: Parcel = useEnvelope
+    ? { weightOz: envelopeOz, lengthIn: 6, widthIn: 4, heightIn: 0.25 }
+    : { weightOz: Math.round((1.5 + TOPLOADED_CARD_OZ * count) * 10) / 10, lengthIn: 7, widthIn: 5, heightIn: 1 };
+  const postageCents = Math.max(CARD_START_CENTS, useEnvelope ? envelopeCents(envelopeOz) : (carrier ?? estimateParcelCents(parcel.weightOz)));
+  return { useEnvelope, parcel, postageCents };
 }
 
 /** How many physical packages a combined shipment needs (weight and size limits). */
@@ -172,7 +196,7 @@ export function incrementalShippingCents(totalCents: number, alreadyChargedCents
 export function shippingRuleLabel(q: Pick<ShippingQuote, "rule" | "packaging" | "tracked"> & { packages?: number }): string {
   if ((q.packages ?? 1) > 1) return `Ships in ${q.packages} packages · carrier rate per package`;
   const pack = q.packaging === "envelope" ? "envelope" : q.packaging === "bubble" ? "tracked bubble mailer" : "tracked box";
-  if (q.rule === "cards_free") return `Free shipping on 1–2 cards · ${pack}`;
-  if (q.rule === "cards_start") return `Card shipping from $0.80 · ${pack}`;
+  if (q.rule === "cards_free") return `Free shipping from this seller · ${pack}`;
+  if (q.rule === "cards_start") return q.packaging === "envelope" ? "Card shipping from $0.80 · top loader in an envelope" : `Tracked card shipping · ${pack}`;
   return `Real carrier rate for this package · ${pack}`;
 }

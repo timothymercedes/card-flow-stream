@@ -18,6 +18,15 @@
 
 # Current work
 
+## Card shipping from $0.80 (Dec 1, 2026)
+- [x] 1–2 top-loaded cards cost the buyer $0.80, 3+ rise with weight; seller can pick tracked mailer or free shipping (seller pays); $20+ always tracked
+- [x] Titles like "in top loader" / "with sleeve" stay cards instead of supplies
+- [ ] Label costing more than the buyer paid (free / $0.80 orders): today PullBid Live pays it — waiting on your answer
+- [ ] Untracked envelope orders never release seller earnings under the carrier-delivery rule — waiting on your answer
+- [ ] Buyer delivery choices at checkout (tracked upgrade, 2–3 day, express) — waiting on database approval
+- [ ] Buyer's $0.80 stays with PullBid Live when the seller uses their own stamp — needs your decision
+- [ ] Checkout charges the size-based estimate, not a fresh carrier quote; live show and Marketplace orders from one seller ship separately
+
 ## Intro promotion + account/international security (Nov 30, 2026)
 - [x] 3% intro promotion: pure rules (14 days, $3,000 net cap, refunds, overflow) + tests
 - [x] One enrollment per verified person/business (phone/email/Stripe identity keys), survives deletion; admin enroll/review/override with audit log

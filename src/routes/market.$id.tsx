@@ -1,4 +1,4 @@
-import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode } from "@/lib/shippingRules";
+import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, resolveCardShip } from "@/lib/shippingRules";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
@@ -533,10 +533,12 @@ function ListingDetail() {
           const itemPrice = methodState.buyPrice * qty;
           const manualShip = Number(listing.shipping_price || 0);
           const shipKind = classifyShipItem({ category: (listing as any).category, department: (listing as any).department, title: listing.title, gradingCompany: (listing as any).product_details?.grading_company ?? null });
-          const shipQuote = quoteShipping(
-            [{ kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any, mode: resolveShipMode((listing as any).product_details?.shipping_mode, Math.round(manualShip * 100)), flatCents: Math.round(manualShip * 100) }],
-            { carrierCents: quotedShipUsd != null ? Math.round(quotedShipUsd * 100) : null },
-          );
+          const shipLine = { kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any, mode: resolveShipMode((listing as any).product_details?.shipping_mode, Math.round(manualShip * 100)), flatCents: Math.round(manualShip * 100), cardShip: resolveCardShip((listing as any).product_details?.card_shipping, (listing as any).product_details?.shipping_mode) };
+          // Cards: the package (envelope or tracked mailer) comes from the rules, so quote the carrier for that package.
+          const baseQuote = quoteShipping([shipLine]);
+          const isCard = shipKind === "single_card";
+          const cardEnvelope = isCard && baseQuote.packaging === "envelope" && /^(us|usa|united states)$/i.test(String(ship.country || "US").trim());
+          const shipQuote = quoteShipping([shipLine], { carrierCents: !cardEnvelope && quotedShipUsd != null ? Math.round(quotedShipUsd * 100) : null });
           const shipPrice = shipQuote.buyerCents / 100;
           const total = itemPrice + shipPrice;
           return (
@@ -551,15 +553,17 @@ function ListingDetail() {
                 <p className="text-muted-foreground">{ship.city}, {ship.state} {ship.zip}</p>
                 <p className="text-muted-foreground">{ship.country}</p>
               </div>
-              <ShippingEstimator
-                quoteFor={(listing as any).id ? { kind: "listing", listingId: (listing as any).id } : null}
-                presetKey={(listing as any).shipping_preset || "bubble"}
-                weightOz={(listing as any).weight_oz || undefined}
-                buyerCountry={ship.country}
-                buyerZip={ship.zip}
-                subtotalUsd={itemPrice}
-                onResolved={(r) => setQuotedShipUsd(r.amountUsd)}
-              />
+              {!cardEnvelope && (
+                <ShippingEstimator
+                  quoteFor={(listing as any).id ? { kind: "listing", listingId: (listing as any).id } : null}
+                  presetKey={isCard ? "bubble" : (listing as any).shipping_preset || "bubble"}
+                  weightOz={isCard ? baseQuote.parcel.weightOz : (listing as any).weight_oz || undefined}
+                  buyerCountry={ship.country}
+                  buyerZip={ship.zip}
+                  subtotalUsd={itemPrice}
+                  onResolved={(r) => setQuotedShipUsd(r.amountUsd)}
+                />
+              )}
               <div className="rounded-lg bg-muted/50 p-2 text-xs space-y-1">
                 <div className="flex justify-between"><span>Item{qty > 1 ? ` × ${qty}` : ""}</span><span>${itemPrice.toFixed(2)}</span></div>
                 <div className="flex justify-between"><span>Shipping</span><span>{shipPrice > 0 ? `$${shipPrice.toFixed(2)}` : "Free"}</span></div>

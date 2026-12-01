@@ -1,37 +1,60 @@
 import { describe, it, expect } from "vitest";
-import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode } from "./shippingRules";
+import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode, resolveCardShip } from "./shippingRules";
 
 const card = (valueCents: number, quantity = 1) => ({ kind: "single_card" as const, quantity, valueCents });
 
 describe("shipping rules", () => {
-  it("1–2 cards ship free for the buyer and the seller absorbs postage", () => {
+  it("1–2 cards in a top loader cost the buyer $0.80", () => {
+    expect(quoteShipping([card(500)]).buyerCents).toBe(80);
     const q = quoteShipping([card(500), card(400)]);
-    expect(q.rule).toBe("cards_free");
-    expect(q.buyerCents).toBe(0);
-    expect(q.sellerAbsorbsCents).toBeGreaterThan(0);
-  });
-  it("3+ cards start at $0.80 for the buyer", () => {
-    const q = quoteShipping([card(300, 3)]);
     expect(q.rule).toBe("cards_start");
     expect(q.buyerCents).toBe(80);
+    expect(q.sellerAbsorbsCents).toBe(0);
   });
-  it("shipping rises with combined card weight", () => {
-    expect(quoteShipping([card(100, 12)]).buyerCents).toBeGreaterThan(80);
+  it("3+ cards cost more than $0.80 and keep rising with weight", () => {
+    const three = quoteShipping([card(300, 3)]).buyerCents;
+    expect(three).toBeGreaterThan(80);
+    expect(quoteShipping([card(100, 6)]).buyerCents).toBeGreaterThan(three);
   });
-  it("cards worth $20+ upgrade to a tracked bubble mailer", () => {
+  it("seller free shipping: buyer pays nothing and the seller covers the postage", () => {
+    const q = quoteShipping([{ ...card(500), cardShip: "free" as const }]);
+    expect(q.rule).toBe("cards_free");
+    expect(q.buyerCents).toBe(0);
+    expect(q.sellerAbsorbsCents).toBe(q.postageCents);
+    const tracked = quoteShipping([{ ...card(2500), cardShip: "free" as const }]);
+    expect(tracked.buyerCents).toBe(0);
+    expect(tracked.sellerAbsorbsCents).toBeGreaterThanOrEqual(475);
+  });
+  it("a free-shipping card combined with a paid card charges only for the paid card", () => {
+    expect(quoteShipping([{ ...card(500), cardShip: "free" as const }, card(400)]).buyerCents).toBe(80);
+  });
+  it("cards worth $20+ upgrade to a tracked bubble mailer the buyer pays for", () => {
     expect(quoteShipping([card(1999)]).packaging).toBe("envelope");
     const q = quoteShipping([card(2000)]);
     expect(q.packaging).toBe("bubble");
     expect(q.tracked).toBe(true);
-    expect(q.buyerCents).toBe(0);
+    expect(q.buyerCents).toBe(q.postageCents);
+    expect(q.buyerCents).toBeGreaterThanOrEqual(475);
   });
   it("combined card value counts toward the $20 upgrade", () => {
-    const q = quoteShipping([card(1000), card(1000), card(1000)]);
-    expect(q.packaging).toBe("bubble");
-    expect(q.buyerCents).toBeGreaterThanOrEqual(80);
+    expect(quoteShipping([card(1000), card(1000), card(1000)]).packaging).toBe("bubble");
+  });
+  it("a seller can require a tracked mailer on a card under $20", () => {
+    const q = quoteShipping([{ ...card(800), cardShip: "tracked" as const }]);
+    expect(q.tracked).toBe(true);
+    expect(q.buyerCents).toBe(q.postageCents);
   });
   it("combines several cards into one charge rather than per-card prices", () => {
-    expect(quoteShipping([card(300), card(300), card(300), card(300)]).buyerCents).toBe(80);
+    expect(quoteShipping([card(300), card(300), card(300), card(300)]).buyerCents).toBeLessThan(4 * 80);
+  });
+  it("a card sold in a top loader or sleeve is still a card; packs of supplies are accessories", () => {
+    for (const title of ["Charizard VMAX (in toploader)", "Pikachu Holo with hard sleeve", "Luffy SR - ships in top loader", "Mewtwo w/ penny sleeve + top loader", "Blastoise holo, card saver included"]) {
+      expect(classifyShipItem({ category: "pokemon", title })).toBe("single_card");
+    }
+    expect(classifyShipItem({ category: "pokemon", title: "Ultra Pro Top Loaders 25 ct" })).toBe("accessory");
+    expect(classifyShipItem({ category: "pokemon", title: "100 penny sleeves" })).toBe("accessory");
+    expect(resolveCardShip(undefined, "free")).toBe("free");
+    expect(resolveCardShip(undefined, "carrier")).toBe("standard");
   });
   it("slabs, sealed product and other merchandise pay the real package cost", () => {
     expect(classifyShipItem({ category: "pokemon", title: "Charizard PSA 10" })).toBe("graded_card");

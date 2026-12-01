@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { estimatePackage } from "@/lib/packageEstimate.functions";
-import { classifyShipItem, shippingRuleLabel, quoteShipping } from "@/lib/shippingRules";
+import { classifyShipItem, quoteShipping, type CardShipOption } from "@/lib/shippingRules";
 import { screenListingFn } from "@/lib/trustSafety.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -162,6 +162,7 @@ function Sell() {
   const [pkgSource, setPkgSource] = useState<"ai" | "typical" | null>(null);
   const [shipMode, setShipMode] = useState<"recommended" | "carrier" | "free" | "flat">("carrier");
   const [carrierCents, setCarrierCents] = useState<number | null>(null);
+  const [cardShip, setCardShip] = useState<CardShipOption>("standard");
   const [category, setCategory] = useState<string>("pokemon");
   const [department, setDepartment] = useState("collectibles");
   const [productDetails, setProductDetails] = useState<ProductDetails>({});
@@ -550,6 +551,9 @@ function Sell() {
     nav({ to: "/live/$id", params: { id: data.id } });
   }
 
+  const shipKind = classifyShipItem({ category, department, title, gradingCompany: department === "collectibles" && certificate.cert.trim() ? certificate.grader : null });
+  const isCardListing = shipKind === "single_card";
+
   async function createListing() {
     if (!user) return toast.error("Sign in to create a listing");
     if (department === 'collectibles' && certificate.cert.trim() && !certificateNumber(certificate.cert)) return toast.error('Enter a valid grading certificate number');
@@ -593,7 +597,7 @@ function Sell() {
       tcg_set: department === "collectibles" ? tcgSet.trim() || null : null,
       tcg_year: department === "collectibles" ? tcgYear.trim() || null : null,
       department,
-      product_details: { ...productDetails, photos, shipping_mode: shipMode, ...(department === 'collectibles' && certificate.cert.trim() ? { grading_company: certificate.grader, grading_cert_number: certificate.cert.trim() } : {}) } as any,
+      product_details: { ...productDetails, photos, shipping_mode: isCardListing ? (cardShip === "free" ? "free" : "carrier") : shipMode, ...(isCardListing ? { card_shipping: cardShip } : {}), ...(department === 'collectibles' && certificate.cert.trim() ? { grading_company: certificate.grader, grading_cert_number: certificate.cert.trim() } : {}) } as any,
       category,
       condition: department === "collectibles" ? condition : null,
       listing_type: primary,
@@ -605,7 +609,7 @@ function Sell() {
       current_bid: enableAuction ? Number(auctionStart) : null,
       price: enableBuyNow ? Number(buyNowPrice) : null,
       buy_now_price: enableBuyNow ? Number(buyNowPrice) : null,
-      shipping_price: shipMode === "free" || shipMode === "carrier" ? 0 : Number(shippingPrice) || 0,
+      shipping_price: isCardListing || shipMode === "free" || shipMode === "carrier" ? 0 : Number(shippingPrice) || 0,
       shipping_preset: shippingPreset,
       weight_oz: Number(weightOz) || null,
       length_in: Number(dims.l) || null,
@@ -1011,12 +1015,34 @@ function Sell() {
                 </Button>
                 {pkgSource && <p className="text-[11px] text-muted-foreground">{pkgSource === "ai" ? "AI estimate filled in" : "Typical size filled in"} — check it against your real package and correct anything that's off.</p>}
                 {(() => {
-                  const kind = classifyShipItem({ category, department, title, gradingCompany: department === "collectibles" && certificate.cert.trim() ? certificate.grader : null });
+                  const kind = shipKind;
                   const price = Math.round((Number(buyNowPrice) || Number(auctionStart) || 0) * 100);
                   const parcel = { weightOz: Number(weightOz) || undefined, lengthIn: Number(dims.l) || undefined, widthIn: Number(dims.w) || undefined, heightIn: Number(dims.h) || undefined } as any;
                   const rec = quoteShipping([{ kind, quantity: 1, valueCents: price, parcel }], { carrierCents });
                   if (kind === "single_card") {
-                    return <p className="rounded-lg bg-primary/10 px-2 py-1.5 text-[11px] text-foreground">{shippingRuleLabel(rec)}. Single cards ship free on 1–2 card orders (you cover postage); 3+ cards start at $0.80 for the buyer.</p>;
+                    const mailerCarrier = shippingPreset === "bubble" || shippingPreset === "small_box" ? carrierCents : null;
+                    const quoteCard = (c: CardShipOption) => quoteShipping([{ kind, quantity: 1, valueCents: price, cardShip: c }], { carrierCents: mailerCarrier });
+                    const mustTrack = quoteCard("standard").tracked;
+                    const chosen: CardShipOption = mustTrack && cardShip === "tracked" ? "standard" : cardShip;
+                    const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+                    const cardOpts: [CardShipOption, string][] = mustTrack
+                      ? [["standard", `Tracked mailer · buyer pays about ${usd(quoteCard("standard").postageCents)}`], ["free", "Free shipping · you pay postage"]]
+                      : [["standard", "Top loader · buyer pays $0.80"], ["tracked", `Tracked mailer · buyer pays about ${usd(quoteCard("tracked").postageCents)}`], ["free", "Free shipping · you pay postage"]];
+                    return (
+                      <div className="space-y-2 rounded-lg bg-primary/10 p-2 text-[11px] text-foreground">
+                        <p className="font-semibold">How this card ships</p>
+                        <div className="grid gap-1.5" role="radiogroup" aria-label="Card shipping">
+                          {cardOpts.map(([m, label]) => (
+                            <button key={m} type="button" role="radio" aria-checked={chosen === m} onClick={() => setCardShip(m)}
+                              className={`rounded-lg px-2 py-1.5 text-left font-semibold ${chosen === m ? "bg-primary text-primary-foreground" : "bg-background"}`}>{label}</button>
+                          ))}
+                        </div>
+                        {mustTrack && <p>Cards worth $20 or more always ship in a tracked bubble mailer.</p>}
+                        {chosen === "standard" && !mustTrack && <p>1–2 cards in a top loader cost the buyer $0.80; 3 or more cost more by weight. Envelope orders have no tracking and go out with your own stamp.</p>}
+                        {chosen === "free" && <p role="alert" className="font-semibold text-destructive">Free shipping: the buyer pays $0.00 and you pay the postage yourself — about {usd(quoteCard("free").postageCents)} for this card.</p>}
+                        <p className="text-muted-foreground">Buyers who order several cards from you pay one combined shipping charge.</p>
+                      </div>
+                    );
                   }
                   const chosen = shipMode === "free" ? 0 : shipMode === "carrier" ? rec.postageCents : Math.round((Number(shippingPrice) || 0) * 100);
                   const gap = Math.max(0, rec.postageCents - chosen);
