@@ -1,28 +1,37 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
+import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
 
 export const Route = createFileRoute("/legal/seller-agreement")({
-  head: () => ({ meta: [{ title: "Seller Agreement — PullBid Live" }, { name: "description", content: "Seller obligations on PullBid Live: shipping, accurate listings, no counterfeits." }] }),
+  head: () => ({ meta: [
+      { title: "Seller Agreement — PullBid Live" },
+      { name: "description", content: "Seller obligations on PullBid Live: shipping deadlines, accurate listings, commission, payout levels, and dispute appeals." },
+      { property: "og:title", content: "Seller Agreement — PullBid Live" },
+      { property: "og:description", content: "Seller obligations on PullBid Live: shipping deadlines, accurate listings, commission, payout levels, and dispute appeals." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
+    ] }),
   component: Seller,
 });
 
 function Seller() {
   return (
-    <LegalLayout title="Seller Agreement" updated="May 4, 2026">
-      <p>This Seller Agreement applies to every approved seller on PullBid Live. By being approved as a seller, you agree to the following in addition to the general Terms of Service.</p>
+    <LegalLayout title="Seller Agreement" updated="December 1, 2026">
+      <p>This Seller Agreement applies to every approved seller on PullBid Live, in every Marketplace department and in live shows. By being approved as a seller, you agree to the following in addition to the general Terms of Service.</p>
 
       <h2>1. Shipping Obligations</h2>
       <ul>
-        <li>Ship paid orders within <strong>3 business days</strong> of payment unless a longer timeframe is clearly stated on the listing.</li>
+        <li>Ship paid orders within <strong>3 business days</strong> of payment. This applies to Marketplace orders and live show wins alike.</li>
+        <li>Sellers are reminded before the deadline. An order still unshipped <strong>24 hours after the deadline</strong> is marked late. An order still unshipped <strong>72 hours after the deadline</strong> is cancelled automatically and the buyer is entitled to a full refund.</li>
         <li>Provide a valid tracking number through the order page within 24 hours of shipment.</li>
-        <li>Use packaging appropriate for the item (toploader/sleeve for cards, bubble mailer minimum, rigid mailer for high-value).</li>
+        <li>Use packaging appropriate for the item (for example a toploader or sleeve for trading cards, and padded or rigid packaging for fragile or high-value goods).</li>
         <li>Combined-shipping caps must be honored when buyers win multiple items in the same stream.</li>
       </ul>
 
       <h2>2. Listing Accuracy</h2>
       <ul>
-        <li>All listings must accurately describe the item: title, set, year, card number, and condition (NM, LP, MP, Damaged).</li>
-        <li>Front and back photos must be of the actual item, well-lit, and unedited beyond cropping/brightness.</li>
+        <li>All listings must accurately describe the item: title, brand or set, model or card number where relevant, and condition (general goods: New, Like new, Good, Fair, For parts; trading cards: NM, LP, MP, Damaged).</li>
+        <li>Provide 2 to 10 real photos of the actual item (front and back for trading cards), well-lit, and unedited beyond cropping/brightness. AI-generated images are not allowed on listings or live-show items.</li>
         <li>Disclose any flaws, alterations, or restoration.</li>
         <li>AI-assisted identification does not transfer responsibility — you are accountable for what you list.</li>
       </ul>
@@ -49,10 +58,17 @@ function Seller() {
 
       <h2>6. Fees & Payouts</h2>
       <ul>
-        <li>The Platform deducts a commission (default 5%) from each completed sale. Stripe payment processing fees also apply.</li>
-        <li>Payouts are sent to your connected Stripe account on the standard payout schedule.</li>
-        <li>Payouts may be held pending dispute resolution or suspected fraud.</li>
+        <li><strong>Commission:</strong> 5% on the first $500 you sell in a week and 8% on sales above $500. The week starts Monday at 12:00 am Eastern Time.</li>
+        <li><strong>Card processing in live shows:</strong> the buyer pays card processing on their first 5 paid transactions in a stream; from the buyer's 6th transaction in that stream, you absorb it. On Marketplace the buyer pays card processing.</li>
+        <li><strong>Payout levels:</strong> the share of each delivered order's earnings that you can withdraw depends on your lifetime delivered orders: <strong>10%</strong> with 0–49 deliveries, <strong>30%</strong> at 50, <strong>70%</strong> at 75, and <strong>95%</strong> at 100 or more. When you reach a higher level, the higher share applies to your delivered orders. The remaining <strong>5% stays reserved</strong>. There is no time-based release.</li>
+        <li><strong>Release timing:</strong> earnings for a tracked order release 4 hours after the carrier confirms delivery. For an untracked envelope order under $20, they release when the buyer confirms receipt or 14 days after you mark it mailed with no problem reported, whichever comes first.</li>
+        <li>Earnings do not release while a dispute, fraud review, chargeback, refund, or staff hold is open.</li>
+        <li>If a shipping label costs more than the buyer paid for shipping, you cover the difference.</li>
+        <li>Payouts are sent to your connected Stripe account.</li>
       </ul>
+
+      <h2>Dispute Appeals</h2>
+      <LegalAppealPolicy />
 
       <h2>7. Suspension & Removal</h2>
       <ul>
@@ -61,7 +77,7 @@ function Seller() {
       </ul>
 
       <h2>8. Tax & Legal Compliance</h2>
-      <p>You are solely responsible for collecting and remitting any applicable sales tax, VAT, and reporting income from sales on the Platform.</p>
+      <p>PullBid Live calculates and collects applicable US sales tax from buyers at checkout; it is not part of your earnings. You remain responsible for reporting your income from sales on the Platform and for any other taxes that apply to you, including VAT or taxes outside the United States.</p>
     </LegalLayout>
   );
 }

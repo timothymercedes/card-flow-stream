@@ -1,15 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
+import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
 
 export const Route = createFileRoute("/legal/buyer-terms")({
-  head: () => ({ meta: [{ title: "Buyer Terms — PullBid Live" }, { name: "description", content: "Buyer obligations on PullBid Live: binding bids, payment, no chargeback abuse." }] }),
+  head: () => ({ meta: [
+      { title: "Buyer Terms — PullBid Live" },
+      { name: "description", content: "Buyer obligations on PullBid Live: binding bids, payment, platform fees, sales tax, and dispute appeals." },
+      { property: "og:title", content: "Buyer Terms — PullBid Live" },
+      { property: "og:description", content: "Buyer obligations on PullBid Live: binding bids, payment, platform fees, sales tax, and dispute appeals." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
+    ] }),
   component: Buyer,
 });
 
 function Buyer() {
   return (
-    <LegalLayout title="Buyer Terms" updated="May 4, 2026">
-      <p>By bidding, buying, or entering a giveaway on PullBid Live, you agree to the following:</p>
+    <LegalLayout title="Buyer Terms" updated="December 1, 2026">
+      <p>By bidding, buying, or entering a giveaway on PullBid Live — in any Marketplace department or live show — you agree to the following:</p>
 
       <h2>1. Binding Bids</h2>
       <ul>
@@ -25,6 +33,15 @@ function Buyer() {
         <li>Failure to pay may result in items being relisted, account suspension, and forfeiture of related giveaway prizes.</li>
       </ul>
 
+      <h2>Fees & Sales Tax</h2>
+      <ul>
+        <li><strong>Marketplace:</strong> a fixed <strong>$1.23 platform fee</strong> is charged once per checkout when the items total <strong>$20.00 or more</strong>. Shipping and tax do not count toward the $20. No platform fee applies under $20.</li>
+        <li><strong>Live shows:</strong> a <strong>2% platform fee</strong> on the items, capped at <strong>$5.00 per transaction</strong>, applies to your first 5 paid transactions in a stream. From your 6th transaction in that stream there is no platform fee and the seller absorbs card processing.</li>
+        <li>Card processing fees charged by our payment provider are added at checkout where the buyer pays them.</li>
+        <li>Applicable US sales tax is calculated and collected by PullBid Live at checkout, on items and shipping.</li>
+        <li>A 4% international processing fee applies when the buyer or seller is outside the USA.</li>
+      </ul>
+
       <h2>3. No Chargeback Abuse</h2>
       <ul>
         <li>Chargebacks must only be filed for genuine unauthorized transactions.</li>
@@ -37,6 +54,12 @@ function Buyer() {
         <li>You are responsible for providing an accurate shipping address.</li>
         <li>Combined-shipping caps (where offered) apply per seller, per stream.</li>
       </ul>
+
+      <h2>Disputes & Appeals</h2>
+      <ul>
+        <li>Open a dispute within 7 days of delivery, or within 30 days of purchase if the item never arrived, with photo and tracking evidence.</li>
+      </ul>
+      <LegalAppealPolicy />
 
       <h2>5. Conduct in Live Streams</h2>
       <ul>

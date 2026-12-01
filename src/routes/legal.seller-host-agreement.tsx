@@ -1,11 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
+import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
 
 export const Route = createFileRoute("/legal/seller-host-agreement")({
   head: () => ({
     meta: [
       { title: "Seller & Live Host Agreement — PullBid Live" },
-      { name: "description", content: "Required agreement for sellers and livestream hosts on PullBid Live." },
+      { name: "description", content: "Required agreement for sellers and livestream hosts on PullBid Live: shipping, live fees, payouts, and dispute appeals." },
+      { property: "og:title", content: "Seller & Live Host Agreement — PullBid Live" },
+      { property: "og:description", content: "Required agreement for sellers and livestream hosts on PullBid Live: shipping, live fees, payouts, and dispute appeals." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SellerHostAgreement,
@@ -13,7 +18,7 @@ export const Route = createFileRoute("/legal/seller-host-agreement")({
 
 function SellerHostAgreement() {
   return (
-    <LegalLayout title="Seller & Live Host Agreement" updated="May 6, 2026">
+    <LegalLayout title="Seller & Live Host Agreement" updated="December 1, 2026">
       <p>
         This agreement is in addition to the Terms of Service and Community Guidelines.
         You must accept this agreement before you can sell, receive payouts, go live, run auctions,
@@ -30,9 +35,10 @@ function SellerHostAgreement() {
 
       <h2>2. Shipping Responsibilities</h2>
       <ul>
-        <li>Ship paid orders within <strong>3 business days</strong>.</li>
+        <li>Ship paid orders within <strong>3 business days</strong> of payment. Live show wins follow the same window.</li>
+        <li>Sellers are reminded before the deadline. An order still unshipped <strong>24 hours after the deadline</strong> is marked late. An order still unshipped <strong>72 hours after the deadline</strong> is cancelled automatically and the buyer is entitled to a full refund.</li>
         <li>Provide tracking within 24 hours of shipment.</li>
-        <li>Use packaging appropriate for the item (toploader/sleeve, bubble mailer minimum).</li>
+        <li>Use packaging appropriate for the item (for example a toploader or sleeve for trading cards, and padded or rigid packaging for fragile or high-value goods).</li>
         <li>Honor combined-shipping caps for buyers winning multiple items in the same stream.</li>
       </ul>
 
@@ -68,11 +74,17 @@ function SellerHostAgreement() {
 
       <h2>7. Payouts, Chargebacks & Disputes</h2>
       <ul>
-        <li>Payouts are sent through your connected payout account on the standard schedule.</li>
+        <li><strong>Live buyer fees:</strong> buyers pay a 2% platform fee, capped at $5.00 per transaction, on their first 5 paid transactions in your stream, and pay card processing on those transactions. From a buyer's 6th transaction in the stream there is no buyer platform fee and you absorb card processing.</li>
+        <li><strong>Commission:</strong> 5% on the first $500 you sell in a week and 8% above $500 (week starts Monday 12:00 am Eastern Time).</li>
+        <li><strong>Payout levels:</strong> 10% of each delivered order's earnings is available with 0–49 lifetime deliveries, 30% at 50, 70% at 75, and 95% at 100 or more. The remaining 5% stays reserved. There is no time-based release. See the Seller Agreement for release timing.</li>
+        <li>Payouts are sent through your connected payout account.</li>
         <li>Payouts may be held during open disputes, chargebacks, or suspected fraud.</li>
         <li>You must respond to dispute requests promptly. Refunds for valid disputes must be processed without delay.</li>
         <li>Excessive chargeback rates may result in suspension.</li>
       </ul>
+
+      <h2>Dispute Appeals</h2>
+      <LegalAppealPolicy />
 
       <h2>8. Moderation, Suspension & Termination</h2>
       <ul>

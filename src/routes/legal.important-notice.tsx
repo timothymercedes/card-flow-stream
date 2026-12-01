@@ -1,11 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
+import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
 
 export const Route = createFileRoute("/legal/important-notice")({
   head: () => ({
     meta: [
       { title: "Important Notice — PullBid Live" },
-      { name: "description", content: "Key platform rules, fees, shipping responsibilities, and protections every PullBid Live user should know." },
+      { name: "description", content: "Key platform rules, fees, shipping deadlines, payouts, and dispute appeals every PullBid Live buyer and seller should know." },
+      { property: "og:title", content: "Important Notice — PullBid Live" },
+      { property: "og:description", content: "Key platform rules, fees, shipping deadlines, payouts, and dispute appeals every PullBid Live buyer and seller should know." },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ImportantNotice,
@@ -13,7 +18,7 @@ export const Route = createFileRoute("/legal/important-notice")({
 
 function ImportantNotice() {
   return (
-    <LegalLayout title="Important Notice" updated="May 15, 2026">
+    <LegalLayout title="Important Notice" updated="December 1, 2026">
       <p>
         This notice summarizes the most important rules, fees, and responsibilities for using PullBid Live.
         Please read it carefully — your acceptance is required to bid, sell, host livestreams, or check out.
@@ -29,15 +34,19 @@ function ImportantNotice() {
 
       <h2>2. Platform & Payment Processing Fees</h2>
       <ul>
-        <li>Buyers pay a fixed <strong>$1.23 platform fee</strong> per marketplace purchase to help offset payment processing.</li>
+        <li><strong>Marketplace:</strong> buyers pay a fixed <strong>$1.23 platform fee</strong> once per checkout when the items in that checkout total <strong>$20.00 or more</strong>. Shipping and tax do not count toward the $20. No platform fee applies under $20.</li>
+        <li><strong>Live shows:</strong> buyers pay a <strong>2% platform fee</strong> on the items, capped at <strong>$5.00 per transaction</strong>, on their first 5 paid transactions in a stream. No platform fee applies from the 6th transaction in that stream.</li>
+        <li>Card processing fees (about 2.9% + $0.30) are charged by our payment provider on top of any platform fee. On Marketplace the buyer pays them. In a live stream the buyer pays them on transactions 1–5 and the seller absorbs them from the 6th.</li>
+        <li><strong>Seller commission:</strong> 5% on the first $500 a seller sells in a week and 8% on sales above $500. The week starts Monday at 12:00 am Eastern Time.</li>
+        <li><strong>Sales tax:</strong> applicable US sales tax is calculated and collected by PullBid Live at checkout, on items and shipping.</li>
         <li>Tips and shoutouts are subject to a <strong>10% platform fee</strong>.</li>
-        <li>Standard card processing fees (~2.9% + $0.30) apply via our payment provider on top of any platform fees.</li>
+        <li>These Marketplace and Live platform fees and seller commissions do not apply to PB Store or PB Bazaar purchases.</li>
         <li>Promotion / discoverability boosts are paid directly to the platform and are non-refundable once the boost begins.</li>
       </ul>
 
       <h2>3. Seller Responsibilities</h2>
       <ul>
-        <li>Ship within the time window stated on your listing or live show. Late shipments may trigger automatic refunds and seller penalties.</li>
+        <li>Ship every paid order within <strong>3 business days</strong> of payment (section 8). Late shipments may be cancelled and refunded and lead to seller penalties.</li>
         <li>Use accurate condition grading. Misrepresentation = dispute lost + possible suspension.</li>
         <li>Provide tracking on every shipment over the platform-defined threshold.</li>
         <li>Honor every winning bid. Auctions are binding contracts.</li>
@@ -54,13 +63,16 @@ function ImportantNotice() {
       <h2>5. Refund & Dispute Policy</h2>
       <ul>
         <li>Refunds are issued back to the original payment method, minus non-recoverable processing fees.</li>
-        <li>Decisions made by PullBid Live moderators are final once both parties have presented evidence.</li>
+        <li>A dispute decision may be appealed as described in <strong>Dispute Appeals</strong> below. The Appeal 3 decision is final.</li>
         <li>Mystery breaks, slabs marked "as-is", and digital items are <strong>final sale</strong> unless the seller misrepresented them.</li>
       </ul>
 
+      <h2>Dispute Appeals</h2>
+      <LegalAppealPolicy />
+
       <h2>6. Prohibited Items</h2>
       <ul>
-        <li>Counterfeit, reprinted, or "proxy" cards sold as authentic.</li>
+        <li>Counterfeit, replica, reprinted, or "proxy" items sold as authentic.</li>
         <li>Stolen goods or items you do not have legal authority to sell.</li>
         <li>Adult content, weapons, regulated substances, hate-symbol merchandise.</li>
         <li>Anything that violates US, EU, or destination-country law.</li>
@@ -74,8 +86,9 @@ function ImportantNotice() {
 
       <h2>8. Shipping Deadlines</h2>
       <ul>
-        <li>Standard ship-by window: <strong>3 business days</strong> from order confirmation, unless your listing states otherwise.</li>
-        <li>Live show wins: <strong>5 business days</strong> from end of show to allow for invoice consolidation.</li>
+        <li>Ship-by window for every paid order: <strong>3 business days</strong> from payment.</li>
+        <li>Live show wins follow the same <strong>3-business-day</strong> window.</li>
+        <li>Sellers are reminded before the deadline. An order still unshipped <strong>24 hours after the deadline</strong> is marked late. An order still unshipped <strong>72 hours after the deadline</strong> is cancelled automatically and the buyer is entitled to a full refund.</li>
         <li>Repeated late shipments lower your seller score and may demote your shows.</li>
       </ul>
 
