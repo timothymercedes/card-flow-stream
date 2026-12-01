@@ -501,5 +501,9 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Server verification, private viewing for buyer/seller/staff
 - [x] Buyer order evidence + show receipt; receipt email note
 - [x] Staff evidence search, stored amounts, holds, two-approval video removal, audit trail
-- [ ] Signed-in live show run-through with a real camera (seller + buyer accounts) — not yet done
+- [x] Staff (owner, admin, moderator, support) pass the private-beta screen without an invite code, decided on the server; ordinary members still see it — tested signed in as both (Dec 1)
+- [x] OBS notice with required tick box on the show setup screen, OBS Hub and host room; auctions blocked until ticked — setup screen tested in the browser; OBS Hub and host room not yet tested with a real OBS connection
+- [ ] OBS shows cannot save item photos or sale clips at all (camera never reaches the page) — decide whether to accept this or build a capture path for OBS
+- [ ] Two-account live show rehearsal (bids, order, photo/clip, buyer receipt) — waiting on your answers about which seller account to use and whether to keep the test records
+- [ ] Record each seller's OBS acknowledgment permanently (today it is kept only in their browser tab) — needs database approval
 - [ ] At launch (needs your approval): turn on the hourly retention job and the missing-evidence alerts

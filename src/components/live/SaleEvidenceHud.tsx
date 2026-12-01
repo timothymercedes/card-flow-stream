@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Camera, CheckCircle2, AlertTriangle, Loader2, Mic, Settings2, X } from "lucide-react";
 import { SOURCE_LABEL, type PhotoSource } from "@/lib/saleEvidence";
+import { OBS_EVIDENCE_SHORT } from "@/lib/obsEvidenceNotice";
 import type { EvidenceHud } from "@/hooks/useSaleEvidenceCapture";
 
 type Props = {
   hud: EvidenceHud; phrase: string; voiceOn: boolean; voiceSupported: boolean; recording: boolean;
   onShoot: () => void; onSavePhrase: (raw: string) => Promise<string | null>; onVoiceToggle: (on: boolean) => void;
+  /** OBS or another outside encoder: nothing can be captured here, so the camera button is replaced by a warning. */
+  externalEncoder?: boolean; onExplain?: () => void;
 };
 
 function Mark({ step, label }: { step: "working" | "verified" | "failed"; label: string }) {
@@ -18,7 +21,7 @@ function Mark({ step, label }: { step: "working" | "verified" | "failed"; label:
 }
 
 /** Host-only: camera button for the item photo, what is ready for the current item, and the last sale's verification result. */
-export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recording, onShoot, onSavePhrase, onVoiceToggle }: Props) {
+export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recording, onShoot, onSavePhrase, onVoiceToggle, externalEncoder, onExplain }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(phrase);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +33,24 @@ export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recordin
     const err = await onSavePhrase(draft);
     setSaving(false);
     if (err) setError(err); else setOpen(false);
+  }
+
+  if (externalEncoder) {
+    return (
+      <div className="pointer-events-none fixed right-3 top-1/2 z-40 flex -translate-y-1/2 flex-col items-end gap-2" data-testid="sale-evidence-hud">
+        <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/90 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-amber-500/50 backdrop-blur">
+          <p role="status" className="flex items-start gap-1 text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {OBS_EVIDENCE_SHORT}</p>
+          {hud.last && (
+            <p className="mt-1 flex flex-col gap-0.5 border-t border-border/60 pt-1" role="status">
+              <span className="text-muted-foreground">Last sale</span>
+              <Mark step={hud.last.photo} label="Photo" />
+              <Mark step={hud.last.video} label="Clip" />
+            </p>
+          )}
+          {onExplain && <button type="button" onClick={onExplain} className="mt-1 text-primary underline-offset-2 hover:underline">What this means</button>}
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -52,3 +52,5 @@
 - Bazaar home search shares the published-product query and cache key with the grid; match title/brand/department in the database before newest-product pagination. Price/stock pages preserve their bounded variant-first reads and expose further batches instead of declaring no matches while pages remain; joined catalog reads time out.
 
 - Legal dispute-appeal disclosures reuse LegalAppealPolicy; handbook generation stays in scripts/handbook outside app imports so document work cannot alter dispute or payment enforcement.
+- Beta-gate staff exemption is decided only by /api/public/beta-status (betaStaffAccess.server.ts) from the verified bearer token, user_roles and active suspensions, answering yes/no; browser role claims must never open the gate.
+- Sale shows on OBS/outside encoders need the seller's acknowledgment (obsEvidenceNotice.ts) before start, activation or an auction, because the show page cannot capture evidence there; Flex is exempt.

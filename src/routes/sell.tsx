@@ -68,6 +68,8 @@ import {
 } from "@/lib/studioCameraHandoff";
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { OBS_EVIDENCE_BLOCKED, mayStartShow, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from '@/lib/obsEvidenceNotice';
+import { ObsEvidenceNotice } from '@/components/live/ObsEvidenceNotice';
 
 export const Route = createFileRoute("/sell")({ component: Sell, head: () => ({ meta: [{ title: "Sell products — PullBid Live" }, { name: "description", content: "List products and collectibles on PullBid Live." }, { property: "og:title", content: "Sell products — PullBid Live" }, { property: "og:description", content: "List products and collectibles on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }) });
 
@@ -107,6 +109,10 @@ function Sell() {
   const [quickStart, setQuickStart] = useState(true);
   const [defaultTimerSec, setDefaultTimerSec] = useState("30");
   const [useObs, setUseObs] = useState(false);
+  // OBS sale shows: the seller must tick the sale-evidence notice before starting or scheduling.
+  const [obsEvidenceAck, setObsEvidenceAckState] = useState(false);
+  useEffect(() => { setObsEvidenceAckState(readObsEvidenceAck(user?.id, tabStore())); }, [user?.id]);
+  const setObsEvidenceAck = (v: boolean) => { setObsEvidenceAckState(v); saveObsEvidenceAck(user?.id, tabStore(), v); };
   const [useCompositor, setUseCompositor] = useState(false); // browser-side canvas compositor → WHIP
   // 6-step wizard state
   const [step, setStep] = useState(1);
@@ -341,6 +347,7 @@ function Sell() {
     if (!user) return toast.error("Sign in to start a live show");
     if (!streamTitle.trim()) return toast.error("Add a title");
     if (!tcgTags.length) return toast.error("Pick at least one TCG tag");
+    if (!mayStartShow({ externalEncoder: useObs, isFlex: false, acknowledged: obsEvidenceAck })) return toast.error(OBS_EVIDENCE_BLOCKED);
     const isScheduled = !!scheduledFor;
     let scheduledIso: string | null = null;
     if (isScheduled) {
@@ -779,6 +786,8 @@ function Sell() {
               setSelectedCameraIds={setSelectedCameraIds}
               useObs={useObs}
               setUseObs={setUseObs}
+              obsEvidenceAck={obsEvidenceAck}
+              setObsEvidenceAck={setObsEvidenceAck}
               useCompositor={useCompositor}
               setUseCompositor={setUseCompositor}
               startingBid={startingBid}
@@ -1182,6 +1191,8 @@ type LiveWizardProps = {
   setSelectedCameraIds: (ids: string[]) => void;
   useObs: boolean;
   setUseObs: (v: boolean) => void;
+  obsEvidenceAck: boolean;
+  setObsEvidenceAck: (v: boolean) => void;
   useCompositor: boolean;
   setUseCompositor: (v: boolean) => void;
   startingBid: string;
@@ -1615,6 +1626,9 @@ function LiveWizard(p: LiveWizardProps) {
             >
               Open OBS Streamer Hub →
             </Link>
+          )}
+          {p.streamMethod === "obs" && (
+            <ObsEvidenceNotice id="obs-evidence-ack-method" acknowledged={p.obsEvidenceAck} onAcknowledge={p.setObsEvidenceAck} />
           )}
         </section>
       )}
@@ -2072,10 +2086,14 @@ function LiveWizard(p: LiveWizardProps) {
             )}
           </div>
 
+          {p.useObs && (
+            <ObsEvidenceNotice id="obs-evidence-ack-start" acknowledged={p.obsEvidenceAck} onAcknowledge={p.setObsEvidenceAck} />
+          )}
           <button
             data-tour="start-stream"
             onClick={() => p.startLive()}
-            className={`min-h-14 w-full rounded-2xl text-base font-extrabold ${
+            disabled={p.useObs && !p.obsEvidenceAck}
+            className={`min-h-14 w-full rounded-2xl text-base font-extrabold disabled:opacity-50 ${
               p.scheduledFor
                 ? "bg-primary text-primary-foreground"
                 : "bg-live text-live-foreground"

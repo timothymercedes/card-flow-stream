@@ -120,6 +120,8 @@ import { Users2, ChevronDown, Store, ShieldOff } from "lucide-react";
 import { useVoiceCommands } from "@/hooks/useVoiceCommands";
 import { useSaleEvidenceCapture } from "@/hooks/useSaleEvidenceCapture";
 import { SaleEvidenceHud } from "@/components/live/SaleEvidenceHud";
+import { ObsEvidenceGate } from "@/components/live/ObsEvidenceNotice";
+import { OBS_EVIDENCE_BLOCKED, OBS_EVIDENCE_SHORT, mayStartShow, obsEvidenceNoticeApplies, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from "@/lib/obsEvidenceNotice";
 import { useCloudflareCalls } from "@/hooks/useCloudflareCalls";
 import { CoHostStage } from "@/components/CoHostStage";
 import { useTour } from "@/components/MascotGuide";
@@ -1438,6 +1440,24 @@ function LiveDetail() {
   const terminateSession = useServerFn(endLiveSession);
   const activateObs = useServerFn(activateOwnObsStream);
   const [activatingObs, setActivatingObs] = useState(false);
+  // OBS sale shows: the page cannot take item photos or sale clips, so the host must acknowledge that before selling.
+  const obsEvidenceApplies = !!isSeller && stream?.status !== "ended" && obsEvidenceNoticeApplies({ externalEncoder: usingObs, isFlex: stream?.mode === "show_off" });
+  const [obsEvidenceAck, setObsEvidenceAckState] = useState(false);
+  const [obsGateOpen, setObsGateOpen] = useState(false);
+  useEffect(() => {
+    if (!obsEvidenceApplies || !user?.id) return;
+    const ok = readObsEvidenceAck(user.id, tabStore());
+    setObsEvidenceAckState(ok);
+    if (!ok) setObsGateOpen(true);
+  }, [obsEvidenceApplies, user?.id]);
+  const setObsEvidenceAck = (v: boolean) => { setObsEvidenceAckState(v); saveObsEvidenceAck(user?.id, tabStore(), v); };
+  /** False (and reopens the notice) while an OBS sale show has not been acknowledged. */
+  function obsEvidenceCleared(): boolean {
+    if (mayStartShow({ externalEncoder: obsEvidenceApplies, isFlex: false, acknowledged: obsEvidenceAck })) return true;
+    setObsGateOpen(true);
+    toast.error(OBS_EVIDENCE_BLOCKED);
+    return false;
+  }
   useEffect(() => {
     if (!hostStudio.publishing || !stream || !isSeller || !user || stream.status !== 'scheduled') return;
     let cancelled = false;
@@ -1689,6 +1709,7 @@ function LiveDetail() {
     userId: user?.id,
     videoRef,
     reservedPhrases: [stream?.voice_trigger_phrase || "next", ...queueVoiceItems.map((q) => q.voice_trigger)],
+    externalEncoder: usingObs,
   });
 
   // Auto-end auction round when timer hits 0 (seller drives this); automatic backup photo at T-2s
@@ -3098,7 +3119,7 @@ function LiveDetail() {
   }
 
   async function startAuction(opts?: { reserved?: boolean }) {
-    if (!canRunAuction(stream, !!isSeller)) {
+    if (!canRunAuction(stream, !!isSeller) || !obsEvidenceCleared()) {
       if (opts?.reserved) releaseAuctionStartLock();
       return;
     }
@@ -3197,7 +3218,7 @@ function LiveDetail() {
     buyNow?: string;
     reserved?: boolean;
   }) {
-    if (!isSeller || !stream) {
+    if (!isSeller || !stream || !obsEvidenceCleared()) {
       if (opts?.reserved) releaseAuctionStartLock();
       return;
     }
@@ -3536,6 +3557,7 @@ function LiveDetail() {
 
   async function confirmObsActivation() {
     if (!user || !isSeller || !stream?.cf_live_input_id || activatingObs || !['scheduled', 'paused'].includes(stream.status)) return;
+    if (!obsEvidenceCleared()) return;
     const ownerId = user.id;
     setActivatingObs(true);
     try {
@@ -5960,6 +5982,12 @@ function LiveDetail() {
                 <p className="mb-2 text-muted-foreground">
                   {OBS_SWITCH_BLOCKER}
                 </p>
+                {obsEvidenceApplies && (
+                  <p role="status" className="mb-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold text-amber-700 dark:text-amber-300">
+                    {OBS_EVIDENCE_SHORT} {obsEvidenceAck ? "You acknowledged this for this show." : "Not acknowledged yet — auctions are blocked."}{" "}
+                    <button type="button" onClick={() => setObsGateOpen(true)} className="underline">Read the notice</button>
+                  </p>
+                )}
                 <Button variant="secondary" size="sm" disabled title={OBS_SWITCH_BLOCKER}>Browser handoff unavailable</Button>
                 {['scheduled', 'paused'].includes(stream.status) && <Button className="mt-2 w-full" onClick={confirmObsActivation} disabled={activatingObs}>
                   <Radio className="h-4 w-4" /> {activatingObs ? 'Checking OBS…' : 'Check OBS & activate'}
@@ -8417,8 +8445,10 @@ function LiveDetail() {
       )}
       {!!isSeller && stream?.status === "live" && stream?.mode !== "show_off" && (
         <SaleEvidenceHud hud={evidence.hud} phrase={evidence.phrase} voiceOn={evidence.voiceOn} voiceSupported={voice.supported} recording={evidence.recording}
-          onShoot={() => { void evidence.takePhoto("manual_touch"); }} onSavePhrase={evidence.savePhrase} onVoiceToggle={(on) => { void evidence.setVoiceOn(on); }} />
+          onShoot={() => { void evidence.takePhoto("manual_touch"); }} onSavePhrase={evidence.savePhrase} onVoiceToggle={(on) => { void evidence.setVoiceOn(on); }}
+          externalEncoder={usingObs} onExplain={() => setObsGateOpen(true)} />
       )}
+      <ObsEvidenceGate open={obsEvidenceApplies && obsGateOpen} acknowledged={obsEvidenceAck} onAcknowledge={setObsEvidenceAck} onClose={() => setObsGateOpen(false)} />
       {soldBanner && (
         <SoldBanner
           triggerKey={soldBanner.key}
