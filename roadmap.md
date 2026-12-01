@@ -21,8 +21,10 @@
 ## Card shipping from $0.80 (Dec 1, 2026)
 - [x] 1–2 top-loaded cards cost the buyer $0.80, 3+ rise with weight; seller can pick tracked mailer or free shipping (seller pays); $20+ always tracked
 - [x] Titles like "in top loader" / "with sleeve" stay cards instead of supplies
-- [ ] Label costing more than the buyer paid (free / $0.80 orders): today PullBid Live pays it — waiting on your answer
-- [ ] Untracked envelope orders never release seller earnings under the carrier-delivery rule — waiting on your answer
+- [x] Seller pays app-label shortfalls from order earnings — approved Dec 1; integer-cent calculation and regression tests prepared, not activated
+- [ ] Activate atomic label-cost accounting/deductions and confirmed-refund reversal — blocked on separate shared-database repair approval; record_label_purchase is missing; see docs/shipping-label-shortfall-review.md
+- [x] Prepare and test untracked envelope timing: buyer receipt confirmation OR exactly 14 problem-free days after mailing — approved Dec 1; not activated
+- [ ] Activate envelope release in existing payout gates — blocked on separately approved database integration; dispute/fraud/chargeback/investigation gates must remain
 - [ ] Buyer delivery choices at checkout (tracked upgrade, 2–3 day, express) — waiting on database approval
 - [ ] Buyer's $0.80 stays with PullBid Live when the seller uses their own stamp — needs your decision
 - [ ] Checkout charges the size-based estimate, not a fresh carrier quote; live show and Marketplace orders from one seller ship separately
