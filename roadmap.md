@@ -492,5 +492,5 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Live room keeps the seller's shipping across sales and starts a new show with the last show's shipping (no database change needed)
 - [x] Seller can set the shipping price in the Live room; Seller Hub shows Live auction shipping
 - [x] Saved settings + unchangeable copy on every Live order prepared and tested (23 isolated database checks)
-- [ ] Apply the database change — waits for your approval (.lovable/reviews/live-shipping-settings.md)
+- [x] Database change applied Dec 1 (0114, approved): saved settings per seller, new shows start with them, every new Live order keeps a locked copy; existing orders and shows unchanged
 - [ ] Try it signed in as a seller across two shows (I cannot sign in as a seller)

@@ -5830,6 +5830,58 @@ export type Database = {
           },
         ]
       }
+      live_shipping_settings: {
+        Row: {
+          created_at: string
+          method: string
+          preset: string
+          price_cents: number
+          rules: NonNullable<Json>
+          seller_id: string
+          updated_at: string
+          version: number
+          weight_oz: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          method: string
+          preset: string
+          price_cents: number
+          rules?: NonNullable<Json>
+          seller_id: string
+          updated_at?: string
+          version?: number
+          weight_oz: number
+        }
+        Update: {
+          created_at?: string
+          method?: string
+          preset?: string
+          price_cents?: number
+          rules?: NonNullable<Json>
+          seller_id?: string
+          updated_at?: string
+          version?: number
+          weight_oz?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_shipping_settings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_shipping_settings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: true
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       live_stage_layouts: {
         Row: {
           h: number
@@ -6865,6 +6917,7 @@ export type Database = {
           shipping_amount: number
           shipping_due_at: string | null
           shipping_margin_cents: number | null
+          shipping_settings_snapshot: Json | null
           shipping_status: Database["public"]["Enums"]["shipping_status"]
           signature_required: boolean
           signature_waived: boolean
@@ -6974,6 +7027,7 @@ export type Database = {
           shipping_amount?: number
           shipping_due_at?: string | null
           shipping_margin_cents?: number | null
+          shipping_settings_snapshot?: Json | null
           shipping_status?: Database["public"]["Enums"]["shipping_status"]
           signature_required?: boolean
           signature_waived?: boolean
@@ -7082,6 +7136,7 @@ export type Database = {
           shipping_amount?: number
           shipping_due_at?: string | null
           shipping_margin_cents?: number | null
+          shipping_settings_snapshot?: Json | null
           shipping_status?: Database["public"]["Enums"]["shipping_status"]
           signature_required?: boolean
           signature_waived?: boolean

@@ -1,4 +1,4 @@
--- Persistent Live auction shipping settings. PREPARED, NOT APPLIED: needs owner approval.
+-- Persistent Live auction shipping settings. Applied to the shared database as 0114 (owner-approved Dec 1, 2026).
 -- A Live seller sets shipping once; it is reused for every later show until the seller changes it.
 -- Every Live order keeps an unchangeable copy of the settings that applied when it was created.
 -- Additive only: 1 table, 1 nullable column on orders, 4 triggers, functions. No existing row is changed.

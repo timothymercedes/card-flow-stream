@@ -1,6 +1,6 @@
 # Persistent Live auction shipping settings — database change for your approval
 
-**Status: prepared and tested on a throwaway database. NOT applied to the shared database. Nothing published.**
+**Status: approved and applied to the shared database on Dec 1, 2026 (0114). Nothing published.**
 
 ## What works today without any database change
 - When a seller opens a new show, the Live room now starts with the shipping from their most recent show instead of resetting.
