@@ -29,6 +29,13 @@ async function getAdminClient() {
   return supabaseAdmin;
 }
 
+/** For paths that authorize or capture buyer money. Releasing an authorization never uses this. */
+async function getStripeClientForCharge() {
+  const { assertLiveSellerSalesOpen } = await import("./paymentConfirmation");
+  assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]);
+  return getStripeClient();
+}
+
 async function getStripeClient() {
   // Live-show offers charge saved cards on the live Stripe key. Preview shares production
   // balances, so preview must never touch live money; test these flows only once a sandbox
@@ -150,7 +157,7 @@ export const createOffer = createServerFn({ method: "POST" })
       .maybeSingle();
 
     // Stripe pre-authorization (manual capture)
-    const stripe = await getStripeClient();
+    const stripe = await getStripeClientForCharge();
     await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
     let piId: string;
     try {
@@ -338,7 +345,7 @@ export const acceptOffer = createServerFn({ method: "POST" })
     if (o.payment_status !== "authorized") throw new Error("Offer payment is not authorized");
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Offer has expired");
 
-    const stripe = await getStripeClient();
+    const stripe = await getStripeClientForCharge();
     await verifyOfferIntent(stripe, o, aq.host_id);
     const authorized = await stripe.paymentIntents.retrieve(o.payment_intent_id);
 
@@ -591,7 +598,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     if (!o.counter_amount) throw new Error("Counter amount missing");
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Counter has expired");
 
-    const stripe = await getStripeClient();
+    const stripe = await getStripeClientForCharge();
     await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const counterCents = Math.round(Number(o.counter_amount) * 100);
 
@@ -766,7 +773,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
       throw new Error(`Counter must be between $${lastBuyerAmount.toFixed(2)} and $${sellerCounter.toFixed(2)}`);
     }
 
-    const stripe = await getStripeClient();
+    const stripe = await getStripeClientForCharge();
     await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const newCents = Math.round(data.newAmount * 100);
     if (Math.abs(newCents / 100 - data.newAmount) > 1e-9) throw new Error("Use whole cents");

@@ -23,11 +23,13 @@ async function idsPassingPaidInventory(pi: any, ids: string[]): Promise<string[]
   if (split.reject.length === 0) return ids;
   // Refund the whole intent once (idempotent) and leave every order in it unpaid.
   try {
-    await getStripe().refunds.create(
+    const refund = await getStripe().refunds.create(
       { payment_intent: pi.id, reverse_transfer: true, refund_application_fee: true, reason: "requested_by_customer",
         metadata: { reason: "inventory_sold_after_reservation_expired", order_ids: ids.join(",") } },
       { idempotencyKey: `refund:late-inventory:${pi.id}` },
     );
+    // Only tell the buyer they were refunded once Stripe confirms it.
+    if (refund.status !== "succeeded") throw new Error(`refund ${refund.status ?? "unconfirmed"}`);
     await supabaseAdmin.from("orders")
       .update({ payment_status: "refunded", refunded_at: new Date().toISOString() } as any)
       .in("id", ids).neq("payment_status", "paid");

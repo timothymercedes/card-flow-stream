@@ -6,7 +6,7 @@ import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/li
 import { getStripe, calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
-import { mayPersistMarketplacePayment } from "./paymentConfirmation";
+import { assertLiveSellerSalesOpen, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
@@ -195,6 +195,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
+    // Stage 1: real Marketplace checkout stays closed until the owner releases it.
+    if (data.environment === "live") assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]);
     const stripe = createStripeClient(data.environment);
     data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]);
 

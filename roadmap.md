@@ -18,6 +18,16 @@
 
 # Current work
 
+## Stage 1 — Stripe payment foundation (Dec 1, 2026) — see docs/stage1-payment-foundation-report.md
+- [x] Lock real seller sales (Marketplace checkout, live-show charges, offers) behind LIVE_SELLER_SALES_RELEASED; refunds marked complete only when Stripe confirms; tests pass
+- [ ] Publish so the lock is in force — real checkout is open on the published site until then; needs your authorization
+- [ ] Enable Connect in the Stripe test sandbox (owner action in Stripe) — blocks all seller-side test payments
+- [x] Fake-money tests: platform-held payment, decline, partial/full/duplicate refunds pass; payout rules 56 isolated checks pass
+- [ ] Database change for holding funds: charge-model marker, seller transfer records, refund take-back — prepare, test on throwaway database, then ask approval
+- [ ] Wire checkout to hold funds and release through payout rules; new-model refunds
+- [ ] Subscribe missing payment/refund/dispute notifications (test first; live needs approval); Connect endpoint for seller account updates
+- [ ] Browser end-to-end test checkout, seller onboarding, dispute hold, duplicate/failed notifications; final Stage 1 report
+
 ## Card shipping from $0.80 (Dec 1, 2026)
 - [x] 1–2 top-loaded cards cost the buyer $0.80, 3+ rise with weight; seller can pick tracked mailer or free shipping (seller pays); $20+ always tracked
 - [x] Titles like "in top loader" / "with sleeve" stay cards instead of supplies

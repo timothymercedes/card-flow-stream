@@ -103,6 +103,8 @@ export const createOffer = createServerFn({ method: "POST" })
 
     const amountCents = Math.round(data.amount * 100);
     const { data: buyer } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
+    const { assertLiveSellerSalesOpen } = await import("./paymentConfirmation");
+    assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]);
     const stripe = getStripe();
     await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
     let piId: string;

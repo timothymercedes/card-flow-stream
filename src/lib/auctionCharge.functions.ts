@@ -35,6 +35,7 @@ import {
 } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
+import { LIVE_SALES_CLOSED_MESSAGE, liveSellerSalesOpen } from "./paymentConfirmation";
 
 type ChargeResult =
   | { status: "paid"; paymentIntentId: string }
@@ -142,6 +143,8 @@ async function performCharge(opts: {
   paymentMethodOverrideId?: string;
 }): Promise<ChargeResult> {
   const { orderId, userId, paymentMethodOverrideId } = opts;
+  // Stage 1: real live-show charges stay closed until the owner releases them.
+  if (!liveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"])) return { status: "failed", message: LIVE_SALES_CLOSED_MESSAGE };
   const stripe = getStripe();
   const order = await loadOrderForCharge(orderId, userId);
 

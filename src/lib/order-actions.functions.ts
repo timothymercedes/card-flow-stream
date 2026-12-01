@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStripe } from "@/lib/stripe.server";
+import { refundConfirmed } from "@/lib/paymentConfirmation";
 
 const CancelOrderInput = z.object({
   orderId: z.string().uuid(),
@@ -51,6 +52,12 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
     },
     { idempotencyKey: `refund:${order.id}` },
   );
+  // A repeated request returns Stripe's first answer, so read the refund's current state
+  // before telling anyone the money is on its way back.
+  const confirmed = refundConfirmed(refund.status) ? refund : await stripe.refunds.retrieve(refund.id);
+  if (!refundConfirmed(confirmed.status)) {
+    throw new Error("Stripe has not confirmed this refund yet. The order was not marked refunded; try again shortly.");
+  }
 
   await supabaseAdmin
     .from("orders")

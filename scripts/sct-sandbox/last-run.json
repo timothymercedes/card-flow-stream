@@ -1,0 +1,90 @@
+{
+  "ranAt": "2026-12-01T12:49:54.714Z",
+  "platform": "acct_1TTHMDCqPFhfPudT",
+  "livemode": false,
+  "seller": "",
+  "results": [
+    {
+      "name": "seller onboarding (test connected account, transfers capability)",
+      "ok": false,
+      "detail": "You can only create new accounts if you've signed up for Connect, which you can do at https://dashboard.stripe.com/connect. Alternatively, you can enable Connect using the Stripe MCP (search for 'EnableConnect' using the stripe_api_search tool) or use the Stripe CLI to run 'stripe tools search enable_connect'"
+    },
+    {
+      "name": "buyer payment stays with the platform (no automatic seller transfer)",
+      "ok": true,
+      "detail": "pi_3UhqVBCqPFhfPudT0QeNRzVb $100.00 succeeded, transfers at purchase: 0"
+    },
+    {
+      "name": "failed buyer payment creates no charge and no transfer",
+      "ok": true,
+      "detail": "declined: Your card was declined."
+    },
+    {
+      "name": "delivery release at 10% tier transfers exactly $9.50",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    },
+    {
+      "name": "retried release with the same key does not pay twice",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    },
+    {
+      "name": "retry with the same key but a different amount is refused",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    },
+    {
+      "name": "tier upgrade to 30% transfers only the difference ($19.00), cumulative $28.50",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    },
+    {
+      "name": "Stripe refuses a transfer larger than the remaining charge",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    },
+    {
+      "name": "partial refund reverses the matching share of released seller funds",
+      "ok": true,
+      "detail": "refund re_3UhqVBCqPFhfPudT0qmFDF06 $40.00 succeeded; nothing released yet, so no seller money to reverse"
+    },
+    {
+      "name": "duplicate refund request with the same key refunds once",
+      "ok": true,
+      "detail": "re_3UhqVBCqPFhfPudT0qmFDF06 returned again; charge refunded total 4000"
+    },
+    {
+      "name": "full refund of the rest reverses every remaining released cent",
+      "ok": true,
+      "detail": "refund re_3UhqVBCqPFhfPudT085YdpkA status=succeeded; charge refunded 10000"
+    },
+    {
+      "name": "Stripe refuses reversing more than was transferred",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    },
+    {
+      "name": "Stripe refuses refunding more than was charged",
+      "ok": true,
+      "detail": "refused: Charge ch_3UhqVBCqPFhfPudT0mgoDW4j has already been refunded."
+    },
+    {
+      "name": "refund before release needs no seller money",
+      "ok": true,
+      "detail": "refund re_3UhqVICqPFhfPudT1EnrHQWo status=succeeded; transfers: 0"
+    },
+    {
+      "name": "refund after seller already withdrew: who funds it",
+      "ok": false,
+      "blocked": true,
+      "detail": "blocked: Connect is not enabled in the test sandbox"
+    }
+  ]
+}
