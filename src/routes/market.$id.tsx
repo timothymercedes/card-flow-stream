@@ -343,7 +343,7 @@ function ListingDetail() {
     <div className="mx-auto min-h-screen max-w-md bg-background pb-8">
       {ackHook.modal}
       <div className="relative aspect-square bg-muted">
-        {gallery.length ? <img src={gallery[Math.min(photoIdx, gallery.length - 1)]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-cover" alt={listing.title} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
+        {gallery.length ? <img src={gallery[Math.min(photoIdx, gallery.length - 1)]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-contain" alt={listing.title} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
       </div>
       {gallery.length > 1 && <div className="flex gap-2 overflow-x-auto px-4 pt-3" role="list" aria-label="Listing photos">{gallery.map((g, i) => <button key={g} type="button" role="listitem" aria-label={`Show photo ${i + 1}`} onClick={() => setPhotoIdx(i)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md ring-2 ${i === photoIdx ? "ring-primary" : "ring-transparent"}`}><img src={g} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
       <div className="px-4 py-4">

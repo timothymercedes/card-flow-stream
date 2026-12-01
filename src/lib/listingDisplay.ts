@@ -56,7 +56,7 @@ export function isPublicListingVisible(listing: ListingLike) {
 export function validateListingImage(url: string | null | undefined, opts?: { field?: string }): string | null {
   const field = opts?.field || "Photo";
   const v = (url || "").trim();
-  if (!v) return `${field} is required — please upload a real photo of the card.`;
+  if (!v) return `${field} is required — please upload a real photo of the item.`;
   if (v.startsWith("data:")) {
     return `${field} upload didn't finish. Wait for the upload to complete, then try again.`;
   }
@@ -64,7 +64,7 @@ export function validateListingImage(url: string | null | undefined, opts?: { fi
     return `${field} URL is invalid. Please upload an image instead of pasting text.`;
   }
   if (/\/ai-generated\/|placeholder|\/visualization\//i.test(v)) {
-    return `${field} can't be an AI/vault image. Please upload a real photo of the card you're selling.`;
+    return `${field} can't be an AI/vault image. Please upload a real photo of the item you're selling.`;
   }
   return null;
 }

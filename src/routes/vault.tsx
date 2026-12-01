@@ -20,6 +20,9 @@ import { PurchaseInfoPanel } from "@/components/PurchaseInfoPanel";
 import { CardMatchPicker, type MatchOption, type ManualCardEntry } from "@/components/CardMatchPicker";
 import { ListingImageUpload } from "@/components/ListingImageUpload";
 import { validateListingImage } from "@/lib/listingDisplay";
+import { ListingPhotoManager } from "@/components/ListingPhotoManager";
+import { sellerPhotosOnly, validateSellerPhotos } from "@/lib/listingPhotos";
+import { realVaultPhotos } from "@/lib/queuePhotos";
 import { z } from 'zod';
 import { zodValidator } from '@tanstack/zod-adapter';
 import { scannerReturnPath } from '@/lib/stabilization';
@@ -2015,10 +2018,10 @@ function Vault() {
     toast.error(`Couldn't save card — ${lastErr?.message || "try again"}`);
   }
 
-  async function listForSale(card: Card, opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; frontImage: string; backImage: string; description?: string; shipping?: number }) {
+  async function listForSale(card: Card, opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; photos: string[]; description?: string; shipping?: number }) {
     if (cardLocked(card.id)) { toast.error("Locked in trade"); return; }
-    const frontErr = validateListingImage(opts.frontImage, { field: "Photo" });
-    if (frontErr) return toast.error(frontErr);
+    const photoErr = validateSellerPhotos(opts.photos);
+    if (photoErr) return toast.error(photoErr);
     if (!opts.buy_now && !opts.auction && !opts.offer) return toast.error("Pick at least one sale type");
     if (opts.buy_now && opts.price <= 0) return toast.error("Set a Buy Now price");
     if (opts.auction && opts.price <= 0) return toast.error("Set a starting bid");
@@ -2026,12 +2029,13 @@ function Vault() {
     if (!profile?.is_seller) await supabase.from("profiles").update({ is_seller: true }).eq("id", user!.id);
     const primary: "buy_now" | "auction" | "offer" = opts.auction ? "auction" : opts.buy_now ? "buy_now" : "offer";
     const condDesc = card.condition ? ` — Condition: ${card.condition}` : "";
-    const baseDesc = (opts.description?.trim() || card.description || `From my vault — ${card.category || "Trading Card"}`) + condDesc;
+    const baseDesc = (opts.description?.trim() || card.description || `From my vault — ${card.category || "Item"}`) + condDesc;
     const { data, error } = await supabase.from("listings").insert({
       seller_id: user!.id, channel: "marketplace", title: card.name,
       description: baseDesc,
-      image_url: opts.frontImage,
-      back_image_url: opts.backImage || null,
+      image_url: opts.photos[0]!,
+      back_image_url: opts.photos[1] ?? null,
+      product_details: { photos: opts.photos } as any,
 
       category: card.category || null,
       listing_type: primary,
@@ -2079,7 +2083,7 @@ function Vault() {
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">My Vault</h1>
-            <p className="text-xs text-muted-foreground">{cards.length} card{cards.length !== 1 ? "s" : ""} · scan, value, list</p>
+            <p className="text-xs text-muted-foreground">{cards.length} item{cards.length !== 1 ? "s" : ""} · save, value, list</p>
             {profile?.username && <Link to="/@{$username}" params={{ username: profile.username }} className="text-[11px] font-semibold text-primary">← My Personal Profile</Link>}
           </div>
           <div className="flex gap-2">
@@ -2874,7 +2878,7 @@ function Vault() {
 
 
             <button disabled={cardLocked(actionFor.id)} onClick={() => { setSelling(actionFor); setActionFor(null); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-              <Tag className="h-4 w-4" /> Sell this card
+              <Tag className="h-4 w-4" /> Sell this item
             </button>
             <button onClick={() => { openMatchPicker(actionFor); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500/15 py-2.5 text-sm font-bold text-amber-500">
               <ImageIcon className="h-4 w-4" /> Wrong card? Choose the correct one
@@ -3020,19 +3024,15 @@ function Vault() {
 function SellModal({ card, onClose, onSubmit }: {
   card: Card;
   onClose: () => void;
-  onSubmit: (opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; frontImage: string; backImage: string; description?: string; shipping?: number }) => void;
+  onSubmit: (opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; photos: string[]; description?: string; shipping?: number }) => void;
 }) {
   const [saleType, setSaleType] = useState<"buy_now" | "auction" | "offer">("buy_now");
   const [days, setDays] = useState(3);
   const [price, setPrice] = useState(String(card.price ?? card.estimated_value ?? 1));
   const [reserve, setReserve] = useState("");
   const [shipping, setShipping] = useState("0");
-  const [frontImage, setFrontImage] = useState<string>(
-    !card.image_url || card.image_url.startsWith("data:") ? "" : card.image_url,
-  );
-  const [backImage, setBackImage] = useState<string>(
-    !card.back_image_url || card.back_image_url.startsWith("data:") ? "" : (card.back_image_url || ""),
-  );
+  // Only the seller's own uploads carry over; catalog and AI pictures never do.
+  const [photos, setPhotos] = useState<string[]>(() => sellerPhotosOnly(realVaultPhotos(card)));
   const [desc, setDesc] = useState<string>(card.description || "");
 
   const buyNow = saleType === "buy_now";
@@ -3061,8 +3061,11 @@ function SellModal({ card, onClose, onSubmit }: {
           </div>
         )}
 
-        <ListingImageUpload value={frontImage} onChange={setFrontImage} label="Photo (front)" />
-        <ListingImageUpload value={backImage} onChange={setBackImage} label="Back photo (optional)" />
+        <div className="rounded-lg bg-muted/40 p-3 ring-1 ring-border/60">
+          <p className="text-xs font-bold">Add your own photos of this item</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Buyers need to see the real condition. Add at least 2 photos you took (front and back, or two angles), up to 10. Catalog and AI pictures can't be used to sell.</p>
+        </div>
+        <ListingPhotoManager value={photos} onChange={setPhotos} label="Your photos" />
 
         <div>
           <p className="mb-1 text-[10px] uppercase text-muted-foreground">Marketplace listing type</p>
@@ -3127,22 +3130,23 @@ function SellModal({ card, onClose, onSubmit }: {
 
         <button
           onClick={() => {
-            const frontErr = validateListingImage(frontImage, { field: "Photo" });
-            if (frontErr) return toast.error(frontErr);
+            const photoErr = validateSellerPhotos(photos);
+            if (photoErr) return toast.error(photoErr);
             const amount = Number(price) || 0;
             if (buyNow && amount <= 0) return toast.error("Set a price");
             if (auction && amount <= 0) return toast.error("Set a starting bid");
             onSubmit({
               buy_now: buyNow, auction, offer, days, price: amount,
               reserve: reserve ? Number(reserve) : undefined,
-              frontImage, backImage,
+              photos,
               description: desc,
               shipping: Number(shipping) || 0,
             });
           }}
-          className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground"
+          disabled={photos.length < 2}
+          className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
-          List for sale
+          {photos.length < 2 ? `Add ${2 - photos.length} more photo${photos.length === 1 ? "" : "s"} to list` : "List for sale"}
         </button>
       </div>
     </div>

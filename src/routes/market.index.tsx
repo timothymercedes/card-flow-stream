@@ -1,17 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
-import { Search, Sparkles, Flame, Clock, Tag, ChevronDown, Check, X, SlidersHorizontal, ArrowLeftRight } from "lucide-react";
-import { LISTING_CATEGORIES, categoryEmoji, categoryLabel } from "@/lib/listingCategories";
-import { SellerBadge } from "@/components/SellerBadge";
+import { Search, Flame, Clock, Tag, ChevronDown, Check, X, SlidersHorizontal, Heart, Plus, Radio } from "lucide-react";
+import { LISTING_CATEGORIES } from "@/lib/listingCategories";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useShuffleBucket, seededHash } from "@/lib/shuffle";
 import { WatchTutorial } from "@/components/WatchTutorial";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { MarketQuickView } from "@/components/MarketQuickView";
+import { MarketListingCard } from "@/components/MarketListingCard";
+import { DepartmentNavigation } from "@/components/DepartmentNavigation";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { Button } from "@/components/ui/button";
@@ -39,17 +40,6 @@ type ListingFilter = "all" | "auction" | "buy_now" | "make_offer" | "for_trade" 
 
 // Shuffle seed rotates every 5 minutes (see @/lib/shuffle).
 
-function fmtRemain(iso: string | null) {
-  if (!iso) return null;
-  const ms = new Date(iso).getTime() - Date.now();
-  if (ms <= 0) return "Ended";
-  const d = Math.floor(ms / 86400000);
-  const h = Math.floor((ms % 86400000) / 3600000);
-  if (d > 0) return `${d}d ${h}h`;
-  const m = Math.floor((ms % 3600000) / 60000);
-  return `${h}h ${m}m`;
-}
-
 function Market() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +62,6 @@ function Market() {
   const setListingFilter = (kind: ListingFilter) => update({ filters: { ...filters, kind } });
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [catOpen, setCatOpen] = useState(false);
   const [quickView, setQuickView] = useState<any | null>(null);
   const seed = useShuffleBucket();
 
@@ -107,15 +96,6 @@ function Market() {
     { name: "market-listings", table: "listings", debounceMs: 500 },
     () => loadMarket()
   );
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const l of items) {
-      const k = l.category || "other";
-      c[k] = (c[k] || 0) + 1;
-    }
-    return c;
-  }, [items]);
 
   const visible = useMemo(() => {
     let arr = [...items];
@@ -191,212 +171,126 @@ function Market() {
     return ms > 0 && ms < 24 * 3600 * 1000;
   }).length;
 
+
+  const departmentLabel = SHOPPING_DEPARTMENTS.find((d) => d.value === department)?.label;
+  const activeFilters = Object.entries(filters).filter(([k, v]) => k !== 'sort' && v && v !== 'all').length + (category !== 'all' ? 1 : 0);
+  const narrowed = !!q || department !== 'all' || activeFilters > 0;
+  const sortOptions: { key: Sort; label: string }[] = [
+    { key: "shuffled", label: "Featured" },
+    { key: "newest", label: "Newest" },
+    { key: "price_asc", label: "Lowest price" },
+    { key: "price_desc", label: "Highest price" },
+    { key: "ending_soon", label: "Ending soon" },
+  ];
+  const kindOptions: { key: ListingFilter; label: string }[] = [
+    { key: "all", label: "All listings" },
+    { key: "buy_now", label: "Buy now" },
+    { key: "auction", label: "Auction" },
+    { key: "make_offer", label: "Offers" },
+    { key: "for_trade", label: "Trade" },
+    { key: "ending_soon", label: "Ending soon" },
+    { key: "trending", label: "Trending" },
+    { key: "newly_listed", label: "New" },
+  ];
+  const detailKeys = [...filterFields(department), ...(department === 'collectibles' ? ['set', 'number'] : [])];
+  const conditions = department === 'collectibles' ? ['NM', 'LP', 'MP', 'Damaged'] : department === 'all' ? [...GENERAL_CONDITIONS, 'NM', 'LP', 'MP', 'Damaged'] : GENERAL_CONDITIONS;
+  const fieldClass = "mt-1 block w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground ring-1 ring-border/60 outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40";
+  // A short grid is finished with useful shortcuts instead of blank space.
+  const shortcuts = [
+    { to: "/sell" as const, icon: Plus, title: "Have something to sell?", text: "List vehicles, electronics, tools, fashion, collectibles and more.", cta: "List an item" },
+    { to: "/live" as const, icon: Radio, title: "Shop live shows", text: "Watch sellers show items on camera and bid in real time.", cta: "See live shows" },
+    { to: "/favorites" as const, icon: Heart, title: "Your saved items", text: "Keep an eye on listings you liked and come back when you're ready.", cta: "Open saved items" },
+  ].slice(0, !loading && !searchError && page === 1 && feed.length > 0 ? Math.max(0, 4 - feed.length) : 0);
+
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        {/* Hero */}
-        <div
-          className="mb-4 overflow-hidden rounded-2xl border border-border/60 p-4 shadow-[var(--shadow-card)]"
-          style={{ background: "var(--gradient-surface)" }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <h1 className="text-2xl font-bold tracking-tight">Marketplace</h1>
-            </div>
-            <WatchTutorial routePath="/market" label="How it works" />
+        <header className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Marketplace</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Vehicles, electronics, tools, fashion, collectibles and more from PullBid Live sellers.</p>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Products • Collectibles • Auctions • Offers
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
-            <span className="rounded-full bg-card/80 px-2.5 py-1 ring-1 ring-border/60">{total} live listings</span>
-            {trendingCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2.5 py-1 text-orange-500 ring-1 ring-orange-500/30">
-                <Flame className="h-3 w-3" /> {trendingCount} trending
-              </span>
-            )}
-            {endingSoonCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-1 text-destructive ring-1 ring-destructive/30">
-                <Clock className="h-3 w-3" /> {endingSoonCount} ending in 24h
-              </span>
-            )}
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden sm:block"><WatchTutorial routePath="/market" label="How it works" /></div>
+            <Button asChild size="sm"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
           </div>
-        </div>
+        </header>
 
-        {/* Sticky search + sort + categories */}
-        <div className="sticky top-0 z-20 -mx-4 mb-3 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
+        {/* Sticky search, filters and departments */}
+        <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 aria-label="Search marketplace" placeholder="Search products, brands, stores…"
-                className="w-full rounded-full bg-input/60 py-2 pl-9 pr-3 text-sm shadow-[var(--shadow-xs)] outline-none ring-1 ring-border/60 focus-visible:ring-2 focus-visible:ring-ring/40"
+                className="w-full rounded-full bg-input/60 py-2 pl-9 pr-3 text-sm shadow-[var(--shadow-xs)] outline-hidden ring-1 ring-border/60 focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </div>
-
-            <SaveSearchButton query={q} department={department} maxPrice={filters.max_price} />
-
-            {/* Filter dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setFilterOpen((v) => !v)}
-                className="flex items-center gap-1 rounded-full bg-input/60 px-3 py-2 text-xs font-semibold ring-1 ring-border/60 hover:bg-muted/70"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">
-                  {listingFilter === "all" && "All"}
-                  {listingFilter === "auction" && "Auction"}
-                  {listingFilter === "buy_now" && "Buy Now"}
-                  {listingFilter === "make_offer" && "Make Offer"}
-                  {listingFilter === "for_trade" && "For Trade"}
-                  {listingFilter === "ending_soon" && "Ending Soon"}
-                  {listingFilter === "trending" && "Trending"}
-                  {listingFilter === "newly_listed" && "New"}
-                </span>
-                <ChevronDown className={`h-3 w-3 transition ${filterOpen ? "rotate-180" : ""}`} />
-              </button>
-              {filterOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setFilterOpen(false)} />
-                  <div className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-border/60 bg-card p-1.5 shadow-[var(--shadow-lg)]">
-                    {[
-                      { key: "all", label: "All Listings", icon: "✨" },
-                      { key: "auction", label: "Auction", icon: "🔨" },
-                      { key: "buy_now", label: "Buy Now", icon: "💰" },
-                      { key: "make_offer", label: "Make Offer", icon: "🤝" },
-                      { key: "for_trade", label: "For Trade", icon: "🔄" },
-                      { key: "ending_soon", label: "Ending Soon", icon: "⏰" },
-                      { key: "trending", label: "Trending", icon: "🔥" },
-                      { key: "newly_listed", label: "Newly Listed", icon: "🆕" },
-                    ].map((f) => (
-                      <button
-                        key={f.key}
-                        onClick={() => { setListingFilter(f.key as ListingFilter); setFilterOpen(false); }}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${listingFilter === f.key ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
-                      >
-                        <span>{f.icon}</span>
-                        <span className="flex-1">{f.label}</span>
-                        {listingFilter === f.key && <Check className="h-3.5 w-3.5" />}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Sort dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setSortOpen((v) => !v)}
-                className="flex items-center gap-1 rounded-full bg-input/60 px-3 py-2 text-xs font-semibold ring-1 ring-border/60 hover:bg-muted/70"
-              >
-                <span className="hidden sm:inline">
-                  {sort === "shuffled" && "Discover"}
-                  {sort === "newest" && "Newest"}
-                  {sort === "price_asc" && "Lowest Price"}
-                  {sort === "price_desc" && "Highest Price"}
-                  {sort === "ending_soon" && "Ending Soon"}
-                </span>
-                <ChevronDown className={`h-3 w-3 transition ${sortOpen ? "rotate-180" : ""}`} />
-              </button>
-              {sortOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setSortOpen(false)} />
-                  <div className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-border/60 bg-card p-1.5 shadow-[var(--shadow-lg)]">
-                    {[
-                      { key: "shuffled", label: "Discover" },
-                      { key: "newest", label: "Newest" },
-                      { key: "price_asc", label: "Lowest Price" },
-                      { key: "price_desc", label: "Highest Price" },
-                      { key: "ending_soon", label: "Ending Soon" },
-                    ].map((s) => (
-                      <button
-                        key={s.key}
-                        onClick={() => { setSort(s.key as Sort); setSortOpen(false); }}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${sort === s.key ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
-                      >
-                        <span className="flex-1">{s.label}</span>
-                        {sort === s.key && <Check className="h-3.5 w-3.5" />}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            <Button variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => setFilterOpen(true)}>
+              <SlidersHorizontal className="h-4 w-4" />
+              <span className="hidden sm:inline">Filters</span>
+              {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{activeFilters}</span>}
+            </Button>
+            <div className="hidden shrink-0 sm:block"><SaveSearchButton query={q} department={department} maxPrice={filters.max_price} /></div>
+            <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
+              <Link to="/favorites" aria-label="Saved items"><Heart className="h-4 w-4" /><span className="hidden md:inline">Saved</span></Link>
+            </Button>
           </div>
-
           <div role="tablist" aria-label="Marketplace departments" className="mt-2 flex gap-1 overflow-x-auto pb-1">
             {[{ value: 'all', label: 'All' }, ...SHOPPING_DEPARTMENTS].map(d => <Button key={d.value} role="tab" aria-selected={department === d.value} size="sm" variant={department === d.value ? 'default' : 'ghost'} className="shrink-0 rounded-full text-xs" onClick={() => update({ department: d.value, category: 'all', filters: retainCommonFilters(filters) })}>{d.label}</Button>)}
           </div>
-          {/* Category dropdown */}
-          <div className="relative mt-2">
+        </div>
+
+        {!narrowed && page === 1 && <div className="-mx-4 mb-5"><DepartmentNavigation /></div>}
+
+        {/* Results heading */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold">{departmentLabel ?? 'All listings'}</h2>
+            {!loading && <span className="text-xs text-muted-foreground">{total} {total === 1 ? 'listing' : 'listings'}</span>}
+            {trendingCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"><Flame className="h-3 w-3" /> {trendingCount} with bids</span>}
+            {endingSoonCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive"><Clock className="h-3 w-3" /> {endingSoonCount} ending in 24h</span>}
+            {narrowed && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => update({ q: '', department: 'all', category: 'all', filters: {}, sort: 'shuffled' })}><X className="h-3 w-3" /> Clear all</Button>}
+          </div>
+          <div className="relative">
             <button
-              onClick={() => setCatOpen((v) => !v)}
-              className="flex w-full items-center gap-2 rounded-full bg-input/60 px-3 py-1.5 text-xs font-semibold ring-1 ring-border/60 hover:bg-muted/70"
+              onClick={() => setSortOpen((v) => !v)}
+              aria-haspopup="listbox" aria-expanded={sortOpen}
+              className="flex items-center gap-1 rounded-full bg-input/60 px-3 py-1.5 text-xs font-semibold ring-1 ring-border/60 hover:bg-muted/70"
             >
-              <span>{category === "all" ? "✨" : categoryEmoji(category)}</span>
-              <span className="flex-1 text-left">{category === "all" ? "All Categories" : categoryLabel(category)}</span>
-              <span className="text-[10px] text-muted-foreground">
-                {category === "all" ? items.length : (counts[category] || 0)}
-              </span>
-              <ChevronDown className={`h-3 w-3 transition ${catOpen ? "rotate-180" : ""}`} />
+              <span className="text-muted-foreground">Sort:</span> {sortOptions.find((s) => s.key === sort)?.label ?? 'Featured'}
+              <ChevronDown className={`h-3 w-3 transition ${sortOpen ? "rotate-180" : ""}`} />
             </button>
-            {catOpen && (
+            {sortOpen && (
               <>
-                <div className="fixed inset-0 z-10" onClick={() => setCatOpen(false)} />
-                <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-border/60 bg-card p-1.5 shadow-[var(--shadow-lg)]">
-                  <button
-                    onClick={() => { setCategory("all"); setCatOpen(false); }}
-                    className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${category === "all" ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
-                  >
-                    <span>✨</span>
-                    <span className="flex-1">All Categories</span>
-                    <span className="text-[10px] text-muted-foreground">{items.length}</span>
-                    {category === "all" && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                  {(department === "all" || department === "collectibles" ? LISTING_CATEGORIES : []).map((c) => {
-                    const n = counts[c.value] || 0;
-                    return (
-                      <button
-                        key={c.value}
-                        onClick={() => { setCategory(c.value); setCatOpen(false); }}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${category === c.value ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
-                      >
-                        <span>{c.emoji}</span>
-                        <span className="flex-1">{c.label}</span>
-                        <span className="text-[10px] text-muted-foreground">{n}</span>
-                        {category === c.value && <Check className="h-3.5 w-3.5" />}
-                      </button>
-                    );
-                  })}
+                <div className="fixed inset-0 z-10" onClick={() => setSortOpen(false)} />
+                <div role="listbox" className="absolute right-0 top-full z-20 mt-1 w-44 rounded-xl border border-border/60 bg-card p-1.5 shadow-[var(--shadow-lg)]">
+                  {sortOptions.map((s) => (
+                    <button
+                      key={s.key} role="option" aria-selected={sort === s.key}
+                      onClick={() => { setSort(s.key); setSortOpen(false); }}
+                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${sort === s.key ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
+                    >
+                      <span className="flex-1">{s.label}</span>
+                      {sort === s.key && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                  ))}
                 </div>
               </>
             )}
           </div>
         </div>
 
-        <div className="mb-3 flex flex-wrap items-end gap-2">
-          {['min_price', 'max_price', ...filterFields(department), ...(department === 'collectibles' ? ['set','number'] : [])].map(key => <label key={key} className="text-[11px] capitalize text-muted-foreground">{key.replaceAll('_',' ')}
-            <input aria-label={`Filter ${key.replaceAll('_',' ')}`} value={filters[key] ?? ''} type={['min_price','max_price','year','max_mileage'].includes(key) ? 'number' : 'text'} min="0" className="mt-1 block w-28 rounded-lg bg-input px-2 py-1.5 text-xs text-foreground" onChange={e => update({ filters: { ...filters, [key]: e.target.value } })}/>
-          </label>)}
-          <label className="text-[11px] text-muted-foreground">Condition
-            <select aria-label="Filter condition" value={filters.condition ?? ''} className="mt-1 block rounded-lg bg-input px-2 py-1.5 text-xs text-foreground" onChange={e => update({ filters: {...filters,condition:e.target.value} })}>
-              <option value="">All conditions</option>{(department === 'collectibles' ? ['NM','LP','MP','Damaged'] : department === 'all' ? [...GENERAL_CONDITIONS,'NM','LP','MP','Damaged'] : GENERAL_CONDITIONS).map(c => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <Button variant="ghost" size="sm" onClick={() => update({ q:'', department:'all',category:'all',filters:{},sort:'shuffled' })}><X className="h-3 w-3"/> Clear</Button>
-        </div>
-        <div className="mb-3 flex justify-end"><Button asChild variant="outline" size="sm"><Link to="/favorites">Saved Items</Link></Button></div>
         {searchError && <p role="alert" className="mb-3 text-sm text-destructive">{searchError} <Button variant="ghost" size="sm" onClick={loadMarket}>Retry</Button></p>}
+
         {loading && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {Array.from({ length: 10 }).map((_, i) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="overflow-hidden rounded-xl bg-card ring-1 ring-border/60 shadow-[var(--shadow-card)]">
-                <div className="aspect-square animate-pulse bg-muted" />
-                <div className="space-y-2 p-2">
+                <div className="aspect-[4/5] animate-pulse bg-muted" />
+                <div className="space-y-2 p-3">
                   <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
                   <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
                 </div>
@@ -406,110 +300,87 @@ function Market() {
         )}
 
         {!loading && !searchError && feed.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
+          <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 px-4 py-12 text-center">
             <Tag className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm font-semibold">{q || department !== 'all' || category !== 'all' || Object.entries(filters).some(([k,v])=>k !== 'sort' && v && v !== 'all') ? 'No listings match' : 'No active listings available'}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{q || department !== 'all' || category !== 'all' ? 'Try another department or clear your search.' : 'Listings appear here when sellers publish or renew available inventory.'}</p>
+            <p className="text-sm font-semibold">{narrowed ? 'No listings match' : 'No active listings available'}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{narrowed ? 'Try another department or clear your search.' : 'Listings appear here when sellers publish or renew available inventory.'}</p>
+            <Button asChild size="sm" className="mt-4"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {!loading && feed.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {feed.map((l) => (
+              <MarketListingCard key={l.sponsored ? `sp-${l.boost_id}` : l.id} listing={l} onQuickView={setQuickView} />
+            ))}
+            {shortcuts.map((s) => (
+              <Link key={s.to} to={s.to} className="flex min-w-0 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border bg-card/40 p-4 text-center transition hover:border-primary/60 hover:bg-card">
+                <div>
+                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary"><s.icon className="h-5 w-5" /></span>
+                  <p className="mt-3 text-sm font-bold">{s.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{s.text}</p>
+                </div>
+                <span className="text-xs font-bold text-primary">{s.cta} →</span>
+              </Link>
+            ))}
+          </div>
+        )}
 
-          {feed.map((l) => {
-            const display = getListingPriceDisplay(l, true);
-            const remain = fmtRemain(l.is_auction ? l.auction_ends_at : l.expires_at);
-            const hot = l.is_auction && (l.current_bid || 0) > (l.starting_bid || 0);
-            const endingSoon = l.auction_ends_at && new Date(l.auction_ends_at).getTime() - Date.now() < 24 * 3600 * 1000;
-            const soldOut = !l.is_auction && Number(l.sold_count ?? 0) >= Number(l.quantity ?? 1);
-            return (
-              <div key={l.sponsored ? `sp-${l.boost_id}` : l.id} className="relative min-w-0">
-              <button
-                type="button"
-                onClick={() => setQuickView(l)}
-                className="group block w-full overflow-hidden rounded-xl bg-card text-left shadow-[var(--shadow-card)] ring-1 ring-border/60 transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-lg)] hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label={`Quick view ${l.title}`}
-              >
-                <div className="relative aspect-square overflow-hidden bg-muted">
-                  {l.image_url ? (
-                    <img src={l.image_url} loading="lazy" decoding="async" className="h-full w-full object-cover transition group-hover:scale-105" alt={l.title} />
-                  ) : (
-                    <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />
-                  )}
-                  {/* Top badges */}
-                  <div className="absolute left-1.5 top-1.5 flex flex-col gap-1">
-                    {l.sponsored && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">Sponsored</span>}
-                    {hot && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/90 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur">
-                        <Flame className="h-2.5 w-2.5" /> Hot
-                      </span>
-                    )}
-                    {endingSoon && (
-                      <span className="rounded-full bg-destructive/90 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur">
-                        Ending soon
-                      </span>
-                    )}
-                    {(l as any).is_demo && (
-                      <span className="rounded-full bg-amber-500/90 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur">
-                        DEMO
-                      </span>
-                    )}
-                  </div>
-                  {soldOut && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-                      <span className="rounded-full bg-destructive px-3 py-1 text-[11px] font-extrabold text-white">SOLD OUT</span>
-                    </div>
-                  )}
-                  {l.category && (
-                    <span className="absolute right-12 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white backdrop-blur">
-                      {categoryEmoji(l.category)}
-                    </span>
-                  )}
-                  {l.is_auction && (
-                    <span className="absolute bottom-1.5 right-1.5 rounded-full bg-primary/90 px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">
-                      AUCTION
-                    </span>
-                  )}
-                </div>
-                <div className="p-2">
-                  <p className="line-clamp-1 text-sm font-semibold">{l.title}</p>
-                  <div className="mt-1"><SellerBadge sellerId={l.seller_id} linkable={false} /></div>
-                  <div className="mt-1 flex items-baseline justify-between gap-1">
-                    {display.kind === "price" ? (
-                      <p className="text-sm font-bold text-primary">
-                        {display.label}
-                        {display.suffix && <span className="ml-0.5 text-[10px] font-normal text-muted-foreground">{display.suffix}</span>}
-                      </p>
-                    ) : display.kind === "offer" ? (
-                      <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">Make Offer</span>
-                    ) : display.kind === "trade" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
-                        <ArrowLeftRight className="h-3 w-3" /> Trade
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-muted-foreground">—</span>
-                    )}
-                    {(l.product_details?.condition || l.condition) && (
-                      <span className="rounded bg-muted px-1 text-[9px] font-bold text-muted-foreground">{l.product_details?.condition || l.condition}</span>
-                    )}
-                  </div>
-                  {remain && (
-                    <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
-                      <Clock className="h-2.5 w-2.5" /> {remain}
-                    </p>
-                  )}
-                </div>
-              </button>
-              <div className="absolute right-2 top-2"><ListingFavoriteButton listingId={l.id} /></div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-4 flex items-center justify-center gap-3">
-          <Button variant="outline" disabled={page <= 1 || loading} onClick={() => update({ page: page - 1 })}>Previous</Button>
-          <span className="text-xs text-muted-foreground">Page {page} · {total} results</span>
-          <Button variant="outline" disabled={page * 40 >= total || loading} onClick={() => update({ page: page + 1 })}>Next</Button>
-        </div>
+        {(total > 40 || page > 1) && (
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <Button variant="outline" disabled={page <= 1 || loading} onClick={() => update({ page: page - 1 })}>Previous</Button>
+            <span className="text-xs text-muted-foreground">Page {page} of {Math.max(1, Math.ceil(total / 40))}</span>
+            <Button variant="outline" disabled={page * 40 >= total || loading} onClick={() => update({ page: page + 1 })}>Next</Button>
+          </div>
+        )}
       </div>
+
+      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-sm">
+          <SheetHeader>
+            <SheetTitle>Filters</SheetTitle>
+            <SheetDescription>Narrow {departmentLabel ?? 'all departments'} by type, price and details.</SheetDescription>
+          </SheetHeader>
+          <div className="mt-4 space-y-5">
+            <div>
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">Listing type</p>
+              <div className="flex flex-wrap gap-1.5">
+                {kindOptions.map((f) => (
+                  <button key={f.key} type="button" aria-pressed={listingFilter === f.key} onClick={() => setListingFilter(f.key)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${listingFilter === f.key ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-foreground ring-border hover:bg-muted"}`}>
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {['min_price', 'max_price', ...detailKeys].map(key => {
+                const label = key === 'min_price' ? 'Min price ($)' : key === 'max_price' ? 'Max price ($)' : key.replaceAll('_', ' ');
+                return <label key={key} className="text-xs font-semibold capitalize text-muted-foreground">{label}
+                  <input aria-label={`Filter ${key.replaceAll('_',' ')}`} value={filters[key] ?? ''} type={['min_price','max_price','year','max_mileage'].includes(key) ? 'number' : 'text'} min="0" className={fieldClass} onChange={e => update({ filters: { ...filters, [key]: e.target.value } })}/>
+                </label>;
+              })}
+            </div>
+            <label className="block text-xs font-semibold text-muted-foreground">Condition
+              <select aria-label="Filter condition" value={filters.condition ?? ''} className={fieldClass} onChange={e => update({ filters: {...filters,condition:e.target.value} })}>
+                <option value="">All conditions</option>{conditions.map(c => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+            {(department === 'all' || department === 'collectibles') && (
+              <label className="block text-xs font-semibold text-muted-foreground">Collectible type
+                <select aria-label="Filter collectible type" value={category} className={fieldClass} onChange={e => setCategory(e.target.value)}>
+                  <option value="all">All types</option>{LISTING_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => update({ category: 'all', filters: {} })}>Clear filters</Button>
+            <Button onClick={() => setFilterOpen(false)}>Show {total} {total === 1 ? 'listing' : 'listings'}</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
       <MarketQuickView
         listing={quickView}
         open={!!quickView}

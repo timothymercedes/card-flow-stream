@@ -34,3 +34,21 @@ export function listingGallery(l: { image_url?: string | null; back_image_url?: 
   if (stored.length) return stored.slice(0, MAX_LISTING_PHOTOS);
   return [l.image_url, l.back_image_url].filter((u): u is string => !!u);
 }
+
+/** A photo the seller uploaded to the app, as opposed to a catalog, stock or AI picture. */
+export function isSellerPhoto(url: string | null | undefined): boolean {
+  if (!url || validateListingImage(url) !== null) return false;
+  return /\/storage\/v1\/object\/(public|sign)\//i.test(url) && !/generate-card-image/i.test(url);
+}
+
+export function sellerPhotosOnly(urls: (string | null | undefined)[]): string[] {
+  const out: string[] = [];
+  for (const u of urls) if (u && isSellerPhoto(u) && !out.includes(u)) out.push(u);
+  return out.slice(0, MAX_LISTING_PHOTOS);
+}
+
+/** Listing from the Vault: every photo must be the seller's own, and there must be 2-10 of them. */
+export function validateSellerPhotos(photos: string[]): string | null {
+  if (photos.some((u) => !isSellerPhoto(u))) return "Catalog and stock pictures can't be used to sell. Add your own photos of the item.";
+  return validateListingPhotos(photos);
+}
