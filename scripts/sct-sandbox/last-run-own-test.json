@@ -1,0 +1,83 @@
+{
+  "ranAt": "2026-12-01T15:07:11.963Z",
+  "platform": "acct_1TTpKjEFKvOVcKUh",
+  "livemode": false,
+  "seller": "acct_1UhsdsECYAYHiXzE",
+  "results": [
+    {
+      "name": "seller onboarding (test connected account, transfers capability)",
+      "ok": true,
+      "detail": "acct_1UhsdsECYAYHiXzE transfers=active"
+    },
+    {
+      "name": "buyer payment stays with the platform (no automatic seller transfer)",
+      "ok": true,
+      "detail": "pi_3UhsdwEFKvOVcKUh0Ov19dIo $100.00 succeeded, transfers at purchase: 0"
+    },
+    {
+      "name": "failed buyer payment creates no charge and no transfer",
+      "ok": true,
+      "detail": "declined: Your card was declined."
+    },
+    {
+      "name": "delivery release at 10% tier transfers exactly $9.50",
+      "ok": true,
+      "detail": "tr_3UhsdwEFKvOVcKUh0HwalEo2 amount=950 destination=acct_1Uhs…"
+    },
+    {
+      "name": "retried release with the same key does not pay twice",
+      "ok": true,
+      "detail": "same transfer returned; transfers so far: 1, total 950"
+    },
+    {
+      "name": "retry with the same key but a different amount is refused",
+      "ok": true,
+      "detail": "refused: Keys for idempotent requests can only be used with the same parameters they were first used with. Try using a key other than 'seller-transfe"
+    },
+    {
+      "name": "tier upgrade to 30% transfers only the difference ($19.00), cumulative $28.50",
+      "ok": true,
+      "detail": "tr_3UhsdwEFKvOVcKUh0KK3DoKt amount=1900; cumulative 2850 of 9500 seller net"
+    },
+    {
+      "name": "Stripe refuses a transfer larger than the remaining charge",
+      "ok": true,
+      "detail": "refused: Transfers using this transaction as a source must not exceed the source amount of $100.00. (There are already 2 transfers using this source,"
+    },
+    {
+      "name": "partial refund reverses the matching share of released seller funds",
+      "ok": true,
+      "detail": "refund re_3UhsdwEFKvOVcKUh0XEHtPqT $40.00 succeeded; reversed 1140 = 1140 of 2850 released"
+    },
+    {
+      "name": "duplicate refund request with the same key refunds once",
+      "ok": true,
+      "detail": "re_3UhsdwEFKvOVcKUh0XEHtPqT returned again; charge refunded total 4000"
+    },
+    {
+      "name": "full refund of the rest reverses every remaining released cent",
+      "ok": true,
+      "detail": "refund re_3UhsdwEFKvOVcKUh0isvjoXm status=succeeded; charge refunded 10000; seller keeps 0"
+    },
+    {
+      "name": "Stripe refuses reversing more than was transferred",
+      "ok": true,
+      "detail": "refused: The transfer tr_3UhsdwEFKvOVcKUh0HwalEo2 is already fully reversed."
+    },
+    {
+      "name": "Stripe refuses refunding more than was charged",
+      "ok": true,
+      "detail": "refused: Charge ch_3UhsdwEFKvOVcKUh0H9UrWNI has already been refunded."
+    },
+    {
+      "name": "refund before release needs no seller money",
+      "ok": true,
+      "detail": "refund re_3Uhse8EFKvOVcKUh0qr51sjr status=succeeded; transfers: 0"
+    },
+    {
+      "name": "refund after seller already withdrew: who funds it",
+      "ok": false,
+      "detail": "You have insufficient available funds in your Stripe account. Try adding funds directly to your available balance by creating Charges using the 4000000000000077 test card. See: https://stripe.com/docs/testing#available-balance"
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 // Separate Charges and Transfers mechanics against the Stripe TEST sandbox only.
 // Fake money. Aborts if any object is live. Prints ids/amounts, never credentials.
-import { createStripeClient } from "../../src/lib/stripe.server";
+import { createStripeClient, getTestStripe } from "../../src/lib/stripe.server";
 import { reversalForRefundCents, transferIdempotencyKey } from "../../src/lib/sellerTransfers";
 
-const s = createStripeClient("sandbox");
+// SCT_OWN_TEST_KEY=1 runs against the owner's own Stripe account in TEST mode (key must be sk_test_; getTestStripe refuses anything else).
+const ownTest = process.env["SCT_OWN_TEST_KEY"] === "1";
+const s = ownTest ? getTestStripe() : createStripeClient("sandbox");
 const results: { name: string; ok: boolean; blocked?: boolean; detail: string }[] = [];
 const run = Date.now().toString(36);
 const test = (o: { livemode?: boolean | null }) => { if (o.livemode !== false) throw new Error("ABORT: non-test object"); };
@@ -21,17 +23,17 @@ const expectError = async (p: Promise<unknown>) => { try { await p; } catch (e) 
 
 async function main() {
   const platform = await s.accounts.retrieve();
-  if (platform.id !== "acct_1TTHMDCqPFhfPudT") throw new Error("ABORT: not the test sandbox");
+  if (platform.id !== (ownTest ? "acct_1TTpKjEFKvOVcKUh" : "acct_1TTHMDCqPFhfPudT")) throw new Error("ABORT: not the expected test account");
 
   await step("seller onboarding (test connected account, transfers capability)", async () => {
     const a = await s.accounts.create({
       type: "custom", country: "US", email: `sct-${run}@example.com`, business_type: "individual",
-      capabilities: { transfers: { requested: true } },
+      capabilities: ownTest ? { card_payments: { requested: true }, transfers: { requested: true } } : { transfers: { requested: true } },
       business_profile: { mcc: "5945", url: "https://pullbidlive.com", product_description: "Stage 1 test seller" },
       individual: { first_name: "Test", last_name: "Seller", email: `sct-${run}@example.com`, phone: "0000000000", ssn_last_4: "0000",
         dob: { day: 1, month: 1, year: 1901 }, address: { line1: "address_full_match", city: "Schenectady", state: "NY", postal_code: "12345", country: "US" } },
       external_account: "btok_us_verified",
-      tos_acceptance: { date: Math.floor(Date.now() / 1000), ip: "8.8.8.8", service_agreement: "recipient" },
+      tos_acceptance: { date: Math.floor(Date.now() / 1000), ip: "8.8.8.8", ...(ownTest ? {} : { service_agreement: "recipient" as const }) },
       metadata: { seller_id: `stage1-${run}`, purpose: "stage1_sct_test" },
     });
     seller = a.id;
@@ -164,7 +166,7 @@ async function main() {
   const blocked = results.filter((r) => r.blocked).length;
   const failed = results.filter((r) => !r.ok && !r.blocked).length;
   console.log(`\n${results.length - failed - blocked} passed, ${failed} failed, ${blocked} blocked. Test seller: ${seller || "none"}`);
-  await Bun.write(new URL("./last-run.json", import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), platform: platform.id, livemode: false, seller, results }, null, 2));
+  await Bun.write(new URL(ownTest ? "./last-run-own-test.json" : "./last-run.json", import.meta.url), JSON.stringify({ ranAt: new Date().toISOString(), platform: platform.id, livemode: false, seller, results }, null, 2));
   if (failed) process.exit(1);
 }
 main().catch((e) => { console.error("run failed:", e?.message); process.exit(1); });
