@@ -61,3 +61,16 @@ Not changed: fees, commission, payouts, tax, shipping cap, receipts, notificatio
 - Needed before 0069B can run after Guard V2: re-pin its definition check to the Guard V2 (+fixes) body and drop its line-rewrite step;
   and regenerate `live_stream_guard_v2_rollback.sql` after 0069B (the current rollback restores a body that references the removed column).
 - Order "0069B first, then Guard V2" works without edits to either candidate (V2 does not pin the trigger body), with the same rollback caveat.
+
+## Dec 3 2026 re-validation (throwaway PostgreSQL 17.12 only; shared database read-only)
+
+- `bash scripts/tests/live-auction-security/run_settlement_fix_tests.sh` -> exit 0: reproduce 15/15, fixes 128/128,
+  Guard V2 suite with fixes 218/218, after fixes rollback 217/217, three rollback rehearsals pass (`test_results.txt`).
+  Candidate SQL unchanged by this run.
+- `bash scripts/tests/live-auction-security/run_whip_combined_rehearsal.sh` -> exit 0 (`whip_combined_rehearsal_results.txt`):
+  - 0069A -> 0069B -> Guard V2 -> fixes applies cleanly; fixes 128/128; V2 suite 217 + 1 not applicable (L17 writes the removed column).
+  - Guard V2 (with or without fixes) -> 0069A applies; 0069B then aborts at its pinned-trigger check and changes nothing.
+  - Hazard: after 0069B, `live_stream_guard_v2_rollback.sql` restores a trigger body that still names `cf_whip_url`.
+    Regenerate the V2 rollback from the post-0069B trigger before applying V2 in that order.
+- Read-only: live trigger `prosrc` md5 f38b5c254d2ed16cfc50688839c86d6c (3027 chars) equals 0069B's pinned body exactly.
+- Unverified: command text of SQL-only scheduled jobs (not readable); fixture omits most live `orders` triggers; no PostgREST HTTP run.
