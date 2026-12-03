@@ -61,3 +61,6 @@ Revision 1 would have broken scheduled settlement (sweep/reconcile frames were r
 ## 7. Rollback
 `live_stream_guard_v2_rollback.sql` restores the prior trigger, place_live_bid and finalize_auction_round bodies and drops
 buy_live_auction_now. Rehearsed: after rollback the original bidding defect returns exactly, and the candidate re-applies cleanly.
+
+## 8. Follow-up candidate (Dec 3 2026)
+The three findings in section 5 are addressed by the unapplied candidate in `settlement-fixes/` (see its REVIEW.md).

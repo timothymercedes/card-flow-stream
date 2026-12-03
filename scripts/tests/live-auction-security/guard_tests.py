@@ -388,7 +388,14 @@ def candidate():
 
     # ---------- Staff, ordinary users, service role ----------
     reset(D, ends='60 seconds', current_bid=25, current_bidder_id=BUYER)
-    ok("S-ADM admin ends another seller's show (moderation fields)", lambda: user(ADMIN, "UPDATE public.live_streams SET status='ended', is_active=false, ended_at=now(), auto_end_reason='moderation' WHERE id=%s", (D,)))
+    _adm_end = lambda: user(ADMIN, "UPDATE public.live_streams SET status='ended', is_active=false, ended_at=now(), auto_end_reason='moderation' WHERE id=%s", (D,))
+    if os.environ.get('GUARD_WITH_SETTLEMENT_FIXES'):
+        # settlement_fixes_v1 changes this one behaviour on purpose: the show here has an unsettled bidder.
+        deny("S-ADM (with settlement fixes) admin cannot end a show over an unsettled bidder", r'Wait for the timer to finish', _adm_end)
+        reset(D, ends='60 seconds', current_bid=25)
+        ok("S-ADM admin ends another seller's show with no bidder (moderation fields)", _adm_end)
+    else:
+        ok("S-ADM admin ends another seller's show (moderation fields)", _adm_end)
     reset(D, ends='60 seconds', current_bid=25, current_bidder_id=BUYER)
     for col, val in (('winner_id', f"'{BUYER2}'"), ('winning_bid', '1'), ('current_bidder_id', f"'{BUYER2}'"),
                      ('current_bid', '999'), ('ends_at', 'NULL'), ('seller_id', f"'{SELLER2}'"), ('round_number', '7'),
