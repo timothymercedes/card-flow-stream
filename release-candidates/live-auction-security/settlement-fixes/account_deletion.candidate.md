@@ -28,3 +28,7 @@ The database now answers a pause or end attempt over an unsettled bidder with on
 ("Wait for the timer to finish (N seconds left) …" / "This round has a winning bidder that is not settled yet …").
 Show that message to the host instead of the generic failure toast, and for the second one offer a "Settle round" action that
 calls the existing `finalize_auction_round` and then repeats the pause/end. `endLiveSession` already settles before ending.
+
+## Update Dec 3 2026
+
+Section 1 is superseded by `account_deletion.candidate.patch` (unapplied; also refuses while the user hosts a live or paused show). See `FINAL_REPORT.md`.

@@ -1,7 +1,5 @@
-PostgreSQL 17.12 — disposable cluster at /tmp/tmp.lw5iGJ27TO (no shared database)
-psql:/tmp/tmp.lw5iGJ27TO/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "anon" by role "postgres"
-psql:/tmp/tmp.lw5iGJ27TO/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "authenticated" by role "postgres"
-psql:/tmp/tmp.lw5iGJ27TO/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "service_role" by role "postgres"
+### run_guard_tests.sh re-run Dec 3 2026
+PostgreSQL 17.12 — disposable cluster at /tmp/tmp.BDXJSn3yJa (no shared database)
 live_streams columns in fixture: 103
 
 == BASELINE: definitions live today (production snapshot + current trigger) ==

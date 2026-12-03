@@ -1,3 +1,5 @@
+-- SUPERSEDED (Dec 3 2026) by live_stream_guard_v2_rollback_0069b_safe.sql: do NOT use this file if
+-- camera-security 0069B has run (it would restore a trigger naming the removed cf_whip_url column).
 -- =============================================================================
 -- ROLLBACK for live_stream_guard_v2.sql — UNAPPLIED; run only with owner approval.
 -- Restores the definitions that were live before the candidate:
