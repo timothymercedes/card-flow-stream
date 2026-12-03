@@ -55,3 +55,4 @@
 - Beta-gate staff exemption is decided only by /api/public/beta-status (betaStaffAccess.server.ts) from the verified bearer token, user_roles and active suspensions, answering yes/no; browser role claims must never open the gate.
 - Sale shows on OBS/outside encoders need the seller's acknowledgment (obsEvidenceNotice.ts) before start, activation or an auction, because the show page cannot capture evidence there; Flex is exempt.
 - Live-auction candidates: roll Guard V2 back only with live_stream_guard_v2_rollback_0069b_safe.sql (schema-aware), and order camera-security 0069B before Guard V2; the older rollback names a column 0069B removes.
+- Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.

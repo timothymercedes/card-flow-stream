@@ -32,3 +32,7 @@ calls the existing `finalize_auction_round` and then repeats the pause/end. `end
 ## Update Dec 3 2026
 
 Section 1 is superseded by `account_deletion.candidate.patch` (unapplied; also refuses while the user hosts a live or paused show). See `FINAL_REPORT.md`.
+
+## Update Dec 3 2026 (second pass)
+
+`account_deletion.candidate.patch` is replaced by `app_candidate_v2.patch` (unapplied; compiled and tested in a separate copy). It also covers the show-ending handler. See `REMAINING_ISSUES_REPORT.md`.
