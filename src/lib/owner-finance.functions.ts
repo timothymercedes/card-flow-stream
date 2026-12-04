@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auditRange, orderAuditFilter } from "./orderAuditSecurity";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { buildSalesTaxReport, fallbackSalesTaxReport, splitRevenueSummary, withoutHeldTax } from "./revenueKinds";
+import { buildShippingRevenueReport, inactiveShippingRevenueReport } from "./shippingMargin";
 
 async function assertOwner(supabase: any, userId: string) {
   const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
@@ -36,12 +37,13 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
     await assertOwner(supabase, userId);
     const { since, until } = resolveRange(data);
 
-    const [revSummary, platformBalance, shipping, personal, taxSummary] = await Promise.all([
+    const [revSummary, platformBalance, shipping, personal, taxSummary, shipRevenue] = await Promise.all([
       supabase.rpc("admin_revenue_summary" as any, { _since: since }),
       supabase.rpc("compute_platform_available" as any),
       supabase.rpc("admin_shipping_margin" as any, { _since: since, _until: until }),
       supabase.rpc("admin_personal_sales_summary" as any, { _since: since, _until: until }),
       supabase.rpc("admin_sales_tax_summary" as any, { _since: since, _until: until }),
+      supabase.rpc("admin_shipping_revenue_summary" as any, { _since: since, _until: until }),
     ]);
 
     if (revSummary.error) throw new Error(revSummary.error.message);
@@ -51,6 +53,10 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
     // PGRST202 = the tax report is not in the database yet; any other failure is a real error.
     const taxReportMissing = taxSummary.error?.code === "PGRST202";
     if (taxSummary.error && !taxReportMissing) throw new Error(taxSummary.error.message);
+    // Shipping Margin Revenue report: not in the database until the owner approves that change.
+    const shipReportMissing = shipRevenue.error?.code === "PGRST202";
+    if (shipRevenue.error && !shipReportMissing) throw new Error(shipRevenue.error.message);
+    const shippingRevenue = shipReportMissing ? inactiveShippingRevenueReport : buildShippingRevenueReport(shipRevenue.data as any[]);
 
     // Sales tax is held for tax authorities: it never counts as gross, losses or net earnings.
     const { byKind, grossCents, lossesCents, tax: periodTax } = splitRevenueSummary(revSummary.data as any[]);
@@ -85,6 +91,7 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
       netCents: grossCents + lossesCents,
       platform,
       salesTax,
+      shippingRevenue,
       shipping: {
         chargedCents: Number(ship?.shipping_charged_cents ?? 0),
         labelCostCents: Number(ship?.label_cost_cents ?? 0),
@@ -252,7 +259,7 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
     let q = supabase
       .from("orders")
       .select(
-        "id,order_number,title,amount,shipping_amount,commission_rate,commission_amount,seller_payout_amount,label_cost_cents,shipping_margin_cents,refunded_amount,payment_status,status,seller_id,buyer_id,stream_id,stripe_charge_id,stripe_payment_intent_id,tracking_number,carrier,ship_name,ship_city,ship_state,created_at,paid_at,refunded_at,shipment_verified_at",
+        "id,order_number,title,amount,shipping_amount,commission_rate,commission_amount,seller_payout_amount,refunded_amount,payment_status,status,seller_id,buyer_id,stream_id,stripe_charge_id,stripe_payment_intent_id,tracking_number,carrier,ship_name,ship_city,ship_state,created_at,paid_at,refunded_at,shipment_verified_at",
       )
       .order("created_at", { ascending: false })
       .limit(data.limit ?? 200);
@@ -266,6 +273,25 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
     }
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
+
+    // Label cost and shipping margin are private (owner/admin only) and never stored on the order row.
+    const orderIds = ((rows ?? []) as any[]).map((o) => o.id as string);
+    const labelCostByOrder = new Map<string, number>();
+    const marginByOrder = new Map<string, number>();
+    if (orderIds.length) {
+      const [labels, margins] = await Promise.all([
+        supabase.from("shipping_label_costs" as any).select("order_id,cost_cents,adjustment_cents,refunded_cents,environment").in("order_id", orderIds),
+        supabase.from("platform_revenue").select("order_id,amount_cents").eq("kind", "shipping_margin" as any).in("order_id", orderIds),
+      ]);
+      // PGRST205 / 42P01 = label cost records are not in the database until that change is approved.
+      if (labels.error && !["PGRST205", "42P01"].includes(String(labels.error.code))) throw new Error(labels.error.message);
+      if (margins.error) throw new Error(margins.error.message);
+      for (const l of ((labels.data ?? []) as any[])) {
+        if (l.environment !== "production") continue;
+        labelCostByOrder.set(l.order_id, (labelCostByOrder.get(l.order_id) ?? 0) + Number(l.cost_cents || 0) + Number(l.adjustment_cents || 0) - Number(l.refunded_cents || 0));
+      }
+      for (const m of ((margins.data ?? []) as any[])) marginByOrder.set(m.order_id, (marginByOrder.get(m.order_id) ?? 0) + Number(m.amount_cents || 0));
+    }
 
     // Compute drift per row: subtotal = amount - shipping; expected commission = subtotal * rate
     const audited = ((rows ?? []) as any[]).map((o) => {
@@ -287,8 +313,8 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
         subtotalCents,
         commissionCents,
         payoutCents,
-        labelCostCents: Number(o.label_cost_cents || 0),
-        shippingMarginCents: Number(o.shipping_margin_cents || 0),
+        labelCostCents: labelCostByOrder.get(o.id) ?? 0,
+        shippingMarginCents: marginByOrder.get(o.id) ?? 0,
         refundedCents: Math.round(Number(o.refunded_amount || 0) * 100),
         expectedCommission,
         expectedPayout,
@@ -299,4 +325,45 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
       };
     });
     return { rows: audited };
+  });
+
+// ---- Shipping Margin Revenue: owner actions ---------------------------------
+/** Re-checks every order with an app label and corrects the earnings ledger where it differs from the rules. */
+export const recheckShippingMarginsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    await assertOwner(supabase, userId);
+    const { data, error } = await supabase.rpc("admin_reconcile_shipping_margins" as any);
+    if (error) {
+      if (error.code === "PGRST202") return { ok: false as const, error: "Shipping margin tracking is waiting for your approval and is not switched on yet." };
+      throw new Error(error.message);
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    return { ok: true as const, checked: Number(row?.orders_checked ?? 0), corrected: Number(row?.orders_corrected ?? 0), correctedCents: Number(row?.corrected_cents ?? 0) };
+  });
+
+/** Records a carrier's later change to a label charge (re-weigh, address correction, credit). Counted once per reference. */
+export const recordLabelAdjustmentFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      transactionId: z.string().trim().min(1).max(120),
+      deltaCents: z.number().int().min(-1_000_000).max(1_000_000).refine((v) => v !== 0, "Enter an amount"),
+      reference: z.string().trim().min(1).max(120),
+      notes: z.string().trim().max(300).optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertOwner(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await supabaseAdmin.rpc("record_label_adjustment" as any, {
+      _transaction_id: data.transactionId, _delta_cents: data.deltaCents, _event_key: data.reference, _actor: userId, _notes: data.notes ?? null,
+    });
+    if (error) {
+      if (error.code === "PGRST202") return { ok: false as const, error: "Shipping margin tracking is waiting for your approval and is not switched on yet." };
+      return { ok: false as const, error: /not found/i.test(error.message) ? "No label with that carrier reference." : /exceeds|refunded/i.test(error.message) ? error.message : "Couldn't record the adjustment." };
+    }
+    return { ok: true as const, duplicate: result === "duplicate" };
   });

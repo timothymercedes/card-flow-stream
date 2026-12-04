@@ -32,6 +32,8 @@ import { ownerObsProfile, boundedObsProbe, obsRotationAvailable, OBS_ROTATION_BL
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, parseProvisionedLiveInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
 import { useRef } from 'react';
+import { OBS_EVIDENCE_BLOCKED, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from '@/lib/obsEvidenceNotice';
+import { ObsEvidenceNotice } from '@/components/live/ObsEvidenceNotice';
 
 export const Route = createFileRoute("/obs-hub")({
   head: () => ({ meta: [
@@ -55,6 +57,10 @@ function ObsHub() {
   const persistDefaults = useServerFn(saveOwnObsDefaults);
   const activateObs = useServerFn(activateOwnObsStream);
   const [draftTitle, setDraftTitle] = useState('');
+  // OBS rooms opened here are sale shows: the seller must tick the sale-evidence notice first.
+  const [obsEvidenceAck, setObsEvidenceAckState] = useState(false);
+  useEffect(() => { setObsEvidenceAckState(readObsEvidenceAck(user?.id, tabStore())); }, [user?.id]);
+  const setObsEvidenceAck = (v: boolean) => { setObsEvidenceAckState(v); saveObsEvidenceAck(user?.id, tabStore(), v); };
   const [savingDefaults, setSavingDefaults] = useState(false);
   const savingDefaultsRef = useRef(false);
   const [profileReadFailed, setProfileReadFailed] = useState(false);
@@ -319,6 +325,7 @@ function ObsHub() {
   async function goLiveWithObs() {
     if (!user || !profile) return;
     if (!profile.cf_stream_key || !profile.cf_rtmps_url || !profile.cf_live_input_id) return toast.error('Connect OBS first');
+    if (!obsEvidenceAck) return toast.error(OBS_EVIDENCE_BLOCKED);
     setSetupError(null); setLaunching(true); pendingObsLaunch.current = true;
     setConnectionState('connecting'); setObsPollRun(run => run + 1); setCheckingObs(true);
   }
@@ -482,6 +489,8 @@ function ObsHub() {
                   }
                 />
 
+                <div className="mt-3"><ObsEvidenceNotice id="obs-evidence-ack-connect" acknowledged={obsEvidenceAck} onAcknowledge={setObsEvidenceAck} /></div>
+
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <button
                     onClick={() => copy(profile.cf_rtmps_url || "", "Stream URL")}
@@ -504,7 +513,7 @@ function ObsHub() {
                   </button>
                   <button
                     onClick={goLiveWithObs}
-                    disabled={launching || !preflightReady}
+                    disabled={launching || !preflightReady || !obsEvidenceAck}
                     className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-live px-3 py-3 text-sm font-bold text-live-foreground disabled:opacity-50"
                   >
                     {launching ? (
@@ -669,9 +678,11 @@ function ObsHub() {
                   <PreflightItem ok={connectionState === 'connected'} label={connectionState === 'connected' ? 'OBS ingest confirmed' : 'OBS connection required before public LIVE'} />
                 </ul>
 
+                <div className="mb-3"><ObsEvidenceNotice id="obs-evidence-ack-preflight" acknowledged={obsEvidenceAck} onAcknowledge={setObsEvidenceAck} /></div>
+
                 <button
                   onClick={goLiveWithObs}
-                  disabled={launching || !preflightReady}
+                  disabled={launching || !preflightReady || !obsEvidenceAck}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-live py-3 text-sm font-bold text-live-foreground disabled:opacity-50"
                 >
                   {launching ? (

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTutorialMode } from "@/lib/tutorialMode";
+import { supabase } from "@/integrations/supabase/client";
 
 
 export const BETA_MODE_ENABLED =
@@ -9,7 +10,10 @@ export const BETA_MODE_ENABLED =
 
 async function checkBetaAccess(): Promise<boolean> {
   try {
-    const r = await fetch("/api/public/beta-status", { credentials: "include", cache: "no-store" });
+    // The sign-in token lets the server recognise staff; the server decides, this screen never reads a role.
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    const r = await fetch("/api/public/beta-status", { credentials: "include", cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
     const j = await r.json().catch(() => ({}));
     return !!j?.ok;
   } catch {
@@ -19,6 +23,7 @@ async function checkBetaAccess(): Promise<boolean> {
 
 /**
  * Beta gate — shown only in beta mode for authenticated users without a beta cookie.
+ * Staff (owner, admin, moderator, support) are let through by the server after it verifies their sign-in.
  * Public marketing pages (no logged-in user) remain accessible.
  */
 export function BetaGate({ children }: { children: ReactNode }) {
@@ -35,6 +40,7 @@ export function BetaGate({ children }: { children: ReactNode }) {
     if (!BETA_MODE_ENABLED || !user) return;
     let live = true;
     setChecked(false);
+    setHasCookie(false); // never carry one account's access over to the next
     void checkBetaAccess().then((ok) => { if (live) { setHasCookie(ok); setChecked(true); } });
     return () => { live = false; };
   }, [user?.id]);

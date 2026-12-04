@@ -3,6 +3,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
+import { syncPendingLabelRefunds } from "@/lib/shippingMargin.server";
+import { getShippoRefund } from "@/lib/shippoClient.server";
 
 export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
   server: {
@@ -102,7 +104,12 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
           }
         }
 
-        return new Response(JSON.stringify({ ok: true, ...out }), {
+        // Label refunds waiting on the carrier: a label cost only comes back once the carrier confirms.
+        let label_refunds: unknown = null;
+        try { label_refunds = await syncPendingLabelRefunds(supabaseAdmin as any, getShippoRefund); }
+        catch (e: any) { out.errors.push(`label refunds: ${e?.message ?? String(e)}`); }
+
+        return new Response(JSON.stringify({ ok: true, ...out, label_refunds }), {
           status: 200, headers: { "Content-Type": "application/json" },
         });
       },

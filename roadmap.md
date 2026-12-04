@@ -476,3 +476,36 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Look at the owner finance page signed in as owner (I cannot sign in as you)
 ### Stage 2 — Refund recovery (not started; begins after your Stage 1 sign-off)
 ### Stage 3 — Destination-based tax, product tax classes, seller tax notices, 1099-K setup (not started)
+
+## Shipping Margin Revenue and shortfalls (Dec 1, 2026)
+- [x] Rules, private label-cost recording, Owner Finance section — built and tested
+- [x] Revised for the Permanent Shipping Responsibility Policy: seller covers shortfalls they cause, carrier adjustments/refunds/cancellations go to review, PullBid Live pays only verified own errors, no forgiveness allowance, disputes block deductions (136 isolated database checks)
+- [x] PullBid Live picks the label: seller gets only the cheapest suitable label, server refuses any other
+- [x] Seller Agreement wording updated to the new policy
+- [ ] Apply the database change — owner answered "Not yet" (.lovable/reviews/shipping-margin-revenue.md)
+- [ ] Staff screen to review shortfall cases and seller screen to view/dispute them — after the database change is approved
+- [ ] Switch on deductions of a seller's share (seller-adjustment process) — needs separate approval
+- [ ] After approval: buy a test-mode label through the seller screen and confirm Owner Finance with your sign-in
+- [ ] Label re-issue fees to sellers never record today (silent failure) — needs your decision
+
+## Persistent Live auction shipping (Dec 1, 2026)
+- [x] Live room keeps the seller's shipping across sales and starts a new show with the last show's shipping (no database change needed)
+- [x] Seller can set the shipping price in the Live room; Seller Hub shows Live auction shipping
+- [x] Saved settings + unchangeable copy on every Live order prepared and tested (23 isolated database checks)
+- [x] Database change applied Dec 1 (0114, approved): saved settings per seller, new shows start with them, every new Live order keeps a locked copy; existing orders and shows unchanged
+- [ ] Try it signed in as a seller across two shows (I cannot sign in as a seller)
+
+## Live Sale evidence and buyer receipts (Dec 1, 2026) — approved as one project
+- [x] Database records, private storage and rules (0116), 58 isolated checks pass
+- [x] Seller capture: F8, voice phrase (changeable mid-show), camera button, automatic backup, per-order clip
+- [x] Server verification, private viewing for buyer/seller/staff
+- [x] Buyer order evidence + show receipt; receipt email note
+- [x] Staff evidence search, stored amounts, holds, two-approval video removal, audit trail
+- [x] Staff (owner, admin, moderator, support) pass the private-beta screen without an invite code, decided on the server; ordinary members still see it — tested signed in as both (Dec 1)
+- [x] OBS notice with required tick box on the show setup screen, OBS Hub and host room; auctions blocked until ticked — setup screen tested in the browser; OBS Hub and host room not yet tested with a real OBS connection
+- [ ] OBS shows cannot save item photos or sale clips at all (camera never reaches the page) — decide whether to accept this or build a capture path for OBS
+- [ ] BLOCKER: nobody can bid in a live show. A database rule on live shows (live_streams_restrict_bidder_update) still refers to stream-key and description fields that were removed, so every bid is refused; last successful bid was May 22, 2026. Needs a database change with your approval, tested on a throwaway database first
+- [ ] Two-account live show rehearsal — ran Dec 1 with a temporary test seller and buyer up to the bid, which the blocker above refused; order, photo/clip verification and buyer receipt still untested. Re-run after the bidding fix (keep the test records, your choice)
+- [x] An unsold round's photos are discarded so they can never attach to the next item's order (found in rehearsal, Dec 1)
+- [ ] Record each seller's OBS acknowledgment permanently (today it is kept only in their browser tab) — needs database approval
+- [ ] At launch (needs your approval): turn on the hourly retention job and the missing-evidence alerts
