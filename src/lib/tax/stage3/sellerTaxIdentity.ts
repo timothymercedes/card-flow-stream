@@ -1,4 +1,4 @@
-// Seller tax identity (W-9 style) input rules (review candidate; not imported by the app).
+// Seller tax identity (W-9 style) input rules (held: used only behind the closed TAX_STAGE3_RELEASED switch).
 // The full tax ID number is passed straight to the payment provider and is never stored,
 // logged or returned by this module: only its type and last four digits are kept.
 export type TaxClassification =

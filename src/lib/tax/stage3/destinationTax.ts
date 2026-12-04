@@ -1,4 +1,4 @@
-// Destination-based sales tax rules (review candidate; not imported by the app).
+// Destination-based sales tax rules (held: used only behind the closed TAX_STAGE3_RELEASED switch).
 export type ShipTo = { country?: string | null; state?: string | null; postalCode?: string | null };
 export type Destination = { country: string; state: string; postalCode: string };
 export type DestinationResult = { ok: true; destination: Destination } | { ok: false; reason: "missing_destination" | "unsupported_country" };

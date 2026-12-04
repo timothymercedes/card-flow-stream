@@ -1,4 +1,4 @@
-// 1099-K reporting totals (review candidate; not imported by the app).
+// 1099-K reporting totals (held: used only behind the closed TAX_STAGE3_RELEASED switch).
 export type SellerPayment = {
   sellerId: string;
   /** Gross amount of the payment, before fees, refunds or adjustments (IRS box 1a). */

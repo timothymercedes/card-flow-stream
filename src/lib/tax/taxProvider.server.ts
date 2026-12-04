@@ -33,6 +33,12 @@ export type TaxQuoteInput = {
   buyerState?: string | null;
   /** Optional seller id — reserved for future origin-based or nexus logic. */
   sellerId?: string | null;
+  /** Ship-to ZIP code; needed for destination-based tax. */
+  buyerPostalCode?: string | null;
+  /** Payment environment of this checkout. Destination tax runs only for "sandbox" until a separate live release. */
+  environment?: "sandbox" | "live";
+  /** Order reference recorded with the provider's calculation. */
+  orderRef?: string;
 };
 
 export type TaxQuote = {
@@ -80,26 +86,58 @@ class StateTableTaxProvider implements TaxProvider {
 }
 
 /**
- * Stripe Tax placeholder. Not wired yet — left here so the swap is a
- * one-line change in `getTaxProvider()` later. When enabling:
- *  - Compute tax via `stripe.tax.calculations.create(...)` inside `quoteTax`.
- *  - Pass `automatic_tax: { enabled: true }` (or a calculation id) when
- *    creating the PaymentIntent.
- *  - Persist the same normalized fields on `orders` (taxCents,
- *    taxableSubtotalCents, taxRateBps, jurisdiction, provider).
+ * Destination-based tax from Stripe Tax (Tax Stage 3). The amount is the provider's exact answer,
+ * a recorded $0, or checkout stops with a message for the buyer; it never falls back to the flat
+ * state estimate. Closed unless TAX_STAGE3_RELEASED is exactly "true", and then only for Test Mode
+ * checkouts: real payments keep the state table until a separate live release.
  */
-// class StripeTaxProvider implements TaxProvider { ... }
+export class DestinationTaxProvider implements TaxProvider {
+  readonly name = "stripe_tax" as const;
+  constructor(private readonly api: () => Promise<import("./stage3/stripeTaxRates").StripeTaxApi>) {}
+
+  async quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
+    const { planCheckoutTax } = await import("./stage3/checkoutTaxPlan");
+    const itemCents = Math.max(0, Math.round(input.itemCents)), shippingCents = Math.max(0, Math.round(input.shippingCents));
+    const plan = await planCheckoutTax(await this.api(), {
+      environment: "sandbox", orderRef: input.orderRef ?? "checkout",
+      shipTo: { country: input.buyerCountry ?? null, state: input.buyerState ?? null, postalCode: input.buyerPostalCode ?? null },
+      merchandiseCents: itemCents, shippingCents,
+    });
+    if (plan.kind === "stop") throw new Error(plan.buyerMessage);
+    const taxable = itemCents + shippingCents;
+    return {
+      taxCents: plan.taxCents,
+      taxableSubtotalCents: taxable,
+      taxRateBps: taxable > 0 ? Math.round((plan.taxCents * 10000) / taxable) : 0,
+      jurisdiction: plan.taxCents > 0 ? `${plan.quote.destination.country}-${plan.quote.destination.state}` : null,
+      provider: "stripe_tax",
+      country: plan.quote.destination.country,
+      state: plan.quote.destination.state,
+    };
+  }
+}
+
+/** True only when the owner has released destination tax AND this checkout is a Test Mode one. */
+export function destinationTaxApplies(flag: string | undefined, input: Pick<TaxQuoteInput, "environment">): boolean {
+  return flag === "true" && input.environment === "sandbox";
+}
 
 let _provider: TaxProvider | null = null;
+let _destination: TaxProvider | null = null;
 
-export function getTaxProvider(): TaxProvider {
-  if (_provider) return _provider;
-  // Future: `if (process.env.TAX_PROVIDER === "stripe_tax") return new StripeTaxProvider();`
-  _provider = new StateTableTaxProvider();
+export function getTaxProvider(input?: Pick<TaxQuoteInput, "environment">): TaxProvider {
+  if (input && destinationTaxApplies(process.env["TAX_STAGE3_RELEASED"], input)) {
+    _destination ??= new DestinationTaxProvider(async () => {
+      const { getTestStripe } = await import("@/lib/stripe.server");
+      return getTestStripe().tax as unknown as import("./stage3/stripeTaxRates").StripeTaxApi;
+    });
+    return _destination;
+  }
+  _provider ??= new StateTableTaxProvider();
   return _provider;
 }
 
 /** Convenience wrapper used by checkout / auction / preview code paths. */
 export async function quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
-  return getTaxProvider().quoteTax(input);
+  return getTaxProvider(input).quoteTax(input);
 }

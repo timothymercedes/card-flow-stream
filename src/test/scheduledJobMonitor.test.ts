@@ -76,3 +76,59 @@ describe("jobHealth", () => {
     expect(Object.keys(EXPECTED_INTERVAL_MINUTES).sort()).toEqual(["auction-ending", "bazaar-cj-scan", "bazaar-shopify-sync", "daily-buyer-digest", "expire-offers", "financial-reconciliation", "fraud-sweep", "shipping-reminders", "show-reminders", "stripe-reconciliation"]);
   });
 });
+
+describe("monitorScheduledJob with the scheduler's credential: open at start, close at finish", () => {
+  const trusted = () => ({ request: new Request("https://example.invalid/x", { method: "POST", headers: { authorization: "Bearer test-cron-secret-value" } }) });
+  const table = { rows: [] as Record<string, unknown>[], openFails: false };
+  const admin = {
+    from: () => ({
+      insert: (row: Record<string, unknown>) => {
+        const run = async () => { if (table.openFails) return { data: null, error: { code: "57014" } }; const r = { id: table.rows.length + 1, ...row }; table.rows.push(r); return { data: { id: r["id"] }, error: null }; };
+        return { select: () => ({ single: run }), then: (ok: (v: unknown) => unknown) => run().then(ok) };
+      },
+      update: (patch: Record<string, unknown>) => ({ eq: (_c: string, id: number) => ({ is: async () => { const r = table.rows.find((x) => x["id"] === id && x["finished_at"] == null); if (r) Object.assign(r, patch); return { error: null }; } }) }),
+    }),
+    rpc: async () => ({ data: 0, error: null }),
+  };
+  beforeEach(async () => {
+    table.rows = []; table.openFails = false;
+    process.env["LOVABLE_CRON_SECRET"] = "test-cron-secret-value";
+    const mod = await import("@/integrations/supabase/client.server");
+    Object.assign(mod.supabaseAdmin as object, admin);
+  });
+
+  it("one row per run: opened before the work, closed with the result", async () => {
+    let seenDuringWork: unknown;
+    await monitorScheduledJob("stripe-reconciliation", async () => { seenDuringWork = structuredClone(table.rows[0]); return Response.json({ ok: true, checked: 4 }); })(trusted());
+    expect(seenDuringWork).toMatchObject({ job: "stripe-reconciliation" });
+    expect((seenDuringWork as Record<string, unknown>)["finished_at"]).toBeUndefined();
+    expect(table.rows).toHaveLength(1);
+    expect(table.rows[0]).toMatchObject({ http_status: 200, ok: true });
+    expect(typeof table.rows[0]?.["finished_at"]).toBe("string");
+  });
+  it("a run that is cut off leaves its open row behind", async () => {
+    const never = monitorScheduledJob("bazaar-shopify-sync", () => new Promise<Response>(() => {}))(trusted());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(table.rows).toHaveLength(1);
+    expect(table.rows[0]?.["finished_at"]).toBeUndefined();
+    void never;
+  });
+  it("a thrown handler closes its row as failed", async () => {
+    await expect(monitorScheduledJob("fraud-sweep", async () => { throw new Error("down"); })(trusted())).rejects.toThrow("down");
+    expect(table.rows).toHaveLength(1);
+    expect(table.rows[0]).toMatchObject({ ok: false, http_status: 500 });
+  });
+  it("a wrong credential opens nothing", async () => {
+    const bad = { request: new Request("https://example.invalid/x", { method: "POST", headers: { authorization: "Bearer wrong" } }) };
+    const res = await monitorScheduledJob("expire-offers", async () => new Response("no", { status: 401 }))(bad);
+    expect(res.status).toBe(401);
+    expect(table.rows).toHaveLength(0);
+  });
+  it("if the row cannot be opened, the job still runs and its result is still saved", async () => {
+    table.openFails = true;
+    const p = monitorScheduledJob("expire-offers", async () => { table.openFails = false; return Response.json({ ok: true }); })(trusted());
+    expect((await p).status).toBe(200);
+    expect(table.rows).toHaveLength(1);
+    expect(table.rows[0]).toMatchObject({ ok: true, duration_ms: expect.any(Number) });
+  });
+});

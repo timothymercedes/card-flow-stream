@@ -52,7 +52,7 @@ describe("databaseRefundCaseStore", () => {
     expect(await store.load(`order_${ORDER}`)).toBeNull();
     await store.save(sampleCase());
     expect(rows.get(`order_${ORDER}`)).toMatchObject({ seller_debt_cents: 5415, needs_admin_review: true, status: "pending_seller_recovery", stripe_refund_id: null });
-    expect(await store.load(`order_${ORDER}`)).toEqual(sampleCase());
+    expect(await store.load(`order_${ORDER}`)).toMatchObject({ ...sampleCase(), refundAttempts: 0, recheckCount: 0, nextCheckAt: null, manualRefundRequired: false });
   });
   it("fails closed when the table is not installed", async () => {
     for (const code of ["42P01", "PGRST205"]) {

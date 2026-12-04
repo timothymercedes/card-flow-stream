@@ -6,7 +6,7 @@
  * US shipping quote and the profit floor, activates only passing options and publishes the product when at
  * least one passes. Never orders, pays or refunds; publication stays invisible until the store is active.
  */
-import { cjQuotaPausedUntil } from "./cjQuotaPause";
+import { cjQuotaPausedUntil, isCjQuotaError } from "./cjQuotaPause";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PricingRule } from "@/lib/bazaarPricing";
@@ -120,7 +120,11 @@ async function backfillOne(ctx: Ctx, productId: string): Promise<void> {
     }
     if (adminEdited) filled.protected = "admin edited: only empty fields filled";
     await done("done", filled);
-  } catch (e) { await done(attempts >= 3 ? "failed" : "failed", {}, (e as Error).message.slice(0, 300)); }
+  } catch (e) {
+    // CJ's allowance ran out: not this product's fault, so it keeps its place in the queue and its attempt count.
+    if (isCjQuotaError((e as Error).message)) throw e;
+    await done("failed", {}, (e as Error).message.slice(0, 300));
+  }
 }
 
 const MAX_QUOTES = 12; // bounded CJ calls per product
@@ -148,7 +152,7 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
       if (stock > 0 && quotes >= MAX_QUOTES) capped = true;
       if (stock > 0 && quotes < MAX_QUOTES) {
         quotes++;
-        try { const best = cheapestQuote(await cj.calculateShipping({ startCountryCode: from, endCountryCode: "US", products: [{ vid: v.vid, quantity: 1 }] })); if (best) { ship = best.costCents; days = best.minDays != null ? `${best.minDays}-${best.maxDays}` : null; } } catch { ship = null; }
+        try { const best = cheapestQuote(await cj.calculateShipping({ startCountryCode: from, endCountryCode: "US", products: [{ vid: v.vid, quantity: 1 }] })); if (best) { ship = best.costCents; days = best.minDays != null ? `${best.minDays}-${best.maxDays}` : null; } } catch (e) { if (isCjQuotaError((e as Error).message)) throw e; ship = null; }
       }
       price = landedPrice(v.costCents, ship, ctx.rule);
       r = qualifyVariant({ stock, shippingConfirmed: ship != null, shippingCents: ship, priceCents: price.priceCents, profitCents: price.profitCents, belowFloor: price.belowFloor });
@@ -206,30 +210,42 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
   if (!row) return { ran: false, reason: "another worker holds the lease or the scan is paused/completed" };
   const { data: ruleRow } = await db.from("bazaar_pricing_rules").select("*").eq("scope", "default").limit(1).maybeSingle();
   if (!ruleRow) { await db.rpc("bazaar_release_scan_lease", { p_supplier: sup.id, p_owner: owner }); return { ran: false, reason: "no default pricing rule" }; }
-  const { createCJAdapterFromEnv } = await import("./cjAdapter.server");
-  const cj = opts.cj ?? await createCJAdapterFromEnv({ minIntervalMs: 1100 });
-  const ctx: Ctx = { db, cj, supplierId: sup.id, storeId: store.id, rule: ruleRow as unknown as PricingRule, estShip: await shippingEstimates(db, sup.id) };
   const s: BulkState = row.checkpoint && (row.checkpoint as BulkState).cursor ? row.checkpoint : emptyState();
-  const cats = (s.categories ?? await cj.getCategories()) as Cat[];
+  let cj: CJDropshippingAdapter, cats: Cat[];
+  try {
+    const { createCJAdapterFromEnv } = await import("./cjAdapter.server");
+    cj = opts.cj ?? await createCJAdapterFromEnv({ minIntervalMs: 1100 });
+    cats = (s.categories ?? await cj.getCategories()) as Cat[];
+  } catch (e) {
+    // Could not even start (sign-in or category list refused): record why and give the lease back,
+    // so a used-up allowance pauses the scan instead of being retried every minute.
+    const msg = (e as Error).message.slice(0, 400);
+    await db.rpc("bazaar_save_scan_progress", { p_supplier: sup.id, p_owner: owner, p_checkpoint: s as never, p_category_id: null as unknown as string, p_processed: 0, p_done: !!s.cursor.done, p_error: msg, p_release: true });
+    return { ran: true, processed: 0, imported: 0, backfilled: 0, published: 0, hidden: 0, error: msg, quotaPaused: isCjQuotaError(msg), done: !!s.cursor.done, ms: Date.now() - started, category: null };
+  }
+  const ctx: Ctx = { db, cj, supplierId: sup.id, storeId: store.id, rule: ruleRow as unknown as PricingRule, estShip: await shippingEstimates(db, sup.id) };
   s.categories = cats; s.categoriesTotal = cats.length;
   const save = (release: boolean, processed: number, err: string | null) => db.rpc("bazaar_save_scan_progress", { p_supplier: sup.id, p_owner: owner, p_checkpoint: s as never, p_category_id: (cats[s.cursor.catIndex]?.id ?? null) as string, p_processed: processed, p_done: !!s.cursor.done, p_error: err as string, p_release: release });
   let processed = 0, imported = 0, error: string | null = null, lost = false;
   let backfilled = 0, published = 0, hidden = 0;
+  // Set at CJ's first "allowance used up" answer: every later CJ call in this slice would be refused too.
+  let quota = false;
+  const hitQuota = (e: unknown, prefix = "") => { const m = (e as Error).message ?? ""; if (!isCjQuotaError(m)) return false; quota = true; error = `${prefix}${m}`.slice(0, 400); return true; };
   const tried = new Set<string>();
   // Stage 2 runs first for ~half the slice so a slow or empty CJ search can never starve qualification.
   const qualify = async (until: number) => {
-    while (Date.now() < until) {
+    while (!quota && Date.now() < until) {
       const id = await nextToQualify(ctx, tried);
       if (!id) break;
       tried.add(id);
       try { const r = await qualifyOne(ctx, id); if (r === "published") published++; else if (r === "hidden") hidden++; }
-      catch (e) { error = error ?? `qualify: ${(e as Error).message.slice(0, 200)}`; }
+      catch (e) { if (hitQuota(e, "qualify: ")) break; error = error ?? `qualify: ${(e as Error).message.slice(0, 200)}`; }
     }
   };
   await qualify(started + Math.floor(opts.budgetMs * 0.5));
   const scanDeadline = Math.min(deadline - 15_000, Date.now() + Math.floor(opts.budgetMs * 0.35));
   try {
-    outer: while (!s.cursor.done && Date.now() < scanDeadline) {
+    outer: while (!quota && !s.cursor.done && Date.now() < scanDeadline) {
       const cat = cats[s.cursor.catIndex];
       if (!cat) { s.cursor = { ...s.cursor, done: true }; break; }
       const page = await cj.searchProducts({ categoryId: cat.id, page: s.cursor.page, pageSize: BULK_PAGE_SIZE });
@@ -237,7 +253,8 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
         if (Date.now() >= scanDeadline) break outer;
         const item = page.items[i];
         let res: { r: RejectReason | "imported"; productId: string | null };
-        try { res = await importFast(ctx, item, cat); } catch { res = { r: "error", productId: null }; }
+        // A refused call is not this product's outcome: stop here so the same product is read again after the pause.
+        try { res = await importFast(ctx, item, cat); } catch (e) { if (isCjQuotaError((e as Error).message)) throw e; res = { r: "error", productId: null }; }
         await record(ctx, item.ref, cat, res.r, res.productId);
         if (res.r === "imported") imported++;
         processed++; s.cursor.offset = i + 1;
@@ -246,15 +263,15 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
       }
       if (s.cursor.offset >= page.items.length) s.cursor = advance(s.cursor, page.items.length, page.total, cats.length);
     }
-  } catch (e) { error = (e as Error).message.slice(0, 400); }
+  } catch (e) { if (!hitQuota(e)) error = (e as Error).message.slice(0, 400); }
   if (!lost) {
     await qualify(deadline - 12_000);
-    while (Date.now() < deadline - 3_000) {
+    while (!quota && Date.now() < deadline - 3_000) {
       const { data: next } = await db.from("bazaar_backfill_queue").select("product_id").eq("supplier_id", sup.id).eq("status", "pending").order("updated_at").limit(1).maybeSingle();
       if (!next) break;
-      await backfillOne(ctx, next.product_id); backfilled++;
+      try { await backfillOne(ctx, next.product_id); backfilled++; } catch (e) { if (!hitQuota(e, "backfill: ")) throw e; }
     }
     await save(true, processed, error);
   }
-  return { ran: true, processed, imported, backfilled, published, hidden, error, done: !!s.cursor.done, ms: Date.now() - started, category: cats[s.cursor.catIndex] ? `${cats[s.cursor.catIndex].top} › ${cats[s.cursor.catIndex].name}` : null };
+  return { ran: true, processed, imported, backfilled, published, hidden, error, quotaPaused: quota, done: !!s.cursor.done, ms: Date.now() - started, category: cats[s.cursor.catIndex] ? `${cats[s.cursor.catIndex].top} › ${cats[s.cursor.catIndex].name}` : null };
 }

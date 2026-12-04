@@ -35,8 +35,11 @@ export type RefundOutcome =
   | { refunded: false; pending: boolean; reason: string };
 
 /** What the person pressing Refund is told. Never claims a refund Stripe has not confirmed. */
-export function describeCaseOutcome(status: "refunded" | "refund_pending" | "pending_seller_recovery"): RefundOutcome {
+export function describeCaseOutcome(status: "refunded" | "refund_pending" | "pending_seller_recovery" | "refund_failed"): RefundOutcome {
   if (status === "refunded") return { refunded: true };
+  if (status === "refund_failed") {
+    return { refunded: false, pending: true, reason: "Stripe could not return the money to the buyer's card. Staff have been alerted; the buyer has not been refunded yet." };
+  }
   if (status === "pending_seller_recovery") {
     return { refunded: false, pending: true, reason: "The refund is waiting: the seller's share could not be taken back yet. Staff have been alerted and the buyer has not been told it is refunded." };
   }

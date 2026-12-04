@@ -1,0 +1,34 @@
+PASS  migration applies
+PASS  second apply is refused
+PASS  server credential records a run
+PASS  signed-in member cannot record a run
+PASS  signed-out visitor cannot read
+PASS  ordinary member reads nothing
+PASS  moderator reads nothing
+PASS  owner reads the history
+PASS  admin reads the history
+PASS  owner cannot change history
+PASS  owner cannot delete history
+PASS  summary view: scan shows 2 runs, 1 failure, 1 over five seconds, newest run failed
+PASS  summary view hides everything from a member
+PASS  bad job name refused
+PASS  oversized summary refused
+PASS  30-day cleanup removes only old rows
+PASS  member cannot run the cleanup
+PASS  a run that never finished is counted as cut off
+PASS  a run started while another is still open is marked overlapping by the database
+PASS  a still-running job is not yet reported as cut off
+PASS  the server cannot claim 'no overlap' itself
+PASS  closing a run records its result
+PASS  a finished run cannot be rewritten
+PASS  a half-closed run is refused
+PASS  two calls of one job in the same scheduled minute are reported as a repeat
+PASS  longest run of the day is kept
+psql:release-candidates/scheduled-job-monitoring/rollback.sql:4: NOTICE:  function public.purge_scheduled_job_runs() does not exist, skipping
+psql:release-candidates/scheduled-job-monitoring/rollback.sql:5: NOTICE:  view "scheduled_job_last_runs" does not exist, skipping
+psql:release-candidates/scheduled-job-monitoring/rollback.sql:6: NOTICE:  table "scheduled_job_runs" does not exist, skipping
+psql:release-candidates/scheduled-job-monitoring/rollback.sql:7: NOTICE:  function public.scheduled_job_runs_guard() does not exist, skipping
+PASS  rollback (run twice) leaves the database exactly as before
+PASS  re-applies after rollback
+
+scheduled-job monitoring: 28 passed, 0 failed

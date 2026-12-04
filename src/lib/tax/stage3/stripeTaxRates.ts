@@ -1,4 +1,4 @@
-// Destination tax from Stripe Tax (review candidate; not imported by the app).
+// Destination tax from Stripe Tax (held: used only behind the closed TAX_STAGE3_RELEASED switch).
 // Asks Stripe Tax for the tax on one order shipped to one address and turns the answer
 // into the per-jurisdiction lines stored by record_order_tax_breakdown. No rate table
 // lives in this project: the rate source is always the provider's answer.

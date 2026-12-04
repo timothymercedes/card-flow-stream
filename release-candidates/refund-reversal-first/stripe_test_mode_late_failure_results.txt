@@ -1,0 +1,9 @@
+PASS 1 refund is accepted: seller share taken back first, case refunded, a re-read alerts nobody — Stripe said "succeeded"; seller share 1425 reversed; buyer refund 5000; next re-read 2026-12-05T05:54:46.024Z
+PASS 2 Stripe fails the refund later: case no longer refunded, staff alerted once, order reopened, seller share kept, nothing re-sent — failed after ~128s (expired_or_canceled_card); buyer received 0, still owed 5000; seller share 1425 stays with the platform (1 reversal); alerts: refund_failed_later,manual_refund_required; order reopened once
+PASS 3 repeated checks and a second press of Refund change nothing: no second alert, refund or reversal — Refund pressed again -> refund_failed; sweep {"checked":2,"confirmed":1,"failed":1,"retried":0,"waiting":0,"errors":0} (the healthy refund stays confirmed); still 1 refund, 1 reversal, 2 alerts
+PASS 4 Stripe's own 'refund failed' notification names this case — event refund.failed (test mode) -> case L1-mx9n4oiw; the case is then re-read from Stripe, the notification's own status is not used
+PASS 5 platform ledger after the failure: Stripe gave the refund money back; only the card fee is gone — charge +5000, fee -175, seller transfer -1425 and take-back +1425, refund -5000 and returned +5000 = 4825 held by the platform for the buyer
+PASS 6 staff re-send, pressed twice at the same moment and once more: Stripe accepts no second refund to this card; nothing is sent, staff told once — Stripe: "a previous attempt to refund this charge to the card failed"; refunds at Stripe still: failed; buyer owed 5000; seller share taken back once; platform holds 4825; one extra staff alert for three presses; no further automatic re-tries scheduled
+PASS 7 the healthy refund on a normal card was never disturbed — still refunded (3000), 1 refund, 0 alerts, re-read count 2
+
+7 passed, 0 failed. Test seller: acct_1Uj6JBCyQaqMErBX. Alerts raised: 3. Order book: reopen:L-mx9n4oiw:re_3Uj6JEEFKvOVcKUh0p0u75fS

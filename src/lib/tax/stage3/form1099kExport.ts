@@ -1,4 +1,4 @@
-// Owner's 1099-K review export (review candidate; not imported by the app).
+// Owner's 1099-K review export (held: used only behind the closed TAX_STAGE3_RELEASED switch).
 // Turns the yearly per-seller totals into a spreadsheet file and lists sellers who cross a
 // reporting line without a tax identity on record. Holds no full tax ID: last four digits only.
 import type { Seller1099K } from "./form1099k";

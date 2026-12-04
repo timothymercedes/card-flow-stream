@@ -7,6 +7,7 @@
  * Not called by the live app: real checkout keeps its current charge model until cutover.
  */
 import { refundConfirmed } from "@/lib/paymentConfirmation";
+import { nextRefundCheckAt } from "@/lib/refundRecovery";
 import { buyerRefundIdempotencyKey, planRefund, refundCaseKey, reserveProtected, reversalIdempotencyKey, type RefundEnvironment, type TransferState } from "@/lib/refundOrder";
 
 type Opts = { idempotencyKey?: string };
@@ -30,7 +31,8 @@ export interface RefundStripe {
   balance?: { retrieve(p: Record<string, never>, o: { stripeAccount: string }): Promise<{ available: { amount: number; currency: string }[]; pending: { amount: number; currency: string }[] }> };
 }
 
-export type RefundCaseStatus = "refunded" | "refund_pending" | "pending_seller_recovery";
+/** "refund_failed": Stripe accepted the buyer refund and later failed it; the buyer is not refunded. */
+export type RefundCaseStatus = "refunded" | "refund_pending" | "pending_seller_recovery" | "refund_failed";
 export type RefundCase = {
   caseKey: string; orderId: string; sellerId: string; environment: RefundEnvironment;
   status: RefundCaseStatus; refundCents: number;
@@ -44,6 +46,12 @@ export type RefundCase = {
   keepReview: boolean;
   needsAdminReview: boolean; reviewReason: string | null; refundId: string | null;
   events: { at: string; type: string; detail: string }[];
+  /** Buyer refunds sent for this case so far (late-failure recovery; see refundRecovery.server.ts). */
+  refundAttempts?: number;
+  /** How often a confirmed refund has been re-read, and when it is read next (null: not scheduled). */
+  recheckCount?: number; nextCheckAt?: string | null; lastCheckedAt?: string | null;
+  /** Stripe cannot deliver this refund; staff must refund another way. */
+  manualRefundRequired?: boolean;
 };
 /** Where cases are kept. The database version waits on owner approval of its table. */
 export interface RefundCaseStore { load(caseKey: string): Promise<RefundCase | null>; save(c: RefundCase): Promise<void> }
@@ -85,13 +93,17 @@ export async function refundWithReversalFirst(stripe: RefundStripe, store: Refun
   const refunds = await stripe.refunds.list({ charge: charge.id, limit: 100 });
   if (refunds.has_more) throw new Error("Too many refunds to verify; needs staff review");
   const settle = async (r: StripeRefund) => {
-    c.refundId = r.id; c.refundCents = r.amount;
-    if (refundConfirmed(r.status)) { c.sellerDebtCents = 0; if (!c.keepReview) { c.needsAdminReview = false; c.reviewReason = null; } note("refund_confirmed", `${r.id} ${r.amount}`); return finish("refunded"); }
+    c.refundId = r.id; c.refundCents = r.amount; c.refundAttempts = Math.max(c.refundAttempts ?? 0, mine.length, 1);
+    if (refundConfirmed(r.status)) { c.sellerDebtCents = 0; c.nextCheckAt = nextRefundCheckAt({ status: "refunded", recheckCount: c.recheckCount ?? 0, nowMs: Date.now() }); if (!c.keepReview) { c.needsAdminReview = false; c.reviewReason = null; } note("refund_confirmed", `${r.id} ${r.amount}`); return finish("refunded"); }
     note("refund_not_confirmed", `${r.id} status=${r.status ?? "unknown"}`);
-    if (r.status === "failed" || r.status === "canceled") review("Stripe did not complete the buyer refund");
+    // Failed after being sent: the recovery flow owns re-sending; this flow never sends a second refund.
+    if (r.status === "failed" || r.status === "canceled") { review("Stripe did not complete the buyer refund"); return finish("refund_failed"); }
+    c.nextCheckAt = nextRefundCheckAt({ status: "refund_pending", recheckCount: 0, nowMs: Date.now() });
     return finish("refund_pending");
   };
-  const existing = refunds.data.find((r) => r.metadata?.["refund_case"] === caseKey);
+  // Every refund ever sent for this case; a succeeded one wins, then one still in progress, then the newest failure.
+  const mine = refunds.data.filter((r) => r.metadata?.["refund_case"] === caseKey);
+  const existing = mine.find((r) => refundConfirmed(r.status)) ?? mine.find((r) => r.status !== "failed" && r.status !== "canceled") ?? mine[0];
   if (existing) return settle(existing);
   if (prior?.status === "refunded") return prior;
 

@@ -1,4 +1,4 @@
-// What checkout would charge and record for tax (review candidate; not imported by the app).
+// What checkout would charge and record for tax (held: used only behind the closed TAX_STAGE3_RELEASED switch).
 // One rule: tax is either explained line by line by the provider's answer, or checkout stops.
 // It never falls back to a flat estimate, and tax is never part of what a seller earns.
 import { resolveTaxDestination, type ShipTo } from "./destinationTax";

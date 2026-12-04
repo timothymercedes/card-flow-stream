@@ -2,8 +2,8 @@
 // against the Stage 3 rules. Makes no charge, no customer, no order and no database call.
 // Run: bun scripts/tax-stage3/stripe-test-mode-smoke.ts
 import Stripe from "stripe";
-import { resolveTaxDestination } from "../../release-candidates/tax-stage3/destinationTax";
-import { quoteDestinationTax, type StripeTaxApi } from "../../release-candidates/tax-stage3/stripeTaxRates";
+import { resolveTaxDestination } from "../../src/lib/tax/stage3/destinationTax";
+import { quoteDestinationTax, type StripeTaxApi } from "../../src/lib/tax/stage3/stripeTaxRates";
 
 const key = process.env["STRIPE_TEST_SECRET_KEY"] ?? "";
 if (!key.startsWith("sk_test_")) { console.log("BLOCKED: no Stripe test key (must start with sk_test_)"); process.exit(2); }

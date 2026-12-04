@@ -5,10 +5,16 @@
  */
 export const CJ_QUOTA_PAUSE_MINUTES = 15;
 
+/** True for CJ's "daily request allowance is used up" answer, however it is prefixed. */
+export function isCjQuotaError(message: string | null | undefined): boolean {
+  return !!message && /insufficient api points/i.test(message);
+}
+
 export function cjQuotaPausedUntil(p: { lastError: string | null | undefined; lastRunAt: string | null | undefined; now: number }): number | null {
-  if (!p.lastError || !/insufficient api points/i.test(p.lastError) || !p.lastRunAt) return null;
+  if (!isCjQuotaError(p.lastError) || !p.lastRunAt) return null;
   const last = Date.parse(p.lastRunAt);
-  if (!Number.isFinite(last)) return null;
+  // A run time that cannot be read, or lies in the future, never pauses the scan (no endless pause).
+  if (!Number.isFinite(last) || last > p.now + 60_000) return null;
   const until = last + CJ_QUOTA_PAUSE_MINUTES * 60_000;
   return p.now < until ? until : null;
 }

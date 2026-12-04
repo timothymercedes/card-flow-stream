@@ -4,4 +4,5 @@ BEGIN;
 DROP FUNCTION IF EXISTS public.purge_scheduled_job_runs();
 DROP VIEW IF EXISTS public.scheduled_job_last_runs;
 DROP TABLE IF EXISTS public.scheduled_job_runs;
+DROP FUNCTION IF EXISTS public.scheduled_job_runs_guard();
 COMMIT;
