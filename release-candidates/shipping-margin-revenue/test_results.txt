@@ -1,0 +1,242 @@
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+trigger "orders_reconcile_shipping_margin" for relation "public.orders" does not exist, skipping
+trigger "shipment_events_strip_label_cost" for relation "public.shipment_events" does not exist, skipping
+constraint "orders_no_label_cost_on_order" of relation "orders" does not exist, skipping
+function public.admin_reconcile_shipping_margins() does not exist, skipping
+function public.my_shipping_shortfalls() does not exist, skipping
+function public.record_shipping_shortfall_recovery(uuid,pg_catalog.int8,text,text) does not exist, skipping
+function public.admin_decide_shipping_shortfall(uuid,pg_catalog.int8,text,text,text,text) does not exist, skipping
+function public.dispute_shipping_shortfall(uuid,text,text) does not exist, skipping
+function public.shipping_shortfall_outstanding_cents() does not exist, skipping
+function public.admin_shipping_revenue_summary(timestamptz,timestamptz) does not exist, skipping
+function public.shipping_margin_on_hold_cents() does not exist, skipping
+function public.orders_reconcile_shipping_margin() does not exist, skipping
+function public.record_label_adjustment(text,pg_catalog.int8,text,uuid,text) does not exist, skipping
+function public.record_label_refund(text,text,text,pg_catalog.int8) does not exist, skipping
+function public.record_label_purchase(uuid,text,pg_catalog.int8,text,text,text,text) does not exist, skipping
+function public.reconcile_order_shipping_margin(uuid,text) does not exist, skipping
+function public.sync_shipping_shortfall_case(uuid,text) does not exist, skipping
+function public.shipping_shortfall_notify(uuid,uuid,text) does not exist, skipping
+function public.order_shipping_position(uuid,text) does not exist, skipping
+function public.order_shipping_division(uuid) does not exist, skipping
+function public.shipment_events_strip_label_cost() does not exist, skipping
+== live definition installed (md5 to compare with the shared database) ==
+_assert_owner 82c8787ea84da6e84b1ace0bb7e2d766
+compute_platform_available b97016cfcbac4bf72cd8897de59eff3c
+request_platform_payout d58206209653e5cfa6a576a6917ee2d7
+== BEFORE the change ==
+PASS: B1 today nothing records a label cost: the function the app calls does not exist
+PASS: B2 today a label cost written on the order row is readable by the seller and the buyer (the leak this change closes)
+PASS: B3 withdrawable balance before: 1000
+== apply migration ==
+PASS: 0 applying the change wrote nothing to the earnings ledger
+== AFTER the change ==
+PASS: 1 your example: label bought (buyer paid $8.00, label $5.00) is recorded
+PASS: 2 nothing is earned before the package ships
+PASS: 3 once shipped, $3.00 is recorded as PullBid Live shipping revenue
+PASS: 4 the entry is PullBid Live revenue tied to the order, division Marketplace
+PASS: 5 Live order: buyer paid $4.00, label $6.50 is recorded
+PASS: 6 the $2.50 shortfall is the seller's responsibility, not a PullBid Live expense (ledger 0), division Live
+PASS: 7 the same label reported again is ignored
+PASS: 8 the same label reported with a different price is refused
+PASS: 9 later carrier scans and repeated delivery events add nothing
+PASS: 10 running the re-check again adds nothing
+PASS: 11 PB Store order is not tracked
+PASS: 12 PB Bazaar order is not tracked
+PASS: 13 PB Store / PB Bazaar: no label cost row, no ledger entry
+PASS: 14 order with no app label (own stamp): nothing recorded
+recorded
+PASS: 15 label refund requested: cost still counts until the carrier confirms
+PASS: 16a carrier confirms the refund
+PASS: 16b label cost returns to 0
+PASS: 17 the confirmation delivered twice is ignored
+recorded
+PASS: 18 replacement label ($4.50): margin is $8.00 - $4.50 = $3.50, the voided label is not counted
+recorded
+denied
+PASS: 19 carrier declines a refund: the label cost stays
+PASS: 20 a late confirmed refund after shipping is counted once (margin 800)
+recorded
+PASS: 21 shipped: +300
+PASS: 22 full refund after shipping: the $3.00 margin is taken back and the $5.00 label goes to review, not to anyone automatically
+PASS: 23 the refund reported again adds nothing
+recorded
+PASS: 24 partial refund of $10 (inside the $20 merchandise): shipping margin unchanged
+PASS: 25 partial refund of $24: $4 of shipping returned -> margin removed, $1.00 difference under review
+recorded
+PASS: 26 cancelled before shipping while still paid: no margin taken, no loss yet (shipping still held)
+PASS: 27 cancelled and refunded with a label that was paid for: $5.00 goes to review (no automatic charge, no expense yet)
+confirmed
+PASS: 28 the unused label is refunded by the carrier: the case is cleared
+recorded
+PASS: 29 carrier re-weigh adds $1.20: margin $3.00 -> $1.80
+PASS: 30 the same adjustment reported again is ignored
+PASS: 31 a carrier credit of $0.20 raises the margin to $2.00
+PASS: 32 an adjustment larger than the label cost is refused
+recorded
+PASS: 33 a test-mode label never enters the earnings ledger
+recorded
+PASS: 34 shipping margin is withdrawable; label money owed by sellers or under review is not (2950 - 850 = 2100)
+PASS: 35 dispute opened on an order: its $3.00 margin is held, withdrawable drops to 1800
+PASS: 36 withdrawing 1 cent more than the unheld balance is refused
+PASS: 37 dispute closed: margin released; open cancellation request holds another order ($2.00) -> 1900
+PASS: 38 chargeback: buyer shipping is gone, the label was used -> margin removed and $5.00 under review (2100 - 300 - 500 = 1300)
+PASS: 39 a shipping expense is never treated as a hold
+PASS: 40 withdrawal within the balance works and the limit follows
+PASS: 41 report Marketplace: net equals the ledger for Marketplace orders (800 - 250 live excluded => 550)
+PASS: 42 report Live on its own line: collected 400, label cost 650, seller shortfall 250, no PullBid Live expense
+PASS: 43 report shows the test-mode label separately (collected 800, cost 500) and it is not in the ledger
+PASS: 44 report total for real money equals the shipping entries in the ledger exactly
+PASS: 45 report: label refunds 1500 and adjustments 100 are listed
+recorded
+PASS: 46 a label bought but not yet shipped shows as pending ($3.00), not as earned
+PASS: 47 owner re-check finds the one missed order and corrects it by $3.00
+PASS: 48 running the re-check again corrects nothing
+PASS: 49 if recording fails, the order update still succeeds and the owner gets an alert
+PASS: 50 the re-check then repairs it ($8 - $6 shipping refunded = $2 collected, label $5 -> margin removed, $3.00 under review)
+PASS: P1 buyer sees the shipping they paid on their order ($8.00)
+PASS: P2 buyer sees no label cost rows
+PASS: P3 buyer sees no label cost history
+PASS: P4 buyer sees no earnings ledger entries
+PASS: P5 buyer cannot open the shipping revenue report
+PASS: P6 buyer cannot ask for an order's shipping position
+PASS: P7 buyer's own order row carries no label cost or margin
+PASS: P8 seller sees shipping status, carrier and tracking on their order
+PASS: P9 seller sees no label cost rows
+PASS: P10 seller sees no label cost history
+PASS: P11 seller sees no earnings ledger entries (no shipping margin)
+PASS: P12 seller cannot open the shipping revenue report
+PASS: P13 seller cannot record or change a label cost
+PASS: P14 seller cannot write a label cost table row directly
+PASS: P15 seller cannot trigger the margin re-check
+PASS: P16 nobody can put a label cost on the order row, which the seller and buyer can read
+PASS: P17 not even the server can put a label cost or margin on the order row
+PASS: P18 tracking history the seller can read keeps the tracking number but has the carrier price removed
+PASS: P19 another member sees no label costs, history or ledger
+PASS: P20 a signed-out visitor cannot read label costs at all
+PASS: P21 a signed-out visitor cannot call any shipping margin function
+PASS: P22 an admin can read actual label costs per order
+PASS: P23 an admin cannot change a label cost
+PASS: P24 an admin cannot see platform revenue totals or the withdrawable balance (owner only, as before)
+PASS: P25 the owner sees label costs, collected shipping and margin
+PASS: P26 even the owner cannot edit or delete label cost history
+PASS: P27 label cost history is append-only even for the server
+== Seller shortfall responsibility ==
+recorded
+PASS: S1 your example: single card charged $0.80, label $2.00 -> nothing assigned before the package ships
+PASS: S2 once shipped the $1.20 difference is the seller's responsibility
+PASS: S3 it is not a PullBid Live expense and not PullBid Live revenue (no ledger entry)
+PASS: S4 the seller is told once, with the amount
+duplicate
+0
+PASS: S5 duplicate label events, later scans and re-checks: still one case, one record, one notice
+PASS: S6 supporting details are kept: original quote, final charge, shipping charged, tracking
+recorded
+PASS: S7 bulk card lot charged $4.50, label $7.25 (seller packed more) -> $2.75 seller
+recorded
+PASS: S8 free shipping chosen by the seller, label $4.50 -> $4.50 seller
+recorded
+PASS: S9 discounted shipping ($2.00 charged), label $5.20 -> $3.20 seller
+recorded
+PASS: S10 a surplus still belongs to PullBid Live ($8.00 - $5.00 = $3.00) and opens no case
+recorded
+PASS: S11 label $7.50 on $8.00 shipping: $0.50 PullBid Live revenue
+PASS: S12 carrier re-weigh adds $3.00 (wrong package weight): recorded
+PASS: S13 the $2.50 difference waits for review: revenue removed, nothing assigned to the seller or to PullBid Live
+PASS: S14 an amount under review cannot be taken from the seller
+PASS: S15 the same adjustment reported again is ignored
+PASS: S16 a reviewer must give the seller a written explanation
+PASS: S17 reviewer assigns it to the seller (inaccurate package weight)
+PASS: S18 after the decision the seller's share is $2.50 and PullBid Live records no expense
+recorded
+PASS: S19 the seller disputes a $1.50 charge
+PASS: S20 disputing twice changes nothing
+PASS: S21 a disputed amount cannot be taken from the seller
+PASS: S22 PullBid Live can only pay for a verified PullBid Live error
+PASS: S23 PullBid Live cannot be assigned more than the shortfall
+PASS: S24 verified calculation error: PullBid Live pays the $1.50
+PASS: S25 that $1.50 is a PullBid Live shipping expense and the seller owes nothing
+recorded
+PASS: S26 a $2.00 shortfall can be split: $0.80 PullBid Live (carrier integration), $1.20 seller
+PASS: S27 split recorded: expense -80, seller share 120
+PASS: S28 partial settlement of $0.70 is recorded
+PASS: S29 the same settlement reported again is ignored
+PASS: S30 more than the remaining $0.50 is refused
+recorded
+PASS: S31 the remaining $0.50 settles the case exactly
+recorded
+PASS: S32 a later carrier adjustment on a decided case sends it back to review; nothing new is chargeable
+recorded
+confirmed
+duplicate
+PASS: S33 the carrier refunds the label: the seller's $1.20 case is cleared, once
+recorded
+recorded
+PASS: S34 a test-mode label opens a test case only: no ledger entry, no notice, not counted against the balance
+PASS: S35 withdrawable balance: revenue +150, minus 1635 of label money owed by sellers or under review
+PASS: S36 Owner Finance keeps five separate figures and they agree with the cases
+PASS: S37 the test-mode case is reported on the test line only
+PASS: SP1 a seller sees the charges against their own account with the amounts that explain them
+PASS: SP2 the seller sees the written explanation of a reviewed charge
+PASS: SP3 the seller never sees private review notes or another seller's case
+PASS: SP4 orders where PullBid Live kept a surplus are not listed (the margin stays private)
+PASS: SP5 the seller cannot read the case or history tables directly
+PASS: SP6 the seller cannot decide a case, record a settlement or re-open one
+PASS: SP7 a settled or decided charge cannot be disputed through this path again
+PASS: SP8 another seller cannot dispute or even detect this seller's case
+PASS: SP9 the buyer sees no shortfall information
+PASS: SP10 a signed-out visitor cannot use any of it
+PASS: SP11 an admin reviewer sees the case, the supporting details and the private notes, but cannot edit rows directly
+PASS: SP12 shortfall history is append-only even for the server
+PASS: SP13 every seller notice states an amount and none mentions PullBid Live's margin
+== Edge cases (added Dec 4 2026) ==
+recorded
+PASS: E1 buyer paid exactly the label price: no revenue entry and no seller shortfall
+recorded
+PASS: E2 one cent over the label price is one cent of PullBid Live revenue
+recorded
+PASS: E3 one cent under is a one-cent seller shortfall, never a PullBid Live expense
+recorded
+PASS: E4 free shipping chosen by the seller: the whole $4.50 label is the seller's, nothing is PullBid Live's loss
+recorded
+PASS: E5 $0.80 card shipping with a $0.73 label: 7 cents of revenue
+recorded
+PASS: E6 Live order, buyer paid $0.80 but seller used a $4.85 tracked label: $4.05 is the seller's, division Live
+recorded
+recorded
+PASS: E7 two labels on one order are added together: $8.00 - $3.00 - $3.50 = $1.50
+recorded
+PASS: E8a first label: $3.00 revenue
+recorded
+PASS: E8b a second label bought after shipping turns the $3.00 into a $1.50 seller shortfall; revenue goes back to 0, never negative
+PASS: E8c the ledger keeps both movements (+300, -300) instead of rewriting history
+PASS: E9a shipped with no label on record yet: nothing recorded
+recorded
+PASS: E9b the label arriving late is counted straight away: $1.80
+recorded
+PASS: E10 a cancelled order that never shipped earns no shipping revenue
+PASS: E11 a negative label price is refused
+PASS: E12 a label with no reference is refused
+PASS: E13 an unknown environment is refused
+PASS: E14 a label for an order that does not exist is not recorded
+PASS: E15 one label reference cannot be attached to a second order
+recorded
+PASS: E16 $12.34 collected, $11.67 label: exactly 67 cents, no rounding drift
+recorded
+PASS: E17 a test-mode label creates no real revenue entry
+recorded
+0|0|0
+PASS: E18 five re-checks after delivery still leave one $3.00 entry
+PASS: E19 revenue recorded for these orders equals the sum of their surpluses only (1+7+150+0+180+67+300 = 705); shortfalls never reduce it
+PASS: E20 seller shortfalls for these orders total 1 + 450 + 405 + 150 = 1006 cents, all the seller's
+PASS: E21 the seller still cannot read any label price
+PASS: E22 the seller cannot record or change a label price
+PASS: E23 the buyer cannot read any label price
+== rollback ==
+label cost tables hold records and were kept (still owner/admin only)
+PASS: R1 rollback removed the added functions and triggers
+PASS: R2 rollback kept the label cost records (still private) because they are not empty
+PASS: R3 rollback kept every earnings ledger entry
+PASS: R4 after rollback the withdrawable balance is computed exactly as today
+ALL CHECKS PASSED

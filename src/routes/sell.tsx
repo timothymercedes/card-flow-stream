@@ -68,6 +68,7 @@ import {
 } from "@/lib/studioCameraHandoff";
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 import { OBS_EVIDENCE_BLOCKED, mayStartShow, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from '@/lib/obsEvidenceNotice';
 import { ObsEvidenceNotice } from '@/components/live/ObsEvidenceNotice';
 
@@ -436,8 +437,7 @@ function Sell() {
         inputId: cf.live_input_id,
         ...(streamId ? { streamId } : {}),
         deleteStream: async id => {
-          const { error } = await supabase.from('live_streams').delete().eq('id', id).eq('seller_id', user.id);
-          if (error) throw error;
+          await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), id);
         },
         disableInput: id => disableProvisionedInput(id, supabase.functions.invoke),
       });

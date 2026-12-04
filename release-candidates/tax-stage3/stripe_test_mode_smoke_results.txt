@@ -1,0 +1,5 @@
+PASS New York, NY 10001: total tax 0c on 1999c + 80c shipping; lines add up; no tax lines (reason: not_collecting,not_subject_to_tax)
+PASS Los Angeles, CA 90012: total tax 0c on 1999c + 80c shipping; lines add up; no tax lines (reason: not_collecting,not_subject_to_tax)
+PASS Austin, TX 78701: total tax 0c on 1999c + 80c shipping; lines add up; no tax lines (reason: not_collecting,not_subject_to_tax)
+PASS Portland, OR 97201 (no sales tax state): total tax 0c on 1999c + 80c shipping; lines add up; no tax lines (reason: not_subject_to_tax)
+all samples answered

@@ -1,0 +1,64 @@
+ISOLATION  env PGHOST after unset: '<unset>'
+ISOLATION  server 17.12 | socket dir /tmp/tmp.LFeE2blEpS | listen 127.0.0.1 | port 55477 | client unix socket
+NOTICE:  table "live_stream_credentials" does not exist, skipping
+
+== Apply the chain (exact candidate files) ==
+PASS  Guard V2 applies
+PASS  settlement_fixes_v1 applies
+PASS  v1.1 seller deletion applies
+PASS  v1.2 close guard applies
+PASS  v1.3 privileges applies
+
+== BEFORE v1.4 (today's behaviour) ==
+PASS  B1 today the seller's direct delete removes nothing (no delete row rule) and reports no error
+PASS  B2 today the routine does not exist
+
+== Apply v1.4 ==
+PASS  v1.4 safe cancel applies
+PASS  second apply refused -> ERROR:  preflight: v1.4 already applied
+PASS  1 routine runs with owner rights, fixed search path, not callable signed-out
+PASS  2 signed-out caller is refused
+PASS  3 another seller gets 'not found' and nothing is removed
+PASS  4 a buyer gets 'not found' and nothing is removed
+PASS  5 staff are not the seller: 'not found', nothing removed
+PASS  6 the seller cancels their own unstarted show
+PASS  7 the show row is gone
+PASS  8 its private stream credentials are gone with it
+PASS  9 cancelling again is harmless (already gone)
+PASS  10 a missing id is refused
+PASS  11 a live show is refused
+PASS  12 a paused show is refused
+PASS  13 a ended show is refused
+PASS  14 a scheduled but marked active show is refused
+PASS  15 a scheduled but has a start time show is refused
+PASS  16 a scheduled but has an end time show is refused
+PASS  17 a scheduled with a current bidder show is refused
+PASS  18 a scheduled with a recorded winner show is refused
+PASS  19 a scheduled show with a bid is refused
+PASS  20 a scheduled show with an order is refused
+PASS  21 a scheduled show with a receipt is refused
+PASS  22 no other show is touched
+
+== Cancel racing 'go live + first bid' (40 rounds, two connections) ==
+PASS  R1 40 races: cancel won 20 (show and no bid), go-live won 20 (show kept, bid kept, cancel refused); never a removed show with a bid
+
+== Chain regression with v1.4 applied ==
+SUITE close guard (v1.2) -> close-guard fixes: 43 passed, 0 failed
+SUITE settlement fixes A/B/C -> fixes: 128 passed, 0 failed
+SUITE seller account deletion (v1.1) -> seller-deletion fixes: 20 passed, 0 failed
+
+== Apply v1.4b (remove the signed-in role's table DELETE on shows) ==
+PASS  v1.4b applies
+PASS  V1 a signed-in direct delete is now refused outright
+PASS  V2 the routine still cancels the seller's unstarted show
+PASS  V3 the server credential keeps delete
+
+== Rollback order ==
+PASS  v1.4 rollback refuses while v1.4b is applied -> ERROR:  rollback order: run settlement_fixes_v1_4b_revoke_seller_delete_rollback.sql first
+PASS  v1.4b rollback runs
+PASS  v1.4 rollback runs
+PASS  v1.4 rollback runs twice
+PASS  RB1 after rollback: routine gone, signed-in table DELETE back
+PASS  v1.4 applies again after rollback
+
+safe-cancel v1.4: 42 passed, 0 failed

@@ -11,6 +11,7 @@ import { useTour } from "@/components/MascotGuide";
 import { useTutorialMode } from "@/lib/tutorialMode";
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 
 export const Route = createFileRoute("/showoff")({
   head: () => ({ meta: [{ title: "Flex Live — PullBid Live" },{name:'description',content:'Discover public Flex Live collecting shows on PullBid Live.'},{property:'og:title',content:'Flex Live — PullBid Live'},{property:'og:description',content:'Public collecting shows and community broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}] }),
@@ -103,8 +104,7 @@ function ShowOff() {
       inputId: cf.live_input_id,
       ...(streamId ? { streamId } : {}),
       deleteStream: async id => {
-        const { error } = await supabase.from('live_streams').delete().eq('id', id).eq('seller_id', user.id);
-        if (error) throw error;
+        await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), id);
       },
       disableInput: id => disableProvisionedInput(id, supabase.functions.invoke),
     });

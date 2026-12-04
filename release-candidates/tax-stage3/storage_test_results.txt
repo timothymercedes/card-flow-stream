@@ -1,0 +1,54 @@
+PASS: second apply refused (preflight: tax stage 3 storage already applied)
+PASS: 1 the server records a breakdown for an order
+PASS: 2 header and four lines are stored, destination normalised
+PASS: 3 recording the same calculation again changes nothing (safe retry)
+PASS: 4 a different calculation for the same order is refused (this order already has a different tax calculation on record)
+PASS: 5 lines that do not add up to the total are refused (tax lines (80) do not add up to the total (181))
+PASS: 6 nothing was stored for the refused order
+PASS: 7 tax with no jurisdiction line is refused (tax lines (0) do not add up to the total (50))
+PASS: 8 an order that does not exist is refused (order not found)
+PASS: 9 a destination that is not a two-letter state is refused (new row for relation "order_tax_calculations" violates check constrain)
+PASS: 10 an unknown jurisdiction level is refused (new row for relation "order_tax_lines" violates check constraint "orde)
+PASS: 11 a rate above 25% is refused (new row for relation "order_tax_lines" violates check constraint "orde)
+PASS: 12 an order with no tax due is recorded with zero lines
+PASS: 13 sandbox and live records for one order are kept apart
+PASS: 13b both records exist side by side
+PASS: 14 the server cannot insert a breakdown directly (permission denied for table order_tax_calculations)
+PASS: 15 the server cannot change a stored tax amount (permission denied for table order_tax_lines)
+PASS: 16 the server cannot delete a tax record (permission denied for table order_tax_calculations)
+PASS: 17 even the database owner cannot change a tax line (order tax records are permanent and cannot be changed or removed)
+PASS: 18 even the database owner cannot delete or empty tax records (order tax records are permanent and cannot be changed or removed)
+PASS: 19 a seller or buyer cannot read tax breakdowns
+PASS: 20 a signed-in member cannot call the recording routine (permission denied for function record_order_tax_breakdown)
+PASS: 21 an admin reads the breakdowns
+PASS: 22 the owner reads the breakdowns
+PASS: 23 signed-out visitors cannot read tax breakdowns (permission denied for table order_tax_lines)
+PASS: 24 the server stores a seller certification
+PASS: 25 only the last four digits are on file; name trimmed, state normalised
+PASS: 26 a full tax ID number is refused (new row for relation "seller_tax_identities" violates check constraint)
+PASS: 27 a formatted full number is refused too (new row for relation "seller_tax_identities" violates check constraint)
+PASS: 28 an unknown tax classification is refused (new row for relation "seller_tax_identities" violates check constraint)
+PASS: 29 a certification dated in the future is refused (certification time is missing or in the future)
+PASS: 30 an update makes version 2 and keeps history
+PASS: 30b both versions are in the history
+PASS: 31 the provider result is recorded
+PASS: 31b the seller record shows verified
+PASS: 32 repeating the provider result adds no duplicate history
+PASS: 32b history holds exactly three entries
+PASS: 33 a status for a seller with nothing on file is refused (no tax identity on file for this seller)
+PASS: 34 the server cannot edit an identity directly (permission denied for table seller_tax_identities)
+PASS: 35 history cannot be rewritten, even by the database owner (order tax records are permanent and cannot be changed or removed)
+PASS: 36 a seller reads their own certification
+PASS: 37 a seller cannot mark themselves verified (permission denied for table seller_tax_identities)
+PASS: 38 a seller cannot call the submit routine directly (permission denied for function submit_seller_tax_identity)
+PASS: 39 another member reads nobody else's certification
+PASS: 40 an admin cannot read seller tax identities (owner only)
+PASS: 41 the owner reads seller tax identities and history
+PASS: 42 signed-out visitors cannot read tax identities (permission denied for table seller_tax_identities)
+== rollback ==
+PASS: rollback refuses while live tax records exist (rollback refused: live order tax records exist; export them first)
+PASS: rollback refuses while seller tax identities exist (rollback refused: seller tax identities exist; export them first)
+PASS: rollback runs once tax records are exported/cleared
+PASS: rollback is repeatable
+PASS: after rollback the database objects are exactly as before
+PASS: applies again after rollback

@@ -31,6 +31,7 @@ import { readOwnObsProfile, saveOwnObsDefaults, activateOwnObsStream } from '@/l
 import { ownerObsProfile, boundedObsProbe, obsRotationAvailable, OBS_ROTATION_BLOCKER, OBS_SWITCH_BLOCKER, OBS_DEFAULTS_ERROR, type ObsProfile, type ObsDefaults } from '@/lib/obsLifecycle';
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, parseProvisionedLiveInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 import { useRef } from 'react';
 import { OBS_EVIDENCE_BLOCKED, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from '@/lib/obsEvidenceNotice';
 import { ObsEvidenceNotice } from '@/components/live/ObsEvidenceNotice';
@@ -244,7 +245,7 @@ function ObsHub() {
       if (error) throw error;
       const { error: credentialError } = await supabase.from('live_stream_credentials' as any).insert(privateCredentialRow(data.id, input)).select('stream_id').single();
       if (credentialError) {
-        await supabase.from('live_streams').delete().eq('id', data.id).eq('seller_id', user.id);
+        await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), data.id).catch(() => {});
         throw new Error('Private stream credentials could not be saved. Please retry.');
       }
       nav({ to: '/studio/$id', params: { id: data.id } });
@@ -277,7 +278,7 @@ function ObsHub() {
         if (!current()) return; // Inactive room is retained; never activate a stale owner's request.
         const saved = await supabase.from('live_stream_credentials' as any).insert(obsCredentialRow(streamId, profile)).select('stream_id').single();
         if (saved.error) {
-          await supabase.from('live_streams').delete().eq('id', streamId).eq('seller_id', ownerId).eq('status', 'scheduled');
+          await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), streamId).catch(() => {});
           throw new Error('credential save');
         }
       }

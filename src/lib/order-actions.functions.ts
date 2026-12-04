@@ -4,6 +4,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStripe } from "@/lib/stripe.server";
 import { refundConfirmed } from "@/lib/paymentConfirmation";
+import { describeCaseOutcome } from "@/lib/refundRouting";
+import { dispatchRefund, type DispatchStripe } from "@/lib/refundDispatch.server";
+import { databaseRefundCaseStore, supabaseRefundCaseDb } from "@/lib/refundCaseStore.server";
 
 const CancelOrderInput = z.object({
   orderId: z.string().uuid(),
@@ -39,6 +42,22 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
   }
 
   const stripe = getStripe();
+  // Payments paid out to the seller by separate transfers must give the seller's share back
+  // first; today's destination charges keep the existing refund call below, unchanged.
+  const dispatch = await dispatchRefund({
+    stripe: stripe as unknown as DispatchStripe,
+    store: databaseRefundCaseStore(supabaseRefundCaseDb(supabaseAdmin as any)),
+    order: { id: order.id, seller_id: order.seller_id ?? null },
+    paymentIntentId: pi,
+    liveSeparateTransfersReleased: process.env["SCT_LIVE_REFUNDS_RELEASED"] === "true",
+  });
+  if (dispatch.kind === "refused") throw new Error(dispatch.reason);
+  if (dispatch.kind === "case") {
+    const outcome = describeCaseOutcome(dispatch.refundCase.status);
+    if (!outcome.refunded) throw new Error(outcome.reason);
+    await markOrderRefunded(order, pi, dispatch.refundCase.refundId ?? `case:${dispatch.refundCase.caseKey}`);
+    return "refunded";
+  }
   const refund = await stripe.refunds.create(
     {
       payment_intent: pi,
@@ -59,6 +78,12 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
     throw new Error("Stripe has not confirmed this refund yet. The order was not marked refunded; try again shortly.");
   }
 
+  await markOrderRefunded(order, pi, confirmed.id);
+  return "refunded";
+}
+
+/** Stamps the order refunded and moves its tax out of "held for tax authorities". Only after Stripe confirmed. */
+async function markOrderRefunded(order: any, pi: string, refundId: string): Promise<void> {
   await supabaseAdmin
     .from("orders")
     .update({
@@ -79,13 +104,11 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
       _buyer_id: order.buyer_id ?? null,
       _order_id: order.id,
       _stripe_pi: pi,
-      _stripe_event: `refund:${confirmed.id}:tax:${order.id}`,
-      _meta: { stripe_refund_id: confirmed.id },
+      _stripe_event: `refund:${refundId}:tax:${order.id}`,
+      _meta: { stripe_refund_id: refundId },
     });
     if (taxLedgerError) console.error("sales tax refund ledger entry failed", order.id, taxLedgerError.message);
   }
-
-  return "refunded";
 }
 
 export const cancelOrderAction = createServerFn({ method: "POST" })
