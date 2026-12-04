@@ -22,6 +22,8 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
           .in("shipping_status", ["pending_shipment", "label_created"])
           .eq("payment_status", "paid")
           .not("shipping_due_at", "is", null)
+          // An order this job already cancelled must never be picked up again.
+          .or("status.is.null,status.neq.cancelled")
           .limit(500);
         if (error) {
           console.error("[shipping-reminders] query failed", error);
@@ -40,11 +42,15 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
             // 72h past due → auto-cancel
             if (hoursToDue <= -72) {
               // Auto-cancel
-              await supabaseAdmin.from("orders").update({
+              // Cancel only if it is not cancelled yet; the records and notices below
+              // follow only when this run is the one that actually cancelled it.
+              const { data: cancelledNow, error: cancelError } = await supabaseAdmin.from("orders").update({
                 status: "cancelled",
                 payout_eligible_at: null,
                 shipping_status: "pending_shipment",
-              } as any).eq("id", o.id);
+              } as any).eq("id", o.id).or("status.is.null,status.neq.cancelled").select("id");
+              if (cancelError) throw new Error(cancelError.message);
+              if (!cancelledNow || cancelledNow.length === 0) continue;
               await supabaseAdmin.from("order_cancellations").insert({
                 order_id: o.id,
                 cancelled_by_user_id: null,
@@ -52,7 +58,7 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
                 notes: "Auto-cancelled: seller did not ship within 72h of deadline",
               } as any);
               await supabaseAdmin.from("notifications").insert([
-                { user_id: o.buyer_id, type: "order_auto_cancelled", body: `Your order "${o.title}" was auto-cancelled and refunded — the seller did not ship in time.`, link: "/orders" },
+                { user_id: o.buyer_id, type: "order_auto_cancelled", body: `Your order "${o.title}" was auto-cancelled because the seller did not ship in time. Our team will handle your refund.`, link: "/orders" },
                 { user_id: o.seller_id, type: "order_auto_cancelled", body: `Order "${o.title}" was auto-cancelled because it wasn't shipped within 72h past deadline. This counts as a late strike.`, link: "/seller" },
               ] as any);
               await supabaseAdmin.from("fraud_flags").insert({
