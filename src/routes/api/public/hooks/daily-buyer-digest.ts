@@ -3,6 +3,7 @@ import { sendTemplateEmail } from '@/lib/email-templates/send-email'
 import { EmailAPIError } from '@lovable.dev/email-js'
 import { TEMPLATES } from '@/lib/email-templates/registry'
 import { requireCronSecret } from '@/lib/cron-auth.server'
+import { localDayKey, parseLocalHourGate, passesLocalHourGate } from '@/lib/scheduleLocalHour'
 
 // Existing daily per-buyer order recap; managed delivery handles transport.
 // Idempotent per (buyer, day).
@@ -39,6 +40,12 @@ export const Route = createFileRoute('/api/public/hooks/daily-buyer-digest')({
       POST: async ({ request }) => {
         const unauthorized = requireCronSecret(request)
         if (unauthorized) return unauthorized
+        // Optional { timeZone, localHour } from the scheduler: run only on the
+        // call that lands on that local hour, so the time survives daylight saving.
+        const gate = parseLocalHourGate(await request.json().catch(() => null))
+        if (!passesLocalHourGate(new Date(), gate)) {
+          return Response.json({ ok: true, skipped: 'outside_local_hour' })
+        }
         const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
         const url = new URL(request.url)
         const dryRun = url.searchParams.get('dry') === '1'
@@ -82,7 +89,7 @@ export const Route = createFileRoute('/api/public/hooks/daily-buyer-digest')({
           day: 'numeric',
           year: 'numeric',
         })
-        const dayKey = new Date().toISOString().slice(0, 10)
+        const dayKey = gate ? localDayKey(new Date(), gate.timeZone) : new Date().toISOString().slice(0, 10)
 
         let sent = 0
         const skipped: string[] = []

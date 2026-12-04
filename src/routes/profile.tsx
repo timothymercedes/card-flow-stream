@@ -624,6 +624,10 @@ function AccountProfile() {
             <Bell className="h-5 w-5 text-primary" />
             <div className="flex-1"><p className="text-sm font-semibold">My Bookmarks</p><p className="text-xs text-muted-foreground">Saved shows & reminder settings</p></div>
           </Link>
+          <Link to="/saved-searches" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+            <Bell className="h-5 w-5 text-primary" />
+            <div className="flex-1"><p className="text-sm font-semibold">Saved Searches</p><p className="text-xs text-muted-foreground">Marketplace searches & new-listing alerts</p></div>
+          </Link>
         </div>
         )}
 

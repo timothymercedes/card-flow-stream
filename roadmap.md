@@ -509,3 +509,19 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] An unsold round's photos are discarded so they can never attach to the next item's order (found in rehearsal, Dec 1)
 - [ ] Record each seller's OBS acknowledgment permanently (today it is kept only in their browser tab) — needs database approval
 - [ ] At launch (needs your approval): turn on the hourly retention job and the missing-evidence alerts
+
+## Coordinated work cycle (Dec 4, 2026) — nothing published, shared database unchanged
+- [x] Daily Buyer Digest scheduled: daily-buyer-digest-managed (id 38), 14:00 UTC = 9:00 AM New York in winter; live address refuses unsigned and wrong-credential calls (401)
+- [ ] Digest daylight-saving gate is built in held code (body { timeZone, localHour }, 6 tests); after that code is released, replace job 38 with two jobs (13:00 and 14:00 UTC) carrying {"timeZone":"America/New_York","localHour":9} — must happen before Mar 14 2027
+- [ ] Reconciliation jobs 35/36: first runs 03:15 / 04:00 UTC Dec 5 — confirm 200, then ask approval to retire old 14/15
+- [x] Isolated re-runs Dec 4: shipping margin 137, tax Stage 1 40, reversal-first refunds 18, sale evidence 59, Guard V2 229, settlement fixes 166, close guard TOTAL FAILURES 0, final sequence 31, camera+auction combined 14 — 0 failures (stale L17 test repaired)
+- [x] v1.3 privileges addendum REBUILT (the earlier v1.3 work and cancelUnstartedStreamSafe were never saved to the project): settlement_fixes_v1_3_privileges.sql + rollback, 13 isolated checks pass — awaiting approval
+- [ ] Safe "cancel an unstarted show" routine (replacing browser deletes in sell.tsx, obs-hub.tsx, showoff.tsx) — must be rebuilt and race-tested; not done
+- [x] Tax Stage 3 rules as unwired candidate: release-candidates/tax-stage3 (destination resolver, integer-cent jurisdiction split, 1099-K totals; 10 tests)
+- [ ] Tax Stage 3 remaining: live rate source in Stripe Test Mode, seller tax identity (W-9/TIN) collection, per-order jurisdiction storage (database approval)
+- [ ] Tax Stage 2 remaining: seller reserve-hold tables and refund-button wiring (database + payment approval); reversal-first SQL candidate passes 18 checks
+- [x] Shopping/Seller Hub batch (no database change): /upcoming shortcut, /saved-searches manager, "You may also like" row, print labels together
+- [ ] Needs database approval before building: push for outbid/follower/order updates (notification-to-push dispatcher), shipping-speed / seller-rating / location filters and department-aware saved-search alerts (search_marketplace), free-shipping coupons (store_coupons), views-to-bids analytics (no view counts are stored today)
+- [ ] Pinned auction item inside live chat (component exists, not shown) — live show page is held with the auction work
+- [ ] Apple Pay / Google Pay inside the phone apps — needs Apple Developer + Google Play accounts and Stripe wallet domain setup by the owner
+- [ ] Two-user evidence rehearsal — blocked: live bidding fails on the shared database until the auction chain (Guard V2 → fixes) is approved and applied

@@ -15,7 +15,7 @@ export function SaveSearchButton({ query, department, maxPrice }: { query: strin
     const { error } = await supabase.from("saved_searches").insert({ user_id: user.id, query: query.trim().slice(0, 120), department: department || "all", max_price: max });
     setBusy(false);
     if (error) toast.error("Couldn't save this search. Please try again.");
-    else toast.success("Search saved — we'll alert you when a match is listed.");
+    else toast.success("Search saved — we'll alert you when a match is listed.", { action: { label: "Manage", onClick: () => { window.location.assign("/saved-searches"); } } });
   }
   return (
     <button onClick={save} disabled={busy} aria-label="Save search and get alerts"

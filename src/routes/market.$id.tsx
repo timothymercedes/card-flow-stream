@@ -4,6 +4,7 @@ import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { RecommendedListings } from "@/components/RecommendedListings";
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -620,6 +621,7 @@ function ListingDetail() {
           category={(listing as any).category}
           excludeId={listing.id}
         />
+        <RecommendedListings department={(listing as any).department} excludeId={listing.id} />
       </div>
     </div>
     </AppShell>

@@ -1,2 +1,3 @@
 - Vault adds never call generate-card-image (real/catalog images only; old AI visuals stay labeled). Toaster and NotifyPrompt sit at the top so they never cover phone action bars.
 - shipping-reminders auto-cancel uses a conditional update (not already cancelled) and writes cancellation records/notices only when that update changed a row, so hourly reruns never repeat them; buyer notices never claim a refund the job did not issue.
+- A scheduled job that must run at a fixed local hour is scheduled at both possible UTC hours and gated in the handler by the body's { timeZone, localHour } (src/lib/scheduleLocalHour.ts); a body without the gate always runs, so old schedules keep working.

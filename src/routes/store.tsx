@@ -1,3 +1,4 @@
+import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
 import { isPlausibleTracking } from "@/lib/listingScreening";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SellerCommissionCard } from "@/components/SellerCommissionCard";
@@ -755,6 +756,7 @@ function SellerHub() {
                 { k: "failed", l: "Failed", n: counts.failed },
               ]}
             />
+            {ordersTab === "to_ship" && <BatchLabelPrinter orders={filteredOrders} />}
             {filteredOrders.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing here</p>}
             <div className="space-y-3">
               {filteredOrders.map((o) => {

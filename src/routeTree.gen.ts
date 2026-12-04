@@ -35,6 +35,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RewardsRouteImport } from './routes/rewards'
+import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
@@ -45,6 +46,7 @@ import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TradesRouteImport } from './routes/trades'
 import { Route as TutorialsRouteImport } from './routes/tutorials'
+import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as VaultRouteImport } from './routes/vault'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
@@ -275,6 +277,11 @@ const RewardsRoute = RewardsRouteImport.update({
   path: '/rewards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavedSearchesRoute = SavedSearchesRouteImport.update({
+  id: '/saved-searches',
+  path: '/saved-searches',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SellRoute = SellRouteImport.update({
   id: '/sell',
   path: '/sell',
@@ -323,6 +330,11 @@ const TradesRoute = TradesRouteImport.update({
 const TutorialsRoute = TutorialsRouteImport.update({
   id: '/tutorials',
   path: '/tutorials',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpcomingRoute = UpcomingRouteImport.update({
+  id: '/upcoming',
+  path: '/upcoming',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VaultRoute = VaultRouteImport.update({
@@ -865,6 +877,7 @@ export interface FileRoutesByFullPath {
   '/quests': typeof QuestsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRoute
+  '/saved-searches': typeof SavedSearchesRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
@@ -875,6 +888,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/trades': typeof TradesRouteWithChildren
   '/tutorials': typeof TutorialsRoute
+  '/upcoming': typeof UpcomingRoute
   '/vault': typeof VaultRoute
   '/wishlist': typeof WishlistRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1000,6 +1014,7 @@ export interface FileRoutesByTo {
   '/quests': typeof QuestsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRoute
+  '/saved-searches': typeof SavedSearchesRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
@@ -1009,6 +1024,7 @@ export interface FileRoutesByTo {
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
   '/tutorials': typeof TutorialsRoute
+  '/upcoming': typeof UpcomingRoute
   '/vault': typeof VaultRoute
   '/wishlist': typeof WishlistRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1136,6 +1152,7 @@ export interface FileRoutesById {
   '/quests': typeof QuestsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRoute
+  '/saved-searches': typeof SavedSearchesRoute
   '/sell': typeof SellRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
@@ -1146,6 +1163,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/trades': typeof TradesRouteWithChildren
   '/tutorials': typeof TutorialsRoute
+  '/upcoming': typeof UpcomingRoute
   '/vault': typeof VaultRoute
   '/wishlist': typeof WishlistRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1274,6 +1292,7 @@ export interface FileRouteTypes {
     | '/quests'
     | '/reset-password'
     | '/rewards'
+    | '/saved-searches'
     | '/sell'
     | '/settings'
     | '/shop'
@@ -1284,6 +1303,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/trades'
     | '/tutorials'
+    | '/upcoming'
     | '/vault'
     | '/wishlist'
     | '/.well-known/apple-app-site-association'
@@ -1409,6 +1429,7 @@ export interface FileRouteTypes {
     | '/quests'
     | '/reset-password'
     | '/rewards'
+    | '/saved-searches'
     | '/sell'
     | '/settings'
     | '/shop'
@@ -1418,6 +1439,7 @@ export interface FileRouteTypes {
     | '/stories'
     | '/support'
     | '/tutorials'
+    | '/upcoming'
     | '/vault'
     | '/wishlist'
     | '/.well-known/apple-app-site-association'
@@ -1544,6 +1566,7 @@ export interface FileRouteTypes {
     | '/quests'
     | '/reset-password'
     | '/rewards'
+    | '/saved-searches'
     | '/sell'
     | '/settings'
     | '/shop'
@@ -1554,6 +1577,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/trades'
     | '/tutorials'
+    | '/upcoming'
     | '/vault'
     | '/wishlist'
     | '/.well-known/apple-app-site-association'
@@ -1681,6 +1705,7 @@ export interface RootRouteChildren {
   QuestsRoute: typeof QuestsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRoute
+  SavedSearchesRoute: typeof SavedSearchesRoute
   SellRoute: typeof SellRoute
   SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
@@ -1691,6 +1716,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TradesRoute: typeof TradesRouteWithChildren
   TutorialsRoute: typeof TutorialsRoute
+  UpcomingRoute: typeof UpcomingRoute
   VaultRoute: typeof VaultRoute
   WishlistRoute: typeof WishlistRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -1952,6 +1978,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RewardsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saved-searches': {
+      id: '/saved-searches'
+      path: '/saved-searches'
+      fullPath: '/saved-searches'
+      preLoaderRoute: typeof SavedSearchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sell': {
       id: '/sell'
       path: '/sell'
@@ -2020,6 +2053,13 @@ declare module '@tanstack/react-router' {
       path: '/tutorials'
       fullPath: '/tutorials'
       preLoaderRoute: typeof TutorialsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/upcoming': {
+      id: '/upcoming'
+      path: '/upcoming'
+      fullPath: '/upcoming'
+      preLoaderRoute: typeof UpcomingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vault': {
@@ -2828,6 +2868,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuestsRoute: QuestsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRoute,
+  SavedSearchesRoute: SavedSearchesRoute,
   SellRoute: SellRoute,
   SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
@@ -2838,6 +2879,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TradesRoute: TradesRouteWithChildren,
   TutorialsRoute: TutorialsRoute,
+  UpcomingRoute: UpcomingRoute,
   VaultRoute: VaultRoute,
   WishlistRoute: WishlistRoute,
   DotwellKnownAppleAppSiteAssociationRoute:

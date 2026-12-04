@@ -23,6 +23,9 @@ FLEX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'   # Flex show
 D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'      # test-only row any signed-in user may target
 
 conn = psycopg.connect(DSN, autocommit=False)
+# 0069B retires the public cf_whip_url column; after it the field cannot be written by anyone.
+HAS_WHIP_COLUMN = conn.execute("select exists(select 1 from information_schema.columns where table_schema='public' and table_name='live_streams' and column_name='cf_whip_url')").fetchone()[0]
+conn.rollback()
 passed, failed = [], []
 
 class Denied(Exception):
@@ -278,6 +281,9 @@ def candidate():
                      ('creator_tier', "'elite'"), ('is_demo', 'true'), ('cf_whip_url', "'rtmp://evil'"),
                      ('inactivity_auto_end_after', "now()+interval '9 days'"), ('total_promoted_amount', '0.01')):
         p = (val,) if col == 'seller_id' else ()
+        if col == 'cf_whip_url' and not HAS_WHIP_COLUMN:
+            check("L17 protected field cf_whip_url no longer exists after camera-security step B (nothing to change)", HAS_WHIP_COLUMN, False)
+            continue
         deny(f"L17 seller cannot change protected field {col}", rf'may not change these live show fields: {col}',
              lambda: seller(f"{col}=%s" if p else f"{col}={val}", p))
     reset(ends='60 seconds')
