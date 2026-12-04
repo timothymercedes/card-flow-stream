@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { lookupOrders } from "@/lib/orderLookup.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +16,6 @@ export function OrderLookup() {
       <div>
         <h2 className="text-lg font-semibold">Order Lookup</h2>
         <p className="text-sm text-muted-foreground">Ask the member for the last 4 digits of their order number (PB-… or BZR-…).</p>
-        <Link to="/admin/sale-evidence" className="text-sm font-semibold text-primary underline-offset-2 hover:underline">Live sale photos, clips and case holds</Link>
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); m.mutate(q); }}>
         <Input aria-label="Order number" placeholder="e.g. 4821" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />

@@ -22,8 +22,6 @@ import {
   requestPlatformPayoutFn,
   listOwnerPersonalPayoutsFn,
   getOrdersAuditFn,
-  recheckShippingMarginsFn,
-  recordLabelAdjustmentFn,
 } from "@/lib/owner-finance.functions";
 import {
   listPlatformRevenueFn,
@@ -39,7 +37,6 @@ import {
 } from "@/lib/integrity.functions";
 import { runStripeReconciliationFn } from "@/lib/stripe-reconcile.functions";
 import { TAX_DIVISION_LABEL, type SalesTaxReport } from "@/lib/revenueKinds";
-import { SHIPPING_DIVISION_LABEL, type ShippingRevenueReport } from "@/lib/shippingMargin";
 
 
 export const Route = createFileRoute("/admin_/finance")({
@@ -379,16 +376,14 @@ function Section({ title, children, right }: { title: string; children: React.Re
 function OverviewTab({ overview, loading, trend }: any) {
   if (loading || !overview) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const o = overview;
-  // Shipping margin is part of Platform Net once it is recorded, so it is never added a second time.
-  const netProfit = o.netCents;
-  const ship: ShippingRevenueReport | undefined = o.shippingRevenue;
+  const netProfit = o.netCents + o.shipping.netMarginCents;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat icon={<TrendingUp className="h-3 w-3" />} label="Platform Net" value={fmt(o.netCents)} accent="text-primary" sub={`Gross ${fmt(o.grossCents)}`} />
         <Stat icon={<Wallet className="h-3 w-3" />} label="Withdrawable" value={fmt(o.platform.availableCents)} accent="text-emerald-500" />
         <Stat icon={<ShoppingBag className="h-3 w-3" />} label="My Sales" value={fmt(o.personal.grossSalesCents)} accent="text-accent-foreground" sub={`${o.personal.orderCount} orders`} />
-        <Stat icon={<Truck className="h-3 w-3" />} label="Shipping Margin" value={ship?.active ? fmt(ship.netCents) : "—"} sub={ship?.active ? `Collected ${fmt(ship.collectedCents)}` : "Not switched on yet"} />
+        <Stat icon={<Truck className="h-3 w-3" />} label="Shipping Margin" value={fmt(o.shipping.netMarginCents)} sub={`Charged ${fmt(o.shipping.chargedCents)}`} />
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
@@ -410,13 +405,11 @@ function OverviewTab({ overview, loading, trend }: any) {
         </Section>
       </div>
 
-      <Section title="Net profit (period)" right={<span className="text-xs text-muted-foreground">Includes shipping margin · sales tax excluded</span>}>
+      <Section title="Net profit (period)" right={<span className="text-xs text-muted-foreground">Platform net + shipping margin · sales tax excluded</span>}>
         <div className="text-2xl font-extrabold tabular-nums text-emerald-500">{fmt(netProfit)}</div>
       </Section>
 
       <SalesTaxHeld tax={o.salesTax} />
-
-      <ShippingRevenue report={ship} />
 
       <Section title="Revenue trend" right={<span className="text-xs text-muted-foreground">Earnings only</span>}>
         <TrendBars rows={trend ?? []} />
@@ -470,84 +463,6 @@ function SalesTaxHeld({ tax }: { tax?: SalesTaxReport }) {
       )}
       <p className="mt-2 text-[11px] text-muted-foreground">
         This money is owed to tax authorities and is kept out of Platform Net, Net profit and Withdrawable. Tax filing and payment to the states are not set up yet.
-      </p>
-    </Section>
-  );
-}
-
-function ShippingRevenue({ report }: { report?: ShippingRevenueReport }) {
-  const qc = useQueryClient();
-  const recheck = useServerFn(recheckShippingMarginsFn);
-  const adjust = useServerFn(recordLabelAdjustmentFn);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ transactionId: "", amount: "", reference: "" });
-  if (!report) return null;
-  const runRecheck = async () => {
-    setBusy(true);
-    try {
-      const r = await recheck();
-      if (!r.ok) toast.error(r.error);
-      else { toast.success(r.corrected ? `Corrected ${r.corrected} order(s) by ${fmt(r.correctedCents)}` : `Checked ${r.checked} order(s): all correct`); qc.invalidateQueries({ queryKey: ["owner-finance-overview"] }); }
-    } catch (e: any) { toast.error(e?.message ?? "Re-check failed"); } finally { setBusy(false); }
-  };
-  const submitAdjustment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const deltaCents = Math.round(Number(form.amount) * 100);
-    if (!form.transactionId.trim() || !form.reference.trim() || !Number.isFinite(deltaCents) || deltaCents === 0) { toast.error("Enter the label reference, the carrier's reference and an amount."); return; }
-    setBusy(true);
-    try {
-      const r = await adjust({ data: { transactionId: form.transactionId.trim(), deltaCents, reference: form.reference.trim() } });
-      if (!r.ok) toast.error(r.error);
-      else { toast.success(r.duplicate ? "Already recorded: nothing changed" : "Adjustment recorded"); setForm({ transactionId: "", amount: "", reference: "" }); qc.invalidateQueries({ queryKey: ["owner-finance-overview"] }); }
-    } catch (err: any) { toast.error(err?.message ?? "Couldn't record the adjustment"); } finally { setBusy(false); }
-  };
-  return (
-    <Section title="Shipping revenue (Marketplace + Live)" right={<span className="text-xs text-muted-foreground">PullBid Live revenue · never seller earnings</span>}>
-      {!report.active ? (
-        <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-500">
-          Shipping margin tracking is prepared and tested but not switched on. It starts recording after you approve the database change. Until then no label cost or shipping margin is recorded.
-        </p>
-      ) : (
-        <>
-          <dl className="space-y-1.5 text-xs">
-            <Row k="Shipping collected from buyers" v={fmt(report.collectedCents)} />
-            <Row k="Actual label costs" v={fmt(-report.labelCostCents)} />
-            <Row k="PullBid Live shipping revenue (surplus)" v={fmt(report.marginCents)} accent="text-emerald-500" />
-            <Row k="PullBid Live shipping expenses (verified PullBid Live errors only)" v={fmt(-report.expenseCents)} accent="text-destructive" />
-            <Row k="Seller shipping shortfalls (seller responsible)" v={fmt(report.sellerShortfallCents)} />
-            <Row k="Shortfalls under review or disputed (charged to nobody yet)" v={fmt(report.underReviewCents)} />
-            <Row k="Shortfalls already settled by sellers" v={fmt(report.shortfallSettledCents)} />
-            <Row k="Label money still out (not withdrawable)" v={fmt(-report.shortfallOutstandingCents)} accent="text-destructive" />
-            <Row k="Waiting to ship (not earned yet)" v={fmt(report.pendingCents)} />
-            <Row k="On hold (dispute, chargeback or open cancellation)" v={fmt(report.onHoldCents)} />
-            <Row k="Available shipping revenue" v={fmt(report.availableCents)} accent="text-emerald-500" bold />
-          </dl>
-          {report.lines.length > 0 && (
-            <ul className="mt-3 space-y-1 text-xs">
-              {report.lines.map((l) => (
-                <li key={`${l.division}-${l.environment}`} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 text-muted-foreground">
-                    {SHIPPING_DIVISION_LABEL[l.division] ?? l.division} · {l.labelCount} label(s)
-                    {l.environment !== "production" && <span className="ml-1 rounded bg-muted px-1 text-[10px]">test mode · not real money</span>}
-                  </span>
-                  <span className={`shrink-0 font-bold tabular-nums ${l.netCents < 0 ? "text-destructive" : ""}`}>{fmt(l.netCents)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border/40 pt-3">
-            <button onClick={runRecheck} disabled={busy} className="rounded-md bg-muted px-3 py-1.5 text-xs font-bold disabled:opacity-50">Re-check shipping margins</button>
-            <form onSubmit={submitAdjustment} className="flex flex-wrap items-end gap-2">
-              <input aria-label="Label reference" placeholder="Label reference" maxLength={120} value={form.transactionId} onChange={(e) => setForm({ ...form, transactionId: e.target.value })} className="w-36 rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
-              <input aria-label="Carrier adjustment reference" placeholder="Carrier reference" maxLength={120} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} className="w-32 rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
-              <input aria-label="Adjustment amount in dollars" placeholder="+1.20 or -0.20" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="w-28 rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
-              <button type="submit" disabled={busy} className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">Record carrier adjustment</button>
-            </form>
-          </div>
-        </>
-      )}
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        Shipping margin is what the buyer paid for shipping minus the final label cost. It counts once the order ships, is kept apart from merchandise revenue, sales tax, payment-processing fees and seller balances, and only you and administrators can see label costs. PB Store and PB Bazaar are not included.
       </p>
     </Section>
   );
@@ -851,7 +766,25 @@ function SellersTab({ rows, loading }: { rows: any[]; loading: boolean }) {
 
 function ShippingTab({ overview }: any) {
   if (!overview) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  return <ShippingRevenue report={overview.shippingRevenue} />;
+  const s = overview.shipping;
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat icon={<Truck className="h-3 w-3" />} label="Buyer charged" value={fmt(s.chargedCents)} accent="text-primary" />
+        <Stat icon={<TrendingDown className="h-3 w-3" />} label="Label cost" value={fmt(s.labelCostCents)} accent="text-destructive" />
+        <Stat icon={<Wallet className="h-3 w-3" />} label="Gross margin" value={fmt(s.grossMarginCents)} accent={s.grossMarginCents >= 0 ? "text-emerald-500" : "text-destructive"} />
+        <Stat icon={<TrendingUp className="h-3 w-3" />} label="Adj. fees" value={fmt(s.adjFeesCents)} accent="text-emerald-500" />
+        <Stat icon={<TrendingDown className="h-3 w-3" />} label="Adj. losses" value={fmt(s.adjLossesCents)} accent="text-destructive" />
+        <Stat icon={<Wallet className="h-3 w-3" />} label="Net margin" value={fmt(s.netMarginCents)} accent={s.netMarginCents >= 0 ? "text-emerald-500" : "text-destructive"} />
+      </div>
+      <Section title="About shipping revenue">
+        <p className="text-xs text-muted-foreground">
+          Gross margin = what buyers paid for shipping − what Shippo charged for the labels (recorded per order at purchase time). Net margin also adds adjustment fees recovered and subtracts reissue/correction losses.
+        </p>
+      </Section>
+    </div>
+
+  );
 }
 
 function RefundsTab({ ledger, overview }: any) {

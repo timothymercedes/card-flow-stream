@@ -118,10 +118,6 @@ import { CollabPanel } from "@/components/CollabPanel";
 import { ViewerListModal } from "@/components/ViewerListModal";
 import { Users2, ChevronDown, Store, ShieldOff } from "lucide-react";
 import { useVoiceCommands } from "@/hooks/useVoiceCommands";
-import { useSaleEvidenceCapture } from "@/hooks/useSaleEvidenceCapture";
-import { SaleEvidenceHud } from "@/components/live/SaleEvidenceHud";
-import { ObsEvidenceGate } from "@/components/live/ObsEvidenceNotice";
-import { OBS_EVIDENCE_BLOCKED, OBS_EVIDENCE_SHORT, mayStartShow, obsEvidenceNoticeApplies, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from "@/lib/obsEvidenceNotice";
 import { useCloudflareCalls } from "@/hooks/useCloudflareCalls";
 import { CoHostStage } from "@/components/CoHostStage";
 import { useTour } from "@/components/MascotGuide";
@@ -141,8 +137,6 @@ import { LiveMobileHostCard } from "@/components/LiveMobileHostCard";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { previewBuyerFee } from "@/lib/buyerFeePreview.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { getMyLiveShippingSettings, saveMyLiveShippingSettings } from "@/lib/liveShippingSettings.functions";
-import { liveShippingKey, normalizeLiveShipping } from "@/lib/liveShippingSettings";
 import { listPublicUpcomingQueue } from "@/lib/publicUpcomingQueue";
 import { authorizePrivateFlexPlayback } from '@/lib/privateFlexPlayback.functions';
 
@@ -667,56 +661,11 @@ function LiveDetail() {
   } | null>(null);
   const lastChatTsRef = useRef<number>(0);
 
-  // Persistent Live shipping: the seller's saved shipping (or what carried over from their last show)
-  // is applied when the room opens, and is never reset by a sale, by ending a show or by a new show.
-  const loadLiveShipping = useServerFn(getMyLiveShippingSettings);
-  const saveLiveShipping = useServerFn(saveMyLiveShippingSettings);
-  const [liveShipReady, setLiveShipReady] = useState(false);
-  const [liveShipTouched, setLiveShipTouched] = useState(0);
-  const liveShipSavedKeyRef = useRef("");
-  const streamIdForShipping = stream?.id as string | undefined;
-  useEffect(() => {
-    if (!isSeller || !streamIdForShipping) return;
-    let active = true;
-    setLiveShipReady(false);
-    loadLiveShipping()
-      .then((r) => {
-        const s = r.settings;
-        if (!active || !s) return;
-        shipPresetManualRef.current = true; // the seller already chose: stop auto-switching per item
-        setEditShipPreset(s.preset);
-        setEditShipMethod(s.method);
-        setEditShipPrice(String(s.priceCents / 100));
-        setEditWeight(String(s.weightOz));
-        setEditWeightUnit("oz");
-        if (r.source === "saved") liveShipSavedKeyRef.current = liveShippingKey(s);
-      })
-      .catch(() => {})
-      .finally(() => { if (active) setLiveShipReady(true); });
-    return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSeller, streamIdForShipping]);
-
-  // When the seller changes shipping on purpose, remember it for every later sale and show.
-  useEffect(() => {
-    if (!isSeller || !liveShipReady || !shipPresetManualRef.current) return;
-    const weightOz = editWeightUnit === "lbs" ? (Number(editWeight) || 0) * 16 : Number(editWeight) || 0;
-    const s = normalizeLiveShipping({ preset: editShipPreset, method: editShipMethod, priceCents: Math.round((Number(editShipPrice) || 0) * 100), weightOz });
-    if (!s || liveShippingKey(s) === liveShipSavedKeyRef.current) return;
-    const t = setTimeout(() => {
-      saveLiveShipping({ data: { ...s, applyToOpenShows: false } })
-        .then((r) => { if (r.ok) liveShipSavedKeyRef.current = liveShippingKey(s); })
-        .catch(() => {});
-    }, 1200);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSeller, liveShipReady, liveShipTouched, editShipPreset, editShipMethod, editShipPrice, editWeight, editWeightUnit]);
-
   // 🆕 Auto-persist host's shipping price/method to live_streams whenever the
   // preset or weight changes — so buyers/viewers see the updated price in
   // real time without waiting for the host to start the next auction.
   useEffect(() => {
-    if (!isSeller || !stream || !liveShipReady) return;
+    if (!isSeller || !stream) return;
     const price = Number(editShipPrice) || 0;
     const method = editShipMethod || "";
     if (
@@ -731,7 +680,7 @@ function LiveDetail() {
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editShipPrice, editShipMethod, isSeller, id, liveShipReady, (stream as any)?.shipping_price, (stream as any)?.shipping_method]);
+  }, [editShipPrice, editShipMethod, isSeller, id, (stream as any)?.shipping_price, (stream as any)?.shipping_method]);
 
 
   useEffect(() => {
@@ -1440,24 +1389,6 @@ function LiveDetail() {
   const terminateSession = useServerFn(endLiveSession);
   const activateObs = useServerFn(activateOwnObsStream);
   const [activatingObs, setActivatingObs] = useState(false);
-  // OBS sale shows: the page cannot take item photos or sale clips, so the host must acknowledge that before selling.
-  const obsEvidenceApplies = !!isSeller && stream?.status !== "ended" && obsEvidenceNoticeApplies({ externalEncoder: usingObs, isFlex: stream?.mode === "show_off" });
-  const [obsEvidenceAck, setObsEvidenceAckState] = useState(false);
-  const [obsGateOpen, setObsGateOpen] = useState(false);
-  useEffect(() => {
-    if (!obsEvidenceApplies || !user?.id) return;
-    const ok = readObsEvidenceAck(user.id, tabStore());
-    setObsEvidenceAckState(ok);
-    if (!ok) setObsGateOpen(true);
-  }, [obsEvidenceApplies, user?.id]);
-  const setObsEvidenceAck = (v: boolean) => { setObsEvidenceAckState(v); saveObsEvidenceAck(user?.id, tabStore(), v); };
-  /** False (and reopens the notice) while an OBS sale show has not been acknowledged. */
-  function obsEvidenceCleared(): boolean {
-    if (mayStartShow({ externalEncoder: obsEvidenceApplies, isFlex: false, acknowledged: obsEvidenceAck })) return true;
-    setObsGateOpen(true);
-    toast.error(OBS_EVIDENCE_BLOCKED);
-    return false;
-  }
   useEffect(() => {
     if (!hostStudio.publishing || !stream || !isSeller || !user || stream.status !== 'scheduled') return;
     let cancelled = false;
@@ -1702,22 +1633,12 @@ function LiveDetail() {
   const auctionFinished = !!stream?.ends_at && remaining <= 0;
   const voicePausedForAuction = auctionLive || auctionStartBusy || auctionFinalizing;
 
-  // Live Sale evidence: item photos (F8, voice, camera button, automatic backup) and a short clip per order.
-  const evidence = useSaleEvidenceCapture({
-    enabled: !!isSeller && stream?.status === "live" && stream?.mode !== "show_off",
-    streamId: id,
-    userId: user?.id,
-    videoRef,
-    reservedPhrases: [stream?.voice_trigger_phrase || "next", ...queueVoiceItems.map((q) => q.voice_trigger)],
-    externalEncoder: usingObs,
-  });
-
-  // Auto-end auction round when timer hits 0 (seller drives this); automatic backup photo at T-2s
+  // Auto-end auction round when timer hits 0 (seller drives this); snapshot at T-2s
   useEffect(() => {
     if (!isSeller || !stream || stream.status !== "live" || !stream.ends_at) return;
     if (!snapshotRef.current && remaining > 0 && remaining <= 2000) {
       snapshotRef.current = true;
-      void evidence.takePhoto("auto_backup");
+      captureSnapshot();
     }
     if (endedRef.current) return;
     if (remaining <= 0) {
@@ -1804,9 +1725,8 @@ function LiveDetail() {
   }, [isSeller, id]);
 
   const voice = useVoiceCommands({
-    enabled: !!isSeller && (!!stream?.voice_trigger_enabled || evidence.voiceCommands.length > 0),
-    // The photo phrase stays active during a running auction; auction commands keep their own on/off switch.
-    commands: [...evidence.voiceCommands, ...(voicePausedForAuction || !stream?.voice_trigger_enabled ? [] : [
+    enabled: !!isSeller && !!stream?.voice_trigger_enabled,
+    commands: voicePausedForAuction ? [] : [
       // 🆕 Per-card voice triggers FIRST so specific card phrases win over
       // the generic "next" trigger when both could match the same utterance.
       ...queueVoiceItems.map((q) => ({
@@ -1907,7 +1827,7 @@ function LiveDetail() {
           setEndLiveOpen(true);
         },
       },
-    ])],
+    ],
 
   });
   // Keep `voiceListening` flag in sync for the existing badge UI
@@ -2248,6 +2168,38 @@ function LiveDetail() {
     });
     return () => timers.forEach(clearTimeout);
   }, [messages]);
+
+  async function captureSnapshot(): Promise<string | null> {
+    try {
+      const v = videoRef.current;
+      if (!v || !v.videoWidth) return null;
+      const canvas = document.createElement("canvas");
+      canvas.width = v.videoWidth;
+      canvas.height = v.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(v, 0, 0);
+      const blob: Blob | null = await new Promise((res) =>
+        canvas.toBlob((b) => res(b), "image/jpeg", 0.85),
+      );
+      if (!blob) return null;
+      const path = `${user!.id}/${id}-${Date.now()}.jpg`;
+      const { error } = await supabase.storage
+        .from("order-snapshots")
+        .upload(path, blob, { contentType: "image/jpeg", upsert: true });
+      if (error) {
+        console.error(error);
+        return null;
+      }
+      const { data: pub } = supabase.storage.from("order-snapshots").getPublicUrl(path);
+      const url = pub.publicUrl;
+      await supabase.from("live_streams").update({ item_image_url: url }).eq("id", id);
+      return url;
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  }
 
   async function sendMsg(
     content: string,
@@ -3119,7 +3071,7 @@ function LiveDetail() {
   }
 
   async function startAuction(opts?: { reserved?: boolean }) {
-    if (!canRunAuction(stream, !!isSeller) || !obsEvidenceCleared()) {
+    if (!canRunAuction(stream, !!isSeller)) {
       if (opts?.reserved) releaseAuctionStartLock();
       return;
     }
@@ -3218,7 +3170,7 @@ function LiveDetail() {
     buyNow?: string;
     reserved?: boolean;
   }) {
-    if (!isSeller || !stream || !obsEvidenceCleared()) {
+    if (!isSeller || !stream) {
       if (opts?.reserved) releaseAuctionStartLock();
       return;
     }
@@ -3377,6 +3329,14 @@ function LiveDetail() {
     safety.touch("auction_finalized");
     const winnerId = stream.current_bidder_id;
     const winningBid = Number(stream.current_bid || 0);
+    // Snapshot capture is a UX nicety the seller does before calling server finalize
+    let snapshot = stream.item_image_url;
+    if (!snapshot && isSeller) {
+      snapshot = await captureSnapshot();
+      if (snapshot) {
+        await supabase.from("live_streams").update({ item_image_url: snapshot }).eq("id", id);
+      }
+    }
 
     // 🔒 Server-authoritative finalize: locks winner, creates order, receipt,
     // notifications, audit log, listing/vault sync — all atomically.
@@ -3390,9 +3350,6 @@ function LiveDetail() {
       releaseAuctionFinalizing();
       return;
     }
-    // Attach this round's photo(s) and clip to exactly this order; never blocks the sale.
-    if (isSeller && finRes?.order_id && !finRes.no_winner) void evidence.attachToOrder(String(finRes.order_id));
-    if (isSeller && finRes?.no_winner) evidence.clearRound();
 
     if (winnerId && finRes && !finRes.no_winner) {
       const winnerUsername = finRes.winner_username || "buyer";
@@ -3558,7 +3515,6 @@ function LiveDetail() {
 
   async function confirmObsActivation() {
     if (!user || !isSeller || !stream?.cf_live_input_id || activatingObs || !['scheduled', 'paused'].includes(stream.status)) return;
-    if (!obsEvidenceCleared()) return;
     const ownerId = user.id;
     setActivatingObs(true);
     try {
@@ -5675,7 +5631,6 @@ function LiveDetail() {
                           onChange={async (e) => {
                             const key = e.target.value as ShippingPresetKey;
                             shipPresetManualRef.current = true;
-                            setLiveShipTouched((n) => n + 1);
                             setEditShipPreset(key);
                             const p = SHIPPING_PRESETS[key];
                             const auto =
@@ -5773,32 +5728,30 @@ function LiveDetail() {
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block text-[11px] text-muted-foreground">
-                        Shipping price ($) <span className="text-emerald-400">· saved</span>
+                        Shipping price ($) <span className="text-emerald-400">· auto</span>
                         <input
                           type="number"
-                          min="0"
-                          step="0.01"
                           value={editShipPrice}
-                          onChange={(e) => { shipPresetManualRef.current = true; setLiveShipTouched((n) => n + 1); setEditShipPrice(e.target.value); }}
-                          placeholder="0.00"
-                          className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none"
+                          disabled
+                          readOnly
+                          placeholder="auto"
+                          className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none opacity-70"
                         />
                       </label>
                       <label className="block text-[11px] text-muted-foreground">
                         Method label
                         <input
                           value={editShipMethod}
-                          onChange={(e) => { shipPresetManualRef.current = true; setLiveShipTouched((n) => n + 1); setEditShipMethod(e.target.value); }}
+                          onChange={(e) => setEditShipMethod(e.target.value)}
                           placeholder="e.g. USPS Ground"
                           className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none"
                         />
                       </label>
                     </div>
                     <p className="text-[10px] text-muted-foreground">
-                      Weight: {weightOz.toFixed(1)} oz · Your shipping is saved and used for every sale and
-                      every future show until you change it. Changes apply to new sales only. If a label
-                      costs more than the buyer paid because of the package you send, the difference is
-                      your responsibility.
+                      Weight: {weightOz.toFixed(1)} oz · Shipping is auto-quoted from package size —
+                      host can't override. Real carrier rate is finalized via Shippo at checkout for
+                      tracked options.
                     </p>
                   </>
                 );
@@ -5983,12 +5936,6 @@ function LiveDetail() {
                 <p className="mb-2 text-muted-foreground">
                   {OBS_SWITCH_BLOCKER}
                 </p>
-                {obsEvidenceApplies && (
-                  <p role="status" className="mb-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 font-semibold text-amber-700 dark:text-amber-300">
-                    {OBS_EVIDENCE_SHORT} {obsEvidenceAck ? "You acknowledged this for this show." : "Not acknowledged yet — auctions are blocked."}{" "}
-                    <button type="button" onClick={() => setObsGateOpen(true)} className="underline">Read the notice</button>
-                  </p>
-                )}
                 <Button variant="secondary" size="sm" disabled title={OBS_SWITCH_BLOCKER}>Browser handoff unavailable</Button>
                 {['scheduled', 'paused'].includes(stream.status) && <Button className="mt-2 w-full" onClick={confirmObsActivation} disabled={activatingObs}>
                   <Radio className="h-4 w-4" /> {activatingObs ? 'Checking OBS…' : 'Check OBS & activate'}
@@ -6846,7 +6793,6 @@ function LiveDetail() {
                               onChange={async (e) => {
                                 const key = e.target.value as ShippingPresetKey;
                                 shipPresetManualRef.current = true;
-                                setLiveShipTouched((n) => n + 1);
                                 setEditShipPreset(key);
                                 const p = SHIPPING_PRESETS[key];
                                 const auto =
@@ -8444,12 +8390,6 @@ function LiveDetail() {
           <SupporterLeaderboard streamId={stream.id} />
         </div>
       )}
-      {!!isSeller && stream?.status === "live" && stream?.mode !== "show_off" && (
-        <SaleEvidenceHud hud={evidence.hud} phrase={evidence.phrase} voiceOn={evidence.voiceOn} voiceSupported={voice.supported} recording={evidence.recording}
-          onShoot={() => { void evidence.takePhoto("manual_touch"); }} onSavePhrase={evidence.savePhrase} onVoiceToggle={(on) => { void evidence.setVoiceOn(on); }}
-          externalEncoder={usingObs} onExplain={() => setObsGateOpen(true)} />
-      )}
-      <ObsEvidenceGate open={obsEvidenceApplies && obsGateOpen} acknowledged={obsEvidenceAck} onAcknowledge={setObsEvidenceAck} onClose={() => setObsGateOpen(false)} />
       {soldBanner && (
         <SoldBanner
           triggerKey={soldBanner.key}
