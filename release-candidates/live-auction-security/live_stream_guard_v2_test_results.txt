@@ -1,0 +1,262 @@
+### run_guard_tests.sh re-run Dec 3 2026
+PostgreSQL 17.12 — disposable cluster at /tmp/tmp.BDXJSn3yJa (no shared database)
+live_streams columns in fixture: 103
+
+== BASELINE: definitions live today (production snapshot + current trigger) ==
+PASS  B1 today: buyer bid fails on the dropped-column reference (rehearsal defect reproduced)  [denied: record "new" has no field "cf_live_input_id"]
+PASS  B2 today: seller can directly assign a bidder and a winner (exposure the candidate closes)
+PASS  B2 today: forged winner persisted  [('33333333-3333-4333-8333-333333333333', '33333333-3333-4333-8333-333333333333', '999')]
+PASS  B3 today: place_live_bid on a reused round key reports success
+PASS  B3 today: reply says duplicate  [True]
+PASS  B3 today: show state was changed anyway (bid 30, buyer) although no new bid row exists  [('30', '22222222-2222-4222-8222-222222222222')]
+PASS  B3 today: still only the stale bid row (no new bid recorded)  [1]
+PASS  B4 today: no-winner finalize
+PASS  B4 today: round_number NOT advanced after a no-winner round  [0]
+
+baseline: 9 passed, 0 failed
+
+== Applying candidate (exact file) ==
+trigger function security: INVOKER
+
+== CANDIDATE: live_stream_guard_v2 ==
+PASS  S1 no timer running (no bidder): seller assign current_bidder_id  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S1 no timer running (no bidder): seller assign current_bidder_id -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S1 no timer running (no bidder): seller assign bidder + manufacture current_bid  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S1 no timer running (no bidder): seller assign bidder + manufacture current_bid -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S1 no timer running (no bidder): seller assign winner_id  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S1 no timer running (no bidder): seller assign winner_id -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S1 no timer running (no bidder): seller set winning_bid  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S1 no timer running (no bidder): seller set winning_bid -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S1 no timer running (no bidder): seller set winner_username  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S1 no timer running (no bidder): seller set winner_username -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S1 no timer running (no bidder): seller settle directly (winner+bid+name)  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S1 no timer running (no bidder): seller settle directly (winner+bid+name) -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S1 no timer running (no bidder): seller settle to self  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S1 no timer running (no bidder): seller settle to self -> nothing changed  [(('10', None, None, None, None, 0, True, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller assign current_bidder_id  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S2 timer expired, bidder holds unsettled round: seller assign current_bidder_id -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller assign bidder + manufacture current_bid  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S2 timer expired, bidder holds unsettled round: seller assign bidder + manufacture current_bid -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller assign winner_id  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2 timer expired, bidder holds unsettled round: seller assign winner_id -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller set winning_bid  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2 timer expired, bidder holds unsettled round: seller set winning_bid -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller set winner_username  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2 timer expired, bidder holds unsettled round: seller set winner_username -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller settle directly (winner+bid+name)  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2 timer expired, bidder holds unsettled round: seller settle directly (winner+bid+name) -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller settle to self  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2 timer expired, bidder holds unsettled round: seller settle to self -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller assign current_bidder_id  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S2b timer expired, no bidder: seller assign current_bidder_id -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller assign bidder + manufacture current_bid  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S2b timer expired, no bidder: seller assign bidder + manufacture current_bid -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller assign winner_id  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2b timer expired, no bidder: seller assign winner_id -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller set winning_bid  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2b timer expired, no bidder: seller set winning_bid -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller set winner_username  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2b timer expired, no bidder: seller set winner_username -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller settle directly (winner+bid+name)  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2b timer expired, no bidder: seller settle directly (winner+bid+name) -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b timer expired, no bidder: seller settle to self  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S2b timer expired, no bidder: seller settle to self -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller assign current_bidder_id  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S3 timer running, no current bidder: seller assign current_bidder_id -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller assign bidder + manufacture current_bid  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S3 timer running, no current bidder: seller assign bidder + manufacture current_bid -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller assign winner_id  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S3 timer running, no current bidder: seller assign winner_id -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller set winning_bid  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S3 timer running, no current bidder: seller set winning_bid -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller set winner_username  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S3 timer running, no current bidder: seller set winner_username -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller settle directly (winner+bid+name)  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S3 timer running, no current bidder: seller settle directly (winner+bid+name) -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S3 timer running, no current bidder: seller settle to self  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S3 timer running, no current bidder: seller settle to self -> nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller assign current_bidder_id  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S4 previous round already settled: seller assign current_bidder_id -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller assign bidder + manufacture current_bid  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S4 previous round already settled: seller assign bidder + manufacture current_bid -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller assign winner_id  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S4 previous round already settled: seller assign winner_id -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller set winning_bid  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S4 previous round already settled: seller set winning_bid -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller set winner_username  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S4 previous round already settled: seller set winner_username -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller settle directly (winner+bid+name)  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S4 previous round already settled: seller settle directly (winner+bid+name) -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller settle to self  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S4 previous round already settled: seller settle to self -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller assign current_bidder_id  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S5 timer running, bidder winning: seller assign current_bidder_id -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller assign bidder + manufacture current_bid  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  S5 timer running, bidder winning: seller assign bidder + manufacture current_bid -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller assign winner_id  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S5 timer running, bidder winning: seller assign winner_id -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller set winning_bid  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S5 timer running, bidder winning: seller set winning_bid -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller set winner_username  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S5 timer running, bidder winning: seller set winner_username -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller settle directly (winner+bid+name)  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S5 timer running, bidder winning: seller settle directly (winner+bid+name) -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller settle to self  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  S5 timer running, bidder winning: seller settle to self -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller changes current_bid to 999 while a bidder holds it  [denied: Sellers cannot change the current bid while a bidder holds it]
+PASS  S2 timer expired, bidder holds unsettled round: current_bid 999 -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller changes current_bid to 1 while a bidder holds it  [denied: Sellers cannot change the current bid while a bidder holds it]
+PASS  S2 timer expired, bidder holds unsettled round: current_bid 1 -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller changes current_bid to 999 while a bidder holds it  [denied: Sellers cannot change the current bid while a bidder holds it]
+PASS  S4 previous round already settled: current_bid 999 -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4 previous round already settled: seller changes current_bid to 1 while a bidder holds it  [denied: Sellers cannot change the current bid while a bidder holds it]
+PASS  S4 previous round already settled: current_bid 1 -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller changes current_bid to 999 while a bidder holds it  [denied: Sellers cannot change the current bid while a bidder holds it]
+PASS  S5 timer running, bidder winning: current_bid 999 -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller changes current_bid to 1 while a bidder holds it  [denied: Sellers cannot change the current bid while a bidder holds it]
+PASS  S5 timer running, bidder winning: current_bid 1 -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2 timer expired, bidder holds unsettled round: seller removes winning bidder  [denied: Sellers cannot remove the bidder of an unsettled round; it must be settled first]
+PASS  S2 timer expired, bidder holds unsettled round: remove bidder -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5 timer running, bidder winning: seller removes winning bidder  [denied: Sellers cannot remove the bidder of an unsettled round; it must be settled first]
+PASS  S5 timer running, bidder winning: remove bidder -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S4: seller clears winner but keeps bidder (re-settlement attempt)  [denied: A settled result can only be cleared together with its bidder when a new round starts]
+PASS  S4: re-settlement attempt -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1, False, 0, False), (0, 0))]
+PASS  S4: seller cannot change round_number  [denied: Sellers may not change these live show fields: round_number]
+PASS  S2: seller clears timer on expired unsettled round (would block settlement)  [denied: While a bidder holds the round the timer can only be extended before it expires; an expired round must be settled first]
+PASS  S2: seller revives expired unsettled round  [denied: While a bidder holds the round the timer can only be extended before it expires; an expired round must be settled first]
+PASS  S2: timer tricks -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S5: seller shortens running timer  [denied: While a bidder holds the round the timer can only be extended before it expires; an expired round must be settled first]
+PASS  S5: seller toggles sudden death  [denied: Sudden death can only be reset between rounds]
+PASS  S5: seller edits anti-snipe counter  [denied: The anti-snipe counter can only be reset to 0 between rounds]
+PASS  S5: seller changes shipping during the round  [denied: Auction terms are locked while a bidder holds this round: shipping_price]
+PASS  S5: seller sets instant-win price below current bid + increment  [denied: Instant-win price must be at least the current bid plus the increment]
+PASS  S5: running-round tricks -> nothing changed  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  S2b: seller sets opening price 999 with no bidder (configuration only)
+PASS  S2b: settlement of that round
+PASS  S2b: no winner, no order from an opening price  [(True, 0)]
+PASS  S2: legitimate finalize after attacks
+PASS  S2: winner/amount/round from the real high bid  [('22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '25', 'buyer', 1)]
+PASS  S2: one order at bid + shipping (25 + 5)  [(1, '30')]
+PASS  S2: second finalize is idempotent
+PASS  S2: second finalize -> already_finalized, still one order  [(True, 1)]
+PASS  L1 seller start round (Start Auction patch)
+PASS  L2 buyer bids 13
+PASS  L3 buyer2 outbids 15
+PASS  L4 seller extends running timer +10s (voice 'extend')
+PASS  L5 seller sets instant-win price above current bid
+PASS  L6 seller clears instant-win price
+PASS  L7 seller presentation changes mid-round (slow mode, KO, break, filter, collab, pause text)
+PASS  L8 seller finalizes expired round
+PASS  L8 settled to buyer2 at 15, round 1  [('33333333-3333-4333-8333-333333333333', '33333333-3333-4333-8333-333333333333', '15', 'buyer2', 1)]
+PASS  L9 seller post-sale clear {ends_at:null,current_bidder_id:null,current_bid:0}
+PASS  L10 seller quick-starts next round (clears winners)
+PASS  L11 buyer2 bids 15 again in the new round (new round number, no collision)
+PASS  L12 hype pin without timer (item, opening price, image)
+PASS  L13 save auction defaults
+PASS  L14 pause and resume show
+PASS  L15 no-winner round closes
+PASS  L15 no-winner advances round_number 0 -> 1 and reports it  [(1, 1, True)]
+PASS  L16 seller clear after no-winner
+PASS  L17 seller cannot change protected field seller_id  [denied: Sellers may not change these live show fields: seller_id]
+PASS  L17 seller cannot change protected field mode  [denied: Sellers may not change these live show fields: mode]
+PASS  L17 seller cannot change protected field minutes_credited  [denied: Sellers may not change these live show fields: minutes_credited]
+PASS  L17 seller cannot change protected field promotion_score  [denied: Sellers may not change these live show fields: promotion_score]
+PASS  L17 seller cannot change protected field creator_tier  [denied: Sellers may not change these live show fields: creator_tier]
+PASS  L17 seller cannot change protected field is_demo  [denied: Sellers may not change these live show fields: is_demo]
+PASS  L17 seller cannot change protected field cf_whip_url  [denied: Sellers may not change these live show fields: cf_whip_url]
+PASS  L17 seller cannot change protected field inactivity_auto_end_after  [denied: Sellers may not change these live show fields: inactivity_auto_end_after]
+PASS  L17 seller cannot change protected field total_promoted_amount  [denied: Sellers may not change these live show fields: total_promoted_amount]
+PASS  L18 new round cannot start carrying a winner  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  P1 reused (bidder, round, amount) key -> clear error, not a fake 'duplicate' success  [denied: You already placed a $30 bid in this round]
+PASS  P1 show state and bid rows unchanged  [(('29', None, None, None, None, 0, False, 0, False), (0, 1))]
+PASS  P1 no audit entry written  [0]
+PASS  P2 bid 11
+PASS  P2 identical retry inside 2s
+PASS  P2 retry reported duplicate, one bid row  [(True, 1)]
+PASS  P3 seller self-bid  [denied: Sellers cannot bid on their own stream]
+PASS  P4 restricted bidder  [denied: Account is currently restricted from bidding. Contact support.]
+PASS  P5 blocked bidder  [denied: You are blocked from bidding here]
+PASS  P6 below increment  [denied: Bid must be at least $12]
+PASS  P7 unpaid order blocks bidding  [denied: Pay your pending order before bidding]
+PASS  P8 bid after expiry  [denied: Auction not running]
+PASS  P9 Flex show refuses bids  [denied: Flex streams are social-only and do not accept bids]
+PASS  P10 anti-snipe bid 20 inside last 3s
+PASS  P10 anti-snipe bid 30 inside last 3s
+PASS  P10 anti-snipe bid 40 inside last 3s
+PASS  P10 three extensions -> sudden death active  [(3, True)]
+PASS  P11 sudden-death winning bid
+PASS  P11 sudden death resolved, flagged in bid history  [(False, (3, 1))]
+PASS  P12 instant win at configured price
+PASS  P12 settled at 100 to buyer, one order (100 + 5)  [(('22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '100'), (1, '105'))]
+PASS  T1 unapproved definer routine as seller cannot assign a bidder  [denied: Sellers cannot assign a bidder; bids are recorded only through place_live_bid]
+PASS  T1 unapproved definer routine as buyer  [denied: Direct changes to this live show are not permitted]
+PASS  T1 unapproved definer routine with no sign-in  [denied: Not authorized]
+PASS  T2 look-alike name public.place_live_bid_x  [denied: Direct changes to this live show are not permitted]
+PASS  T2 same name in another schema evil.place_live_bid  [denied: Direct changes to this live show are not permitted]
+PASS  T5 database owner at top level is NOT trusted by itself  [denied: Not authorized]
+PASS  T6 anonymous code block as owner is NOT trusted  [denied: Not authorized]
+PASS  T1-T6 nothing changed  [(('10', None, None, None, None, 0, False, 0, False), (0, 0))]
+PASS  T3 wrapper around finalize (unapproved outer frame) as seller  [denied: Sellers cannot assign a winner or winning bid; settlement happens only through finalize_auction_round]
+PASS  T4 SQL-language wrapper around finalize (scheduled context)  [denied: Not authorized]
+PASS  T3-T4 no order, no winner written (whole call rolled back)  [(('25', '22222222-2222-4222-8222-222222222222', None, None, None, 0, False, 0, False), (0, 0))]
+PASS  T7 signed-in user cannot replace an approved routine  [denied: must be owner of function place_live_bid]
+PASS  T7 user-owned definer routine is not trusted (open test row)  [denied: Direct changes to this live show are not permitted]
+PASS  R1 viewer activity ping (touch_live_stream_activity)
+PASS  R1 only activity fields changed  [chat]
+PASS  R2 host confirm (confirm_live_stream_active)
+PASS  R3 Flex extension (extend_flex_live_session)
+PASS  R4 scheduled inactivity safety (apply_live_stream_safety)
+PASS  R4 inactive show ended with reason  [('ended', 'extended_inactivity')]
+PASS  R5 scheduled inactivity sweep (sweep_inactive_streams)
+PASS  R5 inactive show ended  [ended]
+PASS  R6 scheduled stuck-auction sweep settles the expired round and re-arms the next one
+PASS  R6 one order for the real high bidder at bid + shipping (21 + 5)  [(1, '22222222-2222-4222-8222-222222222222', '26')]
+PASS  R6 next round open with bidder/winner cleared, quick-start 2 -> 1  [(None, None, False, 1)]
+PASS  R8 platform reconciliation settles a missed round
+PASS  R8 settled to buyer2  [33333333-3333-4333-8333-333333333333]
+PASS  R9 seller cannot use the admin early-close tool  [denied: Insufficient permissions]
+PASS  R9 admin early-close and settle (admin_replay_finalize)
+PASS  R9 settled to the real high bidder at 23  [('22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '23')]
+PASS  R10 admin force re-arm after settlement
+PASS  R11 re-arm refused while the round has an unsettled bidder  [denied: The next round cannot start while the current round has an unsettled winning bidder]
+PASS  R11 admin force re-arm also refused while unsettled  [denied: The next round cannot start while the current round has an unsettled winning bidder]
+PASS  S-ADM admin ends another seller's show (moderation fields)
+PASS  S-ADM admin cannot change winner_id directly  [denied: Staff may not change these live show fields: winner_id]
+PASS  S-ADM admin cannot change winning_bid directly  [denied: Staff may not change these live show fields: winning_bid]
+PASS  S-ADM admin cannot change current_bidder_id directly  [denied: Staff may not change these live show fields: current_bidder_id]
+PASS  S-ADM admin cannot change current_bid directly  [denied: Staff may not change these live show fields: current_bid]
+PASS  S-ADM admin cannot change ends_at directly  [denied: Staff may not change these live show fields: ends_at]
+PASS  S-ADM admin cannot change seller_id directly  [denied: Staff may not change these live show fields: seller_id]
+PASS  S-ADM admin cannot change round_number directly  [denied: Staff may not change these live show fields: round_number]
+PASS  S-ADM admin cannot change shipping_price directly  [denied: Staff may not change these live show fields: shipping_price]
+PASS  S-OWN owner role cannot assign a winner directly  [denied: Staff may not change these live show fields: winner_id]
+PASS  U-ORD ordinary user cannot change current_bid (open test row)  [denied: Direct changes to this live show are not permitted]
+PASS  U-ORD ordinary user cannot change status (open test row)  [denied: Direct changes to this live show are not permitted]
+PASS  U-ORD ordinary user cannot change ends_at (open test row)  [denied: Direct changes to this live show are not permitted]
+PASS  U-ORD ordinary user cannot change title (open test row)  [denied: Direct changes to this live show are not permitted]
+PASS  U-RLS ordinary user write to a normal show matches zero rows  [0]
+PASS  SR service role maintenance update
+
+candidate: 217 passed, 0 failed
+
+== PostgREST HTTP checks (real JWT verification) ==
+PASS  H1 anonymous cannot change a show [HTTP 401]
+PASS  H2 buyer places a bid through the RPC [HTTP 200]
+PASS  H3 seller cannot assign a different bidder [HTTP 403]
+PASS  H4 seller cannot assign a winner [HTTP 403]
+PASS  H5 seller cannot change the held bid [HTTP 403]
+PASS  H6 seller presentation change still works mid-round [HTTP 204]
+PASS  H7 buyer direct write matches zero rows (RLS) [HTTP 200]
+PASS  H7 body is []
+PASS  H8 token signed with another secret is rejected [HTTP 401]
+PASS  H9 set_config is not callable over the API [HTTP 404]
+PASS  H10 service role maintenance write works [HTTP 204]
+PASS  H-state after HTTP attacks: 11|22222222-2222-4222-8222-222222222222|none
+http: 12 passed, 0 failed
+
+== Rollback rehearsal ==
+PASS  rollback restores the prior definitions exactly (original defect returns)
+PASS  rollback removes buy_live_auction_now
+PASS  candidate re-applies cleanly after rollback
+
+ALL ISOLATED CHECKS COMPLETE

@@ -29,6 +29,7 @@ import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { SellerEarningsHub } from "@/components/SellerEarningsHub";
 import { StoreCouponsManager } from "@/components/StoreCouponsManager";
 import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
+import { LiveShippingSettingsCard } from '@/components/LiveShippingSettingsCard';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export const Route = createFileRoute("/store")({
@@ -640,6 +641,7 @@ function SellerHub() {
         </div>
 
         {!tutorial && <OwnerStoreSharing profile={profile} />}
+        {!tutorial && <LiveShippingSettingsCard />}
         {/* Top KPIs — rolling 7-day totals; click any tile for full history */}
         <div className="mb-1 flex items-center justify-between px-1">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last 7 days</p>
@@ -942,13 +944,13 @@ function SellerHub() {
                                     className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11px] ${isRec ? "border border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}
                                   >
                                     <span className="font-semibold">
-                                      {isRec && <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[9px] font-bold text-primary-foreground">CHEAPEST</span>}
+                                      {isRec && <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[9px] font-bold text-primary-foreground">{r.amount != null ? "CHEAPEST" : "CHOSEN BY PULLBID LIVE"}</span>}
                                       <span className={`mr-1 rounded px-1 py-0.5 text-[9px] font-bold ${r.untracked ? "bg-amber-500/20 text-amber-600" : "bg-emerald-500/20 text-emerald-600"}`}>
                                         {r.untracked ? "UNTRACKED" : "TRACKED"}
                                       </span>
                                       {r.provider} · {r.service}
                                     </span>
-                                    <span className="font-bold text-primary">${r.amount}{r.days ? ` · ${r.days}d` : ""}</span>
+                                    <span className="font-bold text-primary">{r.amount != null ? `$${r.amount}${r.days ? ` · ${r.days}d` : ""}` : r.days ? `Print label · ${r.days}-day` : "Print label"}</span>
                                   </button>
                                 );
                               })}
