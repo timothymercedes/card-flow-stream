@@ -17,8 +17,6 @@ import { StripeCheckout } from "@/components/StripeCheckout";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
 import { useServerFn } from "@tanstack/react-start";
 import { confirmEnvelopeReceivedFn } from "@/lib/envelopeRelease.functions";
-import { getSaleEvidence, type OrderEvidence } from "@/lib/saleEvidence.functions";
-import { EvidencePhoto, LiveShowReceipt, SaleEvidencePanel, bestPhoto } from "@/components/SaleEvidence";
 
 export const Route = createFileRoute("/orders")({ component: Orders });
 
@@ -53,9 +51,6 @@ function Orders() {
   const [uploadingPhoto, setUploadingPhoto] = useState<string | null>(null);
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
   const [tab, setTab] = useState<"all" | "awaiting" | "shipped" | "delivered">("all");
-  const [evidence, setEvidence] = useState<Map<string, OrderEvidence>>(new Map());
-  const [receiptShow, setReceiptShow] = useState<string | null>(null);
-  const loadEvidence = useServerFn(getSaleEvidence);
 
 
   async function load() {
@@ -63,8 +58,6 @@ function Orders() {
     const { data } = await supabase.from("orders").select("*").eq("buyer_id", user.id).order("created_at", { ascending: false });
     setOrders(data || []);
     const ids = (data || []).map((o: any) => o.id);
-    const liveIds = (data || []).filter((o: any) => o.stream_id).map((o: any) => o.id).slice(0, 200);
-    if (liveIds.length) loadEvidence({ data: { orderIds: liveIds } }).then((rows) => setEvidence(new Map(rows.map((r) => [r.orderId, r])))).catch(() => undefined);
     if (ids.length) {
       const { data: revs } = await supabase.from("seller_reviews").select("*").in("order_id", ids).eq("buyer_id", user.id);
       const map: Record<string, any> = {};
@@ -195,12 +188,11 @@ function Orders() {
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {filtered.map((o) => {
             const pay = o.payment_status || "awaiting_payment";
-            const salePhoto = bestPhoto(evidence.get(o.id));
             return (
               <div key={o.id} className="rounded-xl border border-border/60 bg-card p-3 shadow-[var(--shadow-card)] transition hover:shadow-[var(--shadow-lg)]">
 
                 <div className="flex items-start gap-3">
-                  {salePhoto ? <EvidencePhoto item={salePhoto} alt={o.title} /> : o.item_image_url && <img src={o.item_image_url} alt={o.title} className="h-16 w-16 rounded-lg object-cover" />}
+                  {o.item_image_url && <img src={o.item_image_url} alt={o.title} className="h-16 w-16 rounded-lg object-cover" />}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-sm font-bold">{o.title}</p>
@@ -247,10 +239,6 @@ function Orders() {
                     </div>
                   </div>
                 </div>
-                {o.stream_id && <SaleEvidencePanel evidence={evidence.get(o.id)} title={o.title} />}
-                {o.stream_id && (
-                  <button onClick={() => setReceiptShow(o.stream_id)} className="mt-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-semibold text-foreground">View show receipt</button>
-                )}
                 <p className="mt-2 text-[11px] text-muted-foreground">Ship to: {o.ship_name}, {o.ship_address}, {o.ship_city} {o.ship_state} {o.ship_zip}</p>
                 {o.tracking_number && (
                   <p className="text-[11px] text-primary">
@@ -381,7 +369,6 @@ function Orders() {
             );
           })}
         </div>
-        <LiveShowReceipt open={!!receiptShow} onClose={() => setReceiptShow(null)} evidence={evidence} orders={orders.filter((x) => x.stream_id && x.stream_id === receiptShow)} />
         {cancelOrder && (
           <OrderCancellation
             order={cancelOrder}

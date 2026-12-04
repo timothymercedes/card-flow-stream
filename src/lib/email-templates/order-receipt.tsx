@@ -5,9 +5,9 @@ import type { TemplateEntry } from './registry'
 const SITE_URL = 'https://pullbidlive.com'
 
 interface Line { orderNumber: string; title: string; amount: string }
-interface Props { username?: string; lines?: Line[]; total?: string; division?: string; ordersPath?: string; evidenceNote?: boolean }
+interface Props { username?: string; lines?: Line[]; total?: string; division?: string; ordersPath?: string }
 
-const OrderReceipt = ({ username, lines = [], total, division = 'Marketplace', ordersPath = '/orders', evidenceNote = false }: Props) => (
+const OrderReceipt = ({ username, lines = [], total, division = 'Marketplace', ordersPath = '/orders' }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
     <Preview>{`Payment confirmed${lines[0] ? ` — order ${lines[0].orderNumber}` : ''}`}</Preview>
@@ -24,7 +24,6 @@ const OrderReceipt = ({ username, lines = [], total, division = 'Marketplace', o
           ))}
           {total && <><Hr style={hr} /><Text style={totalStyle}>Total paid: {total}</Text></>}
         </Section>
-        {evidenceNote && <Text style={row}>📸 Your item was photographed on camera at the moment of sale. Sign in and open your order to see the photo and the short sale clip — they are private to you, the seller and our support team.</Text>}
         <Section style={{ textAlign: 'center', margin: '8px 0 24px' }}>
           <Button href={`${SITE_URL}${ordersPath}`} style={button}>View my orders</Button>
         </Section>

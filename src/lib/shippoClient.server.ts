@@ -21,17 +21,3 @@ export async function registerShippoTrack(carrier: string, trackingNumber: strin
     return res.ok;
   } catch { return false; }
 }
-
-/** Current state of a carrier label refund (QUEUED, PENDING, SUCCESS or ERROR). Null when unreachable. */
-export async function getShippoRefund(refundId: string): Promise<{ status?: string } | null> {
-  const key = process.env.SHIPPO_API_KEY;
-  if (!key) return null;
-  try {
-    const res = await fetch(`https://api.goshippo.com/refunds/${encodeURIComponent(refundId)}`, {
-      headers: { Authorization: `ShippoToken ${key}` },
-    });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { status?: string };
-    return { status: body?.status };
-  } catch { return null; }
-}

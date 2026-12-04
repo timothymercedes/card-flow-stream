@@ -60,7 +60,6 @@ import { Route as AdminIdentityAuditRouteImport } from './routes/admin.identity-
 import { Route as AdminInsuranceClaimsRouteImport } from './routes/admin.insurance-claims'
 import { Route as AdminPushSubscriptionsRouteImport } from './routes/admin.push-subscriptions'
 import { Route as AdminRecoveryRouteImport } from './routes/admin.recovery'
-import { Route as AdminSaleEvidenceRouteImport } from './routes/admin.sale-evidence'
 import { Route as AdminShippingHealthRouteImport } from './routes/admin.shipping-health'
 import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
@@ -114,8 +113,6 @@ import { Route as ApiPersonalMediaIdRouteImport } from './routes/api/personal-me
 import { Route as ApiPublicBetaRequestRouteImport } from './routes/api/public/beta-request'
 import { Route as ApiPublicBetaStatusRouteImport } from './routes/api/public/beta-status'
 import { Route as ApiPublicBetaVerifyRouteImport } from './routes/api/public/beta-verify'
-import { Route as ApiSaleEvidenceIdRouteImport } from './routes/api/sale-evidence.$id'
-import { Route as ApiSaleEvidenceUploadRouteImport } from './routes/api/sale-evidence.upload'
 import { Route as BazaarOrdersIndexRouteImport } from './routes/bazaar.orders.index'
 import { Route as BazaarOrdersIdRouteImport } from './routes/bazaar.orders.$id'
 import { Route as BazaarProductsIdRouteImport } from './routes/bazaar.products.$id'
@@ -136,7 +133,6 @@ import { Route as ApiPublicHooksShippoTrackingRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksShowRemindersRouteImport } from './routes/api/public/hooks/show-reminders'
 import { Route as ApiPublicHooksStripeReconciliationRouteImport } from './routes/api/public/hooks/stripe-reconciliation'
 import { Route as ApiPublicHooksSyncTcgcsvRouteImport } from './routes/api/public/hooks/sync-tcgcsv'
-import { Route as ApiPublicJobsSaleEvidenceRetentionRouteImport } from './routes/api/public/jobs/sale-evidence-retention'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicStripeTestWebhookRouteImport } from './routes/api/public/stripe/test-webhook'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe/webhook'
@@ -400,11 +396,6 @@ const AdminPushSubscriptionsRoute = AdminPushSubscriptionsRouteImport.update({
 const AdminRecoveryRoute = AdminRecoveryRouteImport.update({
   id: '/recovery',
   path: '/recovery',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSaleEvidenceRoute = AdminSaleEvidenceRouteImport.update({
-  id: '/sale-evidence',
-  path: '/sale-evidence',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminShippingHealthRoute = AdminShippingHealthRouteImport.update({
@@ -675,16 +666,6 @@ const ApiPublicBetaVerifyRoute = ApiPublicBetaVerifyRouteImport.update({
   path: '/api/public/beta-verify',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSaleEvidenceIdRoute = ApiSaleEvidenceIdRouteImport.update({
-  id: '/api/sale-evidence/$id',
-  path: '/api/sale-evidence/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSaleEvidenceUploadRoute = ApiSaleEvidenceUploadRouteImport.update({
-  id: '/api/sale-evidence/upload',
-  path: '/api/sale-evidence/upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BazaarOrdersIndexRoute = BazaarOrdersIndexRouteImport.update({
   id: '/bazaar/orders/',
   path: '/bazaar/orders/',
@@ -798,12 +779,6 @@ const ApiPublicHooksSyncTcgcsvRoute =
     path: '/api/public/hooks/sync-tcgcsv',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicJobsSaleEvidenceRetentionRoute =
-  ApiPublicJobsSaleEvidenceRetentionRouteImport.update({
-    id: '/api/public/jobs/sale-evidence-retention',
-    path: '/api/public/jobs/sale-evidence-retention',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
@@ -890,7 +865,6 @@ export interface FileRoutesByFullPath {
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
-  '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
@@ -944,8 +918,6 @@ export interface FileRoutesByFullPath {
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
   '/api/public/beta-status': typeof ApiPublicBetaStatusRoute
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
-  '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
-  '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -966,7 +938,6 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
   '/api/public/hooks/stripe-reconciliation': typeof ApiPublicHooksStripeReconciliationRoute
   '/api/public/hooks/sync-tcgcsv': typeof ApiPublicHooksSyncTcgcsvRoute
-  '/api/public/jobs/sale-evidence-retention': typeof ApiPublicJobsSaleEvidenceRetentionRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/stripe/test-webhook': typeof ApiPublicStripeTestWebhookRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
@@ -1024,7 +995,6 @@ export interface FileRoutesByTo {
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
-  '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
@@ -1078,8 +1048,6 @@ export interface FileRoutesByTo {
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
   '/api/public/beta-status': typeof ApiPublicBetaStatusRoute
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
-  '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
-  '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1100,7 +1068,6 @@ export interface FileRoutesByTo {
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
   '/api/public/hooks/stripe-reconciliation': typeof ApiPublicHooksStripeReconciliationRoute
   '/api/public/hooks/sync-tcgcsv': typeof ApiPublicHooksSyncTcgcsvRoute
-  '/api/public/jobs/sale-evidence-retention': typeof ApiPublicJobsSaleEvidenceRetentionRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/stripe/test-webhook': typeof ApiPublicStripeTestWebhookRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
@@ -1161,7 +1128,6 @@ export interface FileRoutesById {
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
-  '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
@@ -1215,8 +1181,6 @@ export interface FileRoutesById {
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
   '/api/public/beta-status': typeof ApiPublicBetaStatusRoute
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
-  '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
-  '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1237,7 +1201,6 @@ export interface FileRoutesById {
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
   '/api/public/hooks/stripe-reconciliation': typeof ApiPublicHooksStripeReconciliationRoute
   '/api/public/hooks/sync-tcgcsv': typeof ApiPublicHooksSyncTcgcsvRoute
-  '/api/public/jobs/sale-evidence-retention': typeof ApiPublicJobsSaleEvidenceRetentionRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/stripe/test-webhook': typeof ApiPublicStripeTestWebhookRoute
   '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
@@ -1299,7 +1262,6 @@ export interface FileRouteTypes {
     | '/admin/insurance-claims'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
-    | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/trades'
     | '/admin/vehicles'
@@ -1353,8 +1315,6 @@ export interface FileRouteTypes {
     | '/api/public/beta-request'
     | '/api/public/beta-status'
     | '/api/public/beta-verify'
-    | '/api/sale-evidence/$id'
-    | '/api/sale-evidence/upload'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -1375,7 +1335,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/show-reminders'
     | '/api/public/hooks/stripe-reconciliation'
     | '/api/public/hooks/sync-tcgcsv'
-    | '/api/public/jobs/sale-evidence-retention'
     | '/api/public/payments/webhook'
     | '/api/public/stripe/test-webhook'
     | '/api/public/stripe/webhook'
@@ -1433,7 +1392,6 @@ export interface FileRouteTypes {
     | '/admin/insurance-claims'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
-    | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/trades'
     | '/admin/vehicles'
@@ -1487,8 +1445,6 @@ export interface FileRouteTypes {
     | '/api/public/beta-request'
     | '/api/public/beta-status'
     | '/api/public/beta-verify'
-    | '/api/sale-evidence/$id'
-    | '/api/sale-evidence/upload'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -1509,7 +1465,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/show-reminders'
     | '/api/public/hooks/stripe-reconciliation'
     | '/api/public/hooks/sync-tcgcsv'
-    | '/api/public/jobs/sale-evidence-retention'
     | '/api/public/payments/webhook'
     | '/api/public/stripe/test-webhook'
     | '/api/public/stripe/webhook'
@@ -1569,7 +1524,6 @@ export interface FileRouteTypes {
     | '/admin/insurance-claims'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
-    | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/trades'
     | '/admin/vehicles'
@@ -1623,8 +1577,6 @@ export interface FileRouteTypes {
     | '/api/public/beta-request'
     | '/api/public/beta-status'
     | '/api/public/beta-verify'
-    | '/api/sale-evidence/$id'
-    | '/api/sale-evidence/upload'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -1645,7 +1597,6 @@ export interface FileRouteTypes {
     | '/api/public/hooks/show-reminders'
     | '/api/public/hooks/stripe-reconciliation'
     | '/api/public/hooks/sync-tcgcsv'
-    | '/api/public/jobs/sale-evidence-retention'
     | '/api/public/payments/webhook'
     | '/api/public/stripe/test-webhook'
     | '/api/public/stripe/webhook'
@@ -1738,8 +1689,6 @@ export interface RootRouteChildren {
   ApiPublicBetaRequestRoute: typeof ApiPublicBetaRequestRoute
   ApiPublicBetaStatusRoute: typeof ApiPublicBetaStatusRoute
   ApiPublicBetaVerifyRoute: typeof ApiPublicBetaVerifyRoute
-  ApiSaleEvidenceIdRoute: typeof ApiSaleEvidenceIdRoute
-  ApiSaleEvidenceUploadRoute: typeof ApiSaleEvidenceUploadRoute
   BazaarOrdersIdRoute: typeof BazaarOrdersIdRoute
   BazaarProductsIdRoute: typeof BazaarProductsIdRoute
   BazaarStoresSlugRoute: typeof BazaarStoresSlugRoute
@@ -1759,7 +1708,6 @@ export interface RootRouteChildren {
   ApiPublicHooksShowRemindersRoute: typeof ApiPublicHooksShowRemindersRoute
   ApiPublicHooksStripeReconciliationRoute: typeof ApiPublicHooksStripeReconciliationRoute
   ApiPublicHooksSyncTcgcsvRoute: typeof ApiPublicHooksSyncTcgcsvRoute
-  ApiPublicJobsSaleEvidenceRetentionRoute: typeof ApiPublicJobsSaleEvidenceRetentionRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiPublicStripeTestWebhookRoute: typeof ApiPublicStripeTestWebhookRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
@@ -2125,13 +2073,6 @@ declare module '@tanstack/react-router' {
       path: '/recovery'
       fullPath: '/admin/recovery'
       preLoaderRoute: typeof AdminRecoveryRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/sale-evidence': {
-      id: '/admin/sale-evidence'
-      path: '/sale-evidence'
-      fullPath: '/admin/sale-evidence'
-      preLoaderRoute: typeof AdminSaleEvidenceRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/shipping-health': {
@@ -2505,20 +2446,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBetaVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/sale-evidence/$id': {
-      id: '/api/sale-evidence/$id'
-      path: '/api/sale-evidence/$id'
-      fullPath: '/api/sale-evidence/$id'
-      preLoaderRoute: typeof ApiSaleEvidenceIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/sale-evidence/upload': {
-      id: '/api/sale-evidence/upload'
-      path: '/api/sale-evidence/upload'
-      fullPath: '/api/sale-evidence/upload'
-      preLoaderRoute: typeof ApiSaleEvidenceUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/bazaar/orders/': {
       id: '/bazaar/orders/'
       path: '/bazaar/orders'
@@ -2659,13 +2586,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSyncTcgcsvRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/jobs/sale-evidence-retention': {
-      id: '/api/public/jobs/sale-evidence-retention'
-      path: '/api/public/jobs/sale-evidence-retention'
-      fullPath: '/api/public/jobs/sale-evidence-retention'
-      preLoaderRoute: typeof ApiPublicJobsSaleEvidenceRetentionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/payments/webhook': {
       id: '/api/public/payments/webhook'
       path: '/api/public/payments/webhook'
@@ -2723,7 +2643,6 @@ interface AdminRouteChildren {
   AdminInsuranceClaimsRoute: typeof AdminInsuranceClaimsRoute
   AdminPushSubscriptionsRoute: typeof AdminPushSubscriptionsRoute
   AdminRecoveryRoute: typeof AdminRecoveryRoute
-  AdminSaleEvidenceRoute: typeof AdminSaleEvidenceRoute
   AdminShippingHealthRoute: typeof AdminShippingHealthRoute
   AdminTradesRoute: typeof AdminTradesRoute
   AdminVehiclesRoute: typeof AdminVehiclesRoute
@@ -2743,7 +2662,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInsuranceClaimsRoute: AdminInsuranceClaimsRoute,
   AdminPushSubscriptionsRoute: AdminPushSubscriptionsRoute,
   AdminRecoveryRoute: AdminRecoveryRoute,
-  AdminSaleEvidenceRoute: AdminSaleEvidenceRoute,
   AdminShippingHealthRoute: AdminShippingHealthRoute,
   AdminTradesRoute: AdminTradesRoute,
   AdminVehiclesRoute: AdminVehiclesRoute,
@@ -2886,8 +2804,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBetaRequestRoute: ApiPublicBetaRequestRoute,
   ApiPublicBetaStatusRoute: ApiPublicBetaStatusRoute,
   ApiPublicBetaVerifyRoute: ApiPublicBetaVerifyRoute,
-  ApiSaleEvidenceIdRoute: ApiSaleEvidenceIdRoute,
-  ApiSaleEvidenceUploadRoute: ApiSaleEvidenceUploadRoute,
   BazaarOrdersIdRoute: BazaarOrdersIdRoute,
   BazaarProductsIdRoute: BazaarProductsIdRoute,
   BazaarStoresSlugRoute: BazaarStoresSlugRoute,
@@ -2909,8 +2825,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksStripeReconciliationRoute:
     ApiPublicHooksStripeReconciliationRoute,
   ApiPublicHooksSyncTcgcsvRoute: ApiPublicHooksSyncTcgcsvRoute,
-  ApiPublicJobsSaleEvidenceRetentionRoute:
-    ApiPublicJobsSaleEvidenceRetentionRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiPublicStripeTestWebhookRoute: ApiPublicStripeTestWebhookRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
