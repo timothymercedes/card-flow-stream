@@ -1,4 +1,4 @@
-# Two-user live sale rehearsal script (prepared Dec 4 2026 — NOT yet run end to end)
+# Two-user live sale rehearsal script (prepared Dec 4 2026, reviewed and corrected Dec 4 23:30 UTC — NOT yet run end to end)
 
 Purpose: prove, with two real accounts in the preview, that a live sale produces an order, private sale
 evidence and a buyer receipt, before the 5-day clip retention job or missing-evidence seller alerts are
@@ -49,9 +49,11 @@ Never use one browser profile for two roles. Use the preview address, not pullbi
 10. S taps the camera button. Expected: a third photo labelled touch.
 11. Let the timer run out without pressing anything in the last 2 seconds. Expected: the automatic backup
     photo and the short sale clip are taken at the close (T-2s), without any seller action.
-12. Round closes. Expected: exactly ONE order for B at $2 + shown shipping, unpaid/awaiting payment; B is
-    asked to pay with the test card; exactly one test charge in the Stripe **test** dashboard; no live
-    charge; no seller transfer.
+12. Round closes. Expected: exactly ONE order for B at $2 + shown shipping, awaiting payment. B taps Pay.
+    Expected while seller sales are locked: the answer "Real payments are not open yet. No charge was made.",
+    the order stays awaiting payment, B is NOT blocked from bidding and gets NO payment-failed notice,
+    and there are zero charges in Stripe (live and test). Live-show payments have no Test Mode path today,
+    so the charge itself is outside this rehearsal (see "What this rehearsal does not cover").
 
 ## Part C — evidence, receipt and privacy
 
@@ -68,7 +70,8 @@ Never use one browser profile for two roles. Use the preview address, not pullbi
 16. Run a second round where S captures nothing manually. Expected: automatic backup photo + clip only;
     order is NOT flagged missing evidence.
 17. Run a third round with no bids. Expected: no order, the round's photos are discarded, round number advances.
-18. B double-taps Pay / reloads during payment. Expected: still one order, one test charge.
+18. B double-taps Pay / reloads during payment. Expected: still one order, the same "not open yet" answer each
+    time, zero charges, no bidding block.
 19. S tries to end the show while B holds an unsettled winning bid (after the chain is applied). Expected:
     refused with "settle the round first"; after the round settles, End show works.
 20. S ends the show. Expected: recordings kept, provider input disabled, B sees "show ended", no retention
@@ -88,10 +91,28 @@ Never use one browser profile for two roles. Use the preview address, not pullbi
 
 ## Pass criteria
 
-All of: one order per sold round; one test charge per order; zero live charges; every webcam/phone order
+All of: one order per sold round; zero charges of any kind (sales locked); no buyer blocked or told a payment failed; every webcam/phone order
 has verified automatic evidence; manual captures labelled with the right source; buyer can open own
 evidence, nobody else can; OBS orders are marked missing and disclosed; nothing was deleted; retention and
 alerts stayed OFF. Record any failed step with device, browser, time and order number.
+
+## What this rehearsal does not cover (correction, Dec 4)
+
+- The charge for a live-show win. That code path only uses the real Stripe account and is closed by the
+  sales lock, so no test charge can be made from a live show. Proving "one charge per order, no duplicate"
+  for live shows needs either a Test Mode path for live-show charges (a payment change that needs its own
+  approval) or the later, separately approved release of seller sales. Refund and seller-transfer handling
+  is proven separately with fake money (`release-candidates/refund-reversal-first/stripe_test_mode_refund_results.txt`).
+- Receipt e-mails: checked in the e-mail log, not in the inbox of a real customer.
+
+## Ready-to-run checklist (do these in order on the day)
+
+1. Auction change set applied with approval (`docs/production-approval-package.md`, section A).
+2. Run `scripts/rehearsal/preflight.sql` (read-only). Every line must say READY; it prints the row counts
+   to write down for step 2 of "Before starting".
+3. Two accounts and devices as in the table above; B has a saved address and a saved test card.
+4. Fill in `docs/live-sale-rehearsal-results-template.md` step by step; a step without a recorded result
+   counts as not run.
 
 ## Known limits to state to the owner with the result
 

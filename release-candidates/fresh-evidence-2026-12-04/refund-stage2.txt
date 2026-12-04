@@ -1,0 +1,43 @@
+PASS: stage 2 refuses without the case table (preflight: apply refund-reversal-first/migration.sql first)
+PASS: second apply refused (preflight: stage 2 reserve holds already applied)
+PASS: 1 a refund with nothing owed opens no hold
+PASS: 2 a failed take-back opens a hold for the exact debt
+PASS: 3 retrying the same case keeps one hold
+PASS: 4 partial recovery lowers the owed amount, peak is kept
+PASS: 5 owed total for the seller in sandbox
+PASS: 6 nothing owed in the live environment
+PASS: 7 nothing owed by another seller
+PASS: 8 two open cases add up
+PASS: 9 full recovery closes the hold
+PASS: 10 a negative seller balance after take-back is held
+PASS: 11 it closes once the balance is back to zero
+PASS: 12 a re-opened debt re-activates the same hold
+PASS: 13 the server cannot write a hold directly (permission denied for table refund_recovery_holds)
+PASS: 14 the server cannot forgive a hold directly (permission denied for table refund_recovery_holds)
+PASS: 15 the server cannot delete a hold (permission denied for table refund_recovery_holds)
+PASS: 16 a case with a hold cannot be deleted (update or delete on table "refund_recovery_cases" violates f)
+PASS: 17 even the database owner cannot delete a hold record (refund holds are permanent records)
+PASS: 18 a hold cannot be moved to another seller (refund hold identity cannot change)
+PASS: 19 a seller reads their own holds only
+PASS: 20 a seller cannot clear their own hold (permission denied for table refund_recovery_holds)
+PASS: 21 a seller cannot call the owed-total routine (permission denied for function refund_recovery_owed_cents)
+PASS: 22 an unrelated member sees no holds
+PASS: 23 an admin sees every hold
+PASS: 24 an admin cannot edit a hold from the browser (permission denied for table refund_recovery_holds)
+PASS: 25 signed-out visitors cannot read holds (permission denied for table refund_recovery_holds)
+== rollback ==
+PASS: rollback refuses while holds are active (rollback refused: active refund holds exist; export and resolve them first)
+PASS: case-table rollback refuses out of order (rollback order: run stage2_reserve_holds_rollback.sql first)
+PASS: hold rollback runs once nothing is owed
+psql:release-candidates/refund-reversal-first/stage2_reserve_holds_rollback.sql:11: NOTICE:  trigger "refund_recovery_cases_sync_hold" for relation "public.refund_recovery_cases" does not exist, skipping
+psql:release-candidates/refund-reversal-first/stage2_reserve_holds_rollback.sql:12: NOTICE:  function public.refund_recovery_owed_cents(uuid,text) does not exist, skipping
+psql:release-candidates/refund-reversal-first/stage2_reserve_holds_rollback.sql:13: NOTICE:  table "refund_recovery_holds" does not exist, skipping
+psql:release-candidates/refund-reversal-first/stage2_reserve_holds_rollback.sql:14: NOTICE:  function public.refund_recovery_sync_hold() does not exist, skipping
+psql:release-candidates/refund-reversal-first/stage2_reserve_holds_rollback.sql:15: NOTICE:  function public.refund_recovery_holds_guard() does not exist, skipping
+PASS: hold rollback is repeatable
+PASS: hold objects gone, all 4 refund cases untouched
+PASS: case-table rollback runs after the hold rollback
+psql:release-candidates/refund-reversal-first/rollback.sql:14: NOTICE:  table "refund_recovery_cases" does not exist, skipping
+psql:release-candidates/refund-reversal-first/rollback.sql:15: NOTICE:  function public.refund_recovery_cases_guard() does not exist, skipping
+PASS: case-table rollback is repeatable
+PASS: after full rollback the starting state is restored

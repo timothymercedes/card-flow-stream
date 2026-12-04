@@ -10,7 +10,9 @@ or the shared database.
 | `form1099k.ts` | per-seller calendar-year gross totals and counts; thresholds are inputs |
 | `sellerTaxIdentity.ts` | W-9 style input rules; keeps only the last 4 digits of the tax ID |
 | `migration.sql` / `rollback.sql` | storage: `order_tax_calculations`, `order_tax_lines`, `seller_tax_identities`, `seller_tax_identity_history`, three server-only routines |
-| `stage3.test.ts`, `stage3b.test.ts` | 24 rule tests — `bunx vitest run --config release-candidates/tax-stage3/vitest.config.ts` |
+| `checkoutTaxPlan.ts` | what checkout would charge and record: the provider's exact total, $0 with the recorded reason, or STOP — never a guessed or flat amount; tax is in the buyer's total and never in seller earnings |
+| `form1099kExport.ts` | owner's yearly spreadsheet: totals per seller, last-4 only, formula-safe cells, and the list of sellers over a reporting line with no (or an unverified) tax form |
+| `stage3.test.ts`, `stage3b.test.ts`, `stage3c.test.ts` | 34 rule tests — `bunx vitest run --config release-candidates/tax-stage3/vitest.config.ts` |
 | `scripts/tax-stage3/run.sh` | 53 storage checks on a throwaway database incl. rollback (`storage_test_results.txt`) |
 | `scripts/tax-stage3/stripe-test-mode-smoke.ts` | real Stripe Tax call in TEST MODE (`stripe_test_mode_smoke_results.txt`) |
 
@@ -40,3 +42,26 @@ PB Bazaar's test checkout already uses Stripe Tax and its totals would change.
    flat state estimate; Marketplace/Live only, PB Store and PB Bazaar unchanged.
 3. Seller tax form screen + server routine that sends the full number to Stripe and stores the last 4.
 4. 1099-K export for the owner.
+
+## Tax: what is still missing (Dec 4 2026, end of hardening cycle)
+
+### Development work — finished and tested, waiting only on approval to apply/wire
+- Storage for tax breakdowns and seller tax identity (53 checks), destination rules, Stripe Tax adapter,
+  checkout decision (`checkoutTaxPlan.ts`), 1099-K totals and owner export, tax-ID input rules.
+- Stage 1 (tax never counted as earnings) is live; Stage 2 refund recovery is in
+  `release-candidates/refund-reversal-first/`.
+
+### Development work — still to do, each needs approval because it touches checkout or the shared database
+1. Wire Marketplace/Live checkout to `planCheckoutTax` in Test Mode (replaces the flat state estimate).
+2. Seller tax-form screen and the server routine that hands the full number to Stripe.
+3. Owner screen for the 1099-K export and for tax held per state.
+4. Acting on Stripe's signed "refund failed" notification (Stage 2).
+
+### Decisions only the accountant can make (development cannot substitute)
+The five items under "Needs the accountant" above: where to collect, whether shipping is taxable per
+state, product tax codes per department, state 1099-K thresholds and the federal year, record retention
+and treatment of tax already collected under the flat estimate.
+
+### Stripe account requirements (owner actions in Stripe, not development)
+The three items under "Needs Stripe" above. Until tax registrations exist in Test Mode, Stripe Tax answers
+$0 "not collecting" for every address, so non-zero destination tax cannot be demonstrated end to end.

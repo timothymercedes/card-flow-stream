@@ -27,7 +27,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
       eq: (col: string, value: string) => { if (col === "id") id = value; return q; },
       or: (expr: string) => { if (expr.includes("status.neq.cancelled")) excludeCancelled = true; return q; },
       update: (p: Record<string, unknown>) => { mode = "update"; patch = p; return q; },
-      insert: (rows: any) => { db.inserts.push({ table, rows: Array.isArray(rows) ? rows : [rows] }); return Promise.resolve({ data: null, error: null }); },
+      // run-history rows are monitoring, not a cancellation or notice
+      insert: (rows: any) => { if (table !== "scheduled_job_runs") db.inserts.push({ table, rows: Array.isArray(rows) ? rows : [rows] }); return Promise.resolve({ data: null, error: null }); },
       then: (resolve: (v: unknown) => unknown) => Promise.resolve(run()).then(resolve),
     };
     return q;

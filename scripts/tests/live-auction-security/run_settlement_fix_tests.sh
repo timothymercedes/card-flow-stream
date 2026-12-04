@@ -71,7 +71,10 @@ psqlx -d whipdrop -c "DELETE FROM public.audit_logs"
 W=$(GUARD_DSN="$(dsn whipdrop)" GUARD_WITH_SETTLEMENT_FIXES=1 python3 "$HERE/guard_tests.py" candidate || true)
 echo "$W" | grep -E '^candidate:' | sed 's/^/with the column removed, Guard V2 suite -> /'
 NF=$(echo "$W" | grep -c '^FAIL  ' || true); NX=$(echo "$W" | grep -c '^FAIL  L17 seller cannot change protected field cf_whip_url: wrong error: column "cf_whip_url" of relation "live_streams" does not exist' || true)
-[ "$NF" = 1 ] && [ "$NX" = 1 ] && echo "PASS  the single non-passing V2 check is the one that writes the removed column (not applicable once it is gone)" || { echo "$W" | grep '^FAIL  '; exit 1; }
+# Since Dec 4 the V2 suite skips that check itself when the column is gone, so zero failures is the normal result.
+if [ "$NF" = 0 ]; then echo "PASS  every V2 check passes with the column removed"
+elif [ "$NF" = 1 ] && [ "$NX" = 1 ]; then echo "PASS  the single non-passing V2 check is the one that writes the removed column (not applicable once it is gone)"
+else echo "$W" | grep '^FAIL  '; exit 1; fi
 
 echo; echo "== Rollback rehearsal 1: clean rollback (no same-price orders present) =="
 psqlx -d candidate -c "SET session_replication_role=replica; DELETE FROM public.orders"

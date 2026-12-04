@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
 export const Route = createFileRoute("/api/public/hooks/bazaar-shopify-sync")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("bazaar-shopify-sync", async ({ request }) => {
         const denied = await authenticateCronRequest(request);
         if (denied) return denied;
         try {
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/api/public/hooks/bazaar-shopify-sync")({
           console.error("shopify sync failed", (e as Error).message);
           return Response.json({ ok: false, error: (e as Error).message }, { status: 500 });
         }
-      },
+      }),
     },
   },
 });

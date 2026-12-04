@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { sendTemplateEmail } from '@/lib/email-templates/send-email'
 import { EmailAPIError } from '@lovable.dev/email-js'
 import { TEMPLATES } from '@/lib/email-templates/registry'
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/api/public/hooks/daily-buyer-digest')({
           hint: 'POST to run. ?dry=1 = preview without sending. ?hours=24 sets window.',
         }),
 
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("daily-buyer-digest", async ({ request }) => {
         const unauthorized = requireCronSecret(request)
         if (unauthorized) return unauthorized
         // Optional { timeZone, localHour } from the scheduler: run only on the
@@ -172,7 +173,7 @@ export const Route = createFileRoute('/api/public/hooks/daily-buyer-digest')({
           dryRun,
           windowHours: sinceHours,
         })
-      },
+      }),
     },
   },
-})
+});

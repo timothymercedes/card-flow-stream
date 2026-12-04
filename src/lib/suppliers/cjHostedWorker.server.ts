@@ -6,6 +6,7 @@
  * US shipping quote and the profit floor, activates only passing options and publishes the product when at
  * least one passes. Never orders, pays or refunds; publication stays invisible until the store is active.
  */
+import { cjQuotaPausedUntil } from "./cjQuotaPause";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PricingRule } from "@/lib/bazaarPricing";
@@ -194,6 +195,10 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
   const { data: sup } = await db.from("bazaar_suppliers").select("id").eq("name", CJ_SUPPLIER_NAME).eq("kind", "cj").maybeSingle();
   const { data: store } = await db.from("bazaar_stores").select("id").eq("slug", "pb-bazaar-direct").maybeSingle();
   if (!sup || !store) return { ran: false, reason: "supplier or store missing" };
+  // CJ's daily request allowance is used up: answer at once instead of burning the slice on refused calls.
+  const { data: coord } = await db.from("bazaar_scan_coordinator").select("last_error,last_run_at").eq("supplier_id", sup.id).maybeSingle();
+  const pausedUntil = cjQuotaPausedUntil({ lastError: coord?.last_error, lastRunAt: coord?.last_run_at, now: started });
+  if (pausedUntil) return { ran: false, reason: "CJ daily request allowance used up; waiting before the next attempt", retryAt: new Date(pausedUntil).toISOString() };
   const owner = crypto.randomUUID();
   const { data: lease, error: le } = await db.rpc("bazaar_acquire_scan_lease", { p_supplier: sup.id, p_owner: owner, p_seconds: LEASE_SECONDS });
   if (le) throw new Error(le.message);

@@ -3,13 +3,14 @@
  * Called by pg_cron every 5 minutes with the project anon key.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { expireOffersInternal } from "@/lib/offers.functions";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/expire-offers")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("expire-offers", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
         try {
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
           console.error("expire-offers cron failed", e);
           return new Response(`error: ${e?.message || "unknown"}`, { status: 500 });
         }
-      },
+      }),
     },
   },
 });

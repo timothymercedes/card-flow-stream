@@ -4,13 +4,14 @@
 // - Sellers with late_rate >25% over 10+ orders → suspicious_seller flag
 // - Labels >14d with no scan → mark lost_package
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/fraud-sweep")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("fraud-sweep", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
         const out = { labels_flagged: 0, sellers_held: 0, suspicious: 0, lost_marked: 0 };
@@ -130,7 +131,7 @@ export const Route = createFileRoute("/api/public/hooks/fraud-sweep")({
         return new Response(JSON.stringify({ ok: true, ...out }), {
           status: 200, headers: { "Content-Type": "application/json" },
         });
-      },
+      }),
     },
   },
 });

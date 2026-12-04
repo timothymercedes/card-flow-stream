@@ -1,0 +1,56 @@
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+function public.admin_sales_tax_summary(pg_catalog.timestamptz,pg_catalog.timestamptz) does not exist, skipping
+function public.platform_revenue_kind_is_tax(public.platform_revenue_kind) does not exist, skipping
+== live definitions installed (md5 to compare with the shared database) ==
+_assert_owner 82c8787ea84da6e84b1ace0bb7e2d766
+admin_revenue_by_period 41e1019e59f2a22a793906da7568b559
+compute_platform_available a74f5b2d99e95f2413b40ed6a08a2e04
+request_platform_payout d58206209653e5cfa6a576a6917ee2d7
+== BEFORE the change ==
+PASS: BEFORE: earnings wrongly include held tax (2310 = 1300 earnings + 1010 tax)
+PASS: BEFORE: trend wrongly includes tax
+== apply migration ==
+== AFTER the change ==
+PASS: 1 earnings exclude tax (1300)
+PASS: 2 withdrawable excludes tax (1300)
+PASS: 3 earnings + tax held = untouched ledger total (1300 + 1010 = 2310)
+PASS: 4 refund/dispute losses still reduce earnings
+PASS: 5 trend: November gross 1500, losses -200, net 1300
+PASS: 6 trend: a tax-only month shows no revenue
+PASS: 7 withdrawing 1 cent more than earnings is refused (tax cannot be withdrawn)
+PASS: 8 Marketplace tax: collected 800, refunded 0, held 800
+PASS: 9 Live tax: collected 300, refunded 300, held 0
+PASS: 10 PB Store tax kept on its own line (150)
+PASS: 11 tax entry without an order is reported, not hidden (60)
+PASS: 12 PB Bazaar: test-mode line from its own orders only (214, 2 paid; canceled/unpaid ignored)
+PASS: 13 PB Bazaar tax never enters platform earnings or the withdrawable balance
+PASS: 14 period filter: nothing collected for Marketplace after Nov 15, all-time held still 800
+PASS: 15 period filter: Live refund inside the window shows as -300 for that window
+PASS: 16 an admin (not owner) cannot read the tax report
+PASS: 17 an admin cannot read the withdrawable balance
+PASS: 18 a signed-in member with no role cannot read the tax report
+PASS: 19 a signed-out visitor cannot call the tax report at all
+PASS: 20 a signed-out visitor cannot call the tax helper
+PASS: 21 withdrawing exactly the earnings is allowed
+PASS: 22 after that, nothing is withdrawable while 1010 tax is still held
+PASS: 23 any further withdrawal is refused
+PASS: 24 new tax collected (5,000.00) does not create withdrawable money
+PASS: 25 a large tax refund does not reduce earnings or go negative
+PASS: 26 migration changed no ledger row (same count and checksum)
+PASS: 27 no payout row was created or changed by the migration
+== rollback ==
+PASS: BEFORE: earnings wrongly include held tax (2310 = 1300 earnings + 1010 tax)
+PASS: BEFORE: trend wrongly includes tax
+PASS: 28 rollback removed the added functions
+PASS: 29 rollback changed no ledger row
+== apply again (repeatable) ==
+checks re-passed after re-apply: 25
+PASS: 30 re-applied twice, ledger still identical
+== separate candidate: ledger write lockdown ==
+PASS: L0 TODAY a signed-out visitor can add a fake earnings entry
+PASS: L1 after lockdown a signed-out visitor is refused
+PASS: L2 after lockdown a signed-in member or admin is refused
+PASS: L3 the server can still record entries, and a repeated event is not recorded twice
+PASS: L4 ledger unchanged by these checks
+ALL CHECKS PASSED

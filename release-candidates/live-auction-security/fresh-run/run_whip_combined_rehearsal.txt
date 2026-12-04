@@ -1,0 +1,36 @@
+ISOLATION  env PGHOST after unset: '<unset>'
+ISOLATION  server 17.12 | socket dir /tmp/tmp.VQMUsZZeln | listen 127.0.0.1 | port 55467 | data /tmp/tmp.VQMUsZZeln/data | client addr unix socket | supabase roles present: 0
+
+== ORDER 1: camera security first (0069A -> 0069B), then Guard V2, then settlement fixes ==
+NOTICE:  table "live_stream_credentials" does not exist, skipping
+before: public cf_whip_url column=1 private rows=0 trigger md5=f38b5c254d2ed16cfc50688839c86d6c trigger mentions cf_whip_url=true
+PASS  0069A applied on today's definitions
+PASS  0069B without the operator attestation is refused -> ERROR:  Phase B requires separately reviewed application and endpoint cutover attestation
+PASS  0069B while a genuine show is live is refused -> ERROR:  Phase B requires quiescent genuine host sessions
+PASS  0069B applied on today's trigger (pinned text matches)
+after 0069B: public cf_whip_url column=0 private rows=61 trigger md5=52ed7248b0c36d382fe22bbab22533b8 trigger mentions cf_whip_url=false
+PASS  0069B repeat is a no-op
+PASS  Guard V2 (exact file) applies after 0069B
+PASS  settlement_fixes_v1 (exact file) applies after 0069B + V2
+after V2 + fixes: public cf_whip_url column=0 private rows=61 trigger md5=6e760bd94b4137f8c976e41459548225 trigger mentions cf_whip_url=false
+order1: settlement-fix suite -> fixes: 128 passed, 0 failed
+order1: Guard V2 suite -> candidate: 218 passed, 0 failed
+PASS  fixes rollback runs after 0069B
+INFO  Guard V2 rollback runs after 0069B
+after both rollbacks: public cf_whip_url column=0 private rows=61 trigger md5=f38b5c254d2ed16cfc50688839c86d6c trigger mentions cf_whip_url=true
+
+== ORDER 2: Guard V2 first, then 0069A -> 0069B ==
+NOTICE:  table "live_stream_credentials" does not exist, skipping
+PASS  0069A applies after Guard V2
+PASS  0069B after Guard V2 aborts at its pinned-trigger check -> ERROR:  Phase B trigger differs from reviewed repository definition; obtain metadata-only definition review
+PASS  aborted 0069B changed nothing (public cf_whip_url column=1 private rows=61 trigger md5=5c0558aa465ef36292fb3467ec39dad4 trigger mentions cf_whip_url=false)
+
+== ORDER 3: Guard V2 + settlement fixes first, then 0069A -> 0069B ==
+NOTICE:  table "live_stream_credentials" does not exist, skipping
+PASS  0069A applies after Guard V2 + fixes
+PASS  0069B after Guard V2 + fixes aborts at its pinned-trigger check -> ERROR:  Phase B trigger differs from reviewed repository definition; obtain metadata-only definition review
+PASS  aborted 0069B changed nothing (public cf_whip_url column=1 private rows=61 trigger md5=6e760bd94b4137f8c976e41459548225 trigger mentions cf_whip_url=false)
+order3 (0069A only, public column still present): settlement-fix suite -> fixes: 128 passed, 0 failed
+order3 (0069A only, public column still present): Guard V2 suite -> candidate: 218 passed, 0 failed
+
+COMBINED REHEARSAL COMPLETE

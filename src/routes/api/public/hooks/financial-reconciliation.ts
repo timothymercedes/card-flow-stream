@@ -1,12 +1,13 @@
 // Nightly financial reconciliation — pg_cron hits this endpoint.
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/financial-reconciliation")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("financial-reconciliation", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
         const { data, error } = await supabaseAdmin.rpc(
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/api/public/hooks/financial-reconciliation
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
-      },
+      }),
     },
   },
 });

@@ -3,11 +3,12 @@
  * Callers: the managed schedule (bearer secret) or the backend-only coordinator scan token.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 
 export const Route = createFileRoute("/api/public/hooks/bazaar-cj-scan")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("bazaar-cj-scan", async ({ request }) => {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const token = request.headers.get("x-scan-token");
         if (token) {
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/public/hooks/bazaar-cj-scan")({
           console.error("bazaar-cj-scan failed", e);
           return Response.json({ ok: false, error: (e as Error).message.slice(0, 200) }, { status: 500 });
         }
-      },
+      }),
     },
   },
 });

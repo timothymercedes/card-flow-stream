@@ -1,0 +1,87 @@
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+== capture and verification ==
+PASS: E1 a manual photo for the seller's own live sale is stored, verified and classified
+PASS: E2 the automatic backup is kept as its own, separately labelled photo
+PASS: E3 the same picture can never be attached to a second order
+PASS: E4 sending the same file again for the same order does not duplicate it
+PASS: E5 a seller cannot attach evidence to another seller's order
+PASS: E6 evidence is refused when the file location names a different order
+PASS: E7 a Marketplace order (not a live sale) cannot take live evidence
+PASS: E8 a picture taken long before the sale is refused
+PASS: E9 a video is only "stored" until its playback check passes
+PASS: E10 the playback check fails when the played bytes differ from the stored bytes
+PASS: E11 another seller cannot confirm this video
+PASS: E12 after a matching playback check the video is verified
+PASS: E13 only one video per order
+PASS: E14 a photo source cannot be recorded as a video
+{"ok": true}
+PASS: E15 one failed attempt does not yet mark the order missing
+{"ok": true}
+{"ok": true}
+PASS: E16 when manual and backup both fail the order is marked missing; nothing is substituted
+PASS: E17 a failure report from someone who is not the seller is ignored
+== who may see evidence ==
+PASS: V1 buyer, seller and staff are recognised; a stranger, another seller and a guest are not
+PASS: V2 a signed-in buyer cannot read evidence tables directly
+PASS: V3 a signed-in member cannot call the server-only evidence functions
+PASS: V4 a buyer cannot place holds or request deletion
+PASS: V5 a moderator cannot request or approve deletion
+PASS: P1 a seller saves and changes their own capture phrase
+PASS: P2 a seller cannot write another seller's phrase
+PASS: P3 an unusable phrase is refused
+PASS: P4 another seller cannot see the phrase
+PASS: V6 a guest can read nothing
+== five-day video retention ==
+{"id": "5b12af43-db2d-4c3b-a661-aa1fefafd522", "ok": true, "status": "stored"}
+{"id": "b5aa26d0-7d45-4d79-9b16-02f31d1e7779", "ok": true, "status": "stored"}
+{"id": "396c53ab-da8e-44c5-8190-498b4cbab1f0", "ok": true, "status": "stored"}
+{"id": "12eae2cd-49f6-4287-af07-d3f6d0f4eaa3", "ok": true, "status": "stored"}
+{"id": "3fc11871-7423-4fba-b36e-f7917d3e6f2a", "ok": true, "status": "stored"}
+{"ok": true, "status": "verified"}
+{"ok": true, "status": "verified"}
+{"ok": true, "status": "verified"}
+{"ok": true, "status": "verified"}
+{"ok": true, "status": "verified"}
+{"id": "e44195a5-ce97-4aa8-903b-f46b43354b82", "ok": true, "status": "verified"}
+PASS: R1 only carrier-delivered or buyer-confirmed orders older than five days are due
+PASS: R2 a video delivered two days ago is refused
+PASS: R3 label creation, drop-off, shipping or a non-carrier delivered mark never starts the countdown
+PASS: R4 a dismissed report still blocks automatic deletion
+PASS: R5 a photo can never be deleted by the worker
+PASS: R6 a due video passes the worker check and reports its file
+PASS: R7 a dispute opened before the bytes are removed stops the deletion and restores the video
+{"ok": true, "path": "00000000-0000-4000-8000-000000000051/10000000-0000-4000-8000-000000000006/d6.mp4"}
+{"ok": true}
+PASS: R8 after deletion only the video is marked deleted; the record stays
+== historical cases: two-person approval ==
+PASS: D1 deletion cannot be requested while a case is open
+PASS: D2 an order with no case history follows the normal schedule, not a request
+PASS: D3 a justification is required
+PASS: D4 the request records who asked, why and which cases were reviewed
+PASS: D5 the requester cannot approve their own request
+PASS: D6 a moderator cannot approve
+PASS: D7 the first approval alone does not approve the request
+PASS: D8 the same person cannot give the second approval
+PASS: D9 the worker refuses a request that has only one approval
+PASS: D10 a second, different person completes the approval
+PASS: D11 a legal hold placed after approval stops the worker and cancels the request
+PASS: D12 a released hold still counts as case history on the new request
+pending
+approved
+PASS: D13 the worker refuses when an approver is no longer authorized
+pending
+approved
+PASS: D14 with two independent approvals and every case closed the worker may delete the video
+PASS: D15 the database itself refuses a request row whose approver is the requester
+== missing evidence, audit, nothing else touched ==
+PASS: M1 the missing-evidence sweep does nothing until it is switched on
+PASS: M2 once on, a live sale with no evidence is flagged and each owner/admin is told once
+PASS: M3 the Marketplace order was never flagged
+PASS: A1 audit entries cannot be changed or removed
+PASS: A2 every approval left an audit entry naming the approver
+PASS: F1 no order amount, shipping, tax, commission or payout value changed
+PASS: F2 photos and their records survive every video deletion
+== rollback ==
+PASS: X1 rollback removes only the evidence objects; all nine orders remain unchanged
+ALL CHECKS PASSED

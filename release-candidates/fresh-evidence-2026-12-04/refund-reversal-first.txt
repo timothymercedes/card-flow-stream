@@ -1,0 +1,110 @@
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+psql:scripts/refund-reversal-first/scenarios.sql:10: NOTICE:  PASS: server records a waiting refund with its debt
+ ok 
+----
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:11: NOTICE:  PASS: a waiting refund cannot be unflagged (new row for relation "refund_recovery_cases" violates check )
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:12: NOTICE:  PASS: "refunded" needs Stripe's refund on record (new row for relation "refund_recovery_cases" violates check )
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:13: NOTICE:  PASS: "refunded" is refused while a debt is still owed (new row for relation "refund_recovery_cases" violates check )
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:14: NOTICE:  PASS: a case cannot move to another order (refund case identity cannot change)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:15: NOTICE:  PASS: a case cannot move to another seller (refund case identity cannot change)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:16: NOTICE:  PASS: the same case cannot be recorded twice (duplicate key value violates unique constraint "refund_recov)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:18: NOTICE:  PASS: recovered case completes once the refund is confirmed
+ ok 
+----
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:19: NOTICE:  PASS: a completed refund cannot be reopened (a completed refund cannot be changed)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:20: NOTICE:  PASS: a completed refund amount cannot change (a completed refund cannot be changed)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:21: NOTICE:  PASS: reversed amount cannot go down (reversed amount cannot go down)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:22: NOTICE:  PASS: one Stripe refund cannot close two cases (duplicate key value violates unique constraint "refund_recov)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:25: NOTICE:  PASS: the seller cannot read cases
+ ok 
+----
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:26: NOTICE:  PASS: a signed-in member cannot write a case (permission denied for table refund_recovery_cases)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:27: NOTICE:  PASS: a signed-in member cannot edit a case (permission denied for table refund_recovery_cases)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:29: NOTICE:  PASS: an admin can read cases
+ ok 
+----
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:30: NOTICE:  PASS: an admin cannot edit a case from the browser (permission denied for table refund_recovery_cases)
+ refused 
+---------
+ 
+(1 row)
+
+psql:scripts/refund-reversal-first/scenarios.sql:32: NOTICE:  PASS: signed-out visitors cannot read cases (permission denied for table refund_recovery_cases)
+ refused 
+---------
+ 
+(1 row)
+

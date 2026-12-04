@@ -1,0 +1,29 @@
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+PASS: 1 applying the change left the existing order and ended show untouched
+PASS: 2 the seller sets shipping once (version 1)
+PASS: 3 a new show starts with the saved method and price, with no setup
+PASS: 4 four sales in a row (single card, bulk lot, several items, other merchandise) all use the same saved shipping; nothing resets between sales
+PASS: 5 each order keeps a copy: price, method, package settings, rules and settings version
+PASS: 6 ending the show does not clear the saved settings
+PASS: 7 the next show starts with the same shipping again
+PASS: 8 saving without changing anything keeps version 1
+PASS: 9 the seller changes shipping on purpose: version 2
+PASS: 10 the change did not touch any existing order
+PASS: 11 only future shows and orders use the new settings
+PASS: 12 the copy on an order cannot be edited, even by the server
+PASS: 13 a copy supplied by the caller is ignored; the real settings are recorded
+PASS: 14 Marketplace orders are not affected (no Live copy)
+PASS: 15 the seller cannot edit the copy on their own order
+PASS: 16 a show created with its own shipping keeps it
+PASS: 17 invalid settings are refused (negative price, unknown package)
+PASS: 18 another seller cannot see or change these settings, or save settings in someone else's name
+PASS: 19 first seller's settings unchanged by the other seller's attempt
+PASS: 20 a seller with nothing saved: the show is left as created and the order still records what the show used
+PASS: 21 a signed-out visitor cannot read saved settings
+== rollback ==
+saved settings exist and were kept (still private to each seller)
+order shipping copies exist and were kept
+PASS: R1 rollback removed the triggers and kept every order, its shipping amount and its recorded copy
+PASS: R2 after rollback a new show is created exactly as today (no shipping filled in)
+ALL CHECKS PASSED

@@ -538,3 +538,15 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Reconciliation jobs 35/36: first runs are due 03:15 and 04:00 UTC Dec 5; verify within ~6 hours after, then ask approval to retire old 14/15
 - [ ] Roadmap items that need database changes (shipping-speed/seller-rating/location filters, free-shipping coupons, views-to-bids analytics, extra push triggers) — prepare candidates, then approval
 - [ ] Accountant answers for tax (states, shipping taxability, product tax codes, 1099-K thresholds); Stripe tax registrations in Test Mode
+
+## Pre-release hardening cycle (Dec 4, 2026) — see docs/production-approval-package.md
+- [x] Auction security chain rerun fresh, every suite + whole chain in apply order + full rollback: all pass
+- [x] Stripe Test Mode refunds with fake money: 16 pass; "refund fails later" test card did not fail at Stripe (not reproduced)
+- [x] Scheduled-job timeout review; scan pause + run history built (held); run-history table prepared (not applied)
+- [x] Rehearsal script corrected (no charge is possible while sales are locked), readiness check + results sheet added
+- [x] Tax: checkout tax decision + 1099-K owner export built and tested outside the app
+- [x] Digest daylight-saving plan verified for every day of 2027–2028 (not released)
+- [ ] Check reconciliation jobs 35/36 after their first runs (Dec 5, 03:15 and 04:00 UTC; readable until ~09:00 UTC); old 14/15 stay until owner approves
+- [ ] Act on Stripe's signed "refund failed" notification — needs approval (payment notification change)
+- [ ] Two-user rehearsal — waits on approval and application of the auction chain
+- [ ] Owner approvals A–G in docs/production-approval-package.md

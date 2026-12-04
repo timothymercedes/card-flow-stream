@@ -1,6 +1,7 @@
 // Hourly cron: sends shipment reminders, flags late shipments, auto-cancels
 // orders that are >72h past the shipping deadline.
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 import { syncPendingLabelRefunds } from "@/lib/shippingMargin.server";
@@ -9,7 +10,7 @@ import { getShippoRefund } from "@/lib/shippoClient.server";
 export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("shipping-reminders", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
         const now = new Date();
@@ -118,7 +119,7 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
         return new Response(JSON.stringify({ ok: true, ...out, label_refunds }), {
           status: 200, headers: { "Content-Type": "application/json" },
         });
-      },
+      }),
     },
   },
 });

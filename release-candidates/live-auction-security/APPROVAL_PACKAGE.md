@@ -51,6 +51,9 @@ step 2 restores today's (broken-bidding) trigger text.
 
 ## Test evidence (throwaway PostgreSQL 17, never the shared database)
 
+Fresh rerun Dec 4 2026 23:25 UTC, all suites plus the whole chain in production order: `fresh-run/SUMMARY.txt`
+(overall PASS; consolidated in `docs/production-approval-package.md`). The table below is the earlier run.
+
 | Suite | Command | Result |
 |---|---|---|
 | Guard V2 | `scripts/tests/live-auction-security/run_guard_tests.sh` | 229 passed, 0 failed |

@@ -23,3 +23,10 @@ Not done / needs a decision:
 
 Apply order: `migration.sql` → `stage2_reserve_holds.sql`. Rollback: reverse; both refuse while money is
 still owed or a refund is unfinished.
+
+## Stripe Test Mode run, Dec 4 2026 (fake money) — `stripe_test_mode_refund_results.txt`
+`SCT_OWN_TEST_KEY=1 bun scripts/refund-reversal-first/run.ts`: 16 passed, 0 failed, 1 not reproduced
+(Stripe's "refund fails later" test card did not fail within 60 s). Adds a Stripe-refused refund (disputed
+charge), the app's refund router on real test payments, and platform/seller ledger checks.
+Open item: nothing re-reads a refund that Stripe fails after first accepting it; acting on Stripe's signed
+"refund failed" notification needs its own approval.

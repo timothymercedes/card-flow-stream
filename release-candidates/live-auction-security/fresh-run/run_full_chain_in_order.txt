@@ -1,0 +1,59 @@
+ISOLATION  env PGHOST after unset: '<unset>'
+ISOLATION  server 17.12 | socket dir /tmp/tmp.fiS3EEn5oT | listen 127.0.0.1 | port 55481 | client addr unix socket | supabase roles present: 0
+
+=== APPLY IN PRODUCTION ORDER ===
+today:        f38b5c254d2ed16cfc50688839c86d6c mentions_cf_whip_url=true whip_column=1
+today's bid:  ERROR:  record "new" has no field "cf_live_input_id"
+PASS  1 0069A camera backfill applies
+PASS  2 0069B camera retirement applies
+bid after 0069B alone: ERROR:  record "new" has no field "description"
+PASS  3 Guard V2 applies
+PASS  4 settlement fixes v1 applies
+PASS  5 v1.1 seller deletion applies
+PASS  6 v1.2 close guard applies
+PASS  7 v1.3 privileges applies
+PASS  8 v1.4 safe cancel applies
+PASS  9 v1.4b remove direct delete applies
+PASS  settlement_fixes_v1_1_seller_deletion applied twice is refused -> ERROR:  preflight: addendum already applied
+PASS  settlement_fixes_v1_2_close_guard applied twice is refused -> ERROR:  preflight: addendum v1.2 already applied
+PASS  settlement_fixes_v1_4_safe_cancel applied twice is refused -> ERROR:  preflight: v1.4 already applied
+bid on the finished chain: bid accepted: true
+PASS  a buyer's bid is accepted on the finished chain (today's defect is gone)
+
+=== EVERY SUITE ON THE FINISHED CHAIN ===
+SUITE full: settlement fixes (A/B/C) -> fixes: 128 passed, 0 failed
+SUITE full: Guard V2 regression -> candidate: 218 passed, 0 failed
+NOTE  the L17 line above is reported, not hidden: that check writes cf_whip_url, which 0069B removed, so it has nothing left to protect
+SUITE full: seller account deletion (v1.1) -> seller-deletion fixes: 20 passed, 0 failed
+SUITE full: close guard (v1.2) -> close-guard fixes: 43 passed, 0 failed
+SUITE full: settlement fixes with live foreign keys -> fixes: 128 passed, 0 failed
+PASS  cancel: a signed-in direct delete is refused
+PASS  cancel: another member cannot cancel the seller's show
+PASS  cancel: the seller cancels an unstarted show through the routine
+PASS  cancel: a show that already went live is not removed
+
+=== COMPLETE REVERSE ROLLBACK ===
+PASS  v1.4 rollback refuses while v1.4b is applied -> ERROR:  rollback order: run settlement_fixes_v1_4b_revoke_seller_delete_rollback.sql first
+PASS  9r v1.4b rollback
+PASS  8r v1.4 rollback
+PASS  7r v1.3 rollback
+PASS  6r v1.2 rollback
+PASS  5r v1.1 rollback
+PASS  4r fixes v1 rollback
+PASS  3r Guard V2 rollback (0069B-safe file)
+PASS  every routine is back at its exact post-0069B definition
+PASS  trigger text back at post-0069B
+PASS  a bid behaves exactly as before Guard V2
+PASS  cancel routine removed and signed-in delete grant restored
+
+=== RE-APPLY AFTER ROLLBACK ===
+PASS  re-apply step 1 live_stream_guard_v2.sql
+PASS  re-apply step 2 settlement_fixes_v1.sql
+PASS  re-apply step 3 settlement_fixes_v1_1_seller_deletion.sql
+PASS  re-apply step 4 settlement_fixes_v1_2_close_guard.sql
+PASS  re-apply step 5 settlement_fixes_v1_3_privileges.sql
+PASS  re-apply step 6 settlement_fixes_v1_4_safe_cancel.sql
+PASS  re-apply step 7 settlement_fixes_v1_4b_revoke_seller_delete.sql
+PASS  bid accepted again after re-apply
+
+FULL CHAIN IN ORDER COMPLETE — unexpected failures: 0

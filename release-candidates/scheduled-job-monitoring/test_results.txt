@@ -1,0 +1,21 @@
+PASS  migration applies
+PASS  second apply is refused
+PASS  server credential records a run
+PASS  signed-in member cannot record a run
+PASS  signed-out visitor cannot read
+PASS  ordinary member reads nothing
+PASS  moderator reads nothing
+PASS  owner reads the history
+PASS  admin reads the history
+PASS  owner cannot change history
+PASS  owner cannot delete history
+PASS  summary view: scan shows 2 runs, 1 failure, 1 over five seconds, newest run failed
+PASS  summary view hides everything from a member
+PASS  bad job name refused
+PASS  oversized summary refused
+PASS  30-day cleanup removes only old rows
+PASS  member cannot run the cleanup
+PASS  rollback (run twice) leaves the database exactly as before
+PASS  re-applies after rollback
+
+scheduled-job monitoring: 19 passed, 0 failed

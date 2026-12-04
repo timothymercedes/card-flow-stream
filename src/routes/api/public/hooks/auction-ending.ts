@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { dueWindow } from "@/lib/auctionEnding";
 
@@ -41,9 +42,9 @@ async function run() {
 }
 
 export const Route = createFileRoute("/api/public/hooks/auction-ending")({
-  server: { handlers: { POST: async ({ request }) => {
+  server: { handlers: { POST: monitorScheduledJob("auction-ending", async ({ request }) => {
     const fail = await authenticateCronRequest(request);
     if (fail) return fail;
     return Response.json(await run());
-  } } },
+  }) } },
 });

@@ -1,12 +1,13 @@
 // Phase 6: Daily Stripe ↔ orders reconciliation. pg_cron hits this endpoint.
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { reconcileStripeCharges } from "@/lib/stripe-reconcile.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/stripe-reconciliation")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("stripe-reconciliation", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
         try {
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/api/public/hooks/stripe-reconciliation")(
             headers: { "Content-Type": "application/json" },
           });
         }
-      },
+      }),
     },
   },
 });

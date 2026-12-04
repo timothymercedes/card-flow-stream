@@ -12,6 +12,7 @@
  * existing cron route convention (see refresh-vault-values.ts).
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
@@ -140,7 +141,7 @@ async function dispatchReminders(window: "24h" | "1h") {
 export const Route = createFileRoute("/api/public/hooks/show-reminders")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: monitorScheduledJob("show-reminders", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
         try {
@@ -155,7 +156,7 @@ export const Route = createFileRoute("/api/public/hooks/show-reminders")({
             status: 500, headers: { "Content-Type": "application/json" },
           });
         }
-      },
+      }),
     },
   },
 });

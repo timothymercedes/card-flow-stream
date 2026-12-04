@@ -1,0 +1,10 @@
+Fresh run started 2026-12-04T23:25:23Z at commit a6189fd5
+run_guard_tests: exit 0, PASS lines 241, FAIL lines 0, 10s | baseline: 9 passed, 0 failed;candidate: 217 passed, 0 failed;http: 12 passed, 0 failed;
+run_settlement_fix_tests: exit 0, PASS lines 166, FAIL lines 0, 19s | after rollback, unmodified Guard V2 suite -> candidate: 217 passed, 0 failed;after_rollback: 2 passed, 0 failed;make_same_price_orders: 1 passed, 0 failed;
+run_close_guard_tests: exit 0, PASS lines 60, FAIL lines 0, 20s | SUITE after rollback: settlement fixes A/B/C unchanged -> fixes: 128 passed, 0 failed;SUITE close guard after re-apply -> close-guard fixes: 43 passed, 0 failed;TOTAL FAILURES: 0;
+run_privileges_v1_3_tests: exit 0, PASS lines 15, FAIL lines 0, 2s | 
+run_safe_cancel_v1_4_tests: exit 0, PASS lines 42, FAIL lines 0, 19s | SUITE settlement fixes A/B/C -> fixes: 128 passed, 0 failed;SUITE seller account deletion (v1.1) -> seller-deletion fixes: 20 passed, 0 failed;safe-cancel v1.4: 42 passed, 0 failed;
+run_final_sequence_rehearsal: exit 0, PASS lines 31, FAIL lines 0, 25s | SUITE seq2: Guard V2 regression -> candidate: 218 passed, 0 failed;SUITE seq2: seller account deletion (addendum) -> seller-deletion fixes: 20 passed, 0 failed;SUITE repro: defect exists without the addendum -> seller-deletion reproduce: 5 passed, 0 failed;
+run_whip_combined_rehearsal: exit 0, PASS lines 14, FAIL lines 0, 17s | order1: Guard V2 suite -> candidate: 218 passed, 0 failed;order3 (0069A only, public column still present): settlement-fix suite -> fixes: 128 passed, 0 failed;order3 (0069A only, public column still present): Guard V2 suite -> candidate: 218 passed, 0 failed;
+run_full_chain_in_order: exit 0, PASS lines 37, FAIL lines 0, 17s | SUITE full: seller account deletion (v1.1) -> seller-deletion fixes: 20 passed, 0 failed;SUITE full: close guard (v1.2) -> close-guard fixes: 43 passed, 0 failed;SUITE full: settlement fixes with live foreign keys -> fixes: 128 passed, 0 failed;
+Finished 2026-12-04T23:27:32Z overall=PASS
