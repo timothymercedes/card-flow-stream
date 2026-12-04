@@ -525,3 +525,16 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Pinned auction item inside live chat (component exists, not shown) — live show page is held with the auction work
 - [ ] Apple Pay / Google Pay inside the phone apps — needs Apple Developer + Google Play accounts and Stripe wallet domain setup by the owner
 - [ ] Two-user evidence rehearsal — blocked: live bidding fails on the shared database until the auction chain (Guard V2 → fixes) is approved and applied
+
+## Remaining-work cycle 2 (Dec 4, 2026, evening) — all held, nothing published, shared database untouched
+- [x] Safe cancellation of unstarted shows: routine prepared (v1.4/v1.4b, 42 isolated checks) and the three screens switched to it
+- [x] Live-auction approval package written (release-candidates/live-auction-security/APPROVAL_PACKAGE.md) — waits on owner approval to apply
+- [x] Tax Stage 2: seller reserve-hold records prepared (35 isolated checks); Refund/Cancel buttons route through reversal-first for separate-transfer payments (17 tests)
+- [x] Tax Stage 3: per-order tax breakdown + seller tax ID storage prepared (53 isolated checks), Stripe Tax test-mode adapter (24 rule tests); Stripe test account has no tax registrations, so real rates are still $0
+- [x] Shipping margin: 23 edge-case checks added (163 total pass)
+- [x] Two-user rehearsal script written (docs/live-sale-rehearsal-script.md) — running it waits on the auction change set
+- [x] Saved searches, related items, label printing checked in the browser signed out and signed in (scripts/browser-checks/new-features-check.py)
+- [x] Daylight-saving digest schedule replacement prepared (docs/daily-digest-dst-schedule.md) — not released
+- [ ] Reconciliation jobs 35/36: first runs are due 03:15 and 04:00 UTC Dec 5; verify within ~6 hours after, then ask approval to retire old 14/15
+- [ ] Roadmap items that need database changes (shipping-speed/seller-rating/location filters, free-shipping coupons, views-to-bids analytics, extra push triggers) — prepare candidates, then approval
+- [ ] Accountant answers for tax (states, shipping taxability, product tax codes, 1099-K thresholds); Stripe tax registrations in Test Mode

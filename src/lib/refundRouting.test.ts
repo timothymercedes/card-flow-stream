@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseRefundPath, describeCaseOutcome, refundCaseKeyForOrder } from "./refundRouting";
 import { databaseRefundCaseStore, RefundStoreUnavailableError, type RefundCaseDb } from "./refundCaseStore.server";
 import { dispatchRefund, type DispatchStripe } from "./refundDispatch.server";
-import { memoryRefundCaseStore, type RefundCase } from "./refundOrder.server";
+import { memoryRefundCaseStore, type RefundCase, type RefundCaseStore } from "./refundOrder.server";
 
 const ORDER = "0a000000-0000-4000-8000-000000000001";
 const SELLER = "0b000000-0000-4000-8000-000000000002";
@@ -101,7 +101,7 @@ function fakeStripe(o: { destination?: string; group?: string | null; livemode?:
   };
   return { stripe, calls };
 }
-const run = (s: ReturnType<typeof fakeStripe>, store = memoryRefundCaseStore(), released = false) =>
+const run = (s: ReturnType<typeof fakeStripe>, store: RefundCaseStore = memoryRefundCaseStore(), released = false) =>
   dispatchRefund({ stripe: s.stripe, store, order: { id: ORDER, seller_id: SELLER }, paymentIntentId: "pi_1", liveSeparateTransfersReleased: released });
 
 describe("dispatchRefund (what the Refund button runs)", () => {
