@@ -5830,6 +5830,349 @@ export type Database = {
           },
         ]
       }
+      live_capture_settings: {
+        Row: {
+          capture_phrase: string
+          seller_id: string
+          updated_at: string
+          voice_capture_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          capture_phrase?: string
+          seller_id: string
+          updated_at?: string
+          voice_capture_enabled?: boolean
+        }
+        Update: {
+          capture_phrase?: string
+          seller_id?: string
+          updated_at?: string
+          voice_capture_enabled?: boolean
+        }
+        Relationships: []
+      }
+      live_sale_evidence: {
+        Row: {
+          buyer_id: string
+          byte_size: number | null
+          capture_source: string
+          captured_at: string | null
+          content_type: string | null
+          created_at: string
+          deleted_at: string | null
+          deletion_mode: string | null
+          deletion_request_id: string | null
+          duration_ms: number | null
+          failure_reason: string | null
+          id: string
+          kind: string
+          object_path: string | null
+          order_id: string
+          quality_flags: string[]
+          seller_id: string
+          sha256: string | null
+          status: string
+          stream_id: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          byte_size?: number | null
+          capture_source: string
+          captured_at?: string | null
+          content_type?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          deletion_mode?: string | null
+          deletion_request_id?: string | null
+          duration_ms?: number | null
+          failure_reason?: string | null
+          id?: string
+          kind: string
+          object_path?: string | null
+          order_id: string
+          quality_flags?: string[]
+          seller_id: string
+          sha256?: string | null
+          status: string
+          stream_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          buyer_id?: string
+          byte_size?: number | null
+          capture_source?: string
+          captured_at?: string | null
+          content_type?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          deletion_mode?: string | null
+          deletion_request_id?: string | null
+          duration_ms?: number | null
+          failure_reason?: string | null
+          id?: string
+          kind?: string
+          object_path?: string | null
+          order_id?: string
+          quality_flags?: string[]
+          seller_id?: string
+          sha256?: string | null
+          status?: string
+          stream_id?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      live_sale_evidence_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          evidence_id: string | null
+          id: number
+          order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          evidence_id?: string | null
+          id?: never
+          order_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          evidence_id?: string | null
+          id?: never
+          order_id?: string | null
+        }
+        Relationships: []
+      }
+      live_sale_evidence_config: {
+        Row: {
+          id: boolean
+          missing_sweep_from: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          missing_sweep_from?: string | null
+        }
+        Update: {
+          id?: boolean
+          missing_sweep_from?: string | null
+        }
+        Relationships: []
+      }
+      live_sale_evidence_holds: {
+        Row: {
+          hold_type: string
+          id: string
+          order_id: string
+          placed_at: string
+          placed_by: string
+          reason: string
+          release_note: string | null
+          released_at: string | null
+          released_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          hold_type: string
+          id?: string
+          order_id: string
+          placed_at?: string
+          placed_by: string
+          reason: string
+          release_note?: string | null
+          released_at?: string | null
+          released_by?: string | null
+        }
+        Update: {
+          hold_type?: string
+          id?: string
+          order_id?: string
+          placed_at?: string
+          placed_by?: string
+          reason?: string
+          release_note?: string | null
+          released_at?: string | null
+          released_by?: string | null
+        }
+        Relationships: []
+      }
+      live_sale_evidence_orders: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          order_id: string
+          photo_failure: string | null
+          photo_status: string
+          seller_id: string
+          staff_notified_at: string | null
+          stream_id: string
+          updated_at: string
+          video_failure: string | null
+          video_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          order_id: string
+          photo_failure?: string | null
+          photo_status?: string
+          seller_id: string
+          staff_notified_at?: string | null
+          stream_id: string
+          updated_at?: string
+          video_failure?: string | null
+          video_status?: string
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          order_id?: string
+          photo_failure?: string | null
+          photo_status?: string
+          seller_id?: string
+          staff_notified_at?: string | null
+          stream_id?: string
+          updated_at?: string
+          video_failure?: string | null
+          video_status?: string
+        }
+        Relationships: []
+      }
+      live_sale_video_deletion_requests: {
+        Row: {
+          case_references: NonNullable<Json>
+          closed_at: string | null
+          closed_by: string | null
+          closing_note: string | null
+          evidence_id: string
+          first_approved_at: string | null
+          first_approver: string | null
+          first_justification: string | null
+          id: string
+          justification: string
+          order_id: string
+          requested_at: string
+          requested_by: string
+          second_approved_at: string | null
+          second_approver: string | null
+          second_justification: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_references: NonNullable<Json>
+          closed_at?: string | null
+          closed_by?: string | null
+          closing_note?: string | null
+          evidence_id: string
+          first_approved_at?: string | null
+          first_approver?: string | null
+          first_justification?: string | null
+          id?: string
+          justification: string
+          order_id: string
+          requested_at?: string
+          requested_by: string
+          second_approved_at?: string | null
+          second_approver?: string | null
+          second_justification?: string | null
+          status?: string
+        }
+        Update: {
+          case_references?: NonNullable<Json>
+          closed_at?: string | null
+          closed_by?: string | null
+          closing_note?: string | null
+          evidence_id?: string
+          first_approved_at?: string | null
+          first_approver?: string | null
+          first_justification?: string | null
+          id?: string
+          justification?: string
+          order_id?: string
+          requested_at?: string
+          requested_by?: string
+          second_approved_at?: string | null
+          second_approver?: string | null
+          second_justification?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_sale_video_deletion_requests_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "live_sale_evidence"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      live_shipping_settings: {
+        Row: {
+          created_at: string
+          method: string
+          preset: string
+          price_cents: number
+          rules: NonNullable<Json>
+          seller_id: string
+          updated_at: string
+          version: number
+          weight_oz: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          method: string
+          preset: string
+          price_cents: number
+          rules?: NonNullable<Json>
+          seller_id: string
+          updated_at?: string
+          version?: number
+          weight_oz: number
+        }
+        Update: {
+          created_at?: string
+          method?: string
+          preset?: string
+          price_cents?: number
+          rules?: NonNullable<Json>
+          seller_id?: string
+          updated_at?: string
+          version?: number
+          weight_oz?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_shipping_settings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "live_shipping_settings_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: true
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       live_stage_layouts: {
         Row: {
           h: number
@@ -6865,6 +7208,7 @@ export type Database = {
           shipping_amount: number
           shipping_due_at: string | null
           shipping_margin_cents: number | null
+          shipping_settings_snapshot: Json | null
           shipping_status: Database["public"]["Enums"]["shipping_status"]
           signature_required: boolean
           signature_waived: boolean
@@ -6974,6 +7318,7 @@ export type Database = {
           shipping_amount?: number
           shipping_due_at?: string | null
           shipping_margin_cents?: number | null
+          shipping_settings_snapshot?: Json | null
           shipping_status?: Database["public"]["Enums"]["shipping_status"]
           signature_required?: boolean
           signature_waived?: boolean
@@ -7082,6 +7427,7 @@ export type Database = {
           shipping_amount?: number
           shipping_due_at?: string | null
           shipping_margin_cents?: number | null
+          shipping_settings_snapshot?: Json | null
           shipping_status?: Database["public"]["Enums"]["shipping_status"]
           signature_required?: boolean
           signature_waived?: boolean
@@ -13680,6 +14026,96 @@ export type Database = {
           mod_user_id: string
           mod_username: string
         }[]
+      }
+      live_evidence_approve_video_deletion: {
+        Args: { _justification: string; _request_id: string }
+        Returns: string
+      }
+      live_evidence_cases: { Args: { _order_id: string }; Returns: Json }
+      live_evidence_claim_video_deletion: {
+        Args: { _evidence_id: string; _mode: string; _request_id: string }
+        Returns: Json
+      }
+      live_evidence_confirm_playback: {
+        Args: {
+          _evidence_id: string
+          _flags: string[]
+          _seller: string
+          _sha256: string
+        }
+        Returns: Json
+      }
+      live_evidence_delivery_confirmed_at: {
+        Args: { _order_id: string }
+        Returns: string
+      }
+      live_evidence_fail: {
+        Args: {
+          _final: boolean
+          _kind: string
+          _order_id: string
+          _reason: string
+          _seller: string
+          _source: string
+        }
+        Returns: Json
+      }
+      live_evidence_finish_video_deletion: {
+        Args: { _evidence_id: string }
+        Returns: Json
+      }
+      live_evidence_is_approver: { Args: { _user: string }; Returns: boolean }
+      live_evidence_place_hold: {
+        Args: { _order_id: string; _reason: string; _type: string }
+        Returns: string
+      }
+      live_evidence_record: {
+        Args: {
+          _bytes: number
+          _captured_at: string
+          _content_type: string
+          _duration_ms: number
+          _flags: string[]
+          _kind: string
+          _order_id: string
+          _path: string
+          _seller: string
+          _sha256: string
+          _source: string
+        }
+        Returns: Json
+      }
+      live_evidence_refresh_summary: {
+        Args: { _order_id: string }
+        Returns: undefined
+      }
+      live_evidence_reject_video_deletion: {
+        Args: { _note: string; _request_id: string }
+        Returns: undefined
+      }
+      live_evidence_release_hold: {
+        Args: { _hold_id: string; _note: string }
+        Returns: undefined
+      }
+      live_evidence_request_video_deletion: {
+        Args: { _justification: string; _order_id: string }
+        Returns: string
+      }
+      live_evidence_retention_candidates: {
+        Args: { _limit: number }
+        Returns: {
+          evidence_id: string
+          mode: string
+          request_id: string
+        }[]
+      }
+      live_evidence_sweep_missing: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      live_evidence_viewer_role: {
+        Args: { _order_id: string; _viewer: string }
+        Returns: string
       }
       live_stream_viewer_counts: {
         Args: { _stream_ids: string[] }
