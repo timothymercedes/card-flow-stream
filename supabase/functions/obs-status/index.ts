@@ -1,6 +1,6 @@
 // Probe a caller-owned Cloudflare Stream input. No provider credentials reach the browser.
 import { verifyUser } from "../_shared/auth.ts";
-import { mapObsProviderStatus } from "../_shared/obsStatus.ts";
+import { mapObsProviderStatus, providerInputBelongsTo } from "../_shared/obsStatus.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,6 +65,8 @@ Deno.serve(async (req) => {
       return json({ error: 'Broadcast status could not be verified. Please retry.' }, 502);
     }
     const result = j?.result;
+    // The database link alone is caller-writable; the provider record must also name this caller as its creator.
+    if (result && typeof result === 'object' && !providerInputBelongsTo(result, auth.userId)) return json({ error: 'Live input not found' }, 404);
     if (j?.success !== true || !result || typeof result !== 'object' || result.uid !== liveInputId || result.enabled !== true) {
       return json({ inputId: liveInputId, status: result?.uid === liveInputId && result?.enabled === false ? 'disconnected' : 'provider_unavailable', isInput: false, retryAfterMs: 10000 });
     }

@@ -60,3 +60,14 @@ describe("selected narration path security fix", () => {
     expect(ttsVoiceUrl(input)).toBeNull();
   });
 });
+describe("OBS status ownership", () => {
+  it("accepts only inputs the provider says this user created", async () => {
+    const { providerInputBelongsTo } = await import("../../supabase/functions/_shared/obsStatus");
+    expect(providerInputBelongsTo({ uid: "a", meta: { pullbid_user_id: "seller-1" } }, "seller-1")).toBe(true);
+    expect(providerInputBelongsTo({ uid: "a", meta: { pullbid_user_id: "seller-2" } }, "seller-1")).toBe(false);
+    expect(providerInputBelongsTo({ uid: "a", meta: {} }, "seller-1")).toBe(false);
+    expect(providerInputBelongsTo({ uid: "a" }, "seller-1")).toBe(false);
+    expect(providerInputBelongsTo(null, "seller-1")).toBe(false);
+    expect(providerInputBelongsTo({ meta: { pullbid_user_id: "" } }, "")).toBe(false);
+  });
+});

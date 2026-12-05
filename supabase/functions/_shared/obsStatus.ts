@@ -22,3 +22,11 @@ export function mapObsProviderStatus(payload: unknown): ObsConnectionState {
 export function isObsIngestConnected(payload: unknown) {
   return mapObsProviderStatus(payload) === 'connected';
 }
+
+/** True only when the provider's own record says this user created the input (set server-side at creation, never by the browser). */
+export function providerInputBelongsTo(result: unknown, userId: string): boolean {
+  if (!userId || !result || typeof result !== 'object') return false;
+  const meta = (result as { meta?: unknown }).meta;
+  if (!meta || typeof meta !== 'object') return false;
+  return (meta as { pullbid_user_id?: unknown }).pullbid_user_id === userId;
+}

@@ -653,3 +653,10 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] DECISION NEEDED: other alerts created in the browser for another member (orders, offers, bids, follows, trades) are refused by the database for non-staff; move them to the server
 - [ ] Text-message alerts stay off until Twilio is approved; push on real phones not checked
 - [ ] Publish messaging — only when the owner authorizes it (pullbidlive.com still shows the old messaging screens)
+
+## Selected security fixes, second pass (Dec 5, 19:05 UTC)
+- [x] OBS status: a seller can only check broadcast inputs the provider says they created (preview code; hosted function not deployed)
+- [x] Live-start push and email findings closed as intended behaviour (titles already stripped of links and markup)
+- [x] Database candidate prepared and rehearsed on a throwaway database, 32 checks (release-candidates/security-selected)
+- [ ] Needs owner approval: apply that candidate (seller approval for sale listings; wheel rewards and Bazaar pricing owner-only), then update the two admin screens
+- [ ] Needs owner decision: private Flex access lasts up to 5 minutes after removal; shorter means more frequent brief reconnects for viewers
