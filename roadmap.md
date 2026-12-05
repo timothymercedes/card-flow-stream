@@ -677,3 +677,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] OWNER: approve deploying the grading function
 - [ ] OWNER: approve the certificate database rule
 - [ ] OWNER: decide on the cancelled-order address rule; if yes, rehearse on a full copy of orders and update buyer/admin/dispute screens to read the archive
+
+## Buyer address privacy and certificates (Dec 5 2026)
+- [x] Order screens (buyer orders, seller hub, packing queue, cart, admin orders and dispute actions) read addresses through the shared lookup helper; works before and after the database rules
+- [x] Address rules rehearsed on a structure-only full copy (261 tables, 464 functions, 31 order triggers, 7 row rules): 52/52 checks; covers unpaid, failed, cancelled and refunded orders
+- [ ] WAITING ON OWNER: apply release-candidates/security-order-addresses step 1, publish, then step 2 (in that order)
+- [ ] WAITING ON OWNER: certificate database rule (release-candidates/security-grading-address, 23/23 checks) — "not yet"
+- [ ] WAITING ON OWNER: grading lookup deployment and its limits (10/hour, 30/day proposed) — held until the feature is ready
+- [ ] DECISION NEEDED: admin screen's direct cancel / mark-refunded on orders changes nothing (no staff edit rule; "refunded" is not an allowed order status)

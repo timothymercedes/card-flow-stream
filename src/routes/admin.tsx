@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { TwoStepVerify } from "@/components/security/TwoStepVerify";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
+import { ORDER_MEMBER_COLUMNS } from "@/lib/orderAddresses";
 import { toast } from "sonner";
 import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search } from "lucide-react";
 import { SupportInbox } from "@/components/admin/SupportInbox";
@@ -264,7 +265,7 @@ function Admin() {
 
   
   async function loadOrders() {
-    let q = supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(150);
+    let q = supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").order("created_at", { ascending: false }).limit(150);
     if (orderFilter === "issues") {
       q = q.in("status", ["pending", "disputed"]);
     }
@@ -873,11 +874,11 @@ function Admin() {
                 d={d}
                 onResolve={resolveDispute}
                 onRefund={async (orderId) => {
-                  const { data: o } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
+                  const { data: o } = await supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("id", orderId).maybeSingle();
                   if (o) await markRefunded(o);
                 }}
                 onCancelOrder={async (orderId) => {
-                  const { data: o } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
+                  const { data: o } = await supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("id", orderId).maybeSingle();
                   if (o) await cancelOrder(o);
                 }}
                 onBan={async (uid) => {

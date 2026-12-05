@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { ORDER_MEMBER_COLUMNS, attachOrderAddresses } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { Package, Truck, CheckCircle2, CreditCard, Clock, Star } from "lucide-react";
@@ -62,7 +63,8 @@ function Orders() {
 
   async function load() {
     if (!user) return;
-    const { data } = await supabase.from("orders").select("*").eq("buyer_id", user.id).order("created_at", { ascending: false });
+    const { data: orderRows } = await supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("buyer_id", user.id).order("created_at", { ascending: false });
+    const data = await attachOrderAddresses(supabase, (orderRows || []) as any[], { id: user.id });
     setOrders(data || []);
     const ids = (data || []).map((o: any) => o.id);
     const liveIds = (data || []).filter((o: any) => o.stream_id).map((o: any) => o.id).slice(0, 200);
@@ -258,7 +260,7 @@ function Orders() {
                 {o.stream_id && (
                   <button onClick={() => setReceiptShow(o.stream_id)} className="mt-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-semibold text-foreground">View show receipt</button>
                 )}
-                <p className="mt-2 text-[11px] text-muted-foreground">Ship to: {o.ship_name}, {o.ship_address}, {o.ship_city} {o.ship_state} {o.ship_zip}</p>
+                <p className="mt-2 text-[11px] text-muted-foreground">Ship to: {o.ship_address ? `${o.ship_name}, ${o.ship_address}, ${o.ship_city} ${o.ship_state} ${o.ship_zip}` : `${[o.ship_state, o.ship_country].filter(Boolean).join(", ") || "address"} (full address unavailable right now)`}</p>
                 {o.tracking_number && (
                   <p className="text-[11px] text-primary">
                     Tracking: {o.tracking_url

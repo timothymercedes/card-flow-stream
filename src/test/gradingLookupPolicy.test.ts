@@ -93,7 +93,7 @@ describe("certificate lookup limits", () => {
   });
 });
 
-describe("held database rules for certificates and cancelled-order addresses", () => {
+describe("held database rules for certificates", () => {
   const sql = readFileSync("release-candidates/security-grading-address/apply.sql", "utf8");
   it("lets nobody but the server write certificates and freezes their owner", () => {
     expect(sql).toContain("REVOKE ALL ON public.graded_cards FROM anon");
@@ -101,11 +101,7 @@ describe("held database rules for certificates and cancelled-order addresses", (
     expect(sql).toContain("NEW.user_id IS DISTINCT FROM OLD.user_id");
     expect(sql).toContain("A registered certificate cannot be reassigned");
   });
-  it("archives the address only for cancelled or refunded orders, readable by staff and that buyer", () => {
-    expect(sql).toContain("NEW.status = 'cancelled' OR NEW.payment_status IN ('cancelled', 'refunded')");
-    expect(sql).not.toContain("awaiting_payment");
-    expect(sql).toContain("USING (auth.uid() = buyer_id)");
-    expect(sql).not.toMatch(/auth\.uid\(\) = seller_id/);
-    expect(sql).toMatch(/CREATE TRIGGER zzz_orders_archive_address BEFORE UPDATE/);
+  it("no longer carries the order-address rules (moved to security-order-addresses)", () => {
+    expect(sql).not.toMatch(/orders|order_address_archive/);
   });
 });

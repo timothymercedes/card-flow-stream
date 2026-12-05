@@ -10,6 +10,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { refundOrderAction } from "@/lib/order-actions.functions";
 import { getConnectEnvironment, getMyConnectStatus } from "@/lib/stripe-connect.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { ORDER_MEMBER_COLUMNS, attachOrderAddresses, orderAddressOpenToSeller, sellerAddressNote } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import {
@@ -323,7 +324,7 @@ function SellerHub() {
       return;
     }
     const [ord, list, revs, prof, fr, fg, str] = await Promise.all([
-      supabase.from("orders").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("seller_id", user.id).order("created_at", { ascending: false }),
       supabase.from("listings").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
       supabase.from("seller_reviews").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
       supabase.from("profiles").select("stripe_onboarding_status, pwe_enabled, pwe_max_order_value, pwe_price_usd, pwe_stamp_price_usd, payout_hold, late_shipment_count, visibility_penalty_until, selling_restricted_until").eq("id", user.id).maybeSingle(),
@@ -331,7 +332,8 @@ function SellerHub() {
       supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", user.id),
       supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("seller_id", user.id).order("created_at", { ascending: false }).limit(50),
     ]);
-    const ordersData = ord.data || [];
+    // The buyer's name and street address arrive only for orders this seller may still ship or answer for.
+    const ordersData = await attachOrderAddresses(supabase, (ord.data || []) as any[], { id: user.id });
     // Resolve buyer usernames in one batch so we can show them on each order card
     const buyerIds = Array.from(new Set(ordersData.map((o: any) => o.buyer_id).filter(Boolean)));
     let buyerMap: Record<string, string> = {};
@@ -789,7 +791,7 @@ function SellerHub() {
                     <p className="mt-2 text-[11px] text-muted-foreground">
                       Buyer: <span className="font-semibold text-foreground">@{o.buyer_username || "unknown"}</span>
                     </p>
-                    <p className="text-[11px] text-muted-foreground">Ship to: {o.ship_name}, {o.ship_address}, {o.ship_city} {o.ship_state} {o.ship_zip}</p>
+                    <p className="text-[11px] text-muted-foreground">Ship to: {orderAddressOpenToSeller(o) && o.ship_address ? `${o.ship_name}, ${o.ship_address}, ${o.ship_city} ${o.ship_state} ${o.ship_zip}` : sellerAddressNote(o)}</p>
                     {o.is_giveaway && (
                       <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[10px] font-bold text-fuchsia-300">
                         🎁 Giveaway shipment · host pays shipping

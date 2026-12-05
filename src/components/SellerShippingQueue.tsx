@@ -1,6 +1,7 @@
 import { isPackableOrder } from "@/lib/shippingQueue";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { attachOrderAddresses } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import { markOrderPacked, markOrderReady, PREP_LABEL, type PrepStatus } from "@/lib/shipping";
 import { Package, Box, Truck, CheckCircle2, ScanLine, Clock, Copy, ExternalLink, Search } from "lucide-react";
@@ -57,7 +58,7 @@ export function SellerShippingQueue() {
     // orders has no database link to profiles, so buyer names come from the public projection in a second read.
     const { data } = await supabase
       .from("orders")
-      .select("id,title,buyer_id,prep_status,payment_status,status,tracking_number,created_at,ship_name,ship_city,ship_state,ship_country")
+      .select("id,title,buyer_id,prep_status,payment_status,status,tracking_number,created_at,ship_state,ship_country")
       .eq("seller_id", user.id)
       // Only paid, still-open orders belong in the packing queue; unpaid, cancelled and refunded ones must never be shipped.
       .eq("payment_status", "paid")
@@ -65,7 +66,7 @@ export function SellerShippingQueue() {
       .neq("prep_status", "delivered")
       .order("created_at", { ascending: false })
       .limit(100);
-    const list = (data ?? []).filter(isPackableOrder);
+    const list = await attachOrderAddresses(supabase, (data ?? []).filter(isPackableOrder), { id: user.id });
     const buyerIds = [...new Set(list.map((r) => r.buyer_id).filter((id): id is string => !!id))];
     const names = new Map<string, string>();
     if (buyerIds.length) {

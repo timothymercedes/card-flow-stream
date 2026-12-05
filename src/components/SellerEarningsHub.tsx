@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { orderAddressOpenToSeller, sellerAddressNote } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Download, ChevronRight, AlertTriangle, Wallet, Clock, CheckCircle2, ArrowDownToLine,
@@ -787,7 +788,6 @@ function OrderDetailModal({
   const b = breakdownById.get(order.id);
   const lc = getLifecycle(order);
   const buyer = buyerNames[order.buyer_id];
-  const archived = isArchivedOrder(order);
   return (
     <Dialog open={!!order} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
@@ -811,10 +811,8 @@ function OrderDetailModal({
 
           <div className="rounded-xl bg-card p-3">
             <p className="text-[10px] uppercase text-muted-foreground">Shipping address</p>
-            {archived && !isStaff ? (
-              <p className="text-[11px] italic text-muted-foreground">
-                Hidden — visible to admin only for cancelled/refunded orders.
-              </p>
+            {!isStaff && !orderAddressOpenToSeller(order) ? (
+              <p className="text-[11px] italic text-muted-foreground">{sellerAddressNote(order)}</p>
             ) : order.ship_address ? (
               <p className="text-[11px] leading-snug">
                 {order.ship_address}<br />

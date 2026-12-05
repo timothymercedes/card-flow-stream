@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { ORDER_MEMBER_COLUMNS } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { ShoppingBag, CreditCard, Package, X, MapPin, AlertTriangle, ArrowLeft } from "lucide-react";
@@ -45,7 +46,7 @@ function Cart() {
     // Combine shipping per seller and apply card/package rules before showing totals.
     await syncShipping().catch(() => null);
     const { data } = await supabase.from("orders")
-      .select("*")
+      .select(ORDER_MEMBER_COLUMNS as "*")
       .eq("buyer_id", user.id)
       .eq("payment_status", "awaiting_payment")
       .order("created_at", { ascending: false });
