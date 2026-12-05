@@ -121,9 +121,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Desktop nav: all primary + seller hub when applicable
   const DESKTOP_VISIBLE = ["/", "/live", "/market", "/shop", "/bazaar", "/vault"];
-  // On the homepage these links and Sell live in the hero instead, so they are not shown twice.
+  // The homepage hero carries the one Sign Up button, so the top bar keeps only Sign In there.
   const onHome = loc.pathname === "/";
-  const desktopNav = onHome ? [] : PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to));
+  const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to));
   const desktopMore = [
     ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to)),
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
@@ -190,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Right cluster */}
           <div className="flex shrink-0 items-center gap-1">
-            {!onHome && <SellMenu />}
+            <SellMenu />
             {!tutorial && user && isStaff && <AdminAlertBadge />}
             {!tutorial && user && <NotificationBell />}
             {!tutorial && user && <XPBadge />}
@@ -209,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!user && !tutorial ? (
               <div className="flex items-center gap-1">
                 <Button asChild variant="ghost" size="sm" className="h-11 px-2 sm:h-9 sm:px-3"><Link to="/auth" search={{ returnTo: loc.href, mode: "signin" } as any}>{t("auth.signIn", "Sign In")}</Link></Button>
-                <Button asChild size="sm" className="hidden h-9 sm:inline-flex"><Link to="/auth" search={{ returnTo: loc.href, mode: "signup" } as any}>{t("home.cta_sign_up", "Sign Up")}</Link></Button>
+                {!onHome && <Button asChild size="sm" className="hidden h-9 sm:inline-flex"><Link to="/auth" search={{ returnTo: loc.href, mode: "signup" } as any}>{t("home.cta_sign_up", "Sign Up")}</Link></Button>}
               </div>
             ) : (<>
             <Sheet open={accountOpen} onOpenChange={setAccountOpen}>

@@ -16,4 +16,4 @@
 - Store QR download/print is owner-only; visitors get copy/share link only.
 - Seller name/picture in badges, rails and host cards comes from fetchSellerBasics (src/lib/sellerBasics.ts): members read profiles, signed-out visitors the public projection, because profiles/vault_cards refuse visitors and a refused read must never blank a page or show an outage.
 - BetaGate returns one stable wrapper for every pass-through state and covers the page while the server check runs; unmounting the page there restarted it and wiped half-typed input.
-- On the homepage only, the hero shows Live, Market, PB Store, PB Bazaar, Vault and Sell (shared SellMenu), and AppShell hides its own copies there so navigation is never doubled; other pages keep the top-bar links.
+- Homepage hero (HomeHero) is built from real links: five pills, Watch Live/Sign Up and ten tiles whose destinations live in src/lib/homeHeroLinks.ts and are tested against existing departments; the top bar hides its Sign Up on the homepage only, so there is one registration button and no invented route.

@@ -1,0 +1,130 @@
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Gavel, Play, Radio, ShoppingCart, Tag, UserPlus } from "lucide-react";
+import { SellMenu } from "@/components/SellMenu";
+import { brandLogo, BRAND_LOGO_SIZE } from "@/lib/brand";
+import { HERO_AUCTIONS_SEARCH, HERO_BID_SEARCH, HERO_BUY_NOW_SEARCH, HERO_TILES, type HeroTile, type HeroTileKey } from "@/lib/homeHeroLinks";
+import displayLeft from "@/assets/hero/display-left.webp";
+import displayRight from "@/assets/hero/display-right.webp";
+import tradingCards from "@/assets/hero/tile-trading-cards.webp";
+import collectibles from "@/assets/hero/tile-collectibles.webp";
+import electronics from "@/assets/hero/tile-electronics.webp";
+import gaming from "@/assets/hero/tile-gaming.webp";
+import sneakers from "@/assets/hero/tile-sneakers.webp";
+import apparel from "@/assets/hero/tile-apparel.webp";
+import homeKitchen from "@/assets/hero/tile-home-kitchen.webp";
+import toys from "@/assets/hero/tile-toys.webp";
+import beauty from "@/assets/hero/tile-beauty.webp";
+import more from "@/assets/hero/tile-more.webp";
+
+// Generic, unbranded product art on black; mix-blend-screen lets the black fall away.
+const TILE_ART: Record<HeroTileKey, string> = {
+  "trading-cards": tradingCards, collectibles, electronics, gaming, sneakers, apparel,
+  "home-kitchen": homeKitchen, toys, beauty, more,
+};
+
+const TILE = "hero-tile group flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-center lg:py-3";
+
+function TileBody({ tile }: { tile: HeroTile }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <img src={TILE_ART[tile.key]} alt="" width={224} height={224} loading="lazy"
+        className="aspect-square w-full max-w-16 mix-blend-screen motion-safe:transition-transform motion-safe:group-hover:scale-110 lg:max-w-20" />
+      <span className="w-full text-[10px] font-bold leading-tight tracking-tight sm:text-sm">{t(`home.tile_${tile.key}`, tile.label)}</span>
+    </>
+  );
+}
+
+function Tile({ tile }: { tile: HeroTile }) {
+  if (tile.kind === "department") {
+    return (
+      <Link to="/marketplace/$department" params={{ department: tile.slug }} search={tile.subcategory ? { subcategory: tile.subcategory } : {}} className={TILE}>
+        <TileBody tile={tile} />
+      </Link>
+    );
+  }
+  if (tile.kind === "bazaar") {
+    return <Link to="/bazaar" search={{ dept: tile.dept }} className={TILE}><TileBody tile={tile} /></Link>;
+  }
+  return <Link to="/market" className={TILE}><TileBody tile={tile} /></Link>;
+}
+
+/**
+ * Homepage hero: official logo, headline, five shortcut pills, Watch Live / Sign Up and
+ * ten category tiles. Every control is a real link or button to an existing page.
+ */
+export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: ReactNode }) {
+  const { t } = useTranslation();
+  const part2 = t("home.headline_part_2");
+  const cut = part2.lastIndexOf(" ");
+  const pillIcon = "h-4 w-4 shrink-0 text-gold";
+  return (
+    <header className="hero-stage relative isolate overflow-hidden border-b border-gold/25">
+      <div aria-hidden="true" className="hero-gold-arcs pointer-events-none absolute inset-0 -z-10" />
+
+      <div className="relative mx-auto grid w-full max-w-7xl items-end gap-4 px-3 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)] lg:px-6 lg:pt-8">
+        <img src={displayLeft} alt="" width={640} height={800} loading="lazy"
+          className="hidden h-auto w-full max-w-80 justify-self-start mix-blend-screen lg:block" />
+
+        <div className="flex min-w-0 flex-col items-center text-center">
+          <img src={brandLogo} alt="PullBid Live" width={BRAND_LOGO_SIZE.width} height={BRAND_LOGO_SIZE.height} fetchPriority="high"
+            className="hero-logo h-36 w-auto max-w-full sm:h-48 lg:h-64" />
+          <h1 className="mt-2 text-2xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
+            {t("home.headline_part_1")}{" "}
+            {cut > 0 ? <>{part2.slice(0, cut)} <span className="gold-text">{part2.slice(cut + 1)}</span></> : <span className="gold-text">{part2}</span>}
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-foreground/85 lg:text-base">{t("home.subheadline")}</p>
+
+          <nav aria-label={t("home.hero_nav", "Shop, sell and bid")} className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link to="/live" className="hero-pill">
+              <Radio className="h-4 w-4 shrink-0 text-live" aria-hidden="true" />{t("home.pill_live_shopping", "Live Shopping")}
+            </Link>
+            <Link to="/market" search={HERO_BUY_NOW_SEARCH} className="hero-pill">
+              <ShoppingCart className={pillIcon} aria-hidden="true" />{t("home.pill_buy_now", "Buy Now")}
+            </Link>
+            <SellMenu renderTrigger={(open) => (
+              <button type="button" onClick={open} className="hero-pill">
+                <Tag className={pillIcon} aria-hidden="true" />{t("nav.sell")}
+              </button>
+            )} />
+            <Link to="/market" search={HERO_BID_SEARCH} className="hero-pill">
+              <Gavel className={pillIcon} aria-hidden="true" />{t("home.pill_bid", "Bid")}
+            </Link>
+            <Link to="/market" search={HERO_AUCTIONS_SEARCH} className="hero-pill">
+              <Gavel className={pillIcon} aria-hidden="true" />{t("home.pill_auctions", "Auctions")}
+            </Link>
+          </nav>
+
+          <div className="mt-4 grid w-full max-w-lg grid-cols-2 gap-3">
+            <Link to="/live" className="hero-cta-gold flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">
+              <Play className="h-5 w-5 fill-current" aria-hidden="true" />{t("home.cta_watch_live")}
+            </Link>
+            {signedIn ? (
+              <Link to="/market" className="hero-cta-dark flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">{t("home.cta_browse_market")}</Link>
+            ) : (
+              <Link to="/auth" search={{ mode: "signup" }} className="hero-cta-dark flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">
+                <UserPlus className="h-5 w-5" aria-hidden="true" />{t("home.cta_sign_up")}
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <img src={displayRight} alt="" width={640} height={800} loading="lazy"
+          className="hidden h-auto w-full max-w-80 justify-self-end mix-blend-screen lg:block" />
+      </div>
+
+      <nav aria-label={t("home.hero_categories", "Shop by category")} className="relative mx-auto mt-5 grid w-full max-w-7xl grid-cols-5 gap-1.5 px-3 sm:gap-2 lg:grid-cols-10 lg:gap-3 lg:px-6">
+        {HERO_TILES.map((tile) => <Tile key={tile.key} tile={tile} />)}
+      </nav>
+
+      <p className="relative mt-5 px-3 text-center text-xs font-black uppercase italic tracking-[0.3em] sm:text-sm lg:text-base">
+        {t("home.hero_tagline_start", "Where")} <span className="text-live">{t("home.hero_tagline_accent", "every")}</span> {t("home.hero_tagline_end", "bid can hit")}
+      </p>
+
+      {extras ? <div className="relative mx-auto mt-4 w-full max-w-md px-3">{extras}</div> : null}
+      <div className="h-5" />
+    </header>
+  );
+}
