@@ -57,7 +57,8 @@ describe("digest endpoint with the gate", () => {
   it("the off-hour call answers skipped and reads nothing, sends nothing", async () => {
     const res = await call("2027-07-01T14:00:10Z", BODY);
     expect(await res.json()).toEqual({ ok: true, skipped: "outside_local_hour" });
-    expect(effects.calls.filter((c) => !c.includes("scheduled_job_runs") && c !== "db:admin.from" && !c.endsWith(".insert"))).toEqual([]);
+    // Only the run-history bookkeeping (open the run, close the run) may touch the database.
+    expect(effects.calls.filter((c) => c !== "db:admin.from" && !c.startsWith("db:admin.from.insert") && !c.startsWith("db:admin.from.update"))).toEqual([]);
     expect(effects.calls).not.toContain("email");
   });
   it("the on-hour call runs the digest", async () => {

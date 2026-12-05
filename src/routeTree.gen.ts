@@ -64,6 +64,7 @@ import { Route as AdminPushSubscriptionsRouteImport } from './routes/admin.push-
 import { Route as AdminRecoveryRouteImport } from './routes/admin.recovery'
 import { Route as AdminSaleEvidenceRouteImport } from './routes/admin.sale-evidence'
 import { Route as AdminShippingHealthRouteImport } from './routes/admin.shipping-health'
+import { Route as AdminTaxRouteImport } from './routes/admin.tax'
 import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminFinanceRouteImport } from './routes/admin_.finance'
@@ -103,6 +104,7 @@ import { Route as SellerInsightsRouteImport } from './routes/seller.insights'
 import { Route as SellerInsuranceRouteImport } from './routes/seller.insurance'
 import { Route as SellerShippingRouteImport } from './routes/seller.shipping'
 import { Route as SellerShippingAnalyticsRouteImport } from './routes/seller.shipping-analytics'
+import { Route as SellerTaxFormRouteImport } from './routes/seller.tax-form'
 import { Route as ShowsIndexRouteImport } from './routes/shows.index'
 import { Route as ShowsIdRouteImport } from './routes/shows.$id'
 import { Route as StoreUsernameRouteImport } from './routes/store.$username'
@@ -424,6 +426,11 @@ const AdminShippingHealthRoute = AdminShippingHealthRouteImport.update({
   path: '/shipping-health',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminTaxRoute = AdminTaxRouteImport.update({
+  id: '/tax',
+  path: '/tax',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminTradesRoute = AdminTradesRouteImport.update({
   id: '/trades',
   path: '/trades',
@@ -620,6 +627,11 @@ const SellerShippingRoute = SellerShippingRouteImport.update({
 const SellerShippingAnalyticsRoute = SellerShippingAnalyticsRouteImport.update({
   id: '/seller/shipping-analytics',
   path: '/seller/shipping-analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SellerTaxFormRoute = SellerTaxFormRouteImport.update({
+  id: '/seller/tax-form',
+  path: '/seller/tax-form',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShowsIndexRoute = ShowsIndexRouteImport.update({
@@ -906,6 +918,7 @@ export interface FileRoutesByFullPath {
   '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
+  '/admin/tax': typeof AdminTaxRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
@@ -939,6 +952,7 @@ export interface FileRoutesByFullPath {
   '/seller/insurance': typeof SellerInsuranceRoute
   '/seller/shipping': typeof SellerShippingRoute
   '/seller/shipping-analytics': typeof SellerShippingAnalyticsRoute
+  '/seller/tax-form': typeof SellerTaxFormRoute
   '/shows/$id': typeof ShowsIdRouteWithChildren
   '/store/$username': typeof StoreUsernameRoute
   '/stories/archive': typeof StoriesArchiveRoute
@@ -1042,6 +1056,7 @@ export interface FileRoutesByTo {
   '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
+  '/admin/tax': typeof AdminTaxRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
@@ -1075,6 +1090,7 @@ export interface FileRoutesByTo {
   '/seller/insurance': typeof SellerInsuranceRoute
   '/seller/shipping': typeof SellerShippingRoute
   '/seller/shipping-analytics': typeof SellerShippingAnalyticsRoute
+  '/seller/tax-form': typeof SellerTaxFormRoute
   '/shows/$id': typeof ShowsIdRouteWithChildren
   '/store/$username': typeof StoreUsernameRoute
   '/stories/archive': typeof StoriesArchiveRoute
@@ -1181,6 +1197,7 @@ export interface FileRoutesById {
   '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
+  '/admin/tax': typeof AdminTaxRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin_/finance': typeof AdminFinanceRoute
@@ -1214,6 +1231,7 @@ export interface FileRoutesById {
   '/seller/insurance': typeof SellerInsuranceRoute
   '/seller/shipping': typeof SellerShippingRoute
   '/seller/shipping-analytics': typeof SellerShippingAnalyticsRoute
+  '/seller/tax-form': typeof SellerTaxFormRoute
   '/shows/$id': typeof ShowsIdRouteWithChildren
   '/store/$username': typeof StoreUsernameRoute
   '/stories_/archive': typeof StoriesArchiveRoute
@@ -1321,6 +1339,7 @@ export interface FileRouteTypes {
     | '/admin/recovery'
     | '/admin/sale-evidence'
     | '/admin/shipping-health'
+    | '/admin/tax'
     | '/admin/trades'
     | '/admin/vehicles'
     | '/admin/finance'
@@ -1354,6 +1373,7 @@ export interface FileRouteTypes {
     | '/seller/insurance'
     | '/seller/shipping'
     | '/seller/shipping-analytics'
+    | '/seller/tax-form'
     | '/shows/$id'
     | '/store/$username'
     | '/stories/archive'
@@ -1457,6 +1477,7 @@ export interface FileRouteTypes {
     | '/admin/recovery'
     | '/admin/sale-evidence'
     | '/admin/shipping-health'
+    | '/admin/tax'
     | '/admin/trades'
     | '/admin/vehicles'
     | '/admin/finance'
@@ -1490,6 +1511,7 @@ export interface FileRouteTypes {
     | '/seller/insurance'
     | '/seller/shipping'
     | '/seller/shipping-analytics'
+    | '/seller/tax-form'
     | '/shows/$id'
     | '/store/$username'
     | '/stories/archive'
@@ -1595,6 +1617,7 @@ export interface FileRouteTypes {
     | '/admin/recovery'
     | '/admin/sale-evidence'
     | '/admin/shipping-health'
+    | '/admin/tax'
     | '/admin/trades'
     | '/admin/vehicles'
     | '/admin_/finance'
@@ -1628,6 +1651,7 @@ export interface FileRouteTypes {
     | '/seller/insurance'
     | '/seller/shipping'
     | '/seller/shipping-analytics'
+    | '/seller/tax-form'
     | '/shows/$id'
     | '/store/$username'
     | '/stories_/archive'
@@ -1751,6 +1775,7 @@ export interface RootRouteChildren {
   SellerInsuranceRoute: typeof SellerInsuranceRoute
   SellerShippingRoute: typeof SellerShippingRoute
   SellerShippingAnalyticsRoute: typeof SellerShippingAnalyticsRoute
+  SellerTaxFormRoute: typeof SellerTaxFormRoute
   ShowsIdRoute: typeof ShowsIdRouteWithChildren
   StoriesArchiveRoute: typeof StoriesArchiveRoute
   StudioIdRoute: typeof StudioIdRoute
@@ -2181,6 +2206,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminShippingHealthRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/tax': {
+      id: '/admin/tax'
+      path: '/tax'
+      fullPath: '/admin/tax'
+      preLoaderRoute: typeof AdminTaxRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/trades': {
       id: '/admin/trades'
       path: '/trades'
@@ -2452,6 +2484,13 @@ declare module '@tanstack/react-router' {
       path: '/seller/shipping-analytics'
       fullPath: '/seller/shipping-analytics'
       preLoaderRoute: typeof SellerShippingAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/seller/tax-form': {
+      id: '/seller/tax-form'
+      path: '/seller/tax-form'
+      fullPath: '/seller/tax-form'
+      preLoaderRoute: typeof SellerTaxFormRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shows/': {
@@ -2765,6 +2804,7 @@ interface AdminRouteChildren {
   AdminRecoveryRoute: typeof AdminRecoveryRoute
   AdminSaleEvidenceRoute: typeof AdminSaleEvidenceRoute
   AdminShippingHealthRoute: typeof AdminShippingHealthRoute
+  AdminTaxRoute: typeof AdminTaxRoute
   AdminTradesRoute: typeof AdminTradesRoute
   AdminVehiclesRoute: typeof AdminVehiclesRoute
   AdminBazaarPreviewIdRoute: typeof AdminBazaarPreviewIdRoute
@@ -2785,6 +2825,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRecoveryRoute: AdminRecoveryRoute,
   AdminSaleEvidenceRoute: AdminSaleEvidenceRoute,
   AdminShippingHealthRoute: AdminShippingHealthRoute,
+  AdminTaxRoute: AdminTaxRoute,
   AdminTradesRoute: AdminTradesRoute,
   AdminVehiclesRoute: AdminVehiclesRoute,
   AdminBazaarPreviewIdRoute: AdminBazaarPreviewIdRoute,
@@ -2915,6 +2956,7 @@ const rootRouteChildren: RootRouteChildren = {
   SellerInsuranceRoute: SellerInsuranceRoute,
   SellerShippingRoute: SellerShippingRoute,
   SellerShippingAnalyticsRoute: SellerShippingAnalyticsRoute,
+  SellerTaxFormRoute: SellerTaxFormRoute,
   ShowsIdRoute: ShowsIdRouteWithChildren,
   StoriesArchiveRoute: StoriesArchiveRoute,
   StudioIdRoute: StudioIdRoute,

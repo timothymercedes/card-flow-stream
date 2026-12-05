@@ -1,4 +1,9 @@
-# Tax Stage 3 — review candidate (Dec 4 2026) — NOT wired into the app, NOT applied
+# Tax Stage 3 — review candidate (Dec 4 2026, updated Dec 5) — NOT applied, switch closed
+
+Update Dec 5: the rule files and their tests moved to `src/lib/tax/stage3/` (run with the app tests). The
+checkout tax engine, the seller tax form (`/seller/tax-form`) and the owner tax screen (`/admin/tax`) are
+prepared in the held work behind `TAX_STAGE3_RELEASED` (not set). Current status and remaining steps:
+`docs/production-approval-package.md`, section F. The file table below names the old locations.
 
 Kept outside application imports and migration folders. Nothing here changes checkout, orders, balances
 or the shared database.

@@ -56,3 +56,26 @@ second call during a run answers "another worker holds the lease" (22 such answe
 1. Apply the run-history table (additive; rollback drops only it).
 2. Release the held scan pause + run history code.
 3. Optional: shift the three daily jobs by 2–3 minutes.
+
+## Addendum — Dec 5 2026, 00:05 UTC (final pre-release cycle; nothing live was changed)
+
+Live records, last 6 hours (18:00–24:00 UTC Dec 4): 551 scheduler calls — 206 answered 200, 340 "timed out"
+at 5 s, 5 refused (the two retired jobs; none after 21:00).
+
+| Question | Answer from live records |
+|---|---|
+| Actual completion times | Catalog scan: starts on the minute, its own record shows it finishing ~40 s later (e.g. 23:50:00 → 23:50:39). Other jobs answer inside 5 s (200s). |
+| Timeouts | All 340 are the scheduler's 5-second wait. Every ordinary minute has exactly one call (the scan) and it "times out" every time; the work continues. |
+| Retries | The scheduler never retries. The scan is simply called again the next minute. |
+| Overlapping runs | None: a second scan call during a run is turned away by the lease. |
+| Failures | 0 server errors in the window. CJ allowance used up all day ("Used today: 98620, Remaining: 0"); 0 products processed since 10:36 UTC. |
+| Shopify sync (job 30), reported "timed out" at 18:23 and 21:23 | The 21:23 run COMPLETED: all 7,211 Shopify options carry a sync time of 21:23:30. The 18:23 run cannot be proven either way — each run overwrites the previous sync time and nothing else records it. The next run (00:23 UTC Dec 5) had not happened when this was written. |
+
+Why per-run proof is missing for everything except the scan: nothing durable records a run. The revised
+run history (opened at start, closed at finish) is what will show completion times, cut-off runs, overlaps
+and repeats for every job once approved.
+
+Defect found in the code that is live today: when CJ refuses a request for lack of allowance, the scan can
+(a) reject a good option because its shipping quote was refused, and hide a published product for it,
+(b) record a product as "error" and move past it in the catalog walk, (c) use up a backfill attempt.
+Seven "error" outcomes were recorded at 03:31 UTC on Dec 4. Fixed in the held work only.

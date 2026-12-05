@@ -30,3 +30,15 @@ still owed or a refund is unfinished.
 charge), the app's refund router on real test payments, and platform/seller ledger checks.
 Open item: nothing re-reads a refund that Stripe fails after first accepting it; acting on Stripe's signed
 "refund failed" notification needs its own approval.
+
+## Late refund failure (Dec 5 2026) — `stage2c_late_refund_failure.sql`, NOT applied
+Apply order is now `migration.sql` → `stage2_reserve_holds.sql` → `stage2c_late_refund_failure.sql`; all three
+are required by the held app code. Rollback in reverse.
+- App: `src/lib/refundRecovery.ts` (rules), `src/lib/refundRecovery.server.ts` (re-read, alerts, re-send, sweep).
+  Not connected to any schedule or Stripe notification.
+- Checks: `scripts/refund-reversal-first/run-stage2c.sh` (45 PASS lines), `src/lib/refundRecovery.test.ts` (18).
+- Stripe Test Mode: `bun scripts/refund-reversal-first/run-late-failure.ts` → `stripe_test_mode_late_failure_results.txt`
+  (7 passed). Stripe fails the test refund ~2 minutes after accepting it, and then refuses any further
+  refund to that card, so a late-failed card refund ends with staff refunding another way.
+- Still needs approval: connecting it (notification / sweep), reopening the real order and tax ledger entry,
+  and the business rule for paying a buyer whose card cannot be refunded.
