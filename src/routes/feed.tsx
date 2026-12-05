@@ -1,11 +1,14 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { AppShell } from "@/components/AppShell";
-import { Pencil, Trash2, History, X, Check, Sparkles, Plus, MessageCircle, Send } from "lucide-react";
+import { Pencil, Trash2, History, X, Check, Sparkles, Plus, MessageCircle, Send, ImagePlus } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { publishFeedPhoto } from "@/lib/feedPhoto.functions";
+import { FEED_PHOTO_BUCKET, FEED_PHOTO_TYPES, feedPhotoFileProblem, feedPhotoPath } from "@/lib/feedPhoto";
 import { toast } from "sonner";
 import { StoryRail } from "@/components/StoryRail";
 import { SellerBadge } from "@/components/SellerBadge";
@@ -15,7 +18,7 @@ import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute("/feed")({ component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
-type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean };
+type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean; moderation_status?: string };
 type Edit = { id: string; post_id: string; prev_caption: string | null; prev_image_url: string | null; action: string; edited_at: string };
 type HypePost = { id: string; title: string; body: string; category: string | null; image_url: string | null; created_at: string; source: string };
 
@@ -35,6 +38,26 @@ function Feed() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [newAllowComments, setNewAllowComments] = useState(true);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const publishPhoto = useServerFn(publishFeedPhoto);
+
+  useEffect(() => {
+    if (!photo) { setPhotoUrl(null); return; }
+    const url = URL.createObjectURL(photo);
+    setPhotoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  function choosePhoto(file: File | undefined) {
+    if (photoInput.current) photoInput.current.value = "";
+    if (!file) return;
+    const problem = feedPhotoFileProblem(file);
+    if (problem) { toast.error(problem); return; }
+    setPhoto(file);
+  }
 
   async function load() {
     const [{ data: ps }, { data: hs }] = await Promise.all([
@@ -58,13 +81,36 @@ function Feed() {
 
   async function post() {
     if (!requireAuth("post to the feed")) return;
-    if (!profile) return;
-    if (!caption.trim()) return;
-    await supabase.from("posts").insert({ user_id: profile.id, username: profile.username, caption, allow_comments: newAllowComments });
-    setCaption("");
-    setNewAllowComments(true);
-    load();
-    toast.success("Posted!");
+    if (!profile || posting) return;
+    const text = caption.trim();
+    if (!text && !photo) return;
+    setPosting(true);
+    try {
+      if (photo) {
+        const extension = FEED_PHOTO_TYPES[photo.type];
+        if (!extension) throw new Error("Choose a JPG, PNG or WebP photo.");
+        const path = feedPhotoPath(profile.id, crypto.randomUUID(), extension);
+        const up = await supabase.storage.from(FEED_PHOTO_BUCKET).upload(path, photo, { contentType: photo.type, upsert: false });
+        if (up.error) throw new Error("Photo upload failed. Please try again.");
+        let res: Awaited<ReturnType<typeof publishPhoto>>;
+        try { res = await publishPhoto({ data: { path, caption: text, allowComments: newAllowComments } }); }
+        catch (e) { await supabase.storage.from(FEED_PHOTO_BUCKET).remove([path]); throw e; }
+        if (!res.ok) { toast.error(`Photo not posted: ${res.reason}`); return; }
+        toast.success(res.status === "pending" ? "Posted — others will see it once the photo is reviewed" : "Posted!");
+      } else {
+        const { error } = await supabase.from("posts").insert({ user_id: profile.id, username: profile.username, caption: text, allow_comments: newAllowComments });
+        if (error) throw new Error("Couldn't post. Please try again.");
+        toast.success("Posted!");
+      }
+      setCaption("");
+      setPhoto(null);
+      setNewAllowComments(true);
+      load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't post. Please try again.");
+    } finally {
+      setPosting(false);
+    }
   }
 
   async function toggleAllowComments(p: Post) {
@@ -77,7 +123,7 @@ function Feed() {
 
   async function saveEdit(p: Post) {
     if (!user || user.id !== p.user_id) return;
-    if (!editText.trim()) return toast.error("Caption required");
+    if (!editText.trim() && !p.image_url) return toast.error("Caption required");
     await supabase.from("post_edits").insert({
       post_id: p.id, user_id: user.id,
       prev_caption: p.caption, prev_image_url: p.image_url, action: "edit",
@@ -174,7 +220,7 @@ function Feed() {
         </div>
 
         <div className="mb-4 rounded-xl bg-card p-3">
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? "Share an update..." : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none disabled:opacity-50" />
+          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo ? "Write a caption..." : "Share an update...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none disabled:opacity-50" />
           <div className="mt-2 flex items-center justify-between">
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
               <input
@@ -185,8 +231,18 @@ function Feed() {
               />
               Allow comments
             </label>
-            <button onClick={post} disabled={!user || !caption.trim()} className="rounded-lg bg-primary px-6 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">Post</button>
+            <div className="flex items-center gap-2">
+              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" data-testid="feed-photo-file" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+              <Button type="button" variant="outline" size="sm" disabled={!user || posting} onClick={() => photoInput.current?.click()}><ImagePlus />{photo ? "Change photo" : "Add photo"}</Button>
+              <button onClick={post} disabled={!user || posting || (!caption.trim() && !photo)} className="rounded-lg bg-primary px-6 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{posting ? "Posting…" : "Post"}</button>
+            </div>
           </div>
+          {photoUrl && (
+            <div className="relative mt-3 w-fit">
+              <img src={photoUrl} alt="Photo to post" className="max-h-56 rounded-lg object-contain" />
+              <Button type="button" variant="secondary" size="icon" aria-label="Remove photo" disabled={posting} className="absolute right-1 top-1 h-7 w-7" onClick={() => setPhoto(null)}><X /></Button>
+            </div>
+          )}
         </div>
 
         {merged.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing yet</p>}
@@ -218,12 +274,12 @@ function Feed() {
             return (
               <div id={`post-${p.id}`} key={p.id} className="relative rounded-xl bg-card p-3">
                   <div className="flex items-center justify-between">
-                  <SellerBadge sellerId={p.user_id} username={p.username} />
+                  <div className="flex min-w-0 items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} />{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
                   <div className="flex items-center gap-1">
                     <button onClick={() => openHistory(p)} className="rounded-full p-1 text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>
                     {mine && !isEditing && (
                       <>
-                        <button onClick={() => { setEditingId(p.id); setEditText(p.caption); setEditAllowComments(p.allow_comments); }} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button aria-label={p.image_url ? "Edit caption" : "Edit post"} title={p.image_url ? "Edit caption" : "Edit post"} onClick={() => { setEditingId(p.id); setEditText(p.caption); setEditAllowComments(p.allow_comments); }} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
                         <button onClick={() => remove(p)} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><Trash2 className="h-3.5 w-3.5" /></button>
                       </>
                     )}
@@ -231,7 +287,7 @@ function Feed() {
                 </div>
                 {isEditing ? (
                   <div className="mt-1">
-                    <textarea value={editText} onChange={(e) => setEditText(e.target.value)} rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none" />
+                    <textarea aria-label="Caption" value={editText} onChange={(e) => setEditText(e.target.value)} rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none" />
                     <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                       <input
                         type="checkbox"

@@ -19,7 +19,7 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
   if (!posts.length) return null;
 
   const save = async (p: FeedPost) => {
-    if (!text.trim()) return toast.error('Write something first.');
+    if (!text.trim() && !p.image_url) return toast.error('Write something first.');
     setBusy(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
