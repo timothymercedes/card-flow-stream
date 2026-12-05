@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { safeAlertText } from "@/lib/alertText";
+import { LIVE_START_ALERT_EVENT, liveStartAlertEligibility, ownsLiveStartAlert } from "@/lib/liveStartAlert";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -20,11 +21,37 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
 
       const { data: stream } = await supabaseAdmin
         .from("live_streams")
-        .select("id, seller_id, title")
+        .select("id, seller_id, title, status, is_active, ended_at")
         .eq("id", data.streamId)
         .maybeSingle();
-      if (!stream || stream.seller_id !== sellerId) {
-        return { sent: 0, cleaned: 0, skipped: "not-owner" as const };
+
+      // Followers are alerted only for a show that is really live, once per show,
+      // and a limited number of times a day, so this cannot be replayed as spam.
+      const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
+      const recent = await supabaseAdmin
+        .from("audit_log").select("id", { count: "exact", head: true })
+        .eq("event_type", LIVE_START_ALERT_EVENT).eq("actor_id", sellerId).gte("created_at", dayAgo);
+      const skip = liveStartAlertEligibility({
+        callerId: sellerId,
+        sellerId: stream?.seller_id,
+        status: stream?.status,
+        isActive: stream?.is_active,
+        endedAt: stream?.ended_at,
+        alertsInLastDay: recent.error ? Number.POSITIVE_INFINITY : recent.count ?? 0,
+      });
+      if (!stream || skip) return { sent: 0, cleaned: 0, skipped: skip ?? ("not-owner" as const) };
+
+      const claim = await supabaseAdmin
+        .from("audit_log")
+        .insert({ event_type: LIVE_START_ALERT_EVENT, actor_id: sellerId, stream_id: stream.id })
+        .select("id").single();
+      if (claim.error || !claim.data) return { sent: 0, cleaned: 0, skipped: "already-sent" as const };
+      const earliest = await supabaseAdmin
+        .from("audit_log").select("id")
+        .eq("event_type", LIVE_START_ALERT_EVENT).eq("stream_id", stream.id)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1).maybeSingle();
+      if (earliest.error || !ownsLiveStartAlert(claim.data.id, earliest.data?.id)) {
+        return { sent: 0, cleaned: 0, skipped: "already-sent" as const };
       }
 
       const { data: profile } = await supabaseAdmin
