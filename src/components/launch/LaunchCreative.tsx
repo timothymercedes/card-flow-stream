@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import logo from "@/assets/logo.png";
+import { brandMark as logo } from "@/lib/brand";
 import { departmentPhotography } from "@/lib/departmentPhotography";
 import { LAUNCH_COPY, storeCtas, type LaunchCampaign } from "@/lib/launchCampaign";
 

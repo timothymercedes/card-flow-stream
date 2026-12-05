@@ -37,7 +37,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
-import logo from "@/assets/logo.png";
+import { brandMark as logo } from "@/lib/brand";
 import { CategoryMenu } from '@/components/CategoryMenu';
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
 import { AdministrationLegacyShell } from '@/components/admin/AdministrationLegacyShell';

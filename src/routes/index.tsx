@@ -31,6 +31,8 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Explore category shopping, live auctions and collectible discoveries on PullBid Live." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: "https://pullbidlive.com/social-share.jpg" },
+      { name: "twitter:image", content: "https://pullbidlive.com/social-share.jpg" },
     ],
   }),
 });

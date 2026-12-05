@@ -8,7 +8,7 @@ import { orderedDepartments } from '@/lib/departmentInterests';
 import { departmentDisplayLabel } from '@/lib/departmentPhotography';
 import { useAuth } from '@/hooks/useAuth';
 import { DepartmentChoiceDialog, type ChoiceDept } from '@/components/DepartmentChoiceDialog';
-import logo from '@/assets/logo.png';
+import { brandMark as logo } from "@/lib/brand";
 
 export function CategoryMenu({className = '', compact = false}: {className?: string; compact?: boolean}) {
   const [open, setOpen] = useState(false);

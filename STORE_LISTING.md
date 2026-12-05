@@ -137,7 +137,7 @@ Sources: Apple "Screenshot specifications" (App Store Connect Help) and Google "
 | iPhone, large display (6.9") | 1320×2868 (also accepted: 1290×2796, 1260×2736) | 1–10 | Yes — Apple scales this set to every smaller iPhone | 5 of 6 DONE Dec 5 2026 (Files: `store-screenshots/ios-6.9-1320x2868/`); live-auction screen still missing |
 | iPhone, 6.5" | 1284×2778 or 1242×2688 | 1–10 | Only if no 6.9" set is uploaded | Not needed if the 6.9" set is uploaded |
 | iPad 13" | 2064×2752 (or 2048×2732) | 1–10 | Only if the app is offered on iPad | DECISION: iPhone-only or iPad too |
-| App Store icon | 1024×1024, no transparency | 1 | Yes | Have (`assets/icon.png`) |
+| App Store icon | 1024×1024, no transparency | 1 | Yes | Have (`branding/native/icon-only.png`) |
 | Android phone | 1080×1920 (9:16); each side 320–3840 px, long side at most 2.3× short side | 2–8 | Yes, min 2; 4+ at 1080 px or larger to be eligible for Play recommendations | 5 of 6 DONE Dec 5 2026 (Files: `store-screenshots/android-phone-1080x1920/`); live-auction screen still missing |
 | Android 7" and 10" tablet | 1080 px or larger, 9:16 or 16:9 | 4+ each | Optional | Not planned |
 | Play feature graphic | 1024×500 | 1 | Yes | DONE Dec 5 2026 (Files: `store-screenshots/play-feature-graphic-1024x500.png`); the old `play-feature-graphic.png` must not be used |

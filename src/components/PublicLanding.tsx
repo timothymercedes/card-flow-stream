@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Turnstile } from "@/components/Turnstile";
 import heroCards from "@/assets/hero-cards.jpg";
-import logo from "@/assets/logo.png";
+import { brandMark as logo } from "@/lib/brand";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export default function PublicLanding() {
@@ -248,7 +248,7 @@ function SiteNav() {
     <nav className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <Link to="/" className="flex items-center gap-2">
-          <img src={logo} alt="PullBid Live" className="h-7 w-7 rounded-md" />
+          <img src={logo} alt="PullBid Live" className="h-7 w-7 object-contain" />
           <span className="text-sm font-black tracking-tight">PullBid Live</span>
           <span className="ml-1 hidden rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary sm:inline">Beta</span>
         </Link>
@@ -426,7 +426,7 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 md:grid-cols-4">
         <div>
           <div className="flex items-center gap-2">
-            <img src={logo} alt="" className="h-7 w-7 rounded-md" />
+            <img src={logo} alt="" className="h-7 w-7 object-contain" />
             <span className="text-sm font-black tracking-tight">PullBid Live</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Live card auctions, holo drops & a global collector community.</p>

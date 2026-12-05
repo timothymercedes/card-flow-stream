@@ -8,8 +8,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "Going live now 🔴";
   const opts = {
     body: data.body || "Tap to join the stream",
-    icon: data.icon || "/favicon.ico",
-    badge: "/favicon.ico",
+    icon: data.icon || "/icon-192.png",
+    badge: "/icon-192.png",
     data: { url: data.url || "/live" },
     tag: data.tag || "going-live",
     renotify: true,

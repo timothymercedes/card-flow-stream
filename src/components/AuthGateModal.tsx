@@ -11,7 +11,7 @@ import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Mail, X } from "lucide-react";
-import logo from "@/assets/logo.png";
+import { brandMark as logo } from "@/lib/brand";
 import { beginSocialSignIn } from "@/lib/socialAuthFlow";
 
 export function AuthGateModal({

@@ -123,12 +123,12 @@ iOS — no additional secret is needed.
 ## App Store / Play Store checklist
 
 - [ ] Bump version in `ios/App/App.xcodeproj` and `android/app/build.gradle`.
-- [x] App icon + splash source assets are committed under `assets/`
-      (`icon.png` 1024², `splash.png`/`splash-dark.png` 2732², plus adaptive
+- [x] App icon + splash source assets are committed under `branding/native/`
+      (`icon-only.png` 1024², `splash.png`/`splash-dark.png` 2732², plus adaptive
       `icon-foreground.png` / `icon-background.png`). Generate the native
       icon sets with:
-      `bunx @capacitor/assets generate --assetPath assets --iconBackgroundColor "#0a0a0a" --splashBackgroundColor "#0a0a0a"`
-- [x] PWA icons (`/icon-192.png`, `/icon-512.png`, maskable, apple-touch-icon)
+      `bunx @capacitor/assets generate --assetPath branding/native --iconBackgroundColor "#0a0a0a" --splashBackgroundColor "#0a0a0a"`
+- [x] PWA icons (`/icon-192.png`, `/icon-512.png`, maskable, apple-touch-icon), all built from `branding/` by `branding/build.py`
       are generated and wired into `public/manifest.json`.
 - [ ] Privacy policy URL → use `https://pullbidlive.com/legal/privacy`.
 ## Native push — ✅ DONE (already wired)
