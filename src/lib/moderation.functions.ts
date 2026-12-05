@@ -554,16 +554,28 @@ export const reviewEvidenceFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const getEvidenceSignedUrlFn = createServerFn({ method: "POST" })
+// Evidence files are delivered by the server on each request, after checking the
+// caller is still staff. No shareable link is issued, so removing a staff
+// member's access stops their viewing immediately.
+export const getEvidenceFileFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ path: z.string().min(1).max(500) }).parse(d))
+  .inputValidator((d) => z.object({ evidenceId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
-    const { data: signed, error } = await supabaseAdmin.storage
-      .from("moderation-evidence")
-      .createSignedUrl(data.path, 600);
-    if (error) throw new Error(error.message);
-    return { url: signed.signedUrl };
+    const { data: row } = await supabaseAdmin
+      .from("moderation_evidence")
+      .select("id, storage_path, mime_type")
+      .eq("id", data.evidenceId)
+      .maybeSingle();
+    const path = (row as { storage_path?: string | null } | null)?.storage_path;
+    if (!path) throw new Error("not_found");
+    const { data: blob, error } = await supabaseAdmin.storage.from("moderation-evidence").download(path);
+    if (error || !blob) throw new Error("not_found");
+    if (blob.size > 15_000_000) throw new Error("file_too_large");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { mimeType: (row as { mime_type?: string | null }).mime_type || blob.type || "application/octet-stream", base64: btoa(bin) };
   });
 
 // ============================================================

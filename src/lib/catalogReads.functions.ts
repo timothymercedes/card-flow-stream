@@ -44,45 +44,54 @@ export const searchTcgCatalog = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
+const historyKey = (name: string, set?: string | null, number?: string | null) =>
+  `${(name || "").toLowerCase()}|${(set || "").toLowerCase()}|${(number || "").toLowerCase()}`;
+
+// Price history is staff-only in the database. A member gets it only for a
+// Vault card they are allowed to see: the card is read with the member's own
+// access, and the lookup keys come from that card, never from the request.
 export const getCardPriceHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z
-      .object({
-        keys: z.array(z.string().min(1).max(300)).max(5).default([]),
-        name: z.string().max(200).optional(),
-        tcgSet: z.string().max(120).optional(),
-        tcgNumber: z.string().max(40).optional(),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data }) => {
+  .inputValidator((d: unknown) => z.object({ vaultCardId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    type P = { captured_at: string; market_price: number | null };
+    const empty = { direct: [] as P[], fallback: [] as P[] };
+    const { data: card } = await context.supabase
+      .from("vault_cards")
+      .select("id, name, tcg_set, tcg_number, card_identity_id")
+      .eq("id", data.vaultCardId)
+      .maybeSingle();
+    if (!card) return empty;
+    const c = card as { name: string | null; tcg_set: string | null; tcg_number: string | null; card_identity_id: string | null };
+    const name = (c.name ?? "").slice(0, 200);
+    const keys = [...new Set([historyKey(name, c.tcg_set, c.tcg_number), c.card_identity_id].filter(Boolean) as string[])].map((k) => k.slice(0, 300));
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 3650).toISOString();
-    let direct: { captured_at: string; market_price: number | null }[] = [];
-    if (data.keys.length) {
+    let direct: P[] = [];
+    if (keys.length) {
       const { data: rows } = await supabaseAdmin
         .from("card_price_history")
         .select("captured_at, market_price")
-        .in("card_key", data.keys)
+        .in("card_key", keys)
         .gte("captured_at", since)
         .order("captured_at", { ascending: true })
         .limit(2500);
-      direct = (rows ?? []) as typeof direct;
+      direct = (rows ?? []) as P[];
     }
-    let fallback: typeof direct = [];
-    if (direct.filter((p) => p.market_price != null).length < 2 && data.name) {
+    let fallback: P[] = [];
+    if (direct.filter((p) => p.market_price != null).length < 2 && name) {
       let q = supabaseAdmin
         .from("card_price_history")
         .select("captured_at, market_price")
-        .ilike("name", likeSafe(data.name))
+        .ilike("name", likeSafe(name))
         .gte("captured_at", since)
         .order("captured_at", { ascending: true })
         .limit(2500);
-      if (data.tcgSet) q = q.ilike("tcg_set", `%${likeSafe(data.tcgSet)}%`);
-      if (data.tcgNumber) q = q.eq("tcg_number", data.tcgNumber);
+      if (c.tcg_set) q = q.ilike("tcg_set", `%${likeSafe(c.tcg_set)}%`);
+      if (c.tcg_number) q = q.eq("tcg_number", c.tcg_number);
       const { data: rows } = await q;
-      fallback = (rows ?? []) as typeof direct;
+      fallback = (rows ?? []) as P[];
     }
     return { direct, fallback };
   });

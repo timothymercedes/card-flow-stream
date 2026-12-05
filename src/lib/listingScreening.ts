@@ -32,3 +32,27 @@ export function isPlausibleTracking(raw: string): boolean {
   if ("01234567890123456789012345678901234567890".includes(t) || "98765432109876543210987654321098765432109".includes(t)) return false;
   return !/(TEST|FAKE|NONE|NULL|XXXX)/.test(t);
 }
+
+/** Buckets whose photos the duplicate-photo check may read. */
+export const SCREENABLE_PHOTO_BUCKETS = ["listing-images", "vault-images"] as const;
+
+/**
+ * Resolves a listing photo address to a file in our own photo storage, or null.
+ * The screening never opens a seller-chosen web address: anything not stored
+ * with us (other hosts, look-alike hosts, other buckets, odd paths) is skipped.
+ */
+export function ownStoragePhotoRef(imageUrl: unknown, storageBaseUrl: string | undefined): { bucket: string; key: string } | null {
+  if (typeof imageUrl !== "string" || !storageBaseUrl || imageUrl.length > 2000) return null;
+  let url: URL; let base: URL;
+  try { url = new URL(imageUrl); base = new URL(storageBaseUrl); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password || url.port !== base.port || url.hostname.toLowerCase() !== base.hostname.toLowerCase()) return null;
+  const prefix = "/storage/v1/object/public/";
+  if (!url.pathname.startsWith(prefix)) return null;
+  const parts = url.pathname.slice(prefix.length).split("/");
+  const bucket = parts.shift() ?? "";
+  if (!(SCREENABLE_PHOTO_BUCKETS as readonly string[]).includes(bucket) || !parts.length) return null;
+  let segs: string[];
+  try { segs = parts.map((p) => decodeURIComponent(p)); } catch { return null; }
+  if (segs.some((p) => !p || p === "." || p === ".." || /[\\/\u0000-\u001f]/.test(p))) return null;
+  return { bucket, key: segs.join("/") };
+}

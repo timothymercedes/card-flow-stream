@@ -6,7 +6,7 @@ import { TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 type Point = { captured_at: string; market_price: number };
-type Props = { name: string; tcgSet?: string | null; tcgNumber?: string | null; currentValue?: number | null; cardIdentityId?: string | null };
+type Props = { name: string; tcgSet?: string | null; tcgNumber?: string | null; currentValue?: number | null; cardIdentityId?: string | null; vaultCardId?: string | null };
 
 type RangeKey = "7D" | "30D" | "90D" | "6M" | "1Y" | "ALL";
 const RANGES: { key: RangeKey; label: string; days: number }[] = [
@@ -17,10 +17,6 @@ const RANGES: { key: RangeKey; label: string; days: number }[] = [
   { key: "1Y", label: "1Y", days: 365 },
   { key: "ALL", label: "All", days: 3650 },
 ];
-
-function keyOf(name: string, set?: string | null, number?: string | null) {
-  return `${(name || "").toLowerCase()}|${(set || "").toLowerCase()}|${(number || "").toLowerCase()}`;
-}
 
 function flatLine(value: number, days: number): Point[] {
   return [
@@ -33,7 +29,7 @@ function normalizePoint(p: { captured_at: string; market_price: number | null })
   return { captured_at: p.captured_at, market_price: Number(p.market_price) || 0 };
 }
 
-export function CardPriceChart({ name, tcgSet, tcgNumber, currentValue, cardIdentityId }: Props) {
+export function CardPriceChart({ name, tcgSet, tcgNumber, currentValue, cardIdentityId, vaultCardId }: Props) {
   const [allPoints, setAllPoints] = useState<Point[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,13 +38,10 @@ export function CardPriceChart({ name, tcgSet, tcgNumber, currentValue, cardIden
 
   const load = async () => {
     setLoading(true);
-    const keys = Array.from(new Set([keyOf(name, tcgSet, tcgNumber), cardIdentityId].filter(Boolean) as string[]));
-    // History is read through a signed-in server lookup; guests see the flat fallback.
+    // History is read through a signed-in server lookup tied to the Vault card; others see the flat fallback.
     let res: { direct: any[]; fallback: any[] } = { direct: [], fallback: [] };
     try {
-      res = await getCardPriceHistory({
-        data: { keys, name: name || undefined, tcgSet: tcgSet || undefined, tcgNumber: tcgNumber || undefined },
-      });
+      if (vaultCardId) res = await getCardPriceHistory({ data: { vaultCardId } });
     } catch {
       /* signed out or lookup unavailable */
     }
@@ -63,7 +56,7 @@ export function CardPriceChart({ name, tcgSet, tcgNumber, currentValue, cardIden
     setLoading(false);
   };
 
-  useEffect(() => { setAutoRefreshed(false); load(); /* eslint-disable-next-line */ }, [name, tcgSet, tcgNumber, cardIdentityId]);
+  useEffect(() => { setAutoRefreshed(false); load(); /* eslint-disable-next-line */ }, [name, tcgSet, tcgNumber, cardIdentityId, vaultCardId]);
 
   const refresh = async (opts?: { silent?: boolean }) => {
     setRefreshing(true);

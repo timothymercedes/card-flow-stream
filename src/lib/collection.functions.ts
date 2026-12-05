@@ -124,13 +124,18 @@ export async function computeCollectionBooks(
   const rows = cards ?? [];
 
   // Pull identity info for cards that have it (more reliable set names).
-  const identityIds = [...new Set(rows.map((r: any) => r.card_identity_id).filter(Boolean))] as string[];
+  // card_identity_id is member-editable, so a catalog entry is used only when it
+  // is a real catalog id AND its name matches the member's own card. A member
+  // cannot point a card at an unrelated entry to read its details.
+  const isUuid = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  const sameName = (a: unknown, b: unknown) => !!a && String(a).trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const identityIds = [...new Set(rows.map((r: any) => r.card_identity_id).filter(isUuid))] as string[];
   const idMap = new Map<string, any>();
   for (let i = 0; i < identityIds.length; i += 300) {
     const slice = identityIds.slice(i, i + 300);
     const { data: ids } = await catalogDb
       .from("card_identities")
-      .select("id, set_name, set_code, number, category, image_url")
+      .select("id, name, set_name, set_code, number, category, image_url")
       .in("id", slice);
     (ids ?? []).forEach((d: any) => idMap.set(d.id, d));
   }
@@ -147,7 +152,8 @@ export async function computeCollectionBooks(
   const books = new Map<string, Book>();
 
   for (const c of rows) {
-    const ident = c.card_identity_id ? idMap.get(c.card_identity_id) : null;
+    const linked = c.card_identity_id ? idMap.get(c.card_identity_id) : null;
+    const ident = linked && sameName(linked.name, c.name) ? linked : null;
     const setName = norm(ident?.set_name) || norm(c.tcg_set) || "Other Cards";
     const category = norm(ident?.category) || norm(c.category) || "Uncategorized";
     const key = `${category}|||${setName.toLowerCase()}`;

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
-import { applyDuplicateImage, decideVerdict, publishAfterScreen, type ScreenResult } from "./listingScreening";
+import { applyDuplicateImage, decideVerdict, ownStoragePhotoRef, publishAfterScreen, type ScreenResult } from "./listingScreening";
 
 const db = supabaseAdmin as any;
 async function usernames(ids: string[]): Promise<Map<string, string | null>> {
@@ -42,11 +42,14 @@ export async function screenListing(userId: string, listingId: string): Promise<
   // Duplicate photo check: the same main photo bytes already screened for a different seller goes to human review.
   let imageSha: string | null = null;
   try {
-    if (typeof listing.image_url === "string" && /^https:\/\//.test(listing.image_url)) {
-      const res = await fetch(listing.image_url);
-      if (res.ok) {
-        const buf = await res.arrayBuffer();
-        if (buf.byteLength > 0 && buf.byteLength <= 15_000_000) imageSha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    // Only photos stored with us are read, through the storage client. The saved
+    // address is seller-chosen, so it is never opened as a web address.
+    const ref = ownStoragePhotoRef(listing.image_url, process.env.SUPABASE_URL);
+    if (ref) {
+      const { data: blob } = await supabaseAdmin.storage.from(ref.bucket).download(ref.key);
+      if (blob && blob.size > 0 && blob.size <= 15_000_000) {
+        const buf = await blob.arrayBuffer();
+        imageSha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join("");
       }
     }
   } catch (e) { console.error("listing image hash failed", (e as any)?.code ?? e); }

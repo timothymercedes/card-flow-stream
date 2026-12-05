@@ -2852,7 +2852,7 @@ function Vault() {
               </div>
             )}
 
-            <CardPriceChart name={actionFor.name} tcgSet={actionFor.tcg_set} tcgNumber={actionFor.tcg_number} currentValue={actionFor.estimated_value} cardIdentityId={actionFor.card_identity_id} />
+            <CardPriceChart vaultCardId={actionFor.id} name={actionFor.name} tcgSet={actionFor.tcg_set} tcgNumber={actionFor.tcg_number} currentValue={actionFor.estimated_value} cardIdentityId={actionFor.card_identity_id} />
 
             <div className="rounded-lg bg-muted/40 p-3 space-y-2">
               <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Trade availability</p>
