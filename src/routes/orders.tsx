@@ -213,6 +213,11 @@ function Orders() {
                     {o.description && <p className="line-clamp-2 text-[11px] text-muted-foreground">{o.description}</p>}
                     <p className="text-xs font-semibold text-primary">${Number(o.amount).toFixed(2)}</p>
                     <div className="mt-0.5"><SellerBadge sellerId={o.seller_id} /></div>
+                    {o.seller_id && (
+                      <Link to="/messages/$userId" params={{ userId: o.seller_id }} search={{ ctx: `order:${o.id}` }} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                        Message seller about this order
+                      </Link>
+                    )}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <PayBadge s={pay} />
                       <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold capitalize">

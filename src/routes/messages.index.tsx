@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
-import { MessageCircle, Search, Inbox, Check, X as XIcon, PenSquare } from "lucide-react";
+import { MessageCircle, Search, Inbox, Check, X as XIcon, PenSquare, BellOff } from "lucide-react";
 import { toast } from "sonner";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { usePresence } from "@/hooks/useConversationSignals";
+import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
 
 export const Route = createFileRoute("/messages/")({ component: Messages });
 
@@ -20,6 +22,12 @@ function Messages() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeTarget, setComposeTarget] = useState<{ id: string; username: string } | null>(null);
   const [composeMsg, setComposeMsg] = useState("");
+  // History search across every conversation the member is part of.
+  const [findOpen, setFindOpen] = useState(false);
+  const [find, setFind] = useState({ q: "", person: "", from: "", to: "", type: "all" });
+  const [found, setFound] = useState<any[] | null>(null);
+  const [finding, setFinding] = useState(false);
+  const presence = usePresence(threads.map((t) => t.uid));
 
   async function load() {
     if (!user) return;
@@ -31,18 +39,27 @@ function Messages() {
     const { data } = await supabase.from("direct_messages").select("*")
       .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
       .order("created_at", { ascending: false });
+    // Mark everything that reached this device as delivered; per-conversation mute and unread markers are the member's own.
+    void (supabase.rpc as any)("dm_mark_delivered");
+    const { data: mine } = await (supabase as any).from("dm_conversation_settings").select("other_id, muted, last_read_at").eq("user_id", user.id);
+    const settingsBy = new Map<string, any>(((mine as any[]) || []).map((r) => [r.other_id, r]));
     const map = new Map<string, any>();
-    for (const m of data || []) {
+    const unread = new Map<string, number>();
+    for (const m of (data || []) as any[]) {
       const other = m.sender_id === user.id ? m.recipient_id : m.sender_id;
       const key = [m.sender_id, m.recipient_id].sort().join("-");
-      if (!acceptedPairs.has(key)) continue;
+      // Buyer/seller conversations about an order need no request.
+      if (!acceptedPairs.has(key) && m.context_type !== "order") continue;
+      acceptedPairs.add(key);
       if (!map.has(other)) map.set(other, m);
+      const lastRead = settingsBy.get(other)?.last_read_at;
+      if (m.recipient_id === user.id && !m.read && !m.deleted_at && (!lastRead || m.created_at > lastRead)) unread.set(other, (unread.get(other) || 0) + 1);
     }
     const otherIds = [...map.keys()];
     if (otherIds.length) {
       const { data: profs } = await (supabase.rpc as any)("public_profiles_by_ids", { _ids: otherIds });
       const byId = Object.fromEntries((profs || []).map((p: any) => [p.id, p]));
-      setThreads([...map.entries()].map(([uid, msg]) => ({ uid, msg, profile: byId[uid] })));
+      setThreads([...map.entries()].map(([uid, msg]) => ({ uid, msg, profile: byId[uid], unread: unread.get(uid) || 0, muted: !!settingsBy.get(uid)?.muted })));
     } else setThreads([]);
 
     const { data: reqs } = await supabase.from("message_requests").select("*")
@@ -60,6 +77,30 @@ function Messages() {
     (supabase.rpc as any)("search_public_profiles", { _query: query, _limit: 8 })
       .then(({ data }: any) => setResults(((data || []) as any[]).filter((p) => p.id !== user?.id)));
   }, [query, user]);
+
+  async function runFind(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    setFinding(true);
+    let query = (supabase as any).from("direct_messages").select("*").or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
+      .order("created_at", { ascending: false }).limit(50);
+    const words = find.q.trim().replace(/[%_,()]/g, " ").trim();
+    if (words) query = query.ilike("content", `%${words}%`);
+    if (find.from) query = query.gte("created_at", new Date(`${find.from}T00:00:00`).toISOString());
+    if (find.to) query = query.lte("created_at", new Date(`${find.to}T23:59:59`).toISOString());
+    const person = find.person.trim().replace(/^@/, "").toLowerCase();
+    const ids = person ? threads.filter((t) => String(t.profile?.username || "").toLowerCase().includes(person)).map((t) => t.uid) : null;
+    if (ids && !ids.length) { setFound([]); setFinding(false); return; }
+    if (ids) query = query.or(`sender_id.in.(${ids.join(",")}),recipient_id.in.(${ids.join(",")})`);
+    const advanced = find.type !== "all";
+    if (find.type === "voice") query = query.eq("kind", "voice");
+    else if (find.type === "image" || find.type === "video") query = query.eq("kind", "attachment").like("attachment->>mime", `${find.type}/%`);
+    else if (find.type === "document") query = query.eq("kind", "attachment").eq("attachment->>mime", "application/pdf");
+    const { data, error } = await query;
+    setFinding(false);
+    if (error) { setFound([]); return toast.error(advanced && isMissingSchema(error) ? NOT_READY_MSG : error.message); }
+    setFound(((data as any[]) || []).filter((m) => !m.deleted_at));
+  }
 
   async function sendRequest(otherId: string, otherName: string, message?: string) {
     if (!user || !profile) return;
@@ -142,15 +183,55 @@ function Messages() {
 
         {tab === "chats" ? (
           <>
+            <div className="mb-3">
+              <button onClick={() => { setFindOpen((v) => !v); setFound(null); }} className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border hover:text-foreground">
+                <Search className="h-3.5 w-3.5" /> {findOpen ? "Close search" : "Search message history"}
+              </button>
+              {findOpen && (
+                <form onSubmit={runFind} className="mt-2 space-y-2 rounded-xl bg-card p-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value })} placeholder="Words" aria-label="Words to find" className="min-w-0 rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
+                    <input value={find.person} onChange={(e) => setFind({ ...find, person: e.target.value })} placeholder="Person (username)" aria-label="Person" className="min-w-0 rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input type="date" value={find.from} onChange={(e) => setFind({ ...find, from: e.target.value })} aria-label="From date" className="min-w-0 rounded-lg bg-input px-2 py-1.5 text-xs" />
+                    <input type="date" value={find.to} onChange={(e) => setFind({ ...find, to: e.target.value })} aria-label="To date" className="min-w-0 rounded-lg bg-input px-2 py-1.5 text-xs" />
+                    <select value={find.type} onChange={(e) => setFind({ ...find, type: e.target.value })} aria-label="Attachment type" className="min-w-0 rounded-lg bg-input px-2 py-1.5 text-xs">
+                      <option value="all">All types</option><option value="image">Photos</option><option value="video">Videos</option><option value="document">Documents</option><option value="voice">Voice</option>
+                    </select>
+                  </div>
+                  <button disabled={finding} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">{finding ? "Searching…" : "Search"}</button>
+                  {found && (
+                    <div className="space-y-1 pt-1">
+                      {found.length === 0 && <p className="text-xs text-muted-foreground">No messages match.</p>}
+                      {found.map((m) => {
+                        const otherId = m.sender_id === user.id ? m.recipient_id : m.sender_id;
+                        const name = threads.find((t) => t.uid === otherId)?.profile?.username || (m.sender_id === user.id ? "user" : m.sender_username) || "user";
+                        return (
+                          <Link key={m.id} to="/messages/$userId" params={{ userId: otherId }} className="block rounded-lg bg-muted px-3 py-2">
+                            <p className="text-[11px] text-muted-foreground">@{name} · {new Date(m.created_at).toLocaleDateString()} · {m.sender_id === user.id ? "you wrote" : "they wrote"}</p>
+                            <p className="line-clamp-2 text-sm">{m.content}</p>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </form>
+              )}
+            </div>
             {threads.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No conversations yet</p>}
             <div className="space-y-2">
               {threads.map((t) => (
-                <Link key={t.uid} to="/messages/$userId" params={{ userId: t.uid }} className="flex items-center gap-3 rounded-xl bg-card p-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/20"><MessageCircle className="h-5 w-5" /></div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">@{t.profile?.username || "user"}</p>
-                    <p className="line-clamp-1 text-xs text-muted-foreground">{t.msg.content}</p>
+                <Link key={t.uid} to="/messages/$userId" params={{ userId: t.uid }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-card p-3">
+                  <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-primary/20">
+                    <MessageCircle className="h-5 w-5" />
+                    {presence[t.uid]?.online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-card" aria-label="Online" />}
                   </div>
+                  <div className="min-w-0">
+                    <p className={`truncate text-sm ${t.unread ? "font-bold" : "font-semibold"}`}>@{t.profile?.username || "user"}{t.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</p>
+                    <p className={`line-clamp-1 text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? "Message unsent" : t.msg.content}</p>
+                  </div>
+                  {t.unread > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${t.unread} unread`}>{t.unread}</span>}
                 </Link>
               ))}
             </div>

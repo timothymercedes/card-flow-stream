@@ -14,7 +14,9 @@
 
 // Tables that carry a `user_id` column but do NOT cascade from the sign-in user.
 // The list is unchanged from the previous implementation; narrowing it is a
-// retention-policy decision for the owner.
+// retention-policy decision for the owner. Communication settings, reactions and privacy choices were added
+// with the messaging update; message_evidence is deliberately NOT listed (kept for safety and dispute reviews
+// until its retention date).
 export const USER_SCOPED_TABLES = [
   "account_holds",
   "balance_audit_log",
@@ -23,11 +25,13 @@ export const USER_SCOPED_TABLES = [
   "buyer_risk_signals",
   "cart_items",
   "fraud_flags",
+  "dm_conversation_settings",
   "giveaway_entries",
   "hold_recoveries",
   "legal_acceptances",
   "live_bid_blocks",
   "live_stream_presence",
+  "message_reactions",
   "notifications",
   "obs_profiles",
   "offer_abuse_events",
@@ -53,6 +57,7 @@ export const USER_SCOPED_TABLES = [
   "support_tickets",
   "tutorial_progress",
   "user_combo_streaks",
+  "user_messaging_prefs",
   "user_roles",
   "user_suspensions",
   "user_ui_prefs",

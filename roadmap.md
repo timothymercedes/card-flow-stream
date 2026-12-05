@@ -584,3 +584,12 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Verify jobs 35 (03:15 UTC) and 36 (04:00 UTC) first runs, then ask owner to approve retiring 14/15
 - [ ] Two-user auction + evidence rehearsal (retention and alerts stay off until owner approves)
 - [ ] Signed-out visitors: profile and Vault reads are refused (older has_role rule, not changed in this window) — needs owner go-ahead for a database fix
+
+## Communications project (Dec 5 2026)
+- [x] All 13 features built in preview: alerts (push/email/text choices), themes, emoji + reactions, receipts, edit/unsend/mute/block/report, attachments, voice, search, order/listing links, scam and link warnings, online status, typing/recording, live chat upgrades.
+- [x] Database update prepared with rollback; 105 isolated checks pass; full suite 1,589 passed.
+- [x] Codemagic install step fixed for iOS and Android (scripts/ci-install.sh).
+- [ ] Owner approval to apply release-candidates/communications/apply.sql and create the private message-attachments bucket.
+- [ ] After approval: apply, two-account preview test of every flow, one consolidated report.
+- [ ] Needs owner: Twilio connection + sending number for text alerts; retention schedule approval; Codemagic run of both workflows.
+

@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { usePresenceHeartbeat } from "@/hooks/useConversationSignals";
 import {
   Home, Radio, Store, Lock, MessageCircle, User, Package, Newspaper, Sparkles,
   Menu, ShoppingBag, Settings, MessageCircleHeart, LogOut, ChevronDown,
@@ -67,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const nav = useNavigate();
   const { user, profile, signOut } = useAuth();
+  usePresenceHeartbeat(user?.id);
   const tutorial = useTutorialMode();
   const { t } = useTranslation();
   const [isSeller, setIsSeller] = useState(false);

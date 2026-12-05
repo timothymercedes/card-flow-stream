@@ -64,7 +64,8 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
       bookmarkers.filter((b) => b.notify_push).forEach((b) => pushUserIds.add(b.user_id));
       let pushResult: { sent: number; cleaned: number; skipped?: number } = { sent: 0, cleaned: 0 };
       if (pushUserIds.size > 0) {
-        pushResult = await sendPushToUsers(Array.from(pushUserIds), {
+        const { filterLiveStartPush } = await import("@/lib/commNotify.server");
+        pushResult = await sendPushToUsers(await filterLiveStartPush(Array.from(pushUserIds)), {
           title, body, url, tag: `live-${stream.id}`,
         }, "live");
       }

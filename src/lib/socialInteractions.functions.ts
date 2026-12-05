@@ -20,6 +20,7 @@ export const setSocialReaction = createServerFn({ method: 'POST' }).middleware([
     const db = await s.socialAdmin();
     const r = await db.rpc('social_apply_action', { _source: data.source, _post: data.postId, _actor: context.userId, _action: 'react', _kind: data.kind, _target: data.targetId, ...(data.reaction ? { _reaction: data.reaction } : {}) });
     if (r.error) throw new Error('Reaction could not be saved. Please retry.');
+    if (data.reaction && data.kind === 'post') await notifyPostOwner(context.userId, post, 'reaction', data.source);
     return { ok: true };
   });
 export const addSocialComment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
@@ -31,6 +32,7 @@ export const addSocialComment = createServerFn({ method: 'POST' }).middleware([r
     const db = await s.socialAdmin();
     const r = await db.rpc('social_apply_action', { _source: data.source, _post: data.postId, _actor: context.userId, _action: 'comment', _content: data.content, ...(data.parentId ? { _parent: data.parentId } : {}) });
     if (r.error) throw new Error('Comment could not be sent. Please retry.');
+    await notifyPostOwner(context.userId, post, 'comment', data.source);
     return { id: r.data };
   });
 export const changeSocialComment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
@@ -44,3 +46,12 @@ export const changeSocialComment = createServerFn({ method: 'POST' }).middleware
     if (r.error) throw new Error('Only the author can change this comment.');
     return { ok: true };
   });
+// Optional push/email/text for the post's owner; never allowed to fail the comment or reaction itself.
+async function notifyPostOwner(actor: string, post: unknown, event: 'comment' | 'reaction', source: string) {
+  try {
+    const owner = (post as Record<string, any> | null)?.['user_id'];
+    if (typeof owner !== 'string') return;
+    const { notifyPostActivity } = await import('./commNotify.server');
+    await notifyPostActivity(actor, owner, event, source === 'community' ? '/communities' : '/feed');
+  } catch (e) { console.error('post activity alert failed', (e as Error)?.message); }
+}

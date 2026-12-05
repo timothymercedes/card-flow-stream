@@ -110,6 +110,8 @@ import { playSfx } from "@/lib/sfx";
 import { Confetti } from "@/components/Confetti";
 import { useStreamPresence } from "@/hooks/useStreamPresence";
 import { ReportDialog } from "@/components/ReportDialog";
+import { LiveChatTools, LiveCommentExtras, LiveComposerExtras, LivePinnedComment, useLiveChatExtras } from "@/components/live/LiveChatExtras";
+import { isMissingSchema } from "@/lib/messaging";
 import { ShareLiveModal } from "@/components/ShareLiveModal";
 import { Flag, Flame } from "lucide-react";
 import { KOModal, type KODestination } from "@/components/KOModal";
@@ -236,6 +238,7 @@ function LiveDetail() {
   const [sellerUsername, setSellerUsername] = useState<string>("");
   const [allStreams, setAllStreams] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
+  const chatExtras = useLiveChatExtras(id, user?.id);
   const audienceRequests = useRef(latestChatRequest());
   const refreshAudienceChat = useRef<() => Promise<any[]>>(async () => []);
   const [input, setInput] = useState("");
@@ -2264,7 +2267,7 @@ function LiveDetail() {
       return toast.error("Accept the required agreements before chatting");
     if (!content.trim()) return;
     if (!isSystem && !confirmOffPlatform(content)) return;
-    await supabase.from("chat_messages").insert({
+    const row = {
       stream_id: id,
       user_id: profile?.id || user?.id,
       username: opts.usernameOverride || (isSystem ? "AI" : profile?.username || "guest"),
@@ -2273,7 +2276,15 @@ function LiveDetail() {
       is_announcement: !!opts.isAnnouncement,
       is_hype: !!opts.isHype,
       audience: opts.audience || "public",
-    } as any);
+    };
+    // A member's own public comment may carry a reply target or a photo, and tells people who were replied to or mentioned.
+    const ownComment = !isSystem && !opts.isAnnouncement && !opts.isHype && row.audience === "public";
+    const draft = ownComment ? chatExtras.takeDraft() : { reply_to_id: null, image_path: null };
+    const commentId = crypto.randomUUID();
+    let res = await supabase.from("chat_messages").insert({ id: commentId, ...row, ...(draft.reply_to_id ? { reply_to_id: draft.reply_to_id } : {}), ...(draft.image_path ? { image_path: draft.image_path } : {}) } as any);
+    if (res.error && isMissingSchema(res.error)) res = await supabase.from("chat_messages").insert(row as any);
+    else if (res.error && !isSystem) toast.error(res.error.message);
+    else if (!res.error && ownComment && (draft.reply_to_id || content.includes("@"))) chatExtras.announce(commentId);
     if (!isSystem) safety.touch("chat");
   }
 
@@ -2433,6 +2444,7 @@ function LiveDetail() {
     const tail = messages.length > 80 ? messages.slice(-80) : messages;
     const filtered = tail.filter((m) => {
       if (m.is_system || m.is_announcement) return false;
+      if (m.deleted_at || chatExtras.removed.has(m.id)) return false;
       if (m.user_id && myBlockedIds.has(m.user_id)) return false;
       if (m.user_id && streamBannedIds.has(m.user_id) && !isStaff) return false;
       if (isStaff && hideModsChat && m.user_id && modUserIdSet.has(m.user_id)) return false;
@@ -2443,7 +2455,7 @@ function LiveDetail() {
     });
     if (isMobileViewport && filtered.length > 6) return filtered.slice(-6);
     return filtered;
-  }, [messages, myBlockedIds, streamBannedIds, isStaff, hideModsChat, modUserIdSet, isMobileViewport]);
+  }, [messages, myBlockedIds, streamBannedIds, isStaff, hideModsChat, modUserIdSet, isMobileViewport, chatExtras.removed]);
 
 
 
@@ -2459,7 +2471,7 @@ function LiveDetail() {
         return toast.error(`Slow mode: wait ${wait}s before chatting again`);
       }
     }
-    await sendMsg(input, false, { audience: chatAudience });
+    await sendMsg(input.trim() || (chatExtras.photo && chatAudience === "public" ? "📷 Photo" : ""), false, { audience: chatAudience });
     lastChatTsRef.current = Date.now();
     setInput("");
   }
@@ -6249,6 +6261,7 @@ function LiveDetail() {
             md:left-auto md:right-3 md:top-16 md:bottom-32 md:w-96 md:max-h-none`}
         >
           <div className="flex flex-col items-start gap-1.5 pr-1">
+            <LivePinnedComment extras={chatExtras} isStaff={isStaff} />
             {visibleChatMessages.map((m) => {
                 const parts = String(m.content).split(/(@[A-Za-z0-9_]+)/g);
                 const isBlocked = m.user_id && chatBlockSet.has(m.user_id);
@@ -6311,6 +6324,7 @@ function LiveDetail() {
                     {user && m.user_id && m.user_id !== user.id && (
                       <ReportDialog
                         targetType="message"
+                        messageScope="live"
                         targetId={m.id}
                         targetLabel={`@${m.username}: ${String(m.content).slice(0, 60)}`}
                         trigger={
@@ -6330,6 +6344,15 @@ function LiveDetail() {
                         targetUsername={m.username}
                         isStreamStaff={isStaff}
                         streamId={id}
+                      />
+                    )}
+                    {!isModOnly && !isHostMods && (
+                      <LiveCommentExtras
+                        m={m}
+                        parent={(m as any).reply_to_id ? messages.find((x) => x.id === (m as any).reply_to_id) : null}
+                        extras={chatExtras}
+                        isStaff={isStaff}
+                        meId={meBlockedOrBanned ? undefined : user?.id}
                       />
                     )}
                   </div>
@@ -6982,7 +7005,9 @@ function LiveDetail() {
         {!(stream.mode === "show_off" && flexImmersive) && (
           <>
             {/* Audience selector moved to Dashboard › Chat (host/mod controls) */}
+            <LiveComposerExtras extras={chatExtras} isStaff={isStaff} signedIn={!!user && !meBlockedOrBanned} />
             <form onSubmit={handleSend} className="relative flex gap-2">
+              {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller} />}
               {tagOpen && tagResults.length > 0 && (
                 <div className="absolute bottom-full left-0 right-12 mb-2 max-h-48 overflow-y-auto rounded-xl bg-card text-foreground shadow-xl">
                   {tagResults.map((u) => (

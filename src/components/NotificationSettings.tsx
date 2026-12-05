@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensurePushSubscribed, disablePush, pushSupported, getPushStatus } from "@/lib/push";
 import { isNative } from "@/lib/capacitor";
 import { toast } from "sonner";
+import { CommunicationPrefs } from "@/components/messaging/CommunicationPrefs";
 
 type Prefs = {
   push_enabled: boolean;
@@ -145,7 +146,7 @@ export function NotificationSettings() {
       <div className="rounded-xl bg-card p-2 divide-y divide-border">
         <Row label="In-app bell" checked={prefs.inapp_enabled} onChange={(v) => update({ inapp_enabled: v })} />
         <Row label="Push to all devices" checked={prefs.push_enabled} onChange={(v) => update({ push_enabled: v })} />
-        <Row label="Email digests" checked={prefs.email_enabled} onChange={(v) => update({ email_enabled: v })} />
+        <Row label="Email" help="Daily digests and any email alerts you choose below" checked={prefs.email_enabled} onChange={(v) => update({ email_enabled: v })} />
       </div>
 
       {/* Categories */}
@@ -164,11 +165,13 @@ export function NotificationSettings() {
         ))}
       </div>
 
+      <CommunicationPrefs userId={user.id} emailOn={prefs.email_enabled} onEmailMaster={(v) => update({ email_enabled: v })} />
+
       {/* Quiet hours */}
       <div className="rounded-xl bg-card p-4 space-y-3">
         <div>
           <p className="text-sm font-bold">Quiet hours</p>
-          <p className="text-xs text-muted-foreground">No push alerts during this window. The bell still updates silently.</p>
+          <p className="text-xs text-muted-foreground">No push, email or text alerts during this window. The bell still updates silently.</p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs space-y-1">

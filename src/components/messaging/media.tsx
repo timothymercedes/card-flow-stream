@@ -94,9 +94,9 @@ export function MessageAttachment({ message, scope = "dm" }: { message: { id: st
 }
 
 /** Hold-free recorder: start, see the timer, then send or discard. Stops by itself at the 2-minute limit. */
-export function VoiceRecorder({ onSend, onRecordingChange, disabled }: {
+export function VoiceRecorder({ onSend, onRecordingChange, onBusyChange, disabled }: {
   onSend: (blob: Blob, mime: string, seconds: number) => Promise<void> | void;
-  onRecordingChange?: (recording: boolean) => void; disabled?: boolean;
+  onRecordingChange?: (recording: boolean) => void; onBusyChange?: (busy: boolean) => void; disabled?: boolean;
 }) {
   const [state, setState] = useState<"idle" | "recording" | "review">("idle");
   const [seconds, setSeconds] = useState(0);
@@ -104,6 +104,8 @@ export function VoiceRecorder({ onSend, onRecordingChange, disabled }: {
   const rec = useRef<MediaRecorder | null>(null); const chunks = useRef<Blob[]>([]);
   const started = useRef(0); const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const notify = useRef(onRecordingChange); notify.current = onRecordingChange;
+  const busy = useRef(onBusyChange); busy.current = onBusyChange;
+  useEffect(() => { busy.current?.(state !== "idle"); }, [state]);
 
   function cleanup() {
     if (timer.current) clearInterval(timer.current); timer.current = null;

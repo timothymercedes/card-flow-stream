@@ -54,10 +54,12 @@ function ChatThread() {
   const [editing, setEditing] = useState<Msg | null>(null);
   const [context, setContext] = useState(() => parseContext(ctx));
   const [searchOpen, setSearchOpen] = useState(false);
+  const [recBusy, setRecBusy] = useState(false);
   const [q, setQ] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const didInitialScroll = useRef(false);
+  const noRequest = useRef(false);
   const notifyDm = useServerFn(notifyDirectMessageFn);
   const notifyReact = useServerFn(notifyReactionFn);
   const { signal, send: sendSignal } = useConversationSignals(user?.id, userId, !blockedByMe);
@@ -90,6 +92,7 @@ function ChatThread() {
     (async () => {
       const { data } = await supabase.from("message_requests").select("*").or(pair).maybeSingle();
       // Allowed when accepted, or when you sent the pending request (your first messages are the request). The database enforces the same rule.
+      noRequest.current = !data;
       if (data?.status === "accepted") setAccepted(true);
       else if (data?.status === "pending" && data.sender_id === user.id) setAccepted(true);
       else if (!data) setAccepted(true);
@@ -140,6 +143,11 @@ function ChatThread() {
       context_type: context?.type ?? null, context_id: context?.id ?? null,
     };
     setMessages((prev) => [...prev, { ...full, ...optimisticExtra, created_at: new Date().toISOString(), _optimistic: true } as Msg]);
+    // The first message doubles as the message request (the database also creates it when missing).
+    if (noRequest.current) {
+      noRequest.current = false;
+      await supabase.from("message_requests").insert({ sender_id: user.id, sender_username: profile.username || "user", recipient_id: userId });
+    }
     let { error } = await db.from("direct_messages").insert(full);
     // Until the database update is applied only plain text can be stored.
     if (error && isMissingSchema(error)) error = row.kind === "text" || row.kind === "emoji" ? (await db.from("direct_messages").insert(base)).error : { message: NOT_READY_MSG };
@@ -404,37 +412,23 @@ function ChatThread() {
               )}
             </div>
           )}
-          <form onSubmit={send} className="flex items-center gap-1">
+          <form onSubmit={send} className="flex items-center gap-1 max-sm:pr-14">
             <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
             {!editing && <button type="button" onClick={() => fileRef.current?.click()} disabled={sending} aria-label="Attach photo, video or document" className="rounded-full p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>}
             <EmojiPicker onPick={(e) => setInput((v) => v + e)} />
+            {!recBusy && (
+              <input value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}
+                placeholder="Message..." aria-label="Message" enterKeyHint="send" autoComplete="off" autoCorrect="on" className="min-w-0 flex-1 rounded-full bg-input px-4 py-2 text-base outline-hidden sm:text-sm" />
+            )}
             {input.trim() || editing ? (
-              <>
-                <input value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}
-                  placeholder="Message..." aria-label="Message" enterKeyHint="send" autoComplete="off" autoCorrect="on" autoFocus className="min-w-0 flex-1 rounded-full bg-input px-4 py-2 text-base outline-hidden sm:text-sm" />
-                <button type="submit" disabled={sending || !input.trim()} className="shrink-0 rounded-full bg-primary p-2.5 text-primary-foreground disabled:opacity-50" aria-label={editing ? "Save edit" : "Send message"}>{editing ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}</button>
-              </>
+              <button type="submit" disabled={sending || !input.trim()} className="shrink-0 rounded-full bg-primary p-2.5 text-primary-foreground disabled:opacity-50" aria-label={editing ? "Save edit" : "Send message"}>{editing ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}</button>
             ) : (
-              <VoiceComposer disabled={sending} input={input} setInput={(v) => { setInput(v); sendSignal(v ? "typing" : "idle"); }} onVoice={sendVoice} onRecording={(r) => sendSignal(r ? "recording" : "idle")} />
+              <VoiceRecorder disabled={sending} onSend={sendVoice} onBusyChange={setRecBusy} onRecordingChange={(r) => sendSignal(r ? "recording" : "idle")} />
             )}
           </form>
         </div>
       )}
     </div>
     </AppShell>
-  );
-}
-
-/** Empty composer: a text field plus the voice recorder, which takes over the row while recording. */
-function VoiceComposer({ disabled, input, setInput, onVoice, onRecording }: {
-  disabled: boolean; input: string; setInput: (v: string) => void;
-  onVoice: (blob: Blob, mime: string, seconds: number) => Promise<void>; onRecording: (recording: boolean) => void;
-}) {
-  const [recording, setRecording] = useState(false);
-  return (
-    <>
-      {!recording && <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Message..." aria-label="Message" enterKeyHint="send" autoComplete="off" autoCorrect="on" className="min-w-0 flex-1 rounded-full bg-input px-4 py-2 text-base outline-hidden sm:text-sm" />}
-      <VoiceRecorder disabled={disabled} onSend={onVoice} onRecordingChange={(r) => { setRecording(r); onRecording(r); }} />
-    </>
   );
 }

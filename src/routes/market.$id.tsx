@@ -362,7 +362,7 @@ function ListingDetail() {
           <SellerBadge sellerId={listing.seller_id} username={seller?.username} avatarUrl={seller?.avatar_url} />
           {!isSeller && seller && (
             <div className="flex items-center gap-2">
-              <Link to="/messages/$userId" params={{ userId: seller.id }} className="flex items-center gap-1 text-xs font-semibold text-primary"><MessageCircle className="h-3 w-3" /> Message</Link>
+              <Link to="/messages/$userId" params={{ userId: seller.id }} search={{ ctx: `listing:${listing.id}` }} className="flex items-center gap-1 text-xs font-semibold text-primary"><MessageCircle className="h-3 w-3" /> Message</Link>
               <ReportDialog targetType="listing" targetId={listing.id} targetLabel={listing.title} />
             </div>
           )}

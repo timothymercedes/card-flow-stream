@@ -34,11 +34,13 @@ async function recentlyNotified(userId: string, type: string, link: string, minu
 }
 
 /** Bell always (subject to the member's category switch); push, email and SMS only where the member turned that event on. */
-async function deliver(userId: string, event: NotifyEvent, n: Notice, opts: { bellOnly?: boolean } = {}) {
+async function deliver(userId: string, event: NotifyEvent, n: Notice, opts: { bellOnly?: boolean; skipBell?: boolean; batched?: boolean } = {}) {
   const result = { bell: false, push: 0, email: false, sms: false };
-  const batched = await recentlyNotified(userId, n.type, n.link, 10);
-  const bell = await db.rpc("notify_user", { _user_id: userId, _type: n.type, _category: "social", _body: n.body.slice(0, 480), _link: n.link });
-  result.bell = !bell.error && !!bell.data;
+  const batched = opts.batched ?? (await recentlyNotified(userId, n.type, n.link, 10));
+  if (!opts.skipBell) {
+    const bell = await db.rpc("notify_user", { _user_id: userId, _type: n.type, _category: "social", _body: n.body.slice(0, 480), _link: n.link });
+    result.bell = !bell.error && !!bell.data;
+  }
   if (opts.bellOnly) return result;
 
   const { data: prefs } = await db.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
@@ -170,4 +172,28 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
     return { path: String(c.image_path), mime, name: null };
   }
   return null;
+}
+
+const lastPostAlert = new Map<string, number>();
+/** Push/email/text for a comment or reaction on someone's post. The bell entry is already written by the database. */
+export async function notifyPostActivity(actorId: string, ownerId: string | null | undefined, event: "comment" | "reaction", link: string) {
+  if (!ownerId || ownerId === actorId) return;
+  if (await blockedEitherWay(actorId, ownerId)) return;
+  const key = `${actorId}:${ownerId}:${event}:${link}`; const now = Date.now();
+  const batched = now - (lastPostAlert.get(key) ?? 0) < 10 * 60_000; // best-effort per-worker cap; quiet hours and opt-ins still apply
+  lastPostAlert.set(key, now);
+  if (lastPostAlert.size > 500) lastPostAlert.clear();
+  const { data: me } = await db.from("profiles").select("username").eq("id", actorId).maybeSingle();
+  const text = `@${me?.username || "Someone"} ${event === "comment" ? "commented on" : "reacted to"} your post`;
+  if (batched) return;
+  await deliver(ownerId, event, { type: event === "comment" ? "comment" : "like", link, body: text, title: "PullBid Live", pushBody: text, emailHeadline: text }, { skipBell: true, batched: false });
+}
+
+/** Push recipients for a "now live" alert, minus anyone who turned that push off in their per-activity choices. */
+export async function filterLiveStartPush(userIds: string[]): Promise<string[]> {
+  if (!userIds.length) return userIds;
+  const res = await db.from("notification_preferences").select("user_id, event_prefs").in("user_id", userIds);
+  if (res.error) return userIds; // before the database update there are no per-activity choices
+  const off = new Set((res.data ?? []).filter((r: any) => !eventChannelOn(r.event_prefs, "live_start", "push")).map((r: any) => r.user_id));
+  return userIds.filter((id) => !off.has(id));
 }
