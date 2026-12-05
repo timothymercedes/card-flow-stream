@@ -18,6 +18,13 @@
 
 # Current work
 
+## Dec 5 follow-ups (owner request, 14:52 UTC)
+- [x] Check Admin → Suspensions usernames open the right profile and Lift/ban controls still work (phone + desktop, sample data, nothing written)
+- [x] Tracking numbers sellers type in never got carrier updates — fixed in the app (not published)
+- [ ] OWNER: switch shipping service to a live key and set up its delivery-update link (signature or link token) before real sales
+- [x] Walk the main buyer and seller flows on a phone-size screen (15 screens OK; beta-screen field labels fixed)
+- [x] Report: fixed / passed / unresolved / live changes needing owner approval
+
 ## Fix-everything pass (Dec 5, 2026, afternoon)
 - [x] Admin Roles tab: every username opens that exact person's profile (resolved by their account, not the typed name); loading, error and missing-profile states; View activity and role controls unchanged. Checked as a separate admin at desktop and phone size (owner, two admins)
 - [x] Alerts to other members (bids, offers, offer answers, orders, cancellations, payment reminders, live co-host/collab invites and requests, shares, shout-outs) were silently refused for non-staff; now sent by the server after it re-checks the real record. Offer alert checked end to end with two test members

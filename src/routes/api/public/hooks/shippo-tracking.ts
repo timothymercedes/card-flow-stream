@@ -5,7 +5,8 @@
 // Event types: "track_updated"
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { createHash, createHmac, timingSafeEqual } from "crypto";
+import { createHash } from "crypto";
+import { verifyShippoWebhook } from "@/lib/shippoWebhookAuth.server";
 
 type ShippoStatus = "UNKNOWN" | "PRE_TRANSIT" | "TRANSIT" | "DELIVERED" | "RETURNED" | "FAILURE";
 
@@ -20,31 +21,22 @@ function mapStatus(s: ShippoStatus, hasFirstScan: boolean): string | null {
   }
 }
 
-function verifySignature(rawBody: string, signature: string | null): boolean {
-  const secret = process.env.SHIPPO_WEBHOOK_SECRET;
-  // Fail-closed: if no secret is configured, refuse all webhook requests.
-  // This prevents anyone from injecting fake shipping events.
-  if (!secret) {
-    console.error("[shippo-tracking] SHIPPO_WEBHOOK_SECRET not configured — rejecting webhook");
-    return false;
-  }
-  if (!signature) return false;
-  try {
-    const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
-    const a = Buffer.from(expected);
-    const b = Buffer.from(signature);
-    if (a.length !== b.length) return false;
-    return timingSafeEqual(a, b);
-  } catch { return false; }
-}
-
 export const Route = createFileRoute("/api/public/hooks/shippo-tracking")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const raw = await request.text();
-        const sig = request.headers.get("x-shippo-signature") || request.headers.get("shippo-signature");
-        if (!verifySignature(raw, sig)) {
+        const secret = process.env.SHIPPO_WEBHOOK_SECRET;
+        const token = process.env.SHIPPO_WEBHOOK_TOKEN;
+        if (!secret && !token) console.error("[shippo-tracking] no webhook secret or token configured — rejecting webhook");
+        const ok = verifyShippoWebhook({
+          rawBody: raw,
+          authSignature: request.headers.get("shippo-auth-signature"),
+          legacySignature: request.headers.get("x-shippo-signature") || request.headers.get("shippo-signature"),
+          urlToken: new URL(request.url).searchParams.get("token"),
+          secret, token,
+        });
+        if (!ok) {
           return new Response("invalid signature", { status: 401 });
         }
         let body: any;

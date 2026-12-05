@@ -97,8 +97,9 @@ export function BetaGate({ children }: { children: ReactNode }) {
         </p>
         <form onSubmit={submit} className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Beta password</label>
+            <label htmlFor="beta-password" className="mb-1 block text-xs font-medium text-muted-foreground">Beta password</label>
             <input
+              id="beta-password"
               type="password"
               autoComplete="off"
               value={password}
@@ -109,8 +110,9 @@ export function BetaGate({ children }: { children: ReactNode }) {
           </div>
           <div className="text-center text-[11px] uppercase text-muted-foreground">or</div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Invite code</label>
+            <label htmlFor="beta-invite-code" className="mb-1 block text-xs font-medium text-muted-foreground">Invite code</label>
             <input
+              id="beta-invite-code"
               type="text"
               autoComplete="off"
               value={code}

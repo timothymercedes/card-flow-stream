@@ -1,6 +1,8 @@
 import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isPlausibleTracking } from "@/lib/listingScreening";
+import { registerOrderTrackingFn } from "@/lib/orderTracking.functions";
+import { MANUAL_CARRIER_OPTIONS } from "@/lib/carrierTracking";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SellerCommissionCard } from "@/components/SellerCommissionCard";
 import { useEffect, useMemo, useState } from "react";
@@ -284,6 +286,7 @@ function SellerHub() {
   const [refunding, setRefunding] = useState<string | null>(null);
   const refundOrderServer = useServerFn(refundOrderAction);
   const markEnvelopeMailed = useServerFn(markEnvelopeMailedFn);
+  const registerOrderTracking = useServerFn(registerOrderTrackingFn);
   const connectEnvironment = useServerFn(getConnectEnvironment);
   const connectStatus = useServerFn(getMyConnectStatus);
 
@@ -406,7 +409,12 @@ function SellerHub() {
     }).eq("id", o.id);
     if (error) return toast.error(error.message);
     // The buyer's "shipped" alert comes from the database when the status changes.
-    toast.success("Marked shipped");
+    // Delivery is confirmed only by the carrier, so subscribe this number to carrier updates.
+    const reg = await registerOrderTracking({ data: { orderId: o.id } }).catch(() => ({ status: "provider_failed" as const }));
+    if (reg.status === "registered") toast.success("Marked shipped. Carrier delivery updates will arrive automatically.");
+    else if (reg.status === "unsupported_carrier") toast.warning("Marked shipped, but we can't follow this carrier automatically. Choose USPS, UPS, FedEx or DHL Express, or buy the label here, so delivery is confirmed and your payout can release.", { duration: 10000 });
+    else if (reg.status === "test_mode") toast.warning("Marked shipped. Carrier tracking is still in test mode, so delivery updates won't arrive until live shipping is turned on.", { duration: 10000 });
+    else toast.warning("Marked shipped, but carrier updates couldn't be turned on, so delivery won't confirm automatically yet. Tap Mark as Shipped again later or contact support.", { duration: 10000 });
     load();
   }
 
@@ -860,8 +868,10 @@ function SellerHub() {
                     {ordersTab === "to_ship" && o.payment_status === "paid" && o.shipment_verified_at && (
                       <div className="mt-2 space-y-2">
                         <div className="flex gap-2">
-                          <input value={tracking[o.id] || ""} onChange={(e) => setTracking({ ...tracking, [o.id]: e.target.value })} placeholder="Tracking #" className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-                          <input value={carrier[o.id] || ""} onChange={(e) => setCarrier({ ...carrier, [o.id]: e.target.value })} placeholder="Carrier" className="w-24 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
+                          <input value={tracking[o.id] || ""} onChange={(e) => setTracking({ ...tracking, [o.id]: e.target.value })} placeholder="Tracking #" aria-label="Tracking number" className="min-w-0 flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
+                          <select aria-label="Carrier" value={carrier[o.id] || ""} onChange={(e) => setCarrier({ ...carrier, [o.id]: e.target.value })} className="w-28 shrink-0 rounded-lg bg-input px-2 py-2 text-xs outline-none">
+                            {MANUAL_CARRIER_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                          </select>
                         </div>
                         <button onClick={() => ship(o)} className="w-full rounded-lg bg-muted py-2 text-xs font-bold">Manual: Mark as Shipped</button>
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
