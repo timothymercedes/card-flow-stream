@@ -26,6 +26,8 @@
 - [x] Phone build setup: Android camera/microphone/notification permissions added to the build, iPhone permission wording made multi-category, export-compliance flag set
 - [ ] Sixth store screenshot (live auction) — needs a real test show with two people
 - [ ] APPROVAL NEEDED: release-candidates/security-rpc-grants (five internal database actions callable by anyone; tested on a throwaway database, not applied)
+- [x] Seller Store dashboard product list timed out and then said "No products yet"; now loads 50 at a time with a retry message
+- [ ] DECISION NEEDED: staff Bazaar catalog list still times out at 6,826 products (release-candidates/bazaar-catalog-speed)
 - [ ] Verify scheduled jobs 35 (03:15 UTC) and 36 (04:00 UTC) first runs; old 14/15 retire only with owner approval
 - [ ] Publish this pass — only when the owner authorizes it
 - [ ] Owner items: Google Play upload credentials for automatic upload, reviewer demo account, monitored support email, PB Bazaar Direct shipping and return policy text, decision on iPad
