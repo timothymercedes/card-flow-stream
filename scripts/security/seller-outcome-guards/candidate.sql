@@ -1,4 +1,4 @@
--- CANDIDATE, NOT APPLIED. Needs the owner's explicit approval before it touches the shared database.
+-- Applied as migration 0133 with the owner's approval (Dec 5 2026); kept here for the isolated test run.
 -- 1) Sellers can no longer set or undo an order's delivered / refunded outcome from the browser.
 --    Delivery comes only from carrier tracking (set_order_shipping_status) or the buyer's confirmation
 --    (confirm_envelope_received); refunds only from the Stripe-confirmed server path.

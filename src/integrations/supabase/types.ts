@@ -14507,6 +14507,7 @@ export type Database = {
           mod_username: string
         }[]
       }
+      listing_has_bids: { Args: { _listing_id: string }; Returns: boolean }
       live_evidence_approve_video_deletion: {
         Args: { _justification: string; _request_id: string }
         Returns: string
