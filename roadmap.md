@@ -18,6 +18,12 @@
 
 # Current work
 
+## Three selected security findings (Dec 5, 23:33 UTC)
+- [x] Rechecked existing grading registration race fix and added stale-owner-write regression coverage; 21 focused tests pass. Source finding marked fixed; hosted grading release remains held.
+- [x] Rehearsed held address (52/52) and certificate (23/23) candidates again without touching the shared database. Live policies confirmed unchanged by read-only inspection.
+- [ ] PSA arbitrary-record access: needs an approved server-selected certificate workflow; proposed quotas alone do not resolve record authorization. Grading release and quota approval remain held.
+- [ ] Address enforcement activation: needs separate approval of the existing staged lookup, screen release and column lock; direct live reads remain exposed until then.
+
 ## Profile follower lists (Dec 5, 22:11 UTC)
 - [x] Added Followers / Following pop-ups with linked usernames and photos through existing privacy-filtered reads; four tests pass, real-owner desktop/phone lists and profile navigation verified. No database changes or publishing.
 

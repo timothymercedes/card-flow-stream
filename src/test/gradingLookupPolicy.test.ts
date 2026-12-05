@@ -58,6 +58,15 @@ describe("graded certificate ownership", () => {
     expect(await registerCertificate({ ...store, insert: async () => "error" }, row("alice", "card-a"))).toBe("failed");
     expect(await registerCertificate({ ...store, insert: async () => "conflict", ownerOf: async () => null }, row("alice", "card-a"))).toBe("failed");
   });
+  it("refuses a stale owner refresh without rewriting the winning registration", async () => {
+    const { rows, store } = memoryStore();
+    await registerCertificate(store, row("bob", "card-b", "9"));
+    // A stale ownership read cannot authorize the subsequent write: refreshOwn
+    // must still match the verified caller against the row at write time.
+    const staleRead: CertStore = { ...store, ownerOf: async () => "alice" };
+    expect(await registerCertificate(staleRead, row("alice", "card-a", "10"))).toBe("failed");
+    expect(rows.get("psa:12345678")).toMatchObject({ user_id: "bob", vault_card_id: "card-b", grade: "9" });
+  });
   it("the function saves with a plain insert and settles ownership before the paid lookup", () => {
     const source = readFileSync("supabase/functions/grading-lookup/index.ts", "utf8");
     expect(source).not.toContain(".upsert(");
