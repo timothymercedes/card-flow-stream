@@ -82,4 +82,15 @@ describe("applied database rules match the rehearsed candidate", () => {
     expect(applied).toContain("Seller approval is required before listing items for sale");
     expect(applied).not.toMatch(/has_role\(auth\.uid\(\), 'admin'\)/);
   });
+
+  it("migration 0135 runs exactly the statements rehearsed for sale shows, rewards and boost settings", async () => {
+    const { readFileSync } = await import("node:fs");
+    const statements = (path: string) => readFileSync(path, "utf8").split("\n").map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("--")).join("\n");
+    const applied = statements("drizzle/migrations/0135_sale_show_seller_approval_and_owner_only_reward_boost_rules.sql");
+    expect(applied).toBe(statements("release-candidates/security-similar/apply.sql"));
+    expect(applied).toContain("Seller approval is required before starting a sale show");
+    expect(applied).toContain("NEW.mode = 'show_off' AND NEW.stream_type = 'show_off'");
+    expect(applied).not.toMatch(/has_role\(auth\.uid\(\), 'admin'\)/);
+  });
 });

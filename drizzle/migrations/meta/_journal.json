@@ -946,6 +946,13 @@
       "when": 1796498029109,
       "tag": "0134_seller_approval_and_owner_only_reward_pricing_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796498469014,
+      "tag": "0135_sale_show_seller_approval_and_owner_only_reward_boost_rules",
+      "breakpoints": true
     }
   ]
 }

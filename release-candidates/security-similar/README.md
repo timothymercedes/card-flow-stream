@@ -1,4 +1,4 @@
-# Similar security gaps — database candidate (NOT applied)
+# Similar security gaps — database rules (APPLIED Dec 5 2026 as migration 0135)
 
 Prepared Dec 5 2026 after migration 0134. Nothing here is imported by the app or placed in a migration folder.
 
@@ -6,4 +6,4 @@ Prepared Dec 5 2026 after migration 0134. Nothing here is imported by the app or
 - `rollback.sql` — restores the rules as read from the live database on Dec 5 2026.
 - `run.sh` — throwaway local Postgres rehearsal: gaps shown, apply twice, checks, rollback (gaps return), re-apply.
 
-Needs the owner's explicit approval before it is applied to the shared database.
+Applied to the shared database with the owner's explicit approval on Dec 5 2026; live policies and trigger were read back afterwards. `apply.sql` must stay identical to migration 0135 (checked by src/lib/selectedSecurityFixes.test.ts).
