@@ -16,17 +16,25 @@ import { useTour } from "@/components/MascotGuide";
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
 
+const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests"] as const;
+
 export const Route = createFileRoute("/settings")({
+  // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
+  validateSearch: (s: Record<string, unknown>): { section?: Section } => {
+    const v = s["section"];
+    return typeof v === "string" && (SECTION_KEYS as readonly string[]).includes(v) ? { section: v as Section } : {};
+  },
   head: () => ({ meta: [{ title: "Settings — PullBid Live" }, {name:'description',content:'Manage your PullBid Live account, shopping interests and accessibility preferences.'}, {property:'og:title',content:'Account settings — PullBid Live'}, {property:'og:description',content:'Manage your account and discovery preferences.'}, {property:'og:type',content:'website'}, {name:'twitter:card',content:'summary_large_image'}] }),
   component: SettingsPage,
 });
 
-type Section = "account" | "shipping" | "notifications" | "language" | "privacy" | "payment" | "accessibility" | "seller" | "tutorials" | "interests";
+type Section = (typeof SECTION_KEYS)[number];
 
 function SettingsPage() {
   const { user, profile } = useAuth();
   const { t, i18n } = useTranslation();
-  const [section, setSection] = useState<Section>("language");
+  const opened = Route.useSearch().section;
+  const [section, setSection] = useState<Section>(opened ?? "language");
 
   if (!user) {
     return (

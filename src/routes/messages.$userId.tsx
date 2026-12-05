@@ -60,6 +60,7 @@ function ChatThread() {
   const fileRef = useRef<HTMLInputElement>(null);
   const didInitialScroll = useRef(false);
   const noRequest = useRef(false);
+  const [waiting, setWaiting] = useState(false);
   const notifyDm = useServerFn(notifyDirectMessageFn);
   const notifyReact = useServerFn(notifyReactionFn);
   const { signal, send: sendSignal } = useConversationSignals(user?.id, userId, !blockedByMe);
@@ -93,6 +94,7 @@ function ChatThread() {
       const { data } = await supabase.from("message_requests").select("*").or(pair).maybeSingle();
       // Allowed when accepted, or when you sent the pending request (your first messages are the request). The database enforces the same rule.
       noRequest.current = !data;
+      setWaiting(data?.status === "pending" && data.sender_id === user.id);
       if (data?.status === "accepted") setAccepted(true);
       else if (data?.status === "pending" && data.sender_id === user.id) setAccepted(true);
       else if (!data) setAccepted(true);
@@ -135,9 +137,10 @@ function ChatThread() {
   const canSend = accepted !== false && !blockedByMe;
 
   async function deliver(row: Partial<Msg> & { content: string; kind: string }, optimisticExtra: Partial<Msg> = {}) {
-    if (!user || !profile) return false;
+    if (!user) return false;
     const id = crypto.randomUUID();
-    const base = { id, sender_id: user.id, sender_username: profile.username, recipient_id: userId, content: row.content };
+    // The server stamps the real sender name; this is only a stand-in while the profile is still loading.
+    const base = { id, sender_id: user.id, sender_username: profile?.username || "user", recipient_id: userId, content: row.content };
     const full = {
       ...base, kind: row.kind, attachment: row.attachment ?? null, reply_to_id: replyTo?.id ?? null,
       context_type: context?.type ?? null, context_id: context?.id ?? null,
@@ -146,7 +149,7 @@ function ChatThread() {
     // The first message doubles as the message request (the database also creates it when missing).
     if (noRequest.current) {
       noRequest.current = false;
-      await supabase.from("message_requests").insert({ sender_id: user.id, sender_username: profile.username || "user", recipient_id: userId });
+      if (profile?.username) await supabase.from("message_requests").insert({ sender_id: user.id, sender_username: profile.username, recipient_id: userId });
     }
     let { error } = await db.from("direct_messages").insert(full);
     // Until the database update is applied only plain text can be stored.
@@ -165,7 +168,7 @@ function ChatThread() {
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const content = input.trim();
-    if (!content || !user || !profile || sending) return;
+    if (!content || !user || sending) return;
     if (!canSend) return toast.error("You can't message this person right now");
     if (!confirmOffPlatform(content)) return;
     if (outsideLinks(content).length && !window.confirm("Your message has a link to another site. Links are shown with a safety warning. Send it?")) return;
@@ -289,7 +292,7 @@ function ChatThread() {
 
   return (
     <AppShell>
-    <div className={`mx-auto flex max-w-md flex-col ${theme.background}`} style={{ height: "calc(100dvh - var(--app-header-h, 0px) - 5rem)" }}>
+    <div className={`mx-auto flex w-full max-w-md flex-col lg:max-w-3xl ${theme.background}`} style={{ height: "calc(100dvh - var(--app-header-h, 0px) - 5rem)" }}>
       <header className="flex flex-col gap-2 border-b border-border bg-background px-3 py-2">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
           <Link to="/messages" className="rounded-full p-1" aria-label="Back to messages"><ArrowLeft className="h-5 w-5" /></Link>
@@ -314,7 +317,7 @@ function ChatThread() {
                   ))}
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild><Link to="/settings"><Check className="mr-2 h-4 w-4" />Read receipts &amp; status privacy</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/settings" search={{ section: "notifications" }}><Check className="mr-2 h-4 w-4" />Read receipts &amp; status privacy</Link></DropdownMenuItem>
                 <DropdownMenuItem onSelect={toggleBlock} className="text-rose-500">{blockedByMe ? <Undo2 className="mr-2 h-4 w-4" /> : <UserX className="mr-2 h-4 w-4" />}{blockedByMe ? "Unblock" : "Block"} @{other?.username || "user"}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -336,7 +339,7 @@ function ChatThread() {
         )}
       </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3" style={{ WebkitOverflowScrolling: "touch" }} onClick={() => setActiveId(null)}>
+      <div className="flex-1 space-y-2 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3" style={{ WebkitOverflowScrolling: "touch" }} onClick={() => setActiveId(null)}>
         {shown.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">{searching ? "No messages match" : "Say hi 👋"}</p>}
         {shown.map((m) => {
           const mine = m.sender_id === user.id;
@@ -353,9 +356,9 @@ function ChatThread() {
               ) : (
                 <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setActiveId(activeId === m.id ? null : m.id); }}
                   onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setActiveId(activeId === m.id ? null : m.id); } }}
-                  className={`max-w-[80%] cursor-pointer text-left ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-2 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
+                  className={`min-w-0 max-w-[80%] cursor-pointer text-left [overflow-wrap:anywhere] ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-2 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
                   {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? "Unsent message" : parent.content}</span>}
-                  {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap break-words">{m.content}</span>}
+                  {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
                   {m.edited_at && <span className="ml-1 text-[10px] opacity-60">edited</span>}
                 </div>
               )}
@@ -391,12 +394,13 @@ function ChatThread() {
         <div ref={endRef} />
       </div>
 
+      {waiting && <p role="status" className="border-t border-border bg-card px-3 py-1.5 text-center text-[11px] text-muted-foreground">Sent as a message request. @{other?.username || "They"} will see it under Requests until they accept.</p>}
       {accepted === false ? (
         <div className="flex items-center gap-2 border-t border-border bg-card p-3 text-xs text-muted-foreground" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           <Lock className="h-4 w-4" /> Message request required. Go to Messages → search to send a request.
         </div>
       ) : blockedByMe ? (
-        <div className="flex items-center justify-between gap-2 border-t border-border bg-card p-3 text-xs text-muted-foreground" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <div className="flex items-center justify-between gap-2 border-t border-border bg-card p-3 text-xs text-muted-foreground max-sm:pr-16" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           <span className="flex items-center gap-2"><UserX className="h-4 w-4" /> You blocked this person.</span>
           <button onClick={toggleBlock} className="font-bold text-primary">Unblock</button>
         </div>

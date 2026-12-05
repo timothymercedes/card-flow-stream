@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  showsInChats,
   attachmentProblem, canEdit, eventChannelOn, isEmojiOnly, lastActiveLabel, mentionedUsernames,
   outsideLinks, privateShowPhotoAllowed, receiptState, sniffMatches,
 } from "./messaging";
@@ -87,5 +88,14 @@ describe("messaging rules", () => {
     expect(privateShowPhotoAllowed({ ...show, status: "ended", is_active: false }, "host", false)).toBe(true);
     expect(privateShowPhotoAllowed({ ...show, is_private: false }, null, false)).toBe(true);
     expect(privateShowPhotoAllowed(null, "host", false)).toBe(false);
+  });
+
+  it("lists a conversation in Chats when accepted, about an order, or while my own request is waiting", () => {
+    const none = { accepted: false, aboutOrder: false, iSentPendingRequest: false };
+    expect(showsInChats({ ...none, iSentPendingRequest: true })).toBe(true);
+    expect(showsInChats({ ...none, accepted: true })).toBe(true);
+    expect(showsInChats({ ...none, aboutOrder: true })).toBe(true);
+    // A request someone else sent me stays under Requests until I accept it.
+    expect(showsInChats(none)).toBe(false);
   });
 });

@@ -621,3 +621,14 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] After approval: applied, two-account preview test done, report given Dec 5.
 - [ ] Needs owner: Twilio connection + sending number for text alerts; retention schedule approval; Codemagic run of both workflows.
 
+## Messaging on desktop and phone (Dec 5, 2026, second pass)
+- [x] Conversations you start now stay in Chats with a "Request sent" label (the @MeekM case)
+- [x] Conversation fits wide screens; long unbroken text wraps; Unblock no longer hidden under the Help button on phones
+- [x] Screen no longer restarts just after opening (wiped typed text; Send did nothing in the first second)
+- [x] Message-request alerts (sent / accepted / declined) now reach the other person; they were refused before
+- [x] "Read receipts & status privacy" in a conversation opens the right Settings section
+- [x] Two test members, desktop + phone sizes: 15 on-screen checks pass (request, accept, live delivery, read receipt, reaction, typing, reply, photo, voice, edit, unsend, both searches, background, mute, block, privacy switches)
+- [ ] Live-show chat on screen: no show was live and a test show needs a real camera; last checked Dec 5 (75 rule checks + host screen)
+- [ ] DECISION NEEDED: other alerts created in the browser for another member (orders, offers, bids, follows, trades) are refused by the database for non-staff; move them to the server
+- [ ] Text-message alerts stay off until Twilio is approved; push on real phones not checked
+- [ ] Publish messaging — only when the owner authorizes it (pullbidlive.com still shows the old messaging screens)

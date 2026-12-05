@@ -45,14 +45,17 @@ export function BetaGate({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [user?.id]);
 
-  if (!BETA_MODE_ENABLED) return <>{children}</>;
-  if (loading) return <>{children}</>;
+  // One stable shape for every pass-through state, so the page underneath is never torn down and restarted
+  // (that wiped half-typed messages). While the server check runs, an opaque cover hides it instead.
+  const through = (cover: boolean) => <>{cover ? <div className="fixed inset-0 z-[400] bg-background" aria-hidden="true" /> : null}{children}</>;
+  if (!BETA_MODE_ENABLED) return through(false);
+  if (loading) return through(false);
   // Public marketing — only logged-in app is gated
-  if (!user) return <>{children}</>;
+  if (!user) return through(false);
   // Tutorial mode (admin-only) bypasses the gate
-  if (tutorial) return <>{children}</>;
-  if (hasCookie) return <>{children}</>;
-  if (!checked) return null;
+  if (tutorial) return through(false);
+  if (hasCookie) return through(false);
+  if (!checked) return through(true);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

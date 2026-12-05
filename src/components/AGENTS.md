@@ -15,3 +15,4 @@
 - Staff conduct flags reuse moderation_reports (category staff_conduct) to avoid a schema change; moderators can read that queue.
 - Store QR download/print is owner-only; visitors get copy/share link only.
 - Seller name/picture in badges, rails and host cards comes from fetchSellerBasics (src/lib/sellerBasics.ts): members read profiles, signed-out visitors the public projection, because profiles/vault_cards refuse visitors and a refused read must never blank a page or show an outage.
+- BetaGate returns one stable wrapper for every pass-through state and covers the page while the server check runs; unmounting the page there restarted it and wiped half-typed input.

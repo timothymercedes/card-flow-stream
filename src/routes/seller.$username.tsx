@@ -7,6 +7,8 @@ import { Star, Package, ArrowLeft, ArrowLeftRight, Users, BadgeCheck, UserPlus, 
 import { ReportDialog } from "@/components/ReportDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
 import { ensurePushSubscribed, pushSupported } from "@/lib/push";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
@@ -149,6 +151,7 @@ function StoreContent() {
   }
 
 
+  const notifyRequest = useServerFn(notifyMessageRequestFn);
   async function startMessage() {
     if (!user || !myProfile) { toast.error("Sign in to message"); return; }
     if (!seller || seller.id === user.id) return;
@@ -159,9 +162,7 @@ function StoreContent() {
       await supabase.from("message_requests").insert({
         sender_id: user.id, sender_username: myProfile.username, recipient_id: seller.id,
       });
-      await supabase.from("notifications").insert({
-        user_id: seller.id, type: "msg_request", body: `@${myProfile.username} wants to message you`, link: `/messages`,
-      });
+      void notifyRequest({ data: { otherId: seller.id } }).catch(() => {});
       toast.success("Message request sent");
     }
     nav({ to: "/messages/$userId", params: { userId: seller.id } });

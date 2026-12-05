@@ -5,15 +5,18 @@ import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { MessageCircle, Search, Inbox, Check, X as XIcon, PenSquare, BellOff } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { usePresence } from "@/hooks/useConversationSignals";
-import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
+import { isMissingSchema, NOT_READY_MSG, showsInChats } from "@/lib/messaging";
 
 export const Route = createFileRoute("/messages/")({ component: Messages });
 
 function Messages() {
   const { user, profile } = useAuth();
   const nav = useNavigate();
+  const notifyRequest = useServerFn(notifyMessageRequestFn);
   const [tab, setTab] = useState<"chats" | "requests">("chats");
   const [threads, setThreads] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
@@ -31,10 +34,11 @@ function Messages() {
 
   async function load() {
     if (!user) return;
-    // Accepted pairs only
-    const { data: accepted } = await supabase.from("message_requests").select("*")
-      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`).eq("status", "accepted");
-    const acceptedPairs = new Set((accepted || []).map((r) => [r.sender_id, r.recipient_id].sort().join("-")));
+    const { data: reqRows } = await supabase.from("message_requests").select("*")
+      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`);
+    const acceptedPairs = new Set((reqRows || []).filter((r) => r.status === "accepted").map((r) => [r.sender_id, r.recipient_id].sort().join("-")));
+    // Requests you sent that are still waiting: your own conversation stays listed in Chats.
+    const waiting = new Map((reqRows || []).filter((r) => r.status === "pending" && r.sender_id === user.id).map((r) => [r.recipient_id as string, r]));
 
     const { data } = await supabase.from("direct_messages").select("*")
       .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
@@ -49,17 +53,19 @@ function Messages() {
       const other = m.sender_id === user.id ? m.recipient_id : m.sender_id;
       const key = [m.sender_id, m.recipient_id].sort().join("-");
       // Buyer/seller conversations about an order need no request.
-      if (!acceptedPairs.has(key) && m.context_type !== "order") continue;
-      acceptedPairs.add(key);
+      if (!showsInChats({ accepted: acceptedPairs.has(key), aboutOrder: m.context_type === "order", iSentPendingRequest: waiting.has(other) })) continue;
+      if (!waiting.has(other)) acceptedPairs.add(key);
       if (!map.has(other)) map.set(other, m);
       const lastRead = settingsBy.get(other)?.last_read_at;
       if (m.recipient_id === user.id && !m.read && !m.deleted_at && (!lastRead || m.created_at > lastRead)) unread.set(other, (unread.get(other) || 0) + 1);
     }
-    const otherIds = [...map.keys()];
+    // A request sent from Compose with no message yet still shows, so it is never lost.
+    for (const [rid, r] of waiting) if (!map.has(rid)) map.set(rid, { sender_id: user.id, recipient_id: rid, content: (r as any).request_message || "Message request sent", created_at: r.last_request_at });
+    const otherIds = [...map.entries()].sort((a, b) => String(b[1].created_at).localeCompare(String(a[1].created_at))).map(([id]) => id);
     if (otherIds.length) {
       const { data: profs } = await (supabase.rpc as any)("public_profiles_by_ids", { _ids: otherIds });
       const byId = Object.fromEntries((profs || []).map((p: any) => [p.id, p]));
-      setThreads([...map.entries()].map(([uid, msg]) => ({ uid, msg, profile: byId[uid], unread: unread.get(uid) || 0, muted: !!settingsBy.get(uid)?.muted })));
+      setThreads(otherIds.map((uid) => ({ uid, msg: map.get(uid), profile: byId[uid], unread: unread.get(uid) || 0, muted: !!settingsBy.get(uid)?.muted, pending: waiting.has(uid) })));
     } else setThreads([]);
 
     const { data: reqs } = await supabase.from("message_requests").select("*")
@@ -128,11 +134,7 @@ function Messages() {
       ...(msg ? { request_message: msg } as any : {}),
     } as any);
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({
-      user_id: otherId, type: "msg_request",
-      body: msg ? `@${profile.username}: ${msg.slice(0, 80)}` : `@${profile.username} wants to message you`,
-      link: `/messages`,
-    });
+    void notifyRequest({ data: { otherId } }).catch(() => {});
     toast.success("Request sent");
     setQuery(""); setResults([]); setComposeMsg(""); setComposeTarget(null);
   }
@@ -140,9 +142,7 @@ function Messages() {
   async function respondRequest(req: any, accept: boolean) {
     const { error } = await supabase.from("message_requests").update({ status: accept ? "accepted" : "declined" }).eq("id", req.id);
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({
-      user_id: req.sender_id, type: "msg_request", body: accept ? `@${profile?.username} accepted your message request` : `@${profile?.username} declined your message request`, link: `/messages`,
-    });
+    void notifyRequest({ data: { otherId: req.sender_id } }).catch(() => {});
     if (accept) nav({ to: "/messages/$userId", params: { userId: req.sender_id } });
     else load();
   }
@@ -231,6 +231,7 @@ function Messages() {
                     <p className={`truncate text-sm ${t.unread ? "font-bold" : "font-semibold"}`}>@{t.profile?.username || "user"}{t.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</p>
                     <p className={`line-clamp-1 text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? "Message unsent" : t.msg.content}</p>
                   </div>
+                  {t.pending && !t.unread && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Request sent</span>}
                   {t.unread > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${t.unread} unread`}>{t.unread}</span>}
                 </Link>
               ))}
@@ -247,8 +248,8 @@ function Messages() {
                     <p className="text-sm font-semibold">@{r.sender_username}</p>
                     {r.request_message && <p className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">"{r.request_message}"</p>}
                   </div>
-                  <button onClick={() => respondRequest(r, true)} className="rounded-full bg-primary p-2 text-primary-foreground"><Check className="h-4 w-4" /></button>
-                  <button onClick={() => respondRequest(r, false)} className="rounded-full bg-muted p-2"><XIcon className="h-4 w-4" /></button>
+                  <button onClick={() => respondRequest(r, true)} aria-label={`Accept request from @${r.sender_username}`} className="rounded-full bg-primary p-2 text-primary-foreground"><Check className="h-4 w-4" /></button>
+                  <button onClick={() => respondRequest(r, false)} aria-label={`Decline request from @${r.sender_username}`} className="rounded-full bg-muted p-2"><XIcon className="h-4 w-4" /></button>
                 </div>
               ))}
             </div>

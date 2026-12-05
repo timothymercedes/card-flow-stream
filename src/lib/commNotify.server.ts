@@ -92,6 +92,29 @@ export async function notifyDirectMessage(callerId: string, messageId: string) {
   return { ok: true as const, ...r };
 }
 
+/** Tells the other person about a message request the caller just sent or answered. The request row decides who is told and what. */
+export async function notifyMessageRequest(callerId: string, otherId: string) {
+  const { data: rows } = await db.from("message_requests").select("sender_id, recipient_id, status")
+    .or(`and(sender_id.eq.${callerId},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${callerId})`)
+    .order("created_at", { ascending: false }).limit(1);
+  const r = rows?.[0];
+  if (!r) return { ok: false as const, reason: "not_found" };
+  if (await blockedEitherWay(callerId, otherId)) return { ok: false as const, reason: "blocked" };
+  const { data: me } = await db.from("profiles").select("username").eq("id", callerId).maybeSingle();
+  const name = me?.username || "Someone";
+  let what: string, link = "/messages";
+  if (r.sender_id === callerId && r.status === "pending") what = "wants to message you";
+  else if (r.recipient_id === callerId && r.status === "accepted") { what = "accepted your message request"; link = `/messages/${callerId}`; }
+  else if (r.recipient_id === callerId && r.status === "declined") what = "declined your message request";
+  else return { ok: false as const, reason: "nothing_to_send" };
+  // One notice per person and place every 10 minutes, and never push, email or SMS for a request.
+  if (await recentlyNotified(otherId, "message", link, 10)) return { ok: true as const, batched: true };
+  const sent = await deliver(otherId, "dm", {
+    type: "message", link, body: `@${name} ${what}`, title: `@${name}`, pushBody: what, emailHeadline: `@${name} ${what}`,
+  }, { bellOnly: true, batched: true });
+  return { ok: true as const, ...sent };
+}
+
 export async function notifyReaction(callerId: string, scope: "dm" | "live", messageId: string, emoji: string) {
   const { data: reaction } = await db.from("message_reactions").select("created_at, stream_id")
     .eq("scope", scope).eq("message_id", messageId).eq("user_id", callerId).eq("emoji", emoji).maybeSingle();

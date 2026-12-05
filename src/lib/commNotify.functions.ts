@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { notifyChatMessage, notifyDirectMessage, notifyReaction } from "./commNotify.server";
+import { notifyChatMessage, notifyDirectMessage, notifyMessageRequest, notifyReaction } from "./commNotify.server";
 import { smsConfigured } from "@/server/sms.server";
 
 const id = z.object({ messageId: z.string().uuid() });
@@ -13,6 +13,15 @@ export const notifyDirectMessageFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     try { return await notifyDirectMessage(context.userId, data.messageId); }
     catch (e) { console.error("dm notify failed", (e as Error)?.message); return { ok: false as const, reason: "error" }; }
+  });
+
+/** Tells the other person about a message request the caller just sent, accepted or declined. */
+export const notifyMessageRequestFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ otherId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    try { return await notifyMessageRequest(context.userId, data.otherId); }
+    catch (e) { console.error("request notify failed", (e as Error)?.message); return { ok: false as const, reason: "error" }; }
   });
 
 /** Tells a message's author about a reaction the caller just added. */

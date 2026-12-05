@@ -167,3 +167,8 @@ export function privateShowPhotoAllowed(
   if (viewerId === show.seller_id) return true;
   return admitted && show.status === "live" && show.is_active === true;
 }
+
+/** Chats lists a conversation once it is accepted, is about an order, or while the member's own request is still waiting. */
+export function showsInChats(c: { accepted: boolean; aboutOrder: boolean; iSentPendingRequest: boolean }): boolean {
+  return c.accepted || c.aboutOrder || c.iSentPendingRequest;
+}
