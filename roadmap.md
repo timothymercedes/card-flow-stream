@@ -563,3 +563,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Phase 4: functional checks on the live site
 - [ ] After 04:05 UTC: verify reconciliation jobs 35/36, then retire old jobs 14/15
 - [ ] Two-user auction and evidence rehearsal (retention and alerts stay off until owner approves)
+- [x] Phase 4: live checks passed (database rules, show creation + safe removal, public pages); show-creation fix published Dec 5 01:40 UTC
+- [ ] Click through "go live" on screen as a real seller (test session cannot pass sign-in check in the browser)
+- [ ] Verify jobs 35 (03:15 UTC) and 36 (04:00 UTC) first runs, then ask owner to approve retiring 14/15
+- [ ] Two-user auction + evidence rehearsal (retention and alerts stay off until owner approves)
+- [ ] Signed-out visitors: profile and Vault reads are refused (older has_role rule, not changed in this window) — needs owner go-ahead for a database fix
