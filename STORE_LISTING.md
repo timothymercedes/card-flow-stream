@@ -106,7 +106,7 @@ Data collected and linked to the user:
 - **Contact info:** email (account), name/username.
 - **Financial info:** purchase history. Payment card data is handled by Stripe —
   PullBid Live never stores card numbers.
-- **User content:** photos (card images), messages (DMs/chat).
+- **User content:** photos (item and card images), messages (DMs/chat).
 - **Identifiers:** user ID, device push token.
 - **Location:** none (shipping address is user-entered, not device GPS).
 
@@ -134,25 +134,26 @@ Sources: Apple "Screenshot specifications" (App Store Connect Help) and Google "
 
 | Asset | Size (portrait) | Count | Required? | Status |
 |---|---|---|---|---|
-| iPhone, large display (6.9") | 1320×2868 (also accepted: 1290×2796, 1260×2736) | 1–10 | Yes — Apple scales this set to every smaller iPhone | REDO: 3 old 1290×2796 files exist but are cards-only with empty screens |
+| iPhone, large display (6.9") | 1320×2868 (also accepted: 1290×2796, 1260×2736) | 1–10 | Yes — Apple scales this set to every smaller iPhone | 5 of 6 DONE Dec 5 2026 (Files: `store-screenshots/ios-6.9-1320x2868/`); live-auction screen still missing |
 | iPhone, 6.5" | 1284×2778 or 1242×2688 | 1–10 | Only if no 6.9" set is uploaded | Not needed if the 6.9" set is uploaded |
 | iPad 13" | 2064×2752 (or 2048×2732) | 1–10 | Only if the app is offered on iPad | DECISION: iPhone-only or iPad too |
 | App Store icon | 1024×1024, no transparency | 1 | Yes | Have (`assets/icon.png`) |
-| Android phone | 1080×1920 (9:16); each side 320–3840 px, long side at most 2.3× short side | 2–8 | Yes, min 2; 4+ at 1080 px or larger to be eligible for Play recommendations | REDO: 3 old 1080×2400 files exist but are cards-only |
+| Android phone | 1080×1920 (9:16); each side 320–3840 px, long side at most 2.3× short side | 2–8 | Yes, min 2; 4+ at 1080 px or larger to be eligible for Play recommendations | 5 of 6 DONE Dec 5 2026 (Files: `store-screenshots/android-phone-1080x1920/`); live-auction screen still missing |
 | Android 7" and 10" tablet | 1080 px or larger, 9:16 or 16:9 | 4+ each | Optional | Not planned |
-| Play feature graphic | 1024×500 | 1 | Yes | REDO: old file is cards-only and shows third-party card artwork and athletes |
+| Play feature graphic | 1024×500 | 1 | Yes | DONE Dec 5 2026 (Files: `store-screenshots/play-feature-graphic-1024x500.png`); the old `play-feature-graphic.png` must not be used |
 | Play icon | 512×512 | 1 | Yes | Have (`public/icon-512.png`) |
 
 Screens still to capture (same six for iPhone 6.9" and Android phone; needs real, populated data —
 no empty or loading screens, no "coming soon" items):
 
-- [ ] 1. Home — category shelf and live shows ("Live shopping, auctions and a marketplace")
-- [ ] 2. Live show with an auction running and chat visible ("Bid live as the clock runs")
-- [ ] 3. Marketplace with listings from several departments ("Shop every category")
-- [ ] 4. PB Store or PB Bazaar product page with price and Buy Now ("Fixed-price shopping too")
-- [ ] 5. Vault / collection ("Keep your collection organised")
-- [ ] 6. Community — profile, posts or a Flex Live room ("Follow sellers and collectors")
-- [ ] New Play feature graphic 1024×500 using only PullBid Live's own logo and photography
+- [x] 1. Home — category shelf and live shows ("Live shopping, auctions and a marketplace")
+- [ ] 2. Live show with an auction running and chat visible ("Bid live as the clock runs") — cannot be captured honestly until a real test show runs (two-person rehearsal); no staged or invented activity
+- [x] 3. Marketplace ("Shop every category") — real screen; only one real listing exists today, retake when more sellers list
+- [x] 4. PB Bazaar shop grid and product page with price and Buy Now (two screens: 03 and 04) ("Fixed-price shopping too")
+- [x] 5. Vault / collection ("Keep your collection organised") — shows the owner's own Vault and values; owner to confirm it may be public
+- [x] 6. Community hubs ("Follow sellers and collectors") — real screen; hubs show 0 posts today
+- [x] New Play feature graphic 1024×500 using only PullBid Live's own logo and photography
+- Retake any time with `python3 scripts/app-launch/store-screenshots.py` (real screens from the running preview, exact store sizes) and `python3 scripts/app-launch/play-feature-graphic.py`
 - [ ] iPad 13" set of the same six screens, only if iPad is supported
 
 ## Account deletion — ✅ App Store 5.1.1(v) compliant

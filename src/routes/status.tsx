@@ -14,7 +14,7 @@ export const Route = createFileRoute("/status")({
   }),
 });
 
-type Health = "ok" | "degraded" | "down";
+type Health = "ok" | "degraded" | "down" | "members";
 
 interface SystemStatus {
   key: string;
@@ -26,8 +26,14 @@ interface SystemStatus {
 
 function pill(h: Health) {
   if (h === "ok") return { cls: "bg-primary/15 text-primary ring-primary/30", text: "Operational", Icon: CheckCircle2 };
+  if (h === "members") return { cls: "bg-muted text-muted-foreground ring-border", text: "Sign in to view", Icon: CheckCircle2 };
   if (h === "degraded") return { cls: "bg-amber-500/15 text-amber-400 ring-amber-500/30", text: "Degraded", Icon: AlertTriangle };
   return { cls: "bg-destructive/15 text-destructive ring-destructive/40", text: "Down", Icon: AlertTriangle };
+}
+
+function memberHealth(signedIn: boolean, failed: boolean): Health {
+  if (!signedIn) return "members";
+  return failed ? "down" : "ok";
 }
 
 function StatusPage() {
@@ -39,11 +45,15 @@ function StatusPage() {
     const load = async () => {
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
+      // Orders and payouts are readable by signed-in members only; a visitor's refusal is not an outage.
+      const { data: sessionData } = await supabase.auth.getSession();
+      const signedIn = !!sessionData.session;
+      const skipped = { error: null, count: null };
       const [liveQ, listingsQ, ordersQ, payoutsQ] = await Promise.all([
         supabase.from("live_streams").select("status", { count: "exact", head: true }).gte("created_at", since),
         supabase.from("listings").select("id", { count: "exact", head: true }),
-        supabase.from("orders").select("payment_status", { count: "exact", head: true }).gte("created_at", since),
-        supabase.from("payout_requests").select("status", { count: "exact", head: true }).gte("created_at", since),
+        signedIn ? supabase.from("orders").select("payment_status", { count: "exact", head: true }).gte("created_at", since) : skipped,
+        signedIn ? supabase.from("payout_requests").select("status", { count: "exact", head: true }).gte("created_at", since) : skipped,
       ]);
 
       const next: SystemStatus[] = [
@@ -65,15 +75,15 @@ function StatusPage() {
           key: "checkout",
           label: "Checkout & Orders",
           icon: ShoppingBag,
-          health: ordersQ.error ? "down" : "ok",
-          detail: ordersQ.error ? "Orders unavailable" : `${ordersQ.count ?? 0} orders processed in the last 24h`,
+          health: memberHealth(signedIn, !!ordersQ.error),
+          detail: !signedIn ? "Order activity is shown to signed-in members" : ordersQ.error ? "Orders unavailable" : `${ordersQ.count ?? 0} of your orders in the last 24h`,
         },
         {
           key: "payouts",
           label: "Seller Payouts",
           icon: DollarSign,
-          health: payoutsQ.error ? "down" : "ok",
-          detail: payoutsQ.error ? "Payout queue unavailable" : `${payoutsQ.count ?? 0} payout events in the last 24h`,
+          health: memberHealth(signedIn, !!payoutsQ.error),
+          detail: !signedIn ? "Payout activity is shown to signed-in members" : payoutsQ.error ? "Payout queue unavailable" : `${payoutsQ.count ?? 0} payout events in the last 24h`,
         },
         {
           key: "realtime",

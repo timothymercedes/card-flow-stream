@@ -5,6 +5,7 @@
  *   2. Similar items (same category, different listings)
  * Hides rails that have no results.
  */
+import { fetchSellerBasics } from "@/lib/sellerBasics";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -82,11 +83,7 @@ export function MoreFromSeller({
             .limit(12),
         );
         tasks.push(
-          supabase
-            .from("profiles")
-            .select("shop_name, username")
-            .eq("id", sellerId)
-            .maybeSingle(),
+          fetchSellerBasics(sellerId).then((data) => ({ data })),
         );
       } else {
         tasks.push(Promise.resolve({ data: [] }));

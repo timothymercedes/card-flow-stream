@@ -1,3 +1,4 @@
+import { isPackableOrder } from "@/lib/shippingQueue";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -53,16 +54,27 @@ export function SellerShippingQueue() {
 
   async function load() {
     if (!user) return;
+    // orders has no database link to profiles, so buyer names come from the public projection in a second read.
     const { data } = await supabase
       .from("orders")
-      .select("id,title,buyer_id,prep_status,tracking_number,created_at,ship_name,ship_city,ship_state,ship_country,profiles:buyer_id(username)")
+      .select("id,title,buyer_id,prep_status,payment_status,status,tracking_number,created_at,ship_name,ship_city,ship_state,ship_country")
       .eq("seller_id", user.id)
+      // Only paid, still-open orders belong in the packing queue; unpaid, cancelled and refunded ones must never be shipped.
+      .eq("payment_status", "paid")
+      .neq("status", "cancelled")
       .neq("prep_status", "delivered")
       .order("created_at", { ascending: false })
       .limit(100);
-    const mapped = ((data as any[]) || []).map((r) => ({
+    const list = (data ?? []).filter(isPackableOrder);
+    const buyerIds = [...new Set(list.map((r) => r.buyer_id).filter((id): id is string => !!id))];
+    const names = new Map<string, string>();
+    if (buyerIds.length) {
+      const { data: buyers } = await supabase.rpc("public_profiles_by_ids", { _ids: buyerIds });
+      for (const b of buyers ?? []) names.set(b.id, b.username);
+    }
+    const mapped = list.map((r) => ({
       ...r,
-      buyer_username: r.profiles?.username ?? null,
+      buyer_username: (r.buyer_id && names.get(r.buyer_id)) || null,
     })) as OrderRow[];
     setRows(mapped);
   }

@@ -115,12 +115,13 @@ function Home() {
       } else setListingsAll((lData || []).filter(isPublicListingVisible).filter(notDemo));
 
       supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(40).then(({ data }) => { if (!cancelled) setPostsAll(data || []); });
-      supabase.from("vault_cards")
+      // Vault showcases and the member count are readable by signed-in members only.
+      if (user) supabase.from("vault_cards")
         .select("*, profiles:user_id(id, username)")
         .eq("visibility", "public").eq("is_demo", false)
         .order("created_at", { ascending: false }).limit(60)
         .then(({ data,error }) => {if (!cancelled) {setVaultAll((data || []).filter(notDemo));setVaultReadFailed(!!error);}});
-      supabase.from("vault_cards")
+      if (user) supabase.from("vault_cards")
         .select("id, name, image_url, market_price, estimated_value, profiles:user_id(id, username)")
         .eq("visibility", "public").eq("is_demo", false).eq("accept_trades", true)
         .order("created_at", { ascending: false }).limit(40)
@@ -128,14 +129,14 @@ function Home() {
 
       const [{ count: liveCount }, { count: collectorCount }, { count: listingCount }] = await Promise.all([
         supabase.from("live_streams").select("id", { count: "exact", head: true }).eq("status", "live").eq('is_demo',false).eq('is_private',false),
-        supabase.from("profiles").select("*", { count: "exact", head: true }),
+        user ? supabase.from("profiles").select("*", { count: "exact", head: true }) : { count: null },
         supabase.from("listings").select("id", { count: "exact", head: true }).eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()),
       ]);
       if (!cancelled) setStats({ live: liveCount, collectors: collectorCount, listings: listingCount });
     };
     load();
     return () => { cancelled = true; };
-  }, [interests.join(","), rtTick]);
+  }, [interests.join(","), rtTick, user?.id]);
   useRealtimeChannel({ name: "home-discover" }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "live_streams" } as any, () => setRtTick((n) => n + 1))
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "posts" } as any, () => setRtTick((n) => n + 1))
@@ -194,8 +195,10 @@ function Home() {
           <div className="mt-4 flex items-center gap-4 rounded-xl border border-border/60 bg-card/40 px-3 py-2 text-[11px] shadow-[var(--shadow-xs)] backdrop-blur lg:max-w-md">
             <InlineStat value={stats.live} label={t("home.stats_live")} accent />
             <span className="h-6 w-px bg-border/60" />
-            <InlineStat value={stats.collectors} label={t("home.stats_collectors")} />
-            <span className="h-6 w-px bg-border/60" />
+            {stats.collectors !== null && (<>
+              <InlineStat value={stats.collectors} label={t("home.stats_collectors")} />
+              <span className="h-6 w-px bg-border/60" />
+            </>)}
             <InlineStat value={stats.listings} label={t("home.stats_listings")} />
           </div>
 

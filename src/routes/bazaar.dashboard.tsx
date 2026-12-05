@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BazaarImage } from "@/components/bazaar/BazaarImage";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
@@ -46,10 +46,13 @@ function Dashboard() {
   const store = myStores.find((s) => s.id === search.store) ?? myStores[0];
   const tab = search.tab ?? "products";
 
-  const products = useQuery({ queryKey: ["bazaar", "dash-products", store?.id], enabled: !!store, queryFn: async () => {
-    const { data, error } = await supabase.from("bazaar_products").select("id, title, status, images, bazaar_product_variants(price_cents, quantity, is_active)").eq("store_id", store!.id).order("updated_at", { ascending: false });
+  // The store can hold thousands of products, and each row is permission-checked: only an id-ordered page can stop early, so the list loads 50 at a time in id order (any other sort reads the whole catalog and times out).
+  const PAGE = 50;
+  const products = useInfiniteQuery({ queryKey: ["bazaar", "dash-products", store?.id], enabled: !!store, initialPageParam: 0, queryFn: async ({ pageParam }) => {
+    const { data, error } = await supabase.from("bazaar_products").select("id, title, status, images, bazaar_product_variants(price_cents, quantity, is_active)").eq("store_id", store!.id).order("id").range(pageParam, pageParam + PAGE - 1);
     if (error) throw error; return data ?? [];
-  } });
+  }, getNextPageParam: (last, all) => (last.length === PAGE ? all.length * PAGE : undefined) });
+  const productRows = products.data?.pages.flat() ?? [];
 
   if (!user) return <AppShell><div className="p-6 text-center text-sm">Sign in to manage your store. <Link to="/auth" className="font-semibold text-primary">Sign in</Link></div></AppShell>;
 
@@ -87,10 +90,12 @@ function Dashboard() {
             {tab === "products" && (
               <div className="space-y-3">
                 <Button onClick={() => setEditing({ open: true, id: null })}><Plus className="mr-1 h-4 w-4" /> Add product</Button>
-                {products.isLoading ? <p className="text-sm text-muted-foreground">Loading products…</p> : !products.data?.length ? (
+                {products.isLoading ? <p className="text-sm text-muted-foreground">Loading products…</p> : products.isError ? (
+                  <div role="alert" className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border"><p>Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Try again</Button></div>
+                ) : !productRows.length ? (
                   <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products yet.</p>
                 ) : (
-                  <ul className="divide-y divide-border rounded-2xl bg-card ring-1 ring-border">{products.data.map((p) => {
+                  <ul className="divide-y divide-border rounded-2xl bg-card ring-1 ring-border">{productRows.map((p) => {
                     const price = lowestPriceCents(p.bazaar_product_variants ?? []);
                     const stock = (p.bazaar_product_variants ?? []).reduce((n, v) => n + (v.is_active ? v.quantity : 0), 0);
                     return (
@@ -102,6 +107,7 @@ function Dashboard() {
                     );
                   })}</ul>
                 )}
+                {products.hasNextPage && <div className="flex justify-center"><Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Loading more…" : "Load more products"}</Button></div>}
               </div>
             )}
             {tab === "profile" && <ProfileForm store={store} onSaved={() => qc.invalidateQueries({ queryKey: ["bazaar"] })} />}

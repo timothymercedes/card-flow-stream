@@ -92,14 +92,19 @@ workflows:
       - name: Inject Info.plist permission strings
         script: |
           PLIST=ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'PullBid Live uses your camera to scan cards and stream live.'" "$PLIST" || \
-          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription 'PullBid Live uses your camera to scan cards and stream live.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'PullBid Live uses your camera to photograph items, scan cards and stream live.'" "$PLIST" || \
+          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription 'PullBid Live uses your camera to photograph items, scan cards and stream live.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'PullBid Live uses your microphone for live audio during streams.'" "$PLIST" || \
           /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'PullBid Live uses your microphone for live audio during streams.'" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'PullBid Live needs photo access to upload card images.'" "$PLIST" || \
-          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 'PullBid Live needs photo access to upload card images.'" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'PullBid Live saves shared cards to your photo library.'" "$PLIST" || \
-          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription 'PullBid Live saves shared cards to your photo library.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'PullBid Live needs photo access to upload photos of your items.'" "$PLIST" || \
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 'PullBid Live needs photo access to upload photos of your items.'" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'PullBid Live saves shared images to your photo library.'" "$PLIST" || \
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription 'PullBid Live saves shared images to your photo library.'" "$PLIST"
+      - name: Declare standard encryption only (skips the export-compliance prompt)
+        script: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST" || \
+          /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST"
       - name: Add Push + Associated Domains entitlements
         script: |
           ENT=ios/App/App/App.entitlements
@@ -382,6 +387,36 @@ workflows:
           else
             echo "Custom OAuth callback scheme already present."
           fi
+
+      - name: Ensure camera, microphone and notification permissions
+        script: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          # Live streaming and photo capture run inside the WebView, which needs
+          # these declared in the manifest; each line is added only when missing.
+          python3 - "$MANIFEST" <<'PY'
+          import sys
+          path = sys.argv[1]
+          src = open(path).read()
+          wanted = [
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+              '<uses-feature android:name="android.hardware.microphone" android:required="false" />',
+          ]
+          added = []
+          for line in wanted:
+              name = line.split('android:name="')[1].split('"')[0]
+              if name not in src:
+                  idx = src.index('<application')
+                  src = src[:idx] + line + '\n    ' + src[idx:]
+                  added.append(name)
+          open(path, 'w').write(src)
+          print('Added:', ', '.join(added) if added else 'nothing (all present)')
+          PY
+          grep -q 'android.permission.CAMERA' "$MANIFEST"
+          grep -q 'android.permission.RECORD_AUDIO' "$MANIFEST"
 
       # Java 17 is enforced via android-config/java17.init.gradle, passed to
       # gradlew with --init-script in the "Build signed .aab" step below. No

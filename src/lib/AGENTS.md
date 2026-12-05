@@ -89,3 +89,4 @@
 - The CJ scan alternates listed-product re-checks (oldest first) with never-checked drafts (qualifyTurn in cjQualify.ts) because CJ's daily allowance is far smaller than the catalog; ordering alone never unpublishes or deletes anything.
 - Show rows are created only through createShow (liveCreate.ts): id chosen up front, no read-back, because the restrictive private-show read policy looks the show up by id and cannot see a row inside its own INSERT ... RETURNING.
 - App launch campaign: status, store links, copy and checklist live only in src/lib/launchCampaign.ts (no database); /app is preview-only while draft and store buttons link out only when live with both listings approved, so one store never launches alone.
+- The seller packing queue lists only orders passing isPackableOrder (paid, not cancelled, not delivered) and never joins profiles from orders (no database link exists); buyer names come from public_profiles_by_ids.

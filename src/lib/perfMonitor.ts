@@ -56,6 +56,9 @@ function scheduleFlush() {
 
 async function flush() {
   if (typeof window === "undefined") return;
+  // Only signed-in members may write timing reports; a visitor's timings are dropped instead of refused. Error reports are still sent.
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData.session) metricQueue.length = 0;
   const m = metricQueue.splice(0, MAX_BATCH);
   const e = errorQueue.splice(0, MAX_BATCH);
   try {

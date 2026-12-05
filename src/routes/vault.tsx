@@ -2097,20 +2097,20 @@ function Vault() {
         <div className="mb-3"><WatchTutorial routePath="/vault" label="How vaults work" /></div>
         {/* Totals (owner only) */}
         <div className="mb-3 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/25 via-accent/15 to-card p-5 shadow-[var(--shadow-card)]">
-          <div className="grid grid-cols-3 gap-3">
-            <div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Total Vault Value</p>
-              <p className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">${totalValue.toFixed(2)}</p>
+              <p className="mt-1 text-xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] min-[400px]:text-2xl sm:text-4xl">${totalValue.toFixed(2)}</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">{cardList.length} card{cardList.length !== 1 ? "s" : ""} · {itemList.length} item{itemList.length !== 1 ? "s" : ""}</p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Total Purchase Cost</p>
-              <p className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">${totalPurchase.toFixed(2)}</p>
+              <p className="mt-1 text-xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] min-[400px]:text-2xl sm:text-4xl">${totalPurchase.toFixed(2)}</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">what you paid</p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Profit / Loss</p>
-              <p className={`mt-1 text-2xl font-bold tracking-tight sm:text-4xl ${totalProfit >= 0 ? "text-emerald-500" : "text-destructive"}`}>
+              <p className={`mt-1 text-xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] min-[400px]:text-2xl sm:text-4xl ${totalProfit >= 0 ? "text-emerald-500" : "text-destructive"}`}>
                 {totalProfit >= 0 ? "+" : "-"}${Math.abs(totalProfit).toFixed(2)}
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">vs. market value</p>

@@ -15,6 +15,11 @@ const searchSchema = z.object({
   q: fallback(z.string(), "").default(""),
 });
 
+// Demonstration and store-review accounts never appear as real sellers or suggestions.
+function notDemoUser(u: { username?: string | null }) {
+  return !/^(demo|reviewer)[_-]/i.test(u.username ?? "");
+}
+
 export const Route = createFileRoute("/discover")({
   component: DiscoverPage,
   validateSearch: zodValidator(searchSchema),
@@ -76,8 +81,11 @@ function DiscoverPage() {
       const raw = localStorage.getItem(RECENT_KEY);
       if (raw) setRecent(JSON.parse(raw).slice(0, 8));
     } catch {}
-    (supabase.rpc as any)("trending_sellers", { _limit: 12 }).then(({ data }: any) => setTrending(data || []));
-    (supabase.rpc as any)("suggested_users", { _limit: 12 }).then(({ data }: any) => setSuggested(data || []));
+    (supabase.rpc as any)("trending_sellers", { _limit: 12 }).then(({ data }: any) => setTrending((data || []).filter(notDemoUser)));
+    supabase.auth.getSession().then(({ data: s }) => {
+      if (!s.session) return;
+      (supabase.rpc as any)("suggested_users", { _limit: 12 }).then(({ data }: any) => setSuggested((data || []).filter(notDemoUser)));
+    });
   }, []);
 
   // Debounced search

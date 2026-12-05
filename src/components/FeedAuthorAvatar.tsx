@@ -17,7 +17,8 @@ export function FeedAuthorAvatar({ userId, username }: { userId: string; usernam
     staleTime: 30_000,
     queryFn: async () => {
       const [photo, branding, personal] = await Promise.all([
-        supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle(),
+        // The profiles table refuses visitors who are not signed in; they get the store logo or personal picture below.
+        user ? supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle() : { data: null, error: null },
         look({ data: { userId } }),
         username ? visitor({ data: { username } }) : Promise.resolve(null),
       ]);

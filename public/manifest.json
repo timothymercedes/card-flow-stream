@@ -1,7 +1,7 @@
 {
-  "name": "Pull Bid Live",
-  "short_name": "PullBidLive",
-  "description": "Live trading card auctions, social feed, and personal vault.",
+  "name": "PullBid Live",
+  "short_name": "PullBid Live",
+  "description": "Live shopping, real-time auctions and a marketplace across many categories.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

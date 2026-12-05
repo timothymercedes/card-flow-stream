@@ -1,6 +1,6 @@
+import { fetchSellerBasics } from "@/lib/sellerBasics";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { Store as StoreIcon } from "lucide-react";
 
 type Props = {
@@ -25,11 +25,8 @@ export function SellerBadge({ sellerId, username, avatarUrl, shopName, size = "s
     if (data?.username) return;
     if (!sellerId) return;
     if (cache.has(sellerId)) { setData(cache.get(sellerId)!); return; }
-    supabase.from("profiles")
-      .select("username, avatar_url, shop_name")
-      .eq("id", sellerId)
-      .maybeSingle()
-      .then(({ data: p }) => {
+    fetchSellerBasics(sellerId)
+      .then((p) => {
         if (!p) return;
         const v = { username: p.username || "seller", avatar_url: p.avatar_url, shop_name: p.shop_name };
         cache.set(sellerId, v);

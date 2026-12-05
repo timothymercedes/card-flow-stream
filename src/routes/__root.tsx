@@ -38,12 +38,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Pull Bid Live — Live Card Auctions" },
-      { name: "description", content: "Live trading card auctions, social feed, and personal vault." },
-      { property: "og:title", content: "Pull Bid Live — Live Card Auctions" },
-      { name: "twitter:title", content: "Pull Bid Live — Live Card Auctions" },
-      { property: "og:description", content: "Live trading card auctions, social feed, and personal vault." },
-      { name: "twitter:description", content: "Live trading card auctions, social feed, and personal vault." },
+      { title: "PullBid Live — Live Shopping, Auctions & Marketplace" },
+      { name: "description", content: "Live shopping, real-time auctions and a marketplace across many categories, with a community of sellers and collectors." },
+      { property: "og:title", content: "PullBid Live — Live Shopping, Auctions & Marketplace" },
+      { name: "twitter:title", content: "PullBid Live — Live Shopping, Auctions & Marketplace" },
+      { property: "og:description", content: "Live shopping, real-time auctions and a marketplace across many categories, with a community of sellers and collectors." },
+      { name: "twitter:description", content: "Live shopping, real-time auctions and a marketplace across many categories, with a community of sellers and collectors." },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
       ...(BETA_MODE_ENABLED

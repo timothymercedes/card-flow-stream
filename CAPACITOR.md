@@ -67,13 +67,13 @@ Add usage strings (Apple rejects builds without them):
 
 ```xml
 <key>NSCameraUsageDescription</key>
-<string>PullBid Live uses your camera to scan cards and stream live.</string>
+<string>PullBid Live uses your camera to photograph items, scan cards and stream live.</string>
 <key>NSMicrophoneUsageDescription</key>
 <string>PullBid Live uses your microphone for live audio during streams.</string>
 <key>NSPhotoLibraryUsageDescription</key>
-<string>PullBid Live needs photo access to upload card images.</string>
+<string>PullBid Live needs photo access to upload photos of your items.</string>
 <key>NSPhotoLibraryAddUsageDescription</key>
-<string>PullBid Live saves shared cards to your photo library.</string>
+<string>PullBid Live saves shared images to your photo library.</string>
 ```
 
 For push: enable **Push Notifications** + **Background Modes → Remote

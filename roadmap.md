@@ -18,6 +18,18 @@
 
 # Current work
 
+## Coordinated completion pass (Dec 5, 2026) — report in Files: PullBid-Live-Completion-Report-2026-12-05.md
+- [x] Walked 89 pages signed in and 39 signed out, at desktop and phone size; no crashes, no sideways scrolling
+- [x] Fixed: public Status page showed "Major outage" to every visitor; seller packing queue never loaded (and would have listed unpaid/cancelled orders); Vault totals overlapped on small phones; visitors hit refused requests on Home, Discover, listings and feed; demo accounts showed on Discover; site title and installed-app name said "Live Card Auctions"
+- [x] Shopping flows checked without paying: Bazaar add to cart, cart, sign-in gate, Buy Now to address step, search, Marketplace Buy Now sign-in prompt
+- [x] Store assets: 5 of 6 iPhone (1320x2868) and Android (1080x1920) screenshots from real screens, new Play feature graphic
+- [x] Phone build setup: Android camera/microphone/notification permissions added to the build, iPhone permission wording made multi-category, export-compliance flag set
+- [ ] Sixth store screenshot (live auction) — needs a real test show with two people
+- [ ] APPROVAL NEEDED: release-candidates/security-rpc-grants (five internal database actions callable by anyone; tested on a throwaway database, not applied)
+- [ ] Verify scheduled jobs 35 (03:15 UTC) and 36 (04:00 UTC) first runs; old 14/15 retire only with owner approval
+- [ ] Publish this pass — only when the owner authorizes it
+- [ ] Owner items: Google Play upload credentials for automatic upload, reviewer demo account, monitored support email, PB Bazaar Direct shipping and return policy text, decision on iPad
+
 ## Seller payout setup in Stripe test mode (Dec 1, 2026)
 - [x] Previews use only a dedicated Stripe test key (STRIPE_TEST_SECRET_KEY, must start sk_test_) and never fall back to the live key; the published site keeps the real account
 - [x] Test seller accounts saved in their own test-only table (0109/0110, approved Dec 1; 21 throwaway-database checks pass); real payout accounts untouched

@@ -4,6 +4,7 @@
  * Designed to live inside the pinned title overlay so buyers always know WHO
  * is hosting and can follow / open the store in one tap.
  */
+import { fetchSellerBasics } from "@/lib/sellerBasics";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BadgeCheck } from "lucide-react";
@@ -39,11 +40,7 @@ export function LiveMobileHostCard({
     let cancelled = false;
     (async () => {
       if (!profileCache.has(sellerId)) {
-        const { data } = await supabase
-          .from("profiles")
-          .select("username, avatar_url, shop_name")
-          .eq("id", sellerId)
-          .maybeSingle();
+        const data = await fetchSellerBasics(sellerId);
         if (data && !cancelled) {
           profileCache.set(sellerId, data as Profile);
           setP(data as Profile);

@@ -14,3 +14,4 @@
 - Staff portal tabs per role come only from src/lib/staffPortal.ts (owner > admin > moderator > support) so the menu, tabs and deep links agree; database policies remain the real enforcement.
 - Staff conduct flags reuse moderation_reports (category staff_conduct) to avoid a schema change; moderators can read that queue.
 - Store QR download/print is owner-only; visitors get copy/share link only.
+- Seller name/picture in badges, rails and host cards comes from fetchSellerBasics (src/lib/sellerBasics.ts): members read profiles, signed-out visitors the public projection, because profiles/vault_cards refuse visitors and a refused read must never blank a page or show an outage.
