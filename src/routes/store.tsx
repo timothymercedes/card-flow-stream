@@ -410,12 +410,6 @@ function SellerHub() {
     load();
   }
 
-  async function markDelivered(o: any) {
-    const { error } = await supabase.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", o.id);
-    if (error) return toast.error(error.message);
-    load();
-  }
-
   async function fetchRates(o: any) {
     const presetKey = preset[o.id] ?? suggestPreset({
       category: o.category, quantity: o.quantity, title: o.title,
@@ -959,7 +953,9 @@ function SellerHub() {
                       </div>
                     )}
                     {ordersTab === "shipped" && (
-                      <button onClick={() => markDelivered(o)} className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">Mark Delivered</button>
+                      <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-center text-[11px] text-muted-foreground">
+                        {o.envelope_mailed_at ? "Delivery is confirmed when the buyer says they received it." : "Delivery is confirmed by carrier tracking."}
+                      </p>
                     )}
                     {ordersTab === "failed" && o.payment_status !== "resolved" && (
                       <button

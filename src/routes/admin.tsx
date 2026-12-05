@@ -92,6 +92,9 @@ function Admin() {
   const [pendingVerifications, setPendingVerifications] = useState(0);
   const [disputes, setDisputes] = useState<any[]>([]);
   const [suspensions, setSuspensions] = useState<any[]>([]);
+  // Current usernames for suspended accounts, resolved from each row's user_id (never the name stored on the row).
+  const [suspensionNames, setSuspensionNames] = useState<Record<string, string>>({});
+  const [suspensionNamesState, setSuspensionNamesState] = useState<"loading" | "ready" | "error">("loading");
   const [reports, setReports] = useState<any[]>([]);
   const [reportFilter, setReportFilter] = useState<typeof REPORT_GROUPS[number]["key"]>("all");
   const [reportStatus, setReportStatus] = useState<"open" | "all">("open");
@@ -147,6 +150,12 @@ function Admin() {
     setDisputes(d || []);
     setSuspensions(s || []);
     setReports(r || []);
+    const suspendedIds = [...new Set((s || []).map((x: any) => x.user_id).filter(Boolean))] as string[];
+    if (suspendedIds.length === 0) { setSuspensionNames({}); setSuspensionNamesState("ready"); return; }
+    const { data: profs, error: profErr } = await supabase.from("profiles").select("id, username").in("id", suspendedIds);
+    if (profErr) { setSuspensionNamesState("error"); return; }
+    setSuspensionNames(Object.fromEntries((profs || []).filter((p: any) => p.username).map((p: any) => [p.id, p.username])));
+    setSuspensionNamesState("ready");
   }
 
   async function loadRoles() {
@@ -906,11 +915,22 @@ function Admin() {
               </button>
             </div>
             <div className="space-y-2">
-              {suspensions.map((s) => (
+              {suspensions.map((s) => { const currentName = suspensionNames[s.user_id]; return (
                 <div key={s.id} className="rounded-xl bg-card p-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold">@{s.username} — {s.type}</p>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${s.active ? "bg-destructive/20 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-xs font-bold">
+                      {currentName ? (
+                        <Link to="/@{$username}" params={{ username: currentName }} aria-label={`Open @${currentName}'s profile`}
+                          className="text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:text-primary hover:decoration-primary focus-visible:text-primary">
+                          @{currentName}
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground" title={s.user_id}>
+                          @{s.username} · {suspensionNamesState === "loading" ? "Loading profile…" : suspensionNamesState === "error" ? "Profile couldn't load" : "No profile found"}
+                        </span>
+                      )} — {s.type}
+                    </p>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${s.active ? "bg-destructive/20 text-destructive" : "bg-muted text-muted-foreground"}`}>
                       {s.active ? "active" : "lifted"}
                     </span>
                   </div>
@@ -920,7 +940,7 @@ function Admin() {
                   </p>
                   {s.active && <button onClick={() => lift(s.id)} className="mt-2 rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">Lift</button>}
                 </div>
-              ))}
+              ); })}
             </div>
           </>
         )}
