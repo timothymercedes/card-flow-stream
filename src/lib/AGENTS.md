@@ -107,3 +107,5 @@
 - Private Flex playback links live 60s and renew at 40s through the participant recheck; the player rebuilds on each renewed link, so do not shorten further without testing a real private stream.
 - Listing screening reads a photo only via ownStoragePhotoRef + the storage client (own public photo buckets), never fetch() on a saved URL; member price history takes a Vault card id read with the caller's access, and Collection Books trust a catalog entry only when its name matches the member's card, so client-editable links never pick what the server reads. Staff evidence files are returned by a staff-checked server call per request, never as signed links.
 - Live-start alerts (notifyGoingLive) go out only for the caller's own show that is live, once per show and capped per day, claimed in audit_log before any push/bell/email; a paused-then-resumed show does not alert again.
+
+- Tip amounts are validated only by tipAmountProblem (src/lib/tipAmount.ts): whole cents, $2–$500, so the charge and the 10% fee split never see fractional cents.

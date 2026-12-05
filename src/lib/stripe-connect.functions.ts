@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { tipAmountProblem } from "@/lib/tipAmount";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { apportionCents, livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
@@ -589,10 +590,8 @@ export const createStreamTipPaymentIntent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { streamId: string; amountCents: number; message?: string }) => {
     if (!data.streamId) throw new Error("streamId required");
-    if (!Number.isFinite(data.amountCents) || data.amountCents < 200) {
-      throw new Error("Minimum tip is $2");
-    }
-    if (data.amountCents > 50000) throw new Error("Maximum tip is $500");
+    const amountProblem = tipAmountProblem(data.amountCents);
+    if (amountProblem) throw new Error(amountProblem);
     if (data.message && data.message.length > 200) throw new Error("Message too long");
     return data;
   })
