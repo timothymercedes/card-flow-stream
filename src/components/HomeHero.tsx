@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Gavel, Play, Radio, ShoppingCart, Tag, UserPlus } from "lucide-react";
 import { SellMenu } from "@/components/SellMenu";
-import { brandLogo, BRAND_LOGO_SIZE } from "@/lib/brand";
+import heroLogo from "@/assets/branding/pullbid-hero-logo.png.asset.json";
 import { HERO_AUCTIONS_SEARCH, HERO_BID_SEARCH, HERO_BUY_NOW_SEARCH, HERO_TILES, type HeroTile, type HeroTileKey } from "@/lib/homeHeroLinks";
 import displayLeft from "@/assets/hero/display-left.webp";
 import displayRight from "@/assets/hero/display-right.webp";
@@ -69,8 +69,8 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
           className="hidden h-auto w-full max-w-80 justify-self-start mix-blend-screen lg:block" />
 
         <div className="flex min-w-0 flex-col items-center text-center">
-          <img src={brandLogo} alt="PullBid Live" width={BRAND_LOGO_SIZE.width} height={BRAND_LOGO_SIZE.height} fetchPriority="high"
-            className="hero-logo h-36 w-auto max-w-full sm:h-48 lg:h-64" />
+          <img src={heroLogo.url} alt="PullBid Live" width={1262} height={1246} fetchPriority="high"
+            className="h-36 w-auto max-w-full object-contain sm:h-48 lg:h-64" />
           <h1 className="mt-2 text-2xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
             {t("home.headline_part_1")}{" "}
             {cut > 0 ? <>{part2.slice(0, cut)} <span className="gold-text">{part2.slice(cut + 1)}</span></> : <span className="gold-text">{part2}</span>}
