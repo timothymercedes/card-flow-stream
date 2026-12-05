@@ -7123,6 +7123,7 @@ export type Database = {
         Row: {
           amount: number
           auction_number: number | null
+          auction_round: number | null
           buyer_id: string
           buyer_processing_fee_cents: number | null
           buyer_received_at: string | null
@@ -7233,6 +7234,7 @@ export type Database = {
         Insert: {
           amount: number
           auction_number?: number | null
+          auction_round?: number | null
           buyer_id: string
           buyer_processing_fee_cents?: number | null
           buyer_received_at?: string | null
@@ -7342,6 +7344,7 @@ export type Database = {
         Update: {
           amount?: number
           auction_number?: number | null
+          auction_round?: number | null
           buyer_id?: string
           buyer_processing_fee_cents?: number | null
           buyer_received_at?: string | null
@@ -9074,6 +9077,223 @@ export type Database = {
           stream_id?: string | null
         }
         Relationships: []
+      }
+      refund_manual_repayments: {
+        Row: {
+          amount_cents: number
+          case_key: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          environment: string
+          method: string
+          note: string | null
+          order_id: string
+          recorded_at: string
+          recorded_by: string
+          reference: string
+          sent_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          case_key: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          environment: string
+          method: string
+          note?: string | null
+          order_id: string
+          recorded_at?: string
+          recorded_by: string
+          reference: string
+          sent_on: string
+        }
+        Update: {
+          amount_cents?: number
+          case_key?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          environment?: string
+          method?: string
+          note?: string | null
+          order_id?: string
+          recorded_at?: string
+          recorded_by?: string
+          reference?: string
+          sent_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_manual_repayments_case_key_fkey"
+            columns: ["case_key"]
+            isOneToOne: true
+            referencedRelation: "refund_recovery_cases"
+            referencedColumns: ["case_key"]
+          },
+        ]
+      }
+      refund_recovery_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          alert_key: string
+          case_key: string
+          created_at: string
+          detail: string
+          environment: string
+          kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          alert_key: string
+          case_key: string
+          created_at?: string
+          detail: string
+          environment: string
+          kind: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          alert_key?: string
+          case_key?: string
+          created_at?: string
+          detail?: string
+          environment?: string
+          kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_recovery_alerts_case_key_fkey"
+            columns: ["case_key"]
+            isOneToOne: false
+            referencedRelation: "refund_recovery_cases"
+            referencedColumns: ["case_key"]
+          },
+        ]
+      }
+      refund_recovery_cases: {
+        Row: {
+          case_key: string
+          created_at: string
+          environment: string
+          events: NonNullable<Json>
+          keep_review: boolean
+          last_checked_at: string | null
+          manual_refund_required: boolean
+          needs_admin_review: boolean
+          next_check_at: string | null
+          order_id: string
+          recheck_count: number
+          refund_attempts: number
+          refund_cents: number
+          reversed_cents: number
+          review_reason: string | null
+          seller_debt_cents: number
+          seller_id: string
+          seller_negative_balance_cents: number
+          status: string
+          stripe_refund_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_key: string
+          created_at?: string
+          environment: string
+          events?: NonNullable<Json>
+          keep_review?: boolean
+          last_checked_at?: string | null
+          manual_refund_required?: boolean
+          needs_admin_review?: boolean
+          next_check_at?: string | null
+          order_id: string
+          recheck_count?: number
+          refund_attempts?: number
+          refund_cents: number
+          reversed_cents?: number
+          review_reason?: string | null
+          seller_debt_cents?: number
+          seller_id: string
+          seller_negative_balance_cents?: number
+          status: string
+          stripe_refund_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          case_key?: string
+          created_at?: string
+          environment?: string
+          events?: NonNullable<Json>
+          keep_review?: boolean
+          last_checked_at?: string | null
+          manual_refund_required?: boolean
+          needs_admin_review?: boolean
+          next_check_at?: string | null
+          order_id?: string
+          recheck_count?: number
+          refund_attempts?: number
+          refund_cents?: number
+          reversed_cents?: number
+          review_reason?: string | null
+          seller_debt_cents?: number
+          seller_id?: string
+          seller_negative_balance_cents?: number
+          status?: string
+          stripe_refund_id?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      refund_recovery_holds: {
+        Row: {
+          case_key: string
+          environment: string
+          opened_at: string
+          order_id: string
+          owed_cents: number
+          peak_owed_cents: number
+          recovered_at: string | null
+          seller_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_key: string
+          environment: string
+          opened_at?: string
+          order_id: string
+          owed_cents: number
+          peak_owed_cents: number
+          recovered_at?: string | null
+          seller_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          case_key?: string
+          environment?: string
+          opened_at?: string
+          order_id?: string
+          owed_cents?: number
+          peak_owed_cents?: number
+          recovered_at?: string | null
+          seller_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_recovery_holds_case_key_fkey"
+            columns: ["case_key"]
+            isOneToOne: true
+            referencedRelation: "refund_recovery_cases"
+            referencedColumns: ["case_key"]
+          },
+        ]
       }
       restriction_appeals: {
         Row: {
@@ -12895,6 +13115,10 @@ export type Database = {
         Args: { _user_agent?: string; _version?: string }
         Returns: Json
       }
+      account_deletion_release_bidder: {
+        Args: { _user_id: string }
+        Returns: Json
+      }
       activate_listing_boost: {
         Args: {
           _amount: number
@@ -13474,6 +13698,7 @@ export type Database = {
           xp_awarded: number
         }[]
       }
+      buy_live_auction_now: { Args: { _stream_id: string }; Returns: Json }
       buyer_active_restrictions: {
         Args: { _user_id: string }
         Returns: {
@@ -13518,6 +13743,7 @@ export type Database = {
         Returns: boolean
       }
       cancel_listing_boost: { Args: { _boost_id: string }; Returns: undefined }
+      cancel_unstarted_stream: { Args: { _stream_id: string }; Returns: Json }
       change_shop_name: { Args: { _new_name: string }; Returns: Json }
       claim_break_slots: {
         Args: { _slot_numbers: number[]; _stream_id: string }
@@ -14561,6 +14787,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      refund_recovery_owed_cents: {
+        Args: { _environment: string; _seller_id: string }
+        Returns: number
       }
       register_shipping_scan: {
         Args: { _code: string; _kind?: string }
