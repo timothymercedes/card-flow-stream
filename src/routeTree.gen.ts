@@ -61,6 +61,7 @@ import { Route as AdminCheckoutTestRouteImport } from './routes/admin.checkout-t
 import { Route as AdminCollectionWheelRouteImport } from './routes/admin.collection-wheel'
 import { Route as AdminIdentityAuditRouteImport } from './routes/admin.identity-audit'
 import { Route as AdminInsuranceClaimsRouteImport } from './routes/admin.insurance-claims'
+import { Route as AdminMessageEvidenceRouteImport } from './routes/admin.message-evidence'
 import { Route as AdminPushSubscriptionsRouteImport } from './routes/admin.push-subscriptions'
 import { Route as AdminRecoveryRouteImport } from './routes/admin.recovery'
 import { Route as AdminRefundRepaymentsRouteImport } from './routes/admin.refund-repayments'
@@ -116,6 +117,7 @@ import { Route as TradesIndexRouteImport } from './routes/trades.index'
 import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as ApiMessageMediaIdRouteImport } from './routes/api/message-media.$id'
 import { Route as ApiPersonalMediaIdRouteImport } from './routes/api/personal-media.$id'
 import { Route as ApiPublicBetaRequestRouteImport } from './routes/api/public/beta-request'
 import { Route as ApiPublicBetaStatusRouteImport } from './routes/api/public/beta-status'
@@ -413,6 +415,11 @@ const AdminInsuranceClaimsRoute = AdminInsuranceClaimsRouteImport.update({
   path: '/insurance-claims',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMessageEvidenceRoute = AdminMessageEvidenceRouteImport.update({
+  id: '/message-evidence',
+  path: '/message-evidence',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPushSubscriptionsRoute = AdminPushSubscriptionsRouteImport.update({
   id: '/push-subscriptions',
   path: '/push-subscriptions',
@@ -691,6 +698,11 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiMessageMediaIdRoute = ApiMessageMediaIdRouteImport.update({
+  id: '/api/message-media/$id',
+  path: '/api/message-media/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPersonalMediaIdRoute = ApiPersonalMediaIdRouteImport.update({
   id: '/api/personal-media/$id',
   path: '/api/personal-media/$id',
@@ -927,6 +939,7 @@ export interface FileRoutesByFullPath {
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
+  '/admin/message-evidence': typeof AdminMessageEvidenceRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/refund-repayments': typeof AdminRefundRepaymentsRoute
@@ -982,6 +995,7 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
   '/api/public/beta-status': typeof ApiPublicBetaStatusRoute
@@ -1067,6 +1081,7 @@ export interface FileRoutesByTo {
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
+  '/admin/message-evidence': typeof AdminMessageEvidenceRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/refund-repayments': typeof AdminRefundRepaymentsRoute
@@ -1122,6 +1137,7 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
   '/api/public/beta-status': typeof ApiPublicBetaStatusRoute
@@ -1210,6 +1226,7 @@ export interface FileRoutesById {
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
+  '/admin/message-evidence': typeof AdminMessageEvidenceRoute
   '/admin/push-subscriptions': typeof AdminPushSubscriptionsRoute
   '/admin/recovery': typeof AdminRecoveryRoute
   '/admin/refund-repayments': typeof AdminRefundRepaymentsRoute
@@ -1265,6 +1282,7 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
   '/api/public/beta-status': typeof ApiPublicBetaStatusRoute
@@ -1354,6 +1372,7 @@ export interface FileRouteTypes {
     | '/admin/collection-wheel'
     | '/admin/identity-audit'
     | '/admin/insurance-claims'
+    | '/admin/message-evidence'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
     | '/admin/refund-repayments'
@@ -1409,6 +1428,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
     | '/api/public/beta-status'
@@ -1494,6 +1514,7 @@ export interface FileRouteTypes {
     | '/admin/collection-wheel'
     | '/admin/identity-audit'
     | '/admin/insurance-claims'
+    | '/admin/message-evidence'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
     | '/admin/refund-repayments'
@@ -1549,6 +1570,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
     | '/api/public/beta-status'
@@ -1636,6 +1658,7 @@ export interface FileRouteTypes {
     | '/admin/collection-wheel'
     | '/admin/identity-audit'
     | '/admin/insurance-claims'
+    | '/admin/message-evidence'
     | '/admin/push-subscriptions'
     | '/admin/recovery'
     | '/admin/refund-repayments'
@@ -1691,6 +1714,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
     | '/api/public/beta-status'
@@ -1810,6 +1834,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  ApiMessageMediaIdRoute: typeof ApiMessageMediaIdRoute
   ApiPersonalMediaIdRoute: typeof ApiPersonalMediaIdRoute
   ApiPublicBetaRequestRoute: typeof ApiPublicBetaRequestRoute
   ApiPublicBetaStatusRoute: typeof ApiPublicBetaStatusRoute
@@ -2210,6 +2235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInsuranceClaimsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/message-evidence': {
+      id: '/admin/message-evidence'
+      path: '/message-evidence'
+      fullPath: '/admin/message-evidence'
+      preLoaderRoute: typeof AdminMessageEvidenceRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/push-subscriptions': {
       id: '/admin/push-subscriptions'
       path: '/push-subscriptions'
@@ -2595,6 +2627,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/message-media/$id': {
+      id: '/api/message-media/$id'
+      path: '/api/message-media/$id'
+      fullPath: '/api/message-media/$id'
+      preLoaderRoute: typeof ApiMessageMediaIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/personal-media/$id': {
       id: '/api/personal-media/$id'
       path: '/api/personal-media/$id'
@@ -2839,6 +2878,7 @@ interface AdminRouteChildren {
   AdminCollectionWheelRoute: typeof AdminCollectionWheelRoute
   AdminIdentityAuditRoute: typeof AdminIdentityAuditRoute
   AdminInsuranceClaimsRoute: typeof AdminInsuranceClaimsRoute
+  AdminMessageEvidenceRoute: typeof AdminMessageEvidenceRoute
   AdminPushSubscriptionsRoute: typeof AdminPushSubscriptionsRoute
   AdminRecoveryRoute: typeof AdminRecoveryRoute
   AdminRefundRepaymentsRoute: typeof AdminRefundRepaymentsRoute
@@ -2861,6 +2901,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCollectionWheelRoute: AdminCollectionWheelRoute,
   AdminIdentityAuditRoute: AdminIdentityAuditRoute,
   AdminInsuranceClaimsRoute: AdminInsuranceClaimsRoute,
+  AdminMessageEvidenceRoute: AdminMessageEvidenceRoute,
   AdminPushSubscriptionsRoute: AdminPushSubscriptionsRoute,
   AdminRecoveryRoute: AdminRecoveryRoute,
   AdminRefundRepaymentsRoute: AdminRefundRepaymentsRoute,
@@ -3008,6 +3049,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  ApiMessageMediaIdRoute: ApiMessageMediaIdRoute,
   ApiPersonalMediaIdRoute: ApiPersonalMediaIdRoute,
   ApiPublicBetaRequestRoute: ApiPublicBetaRequestRoute,
   ApiPublicBetaStatusRoute: ApiPublicBetaStatusRoute,

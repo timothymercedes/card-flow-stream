@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import {
+  attachmentProblem, canEdit, eventChannelOn, isEmojiOnly, lastActiveLabel, mentionedUsernames,
+  outsideLinks, receiptState, sniffMatches,
+} from "./messaging";
+
+describe("messaging rules", () => {
+  it("recognises emoji-only messages", () => {
+    expect(isEmojiOnly("🔥🔥")).toBe(true);
+    expect(isEmojiOnly("👍🏽")).toBe(true);
+    expect(isEmojiOnly("nice 🔥")).toBe(false);
+    expect(isEmojiOnly("123")).toBe(false);
+    expect(isEmojiOnly("")).toBe(false);
+  });
+
+  it("never shows read unless the database recorded a read time", () => {
+    expect(receiptState({ read: true, read_at: null, delivered_at: "2026-01-01" })).toBe("delivered");
+    expect(receiptState({ read: true, read_at: "2026-01-01" })).toBe("read");
+    expect(receiptState({ read: false })).toBe("sent");
+    expect(receiptState({ _optimistic: true })).toBe("sending");
+  });
+
+  it("limits attachments to photos, videos and PDFs within size limits", () => {
+    expect(attachmentProblem({ type: "image/jpeg", size: 1000 })).toBeNull();
+    expect(attachmentProblem({ type: "application/pdf", size: 5_000_000 })).toBeNull();
+    expect(attachmentProblem({ type: "video/mp4", size: 49 * 1024 * 1024 })).toBeNull();
+    expect(attachmentProblem({ type: "application/x-msdownload", size: 1000 })).toMatch(/can't be sent/);
+    expect(attachmentProblem({ type: "application/zip", size: 1000 })).toMatch(/can't be sent/);
+    expect(attachmentProblem({ type: "image/svg+xml", size: 1000 })).toMatch(/can't be sent/);
+    expect(attachmentProblem({ type: "image/png", size: 11 * 1024 * 1024 })).toMatch(/Too large/);
+    expect(attachmentProblem({ type: "video/mp4", size: 51 * 1024 * 1024 })).toMatch(/Too large/);
+    expect(attachmentProblem({ type: "video/mp4", size: 1000 }, ["image"])).toMatch(/can't be sent/);
+  });
+
+  it("refuses a file whose contents do not match its declared type", () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const exe = new Uint8Array([0x4d, 0x5a, 0x90, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const pdf = new TextEncoder().encode("%PDF-1.7 ....");
+    expect(sniffMatches("image/jpeg", jpeg)).toBe(true);
+    expect(sniffMatches("image/png", jpeg)).toBe(false);
+    expect(sniffMatches("image/jpeg", exe)).toBe(false);
+    expect(sniffMatches("application/pdf", pdf)).toBe(true);
+  });
+
+  it("flags links to other sites but not PullBid Live links", () => {
+    expect(outsideLinks("see https://pullbidlive.com/market/1 and www.pullbidlive.com")).toEqual([]);
+    expect(outsideLinks("go to http://evil.example/login now")).toEqual(["http://evil.example/login"]);
+    expect(outsideLinks("https://pullbidlive.com.evil.example/x")).toHaveLength(1);
+  });
+
+  it("allows edits for 15 minutes on text only", () => {
+    const now = Date.parse("2026-12-05T12:00:00Z");
+    expect(canEdit({ created_at: "2026-12-05T11:50:00Z" }, now)).toBe(true);
+    expect(canEdit({ created_at: "2026-12-05T11:44:00Z" }, now)).toBe(false);
+    expect(canEdit({ created_at: "2026-12-05T11:59:00Z", kind: "voice" }, now)).toBe(false);
+    expect(canEdit({ created_at: "2026-12-05T11:59:00Z", deleted_at: "2026-12-05T11:59:30Z" }, now)).toBe(false);
+  });
+
+  it("defaults push on and email/SMS off until the member chooses", () => {
+    expect(eventChannelOn({}, "dm", "push")).toBe(true);
+    expect(eventChannelOn(null, "dm", "email")).toBe(false);
+    expect(eventChannelOn(null, "dm", "sms")).toBe(false);
+    expect(eventChannelOn({ dm: { push: false, sms: true } }, "dm", "push")).toBe(false);
+    expect(eventChannelOn({ dm: { push: false, sms: true } }, "dm", "sms")).toBe(true);
+    expect(eventChannelOn({ dm: { push: false } }, "mention", "push")).toBe(true);
+  });
+
+  it("finds at most five mentions and ignores email addresses", () => {
+    expect(mentionedUsernames("hi @Alice and @bob_2, mail me a@b.com")).toEqual(["alice", "bob_2"]);
+    expect(mentionedUsernames("@a1 @a2 @a3 @a4 @a5 @a6")).toHaveLength(5);
+  });
+
+  it("shows online or last active", () => {
+    const now = Date.parse("2026-12-05T12:00:00Z");
+    expect(lastActiveLabel({ online: true, last_active_at: "2026-12-05T11:59:00Z" }, now)).toBe("Online");
+    expect(lastActiveLabel({ online: false, last_active_at: "2026-12-05T11:00:00Z" }, now)).toBe("Active 1h ago");
+    expect(lastActiveLabel(null, now)).toBeNull();
+  });
+});

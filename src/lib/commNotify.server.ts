@@ -1,0 +1,173 @@
+// Server-only fan-out for private messages, reactions, replies and mentions.
+// Every send re-derives the facts from the database: the browser only names the message.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendPushToUsers } from "@/server/push.server";
+import { sendSms } from "@/server/sms.server";
+import { sendTemplateEmail } from "@/lib/email-templates/send-email";
+import { eventChannelOn, mentionedUsernames, type NotifyEvent } from "@/lib/messaging";
+
+const db = supabaseAdmin as any;
+const FRESH_MS = 3 * 60_000;
+
+type Notice = { type: string; body: string; link: string; title: string; pushBody: string; emailHeadline: string };
+
+function inQuietHours(p: any): boolean {
+  if (!p?.quiet_start || !p?.quiet_end) return false;
+  try {
+    const now = new Intl.DateTimeFormat("en-GB", { timeZone: p.timezone || "UTC", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+    const s = String(p.quiet_start).slice(0, 5), e = String(p.quiet_end).slice(0, 5);
+    return s <= e ? now >= s && now <= e : now >= s || now <= e;
+  } catch { return false; }
+}
+
+async function blockedEitherWay(a: string, b: string): Promise<boolean> {
+  const { data } = await db.from("user_blocks").select("blocker_id")
+    .or(`and(blocker_id.eq.${a},blocked_id.eq.${b}),and(blocker_id.eq.${b},blocked_id.eq.${a})`).limit(1);
+  return !!data?.length;
+}
+
+/** True when this person already got the same kind of notice for the same place very recently (anti-spam batching). */
+async function recentlyNotified(userId: string, type: string, link: string, minutes: number): Promise<boolean> {
+  const since = new Date(Date.now() - minutes * 60_000).toISOString();
+  const { data } = await db.from("notifications").select("id").eq("user_id", userId).eq("type", type).eq("link", link).gte("created_at", since).limit(1);
+  return !!data?.length;
+}
+
+/** Bell always (subject to the member's category switch); push, email and SMS only where the member turned that event on. */
+async function deliver(userId: string, event: NotifyEvent, n: Notice, opts: { bellOnly?: boolean } = {}) {
+  const result = { bell: false, push: 0, email: false, sms: false };
+  const batched = await recentlyNotified(userId, n.type, n.link, 10);
+  const bell = await db.rpc("notify_user", { _user_id: userId, _type: n.type, _category: "social", _body: n.body.slice(0, 480), _link: n.link });
+  result.bell = !bell.error && !!bell.data;
+  if (opts.bellOnly) return result;
+
+  const { data: prefs } = await db.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
+  const ev = prefs?.event_prefs;
+  if (eventChannelOn(ev, event, "push")) {
+    const r = await sendPushToUsers([userId], { title: n.title, body: n.pushBody, url: n.link, tag: `${n.type}:${n.link}` }, "social").catch(() => null);
+    result.push = r?.sent ?? 0;
+  }
+  // Email and SMS: opt-in only, never during quiet hours, and at most one per conversation every 10 minutes.
+  if (!prefs || batched || inQuietHours(prefs) || prefs.cat_social === false) return result;
+  const wantsEmail = prefs.email_enabled && eventChannelOn(ev, event, "email");
+  const wantsSms = prefs.sms_enabled && prefs.sms_consent_at && eventChannelOn(ev, event, "sms");
+  if (!wantsEmail && !wantsSms) return result;
+  const { data: profile } = await db.from("profiles").select("email, phone, phone_verified").eq("id", userId).maybeSingle();
+  if (wantsEmail && profile?.email) {
+    try {
+      const r = await sendTemplateEmail("activity-notice", profile.email, {
+        templateData: { headline: n.emailHeadline, detail: "Open PullBid Live to see it and reply.", path: n.link },
+      });
+      result.email = r.sent;
+    } catch (e) { console.error("activity email failed", (e as Error)?.message); }
+  }
+  if (wantsSms && profile?.phone && profile.phone_verified) {
+    const r = await sendSms(String(profile.phone), `PullBid Live: ${n.emailHeadline}. https://pullbidlive.com${n.link}`);
+    result.sms = r.sent;
+  }
+  return result;
+}
+
+export async function notifyDirectMessage(callerId: string, messageId: string) {
+  const { data: m } = await db.from("direct_messages").select("*").eq("id", messageId).maybeSingle();
+  if (!m || m.sender_id !== callerId || m.deleted_at) return { ok: false as const, reason: "not_found" };
+  if (Date.now() - new Date(m.created_at).getTime() > FRESH_MS) return { ok: false as const, reason: "stale" };
+  if (await blockedEitherWay(m.sender_id, m.recipient_id)) return { ok: false as const, reason: "blocked" };
+  const { data: settings } = await db.from("dm_conversation_settings").select("muted").eq("user_id", m.recipient_id).eq("other_id", m.sender_id).maybeSingle();
+  if (settings?.muted) return { ok: true as const, muted: true };
+  const { data: req } = await db.from("message_requests").select("status")
+    .or(`and(sender_id.eq.${m.sender_id},recipient_id.eq.${m.recipient_id}),and(sender_id.eq.${m.recipient_id},recipient_id.eq.${m.sender_id})`).eq("status", "accepted").limit(1);
+  const name = m.sender_username || "Someone";
+  const summary = m.kind === "voice" ? "sent a voice message" : m.kind === "attachment" ? "sent an attachment"
+    : m.safety_flag ? "sent you a message" : String(m.content || "").slice(0, 80);
+  const plain = m.kind === "text" || m.kind === "emoji" || !m.kind;
+  const r = await deliver(m.recipient_id, "dm", {
+    type: "message", link: `/messages/${m.sender_id}`,
+    body: plain && !m.safety_flag ? `@${name}: ${summary}` : `@${name} ${summary}`,
+    title: `@${name}`, pushBody: plain && !m.safety_flag ? summary : `@${name} ${summary}`,
+    emailHeadline: `@${name} sent you a message`,
+  }, { bellOnly: !req?.length }); // a not-yet-accepted request never triggers push, email or SMS
+  return { ok: true as const, ...r };
+}
+
+export async function notifyReaction(callerId: string, scope: "dm" | "live", messageId: string, emoji: string) {
+  const { data: reaction } = await db.from("message_reactions").select("created_at, stream_id")
+    .eq("scope", scope).eq("message_id", messageId).eq("user_id", callerId).eq("emoji", emoji).maybeSingle();
+  if (!reaction || Date.now() - new Date(reaction.created_at).getTime() > FRESH_MS) return { ok: false as const, reason: "not_found" };
+  const { data: me } = await db.from("profiles").select("username").eq("id", callerId).maybeSingle();
+  const name = me?.username || "Someone";
+  let target: string | null = null, link = "/messages";
+  if (scope === "dm") {
+    const { data: m } = await db.from("direct_messages").select("sender_id, recipient_id, deleted_at").eq("id", messageId).maybeSingle();
+    if (!m || m.deleted_at || ![m.sender_id, m.recipient_id].includes(callerId)) return { ok: false as const, reason: "not_found" };
+    target = m.sender_id === callerId ? null : m.sender_id; link = `/messages/${callerId}`;
+    if (target) {
+      const { data: s } = await db.from("dm_conversation_settings").select("muted").eq("user_id", target).eq("other_id", callerId).maybeSingle();
+      if (s?.muted) return { ok: true as const, muted: true };
+    }
+  } else {
+    const { data: c } = await db.from("chat_messages").select("user_id, stream_id, deleted_at").eq("id", messageId).maybeSingle();
+    if (!c || c.deleted_at) return { ok: false as const, reason: "not_found" };
+    target = c.user_id && c.user_id !== callerId ? c.user_id : null; link = `/live/${c.stream_id}`;
+  }
+  if (!target || (await blockedEitherWay(callerId, target))) return { ok: true as const, skipped: true };
+  if (await recentlyNotified(target, "like", link, 10)) return { ok: true as const, batched: true };
+  const text = `@${name} reacted ${emoji} to your ${scope === "dm" ? "message" : "comment"}`;
+  const r = await deliver(target, "reaction", { type: "like", link, body: text, title: "New reaction", pushBody: text, emailHeadline: text });
+  return { ok: true as const, ...r };
+}
+
+export async function notifyChatMessage(callerId: string, messageId: string) {
+  const { data: c } = await db.from("chat_messages").select("*").eq("id", messageId).maybeSingle();
+  if (!c || c.user_id !== callerId || c.deleted_at || c.audience !== "public" || c.is_system) return { ok: false as const, reason: "not_found" };
+  if (Date.now() - new Date(c.created_at).getTime() > FRESH_MS) return { ok: false as const, reason: "stale" };
+  const link = `/live/${c.stream_id}`;
+  const preview = String(c.content || "").slice(0, 80);
+  const done = new Set<string>([callerId]);
+  let sent = 0;
+
+  if (c.reply_to_id) {
+    const { data: parent } = await db.from("chat_messages").select("user_id, stream_id, deleted_at").eq("id", c.reply_to_id).maybeSingle();
+    const t = parent && !parent.deleted_at && parent.stream_id === c.stream_id ? parent.user_id : null;
+    if (t && !done.has(t)) {
+      done.add(t);
+      if (!(await blockedEitherWay(callerId, t)) && !(await recentlyNotified(t, "reply", link, 2))) {
+        await deliver(t, "reply", { type: "reply", link, body: `@${c.username} replied: ${preview}`, title: `@${c.username} replied`, pushBody: preview, emailHeadline: `@${c.username} replied to your comment in a live show` });
+        sent++;
+      }
+    }
+  }
+  const names = mentionedUsernames(c.content);
+  if (names.length) {
+    const { data: people } = await db.from("profiles").select("id, username").in("username", names).limit(5);
+    for (const p of people ?? []) {
+      if (done.has(p.id)) continue;
+      done.add(p.id);
+      if (await blockedEitherWay(callerId, p.id)) continue; // a block also stops mentions
+      if (await recentlyNotified(p.id, "mention", link, 2)) continue;
+      await deliver(p.id, "mention", { type: "mention", link, body: `@${c.username} mentioned you: ${preview}`, title: `@${c.username} mentioned you`, pushBody: preview, emailHeadline: `@${c.username} mentioned you in a live show` });
+      sent++;
+    }
+  }
+  return { ok: true as const, notified: sent };
+}
+
+/** Authorizes one attachment read. Returns the stored object and its declared type, or null. */
+export async function authorizeMessageMedia(viewerId: string | null, scope: string, messageId: string): Promise<{ path: string; mime: string; name: string | null } | null> {
+  if (scope === "dm") {
+    if (!viewerId) return null;
+    const { data: m } = await db.from("direct_messages").select("sender_id, recipient_id, attachment, deleted_at").eq("id", messageId).maybeSingle();
+    if (!m || m.deleted_at || !m.attachment?.path || ![m.sender_id, m.recipient_id].includes(viewerId)) return null;
+    if (await blockedEitherWay(m.sender_id, m.recipient_id)) return null;
+    return { path: String(m.attachment.path), mime: String(m.attachment.mime || ""), name: m.attachment.name ? String(m.attachment.name) : null };
+  }
+  if (scope === "live") {
+    const { data: c } = await db.from("chat_messages").select("user_id, image_path, deleted_at, audience").eq("id", messageId).maybeSingle();
+    if (!c || c.deleted_at || !c.image_path || c.audience !== "public") return null;
+    if (viewerId && c.user_id && (await blockedEitherWay(viewerId, c.user_id))) return null;
+    const ext = String(c.image_path).split(".").pop()?.toLowerCase();
+    const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/jpeg";
+    return { path: String(c.image_path), mime, name: null };
+  }
+  return null;
+}

@@ -49,8 +49,7 @@ workflows:
     scripts:
       - name: Install dependencies
         script: |
-          npm install -g bun
-          bun install
+          bash scripts/ci-install.sh
       - name: Verify native auth env vars (fail fast)
         script: |
           # Fails the build if any var required for the native auth sheet is
@@ -319,8 +318,7 @@ workflows:
     scripts:
       - name: Install dependencies
         script: |
-          npm install -g bun
-          bun install
+          bash scripts/ci-install.sh
       - name: Verify native auth env vars (fail fast)
         script: |
           # Android native Google sheet needs VITE_GOOGLE_WEB_CLIENT_ID; Apple /

@@ -71,12 +71,15 @@ export function ReportDialog({
   targetLabel,
   trigger,
   size = "sm",
+  messageScope,
 }: {
   targetType: TargetType;
   targetId?: string | null;
   targetLabel?: string;
   trigger?: React.ReactNode;
   size?: "sm" | "icon";
+  /** For a private message or live comment: files the report and keeps a copy of the message for review. */
+  messageScope?: "dm" | "live";
 }) {
   const { user, profile } = useAuth();
   const [open, setOpen] = useState(false);
@@ -88,6 +91,16 @@ export function ReportDialog({
     if (!user || !profile) return toast.error("Sign in to report");
     if (!reason.trim() || reason.trim().length < 10) return toast.error("Please add at least 10 characters describing the issue");
     setSubmitting(true);
+    if (messageScope && targetId) {
+      const r = await (supabase.rpc as any)("report_message", { _scope: messageScope, _message: targetId, _category: category, _reason: reason.trim().slice(0, 1000) });
+      // Before the database update is applied the function is missing; fall through to the plain report below.
+      if (!r.error || !["PGRST202", "42883"].includes(r.error.code ?? "")) {
+        setSubmitting(false);
+        if (r.error) return toast.error(r.error.message);
+        setOpen(false); setReason("");
+        return toast.success("Report submitted — our team will review it");
+      }
+    }
     const { error } = await supabase.from("user_reports").insert({
       reporter_id: user.id,
       reporter_username: profile.username,

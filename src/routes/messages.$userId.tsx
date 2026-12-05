@@ -1,165 +1,440 @@
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowLeft, Send, Lock } from "lucide-react";
+import {
+  AlertTriangle, ArrowLeft, BellOff, Check, CheckCheck, CornerUpLeft, Flag, Lock, MoreVertical, Palette, Paperclip,
+  Pencil, Search, Send, Undo2, UserX, X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
 import { ReportDialog } from "@/components/ReportDialog";
-import { HeaderSearch } from "@/components/HeaderSearch";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EmojiPicker } from "@/components/messaging/EmojiPicker";
+import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
+import { ContextCard, parseContext } from "@/components/messaging/ContextCard";
+import { useConversationSignals, usePresence } from "@/hooks/useConversationSignals";
+import { notifyDirectMessageFn, notifyReactionFn } from "@/lib/commNotify.functions";
+import {
+  ATTACHMENT_ACCEPT, CONVERSATION_THEMES, NOT_READY_MSG, QUICK_REACTIONS, attachmentKindOf, attachmentProblem, canEdit,
+  isEmojiOnly, isMissingSchema, lastActiveLabel, outsideLinks, receiptState, safetyNotice, themeFor, type ThemeKey,
+} from "@/lib/messaging";
 
-export const Route = createFileRoute("/messages/$userId")({ component: ChatThread });
+export const Route = createFileRoute("/messages/$userId")({
+  validateSearch: (s: Record<string, unknown>): { ctx?: string } => (typeof s["ctx"] === "string" ? { ctx: s["ctx"] } : {}),
+  component: ChatThread,
+});
+
+type Msg = {
+  id: string; sender_id: string; recipient_id: string; content: string; created_at: string; read?: boolean | null;
+  kind?: string | null; attachment?: any; reply_to_id?: string | null; context_type?: string | null; context_id?: string | null;
+  edited_at?: string | null; deleted_at?: string | null; delivered_at?: string | null; read_at?: string | null;
+  safety_flag?: string | null; _optimistic?: boolean;
+};
+type Reaction = { message_id: string; user_id: string; emoji: string };
+type TypeFilter = "all" | "image" | "video" | "document" | "voice" | "link";
 
 function ChatThread() {
   const { userId } = Route.useParams();
+  const { ctx } = Route.useSearch();
   const { user, profile } = useAuth();
   const [other, setOther] = useState<any>(null);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [accepted, setAccepted] = useState<boolean | null>(null);
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [settings, setSettings] = useState<{ muted: boolean; theme: string | null }>({ muted: false, theme: null });
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [editing, setEditing] = useState<Msg | null>(null);
+  const [context, setContext] = useState(() => parseContext(ctx));
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [q, setQ] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const endRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const didInitialScroll = useRef(false);
+  const notifyDm = useServerFn(notifyDirectMessageFn);
+  const notifyReact = useServerFn(notifyReactionFn);
+  const { signal, send: sendSignal } = useConversationSignals(user?.id, userId, !blockedByMe);
+  const presence = usePresence(useMemo(() => [userId], [userId]))[userId];
+  const theme = themeFor(settings.theme);
+  const db = supabase as any;
+  const pair = user ? `and(sender_id.eq.${user.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user.id})` : "";
 
+  useEffect(() => { setContext(parseContext(ctx)); }, [ctx]);
   useEffect(() => {
     (supabase.rpc as any)("public_profiles_by_ids", { _ids: [userId] }).then(({ data }: any) => setOther((data && data[0]) || null));
   }, [userId]);
 
-  // Clear message notifications from this sender so the unread badge syncs.
-  useEffect(() => {
+  const loadReactions = useCallback(async (ids: string[]) => {
+    if (!ids.length) return setReactions([]);
+    const { data, error } = await db.from("message_reactions").select("message_id, user_id, emoji").eq("scope", "dm").in("message_id", ids.slice(-150));
+    if (!error) setReactions(data ?? []);
+  }, [db]);
+
+  const load = useCallback(async () => {
     if (!user) return;
-    supabase.from("notifications")
-      .update({ read: true })
-      .eq("user_id", user.id)
-      .eq("type", "message")
-      .eq("read", false)
-      .like("link", `%/messages/${userId}%`)
-      .then(() => {});
-  }, [user, userId, messages.length]);
+    const { data } = await db.from("direct_messages").select("*").or(pair).order("created_at", { ascending: false }).limit(500);
+    const rows: Msg[] = [...(data ?? [])].reverse();
+    setMessages(rows);
+    void loadReactions(rows.map((m) => m.id));
+  }, [user, db, pair, loadReactions]);
 
   useEffect(() => {
     if (!user) return;
-    async function check() {
-      const { data } = await supabase.from("message_requests").select("*")
-        .or(`and(sender_id.eq.${user!.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user!.id})`)
-        .maybeSingle();
-      // Allow sending if accepted, or if you're the sender of a pending request (Instagram-style first DM = the request)
+    (async () => {
+      const { data } = await supabase.from("message_requests").select("*").or(pair).maybeSingle();
+      // Allowed when accepted, or when you sent the pending request (your first messages are the request). The database enforces the same rule.
       if (data?.status === "accepted") setAccepted(true);
-      else if (data?.status === "pending" && data.sender_id === user!.id) setAccepted(true);
-      else if (!data) {
-        // No request yet — auto-create one as the sender so first message goes through
-        await supabase.from("message_requests").insert({
-          sender_id: user!.id, sender_username: profile?.username || "user", recipient_id: userId,
-        });
-        setAccepted(true);
-      } else setAccepted(false);
-    }
-    check();
+      else if (data?.status === "pending" && data.sender_id === user.id) setAccepted(true);
+      else if (!data) setAccepted(true);
+      else setAccepted(false);
+    })();
+    void load();
+    db.from("user_blocks").select("blocker_id").eq("blocker_id", user.id).eq("blocked_id", userId).maybeSingle().then(({ data }: any) => setBlockedByMe(!!data));
+    db.from("dm_conversation_settings").select("muted, theme").eq("user_id", user.id).eq("other_id", userId).maybeSingle()
+      .then(({ data }: any) => { if (data) setSettings({ muted: !!data.muted, theme: data.theme ?? null }); });
+  }, [user, userId, pair, load, db]);
 
-    async function load() {
-      const { data } = await supabase
-        .from("direct_messages")
-        .select("*")
-        .or(`and(sender_id.eq.${user!.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user!.id})`)
-        .order("created_at");
-      setMessages(data || []);
-    }
-    load();
-  }, [user, userId]);
-  useRealtimeChannel({ name: `dm-${user?.id ?? "anon"}-${userId}`, enabled: !!user }, (ch) =>
-    ch.on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "direct_messages" } as any, (p: any) => {
-      const m = p.new;
-      if (!user) return;
-      if ((m.sender_id === user.id && m.recipient_id === userId) || (m.sender_id === userId && m.recipient_id === user.id)) {
-        setMessages((prev) => {
-          // Dedupe: replace optimistic temp row or skip realtime echo of our own insert.
-          if (prev.some((x) => x.id === m.id)) return prev;
-          const withoutTemp = prev.filter((x) => !(x._optimistic && x.content === m.content && x.sender_id === m.sender_id));
-          return [...withoutTemp, m];
-        });
-      }
+  // Mark this conversation read. Whether the sender sees "Read" is decided by the database from both people's privacy choice.
+  const lastIncoming = messages.filter((m) => m.sender_id === userId).at(-1)?.id;
+  useEffect(() => {
+    if (!user || !lastIncoming) return;
+    void (supabase.rpc as any)("dm_mark_read", { _other: userId });
+    supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("type", "message").eq("read", false).like("link", `%/messages/${userId}%`).then(() => {});
+  }, [user, userId, lastIncoming]);
+
+  useRealtimeChannel({ name: `dm-${user?.id ?? "anon"}-${userId}`, enabled: !!user }, (ch) => ch
+    .on("postgres_changes" as any, { event: "*", schema: "public", table: "direct_messages" } as any, (p: any) => {
+      const m = p.new as Msg;
+      if (!user || !m?.id) return;
+      if (!((m.sender_id === user.id && m.recipient_id === userId) || (m.sender_id === userId && m.recipient_id === user.id))) return;
+      setMessages((prev) => {
+        if (prev.some((x) => x.id === m.id)) return prev.map((x) => (x.id === m.id ? { ...x, ...m, _optimistic: false } : x));
+        return [...prev, m];
+      });
+    })
+    .on("postgres_changes" as any, { event: "*", schema: "public", table: "message_reactions" } as any, () => {
+      setMessages((prev) => { void loadReactions(prev.map((m) => m.id)); return prev; });
     }));
 
-  // Instant jump on first load, smooth for subsequent messages.
   useEffect(() => {
-    if (!messages.length) return;
-    const behavior: ScrollBehavior = didInitialScroll.current ? "smooth" : "auto";
-    endRef.current?.scrollIntoView({ behavior });
+    if (!messages.length || searchOpen) return;
+    endRef.current?.scrollIntoView({ behavior: didInitialScroll.current ? "smooth" : "auto" });
     didInitialScroll.current = true;
-  }, [messages]);
+  }, [messages.length, searchOpen]);
+
+  const canSend = accepted !== false && !blockedByMe;
+
+  async function deliver(row: Partial<Msg> & { content: string; kind: string }, optimisticExtra: Partial<Msg> = {}) {
+    if (!user || !profile) return false;
+    const id = crypto.randomUUID();
+    const base = { id, sender_id: user.id, sender_username: profile.username, recipient_id: userId, content: row.content };
+    const full = {
+      ...base, kind: row.kind, attachment: row.attachment ?? null, reply_to_id: replyTo?.id ?? null,
+      context_type: context?.type ?? null, context_id: context?.id ?? null,
+    };
+    setMessages((prev) => [...prev, { ...full, ...optimisticExtra, created_at: new Date().toISOString(), _optimistic: true } as Msg]);
+    let { error } = await db.from("direct_messages").insert(full);
+    // Until the database update is applied only plain text can be stored.
+    if (error && isMissingSchema(error)) error = row.kind === "text" || row.kind === "emoji" ? (await db.from("direct_messages").insert(base)).error : { message: NOT_READY_MSG };
+    if (error) {
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      toast.error(error.message);
+      return false;
+    }
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, _optimistic: false } : m)));
+    setReplyTo(null); setContext(null);
+    void notifyDm({ data: { messageId: id } }).catch(() => {});
+    return true;
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || !user || !profile || sending) return;
-    if (!accepted) return toast.error("Send a message request first");
     const content = input.trim();
+    if (!content || !user || !profile || sending) return;
+    if (!canSend) return toast.error("You can't message this person right now");
     if (!confirmOffPlatform(content)) return;
-    setInput("");
-    setSending(true);
-    // Optimistic bubble for instant feedback on slow mobile networks.
-    const tempId = `temp-${Date.now()}`;
-    setMessages((prev) => [...prev, { id: tempId, _optimistic: true, sender_id: user.id, recipient_id: userId, content, created_at: new Date().toISOString() }]);
+    if (outsideLinks(content).length && !window.confirm("Your message has a link to another site. Links are shown with a safety warning. Send it?")) return;
+    setInput(""); sendSignal("idle"); setSending(true);
     try {
-      const { error } = await supabase.from("direct_messages").insert({
-        sender_id: user.id, sender_username: profile.username, recipient_id: userId, content,
-      });
-      if (error) {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
-        setInput(content);
-        return toast.error(error.message);
-      }
-      await supabase.from("notifications").insert({
-        user_id: userId, type: "message", body: `@${profile.username}: ${content.slice(0, 60)}`, link: `/messages/${user.id}`,
-      });
-    } finally {
-      setSending(false);
+      if (editing) {
+        const target = editing; setEditing(null);
+        const { error } = await (supabase.rpc as any)("dm_edit", { _id: target.id, _content: content });
+        if (error) { setInput(content); return toast.error(isMissingSchema(error) ? NOT_READY_MSG : error.message); }
+        setMessages((prev) => prev.map((m) => (m.id === target.id ? { ...m, content, edited_at: new Date().toISOString() } : m)));
+      } else if (!(await deliver({ content, kind: isEmojiOnly(content) ? "emoji" : "text" }))) setInput(content);
+    } finally { setSending(false); }
+  }
+
+  async function sendFile(file: File) {
+    if (!user) return;
+    const problem = attachmentProblem(file);
+    if (problem) return toast.error(problem);
+    setSending(true);
+    try {
+      const path = await uploadMessageFile(user.id, file, file.type);
+      const kind = attachmentKindOf(file.type);
+      await deliver(
+        { content: kind === "image" ? "📷 Photo" : kind === "video" ? "🎬 Video" : "📄 Document", kind: "attachment", attachment: { path, mime: file.type, size: file.size, name: file.name.slice(0, 120) } },
+        { attachment: { mime: file.type, name: file.name, _localUrl: URL.createObjectURL(file) } },
+      );
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Upload failed"); }
+    finally { setSending(false); }
+  }
+
+  async function sendVoice(blob: Blob, mime: string, seconds: number) {
+    if (!user) return;
+    setSending(true);
+    try {
+      const path = await uploadMessageFile(user.id, blob, mime);
+      await deliver(
+        { content: "🎤 Voice message", kind: "voice", attachment: { path, mime, size: blob.size, duration: Math.round(seconds * 10) / 10 } },
+        { attachment: { mime, duration: seconds, _localUrl: URL.createObjectURL(blob) } },
+      );
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Couldn't send the voice message"); }
+    finally { setSending(false); }
+  }
+
+  async function unsend(m: Msg) {
+    if (!window.confirm("Unsend this message? It disappears for both of you. A copy is kept privately for safety and dispute reviews.")) return;
+    const { error } = await (supabase.rpc as any)("dm_unsend", { _id: m.id });
+    if (error) return toast.error(isMissingSchema(error) ? NOT_READY_MSG : error.message);
+    setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, content: "", attachment: null, deleted_at: new Date().toISOString() } : x)));
+    setActiveId(null);
+  }
+
+  async function react(m: Msg, emoji: string) {
+    if (!user) return;
+    const mine = reactions.some((r) => r.message_id === m.id && r.user_id === user.id && r.emoji === emoji);
+    setActiveId(null);
+    if (mine) {
+      setReactions((prev) => prev.filter((r) => !(r.message_id === m.id && r.user_id === user.id && r.emoji === emoji)));
+      await db.from("message_reactions").delete().eq("scope", "dm").eq("message_id", m.id).eq("user_id", user.id).eq("emoji", emoji);
+      return;
+    }
+    const { error } = await db.from("message_reactions").insert({ scope: "dm", message_id: m.id, user_id: user.id, emoji });
+    if (error) return toast.error(isMissingSchema(error) ? NOT_READY_MSG : "You can't react to this message");
+    setReactions((prev) => [...prev, { message_id: m.id, user_id: user.id, emoji }]);
+    if (m.sender_id !== user.id) void notifyReact({ data: { scope: "dm", messageId: m.id, emoji } }).catch(() => {});
+  }
+
+  async function saveSettings(patch: Partial<{ muted: boolean; theme: string | null }>) {
+    if (!user) return;
+    const next = { ...settings, ...patch }; setSettings(next);
+    const { error } = await db.from("dm_conversation_settings").upsert({ user_id: user.id, other_id: userId, muted: next.muted, theme: next.theme, updated_at: new Date().toISOString() }, { onConflict: "user_id,other_id" });
+    if (error) { setSettings(settings); toast.error(isMissingSchema(error) ? NOT_READY_MSG : error.message); }
+    else if (patch.muted !== undefined) toast.success(patch.muted ? "Conversation muted — no alerts from this person" : "Conversation unmuted");
+  }
+
+  async function toggleBlock() {
+    if (!user) return;
+    if (blockedByMe) {
+      const { error } = await db.from("user_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", userId);
+      if (error) return toast.error(error.message);
+      setBlockedByMe(false); toast.success("Unblocked");
+    } else {
+      if (!window.confirm(`Block @${other?.username || "this person"}? They won't be able to message, reply to or mention you.`)) return;
+      const { error } = await db.from("user_blocks").insert({ blocker_id: user.id, blocked_id: userId });
+      if (error) return toast.error(/staff|admins/i.test(error.message ?? "") ? "Staff members cannot be blocked" : error.message);
+      setBlockedByMe(true); toast.success("Blocked");
     }
   }
+
+  const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  const reactionsFor = useMemo(() => {
+    const map = new Map<string, Map<string, { count: number; mine: boolean }>>();
+    for (const r of reactions) {
+      const per = map.get(r.message_id) ?? new Map(); const cur = per.get(r.emoji) ?? { count: 0, mine: false };
+      per.set(r.emoji, { count: cur.count + 1, mine: cur.mine || r.user_id === user?.id }); map.set(r.message_id, per);
+    }
+    return map;
+  }, [reactions, user?.id]);
+
+  const searching = searchOpen && !!(q.trim() || from || to || typeFilter !== "all");
+  const shown = useMemo(() => {
+    if (!searching) return messages;
+    const needle = q.trim().toLowerCase();
+    const start = from ? new Date(`${from}T00:00:00`).getTime() : -Infinity;
+    const end = to ? new Date(`${to}T23:59:59`).getTime() : Infinity;
+    return messages.filter((m) => {
+      if (m.deleted_at) return false;
+      const t = new Date(m.created_at).getTime();
+      if (t < start || t > end) return false;
+      if (needle && !`${m.content} ${m.attachment?.name ?? ""}`.toLowerCase().includes(needle)) return false;
+      if (typeFilter === "all") return true;
+      if (typeFilter === "voice") return m.kind === "voice";
+      if (typeFilter === "link") return outsideLinks(m.content).length > 0 || /pullbidlive\.com/i.test(m.content);
+      return m.kind === "attachment" && attachmentKindOf(String(m.attachment?.mime ?? "")) === typeFilter;
+    });
+  }, [messages, searching, q, from, to, typeFilter]);
+
+  const lastMine = [...messages].reverse().find((m) => m.sender_id === user?.id && !m.deleted_at);
+  const status = signal === "typing" ? "typing…" : signal === "recording" ? "recording a voice message…" : lastActiveLabel(presence);
 
   if (!user) return <AppShell><div className="flex min-h-[50vh] items-center justify-center bg-background text-sm text-muted-foreground">Sign in to chat</div></AppShell>;
 
   return (
     <AppShell>
-    <div className="mx-auto flex max-w-md flex-col bg-background" style={{ height: "calc(100dvh - var(--app-header-h, 0px) - 5rem)" }}>
-      <header className="flex flex-col gap-2 border-b border-border px-3 py-2">
-        <div className="flex items-center gap-3">
+    <div className={`mx-auto flex max-w-md flex-col ${theme.background}`} style={{ height: "calc(100dvh - var(--app-header-h, 0px) - 5rem)" }}>
+      <header className="flex flex-col gap-2 border-b border-border bg-background px-3 py-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
           <Link to="/messages" className="rounded-full p-1" aria-label="Back to messages"><ArrowLeft className="h-5 w-5" /></Link>
-          <p className="flex-1 text-sm font-bold">@{other?.username || "user"}</p>
-          {other?.id && <ReportDialog targetType="user" targetId={other.id} targetLabel={`@${other.username}`} size="icon" />}
-        </div>
-      </header>
-      <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3" style={{ WebkitOverflowScrolling: "touch" }}>
-        {messages.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">Say hi 👋</p>}
-        {messages.map((m) => (
-          <div key={m.id} className={`flex ${m.sender_id === user.id ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${m.sender_id === user.id ? "bg-primary text-primary-foreground" : "bg-card"} ${m._optimistic ? "opacity-60" : ""}`}>{m.content}</div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">@{other?.username || "user"}{settings.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</p>
+            {status && <p className={`truncate text-[11px] ${signal !== "idle" ? "text-primary" : presence?.online ? "text-emerald-500" : "text-muted-foreground"}`}>{status}</p>}
           </div>
-        ))}
+          <div className="flex shrink-0 items-center">
+            <button onClick={() => setSearchOpen((v) => !v)} aria-label="Search this conversation" className={`rounded-full p-2 ${searchOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}><Search className="h-4 w-4" /></button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><button aria-label="Conversation options" className="rounded-full p-2 text-muted-foreground"><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onSelect={() => saveSettings({ muted: !settings.muted })}><BellOff className="mr-2 h-4 w-4" />{settings.muted ? "Unmute conversation" : "Mute conversation"}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="flex items-center gap-2 text-xs"><Palette className="h-3.5 w-3.5" /> Background</DropdownMenuLabel>
+                <div className="grid grid-cols-3 gap-1 px-2 pb-2">
+                  {(Object.keys(CONVERSATION_THEMES) as ThemeKey[]).map((k) => (
+                    <button key={k} onClick={() => saveSettings({ theme: k === "default" ? null : k })} aria-label={`${CONVERSATION_THEMES[k].label} background`}
+                      className={`rounded-lg p-1 text-[10px] ring-1 ${(settings.theme ?? "default") === k ? "ring-primary" : "ring-border"}`}>
+                      <span className={`mb-1 block h-6 rounded ${CONVERSATION_THEMES[k].background} ring-1 ring-border`} />{CONVERSATION_THEMES[k].label}
+                    </button>
+                  ))}
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild><Link to="/settings"><Check className="mr-2 h-4 w-4" />Read receipts &amp; status privacy</Link></DropdownMenuItem>
+                <DropdownMenuItem onSelect={toggleBlock} className="text-rose-500">{blockedByMe ? <Undo2 className="mr-2 h-4 w-4" /> : <UserX className="mr-2 h-4 w-4" />}{blockedByMe ? "Unblock" : "Block"} @{other?.username || "user"}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {other?.id && <ReportDialog targetType="user" targetId={other.id} targetLabel={`@${other.username}`} size="icon" />}
+          </div>
+        </div>
+        {searchOpen && (
+          <div className="space-y-2 pb-1">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search words in this conversation" aria-label="Search words" className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
+            <div className="grid grid-cols-3 gap-2">
+              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" className="min-w-0 rounded-lg bg-input px-2 py-1.5 text-xs" />
+              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" className="min-w-0 rounded-lg bg-input px-2 py-1.5 text-xs" />
+              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as TypeFilter)} aria-label="Message type" className="min-w-0 rounded-lg bg-input px-2 py-1.5 text-xs">
+                <option value="all">All types</option><option value="image">Photos</option><option value="video">Videos</option><option value="document">Documents</option><option value="voice">Voice</option><option value="link">Links</option>
+              </select>
+            </div>
+            {searching && <p className="text-[11px] text-muted-foreground">{shown.length} result{shown.length === 1 ? "" : "s"}</p>}
+          </div>
+        )}
+      </header>
+
+      <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3" style={{ WebkitOverflowScrolling: "touch" }} onClick={() => setActiveId(null)}>
+        {shown.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">{searching ? "No messages match" : "Say hi 👋"}</p>}
+        {shown.map((m) => {
+          const mine = m.sender_id === user.id;
+          const parent = m.reply_to_id ? byId.get(m.reply_to_id) : null;
+          const emojiOnly = !m.deleted_at && (m.kind === "emoji" || (!m.kind || m.kind === "text") && isEmojiOnly(m.content));
+          const notice = !mine ? safetyNotice(m.safety_flag ?? (outsideLinks(m.content).length ? "link" : null)) : null;
+          const rx = reactionsFor.get(m.id);
+          const linked = m.context_type && m.context_id ? parseContext(`${m.context_type}:${m.context_id}`) : null;
+          return (
+            <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+              {linked && <div className="mb-1 w-full max-w-[85%]"><ContextCard context={linked} /></div>}
+              {m.deleted_at ? (
+                <div className="max-w-[75%] rounded-2xl border border-dashed border-border px-3 py-2 text-xs italic text-muted-foreground">{mine ? "You unsent a message" : "Message unsent"}</div>
+              ) : (
+                <button type="button" onClick={(e) => { e.stopPropagation(); setActiveId(activeId === m.id ? null : m.id); }}
+                  className={`max-w-[80%] text-left ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-2 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
+                  {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? "Unsent message" : parent.content}</span>}
+                  {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap break-words">{m.content}</span>}
+                  {m.edited_at && <span className="ml-1 text-[10px] opacity-60">edited</span>}
+                </button>
+              )}
+              {notice && <p className="mt-1 flex max-w-[80%] items-start gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />{notice}</p>}
+              {rx && rx.size > 0 && (
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  {[...rx.entries()].map(([emoji, v]) => (
+                    <button key={emoji} onClick={() => react(m, emoji)} aria-label={`${emoji} ${v.count}`} className={`rounded-full px-1.5 py-0.5 text-xs ring-1 ${v.mine ? "bg-primary/20 ring-primary" : "bg-card ring-border"}`}>{emoji}{v.count > 1 ? ` ${v.count}` : ""}</button>
+                  ))}
+                </div>
+              )}
+              {activeId === m.id && !m.deleted_at && !m._optimistic && (
+                <div className="mt-1 flex max-w-full flex-wrap items-center gap-1 rounded-2xl bg-card p-1 shadow-md ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
+                  {QUICK_REACTIONS.map((e) => <button key={e} onClick={() => react(m, e)} aria-label={`React ${e}`} className="rounded-full p-1 text-lg hover:bg-muted">{e}</button>)}
+                  <EmojiPicker onPick={(e) => react(m, e)} label="More reactions" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted" />
+                  <button onClick={() => { setReplyTo(m); setEditing(null); setActiveId(null); }} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold hover:bg-muted"><CornerUpLeft className="h-3.5 w-3.5" /> Reply</button>
+                  {mine && canEdit(m) && <button onClick={() => { setEditing(m); setInput(m.content); setReplyTo(null); setActiveId(null); }} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold hover:bg-muted"><Pencil className="h-3.5 w-3.5" /> Edit</button>}
+                  {mine && <button onClick={() => unsend(m)} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-rose-500 hover:bg-muted"><Undo2 className="h-3.5 w-3.5" /> Unsend</button>}
+                  {!mine && <ReportDialog targetType="message" targetId={m.id} messageScope="dm" targetLabel={`@${other?.username || "user"} (private message)`}
+                    trigger={<button className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted"><Flag className="h-3.5 w-3.5" /> Report</button>} />}
+                </div>
+              )}
+              {mine && lastMine?.id === m.id && !searching && (() => {
+                const s = receiptState(m);
+                return <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+                  {s === "read" ? <CheckCheck className="h-3 w-3 text-primary" /> : s === "delivered" ? <CheckCheck className="h-3 w-3" /> : s === "sent" ? <Check className="h-3 w-3" /> : null}
+                  {s === "read" ? "Read" : s === "delivered" ? "Delivered" : s === "sent" ? "Sent" : "Sending…"}
+                </p>;
+              })()}
+            </div>
+          );
+        })}
         <div ref={endRef} />
       </div>
+
       {accepted === false ? (
         <div className="flex items-center gap-2 border-t border-border bg-card p-3 text-xs text-muted-foreground" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
           <Lock className="h-4 w-4" /> Message request required. Go to Messages → search to send a request.
         </div>
+      ) : blockedByMe ? (
+        <div className="flex items-center justify-between gap-2 border-t border-border bg-card p-3 text-xs text-muted-foreground" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+          <span className="flex items-center gap-2"><UserX className="h-4 w-4" /> You blocked this person.</span>
+          <button onClick={toggleBlock} className="font-bold text-primary">Unblock</button>
+        </div>
       ) : (
-        <form onSubmit={send} className="flex gap-2 border-t border-border bg-card p-3" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Message..."
-            enterKeyHint="send"
-            autoComplete="off"
-            autoCorrect="on"
-            className="flex-1 rounded-full bg-input px-4 py-2 text-base outline-none sm:text-sm"
-          />
-          <button type="submit" disabled={sending || !input.trim()} className="rounded-full bg-primary p-2.5 text-primary-foreground disabled:opacity-50" aria-label="Send message"><Send className="h-4 w-4" /></button>
-        </form>
+        <div className="border-t border-border bg-card p-2" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+          {(replyTo || editing || context) && (
+            <div className="mb-2 space-y-1">
+              {context && <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1"><ContextCard context={context} compact /><button onClick={() => setContext(null)} aria-label="Remove link to this item" className="rounded-full p-1 text-muted-foreground"><X className="h-4 w-4" /></button></div>}
+              {(replyTo || editing) && (
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-lg bg-muted px-2 py-1 text-xs">
+                  <span className="truncate">{editing ? "Editing: " : "Replying to: "}<span className="text-muted-foreground">{(editing ?? replyTo)!.content}</span></span>
+                  <button onClick={() => { if (editing) setInput(""); setReplyTo(null); setEditing(null); }} aria-label="Cancel" className="rounded-full p-1 text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                </div>
+              )}
+            </div>
+          )}
+          <form onSubmit={send} className="flex items-center gap-1">
+            <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
+            {!editing && <button type="button" onClick={() => fileRef.current?.click()} disabled={sending} aria-label="Attach photo, video or document" className="rounded-full p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>}
+            <EmojiPicker onPick={(e) => setInput((v) => v + e)} />
+            {input.trim() || editing ? (
+              <>
+                <input value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}
+                  placeholder="Message..." aria-label="Message" enterKeyHint="send" autoComplete="off" autoCorrect="on" autoFocus className="min-w-0 flex-1 rounded-full bg-input px-4 py-2 text-base outline-hidden sm:text-sm" />
+                <button type="submit" disabled={sending || !input.trim()} className="shrink-0 rounded-full bg-primary p-2.5 text-primary-foreground disabled:opacity-50" aria-label={editing ? "Save edit" : "Send message"}>{editing ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}</button>
+              </>
+            ) : (
+              <VoiceComposer disabled={sending} input={input} setInput={(v) => { setInput(v); sendSignal(v ? "typing" : "idle"); }} onVoice={sendVoice} onRecording={(r) => sendSignal(r ? "recording" : "idle")} />
+            )}
+          </form>
+        </div>
       )}
     </div>
     </AppShell>
   );
 }
 
+/** Empty composer: a text field plus the voice recorder, which takes over the row while recording. */
+function VoiceComposer({ disabled, input, setInput, onVoice, onRecording }: {
+  disabled: boolean; input: string; setInput: (v: string) => void;
+  onVoice: (blob: Blob, mime: string, seconds: number) => Promise<void>; onRecording: (recording: boolean) => void;
+}) {
+  const [recording, setRecording] = useState(false);
+  return (
+    <>
+      {!recording && <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Message..." aria-label="Message" enterKeyHint="send" autoComplete="off" autoCorrect="on" className="min-w-0 flex-1 rounded-full bg-input px-4 py-2 text-base outline-hidden sm:text-sm" />}
+      <VoiceRecorder disabled={disabled} onSend={onVoice} onRecordingChange={(r) => { setRecording(r); onRecording(r); }} />
+    </>
+  );
+}
