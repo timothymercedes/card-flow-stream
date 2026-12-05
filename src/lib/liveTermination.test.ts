@@ -17,3 +17,28 @@ it('disables input without deleting recordings and confirms shutdown', async () 
   request.mockResolvedValue(Response.json({ success: true, result: { enabled: true } }));
   await expect(disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), request)).rejects.toThrow('not confirmed');
 });
+import { settlementBeforeEnd } from './liveTermination';
+const NOW = Date.parse('2026-12-03T18:00:00.000Z');
+const round = (over: Partial<Parameters<typeof settlementBeforeEnd>[0]> = {}) => ({
+  mode: 'auction', ends_at: '2026-12-03T18:00:30.000Z', current_bidder_id: 'buyer', current_bid: 20, winner_id: null, winning_bid: null, ...over,
+});
+it('a seller cannot end a show while a bidder holds a running round', () => {
+  expect(settlementBeforeEnd(round(), { staffEndingAnotherShow: false, nowMs: NOW })).toEqual({ kind: 'wait', secondsLeft: 30 });
+});
+it('an expired round with a winning bidder is settled before the show ends', () => {
+  expect(settlementBeforeEnd(round({ ends_at: '2026-12-03T17:59:59.000Z' }), { staffEndingAnotherShow: false, nowMs: NOW })).toEqual({ kind: 'settle' });
+});
+it('a staff emergency end settles the running round to the high bidder first', () => {
+  expect(settlementBeforeEnd(round(), { staffEndingAnotherShow: true, nowMs: NOW })).toEqual({ kind: 'force_settle' });
+});
+it('a held round without a timer is never closed automatically', () => {
+  expect(settlementBeforeEnd(round({ ends_at: null }), { staffEndingAnotherShow: true, nowMs: NOW })).toEqual({ kind: 'stuck' });
+});
+it('settled rounds, shows without a bidder and Flex close without settlement', () => {
+  expect(settlementBeforeEnd(round({ winner_id: 'buyer', winning_bid: '20.00', ends_at: null }), { staffEndingAnotherShow: false, nowMs: NOW })).toEqual({ kind: 'none' });
+  expect(settlementBeforeEnd(round({ current_bidder_id: null }), { staffEndingAnotherShow: false, nowMs: NOW })).toEqual({ kind: 'none' });
+  expect(settlementBeforeEnd(round({ mode: 'show_off' }), { staffEndingAnotherShow: false, nowMs: NOW })).toEqual({ kind: 'none' });
+});
+it('a win recorded at a different amount than the held bid still counts as unsettled', () => {
+  expect(settlementBeforeEnd(round({ winner_id: 'buyer', winning_bid: 15 }), { staffEndingAnotherShow: false, nowMs: NOW })).toEqual({ kind: 'wait', secondsLeft: 30 });
+});

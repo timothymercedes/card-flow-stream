@@ -415,6 +415,13 @@ def candidate():
     reset()
     check("U-RLS ordinary user write to a normal show matches zero rows", user(BUYER, "UPDATE public.live_streams SET current_bid=999 WHERE id=%s", (A,)), 0)
     ok("SR service role maintenance update", lambda: run('service_role', None, "UPDATE public.live_streams SET title='maint' WHERE id=%s", (A,), claims_role='service_role'))
+    # Dec 5 2026: only the VERIFIED token role counts as the server credential; the session role alone does not.
+    for col, val in (('title', "'maint2'"), ('current_bid', '999'), ('winner_id', f"'{BUYER}'"), ('status', "'ended'")):
+        deny(f"SR2 server database role without a verified token cannot change {col}", r'not authorized|not permitted',
+             lambda: run('service_role', None, f"UPDATE public.live_streams SET {col}={val} WHERE id=%s", (A,)))
+    deny("SR3 server database role carrying a signed-in member's token is not the server credential", r'not authorized|not permitted',
+         lambda: run('service_role', OUTSIDER, "UPDATE public.live_streams SET title='maint3' WHERE id=%s", (A,), claims_role='authenticated'))
+    ok("SR4 verified server token still works after the refused attempts", lambda: run('service_role', None, "UPDATE public.live_streams SET title='maint' WHERE id=%s", (A,), claims_role='service_role'))
 
 def main():
     if PHASE == 'seed':

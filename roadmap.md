@@ -550,3 +550,16 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Act on Stripe's signed "refund failed" notification — needs approval (payment notification change)
 - [ ] Two-user rehearsal — waits on approval and application of the auction chain
 - [ ] Owner approvals A–G in docs/production-approval-package.md
+
+## Coordinated maintenance window (Dec 5, 2026) — owner-authorized
+- [x] Preflight 1: server-credential rule resolved (verified token only); all auction suites re-run, pass
+- [x] Preflight 2: auction steps 2–7 and 9 validated incl. rollback; live definitions still match the reviewed baseline
+- [x] Preflight 3: refund-recovery steps validated; staff repayment screen passes against the real table layout
+- [x] Preflight 4: CJ capacity limit documented; scan shares the allowance between listed products and drafts
+- [x] Preflight 5: backup of Dec 4 12:20 UTC confirmed by owner; rollback files rehearsed
+- [ ] Phase 1: apply auction steps 2–7 and refund-recovery steps to the database, verify fingerprints
+- [ ] Phase 2: publish the tested app
+- [ ] Phase 3: apply auction step 9
+- [ ] Phase 4: functional checks on the live site
+- [ ] After 04:05 UTC: verify reconciliation jobs 35/36, then retire old jobs 14/15
+- [ ] Two-user auction and evidence rehearsal (retention and alerts stay off until owner approves)

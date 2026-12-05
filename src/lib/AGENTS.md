@@ -85,3 +85,5 @@
 - A CJ product is taken off sale for withdrawal only through retireWithdrawnCjLinks (cjWithdrawn.server.ts), shared by the scan and checkout, so CJ's definite answer is acted on the same way once and nothing is deleted.
 - Manual refund repayment staff actions go only through refundRepaymentStaff.server.ts (staff role, then the exact-"true" MANUAL_REFUND_REPAYMENT_RELEASED switch, then the repayment rules); the staff id always comes from the verified session, and the screen stays out of the staff menu until released.
 - Multi-step server tests use src/test/helpers/memoryDb.ts (filters and writes really applied) so a record can be followed through several steps instead of scripted answers.
+- The live-show guard treats a caller as the server credential only by the verified token role (auth.role()), never by the database session role, so a session without a verified token is refused like any other caller.
+- The CJ scan alternates listed-product re-checks (oldest first) with never-checked drafts (qualifyTurn in cjQualify.ts) because CJ's daily allowance is far smaller than the catalog; ordering alone never unpublishes or deletes anything.

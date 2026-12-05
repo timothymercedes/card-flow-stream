@@ -14,7 +14,7 @@ import type { PricingRule } from "@/lib/bazaarPricing";
 import type { CJDropshippingAdapter } from "./cjAdapter.server";
 import { htmlToText, CJ_SUPPLIER_NAME } from "./cjImport";
 import { cheapestQuote, landedPrice } from "./cjImport";
-import { productDecision, qualifyVariant, REQUALIFY_AFTER_HOURS } from "./cjQualify";
+import { productDecision, qualifyTurn, qualifyVariant, REQUALIFY_AFTER_HOURS, type QualifyTurn } from "./cjQualify";
 import { advance, departmentForProduct, emptyState, outcomeFor, pickOptions, priceOption, BULK_PAGE_SIZE, LEASE_SECONDS, type BulkState, type RejectReason } from "./cjBulk";
 
 type Db = SupabaseClient<Database>;
@@ -198,15 +198,25 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
   return "hidden";
 }
 
-/** Next product needing Stage 2: never-qualified drafts first, then published items whose check is going stale. */
-async function nextToQualify(ctx: Ctx, skip: Set<string>): Promise<string | null> {
+/**
+ * Next product needing Stage 2. CJ's daily allowance covers far fewer checks than the catalog needs, so the
+ * two kinds take turns: on a "published" turn a listed product whose check is going stale (oldest first) is
+ * re-checked before a never-checked draft, on a "draft" turn the other way round. Neither kind can starve
+ * the other, and nothing is removed or unpublished by the ordering itself.
+ */
+async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn): Promise<string | null> {
   const { db } = ctx;
   const excl = skip.size ? `(${[...skip].join(",")})` : "(00000000-0000-0000-0000-000000000000)";
-  const { data: fresh } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "pending").eq("sync_status", "unverified").is("last_synced_at", null).eq("bazaar_products.status", "draft").not("product_id", "in", excl).order("created_at").limit(1);
-  if (fresh?.[0]) return fresh[0].product_id;
-  const cutoff = new Date(Date.now() - REQUALIFY_AFTER_HOURS * 3600_000).toISOString();
-  const { data: stale } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "approved").lt("last_synced_at", cutoff).eq("bazaar_products.status", "published").not("product_id", "in", excl).order("last_synced_at").limit(1);
-  return stale?.[0]?.product_id ?? null;
+  const draft = async () => {
+    const { data } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "pending").eq("sync_status", "unverified").is("last_synced_at", null).eq("bazaar_products.status", "draft").not("product_id", "in", excl).order("created_at").limit(1);
+    return data?.[0]?.product_id ?? null;
+  };
+  const published = async () => {
+    const cutoff = new Date(Date.now() - REQUALIFY_AFTER_HOURS * 3600_000).toISOString();
+    const { data } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "approved").lt("last_synced_at", cutoff).eq("bazaar_products.status", "published").not("product_id", "in", excl).order("last_synced_at").limit(1);
+    return data?.[0]?.product_id ?? null;
+  };
+  return turn === "published" ? (await published()) ?? (await draft()) : (await draft()) ?? (await published());
 }
 
 export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDropshippingAdapter }) {
@@ -248,9 +258,10 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
   const hitQuota = (e: unknown, prefix = "") => { const m = (e as Error).message ?? ""; if (!isCjQuotaError(m)) return false; quota = true; error = `${prefix}${m}`.slice(0, 400); return true; };
   const tried = new Set<string>();
   // Stage 2 runs first for ~half the slice so a slow or empty CJ search can never starve qualification.
+  let turns = 0;
   const qualify = async (until: number) => {
     while (!quota && Date.now() < until) {
-      const id = await nextToQualify(ctx, tried);
+      const id = await nextToQualify(ctx, tried, qualifyTurn(turns++));
       if (!id) break;
       tried.add(id);
       try { const r = await qualifyOne(ctx, id); if (r === "published") published++; else if (r === "hidden") hidden++; }

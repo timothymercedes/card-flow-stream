@@ -25,7 +25,7 @@ DO $preflight$
 DECLARE _r record; _got text;
 BEGIN
   FOR _r IN SELECT * FROM (VALUES
-    ('live_streams_restrict_bidder_update()','5c0558aa465ef36292fb3467ec39dad4'),
+    ('live_streams_restrict_bidder_update()','b3504dd0debb336baef13e0880b0c43e'),
     ('finalize_auction_round(uuid)','3db6a6af4d7685b6d4c608c615b09dcf'),
     ('buy_live_auction_now(uuid)','2b03c98162e7af8c44ce31b31da45d2e'),
     ('sweep_inactive_streams()','82da40be46a0cd186446d713e6d09d96'),
@@ -179,14 +179,16 @@ DECLARE
     'status','is_active','ended_at','auto_end_reason','pause_until','pause_message',
     'pause_started_at','chat_slow_mode_sec','ko_active','last_activity_at','last_activity_type'];
 BEGIN
-  -- 1. Service role. auth.role() is read from the JWT claims PostgREST sets after
-  --    verifying the signature; clients cannot set those settings themselves.
+  -- 1. Service role, by the verified token only. auth.role() is read from the JWT
+  --    claims PostgREST sets after verifying the signature; clients cannot set those
+  --    settings themselves. The database session role (current_user) is NOT accepted:
+  --    a session without a verified token is handled by the rules below.
   v_running   := OLD.ends_at IS NOT NULL AND OLD.ends_at > now();
   v_unsettled := OLD.current_bidder_id IS NOT NULL
                  AND NOT (OLD.winner_id IS NOT DISTINCT FROM OLD.current_bidder_id
                           AND OLD.winning_bid IS NOT DISTINCT FROM OLD.current_bid);
 
-  IF auth.role() = 'service_role' OR current_user = 'service_role' THEN
+  IF auth.role() = 'service_role' THEN
     -- FIX 2: even trusted server code (account deletion, maintenance) may not remove
     -- or replace the high bidder, or alter the held bid, of an unsettled round on a
     -- show that can still be settled. Everything else stays available to it.

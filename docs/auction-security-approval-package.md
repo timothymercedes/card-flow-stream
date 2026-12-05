@@ -75,7 +75,7 @@ Two app parts use the chain:
 | Part | Where | State today |
 |---|---|---|
 | Safe removal of a half-created show (`cancelUnstartedStreamSafe`) | `src/lib/liveCancel.ts`, used by `src/routes/sell.tsx`, `showoff.tsx`, `obs-hub.tsx` | in held work, tested (6 tests). Without step 7 it leaves the show in place and says so. |
-| Account deletion waits for settlement; ending a show settles a held round first | `release-candidates/live-auction-security/settlement-fixes/app_candidate_v2.patch` (6 files under `src/lib/`) | NOT in held work yet. Checked today: it still fits the current held code without conflict. |
+| Account deletion waits for settlement; ending a show settles a held round first | `src/lib/account.functions.ts`, `accountDeletion.server.ts`, `liveTermination.ts`, `liveTermination.functions.ts` | Added to the code Dec 5 2026 01:10 UTC; 21 tests pass. |
 
 Sequence:
 1. Apply database steps 2–7 in a quiet window. Run the read-only checks of section 2 again; expected: five
@@ -108,16 +108,19 @@ Fresh run Dec 5 2026 00:15–00:17 UTC, overall PASS, 606 pass lines, 0 failures
 Not tested, and cannot be before the chain is applied: a real two-person bid in the shared preview.
 
 ## 7. Points to confirm before approving
-1. Server credential rule. Your instruction was to remove the `current_user` service bypass and rely on the
-   verified sign-in role. The candidate guard (step 2, line 122; step 3, line 189) accepts the server
-   credential when the verified role says so OR when the database session itself is the server role. The
-   second half reads the real session role inside a guard that runs as the caller, so a browser cannot set
-   it; it exists so server-side database sessions that carry no sign-in token keep working. It is still a
-   `current_user` test. Confirm you accept it as written, or ask for it to be removed (a small change to
-   steps 2 and 3, after which every suite must be re-run before approval).
-2. Older scheduled jobs. The stored command text of the non-app scheduled jobs cannot be read from here, so a
-   job that writes show rows with raw SQL cannot be ruled out. After step 2, watch the first runs of
-   `sweep-stuck-auctions` and `sweep-inactive-streams`.
+1. Server credential rule — RESOLVED Dec 5 2026 01:05 UTC. The `current_user` test is removed from steps 2 and 3
+   (and from the step 3 rollback): the guard accepts the server credential only when the VERIFIED token role
+   says so. A database session that merely runs as the server role, with no verified token, is refused
+   (new tests SR2–SR4). Browsers cannot set the token role: the API verifies the signature, `set_config` is
+   not callable through the API (test H9), and no public routine sets the role claim to the server role
+   (read-only check of all 17 routines that call `set_config`). Trusted background work keeps working:
+   scheduled jobs 8, 11 and 13 call `sweep_stuck_auctions()`, `run_platform_reconciliation()` and
+   `sweep_inactive_streams()` (read from the database log), all approved routines; app server code reaches
+   the database through the API with a verified server token. Every suite re-run afterwards: overall PASS.
+   New fingerprints: `live_stream_guard_v2.sql` 2b6a6375b07fbd3d · `settlement_fixes_v1.sql`
+   3a464b0c8b885042 · `settlement_fixes_v1_rollback.sql` f88c4dac3caa6af3.
+2. Older scheduled jobs — CHECKED Dec 5 2026. The database log shows jobs 8, 11 and 13 call approved routines;
+   jobs 4 and 5 only clean presence and co-host rows. Still watch their first runs after step 2.
 3. Account deletion still removes the departing user's payout, hold and fraud records (not changed here).
 4. Step 1 (camera keys) has no automatic way back once 0069B is applied.
 

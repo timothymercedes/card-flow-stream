@@ -1,5 +1,5 @@
 ISOLATION  env PGHOST after unset: '<unset>'
-ISOLATION  server 17.12 | socket dir /tmp/tmp.qHofJdUveg | listen 127.0.0.1 | port 55481 | client addr unix socket | supabase roles present: 0
+ISOLATION  server 17.12 | socket dir /tmp/tmp.0ihLKvyZro | listen 127.0.0.1 | port 55481 | client addr unix socket | supabase roles present: 0
 
 === APPLY IN PRODUCTION ORDER ===
 today:        f38b5c254d2ed16cfc50688839c86d6c mentions_cf_whip_url=true whip_column=1
@@ -22,7 +22,7 @@ PASS  a buyer's bid is accepted on the finished chain (today's defect is gone)
 
 === EVERY SUITE ON THE FINISHED CHAIN ===
 SUITE full: settlement fixes (A/B/C) -> fixes: 128 passed, 0 failed
-SUITE full: Guard V2 regression -> candidate: 218 passed, 0 failed
+SUITE full: Guard V2 regression -> candidate: 224 passed, 0 failed
 NOTE  the L17 line above is reported, not hidden: that check writes cf_whip_url, which 0069B removed, so it has nothing left to protect
 SUITE full: seller account deletion (v1.1) -> seller-deletion fixes: 20 passed, 0 failed
 SUITE full: close guard (v1.2) -> close-guard fixes: 43 passed, 0 failed

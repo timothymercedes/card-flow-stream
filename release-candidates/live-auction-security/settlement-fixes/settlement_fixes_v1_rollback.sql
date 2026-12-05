@@ -72,9 +72,11 @@ DECLARE
     'status','is_active','ended_at','auto_end_reason','pause_until','pause_message',
     'pause_started_at','chat_slow_mode_sec','ko_active','last_activity_at','last_activity_type'];
 BEGIN
-  -- 1. Service role. auth.role() is read from the JWT claims PostgREST sets after
-  --    verifying the signature; clients cannot set those settings themselves.
-  IF auth.role() = 'service_role' OR current_user = 'service_role' THEN
+  -- 1. Service role, by the verified token only. auth.role() is read from the JWT
+  --    claims PostgREST sets after verifying the signature; clients cannot set those
+  --    settings themselves. The database session role (current_user) is NOT accepted:
+  --    a session without a verified token is handled by the rules below.
+  IF auth.role() = 'service_role' THEN
     RETURN NEW;
   END IF;
 

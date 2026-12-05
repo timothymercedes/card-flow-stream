@@ -1,5 +1,5 @@
 ISOLATION  env PGHOST after unset: '<unset>'
-ISOLATION  server 17.12 | socket dir /tmp/tmp.mkZZDNf7Ey | listen 127.0.0.1 | port 55469 | client addr unix socket | supabase roles present: 0
+ISOLATION  server 17.12 | socket dir /tmp/tmp.W4X7grcikj | listen 127.0.0.1 | port 55469 | client addr unix socket | supabase roles present: 0
 
 === SEQUENCE 1 (recommended): 0069A -> 0069B -> Guard V2 -> settlement fixes v1 -> v1.1 addendum ===
 today:        f38b5c254d2ed16cfc50688839c86d6c mentions_cf_whip_url=true whip_column=1
@@ -13,10 +13,10 @@ PASS  Guard V2 applies
 PASS  settlement_fixes_v1 applies
 PASS  settlement_fixes_v1_1_seller_deletion applies
 PASS  addendum applied twice is refused -> ERROR:  preflight: addendum already applied
-after all:   6e760bd94b4137f8c976e41459548225 mentions_cf_whip_url=false whip_column=0 | auction_round column=1 round index=1 order guard trigger=1 delete guard trigger=1
+after all:   a335c6f68b996af1b911d205893ec9f2 mentions_cf_whip_url=false whip_column=0 | auction_round column=1 round index=1 order guard trigger=1 delete guard trigger=1
 bid after all: bid accepted: true
 SUITE seq1: settlement fixes (A/B/C) -> fixes: 128 passed, 0 failed
-SUITE seq1: Guard V2 regression -> candidate: 218 passed, 0 failed
+SUITE seq1: Guard V2 regression -> candidate: 224 passed, 0 failed
 NOTE  the L17 line above is reported, not hidden: that check writes cf_whip_url, which 0069B removed, so it has nothing left to protect
 SUITE seq1: seller account deletion (addendum) -> seller-deletion fixes: 20 passed, 0 failed
 SUITE seq1: settlement fixes re-run with the delete guard + live foreign keys -> fixes: 128 passed, 0 failed
@@ -50,7 +50,7 @@ PASS  Guard V2 applies
 PASS  settlement_fixes_v1 applies
 PASS  addendum applies
 SUITE seq2: settlement fixes (A/B/C) -> fixes: 128 passed, 0 failed
-SUITE seq2: Guard V2 regression -> candidate: 218 passed, 0 failed
+SUITE seq2: Guard V2 regression -> candidate: 224 passed, 0 failed
 SUITE seq2: seller account deletion (addendum) -> seller-deletion fixes: 20 passed, 0 failed
 PASS  addendum rollback
 PASS  fixes rollback

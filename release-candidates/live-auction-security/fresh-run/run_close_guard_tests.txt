@@ -1,5 +1,5 @@
 ISOLATION  env PGHOST after unset: '<unset>'
-ISOLATION  server 17.12 | socket dir /tmp/tmp.XSHlIoxnX5 | listen 127.0.0.1 | port 55473 | client unix socket | databases: postgres,template1,template0
+ISOLATION  server 17.12 | socket dir /tmp/tmp.h1WrTkKWOi | listen 127.0.0.1 | port 55473 | client unix socket | databases: postgres,template1,template0
 PASS  Guard V2 applies
 PASS  settlement_fixes_v1 applies
 PASS  v1.1 seller-deletion addendum applies
@@ -73,7 +73,7 @@ SUITE close guard (v1.2 applied) -> close-guard fixes: 43 passed, 0 failed
 == Regression with v1.2 applied ==
 SUITE settlement fixes A/B/C -> fixes: 128 passed, 0 failed
 SUITE seller account deletion (v1.1) -> seller-deletion fixes: 20 passed, 0 failed
-SUITE Guard V2 full suite -> candidate: 218 passed, 0 failed
+SUITE Guard V2 full suite -> candidate: 224 passed, 0 failed
 SUITE close guard again (repeatable) -> close-guard fixes: 43 passed, 0 failed
 
 == Rollback of v1.2 only ==

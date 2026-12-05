@@ -21,3 +21,13 @@ export function productDecision(results: ({ ok: true } | { ok: false; reason: Qu
   for (const r of results) if (!r.ok) n[r.reason] = (n[r.reason] ?? 0) + 1;
   return { publish: false, reason: Object.entries(n).sort((a, b) => b[1] - a[1])[0][0] as QualifyReason };
 }
+
+/**
+ * Whose turn it is when the scan picks the next product to check. CJ's daily request allowance is smaller
+ * than the catalog, so listed products (keeping them buyable) and new drafts (growing the catalog) alternate,
+ * starting with a listed product.
+ */
+export type QualifyTurn = "published" | "draft";
+export function qualifyTurn(n: number): QualifyTurn {
+  return n % 2 === 0 ? "published" : "draft";
+}

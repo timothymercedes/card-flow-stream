@@ -1,7 +1,7 @@
-PostgreSQL 17.12 — disposable cluster at /tmp/tmp.J2y6joreFw (no shared database)
-psql:/tmp/tmp.J2y6joreFw/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "anon" by role "postgres"
-psql:/tmp/tmp.J2y6joreFw/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "authenticated" by role "postgres"
-psql:/tmp/tmp.J2y6joreFw/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "service_role" by role "postgres"
+PostgreSQL 17.12 — disposable cluster at /tmp/tmp.j376nddLLP (no shared database)
+psql:/tmp/tmp.j376nddLLP/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "anon" by role "postgres"
+psql:/tmp/tmp.j376nddLLP/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "authenticated" by role "postgres"
+psql:/tmp/tmp.j376nddLLP/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "service_role" by role "postgres"
 live_streams columns in fixture: 103
 
 == BASELINE: definitions live today (production snapshot + current trigger) ==
@@ -238,8 +238,14 @@ PASS  U-ORD ordinary user cannot change ends_at (open test row)  [denied: Direct
 PASS  U-ORD ordinary user cannot change title (open test row)  [denied: Direct changes to this live show are not permitted]
 PASS  U-RLS ordinary user write to a normal show matches zero rows  [0]
 PASS  SR service role maintenance update
+PASS  SR2 server database role without a verified token cannot change title  [denied: Not authorized]
+PASS  SR2 server database role without a verified token cannot change current_bid  [denied: Not authorized]
+PASS  SR2 server database role without a verified token cannot change winner_id  [denied: Not authorized]
+PASS  SR2 server database role without a verified token cannot change status  [denied: Not authorized]
+PASS  SR3 server database role carrying a signed-in member's token is not the server credential  [denied: Direct changes to this live show are not permitted]
+PASS  SR4 verified server token still works after the refused attempts
 
-candidate: 217 passed, 0 failed
+candidate: 223 passed, 0 failed
 
 == PostgREST HTTP checks (real JWT verification) ==
 PASS  H1 anonymous cannot change a show [HTTP 401]
