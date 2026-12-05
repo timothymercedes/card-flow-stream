@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { carrierToken } from "./carrierTracking";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -541,7 +542,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
         await shippo("/tracks/", {
           method: "POST",
           body: JSON.stringify({
-            carrier: String(tx.rate.provider).toLowerCase(),
+            carrier: carrierToken(String(tx.rate.provider)) ?? String(tx.rate.provider).toLowerCase(),
             tracking_number: tx.tracking_number,
             metadata: order.id,
           }),
@@ -805,7 +806,7 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
     if (error) console.error("trade_action ship after label failed", error.message);
     await supabaseAdmin.from("trades").update({ [`${side}_label_url`]: tx.label_url, [`${side}_label_transaction_id`]: tx.object_id } as any).eq("id", data.tradeId);
     try {
-      await shippo("/tracks/", { method: "POST", body: JSON.stringify({ carrier: String(rate.provider).toLowerCase(), tracking_number: tx.tracking_number, metadata: `trade:${data.tradeId}:${side}` }) });
+      await shippo("/tracks/", { method: "POST", body: JSON.stringify({ carrier: carrierToken(String(rate.provider)) ?? String(rate.provider).toLowerCase(), tracking_number: tx.tracking_number, metadata: `trade:${data.tradeId}:${side}` }) });
     } catch (e) { console.error("trade track registration failed", e); }
     return { labelUrl: tx.label_url as string, trackingNumber: tx.tracking_number as string, carrier: rate.provider as string, costUsd: costCents / 100 };
   });
