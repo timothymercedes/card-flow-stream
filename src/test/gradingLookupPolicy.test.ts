@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import {
+  certProblem, lookupQuotaProblem, registerCertificate, LOOKUPS_PER_DAY, LOOKUPS_PER_HOUR,
+  type CertRow, type CertStore,
+} from "../../supabase/functions/grading-lookup/policy";
+
+/** In-memory stand-in with the same unique (grader, cert_number) rule as the database. */
+function memoryStore() {
+  const rows = new Map<string, CertRow>();
+  const key = (g: string, c: string) => `${g}:${c}`;
+  const store: CertStore = {
+    ownerOf: async (g, c) => rows.get(key(g, c))?.user_id ?? null,
+    insert: async (row) => {
+      await Promise.resolve(); // let simultaneous callers interleave
+      if (rows.has(key(row.grader, row.cert_number))) return "conflict";
+      rows.set(key(row.grader, row.cert_number), row);
+      return "inserted";
+    },
+    refreshOwn: async (userId, g, c, fields) => {
+      const row = rows.get(key(g, c));
+      if (!row || row.user_id !== userId) return 0;
+      rows.set(key(g, c), { ...row, ...fields });
+      return 1;
+    },
+  };
+  return { rows, store };
+}
+const row = (user: string, card: string, grade = "10"): CertRow => ({
+  vault_card_id: card, user_id: user, grader: "psa", cert_number: "12345678", grade,
+  pop_data: {}, slab_image_url: null, raw: {}, verified_at: "2026-12-05T00:00:00Z",
+});
+
+describe("graded certificate ownership", () => {
+  it("gives the certificate to the first member and refuses everyone after", async () => {
+    const { rows, store } = memoryStore();
+    expect(await registerCertificate(store, row("alice", "card-a"))).toBe("registered");
+    expect(await registerCertificate(store, row("bob", "card-b"))).toBe("taken");
+    expect(rows.get("psa:12345678")).toMatchObject({ user_id: "alice", vault_card_id: "card-a" });
+  });
+  it("never reassigns when two members register the same certificate at the same instant", async () => {
+    for (let round = 0; round < 25; round++) {
+      const { rows, store } = memoryStore();
+      const outcomes = await Promise.all([registerCertificate(store, row("alice", "card-a")), registerCertificate(store, row("bob", "card-b"))]);
+      expect([...outcomes].sort()).toEqual(["registered", "taken"]);
+      const winner = outcomes[0] === "registered" ? "alice" : "bob";
+      expect(rows.get("psa:12345678")?.user_id).toBe(winner);
+    }
+  });
+  it("lets the owner refresh their own certificate without changing who owns it", async () => {
+    const { rows, store } = memoryStore();
+    await registerCertificate(store, row("alice", "card-a", "9"));
+    expect(await registerCertificate(store, row("alice", "card-a2", "10"))).toBe("refreshed");
+    expect(rows.get("psa:12345678")).toMatchObject({ user_id: "alice", vault_card_id: "card-a2", grade: "10" });
+  });
+  it("reports a failure instead of guessing when the save or the owner check fails", async () => {
+    const { store } = memoryStore();
+    expect(await registerCertificate({ ...store, insert: async () => "error" }, row("alice", "card-a"))).toBe("failed");
+    expect(await registerCertificate({ ...store, insert: async () => "conflict", ownerOf: async () => null }, row("alice", "card-a"))).toBe("failed");
+  });
+  it("the function saves with a plain insert and settles ownership before the paid lookup", () => {
+    const source = readFileSync("supabase/functions/grading-lookup/index.ts", "utf8");
+    expect(source).not.toContain(".upsert(");
+    expect(source).not.toContain("onConflict");
+    const paidLookup = source.indexOf("await lookupPsa(cert)");
+    expect(source.indexOf("already registered to another collector")).toBeLessThan(paidLookup);
+    expect(source.indexOf("lookupQuotaProblem(")).toBeLessThan(paidLookup);
+    expect(source.indexOf("certProblem(grader, cert)")).toBeLessThan(paidLookup);
+    expect(source).toContain('.eq("user_id", owner)');
+  });
+});
+
+describe("certificate lookup limits", () => {
+  it("allows up to 10 an hour and 30 a day, counting the current attempt", () => {
+    expect(LOOKUPS_PER_HOUR).toBe(10);
+    expect(LOOKUPS_PER_DAY).toBe(30);
+    expect(lookupQuotaProblem({ lastHour: 1, lastDay: 1 })).toBeNull();
+    expect(lookupQuotaProblem({ lastHour: 10, lastDay: 30 })).toBeNull();
+  });
+  it("refuses the 11th in an hour and the 31st in a day", () => {
+    expect(lookupQuotaProblem({ lastHour: 11, lastDay: 11 })).toMatch(/per hour/);
+    expect(lookupQuotaProblem({ lastHour: 1, lastDay: 31 })).toMatch(/today's limit/);
+  });
+  it("refuses when the count could not be read", () => {
+    expect(lookupQuotaProblem({ lastHour: Number.NaN, lastDay: 3 })).toMatch(/temporarily unavailable/);
+    expect(lookupQuotaProblem({ lastHour: 3, lastDay: Number.NaN })).toMatch(/temporarily unavailable/);
+  });
+  it("refuses certificate numbers that are not plausible before any lookup", () => {
+    expect(certProblem("psa", "12345678")).toBeNull();
+    for (const bad of ["", "1234", "12a45678", "../../cert/1", "1".repeat(13), "123 456"]) expect(certProblem("psa", bad), bad).not.toBeNull();
+    expect(certProblem("cgc", "4012345-001")).toBeNull();
+    expect(certProblem("bgs", "x/../y")).not.toBeNull();
+  });
+});
+
+describe("held database rules for certificates and cancelled-order addresses", () => {
+  const sql = readFileSync("release-candidates/security-grading-address/apply.sql", "utf8");
+  it("lets nobody but the server write certificates and freezes their owner", () => {
+    expect(sql).toContain("REVOKE ALL ON public.graded_cards FROM anon");
+    expect(sql).toContain("REVOKE INSERT, UPDATE ON public.graded_cards FROM authenticated");
+    expect(sql).toContain("NEW.user_id IS DISTINCT FROM OLD.user_id");
+    expect(sql).toContain("A registered certificate cannot be reassigned");
+  });
+  it("archives the address only for cancelled or refunded orders, readable by staff and that buyer", () => {
+    expect(sql).toContain("NEW.status = 'cancelled' OR NEW.payment_status IN ('cancelled', 'refunded')");
+    expect(sql).not.toContain("awaiting_payment");
+    expect(sql).toContain("USING (auth.uid() = buyer_id)");
+    expect(sql).not.toMatch(/auth\.uid\(\) = seller_id/);
+    expect(sql).toMatch(/CREATE TRIGGER zzz_orders_archive_address BEFORE UPDATE/);
+  });
+});

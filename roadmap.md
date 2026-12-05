@@ -672,4 +672,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Private Flex: one-minute access accepted; no longer-lived route found
 - [x] Live-start alerts: both stay reviewed; owner-only, live-only, once per show
 - [x] Deep security scan rerun finished 20:18 UTC — reported
-- [ ] Three new warnings from that scan wait on the owner: sellers can read cancelled buyers' addresses; grading lookup lets members spend PSA lookups freely; two simultaneous grading registrations can swap ownership
+- [x] Grading ownership swap + PSA lookup limits (10/hour, 30/day): fixed in preview code, tests added — takes effect only when the grading function is deployed (owner approval)
+- [x] Database rules for certificates and cancelled-order addresses prepared and rehearsed (34 checks) in release-candidates/security-grading-address — NOT applied
+- [ ] OWNER: approve deploying the grading function
+- [ ] OWNER: approve the certificate database rule
+- [ ] OWNER: decide on the cancelled-order address rule; if yes, rehearse on a full copy of orders and update buyer/admin/dispute screens to read the archive

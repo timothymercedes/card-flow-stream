@@ -110,3 +110,4 @@
 
 - Tip amounts are validated only by tipAmountProblem (src/lib/tipAmount.ts): whole cents, $2–$500, so the charge and the 10% fee split never see fractional cents.
 - Trade self-accept is refused in four independent places (no member write grant on trades, the block policy, recipient-only trade_action, distinct-users check); scripts/security/trades-self-accept/run.sh proves each on throwaway Postgres, so none may be removed on the strength of another.
+- Graded certificates: grading-lookup registers with a plain insert and owner-scoped refresh (policy.ts registerCertificate), never an upsert, and settles ownership, format and the per-member quota (audit_log claim written before counting) before any paid lookup; the unique (grader, cert_number) rule picks the winner.
