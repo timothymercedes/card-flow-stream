@@ -668,7 +668,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 
 ## Owner decisions on remaining scan items (Dec 5, 20:03 UTC)
 - [x] Tips: refuse fractions of a cent, keep $2–$500 (test added)
-- [x] PB Trade: nothing removed; self-accept refusal confirmed in the live trade rules
+- [x] PB Trade: nothing removed; self-accept refused in four places (11 isolated checks pass)
 - [x] Private Flex: one-minute access accepted; no longer-lived route found
 - [x] Live-start alerts: both stay reviewed; owner-only, live-only, once per show
 - [ ] Deep security scan rerun — report remaining findings when it finishes

@@ -109,3 +109,4 @@
 - Live-start alerts (notifyGoingLive) go out only for the caller's own show that is live, once per show and capped per day, claimed in audit_log before any push/bell/email; a paused-then-resumed show does not alert again.
 
 - Tip amounts are validated only by tipAmountProblem (src/lib/tipAmount.ts): whole cents, $2–$500, so the charge and the 10% fee split never see fractional cents.
+- Trade self-accept is refused in four independent places (no member write grant on trades, the block policy, recipient-only trade_action, distinct-users check); scripts/security/trades-self-accept/run.sh proves each on throwaway Postgres, so none may be removed on the strength of another.
