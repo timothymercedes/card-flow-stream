@@ -7,6 +7,7 @@
  * least one passes. Never orders, pays or refunds; publication stays invisible until the store is active.
  */
 import { cjQuotaPausedUntil, isCjProductGone, isCjQuotaError, isCjRefusedCall } from "./cjQuotaPause";
+import { retireWithdrawnCjLinks } from "./cjWithdrawn.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PricingRule } from "@/lib/bazaarPricing";
@@ -146,11 +147,7 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
     // CJ's definite answer that it no longer sells this product: without this the product would be
     // asked about again every minute and, if published, would stay on sale with nothing behind it.
     if (!isCjProductGone(e)) throw e;
-    const ids = live.map((l) => l.id), vids = live.map((l) => l.variant_id!);
-    await db.from("bazaar_supplier_product_links").update({ review_status: "rejected", sync_status: "discontinued", supplier_stock: 0, last_synced_at: now } as never).in("id", ids);
-    await db.from("bazaar_product_variants").update({ is_active: false, quantity: 0 }).in("id", vids);
-    await db.from("bazaar_supplier_events").insert({ supplier_id: ctx.supplierId, link_id: live[0].id, event_type: "qualify_failed", details: { reason: "discontinued", options: ids.length } as never });
-    if (p.status === "published") await db.from("bazaar_products").update({ status: "paused" }).eq("id", productId);
+    await retireWithdrawnCjLinks(db, { supplierId: ctx.supplierId, productId, productStatus: p.status, links: live, nowIso: now, foundBy: "scan" });
     return "hidden";
   }
   const inv = new Map((await cj.getInventoryByPid(d.ref)).map((v) => [v.vid, v.byCountry]));

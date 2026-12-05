@@ -1,8 +1,12 @@
 # Repaying a buyer when Stripe will not refund the original card — staff procedure
 
 Status (Dec 5 2026): PREPARED, NOT in use. The records this procedure writes to
-(`release-candidates/refund-reversal-first/stage2d_manual_repayment.sql`) are not applied, no staff screen
-exists yet, and no real payment uses the affected payment model. Nothing here moves money by itself.
+(`release-candidates/refund-reversal-first/stage2d_manual_repayment.sql`) are not applied. The staff screen
+exists in held work at `/admin/refund-repayments` (owner and administrators only, not linked from any menu)
+and stays closed until BOTH the records are applied and the server setting
+`MANUAL_REFUND_REPAYMENT_RELEASED` is exactly `true`. While closed it reads no case and records nothing; it
+offers a made-up example for review. No real payment uses the affected payment model. Nothing here moves
+money by itself.
 
 ## When this applies
 Only when ALL of these are true:

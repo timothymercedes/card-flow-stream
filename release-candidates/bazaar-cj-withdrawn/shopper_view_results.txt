@@ -1,0 +1,11 @@
+PASS  checked 2 hours ago, approved, in stock: shopper can buy
+PASS  not re-checked for 25 hours (scan behind, or CJ down all day): shown as not available
+PASS  an outage shorter than the 24-hour limit leaves a good product on sale
+PASS  withdrawn option after the scan or checkout retired it: not available
+PASS  withdrawn product once paused: not shown to shoppers at all
+PASS  even if an option were switched back on by mistake, a discontinued supplier record keeps it unavailable
+PASS  approved but discontinued (21 such records exist today): not available
+PASS  never checked: not available
+PASS  checked and out of stock: sold out
+PASS  store not open: nothing shown
+RESULT: 10 passed, 0 failed

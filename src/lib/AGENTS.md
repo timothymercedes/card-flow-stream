@@ -82,3 +82,6 @@
 - Owner-requested financial work prepared in src/lib (tax Stage 3 in src/lib/tax, refund recovery) stays inert behind an exact-"true" server switch plus its unapplied tables and fails closed without them; candidate SQL lives only under release-candidates.
 - A buyer repaid outside Stripe gets one two-person repayment record per refund case; a card re-send first saves the case as not-manual, so the database lets only one of the two happen and a buyer is never paid twice.
 - CJ scan: an unanswered call (allowance, rate limit, network, outage) changes nothing about a product, while CJ's definite "removed" answer retires its options; only real answers decide.
+- A CJ product is taken off sale for withdrawal only through retireWithdrawnCjLinks (cjWithdrawn.server.ts), shared by the scan and checkout, so CJ's definite answer is acted on the same way once and nothing is deleted.
+- Manual refund repayment staff actions go only through refundRepaymentStaff.server.ts (staff role, then the exact-"true" MANUAL_REFUND_REPAYMENT_RELEASED switch, then the repayment rules); the staff id always comes from the verified session, and the screen stays out of the staff menu until released.
+- Multi-step server tests use src/test/helpers/memoryDb.ts (filters and writes really applied) so a record can be followed through several steps instead of scripted answers.

@@ -314,7 +314,8 @@ Database changes to the shared database (each with the rollback named in its sec
 
 Releases of held app work (publishing):
 6. A-app — safe cancellation and the auction app patch.
-7. B-app — run recorder and the completed catalog-scan pause.
+7. B-app — run recorder, the completed catalog-scan pause, and withdrawn-product handling in the scan and
+   at checkout (the scan and checkout parts need no database change and can be released on their own).
 8. C — digest hour gate (then the two schedules, then remove job 38).
 9. Everything else held (evidence tools, staff access, encoder warning, saved shipping settings, tax
    screens, refund recovery code) — all inactive without their tables or switches.
@@ -327,7 +328,8 @@ Payment behaviour (each separate):
 12. Connect refund recovery to Stripe's signed "refund failed" notification and/or an hourly sweep.
 13. Reopen the real order and correct the tax ledger when a refund fails later.
 14. Decide how a buyer is paid when their card can no longer be refunded (the five owner decisions in
-    `docs/refund-manual-repayment-procedure.md`), and approve a staff screen for it.
+    `docs/refund-manual-repayment-procedure.md`). The staff screen is prepared and closed; switching it on
+    needs E applied (all four files) and `MANUAL_REFUND_REPAYMENT_RELEASED` set to `true`.
 15. `SCT_LIVE_REFUNDS_RELEASED` and the charge-model cutover.
 16. `TAX_STAGE3_RELEASED` for Test Mode checkouts, later a separate live release.
 
@@ -337,14 +339,28 @@ Activation still OFF and not requested here: evidence retention, missing-evidenc
 Decisions only you, your accountant or Stripe can make: the five accountant items and three Stripe items
 in section F; the Bazaar throughput question in the timeouts review.
 
+## Verification and safety pass (Dec 5 2026, 00:30–01:00 UTC)
+
+Nothing published, applied or scheduled. Shared database read only.
+
+| Item | Result | Where |
+|---|---|---|
+| Jobs 35 and 36 first runs | NOT YET RUN: scheduled 03:15 and 04:00 UTC. Old jobs 14 and 15 active and untouched. | section G |
+| CJ withdrawn products | Not buyable today (two live safeguards, re-proven); held fix extended to checkout; whole workflow tested: 21 stand-in tests + 10 throwaway-database checks | `release-candidates/bazaar-cj-withdrawn/README.md` |
+| Staff screen for manual repayment | Built, closed, owner/administrators only, not in any menu; 13 new tests + 8 existing; browser-checked signed out and as owner (12 checks) | `src/routes/admin.refund-repayments.tsx`, `docs/refund-manual-repayment-procedure.md` |
+| Auction chain | Separate package written; shared-database state re-read; app patch still fits held code | `docs/auction-security-approval-package.md` |
+
 ## Unresolved risks
 
 - Live today: the catalog scan burns CJ requests every minute when the allowance is used up and can record
   CJ's refusal as a product failure; fixed only in held work (B-app).
 - Live today: bidding in live shows is broken until A is applied.
-- Live today: a product CJ has withdrawn stays on sale in PB Bazaar and is re-asked every minute; a CJ
-  rate limit or outage can reject good options. Fixed only in held work (B-app). 5,816 products are
-  published and the store is active.
+- Live today (corrected Dec 5 00:50 UTC): a product CJ has withdrawn stays LISTED and is re-asked every
+  minute, but it cannot be bought: shoppers are only offered options checked with CJ in the last 24 hours,
+  and checkout asks CJ again before any payment. A CJ rate limit or outage can still reject good options
+  for good. Both fixed only in held work (B-app). Detail: `release-candidates/bazaar-cj-withdrawn/README.md`.
+- New: only 265 of 4,974 published CJ products can be bought at any moment, because CJ's daily request
+  allowance covers about 2,100–3,700 option checks a day against 34,549 approved options (owner decision).
 - A once-a-day scheduled call can be lost with no retry and no durable record (B and H).
 - Job 38 runs at 10 AM New York from Mar 14 2027 unless C is released first.
 - A refund that Stripe fails later is, today, invisible to the app for separate-transfer payments; no such

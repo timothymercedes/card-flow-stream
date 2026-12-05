@@ -8,6 +8,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
 import { cheapestQuote, landedPrice } from "@/lib/suppliers/cjImport";
 import { shopifyContributionCents, shopifyPriceCents, shopifyVariantIdFromSku, SHOPIFY_FLOOR_CENTS } from "@/lib/suppliers/shopifyPricing";
+import { isCjProductGone } from "@/lib/suppliers/cjQuotaPause";
+import { retireWithdrawnCjProduct } from "@/lib/suppliers/cjWithdrawn.server";
 import type { PricingRule } from "@/lib/bazaarPricing";
 import { bazaarCheckoutReturnUrl, trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 import { resolveOwnedCustomer } from "./stripeOwnership";
@@ -103,6 +105,8 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
       return { error: "We couldn't confirm live stock with our supplier. Please try again shortly." };
     }
   }
+  // The CJ line being asked about, so a definite "withdrawn" answer can be acted on for the right product.
+  let asking: { productId: string; supplierId: string; itemRef: string; title: string } | null = null;
   try {
     const cj = cjLines.length ? await cjAdapter() : null;
     const details = new Map<string, Awaited<ReturnType<NonNullable<typeof cj>["getProductDetail"]>>>();
@@ -110,6 +114,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
       if (!cj) break;
       const v = byId.get(l.variantId)!; const k = linkBy.get(l.variantId)!;
       const p = v.bazaar_products as unknown as { title: string; images: string[] | null };
+      asking = { productId: v.product_id, supplierId: k.supplier_id, itemRef: k.supplier_item_ref!, title: p.title };
       if (!details.has(k.supplier_item_ref!)) details.set(k.supplier_item_ref!, await cj.getProductDetail(k.supplier_item_ref!));
       const live = details.get(k.supplier_item_ref!)!.variants.find((x) => x.vid === k.supplier_sku);
       if (!live) return { error: `"${p.title}" is no longer offered by the supplier.` };
@@ -124,6 +129,13 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     }
   } catch (e) {
     console.error("bazaar checkout CJ check failed", (e as Error).message);
+    // CJ's definite answer that it no longer sells the product: say so and take it off sale now, before any
+    // order, stock hold or payment exists. An unanswered call (outage, rate limit, allowance) changes nothing.
+    if (asking && isCjProductGone(e)) {
+      try { await retireWithdrawnCjProduct(db(), { ...asking, nowIso: new Date().toISOString() }); }
+      catch (x) { console.error("bazaar checkout could not retire withdrawn product", (x as Error).message); }
+      return { error: `"${asking.title}" is no longer offered by the supplier and has been removed. No payment was taken.` };
+    }
     return { error: "We couldn't confirm live stock and shipping with our supplier. Please try again shortly." };
   }
 
