@@ -121,7 +121,7 @@ export const LAUNCH_CHECKLIST: readonly ChecklistGroup[] = [
   { title: "Store listing assets", platform: "Both", items: [
     "App name, subtitle / short description and full description (multi-category; not trading cards only)",
     "App icon (1024×1024 for App Store, 512×512 for Google Play)",
-    "iPhone screenshots in the required sizes; Android phone screenshots; Google Play feature graphic (1024×500)",
+    "Six iPhone screenshots at 1320×2868, six Android phone screenshots at 1080×1920 and a new Google Play feature graphic at 1024×500 (full list in STORE_LISTING.md); iPad 13-inch set only if iPad is supported",
     "Keywords (iOS), category, age rating / content rating questionnaire",
     "What's New / release notes text",
     "Official App Store and Google Play badge artwork downloaded from Apple and Google for the website",

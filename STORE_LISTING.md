@@ -3,72 +3,92 @@
 Ready-to-paste metadata for App Store Connect and Google Play Console.
 Keep this in sync with the in-app copy and the marketing site (pullbidlive.com).
 
-## Identity
+## Identity (existing identifiers — do not create new ones)
 
-| Field | Value |
-|---|---|
-| App name | PullBid Live |
-| Bundle / App ID | `com.pullbidlive.app` |
-| Category (primary) | Shopping |
-| Category (secondary) | Entertainment |
-| Default language | English (U.S.) |
-| Support URL | https://pullbidlive.com/support |
-| Marketing URL | https://pullbidlive.com |
-| Privacy Policy URL | https://pullbidlive.com/legal/privacy |
-| Terms URL | https://pullbidlive.com/legal/terms |
-| Account Deletion URL (Play) | https://pullbidlive.com/legal/account-deletion |
+| Field | Value | Where it is set |
+|---|---|---|
+| App name | PullBid Live | `capacitor.config.ts` |
+| iOS bundle identifier | `com.pullbidlive.app` | `capacitor.config.ts`, `codemagic.yaml`, `ios-config/GoogleService-Info.plist` |
+| Android package name | `com.pullbidlive.app` | `capacitor.config.ts`, `codemagic.yaml`, `android-config/google-services.json`, live `/.well-known/assetlinks.json` |
+| Apple Team ID / App ID prefix | `F9D8V67RMY` (full App ID `F9D8V67RMY.com.pullbidlive.app`) | live `/.well-known/apple-app-site-association` |
+| Category (primary) | Shopping | |
+| Category (secondary, Apple) | Entertainment | |
+| Default language | English (U.S.) | |
+| Support URL | https://pullbidlive.com/support | |
+| Marketing URL | https://pullbidlive.com | |
+| Privacy Policy URL | https://pullbidlive.com/legal/privacy | |
+| Terms URL | https://pullbidlive.com/legal/tos | |
+| Account Deletion URL (Play) | https://pullbidlive.com/legal/account-deletion | |
 
-## Subtitle (App Store, 30 char max)
+Positioning rule: PullBid Live is a multi-category live-shopping marketplace. Never describe it as
+trading-cards-only. Marketplace (independent sellers, every department), PB Store (trading cards and
+collectibles) and PB Bazaar (supplier retail) are three separate divisions.
 
-`Live trading card auctions`
+## Apple App Store
 
-## Promotional text (App Store, 170 char max)
+| Field | Limit | Final text |
+|---|---|---|
+| Name | 30 | `PullBid Live` |
+| Subtitle | 30 | `Live shopping & auctions` |
+| Promotional text | 170 | `Watch live shows, bid in real-time auctions and shop a marketplace that spans cars to cards, tools to fashion. Follow sellers, build your Vault and join the community.` |
+| Keywords | 100 | `live shopping,auction,bidding,marketplace,collectibles,trading cards,electronics,fashion,tools,deals` |
 
-`Bid live on trading cards, follow your favorite sellers, and build your vault — all in one mobile-first marketplace. Sports, TCG, and sealed breaks welcome.`
+## Google Play
 
-## Short description (Play, 80 char max)
+| Field | Limit | Final text |
+|---|---|---|
+| App name | 30 | `PullBid Live` |
+| Short description | 80 | `Live shopping, real-time auctions and a marketplace for every category.` |
+| App category | — | Shopping |
+| Tags | up to 5 | Shopping, Auctions, Marketplace, Live streaming, Collectibles (pick from Play's list) |
+| Contact email | — | MISSING — owner to supply a monitored address |
+| Contact website | — | https://pullbidlive.com |
 
-`Live trading card auctions, breaks, and a marketplace for collectors.`
-
-## Full description (both stores)
-
-```
-PullBid Live is the mobile-first home for trading card collectors.
-
-LIVE AUCTIONS
-Join real-time auctions and breaks hosted by trusted sellers. Bid with a tap,
-watch the action stream live, and never miss a card you want.
-
-MARKETPLACE
-Browse sports cards, TCG singles, slabs, and sealed product. Buy now or make
-offers — with buyer protection and tracked shipping built in.
-
-YOUR VAULT
-Organize everything you win or buy in a personal vault. Track value over time
-with built-in pricing intelligence.
-
-FOLLOW & GET NOTIFIED
-Follow sellers and get an instant push notification the moment they go live or
-list something new.
-
-SELL WITH EASE
-Scan cards with your camera, list in seconds, go live, and get paid securely
-through Stripe. Shipping labels are handled in-app.
-
-Whether you collect sports, Pokémon, or any TCG, PullBid Live makes every bid
-count.
-```
-
-## Keywords (App Store, 100 char comma-separated)
-
-`trading cards,sports cards,auction,pokemon,TCG,breaks,collectibles,slabs,marketplace,bidding,vault`
-
-## What's New (release notes — template)
+## Full description (both stores, 4,000 char max)
 
 ```
-- Native push notifications: get alerted the instant a seller goes live.
-- Faster, smoother live auction experience.
-- Bug fixes and performance improvements.
+PullBid Live is live shopping, real-time auctions and a marketplace across many
+categories, all in one app.
+
+LIVE SHOWS AND AUCTIONS
+Watch hosts present items live, ask questions in chat and bid as the clock runs.
+When the timer ends, the highest bid wins.
+
+A MARKETPLACE FOR EVERY CATEGORY
+Browse and search listings from independent sellers across departments:
+automotive, electronics, tools and equipment, fashion, home, sports and
+outdoors, gaming, business and industrial, music, and trading cards and
+collectibles.
+
+THREE WAYS TO SHOP
+- Marketplace: listings from independent sellers in every department.
+- PB Store: trading cards, sealed products and collectibles at fixed prices.
+- PB Bazaar: everyday merchandise from retail suppliers at fixed prices, with
+  cart and checkout.
+
+FOR COLLECTORS
+Keep your collection organised in your Vault, track the cards and items you
+want with a wishlist, and complete sets with Collection Books.
+
+COMMUNITY
+Follow sellers and collectors, share posts and stories, join communities, and
+hang out in Flex Live rooms where nothing is for sale.
+
+SELLING
+List items with photos, set your own shipping, host live shows and manage
+orders from your phone.
+
+STAY IN THE LOOP
+Get notified when sellers you follow go live or list something new.
+
+Questions? https://pullbidlive.com/support
+```
+
+## What's New (first release)
+
+```
+Welcome to PullBid Live on your phone: live shows, real-time auctions and a
+marketplace across many categories.
 ```
 
 ## Age rating
@@ -102,26 +122,38 @@ https://pullbidlive.com/support.
 
 | Permission | Why |
 |---|---|
-| Camera | Scan / photograph cards to list; live video for sellers. |
+| Camera | Photograph items to list; scan cards; live video for sellers. |
 | Microphone | Live audio during seller streams. |
-| Photo Library | Upload existing card images. |
+| Photo Library | Upload existing item photos. |
 | Notifications | Alert buyers when followed sellers go live or list. |
 
-## Screenshots — ✅ generated
+## Screenshots and graphics — sizes and what is still needed
 
-Marketing screenshots (branded background + device frame + caption) are
-generated and saved to `/mnt/documents/store-screenshots/`:
+Sources: Apple "Screenshot specifications" (App Store Connect Help) and Google "Add preview assets"
+(Play Console Help), read Dec 5 2026. PNG or JPEG, no transparency, real app screens only.
 
-- `ios-6.7/` — 1290×2796 px (iPhone 6.7" / 15 Pro Max). App Store requires at
-  least one 6.7" screenshot to submit. ✅
-- `android-phone/` — 1080×2400 px (Play phone screenshots). ✅
-- Frames: `home.png` (Pull. Bid. Vault.), `live.png` (Watch & win live
-  auctions), `market.png` (Buy & sell the cards you love).
+| Asset | Size (portrait) | Count | Required? | Status |
+|---|---|---|---|---|
+| iPhone, large display (6.9") | 1320×2868 (also accepted: 1290×2796, 1260×2736) | 1–10 | Yes — Apple scales this set to every smaller iPhone | REDO: 3 old 1290×2796 files exist but are cards-only with empty screens |
+| iPhone, 6.5" | 1284×2778 or 1242×2688 | 1–10 | Only if no 6.9" set is uploaded | Not needed if the 6.9" set is uploaded |
+| iPad 13" | 2064×2752 (or 2048×2732) | 1–10 | Only if the app is offered on iPad | DECISION: iPhone-only or iPad too |
+| App Store icon | 1024×1024, no transparency | 1 | Yes | Have (`assets/icon.png`) |
+| Android phone | 1080×1920 (9:16); each side 320–3840 px, long side at most 2.3× short side | 2–8 | Yes, min 2; 4+ at 1080 px or larger to be eligible for Play recommendations | REDO: 3 old 1080×2400 files exist but are cards-only |
+| Android 7" and 10" tablet | 1080 px or larger, 9:16 or 16:9 | 4+ each | Optional | Not planned |
+| Play feature graphic | 1024×500 | 1 | Yes | REDO: old file is cards-only and shows third-party card artwork and athletes |
+| Play icon | 512×512 | 1 | Yes | Have (`public/icon-512.png`) |
 
-Regenerate any time with `/tmp/frame_shots.py` (reads phone-width captures from
-`/tmp/shots`). For richer marketing shots later, capture device/simulator
-screens with populated live + marketplace data (iPad 12.9" only if iPad is a
-supported destination; otherwise mark the app iPhone-only).
+Screens still to capture (same six for iPhone 6.9" and Android phone; needs real, populated data —
+no empty or loading screens, no "coming soon" items):
+
+- [ ] 1. Home — category shelf and live shows ("Live shopping, auctions and a marketplace")
+- [ ] 2. Live show with an auction running and chat visible ("Bid live as the clock runs")
+- [ ] 3. Marketplace with listings from several departments ("Shop every category")
+- [ ] 4. PB Store or PB Bazaar product page with price and Buy Now ("Fixed-price shopping too")
+- [ ] 5. Vault / collection ("Keep your collection organised")
+- [ ] 6. Community — profile, posts or a Flex Live room ("Follow sellers and collectors")
+- [ ] New Play feature graphic 1024×500 using only PullBid Live's own logo and photography
+- [ ] iPad 13" set of the same six screens, only if iPad is supported
 
 ## Account deletion — ✅ App Store 5.1.1(v) compliant
 

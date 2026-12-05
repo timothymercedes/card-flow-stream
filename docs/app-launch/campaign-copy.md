@@ -44,3 +44,12 @@ Status: **draft** · Store buttons: App Store — Coming soon · Google Play —
   - Your Vault, your follows and your community, with you everywhere
 - Closing: Until then, everything is open on the web.
 - Button: Visit pullbidlive.com (https://pullbidlive.com)
+
+### Required before the email can be sent
+- [ ] Sender name and From address: MISSING (pullbidlive.com is verified for the app's own notices only; a marketing sender must be set up in the sending service).
+- [ ] Reply-to address that someone reads: MISSING.
+- [ ] Working unsubscribe link in the footer: MISSING (the sending service supplies it).
+- [ ] Business legal name and postal mailing address in the footer: MISSING.
+- [ ] Sending service for marketing email: MISSING. The app's built-in email is for account and order notices and cannot send announcements.
+- [ ] Recipient list limited to people who agreed to marketing email: MISSING.
+- [ ] Send only after both store listings are public; then replace the two Coming soon boxes with the real store links.
