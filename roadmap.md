@@ -660,5 +660,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Database candidate prepared and rehearsed on a throwaway database, 32 checks (release-candidates/security-selected)
 - [x] Owner approved Dec 5 19:12 UTC: applied as 0134 (identical to the rehearsed candidate), read back live; the two admin screens now show view-only for administrators
 - [x] Private Flex access after removal cut from 5 minutes to 1 (preview code; not checked on a real private stream)
-- [ ] Needs owner decision: sale live shows, reward definitions and listing-boost settings have the same kind of gap (not in the scan)
+- [x] Complete test suite after the fixes: 1,643 passed, 9 skipped
+- [x] Similar gaps (sale live shows, reward definitions, boost settings): candidate prepared and rehearsed, 32 checks (release-candidates/security-similar)
+- [ ] Needs owner approval: apply that candidate, then show view-only on the boost settings screen for administrators
+- [ ] Deep security scan started Dec 5 19:16 UTC; report its result
 - [ ] Publish these fixes — only when the owner authorizes it (until then administrators on the published site see a false "Saved" on the wheel and pricing screens)

@@ -37,13 +37,16 @@ function Page() {
 
   async function save() {
     setSaving(true);
-    const { error } = await supabase.from("listing_boost_settings").update({
+    const { data: saved, error } = await supabase.from("listing_boost_settings").update({
       packages: s.packages, custom_cents_per_hour: s.custom_cents_per_hour, custom_weight: s.custom_weight, free_hours: s.free_hours,
       free_cooldown_days: s.free_cooldown_days, free_weight: s.free_weight, feed_percent: s.feed_percent, max_paid_per_seller: s.max_paid_per_seller,
       updated_at: new Date().toISOString(), updated_by: user!.id,
-    }).eq("id", true);
+    }).eq("id", true).select("id");
     setSaving(false);
-    if (error) toast.error("Couldn't save. Check the values are in range."); else toast.success("Boost settings saved");
+    // A refused save changes nothing without an error, so success needs a changed row.
+    if (error) toast.error("Couldn't save. Check the values are in range.");
+    else if ((saved ?? []).length !== 1) toast.error("Your account is not allowed to change boost settings.");
+    else toast.success("Boost settings saved");
   }
   async function cancel(id: string) {
     const { error } = await supabase.rpc("cancel_listing_boost", { _boost_id: id });
