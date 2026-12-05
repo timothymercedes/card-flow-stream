@@ -1,7 +1,7 @@
-PostgreSQL 17.12 — disposable cluster at /tmp/tmp.kt20GXlsdb (no shared database)
-psql:/tmp/tmp.kt20GXlsdb/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "anon" by role "postgres"
-psql:/tmp/tmp.kt20GXlsdb/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "authenticated" by role "postgres"
-psql:/tmp/tmp.kt20GXlsdb/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "service_role" by role "postgres"
+PostgreSQL 17.12 — disposable cluster at /tmp/tmp.J2y6joreFw (no shared database)
+psql:/tmp/tmp.J2y6joreFw/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "anon" by role "postgres"
+psql:/tmp/tmp.J2y6joreFw/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "authenticated" by role "postgres"
+psql:/tmp/tmp.J2y6joreFw/fixture.sql:9: NOTICE:  role "authenticator" has already been granted membership in role "service_role" by role "postgres"
 live_streams columns in fixture: 103
 
 == BASELINE: definitions live today (production snapshot + current trigger) ==

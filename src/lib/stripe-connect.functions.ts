@@ -296,7 +296,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // USA, apply the 4% international processing fee.
     const { data: buyerProfile } = await supabaseAdmin
       .from("profiles")
-      .select("address_country,address_state")
+      .select("address_country,address_state,address_zip")
       .eq("id", userId)
       .maybeSingle();
     const buyerCountry = ((buyerProfile as any)?.address_country || "US")
@@ -341,6 +341,11 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         buyerCountry,
         buyerState,
         sellerId: data.sellerId,
+        // Read only by the destination-tax engine, which stays closed until TAX_STAGE3_RELEASED is "true"
+        // and then runs for Test Mode checkouts only; today's state-table tax ignores all three.
+        buyerPostalCode: ((buyerProfile as any)?.address_zip ?? null) as string | null,
+        environment: data.environment,
+        orderRef: String(o.id),
       });
       return { orderId: o.id, quote: q };
     }));

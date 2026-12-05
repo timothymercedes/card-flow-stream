@@ -46,7 +46,9 @@ const toCaseRefund = (r: SR): CaseRefund => ({ id: r.id, status: r.status ?? nul
 
 export async function recoverRefundCase(
   stripe: RecoveryStripe, store: RefundCaseStore, alerts: RefundAlerts,
-  p: { caseKey: string; staffRetry?: boolean; nowMs?: number; orders?: RefundOrderBook },
+  p: { caseKey: string; staffRetry?: boolean; nowMs?: number; orders?: RefundOrderBook;
+    /** True when the buyer was already repaid outside Stripe for this case: no card refund is ever sent again. */
+    repaid?: (caseKey: string) => Promise<boolean> },
 ): Promise<RecoveryResult> {
   const caseKey = refundCaseKey(p.caseKey), nowMs = p.nowMs ?? Date.now();
   const c = await store.load(caseKey);
@@ -123,6 +125,11 @@ export async function recoverRefundCase(
 
   // Re-send. The failed state is saved BEFORE any money moves, so a crash can never leave "refunded" on record.
   const attempt = decision.attempt;
+  // The buyer was already repaid another way: a card refund now would pay them twice.
+  if (p.repaid && await p.repaid(caseKey)) { c.manualRefundRequired = true; await stamp(); return result("manual", mine); }
+  // Claim the re-send on the record first. A database that holds a repayment for this case refuses
+  // this save, and a repayment cannot be recorded once it is saved, so the two can never both happen.
+  c.manualRefundRequired = false;
   await stamp();
   const fresh = await stripe.charges.retrieve(charge.id);
   if (fresh.amount - fresh.amount_refunded < c.refundCents) {
@@ -135,6 +142,7 @@ export async function recoverRefundCase(
   mine = await readMine();
   decision = decideRefundRecovery({ refunds: mine, nowMs, staffRetry: true });
   if (decision.action === "confirmed") return confirm(decision);
+  if (p.repaid && await p.repaid(caseKey)) { c.manualRefundRequired = true; await stamp(); return result("manual", mine); }
   if (decision.action !== "retry" || decision.attempt !== attempt) { await stamp(); return result(decision.action === "retry" ? "retry_refused" : decision.action, mine); }
   let sent: CaseRefund;
   try {
@@ -189,7 +197,7 @@ export type SweepSummary = { checked: number; confirmed: number; failed: number;
 /** Re-reads every due case. One broken case never stops the others, and nothing here throws. */
 export async function sweepRefundRecovery(p: {
   stripeFor(env: RefundEnvironment): RecoveryStripe | null; store: RefundCaseStore; alerts: RefundAlerts; queue: RefundRecoveryQueue;
-  limit?: number; nowMs?: number; orders?: RefundOrderBook;
+  limit?: number; nowMs?: number; orders?: RefundOrderBook; repaid?: (caseKey: string) => Promise<boolean>;
 }): Promise<SweepSummary> {
   const nowMs = p.nowMs ?? Date.now();
   const out: SweepSummary = { checked: 0, confirmed: 0, failed: 0, retried: 0, waiting: 0, errors: 0 };
@@ -200,7 +208,7 @@ export async function sweepRefundRecovery(p: {
       const c = await p.store.load(caseKey);
       const stripe = c ? p.stripeFor(c.environment) : null;
       if (!c || !stripe) { out.waiting++; continue; }
-      const r = await recoverRefundCase(stripe, p.store, p.alerts, { caseKey, nowMs, ...(p.orders ? { orders: p.orders } : {}) });
+      const r = await recoverRefundCase(stripe, p.store, p.alerts, { caseKey, nowMs, ...(p.orders ? { orders: p.orders } : {}), ...(p.repaid ? { repaid: p.repaid } : {}) });
       out.checked++;
       if (r.action === "confirmed") out.confirmed++;
       else if (r.action === "retry") out.retried++;

@@ -32,6 +32,13 @@ describe("which tax engine checkout uses", () => {
     const q = await quoteTax({ ...input, environment: "sandbox" });
     expect(q.provider).toBe("state_table");
   });
+  it("with the switch closed, the ZIP code, environment and order reference that checkout now passes change nothing", async () => {
+    const plain = await quoteTax({ itemCents: 2000, shippingCents: 80, buyerCountry: "US", buyerState: "NY" });
+    for (const environment of ["sandbox", "live"] as const) {
+      expect(await quoteTax({ ...input, environment })).toEqual(plain);
+    }
+    expect(await quoteTax({ ...input, buyerPostalCode: null, environment: "sandbox" })).toEqual(plain);
+  });
   it("with the switch open, real-money and unlabelled checkouts still keep the state table", () => {
     process.env["TAX_STAGE3_RELEASED"] = "true";
     expect(getTaxProvider({ environment: "live" }).name).toBe("state_table");

@@ -42,3 +42,12 @@ are required by the held app code. Rollback in reverse.
   refund to that card, so a late-failed card refund ends with staff refunding another way.
 - Still needs approval: connecting it (notification / sweep), reopening the real order and tax ledger entry,
   and the business rule for paying a buyer whose card cannot be refunded.
+
+## Repaying a buyer another way (Dec 5 2026) — `stage2d_manual_repayment.sql`, NOT applied
+Apply order is now `migration.sql` → `stage2_reserve_holds.sql` → `stage2c_late_refund_failure.sql` →
+`stage2d_manual_repayment.sql`. Rollback in reverse; the 2d rollback refuses while any repayment is on record.
+- App (held, unwired): `src/lib/refundManualRepayment.ts`, `refundManualRepayment.server.ts`; the re-send in
+  `refundRecovery.server.ts` now claims the case on the record before any money moves and never sends once a
+  repayment exists.
+- Checks: `scripts/refund-reversal-first/run-stage2d.sh` (45 PASS), `src/lib/refundManualRepayment.test.ts` (8).
+- Staff procedure: `docs/refund-manual-repayment-procedure.md`.

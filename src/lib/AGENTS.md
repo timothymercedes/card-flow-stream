@@ -80,3 +80,5 @@
 - The CJ scan stops its slice at the first "insufficient API points" answer and must never turn that refusal into a product outcome (rejection, hide, skip or used-up attempt); cjQuotaPause decides the 15-minute wait from the saved error and run time.
 - quoteTax picks the destination-tax engine only for TAX_STAGE3_RELEASED="true" and environment "sandbox"; it throws the buyer message instead of falling back to the state table, so tax is never guessed.
 - Owner-requested financial work prepared in src/lib (tax Stage 3 in src/lib/tax, refund recovery) stays inert behind an exact-"true" server switch plus its unapplied tables and fails closed without them; candidate SQL lives only under release-candidates.
+- A buyer repaid outside Stripe gets one two-person repayment record per refund case; a card re-send first saves the case as not-manual, so the database lets only one of the two happen and a buyer is never paid twice.
+- CJ scan: an unanswered call (allowance, rate limit, network, outage) changes nothing about a product, while CJ's definite "removed" answer retires its options; only real answers decide.

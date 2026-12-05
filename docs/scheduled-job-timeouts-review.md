@@ -79,3 +79,15 @@ Defect found in the code that is live today: when CJ refuses a request for lack 
 (a) reject a good option because its shipping quote was refused, and hide a published product for it,
 (b) record a product as "error" and move past it in the catalog walk, (c) use up a backfill attempt.
 Seven "error" outcomes were recorded at 03:31 UTC on Dec 4. Fixed in the held work only.
+
+## Addendum 2 — Dec 5 2026, 00:25 UTC (nothing live was changed)
+
+- Last 3.5 hours of the scheduler's log: 109 answered 200, 165 "timed out" at 5 s, 0 refused, 0 server
+  errors. Same picture as before: the every-minute catalog scan accounts for the timeouts.
+- CJ's allowance reset at 00:00 UTC and the live scan is productive again (803 option checks in 30
+  minutes), so its calls now run the full slice and will keep showing as "timed out" while finishing.
+- "Answer first, work afterwards" was considered again and not built: unprovable in the test environment
+  and it would shorten productive slices. The scheduler's 5-second wait is not configurable from the app.
+- The reconciliation replacements (jobs 35, 36) first run at 03:15 and 04:00 UTC today; they are short
+  database and Stripe reads that answered well inside 5 s when called by the old jobs' endpoint tests.
+  Their completion must be read from the scheduler's log between 04:05 and 09:00 UTC.

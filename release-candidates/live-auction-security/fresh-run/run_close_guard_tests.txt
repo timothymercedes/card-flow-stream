@@ -1,5 +1,5 @@
 ISOLATION  env PGHOST after unset: '<unset>'
-ISOLATION  server 17.12 | socket dir /tmp/tmp.Zg39gPZwkD | listen 127.0.0.1 | port 55473 | client unix socket | databases: postgres,template1,template0
+ISOLATION  server 17.12 | socket dir /tmp/tmp.XSHlIoxnX5 | listen 127.0.0.1 | port 55473 | client unix socket | databases: postgres,template1,template0
 PASS  Guard V2 applies
 PASS  settlement_fixes_v1 applies
 PASS  v1.1 seller-deletion addendum applies

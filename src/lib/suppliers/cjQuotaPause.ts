@@ -18,3 +18,19 @@ export function cjQuotaPausedUntil(p: { lastError: string | null | undefined; la
   const until = last + CJ_QUOTA_PAUSE_MINUTES * 60_000;
   return p.now < until ? until : null;
 }
+
+/**
+ * True when CJ did not answer the question at all: allowance used up, rate limit, network fault or a CJ
+ * outage. Such a refusal says nothing about the product, so it must never reject an option, hide a
+ * product, skip a product in the catalog walk or use up a retry.
+ */
+export function isCjRefusedCall(e: unknown): boolean {
+  const x = e as { message?: string; retryable?: boolean; code?: string } | null;
+  return isCjQuotaError(x?.message) || x?.retryable === true || x?.code === "rate_limited";
+}
+
+/** True when CJ gave a definite answer that the product no longer exists there (a real outcome, not a refusal). */
+export function isCjProductGone(e: unknown): boolean {
+  const x = e as { message?: string; code?: string } | null;
+  return !isCjRefusedCall(e) && (x?.code === "not_found" || /removed from shelves|product not found/i.test(x?.message ?? ""));
+}

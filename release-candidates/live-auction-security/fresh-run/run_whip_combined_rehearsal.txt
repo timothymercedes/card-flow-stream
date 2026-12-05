@@ -1,5 +1,5 @@
 ISOLATION  env PGHOST after unset: '<unset>'
-ISOLATION  server 17.12 | socket dir /tmp/tmp.VQMUsZZeln | listen 127.0.0.1 | port 55467 | data /tmp/tmp.VQMUsZZeln/data | client addr unix socket | supabase roles present: 0
+ISOLATION  server 17.12 | socket dir /tmp/tmp.I1wvOV1NYr | listen 127.0.0.1 | port 55467 | data /tmp/tmp.I1wvOV1NYr/data | client addr unix socket | supabase roles present: 0
 
 == ORDER 1: camera security first (0069A -> 0069B), then Guard V2, then settlement fixes ==
 NOTICE:  table "live_stream_credentials" does not exist, skipping

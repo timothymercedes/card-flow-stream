@@ -1,0 +1,47 @@
+PASS: refuses without the late-failure step (preflight: apply stage2c_late_refund_failure.sql first)
+PASS: applies on top of the late-failure step
+PASS: second apply refused
+PASS: the late-failure case guard itself is unchanged
+PASS: refused for a case not marked 'pay another way'
+PASS: refused for a case whose card refund succeeded
+PASS: refused for an unknown case
+PASS: refused for less than the amount owed
+PASS: refused for more than the amount owed
+PASS: refused for another order
+PASS: refused for the other environment
+PASS: refused for an unknown way of paying
+PASS: refused when the reference holds a card number
+PASS: refused when recorded and confirmed in one step
+PASS: refused with a payment date in the future
+PASS: one repayment for exactly the amount owed is recorded
+PASS: a second repayment for the same case is refused
+PASS: exactly one repayment on record
+PASS: two entries at the same moment leave one repayment
+PASS: anon cannot read repayments
+PASS: a signed-in member sees none
+PASS: staff see them
+PASS: a signed-in member cannot record one
+PASS: the same staff member cannot confirm their own entry
+PASS: a different staff member confirms it
+PASS: a confirmation cannot be changed
+PASS: the amount cannot be rewritten
+PASS: the reference cannot be rewritten
+PASS: a repayment cannot be deleted, even by the server
+PASS: a repayment cannot be deleted by the database owner either
+PASS: a re-send claim (case leaves 'pay another way') is refused after repayment
+PASS: a new card refund cannot be counted for a repaid case
+PASS: the attempt counter cannot rise for a repaid case
+PASS: a repaid case can still be re-read (check time and history saved)
+PASS: a staff re-send claims a case first
+PASS: and a repayment for that case is then refused
+PASS: seller share recovered is untouched
+PASS: no hold record was created or changed by repayments
+== rollback ==
+PASS: late-failure rollback refuses out of order (rollback order: run stage2d_manual_repayment_rollback.sql first)
+PASS: rollback refuses while repayments are on record (rollback refused: manual repayments are on record; export them and keep the table)
+PASS: repayments still there after the refused rollback
+PASS: rollback runs when no repayment exists
+PASS: table, guard and case trigger are gone; nothing else removed
+PASS: re-apply after rollback works
+PASS: then the late-failure rollback runs in order
+ALL CHECKS PASSED

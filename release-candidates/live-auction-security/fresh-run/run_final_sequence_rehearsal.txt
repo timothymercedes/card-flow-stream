@@ -1,5 +1,5 @@
 ISOLATION  env PGHOST after unset: '<unset>'
-ISOLATION  server 17.12 | socket dir /tmp/tmp.ERsQRLK8EZ | listen 127.0.0.1 | port 55469 | client addr unix socket | supabase roles present: 0
+ISOLATION  server 17.12 | socket dir /tmp/tmp.mkZZDNf7Ey | listen 127.0.0.1 | port 55469 | client addr unix socket | supabase roles present: 0
 
 === SEQUENCE 1 (recommended): 0069A -> 0069B -> Guard V2 -> settlement fixes v1 -> v1.1 addendum ===
 today:        f38b5c254d2ed16cfc50688839c86d6c mentions_cf_whip_url=true whip_column=1

@@ -1,11 +1,14 @@
-# PullBid Live — consolidated production approval package (updated Dec 5 2026, 00:10 UTC)
+# PullBid Live — consolidated production approval package (updated Dec 5 2026, 00:35 UTC)
 
 Status of everything below: NOT applied to the shared database, NOT published. Seller sales locked
 (`LIVE_SELLER_SALES_RELEASED` is not "true"), Stripe Test Mode for all testing, evidence retention OFF,
 missing-evidence alerts OFF, old reconciliation jobs 14 and 15 still active.
 Each lettered section is a separate approval. Nothing in one section is applied because another was approved.
 The grouped list of every approval still needed is at the end ("Approvals needed, grouped").
-Sections B, E, F and H changed in the final pre-release cycle (Dec 5); A, C and D are unchanged.
+Sections B, E, F and H changed in the final pre-release cycle (Dec 5); C and D are unchanged.
+Ownership cycle, Dec 5 00:12–00:35 UTC (commit after `84c9491d`): A re-run in full; B gained the "no answer
+is not a failure" rule and the withdrawn-product rule; E gained step 4 (repaying a buyer another way);
+F item 1 (ZIP code into the closed tax engine) is done; G re-checked. See "Ownership cycle results" below.
 
 Fresh evidence for this package was produced on Dec 4 2026 between 23:11 and 23:35 UTC, on throwaway
 PostgreSQL 17 databases and in Stripe Test Mode (fake money). Earlier results were not reused.
@@ -76,6 +79,22 @@ Two test-harness repairs were needed for the fresh run and are part of this cycl
 in `run_settlement_fix_tests.sh` (it expected one check to fail that now passes), and the runner now starts
 each throwaway database as an unprivileged user. No candidate SQL file was changed.
 
+## Ownership cycle results (Dec 5 2026, 00:12–00:35 UTC)
+
+| Area | Result |
+|---|---|
+| Auction chain, complete fresh re-run (`run_all_fresh.sh`, 00:15–00:17 UTC) | overall PASS: 241 + 166 + 60 + 15 + 42 + 31 + 14 + 37 PASS lines, 0 FAIL. No candidate SQL changed. |
+| Refund recovery, new step 4 | 45 throwaway-database checks, 0 failed; step 3 re-run after its rollback gained an order check: 45, 0 failed; 8 new app tests |
+| Catalog scan | 10 slice tests + 3 rule tests (4 new) |
+| Tax | 59 tests in the tax and schedule group (1 new) |
+| Digest, 9 AM New York | every day of 2027 and 2028 re-checked: pass |
+| Full app suite | 1,532 passed, 9 skipped, 0 failed (172 files) |
+| Production build | passes (first attempt ran out of memory in the test machine; passed with more memory, and the platform's own build check reports OK) |
+| Failed tests | none |
+
+Not re-run this cycle because their files did not change: shipping margin (162), run-history table (28),
+tax storage (53), reserve holds (35), Stripe Test Mode refund runs (16 and 7).
+
 ## B. Scheduled-job run history and catalog-scan pause (revised Dec 5)
 
 Findings: `docs/scheduled-job-timeouts-review.md` (with the Dec 5 addendum).
@@ -105,6 +124,24 @@ Evidence (Dec 5): 28 throwaway-database checks incl. rollback and re-apply
 recorder; 9 tests for the pause incl. six end-to-end slices against a CJ stand-in; the 49
 scheduled-endpoint sign-in tests still pass.
 
+Added Dec 5 00:20 UTC (held, `cjQuotaPause.ts`, `cjHostedWorker.server.ts`):
+- "No answer is not a failure" now covers every unanswered CJ call, not only the daily allowance: a rate
+  limit, a network fault or a CJ outage on a shipping quote no longer rejects the option or hides the
+  product, on a catalog product no longer records "error" and moves past it, and on a backfill no longer
+  uses up an attempt. Unlike the allowance, these do not start the 15-minute pause.
+- CJ's definite answer "removed from shelves" is the opposite case and was being ignored: the product was
+  asked about again every minute and, if published, stayed on sale. It now retires that product's options
+  once and takes a published product off sale. Seen live at 00:21 UTC Dec 5.
+- Resume after the allowance returns, observed live: CJ's allowance reset at 00:00 UTC and the scan that
+  is live today is working again (803 option checks and 37 catalog outcomes between 23:52 and 00:22 UTC).
+  The held pause resumes the same way in its tests (first successful probe clears it).
+
+The scheduler's 5-second limit itself cannot be changed from the app, and "answer first, work afterwards"
+was NOT built: it cannot be proven in the test environment (it depends on the hosting), and it would cap a
+productive slice at about 30 s while CJ's daily allowance — not time — is already what limits the scan.
+The safe fix is therefore the three prepared parts: the pause (most calls answer at once on exhausted
+days), the run history (proof that a run finished) and section H (daily jobs off busy minutes).
+
 Not verifiable until this is released: per-run completion times for jobs other than the catalog scan.
 What the live records show today is in the addendum (Shopify sync: the 21:23 UTC run finished and
 updated all 7,211 options; the 18:23 run cannot be proven either way).
@@ -125,13 +162,14 @@ Fresh evidence: `release-candidates/fresh-evidence-2026-12-04/shipping-margin-is
 lines, 0 FAIL, "ALL CHECKS PASSED" (includes the 23 edge cases and rollback to today's balance maths).
 Dependencies: Tax Stage 1 (already applied). Existing shipping rules unchanged.
 
-## E. Refund recovery (Tax safeguards Stage 2) — extended Dec 5 with late-failure recovery
+## E. Refund recovery (Tax safeguards Stage 2) — extended Dec 5 with late-failure recovery and manual repayment
 
 Files, in order: `release-candidates/refund-reversal-first/migration.sql` → `stage2_reserve_holds.sql` →
-`stage2c_late_refund_failure.sql` (new). Rollback in reverse: `stage2c_late_refund_failure_rollback.sql` →
-`stage2_reserve_holds_rollback.sql` → `rollback.sql`. Each refuses while money is owed, a buyer refund is
+`stage2c_late_refund_failure.sql` → `stage2d_manual_repayment.sql` (new, optional: only the repayment
+record needs it). Rollback in reverse: `stage2d_manual_repayment_rollback.sql` (refuses while a repayment
+is on record) → `stage2c_late_refund_failure_rollback.sql` → `stage2_reserve_holds_rollback.sql` → `rollback.sql`. Each refuses while money is owed, a buyer refund is
 unfinished or failed, or a staff alert is unacknowledged; each refuses out of order.
-All three are needed together: the held app code writes the new columns and is refused (nothing sent)
+The first three are needed together: the held app code writes the new columns and is refused (nothing sent)
 on a database that lacks them.
 App (held, fails closed without the tables): `src/lib/refundRouting.ts`, `refundDispatch.server.ts`,
 `refundCaseStore.server.ts`, `refundOrder.server.ts`, and new `refundRecovery.ts`, `refundRecovery.server.ts`.
@@ -158,6 +196,16 @@ accepting it):
 | Seller balance | Share $14.25 taken back once and kept by the platform; nothing returned to the seller, nothing owed by the seller |
 | Platform ledger | charge +5000, card fee −175, transfer −1425 and take-back +1425, refund −5000 and returned +5000 = 4825 held for the buyer |
 | Reconciliation | Stripe's own signed "refund failed" notification names the case; a healthy refund on a normal card stayed confirmed and undisturbed |
+
+### New Dec 5 00:20 UTC: repaying a buyer whose card can no longer be refunded
+Staff procedure: `docs/refund-manual-repayment-procedure.md`. Built (held, connected to no screen):
+one repayment per case for exactly the amount still owed, recorded by one staff member and confirmed by a
+different one; Stripe is re-read first and the entry is refused while any card refund is succeeded or in
+progress; after a repayment no card refund can be sent or counted for the case; a staff re-send now marks
+the case on the record before any money moves, and the database lets only one of "re-send" and
+"repayment" happen for a case. Evidence: 8 app tests, 45 database checks incl. two entries at the same
+moment, rollback and re-apply (`release-candidates/fresh-evidence-2026-12-05/refund-stage2d-manual-repayment.txt`).
+Not built: the staff screen, and the business choices listed at the end of the procedure.
 
 Honest limits: (1) because Stripe blocks a second card refund after a failure, a SUCCESSFUL re-send could
 only be proven with a Stripe stand-in (18 app tests), not at Stripe; in practice a late-failed card refund
@@ -216,8 +264,9 @@ Prepared in development (held; all closed behind the server switch `TAX_STAGE3_R
   worksheet downloads. Neither screen is linked from any menu.
 
 Still to build after decisions (each touches checkout or the shared database):
-1. Pass the ship-to ZIP code and the Test Mode marker from the Marketplace checkout into the tax engine,
-   and make the cart preview show the same figure.
+1. DONE Dec 5 (held): the Marketplace checkout passes the ship-to ZIP code, the Test Mode marker and the
+   order reference to the tax engine. With the switch closed the tax is identical to today's (tested).
+   Still open: the cart preview showing the same figure once the switch is on.
 2. Save each order's tax breakdown (`record_order_tax_breakdown`).
 3. The hand-off of the seller's full tax ID to Stripe and saving the form.
 4. State thresholds in the 1099-K worksheet (today: federal line only).
@@ -234,7 +283,7 @@ changes PB Bazaar's Test Mode totals; (2) decision on Stripe's 1099 tax-form pro
 
 ## G. Old reconciliation jobs 14 and 15
 
-No change. Checked Dec 5 00:05 UTC: the replacements (jobs 35 and 36) have NOT run yet — their first runs
+No change. Re-checked Dec 5 00:22 UTC: still before the first runs. Checked Dec 5 00:05 UTC: the replacements (jobs 35 and 36) have NOT run yet — their first runs
 are Dec 5 at 03:15 and 04:00 UTC. Their results can only be read between about 04:05 and 09:00 UTC that
 day (the scheduler keeps ~6 hours). Jobs 14 and 15 are active and untouched. Retirement stays a separate
 approval after a confirmed success of each replacement.
@@ -260,7 +309,7 @@ Database changes to the shared database (each with the rollback named in its sec
 1. A — live-auction security chain, steps 1–8, then step 9 after the app release.
 2. B — scheduled-job run history.
 3. D — shipping margin revenue.
-4. E — refund recovery: three files together.
+4. E — refund recovery: three files together, plus the optional fourth (manual repayment record).
 5. F — tax breakdown and seller tax identity storage (after accountant and Stripe decisions).
 
 Releases of held app work (publishing):
@@ -277,7 +326,8 @@ Schedule changes:
 Payment behaviour (each separate):
 12. Connect refund recovery to Stripe's signed "refund failed" notification and/or an hourly sweep.
 13. Reopen the real order and correct the tax ledger when a refund fails later.
-14. Decide how a buyer is paid when their card can no longer be refunded.
+14. Decide how a buyer is paid when their card can no longer be refunded (the five owner decisions in
+    `docs/refund-manual-repayment-procedure.md`), and approve a staff screen for it.
 15. `SCT_LIVE_REFUNDS_RELEASED` and the charge-model cutover.
 16. `TAX_STAGE3_RELEASED` for Test Mode checkouts, later a separate live release.
 
@@ -292,6 +342,9 @@ in section F; the Bazaar throughput question in the timeouts review.
 - Live today: the catalog scan burns CJ requests every minute when the allowance is used up and can record
   CJ's refusal as a product failure; fixed only in held work (B-app).
 - Live today: bidding in live shows is broken until A is applied.
+- Live today: a product CJ has withdrawn stays on sale in PB Bazaar and is re-asked every minute; a CJ
+  rate limit or outage can reject good options. Fixed only in held work (B-app). 5,816 products are
+  published and the store is active.
 - A once-a-day scheduled call can be lost with no retry and no durable record (B and H).
 - Job 38 runs at 10 AM New York from Mar 14 2027 unless C is released first.
 - A refund that Stripe fails later is, today, invisible to the app for separate-transfer payments; no such
@@ -300,4 +353,4 @@ in section F; the Bazaar throughput question in the timeouts review.
 
 ## App regression
 
-Full app suite and build result for the held work: see the cycle report (run after all changes above).
+Dec 5 00:25 UTC, after all changes above: 1,532 passed, 9 skipped, 0 failed; production build passes.

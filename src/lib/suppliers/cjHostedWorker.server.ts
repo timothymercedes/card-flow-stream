@@ -6,7 +6,7 @@
  * US shipping quote and the profit floor, activates only passing options and publishes the product when at
  * least one passes. Never orders, pays or refunds; publication stays invisible until the store is active.
  */
-import { cjQuotaPausedUntil, isCjQuotaError } from "./cjQuotaPause";
+import { cjQuotaPausedUntil, isCjProductGone, isCjQuotaError, isCjRefusedCall } from "./cjQuotaPause";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { PricingRule } from "@/lib/bazaarPricing";
@@ -122,7 +122,8 @@ async function backfillOne(ctx: Ctx, productId: string): Promise<void> {
     await done("done", filled);
   } catch (e) {
     // CJ's allowance ran out: not this product's fault, so it keeps its place in the queue and its attempt count.
-    if (isCjQuotaError((e as Error).message)) throw e;
+    // The same holds for a rate limit, a network fault or a CJ outage: CJ never answered.
+    if (isCjRefusedCall(e)) throw e;
     await done("failed", {}, (e as Error).message.slice(0, 300));
   }
 }
@@ -139,26 +140,41 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
   const now = new Date().toISOString();
   const touch = () => db.from("bazaar_supplier_product_links").update({ last_synced_at: now }).eq("product_id", productId).eq("review_status", "rejected");
   if (!live.length) { await touch(); if (p.status === "published") await db.from("bazaar_products").update({ status: "paused" }).eq("id", productId); return "hidden"; }
-  const d = await cj.getProductDetail(live[0].supplier_item_ref!);
+  let d: Awaited<ReturnType<typeof cj.getProductDetail>>;
+  try { d = await cj.getProductDetail(live[0].supplier_item_ref!); }
+  catch (e) {
+    // CJ's definite answer that it no longer sells this product: without this the product would be
+    // asked about again every minute and, if published, would stay on sale with nothing behind it.
+    if (!isCjProductGone(e)) throw e;
+    const ids = live.map((l) => l.id), vids = live.map((l) => l.variant_id!);
+    await db.from("bazaar_supplier_product_links").update({ review_status: "rejected", sync_status: "discontinued", supplier_stock: 0, last_synced_at: now } as never).in("id", ids);
+    await db.from("bazaar_product_variants").update({ is_active: false, quantity: 0 }).in("id", vids);
+    await db.from("bazaar_supplier_events").insert({ supplier_id: ctx.supplierId, link_id: live[0].id, event_type: "qualify_failed", details: { reason: "discontinued", options: ids.length } as never });
+    if (p.status === "published") await db.from("bazaar_products").update({ status: "paused" }).eq("id", productId);
+    return "hidden";
+  }
   const inv = new Map((await cj.getInventoryByPid(d.ref)).map((v) => [v.vid, v.byCountry]));
   const results: ReturnType<typeof qualifyVariant>[] = [];
-  let quotes = 0;
+  let quotes = 0, unanswered = false;
   for (const l of live) {
     const v = d.variants.find((x) => x.vid === l.supplier_sku);
-    let r: ReturnType<typeof qualifyVariant>; let capped = false; let ship: number | null = null, days: string | null = null, from = "US", stock = 0, price: ReturnType<typeof landedPrice> | null = null;
+    let r: ReturnType<typeof qualifyVariant>; let capped = false, refused = false; let ship: number | null = null, days: string | null = null, from = "US", stock = 0, price: ReturnType<typeof landedPrice> | null = null;
     if (!v) r = { ok: false, reason: "out_of_stock" };
     else {
       const c = inv.get(v.vid) ?? {}; from = (c.US ?? 0) > 0 ? "US" : "CN"; stock = from === "US" ? c.US ?? 0 : c.CN ?? 0;
       if (stock > 0 && quotes >= MAX_QUOTES) capped = true;
       if (stock > 0 && quotes < MAX_QUOTES) {
         quotes++;
-        try { const best = cheapestQuote(await cj.calculateShipping({ startCountryCode: from, endCountryCode: "US", products: [{ vid: v.vid, quantity: 1 }] })); if (best) { ship = best.costCents; days = best.minDays != null ? `${best.minDays}-${best.maxDays}` : null; } } catch (e) { if (isCjQuotaError((e as Error).message)) throw e; ship = null; }
+        try { const best = cheapestQuote(await cj.calculateShipping({ startCountryCode: from, endCountryCode: "US", products: [{ vid: v.vid, quantity: 1 }] })); if (best) { ship = best.costCents; days = best.minDays != null ? `${best.minDays}-${best.maxDays}` : null; } } catch (e) { if (isCjQuotaError((e as Error).message)) throw e; if (isCjRefusedCall(e)) refused = true; ship = null; }
       }
       price = landedPrice(v.costCents, ship, ctx.rule);
       r = qualifyVariant({ stock, shippingConfirmed: ship != null, shippingCents: ship, priceCents: price.priceCents, profitCents: price.profitCents, belowFloor: price.belowFloor });
     }
     results.push(r);
-    const keepPending = !r.ok && capped; // quote budget reached: retry next pass instead of rejecting
+    // Quote budget reached: retry next pass instead of rejecting.
+    const keepPending = !r.ok && capped;
+    // CJ never answered the quote: nothing was learnt, so this option is left exactly as it is.
+    if (refused) { unanswered = true; continue; }
     const linkPatch: Record<string, unknown> = r.ok
       ? { review_status: "approved", sync_status: "ok", supplier_cost_cents: v!.costCents + ship!, supplier_stock: stock, computed_price_cents: price!.priceCents, margin_cents: price!.profitCents, below_floor: false, last_synced_at: now, reviewed_at: now }
       : { review_status: keepPending ? "pending" : "rejected", sync_status: v ? "unverified" : "discontinued", ...(price ? { computed_price_cents: price.priceCents, margin_cents: price.profitCents, below_floor: price.belowFloor } : {}), supplier_stock: stock, last_synced_at: null };
@@ -177,6 +193,8 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
     } }
     return "published";
   }
+  // CJ left at least one option unanswered, so "no option passes" is not proven: never hide on that.
+  if (unanswered) return "skipped";
   if (p.status === "published") await db.from("bazaar_products").update({ status: "paused" }).eq("id", productId);
   const { data: o } = await db.from("bazaar_scan_outcomes").select("supplier_item_ref").eq("product_id", productId).limit(1).maybeSingle();
   if (o) await db.from("bazaar_scan_outcomes").update({ reason: `qualify:${dec.reason}`, updated_at: now }).eq("supplier_id", ctx.supplierId).eq("supplier_item_ref", o.supplier_item_ref);
@@ -254,7 +272,7 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
         const item = page.items[i];
         let res: { r: RejectReason | "imported"; productId: string | null };
         // A refused call is not this product's outcome: stop here so the same product is read again after the pause.
-        try { res = await importFast(ctx, item, cat); } catch (e) { if (isCjQuotaError((e as Error).message)) throw e; res = { r: "error", productId: null }; }
+        try { res = await importFast(ctx, item, cat); } catch (e) { if (isCjRefusedCall(e)) throw e; res = { r: "error", productId: null }; }
         await record(ctx, item.ref, cat, res.r, res.productId);
         if (res.r === "imported") imported++;
         processed++; s.cursor.offset = i + 1;
@@ -269,7 +287,7 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
     while (!quota && Date.now() < deadline - 3_000) {
       const { data: next } = await db.from("bazaar_backfill_queue").select("product_id").eq("supplier_id", sup.id).eq("status", "pending").order("updated_at").limit(1).maybeSingle();
       if (!next) break;
-      try { await backfillOne(ctx, next.product_id); backfilled++; } catch (e) { if (!hitQuota(e, "backfill: ")) throw e; }
+      try { await backfillOne(ctx, next.product_id); backfilled++; } catch (e) { if (hitQuota(e, "backfill: ")) break; error = error ?? `backfill: ${(e as Error).message.slice(0, 200)}`; break; }
     }
     await save(true, processed, error);
   }

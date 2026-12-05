@@ -6,6 +6,9 @@ DO $$ BEGIN
   IF to_regclass('public.refund_recovery_alerts') IS NULL THEN
     RAISE EXCEPTION 'rollback: late refund failure step is not applied';
   END IF;
+  IF to_regclass('public.refund_manual_repayments') IS NOT NULL THEN
+    RAISE EXCEPTION 'rollback order: run stage2d_manual_repayment_rollback.sql first';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.refund_recovery_cases WHERE status = 'refund_failed') THEN
     RAISE EXCEPTION 'rollback refused: failed buyer refunds exist; export and resolve them first';
   END IF;
