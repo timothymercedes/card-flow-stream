@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { canAuthorizePrivateFlexPlayback, cloudflareManifestSubject, PRIVATE_FLEX_TOKEN_TTL_SECONDS, signCloudflarePlaybackToken, signedCloudflareManifestUrl } from './privateFlexPlayback';
+import { canAuthorizePrivateFlexPlayback, cloudflareManifestSubject, PRIVATE_FLEX_REFRESH_AFTER_SECONDS, PRIVATE_FLEX_TOKEN_TTL_SECONDS, signCloudflarePlaybackToken, signedCloudflareManifestUrl } from './privateFlexPlayback';
 
 export async function issuePrivateFlexPlayback({ data, context, signing }: {
   data: { streamId: string };
@@ -51,7 +51,7 @@ export async function issuePrivateFlexPlayback({ data, context, signing }: {
     return {
       playbackUrl: signedCloudflareManifestUrl(stream.cf_playback_hls, token),
       expiresAtSeconds,
-      refreshAfterSeconds: PRIVATE_FLEX_TOKEN_TTL_SECONDS - 45,
+      refreshAfterSeconds: PRIVATE_FLEX_REFRESH_AFTER_SECONDS,
     };
 }
 

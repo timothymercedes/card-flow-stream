@@ -1,4 +1,7 @@
-export const PRIVATE_FLEX_TOKEN_TTL_SECONDS = 300;
+// One minute: a removed participant's already-issued link dies within 60s and cannot be renewed.
+export const PRIVATE_FLEX_TOKEN_TTL_SECONDS = 60;
+// Renew 20s before expiry so the next link is ready while the current one still works.
+export const PRIVATE_FLEX_REFRESH_AFTER_SECONDS = PRIVATE_FLEX_TOKEN_TTL_SECONDS - 20;
 
 export type PrivateFlexAudience = {
   userId: string;

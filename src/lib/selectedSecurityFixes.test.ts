@@ -71,3 +71,15 @@ describe("OBS status ownership", () => {
     expect(providerInputBelongsTo({ meta: { pullbid_user_id: "" } }, "")).toBe(false);
   });
 });
+
+describe("applied database rules match the rehearsed candidate", () => {
+  it("migration 0134 runs exactly the statements rehearsed on the throwaway database", async () => {
+    const { readFileSync } = await import("node:fs");
+    const statements = (path: string) => readFileSync(path, "utf8").split("\n").map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("--")).join("\n");
+    const applied = statements("drizzle/migrations/0134_seller_approval_and_owner_only_reward_pricing_rules.sql");
+    expect(applied).toBe(statements("release-candidates/security-selected/apply.sql"));
+    expect(applied).toContain("Seller approval is required before listing items for sale");
+    expect(applied).not.toMatch(/has_role\(auth\.uid\(\), 'admin'\)/);
+  });
+});

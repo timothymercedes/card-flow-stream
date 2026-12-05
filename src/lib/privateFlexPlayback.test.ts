@@ -47,11 +47,13 @@ function configureSigning() {
 function tokenFrom(url: string) { const token = new URL(url).pathname.split('/')[1]; if (!token) throw new Error('Token missing'); return token; }
 
 describe('private Flex authenticated playback authorization', () => {
-  it('issues a five-minute signed path token to the host without exposing key material', async () => {
+  it('issues a one-minute signed path token to the host without exposing key material', async () => {
     configureSigning();
     const result = await handler({ data: { streamId }, context: { userId: 'host', supabase: database(privateStream) } });
     expect(result.expiresAtSeconds - Math.floor(Date.now() / 1000)).toBe(PRIVATE_FLEX_TOKEN_TTL_SECONDS);
-    expect(result.refreshAfterSeconds).toBe(255);
+    expect(PRIVATE_FLEX_TOKEN_TTL_SECONDS).toBeLessThanOrEqual(60);
+    expect(result.refreshAfterSeconds).toBe(40);
+    expect(result.refreshAfterSeconds).toBeLessThan(PRIVATE_FLEX_TOKEN_TTL_SECONDS);
     expect(result.playbackUrl).not.toContain(`/${subject}/`);
     await expect(verifyCloudflarePlaybackToken({ token: tokenFrom(result.playbackUrl), publicJwk, expectedSubject: subject, expectedKeyId: keyId, nowSeconds: Math.floor(Date.now() / 1000) })).resolves.toMatchObject({ sub: subject, kid: keyId });
     expect(result).not.toHaveProperty('encodedJwk');

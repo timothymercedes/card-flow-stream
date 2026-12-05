@@ -658,5 +658,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] OBS status: a seller can only check broadcast inputs the provider says they created (preview code; hosted function not deployed)
 - [x] Live-start push and email findings closed as intended behaviour (titles already stripped of links and markup)
 - [x] Database candidate prepared and rehearsed on a throwaway database, 32 checks (release-candidates/security-selected)
-- [ ] Needs owner approval: apply that candidate (seller approval for sale listings; wheel rewards and Bazaar pricing owner-only), then update the two admin screens
-- [ ] Needs owner decision: private Flex access lasts up to 5 minutes after removal; shorter means more frequent brief reconnects for viewers
+- [x] Owner approved Dec 5 19:12 UTC: applied as 0134 (identical to the rehearsed candidate), read back live; the two admin screens now show view-only for administrators
+- [x] Private Flex access after removal cut from 5 minutes to 1 (preview code; not checked on a real private stream)
+- [ ] Needs owner decision: sale live shows, reward definitions and listing-boost settings have the same kind of gap (not in the scan)
+- [ ] Publish these fixes — only when the owner authorizes it (until then administrators on the published site see a false "Saved" on the wheel and pricing screens)

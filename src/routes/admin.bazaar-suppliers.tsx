@@ -46,6 +46,7 @@ function SuppliersAdmin() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("imports");
   const role = useQuery({ queryKey: ["bazaar", "is-admin", user?.id], enabled: !!user, queryFn: async () => !!(await supabase.rpc("is_bazaar_admin", { _uid: user!.id })).data });
   const ok = !!role.data;
+  const owner = useQuery({ queryKey: ["bazaar", "is-owner", user?.id], enabled: !!user, queryFn: async () => ((await supabase.from("user_roles").select("role").eq("user_id", user!.id)).data ?? []).some((r) => r.role === "owner") });
   const suppliers = useQuery({ queryKey: ["bazaar-sup", "suppliers"], enabled: ok, queryFn: async () => { const { data, error } = await supabase.from("bazaar_suppliers").select("*").order("name"); if (error) throw error; return data; } });
   const rules = useQuery({ queryKey: ["bazaar-sup", "rules"], enabled: ok, queryFn: async () => { const { data, error } = await supabase.from("bazaar_pricing_rules").select("*"); if (error) throw error; return data as unknown as Rule[]; } });
   const recheckFn = useServerFn(recheckCJProduct);
@@ -159,7 +160,7 @@ function SuppliersAdmin() {
         <div className="flex items-center justify-between gap-3"><Button variant="outline" disabled={page === 1 || catalog.isFetching} onClick={() => { setPage(page - 1); setSelected([]); }}>Previous</Button><span className="text-sm">Page {page} of {Math.max(1, Math.ceil((catalog.data?.total ?? 0) / CATALOG_PAGE_SIZE))}</span><Button variant="outline" disabled={page * CATALOG_PAGE_SIZE >= (catalog.data?.total ?? 0) || catalog.isFetching} onClick={() => { setPage(page + 1); setSelected([]); }}>Next</Button></div>
       </div>}
 
-      {tab === "pricing" && <div className="space-y-3">{(rules.data ?? []).filter((r) => r.scope === "default").map((r) => <RuleEditor key={r.id} rule={r} onSaved={refresh} />)}</div>}
+      {tab === "pricing" && <div className="space-y-3">{(rules.data ?? []).filter((r) => r.scope === "default").map((r) => <RuleEditor key={r.id} rule={r} canEdit={!!owner.data} onSaved={refresh} />)}</div>}
 
       {tab === "history" && <div className="grid gap-4 md:grid-cols-2">
         <section className="rounded-2xl bg-card p-4 ring-1 ring-border"><h2 className="font-bold">Sync jobs</h2>{!history.data?.jobs.length ? <p className="text-sm text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-1 text-xs">{history.data.jobs.map((j) => <li key={j.id}>{new Date(j.started_at).toLocaleString()} · {(j.bazaar_suppliers as { name: string } | null)?.name} · {j.kind} · {j.status} · {j.items_changed}/{j.items_seen}</li>)}</ul>}</section>
@@ -210,21 +211,23 @@ function ImportRow({ l, onReprice, onApprove, onReject, onDiscontinue, onDelete,
   </li>;
 }
 
-function RuleEditor({ rule, onSaved }: { rule: Rule; onSaved: () => void }) {
+function RuleEditor({ rule, canEdit, onSaved }: { rule: Rule; canEdit: boolean; onSaved: () => void }) {
   const fields = [["markup_percent", "Markup %"], ["markup_fixed_cents", "Fixed markup ($)"], ["min_profit_cents", "Minimum profit ($)"], ["min_margin_percent", "Minimum margin %"], ["shipping_cost_cents", "Your shipping cost ($)"], ["fee_percent", "Payment fee %"], ["fee_fixed_cents", "Payment fee per order ($)"], ["other_cost_cents", "Other costs per item ($)"], ["round_to_cents", "Round price up to nearest ($)"]] as const;
   const isMoney = (k: string) => k.endsWith("_cents");
   const [f, setF] = useState<PricingRule>(() => Object.fromEntries(fields.map(([k]) => [k, Number(rule[k])])) as PricingRule);
   const [sample, setSample] = useState(1000);
   const preview = computePrice(sample, f);
   async function save() {
-    const { error } = await supabase.from("bazaar_pricing_rules").update(f).eq("id", rule.id);
-    if (error) toast.error(error.message); else { toast.success("Pricing saved — use Recalculate all prices on Imports"); onSaved(); }
+    const { data: saved, error } = await supabase.from("bazaar_pricing_rules").update(f).eq("id", rule.id).select("id");
+    // The database refuses non-owners by changing nothing, so success needs a changed row.
+    if (error) toast.error(error.message); else if ((saved ?? []).length !== 1) toast.error("Only the website owner can change pricing rules."); else { toast.success("Pricing saved — use Recalculate all prices on Imports"); onSaved(); }
   }
   return <section className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
     <h2 className="font-bold">Default pricing rule</h2>
-    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">{fields.map(([k, label]) => <label key={k}>{label}<Input type="number" step="any" value={isMoney(k) ? f[k] / 100 : f[k]} onChange={(e) => setF({ ...f, [k]: isMoney(k) ? Math.round(Number(e.target.value) * 100) : Number(e.target.value) })} /></label>)}</div>
+    {!canEdit && <p role="note" className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">View only. Pricing rules can be changed by the website owner only.</p>}
+    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">{fields.map(([k, label]) => <label key={k}>{label}<Input type="number" step="any" disabled={!canEdit} value={isMoney(k) ? f[k] / 100 : f[k]} onChange={(e) => setF({ ...f, [k]: isMoney(k) ? Math.round(Number(e.target.value) * 100) : Number(e.target.value) })} /></label>)}</div>
     <div className="rounded-xl bg-muted p-3 text-sm"><label className="text-xs">Try a supplier cost ($)<Input type="number" step="0.01" value={sample / 100} onChange={(e) => setSample(Math.max(0, Math.round(+e.target.value * 100)))} /></label><p className="mt-2">Price {formatCents(preview.priceCents)} · profit {formatCents(preview.profitCents)} · margin {preview.marginPercent}% · lowest allowed price {formatCents(preview.floorCents)}</p><p className="mt-1 text-xs text-muted-foreground">Profit is after supplier cost, your shipping cost, payment fees and other costs.</p></div>
-    <Button size="sm" onClick={save}>Save rule</Button>
+    {canEdit && <Button size="sm" onClick={save}>Save rule</Button>}
   </section>;
 }
 
