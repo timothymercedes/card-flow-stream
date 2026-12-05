@@ -1,6 +1,6 @@
 # Private show chat privacy (candidate, not applied)
 
-Status: PREPARED ONLY on Dec 5 2026. Not applied, not yet run on a throwaway database. Shared-database security change: needs owner approval.
+Status: Part A APPLIED Dec 5 2026 as migration 0130 (owner-approved). run.sh: 79 checks on a throwaway database; 17 live checks with test accounts. Part B (visitor chat) is NOT applied: owner decided visitors stay out of all chat.
 
 What the two-member test showed on a private test show:
 - Outsider member: could read the host's comments and post a comment (the show row itself was correctly hidden from them).

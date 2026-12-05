@@ -911,6 +911,20 @@
       "when": 1796446440242,
       "tag": "0129_communications_messages_live_chat_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1796450247024,
+      "tag": "0130_private_show_chat_audience",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1796451288164,
+      "tag": "0131_profile_self_approval_guard",
+      "breakpoints": true
     }
   ]
 }

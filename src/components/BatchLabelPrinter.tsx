@@ -14,8 +14,11 @@ export function BatchLabelPrinter({ orders }: { orders: LabelOrder[] }) {
   function printChosen() {
     let failed = 0;
     for (const o of chosen) {
-      const w = window.open(o.label_url ?? "", "_blank", "noopener,noreferrer");
+      // Asking for "noopener" makes window.open answer null even when the tab opens, so a blocked
+      // pop-up could not be told apart. Open normally, then cut the link back to this page.
+      const w = window.open(o.label_url ?? "", "_blank");
       if (!w) failed++;
+      else w.opener = null;
     }
     setBlocked(failed);
   }

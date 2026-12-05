@@ -34,13 +34,25 @@
 - [ ] Publish this pass — only when the owner authorizes it
 - [ ] Owner items: Google Play upload credentials for automatic upload, reviewer demo account, monitored support email, PB Bazaar Direct shipping and return policy text, decision on iPad
 
+## End-to-end QA audit (Dec 5, 2026) — report in Files: PullBid-Live-End-to-End-QA-Audit-2026-12-05.md
+- [x] Private-show chat fix applied (0130, owner-approved): 79 throwaway-database checks, 17 live checks; visitors still locked out of all chat
+- [x] Self-approval fix applied (0131, owner-approved): members can no longer approve/verify themselves or edit protected account fields; 18 throwaway + 22 live checks
+- [x] iOS Build #38 cause fixed in scripts/ci-install.sh (npm skipped Bun's setup script); reproduced and verified locally
+- [x] "Print labels together" false pop-up warning fixed
+- [ ] Owner starts both Codemagic builds after this pass is saved and reports build numbers/results
+- [ ] DECISION NEEDED: old shows expose stream publishing addresses to visitors (release-candidates/live-whip-security 0069B)
+- [ ] DECISION NEEDED: sellers can set delivered/refunded, delivery dates, label cost on own orders (fakes Trusted Seller badge); buyers can edit platform fee/refunded amount on unpaid orders; sellers can edit sold count, bids, winner, market price on own listings — fixes not yet prepared
+- [ ] DECISION NEEDED: confirm card shipping rule ($0.80 for 1–2 cards vs "free for 1–2" in the audit brief)
+- [ ] Smaller: report action lacks the private-show audience check; members can write their own collecting streak; sale-evidence and checkout-test screens show a frame to non-staff
+- [ ] Owner: confirm the 3 approved sellers are genuine; add a Cloudflare signing key for private Flex rooms; real-device pass
+
 ## Communications final pass (Dec 5, 2026) — report in Files: PullBid-Live-Communications-Final-Report-2026-12-05.md
 - [x] Private test show with two test members: 75 host / moderator / viewer checks pass (pin, removal, timeout, mute, ban, slow mode, photos, moderation log, history search)
 - [x] Voice messages in the browser: record, timer, review, discard, send, playback, refused microphone
 - [x] The one identified 1-pixel test image removed; evidence records untouched
 - [x] Fixed: a private show's chat photo could be opened by anyone holding its link
-- [ ] DECISION NEEDED: members outside a private show can read/post in its chat if they know its id (release-candidates/private-show-chat, database change, untested on throwaway database)
-- [ ] DECISION NEEDED: signed-out visitors cannot read live chat on any show (same folder, Part B)
+- [x] Private-show chat closed to outsiders (0130, Dec 5)
+- [x] Owner decision Dec 5: signed-out visitors stay unable to read any live chat
 - [ ] DECISION NEEDED: evidence retention periods, automatic holds and purge (release-candidates/communications/RETENTION-REVIEW.md); no purge scheduled
 - [ ] SMS: needs a Twilio account, A2P 10DLC registration and owner approval (release-candidates/communications/TWILIO-SMS-REQUIREMENTS.md)
 - [ ] Run both Codemagic workflows once on Codemagic (cannot be run here); real-phone push and microphone checks
