@@ -249,7 +249,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     <div className={`${administration ? 'administration-theme administration-login' : ''} mx-auto flex min-h-screen w-full max-w-md flex-col justify-center bg-background px-6 py-8`}>
       {administration && <AdministrationFavicon />}
       <div className="mb-6 text-center">
-        {administration ? <><AdministrationBrand large /><h1 className="mt-6 text-xl font-semibold">Authorized Personnel Only</h1></> : <img src={logo} alt="PullBid Live" className="mx-auto mb-2 h-24 w-auto sm:h-32 object-contain drop-shadow-[0_10px_30px_oklch(0.72_0.17_165/0.35)]" />}
+        {administration ? <><AdministrationBrand large /><h1 className="mt-6 text-xl font-semibold">Authorized Personnel Only</h1></> : <img src={logo} alt="PullBid Live" width={512} height={268} className="mx-auto mb-2 h-28 w-auto sm:h-36" />}
         <p className="mt-3 text-sm text-muted-foreground">{administration ? 'Owner & Admin Control Center' : mode === "signin" ? "Welcome back" : "Create your account"}</p>
       </div>
       {confirmationSent ? (

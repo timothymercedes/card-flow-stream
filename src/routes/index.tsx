@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
-import { ArrowLeftRight, Newspaper, LayoutGrid, Radio, ChevronRight, Heart, Sparkles, Flame, Users, Gavel, ShoppingBag, Package, Lock, Compass } from "lucide-react";
+import { ArrowLeftRight, Newspaper, LayoutGrid, Radio, ChevronRight, Heart, Sparkles, Flame, Users, Gavel, ShoppingBag, Package, Lock, Compass, Store, Plus } from "lucide-react";
 import { useTour } from "@/components/MascotGuide";
 import { useAuth } from "@/hooks/useAuth";
 import { Link as RLink } from "@tanstack/react-router";
-import heroCards from "@/assets/hero-cards.jpg";
+import { SellMenu } from "@/components/SellMenu";
 import { SellerBadge } from "@/components/SellerBadge";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import PublicLanding from "@/components/PublicLanding";
@@ -147,32 +147,24 @@ function Home() {
   return (
     <AppShell>
     <div className="mx-auto w-full max-w-7xl">
-      <DepartmentNavigation />
       {/* HERO */}
-      <header className="relative overflow-hidden">
-        <img
-          src={heroCards}
-          alt="Holographic trading cards fanned on velvet"
-          width={1920}
-          height={1080}
-          className="absolute inset-0 h-full w-full object-cover opacity-40"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
-        <div className="absolute inset-0 holo-foil opacity-[0.08] mix-blend-overlay pointer-events-none" />
+      <header className="relative isolate overflow-hidden border-b border-gold/20 bg-black">
+        <div aria-hidden="true" className="hero-gold-glow pointer-events-none absolute inset-0 -z-10" />
 
         <div className="relative px-4 pb-6 pt-6 lg:px-8 lg:pb-10 lg:pt-10">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-background/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary backdrop-blur">
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-black/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-gold">
                 <span className="h-1.5 w-1.5 rounded-full bg-live live-pulse" />
                 {stats.live !== null && stats.live > 0 ? t("home.tagline_live_now", { count: stats.live }) : t("home.tagline_default")}
               </div>
               <h1 className="text-3xl font-black leading-tight tracking-tight lg:text-5xl">
-                {t("home.headline_part_1")} <span className="holo-text">{t("home.headline_part_2")}</span>
+                {t("home.headline_part_1")} <span className="gold-text">{t("home.headline_part_2")}</span>
               </h1>
               <p className="mt-1.5 max-w-xs text-sm text-muted-foreground lg:max-w-md lg:text-base">
                 {t("home.subheadline")}
               </p>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.28em] text-gold">{t("home.hero_tagline", "Where every bid can hit.")}</p>
             </div>
             {profile && (profile.current_streak ?? 0) > 0 && (
               <div className="flex shrink-0 items-center gap-1 rounded-full bg-orange-500/15 px-2.5 py-1 text-xs font-bold text-orange-500" title={`Longest streak: ${profile.longest_streak ?? 0} days`}>
@@ -180,6 +172,22 @@ function Home() {
               </div>
             )}
           </div>
+
+          {/* Main navigation: the same six destinations the top bar uses */}
+          <nav aria-label={t("home.hero_nav", "Explore PullBid Live sections")} className="mt-5 grid grid-cols-3 gap-2 lg:max-w-3xl lg:grid-cols-6">
+            {HERO_NAV.map((n) => (
+              <Link key={n.to} to={n.to} className={HERO_NAV_ITEM}>
+                <n.icon className="h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
+                <span className="truncate">{t(n.labelKey, n.label)}</span>
+              </Link>
+            ))}
+            <SellMenu renderTrigger={(open) => (
+              <button type="button" onClick={open} className={HERO_NAV_ITEM}>
+                <Plus className="h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
+                <span className="truncate">{t("nav.sell")}</span>
+              </button>
+            )} />
+          </nav>
 
           {/* CTA row */}
           <div className="mt-4 flex gap-2 lg:max-w-md">
@@ -211,6 +219,8 @@ function Home() {
           )}
         </div>
       </header>
+
+      <DepartmentNavigation />
 
       <DivisionGrid />
 
@@ -430,6 +440,16 @@ function HubBlock({ title, to, show, icon: Icon, children }: { title: string; to
 function EmptyMini({ text }: { text: string }) {
   return <div className="col-span-full w-full rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">{text}</div>;
 }
+
+// Hero navigation reuses the top bar's routes and labels; Sell opens the shared SellMenu.
+const HERO_NAV = [
+  { to: "/live", labelKey: "nav.live", label: "Live", icon: Radio },
+  { to: "/market", labelKey: "nav.market", label: "Market", icon: Store },
+  { to: "/shop", labelKey: "nav.shop", label: "PB Store", icon: Package },
+  { to: "/bazaar", labelKey: "home.div_bazaar_name", label: "PB Bazaar", icon: ShoppingBag },
+  { to: "/vault", labelKey: "nav.vault", label: "Vault", icon: Lock },
+] as const;
+const HERO_NAV_ITEM = "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-gold/25 bg-card/40 px-2 py-3 text-xs font-bold text-foreground transition hover:border-gold hover:bg-gold/10 hover:text-gold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold active:scale-[0.97] sm:text-sm";
 
 const DIVISIONS = [
   { key: "live", to: "/live", icon: Radio, name: "Live", desc: "Live shows, hosts and real-time auctions." },

@@ -68,7 +68,7 @@ export function AuthGateModal({
       >
         <div className="mb-4 flex items-start justify-between">
           <div className="flex items-center gap-2">
-            <img src={logo} alt="" className="h-10 w-10 object-contain" />
+            <img src={logo} alt="" width={512} height={268} className="h-12 w-auto shrink-0" />
             <div>
               <p id="authgate-title" className="text-base font-black tracking-tight">
                 Join PullBid Live

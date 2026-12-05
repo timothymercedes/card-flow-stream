@@ -32,6 +32,7 @@
   --color-live-foreground: var(--live-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-gold: var(--gold);
 }
 
 :root {
@@ -63,6 +64,8 @@
   --live-foreground: oklch(0.99 0 0);
   --warning: oklch(0.82 0.16 80);
   --warning-foreground: oklch(0.18 0.03 80);
+  /* Brand gold, for accents taken from the official logo */
+  --gold: oklch(0.82 0.13 85);
   --gradient-primary: linear-gradient(135deg, oklch(0.72 0.17 165), oklch(0.82 0.16 170));
   --gradient-live: linear-gradient(135deg, oklch(0.68 0.25 25), oklch(0.62 0.24 15));
   --gradient-flex: linear-gradient(135deg, oklch(0.72 0.20 330), oklch(0.65 0.22 290));
@@ -280,6 +283,18 @@
   background-clip: text;
   color: transparent;
   animation: holo-shift 5s linear infinite;
+}
+
+@utility gold-text {
+  background: linear-gradient(110deg, oklch(0.93 0.08 95), var(--gold), oklch(0.7 0.13 70));
+  background-clip: text;
+  color: transparent;
+}
+
+@utility hero-gold-glow {
+  background:
+    radial-gradient(55% 90% at 88% 0%, color-mix(in oklab, var(--gold) 26%, transparent), transparent 65%),
+    radial-gradient(45% 70% at 0% 100%, color-mix(in oklab, var(--gold) 12%, transparent), transparent 70%);
 }
 
 @utility card-foil-edge {

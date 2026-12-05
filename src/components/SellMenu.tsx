@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { Plus, Radio, Tag, Calendar, X, Store } from "lucide-react";
@@ -8,12 +8,13 @@ import { useTranslation } from "react-i18next";
  * SellMenu — replaces the single Sell button with a 3-option popover:
  * Go Live, List Item, Schedule Show. Host-friendly entry point.
  */
-export function SellMenu() {
+export function SellMenu({ renderTrigger }: { renderTrigger?: (open: () => void) => ReactNode } = {}) {
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
 
   return (
     <>
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : (
       <button
         onClick={() => setOpen(true)}
         aria-label={t("nav.sell")}
@@ -21,6 +22,7 @@ export function SellMenu() {
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t("nav.sell")}
       </button>
+      )}
 
       {open && typeof document !== "undefined" && createPortal((
         <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 backdrop-blur-sm md:items-center" onClick={() => setOpen(false)}>

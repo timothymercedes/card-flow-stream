@@ -121,7 +121,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Desktop nav: all primary + seller hub when applicable
   const DESKTOP_VISIBLE = ["/", "/live", "/market", "/shop", "/bazaar", "/vault"];
-  const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to));
+  // On the homepage these links and Sell live in the hero instead, so they are not shown twice.
+  const onHome = loc.pathname === "/";
+  const desktopNav = onHome ? [] : PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to));
   const desktopMore = [
     ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to)),
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
@@ -142,10 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Top row — logo + (desktop nav) + actions */}
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:flex sm:px-4 sm:py-2.5">
           <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PullBid Live home">
-            <img src={logo} alt="" aria-hidden="true" className="h-9 w-9 object-contain" />
-            <div className="whitespace-nowrap text-xs font-bold tracking-wide sm:text-sm">
-              PULL<span className="text-primary">BID</span> <span className="text-live">LIVE</span>
-            </div>
+            <img src={logo} alt="" aria-hidden="true" width={512} height={268} className="h-12 w-auto lg:h-16" />
           </Link>
 
           {/* Desktop nav links */}
@@ -191,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Right cluster */}
           <div className="flex shrink-0 items-center gap-1">
-            <SellMenu />
+            {!onHome && <SellMenu />}
             {!tutorial && user && isStaff && <AdminAlertBadge />}
             {!tutorial && user && <NotificationBell />}
             {!tutorial && user && <XPBadge />}

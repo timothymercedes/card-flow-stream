@@ -1,9 +1,11 @@
-// Single entry point for PullBid Live brand images used by the website.
-// The files live in /branding and are rebuilt by branding/build.py.
-import websiteLogo from "../../branding/website-logo.webp";
-import compactLogo from "../../branding/compact-logo.webp";
+// Single entry point for the PullBid Live logo shown inside the website.
+// branding/official-logo.webp is the owner's approved artwork, byte-for-byte as supplied:
+// never redraw, simplify, recolor or crop it; size it by height with width auto.
+import officialLogo from "../../branding/official-logo.webp";
 
-/** PB + PULLBID + LIVE lockup, transparent, for placements of about 80px and up. */
-export const brandLogo: string = websiteLogo;
-/** PB + LIVE mark, transparent, for headers and other small placements. */
-export const brandMark: string = compactLogo;
+/** Pixel size of the supplied artwork, for width/height attributes (keeps its proportions). */
+export const BRAND_LOGO_SIZE = { width: 512, height: 268 } as const;
+/** Official PullBid Live logo, for larger placements. */
+export const brandLogo: string = officialLogo;
+/** Same official artwork, for headers and other small placements. */
+export const brandMark: string = officialLogo;
