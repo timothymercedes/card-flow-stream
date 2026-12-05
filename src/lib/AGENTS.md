@@ -94,3 +94,4 @@
 - Edits, unsends, removals, pins and reports append to service-only message_evidence; staff read it only through listMessageEvidence (reason required, access logged first). Message attachments are served only by /api/message-media after a per-request participant/block check and a content-signature check.
 - Message, reply, mention and reaction alerts are sent by commNotify server handlers that re-derive facts from the message id; channels follow notification_preferences.event_prefs, and SMS stays off unless the Twilio connection and sending number exist.
 - Codemagic installs through scripts/ci-install.sh (pinned Bun, trusted esbuild/workerd scripts, verified binary) so a blocked postinstall cannot fail or silently break either mobile build.
+- Live chat photos are served only after the show's audience check (privateShowPhotoAllowed): private shows to the host and admitted co-hosts while live, because chat rows alone do not carry the show's privacy.

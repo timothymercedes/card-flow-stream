@@ -154,3 +154,16 @@ export function isMissingSchema(error: { code?: string; message?: string } | nul
   return ["PGRST202", "PGRST204", "PGRST205", "42703", "42P01", "42883"].includes(c) || /schema cache|does not exist/i.test(m);
 }
 export const NOT_READY_MSG = "This feature turns on after the pending database update is approved.";
+
+/** A private show's chat photo may be opened only by its host or a currently admitted co-host while the show is live. */
+export function privateShowPhotoAllowed(
+  show: { is_private?: boolean | null; seller_id?: string | null; status?: string | null; is_active?: boolean | null } | null | undefined,
+  viewerId: string | null | undefined,
+  admitted: boolean,
+): boolean {
+  if (!show) return false;
+  if (!show.is_private) return true;
+  if (!viewerId) return false;
+  if (viewerId === show.seller_id) return true;
+  return admitted && show.status === "live" && show.is_active === true;
+}

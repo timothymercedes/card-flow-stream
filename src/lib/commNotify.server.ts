@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
 import { sendSms } from "@/server/sms.server";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
-import { eventChannelOn, mentionedUsernames, type NotifyEvent } from "@/lib/messaging";
+import { eventChannelOn, mentionedUsernames, privateShowPhotoAllowed, type NotifyEvent } from "@/lib/messaging";
 
 const db = supabaseAdmin as any;
 const FRESH_MS = 3 * 60_000;
@@ -164,8 +164,20 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
     return { path: String(m.attachment.path), mime: String(m.attachment.mime || ""), name: m.attachment.name ? String(m.attachment.name) : null };
   }
   if (scope === "live") {
-    const { data: c } = await db.from("chat_messages").select("user_id, image_path, deleted_at, audience").eq("id", messageId).maybeSingle();
+    const { data: c } = await db.from("chat_messages").select("user_id, stream_id, image_path, deleted_at, audience").eq("id", messageId).maybeSingle();
     if (!c || c.deleted_at || !c.image_path || c.audience !== "public") return null;
+    // Private shows: only the host and currently admitted co-hosts, the same audience the database uses for the show itself.
+    const { data: show } = await db.from("live_streams").select("is_private, seller_id, status, is_active").eq("id", c.stream_id).maybeSingle();
+    let admitted = false;
+    if (show?.is_private && viewerId && viewerId !== show.seller_id) {
+      const [part, invite, request] = await Promise.all([
+        db.from("stream_collab_participants").select("id").eq("stream_id", c.stream_id).eq("user_id", viewerId).limit(1),
+        db.from("stream_collab_invites").select("id").eq("stream_id", c.stream_id).eq("host_id", show.seller_id).eq("invitee_id", viewerId).eq("status", "accepted").limit(1),
+        db.from("stream_collab_join_requests").select("id").eq("stream_id", c.stream_id).eq("host_id", show.seller_id).eq("requester_id", viewerId).eq("status", "accepted").limit(1),
+      ]);
+      admitted = !!part.data?.length && (!!invite.data?.length || !!request.data?.length);
+    }
+    if (!privateShowPhotoAllowed(show, viewerId, admitted)) return null;
     if (viewerId && c.user_id && (await blockedEitherWay(viewerId, c.user_id))) return null;
     const ext = String(c.image_path).split(".").pop()?.toLowerCase();
     const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/jpeg";

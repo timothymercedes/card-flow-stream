@@ -34,6 +34,18 @@
 - [ ] Publish this pass — only when the owner authorizes it
 - [ ] Owner items: Google Play upload credentials for automatic upload, reviewer demo account, monitored support email, PB Bazaar Direct shipping and return policy text, decision on iPad
 
+## Communications final pass (Dec 5, 2026) — report in Files: PullBid-Live-Communications-Final-Report-2026-12-05.md
+- [x] Private test show with two test members: 75 host / moderator / viewer checks pass (pin, removal, timeout, mute, ban, slow mode, photos, moderation log, history search)
+- [x] Voice messages in the browser: record, timer, review, discard, send, playback, refused microphone
+- [x] The one identified 1-pixel test image removed; evidence records untouched
+- [x] Fixed: a private show's chat photo could be opened by anyone holding its link
+- [ ] DECISION NEEDED: members outside a private show can read/post in its chat if they know its id (release-candidates/private-show-chat, database change, untested on throwaway database)
+- [ ] DECISION NEEDED: signed-out visitors cannot read live chat on any show (same folder, Part B)
+- [ ] DECISION NEEDED: evidence retention periods, automatic holds and purge (release-candidates/communications/RETENTION-REVIEW.md); no purge scheduled
+- [ ] SMS: needs a Twilio account, A2P 10DLC registration and owner approval (release-candidates/communications/TWILIO-SMS-REQUIREMENTS.md)
+- [ ] Run both Codemagic workflows once on Codemagic (cannot be run here); real-phone push and microphone checks
+- [ ] Publish the communication features — only when the owner authorizes it
+
 ## Seller payout setup in Stripe test mode (Dec 1, 2026)
 - [x] Previews use only a dedicated Stripe test key (STRIPE_TEST_SECRET_KEY, must start sk_test_) and never fall back to the live key; the published site keeps the real account
 - [x] Test seller accounts saved in their own test-only table (0109/0110, approved Dec 1; 21 throwaway-database checks pass); real payout accounts untouched

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attachmentProblem, canEdit, eventChannelOn, isEmojiOnly, lastActiveLabel, mentionedUsernames,
-  outsideLinks, receiptState, sniffMatches,
+  outsideLinks, privateShowPhotoAllowed, receiptState, sniffMatches,
 } from "./messaging";
 
 describe("messaging rules", () => {
@@ -75,5 +75,17 @@ describe("messaging rules", () => {
     expect(lastActiveLabel({ online: true, last_active_at: "2026-12-05T11:59:00Z" }, now)).toBe("Online");
     expect(lastActiveLabel({ online: false, last_active_at: "2026-12-05T11:00:00Z" }, now)).toBe("Active 1h ago");
     expect(lastActiveLabel(null, now)).toBeNull();
+  });
+
+  it("opens a private show's chat photo only for its host or an admitted co-host while live", () => {
+    const show = { is_private: true, seller_id: "host", status: "live", is_active: true };
+    expect(privateShowPhotoAllowed(show, null, false)).toBe(false);
+    expect(privateShowPhotoAllowed(show, "outsider", false)).toBe(false);
+    expect(privateShowPhotoAllowed(show, "host", false)).toBe(true);
+    expect(privateShowPhotoAllowed(show, "cohost", true)).toBe(true);
+    expect(privateShowPhotoAllowed({ ...show, status: "ended", is_active: false }, "cohost", true)).toBe(false);
+    expect(privateShowPhotoAllowed({ ...show, status: "ended", is_active: false }, "host", false)).toBe(true);
+    expect(privateShowPhotoAllowed({ ...show, is_private: false }, null, false)).toBe(true);
+    expect(privateShowPhotoAllowed(null, "host", false)).toBe(false);
   });
 });
