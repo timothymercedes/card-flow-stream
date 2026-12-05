@@ -15,7 +15,6 @@ import PublicLanding from "@/components/PublicLanding";
 import { isTutorialMode } from "@/lib/tutorialMode";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { StoryRail } from "@/components/StoryRail";
-import { DepartmentNavigation } from '@/components/DepartmentNavigation';
 import { prioritizeInterestListings } from '@/lib/departmentInterests';
 import { Button } from '@/components/ui/button';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
@@ -149,12 +148,12 @@ function Home() {
     <div className="mx-auto w-full max-w-7xl">
       {/* HERO */}
       <HomeHero signedIn={!!user} extras={<>
-        <div className="flex items-center gap-4 rounded-xl border border-border/60 bg-card/40 px-3 py-2 text-[11px] shadow-[var(--shadow-xs)] backdrop-blur">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-full border border-gold/30 bg-card/40 px-6 py-2 text-[11px] shadow-[var(--shadow-xs)] backdrop-blur">
           <InlineStat value={stats.live} label={t("home.stats_live")} accent />
-          <span className="h-6 w-px bg-border/60" />
+          <span aria-hidden="true" className="h-4 w-px bg-gold/30" />
           {stats.collectors !== null && (<>
             <InlineStat value={stats.collectors} label={t("home.stats_collectors")} />
-            <span className="h-6 w-px bg-border/60" />
+            <span aria-hidden="true" className="h-4 w-px bg-gold/30" />
           </>)}
           <InlineStat value={stats.listings} label={t("home.stats_listings")} />
           {profile && (profile.current_streak ?? 0) > 0 && (
@@ -164,13 +163,11 @@ function Home() {
           )}
         </div>
         {profile && interests.length === 0 && (
-          <RLink to="/onboarding" className="mt-3 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 p-2.5 text-xs font-semibold text-primary">
+          <RLink to="/onboarding" className="mt-3 flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 p-2.5 text-xs font-semibold text-primary">
             <Sparkles className="h-4 w-4" /> {t("home.personalize_cta")}
           </RLink>
         )}
       </>} />
-
-      <DepartmentNavigation />
 
       <DivisionGrid />
 
@@ -334,7 +331,7 @@ function Home() {
 
 function InlineStat({ value, label, accent }: { value: number|null; label: string; accent?: boolean }) {
   return (
-    <div className="flex flex-1 items-baseline justify-center gap-1.5">
+    <div className="flex items-baseline justify-center gap-1.5 whitespace-nowrap">
       <span aria-label={value === null ? `${label} unavailable` : undefined} className={`text-sm font-black tabular-nums ${accent ? "text-primary" : ""}`}>{value?.toLocaleString() ?? '—'}</span>
       <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
     </div>

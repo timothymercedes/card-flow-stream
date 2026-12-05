@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Gavel, Play, Radio, ShoppingCart, Tag, UserPlus } from "lucide-react";
 import { SellMenu } from "@/components/SellMenu";
-import heroLogo from "@/assets/branding/pullbid-hero-logo.png.asset.json";
+import wordmark from "@/assets/hero/wordmark.webp";
 import { HERO_AUCTIONS_SEARCH, HERO_BID_SEARCH, HERO_BUY_NOW_SEARCH, HERO_TILES, type HeroTile, type HeroTileKey } from "@/lib/homeHeroLinks";
 import displayLeft from "@/assets/hero/display-left.webp";
 import displayRight from "@/assets/hero/display-right.webp";
@@ -52,7 +52,7 @@ function Tile({ tile }: { tile: HeroTile }) {
 }
 
 /**
- * Homepage hero: official logo, headline, five shortcut pills, Watch Live / Sign Up and
+ * Homepage hero: standalone wordmark, headline, five shortcut pills, Watch Live / Sign Up and
  * ten category tiles. Every control is a real link or button to an existing page.
  */
 export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: ReactNode }) {
@@ -69,8 +69,9 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
           className="hidden h-auto w-full max-w-80 justify-self-start mix-blend-screen lg:block" />
 
         <div className="flex min-w-0 flex-col items-center text-center">
-          <img src={heroLogo.url} alt="PullBid Live" width={1262} height={1246} fetchPriority="high"
-            className="h-36 w-auto max-w-full object-contain sm:h-48 lg:h-64" />
+          {/* Standalone PB / PULLBID / LIVE wordmark on black; mix-blend-screen lets the black fall away. */}
+          <img src={wordmark} alt="PullBid Live" width={908} height={621} fetchPriority="high"
+            className="h-32 w-auto max-w-full object-contain mix-blend-screen sm:h-44 lg:h-56" />
           <h1 className="mt-2 text-2xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
             {t("home.headline_part_1")}{" "}
             {cut > 0 ? <>{part2.slice(0, cut)} <span className="gold-text">{part2.slice(cut + 1)}</span></> : <span className="gold-text">{part2}</span>}
@@ -119,12 +120,16 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
         {HERO_TILES.map((tile) => <Tile key={tile.key} tile={tile} />)}
       </nav>
 
-      <p className="relative mt-5 px-3 text-center text-xs font-black uppercase italic tracking-[0.3em] sm:text-sm lg:text-base">
-        {t("home.hero_tagline_start", "Where")} <span className="text-live">{t("home.hero_tagline_accent", "every")}</span> {t("home.hero_tagline_end", "bid can hit")}
-      </p>
+      <div className="relative mx-auto mt-7 flex w-full max-w-3xl items-center gap-3 px-4 lg:mt-8">
+        <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-linear-to-r from-transparent to-gold/60" />
+        <p className="shrink-0 pl-[0.25em] text-center text-xs font-black uppercase italic tracking-[0.25em] sm:text-sm lg:text-base">
+          {t("home.hero_tagline_start", "Where")} <span className="text-live">{t("home.hero_tagline_accent", "every")}</span> {t("home.hero_tagline_end", "bid can hit")}
+        </p>
+        <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-linear-to-l from-transparent to-gold/60" />
+      </div>
 
-      {extras ? <div className="relative mx-auto mt-4 w-full max-w-md px-3">{extras}</div> : null}
-      <div className="h-5" />
+      {extras ? <div className="relative mx-auto mt-4 flex w-full max-w-md flex-col items-center px-4">{extras}</div> : null}
+      <div className="h-7" />
     </header>
   );
 }

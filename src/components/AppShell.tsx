@@ -37,7 +37,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
-import { brandMark as logo } from "@/lib/brand";
+import { brandHeaderLogo as logo } from "@/lib/brand";
 import { CategoryMenu } from '@/components/CategoryMenu';
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
 import { AdministrationLegacyShell } from '@/components/admin/AdministrationLegacyShell';
@@ -144,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Top row — logo + (desktop nav) + actions */}
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:flex sm:px-4 sm:py-2.5">
           <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PullBid Live home">
-            <img src={logo} alt="" aria-hidden="true" width={512} height={268} className="h-12 w-auto lg:h-16" />
+            <img src={logo} alt="" aria-hidden="true" width={243} height={240} className="h-11 w-auto lg:h-14.5" />
           </Link>
 
           {/* Desktop nav links */}

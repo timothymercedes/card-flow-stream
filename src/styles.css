@@ -1418,7 +1418,3 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
   &:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   &:active { transform: scale(0.98); }
 }
-/* Fades only the empty black margins at the logo file's left and right edges; the artwork itself is untouched */
-@utility hero-logo {
-  mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
-}

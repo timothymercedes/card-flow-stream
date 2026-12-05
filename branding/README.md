@@ -11,6 +11,7 @@ and re-run it, never edit a generated file.
 | `source/app-icon-master.png` | PB + LIVE mark taken from the artwork | master |
 | `full-logo.jpg` | Full logo, 1200x1200 | marketing, share image |
 | `official-logo.webp` | Owner's approved logo, byte-for-byte as supplied Dec 5 2026 (512x268); not built by build.py, never redrawn, recolored or cropped | website header, landing, sign-in page and pop-up, launch creatives (`src/lib/brand.ts`) |
+| `header-logo.webp` | Owner's transparent `pullbid_logo.png`, only scaled down | website top bar (`brandHeaderLogo`) |
 | `website-logo.webp`, `compact-logo.webp` | Earlier derived marks, rejected by the owner; no longer shown on the website | nothing |
 | `app-icon.png` | App icon, 1024x1024, no transparency | App Store / Play listing uploads |
 | `favicon.png` | Favicon, 64x64, whole official logo centred | copied to `public/favicon.png` |
