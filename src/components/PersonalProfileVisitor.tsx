@@ -1,5 +1,6 @@
 import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { ProfileBadges } from "@/components/ProfileBadges";
+import { ProfileFollowCounts } from '@/components/ProfileFollowCounts';
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -106,7 +107,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
         <div className="personal-name"><h1>{identity.display_name}<em>.</em></h1><p>@{identity.username}</p><ProfileBadges userId={extras?.profile_id} className="mt-2" /></div>
         <p className="personal-bio">{identity.bio}</p>
         {extras && <div className="personal-stories"><StoryRail userId={extras.profile_id} /><StoryHighlights userId={extras.profile_id} /></div>}
-        <div className="personal-counts"><span><strong>{extras ? followerCount : '—'}</strong> Followers</span><span><strong>{extras?.following ?? '—'}</strong> Following</span></div>
+        {extras ? <ProfileFollowCounts userId={extras.profile_id} followers={followerCount} following={extras.following} /> : <div className="personal-counts"><span><strong>—</strong> Followers</span><span><strong>—</strong> Following</span></div>}
         <div className="personal-identity-actions">
           {extras && viewer !== extras.profile_id && <Button onClick={() => void toggleFollow()} variant={following ? 'outline' : 'default'}>{following ? <><UserCheck />Following</> : <><UserPlus />Follow</>}</Button>}
           {extras && viewer && viewer !== extras.profile_id && <Button asChild variant="outline"><Link to="/messages/$userId" params={{ userId: extras.profile_id }}><MessageCircle />Message</Link></Button>}

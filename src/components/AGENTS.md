@@ -5,6 +5,7 @@
 - Store QR payloads use the public seller canonical, with local generation/downloads only; this avoids exposing personal-profile links or calling remote QR services.
 - Store link actions and QR use the same production-origin canonical even in previews; former username navigation must verify a current public identity first to prevent alias loops or dangling redirects.
 - Avatars: a real profile picture enlarges in AvatarLightbox and never navigates; usernames link to /@username. Keeps the two click targets distinct everywhere.
+- Profile follower-list rows link both photo and username to /@username as requested; lists reuse existing privacy-filtered RPCs, keyed by viewer and profile, without table-read fallbacks.
 - PersonalPhotoViewer uses only caller-authorized image bytes; homepage personal avatars recheck the existing media endpoint and revoke blobs on viewer/focus changes, so enlargement never creates a raw-storage bypass.
 - Trade posts are Vault cards set accept_trades + public (CreateTradeDialog), so PB Trade/"Open for trade" read one source without a new table.
 - Store management review uses existing server-verified PB Store authority and preview-host gating with dialog-local drafts only; no writes, uploads or retained history may be implied before approval.

@@ -18,6 +18,9 @@
 
 # Current work
 
+## Profile follower lists (Dec 5, 22:11 UTC)
+- [x] Added Followers / Following pop-ups with linked usernames and photos through existing privacy-filtered reads; four tests pass, real-owner desktop/phone lists and profile navigation verified. No database changes or publishing.
+
 ## Selected security fixes (Dec 5, 18:53 UTC)
 - [x] Preview code: prevent staff self-clearing buyer restrictions; reject narration voice path injection; regression tests added.
 - [ ] Seller approval enforcement, wheel reward authority and Bazaar pricing authority: require specific shared-database approval and isolated rehearsal.
