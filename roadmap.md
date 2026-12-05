@@ -594,6 +594,6 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Found and fixed in that check: "Read" and "Delivered" marks were never sent from the screen; message bubble held a button inside a button.
 - [ ] Not yet exercised with real people: host and moderator actions in a running show (pin, remove, mute, ban, slow mode, photo sharing, moderation log), voice recording on a real microphone, push alerts on real phones.
 - [ ] Publish the communication features — only when the owner authorizes it (database is ready; the published site still shows the old message screens).
-- [ ] After approval: apply, two-account preview test of every flow, one consolidated report.
+- [x] After approval: applied, two-account preview test done, report given Dec 5.
 - [ ] Needs owner: Twilio connection + sending number for text alerts; retention schedule approval; Codemagic run of both workflows.
 
