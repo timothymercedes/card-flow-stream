@@ -72,9 +72,9 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
           {/* Standalone PB / PULLBID / LIVE wordmark on black; mix-blend-screen lets the black fall away. */}
           <img src={wordmark} alt="PullBid Live" width={908} height={621} fetchPriority="high"
             className="h-32 w-auto max-w-full object-contain mix-blend-screen sm:h-44 lg:h-56" />
-          <h1 className="mt-2 text-2xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
+          <h1 className="mt-2 text-2xl font-black leading-tight tracking-normal text-foreground sm:text-3xl lg:whitespace-nowrap lg:text-[1.75rem]">
             {t("home.headline_part_1")}{" "}
-            {cut > 0 ? <>{part2.slice(0, cut)} <span className="gold-text">{part2.slice(cut + 1)}</span></> : <span className="gold-text">{part2}</span>}
+            {cut > 0 ? <>{part2.slice(0, cut)} <span className="text-gold">{part2.slice(cut + 1)}</span></> : <span className="text-gold">{part2}</span>}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-foreground/85 lg:text-base">{t("home.subheadline")}</p>
 
