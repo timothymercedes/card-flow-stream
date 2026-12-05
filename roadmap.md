@@ -29,7 +29,8 @@
 - [ ] Same gap, smaller: sweep_stuck_auctions is callable by anyone; needs a staff check inside the function (database change, needs approval)
 - [x] Seller Store dashboard product list timed out and then said "No products yet"; now loads 50 at a time with a retry message
 - [ ] DECISION NEEDED: staff Bazaar catalog list still times out at 6,826 products (release-candidates/bazaar-catalog-speed)
-- [ ] Verify scheduled jobs 35 (03:15 UTC) and 36 (04:00 UTC) first runs; old 14/15 retire only with owner approval
+- [x] Job 35 financial reconciliation first run succeeded 03:15:08 UTC (0 orders to scan, 0 alerts)
+- [ ] Verify job 36 Stripe reconciliation first run (04:00 UTC); old 14/15 retire only with owner approval
 - [ ] Publish this pass — only when the owner authorizes it
 - [ ] Owner items: Google Play upload credentials for automatic upload, reviewer demo account, monitored support email, PB Bazaar Direct shipping and return policy text, decision on iPad
 
