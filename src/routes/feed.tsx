@@ -15,11 +15,16 @@ import { SellerBadge } from "@/components/SellerBadge";
 import { LISTING_CATEGORIES, categoryEmoji, categoryLabel } from "@/lib/listingCategories";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { Button } from '@/components/ui/button';
+import { useQuery } from "@tanstack/react-query";
+import { loadFeedProfilePosts } from "@/lib/feedProfilePosts.functions";
+import type { FeedProfilePost } from "@/lib/feedProfilePosts";
+import { PersonalVisitorMedia } from "@/components/PersonalVisitorMedia";
 
 export const Route = createFileRoute("/feed")({ component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
 type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean; moderation_status?: string };
 type Edit = { id: string; post_id: string; prev_caption: string | null; prev_image_url: string | null; action: string; edited_at: string };
+const PROFILE_AUDIENCE_NOTE: Record<string, string> = { only_me: "Only you see this", followers: "Followers only", friends: "Close friends only" };
 type HypePost = { id: string; title: string; body: string; category: string | null; image_url: string | null; created_at: string; source: string };
 
 function Feed() {
@@ -43,6 +48,10 @@ function Feed() {
   const [posting, setPosting] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const publishPhoto = useServerFn(publishFeedPhoto);
+  // Posts made on personal profiles; the server decides which ones this viewer may see.
+  const fetchProfilePosts = useServerFn(loadFeedProfilePosts);
+  const profilePostsQuery = useQuery({ queryKey: ["feed-profile-posts", user?.id ?? "guest"], queryFn: () => fetchProfilePosts(), staleTime: 30_000, refetchInterval: 60_000 });
+  const profilePosts = profilePostsQuery.data?.posts;
 
   useEffect(() => {
     if (!photo) { setPhotoUrl(null); return; }
@@ -177,8 +186,9 @@ function Feed() {
   // Personalized merge: interleave posts + AI hype, filter by user interests if any
   const interests = profile?.interests as string[] | undefined;
   const merged = useMemo(() => {
-    const items: Array<{ kind: "post"; data: Post } | { kind: "hype"; data: HypePost }> = [];
+    const items: Array<{ kind: "post"; data: Post } | { kind: "hype"; data: HypePost } | { kind: "profile"; data: FeedProfilePost }> = [];
     if (filter !== "drops") posts.forEach((p) => items.push({ kind: "post", data: p }));
+    if (filter !== "drops") (profilePosts ?? []).forEach((p) => items.push({ kind: "profile", data: p }));
     if (filter !== "stories") {
       let h = hype;
       if (interests && interests.length > 0) {
@@ -189,7 +199,7 @@ function Feed() {
     }
     items.sort((a, b) => new Date(b.data.created_at).getTime() - new Date(a.data.created_at).getTime());
     return items;
-  }, [posts, hype, filter, interests]);
+  }, [posts, hype, filter, interests, profilePosts]);
 
   return (
     <AppShell>
@@ -265,6 +275,22 @@ function Feed() {
                   <p className="text-sm font-bold">{h.title}</p>
                   <p className="mt-1 text-sm">{h.body}</p>
                   <p className="mt-2 text-[10px] text-muted-foreground">{new Date(h.created_at).toLocaleString()}</p>
+                </div>
+              );
+            }
+            if (item.kind === "profile") {
+              const s = item.data;
+              const note = s.mine ? PROFILE_AUDIENCE_NOTE[s.audience] : undefined;
+              return (
+                <div id={`profile-post-${s.id}`} key={"s-" + s.id} data-testid="feed-profile-post" className="relative rounded-xl bg-card p-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
+                    <Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link>
+                  </div>
+                  {s.caption && <p className="mt-1 whitespace-pre-wrap text-sm">{s.caption}</p>}
+                  {s.media.length > 0 && <div className={`mt-2 grid gap-2 overflow-hidden rounded-lg ${s.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{s.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user?.id} />)}</div>}
+                  <p className="mt-2 text-[10px] text-muted-foreground">{new Date(s.created_at).toLocaleString()}</p>
+                  <SocialEngagement source="personal" postId={s.id} allowComments={s.allow_comments} />
                 </div>
               );
             }
