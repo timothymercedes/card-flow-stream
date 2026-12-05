@@ -557,7 +557,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Preflight 3: refund-recovery steps validated; staff repayment screen passes against the real table layout
 - [x] Preflight 4: CJ capacity limit documented; scan shares the allowance between listed products and drafts
 - [x] Preflight 5: backup of Dec 4 12:20 UTC confirmed by owner; rollback files rehearsed
-- [ ] Phase 1: apply auction steps 2–7 and refund-recovery steps to the database, verify fingerprints
+- [x] Phase 1: auction steps 2–7 and four refund-recovery steps applied (0117–0126), each byte-identical to its reviewed file; 18 live checks pass
 - [ ] Phase 2: publish the tested app
 - [ ] Phase 3: apply auction step 9
 - [ ] Phase 4: functional checks on the live site
