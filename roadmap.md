@@ -671,4 +671,5 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] PB Trade: nothing removed; self-accept refused in four places (11 isolated checks pass)
 - [x] Private Flex: one-minute access accepted; no longer-lived route found
 - [x] Live-start alerts: both stay reviewed; owner-only, live-only, once per show
-- [ ] Deep security scan rerun — report remaining findings when it finishes
+- [x] Deep security scan rerun finished 20:18 UTC — reported
+- [ ] Three new warnings from that scan wait on the owner: sellers can read cancelled buyers' addresses; grading lookup lets members spend PSA lookups freely; two simultaneous grading registrations can swap ownership
