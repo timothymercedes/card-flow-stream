@@ -1,9 +1,10 @@
 // Graded card cert lookup (PSA / CGC / BGS).
 // Phase 1: returns `not_configured` until API keys are added.
-// POST { grader: 'psa'|'cgc'|'bgs', cert_number: string, vault_card_id?: uuid }
+// POST { grader: 'psa'|'cgc'|'bgs', cert_number: string, vault_card_id: uuid }
+// A lookup only ever runs to register a certificate on a Vault card the caller owns.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { safeFetch } from "../_shared/cards/sources.ts";
-import { certProblem, GRADING_LOOKUP_EVENT, isGrader, lookupQuotaProblem, registerCertificate, type CertStore } from "./policy.ts";
+import { certProblem, GRADING_LOOKUP_EVENT, isFreshOwnRecord, isVaultCardId, isGrader, lookupQuotaProblem, registerCertificate, type CertStore } from "./policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -74,10 +75,12 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const grader = String(body?.grader || "").toLowerCase();
     const cert = String(body?.cert_number || "").trim();
-    const vault_card_id = body?.vault_card_id ? String(body.vault_card_id) : null;
+    const vault_card_id = String(body?.vault_card_id || "");
     if (!isGrader(grader) || !cert) return json({ error: "grader (psa|cgc|bgs) and cert_number required" }, 400);
     const badCert = certProblem(grader, cert);
     if (badCert) return json({ error: badCert }, 400);
+    // No free-standing lookups: the certificate must be for a Vault card of the caller's own.
+    if (!isVaultCardId(vault_card_id)) return json({ error: "Choose the Vault card this certificate belongs to." }, 400);
 
     const configured = grader === "psa" ? !!Deno.env.get("PSA_API_TOKEN") : false;
     const notConfigured = () => json({
@@ -92,12 +95,16 @@ Deno.serve(async (req) => {
 
     // Ownership is settled before any paid lookup: the card must be the caller's, and a
     // certificate registered to someone else is refused without spending a lookup.
-    if (vault_card_id) {
+    {
       const { data: owned } = await admin.from("vault_cards").select("id").eq("id", vault_card_id).eq("user_id", userId).maybeSingle();
       if (!owned) return json({ error: "Card not found" }, 404);
-      const { data: existing, error: existingError } = await admin.from("graded_cards").select("user_id").eq("grader", grader).eq("cert_number", cert).maybeSingle();
+      const { data: existing, error: existingError } = await admin.from("graded_cards").select("user_id, grade, pop_data, slab_image_url, verified_at").eq("grader", grader).eq("cert_number", cert).maybeSingle();
       if (existingError) return json({ error: "Certificate lookups are temporarily unavailable." }, 503);
       if (existing && existing.user_id !== userId) return json({ error: "This certificate is already registered to another collector." }, 409);
+      // The caller's own recently checked certificate is answered from the saved record, with no paid lookup.
+      if (existing && isFreshOwnRecord(existing.verified_at, Date.now())) {
+        return json({ ok: true, grader, cert_number: cert, grade: existing.grade, pop_data: existing.pop_data ?? {}, slab_image_url: existing.slab_image_url, saved: true });
+      }
     }
 
     // Per-member quota: record this attempt first, then count. Counting after the write means
@@ -120,7 +127,7 @@ Deno.serve(async (req) => {
       await lookupBgs(cert);
     if (!result) return notConfigured();
 
-    if (vault_card_id) {
+    {
       const store: CertStore = {
         ownerOf: async (g, c) => {
           const { data } = await admin.from("graded_cards").select("user_id").eq("grader", g).eq("cert_number", c).maybeSingle();
@@ -146,9 +153,8 @@ Deno.serve(async (req) => {
       if (outcome === "failed") return json({ error: "The certificate could not be saved. Please try again." }, 500);
     }
 
-    return new Response(JSON.stringify({ ok: true, ...result }), {
-      headers: { ...corsHeaders, "content-type": "application/json" },
-    });
+    // Only the summary goes back to the browser; the grader's full record stays on the server.
+    return json({ ok: true, grader, cert_number: cert, grade: result.grade, pop_data: result.pop_data, slab_image_url: result.slab_image_url });
   } catch (e) {
     console.error("grading-lookup", e);
     return new Response(JSON.stringify({ error: "Certificate lookup failed. Please try again." }), {

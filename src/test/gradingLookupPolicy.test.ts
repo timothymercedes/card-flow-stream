@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  isFreshOwnRecord,
+  isVaultCardId,
+  SAVED_RECORD_REUSE_MS,
   certProblem, lookupQuotaProblem, registerCertificate, LOOKUPS_PER_DAY, LOOKUPS_PER_HOUR,
   type CertRow, type CertStore,
 } from "../../supabase/functions/grading-lookup/policy";
@@ -112,5 +115,37 @@ describe("held database rules for certificates", () => {
   });
   it("no longer carries the order-address rules (moved to security-order-addresses)", () => {
     expect(sql).not.toMatch(/orders|order_address_archive/);
+  });
+});
+
+describe("certificate lookups are tied to the member's own Vault card", () => {
+  const source = readFileSync("supabase/functions/grading-lookup/index.ts", "utf8");
+  it("refuses a lookup that names no Vault card", () => {
+    expect(isVaultCardId("")).toBe(false);
+    expect(isVaultCardId("null")).toBe(false);
+    expect(isVaultCardId("3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b")).toBe(true);
+  });
+  it("checks the card and its owner before the quota claim and the paid lookup", () => {
+    const card = source.indexOf("isVaultCardId(vault_card_id)");
+    const owner = source.indexOf('.eq("id", vault_card_id).eq("user_id", userId)');
+    const claim = source.indexOf("GRADING_LOOKUP_EVENT, actor_id");
+    const paid = source.indexOf("await lookupPsa(cert)");
+    expect(card).toBeGreaterThan(-1);
+    expect(owner).toBeGreaterThan(card);
+    expect(claim).toBeGreaterThan(owner);
+    expect(paid).toBeGreaterThan(claim);
+    expect(source).not.toContain("if (vault_card_id)");
+  });
+  it("answers the owner's recent certificate from the saved record instead of a new lookup", () => {
+    const now = Date.parse("2026-12-05T12:00:00Z");
+    expect(isFreshOwnRecord("2026-12-05T01:00:00Z", now)).toBe(true);
+    expect(isFreshOwnRecord("2026-12-04T11:59:00Z", now)).toBe(false);
+    expect(isFreshOwnRecord("2026-12-06T00:00:00Z", now)).toBe(false);
+    expect(isFreshOwnRecord(null, now)).toBe(false);
+    expect(SAVED_RECORD_REUSE_MS).toBe(24 * 3600_000);
+  });
+  it("never sends the grader's full record to the browser", () => {
+    expect(source).not.toContain("...result }");
+    expect(source).not.toMatch(/json\(\{[^}]*raw/);
   });
 });

@@ -16,6 +16,18 @@ export function certProblem(grader: Grader, cert: string): string | null {
   return ok ? null : "That doesn't look like a valid certificate number.";
 }
 
+/** A lookup must name the Vault card it is for; the function then checks that card is the caller's. */
+export function isVaultCardId(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+/** How long the owner's saved certificate is reused before a new paid lookup is allowed. */
+export const SAVED_RECORD_REUSE_MS = 24 * 3600_000;
+export function isFreshOwnRecord(verifiedAt: string | null | undefined, now: number): boolean {
+  const at = verifiedAt ? Date.parse(verifiedAt) : Number.NaN;
+  return Number.isFinite(at) && at <= now && now - at < SAVED_RECORD_REUSE_MS;
+}
+
 /** Counts include the lookup being attempted, so the limit can never be passed by simultaneous requests. */
 export function lookupQuotaProblem(counts: { lastHour: number; lastDay: number }): string | null {
   if (!Number.isFinite(counts.lastHour) || !Number.isFinite(counts.lastDay)) return "Certificate lookups are temporarily unavailable.";

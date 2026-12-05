@@ -21,7 +21,7 @@
 ## Three selected security findings (Dec 5, 23:33 UTC)
 - [x] Rechecked existing grading registration race fix and added stale-owner-write regression coverage; 21 focused tests pass. Source finding marked fixed; hosted grading release remains held.
 - [x] Rehearsed held address (52/52) and certificate (23/23) candidates again without touching the shared database. Live policies confirmed unchanged by read-only inspection.
-- [ ] PSA arbitrary-record access: needs an approved server-selected certificate workflow; proposed quotas alone do not resolve record authorization. Grading release and quota approval remain held.
+- [x] PSA arbitrary-record access (Dec 5, 23:38 UTC): lookups now require the caller's own Vault card, reuse the owner's saved record for 24h, and return only the summary; 16 tests pass. No PSA key is installed, so the hosted function makes no paid calls. Grading release and the 10/hour, 30/day limits still wait for owner review.
 - [ ] Address enforcement activation: needs separate approval of the existing staged lookup, screen release and column lock; direct live reads remain exposed until then.
 
 ## Profile follower lists (Dec 5, 22:11 UTC)
