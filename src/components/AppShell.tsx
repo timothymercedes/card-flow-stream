@@ -209,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!user && !tutorial ? (
               <div className="flex items-center gap-1">
                 <Button asChild variant="ghost" size="sm" className="h-11 px-2 sm:h-9 sm:px-3"><Link to="/auth" search={{ returnTo: loc.href, mode: "signin" } as any}>{t("auth.signIn", "Sign In")}</Link></Button>
-                <Button asChild size="sm" className="hidden h-9 sm:inline-flex"><Link to="/auth" search={{ returnTo: loc.href } as any}>{t("auth.createAccount", "Create Account")}</Link></Button>
+                <Button asChild size="sm" className="hidden h-9 sm:inline-flex"><Link to="/auth" search={{ returnTo: loc.href, mode: "signup" } as any}>{t("home.cta_sign_up", "Sign Up")}</Link></Button>
               </div>
             ) : (<>
             <Sheet open={accountOpen} onOpenChange={setAccountOpen}>

@@ -28,7 +28,7 @@ writeFileSync(`${out}/email-announcement.html`, `<!doctype html>
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#3a2c05;border:2px dashed #f2c14e;border-radius:10px;margin-bottom:16px"><tr><td style="padding:14px 18px;font-size:13px;line-height:1.5;color:#fde9a8">
 <strong>DRAFT — NOT READY TO SEND. Remove this box before sending.</strong><br>${EMAIL_REQUIREMENTS.map((r, i) => `${i + 1}. ${r}`).join("<br>")}</td></tr></table>
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#131c2e;border:1px solid #27324a;border-radius:14px">
-<tr><td style="padding:28px 28px 8px"><img src="https://pullbidlive.com/logo.png" width="56" height="56" alt="PullBid Live" style="display:block;border:0"></td></tr>
+<tr><td style="padding:28px 28px 8px"><img src="https://pullbidlive.com/logo.png" width="153" height="80" alt="PullBid Live" style="display:block;border:0"></td></tr>
 <tr><td style="padding:8px 28px 0"><p style="margin:0;color:#19c08a;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase">${C.eyebrow}</p>
 <h1 style="margin:10px 0 0;font-size:28px;line-height:1.15;color:#ffffff">${e.heading}</h1></td></tr>
 <tr><td style="padding:16px 28px 0;font-size:16px;line-height:1.55;color:#c9d1de"><p style="margin:0 0 14px">${e.intro}</p>

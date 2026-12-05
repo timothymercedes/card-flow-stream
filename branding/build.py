@@ -89,14 +89,36 @@ splash = on_canvas(lockup, 2732, 1100)
 splash.save(N / "splash.png", optimize=True)                        # iOS launch screen + Android splash
 splash.save(N / "splash-dark.png", optimize=True)
 
+# Owner-approved logo (Dec 5 2026): used whole, never redrawn, recolored or cropped.
+# Square placements centre it on its own backdrop colour; nothing is stretched.
+official = Image.open(B / "official-logo.webp").convert("RGB")
+BACKDROP = official.getpixel((2, 2))
+
+
+def official_square(size, width_ratio=1.0):
+    art = fit(official, round(size * width_ratio))
+    canvas = Image.new("RGB", (size, size), BACKDROP)
+    canvas.paste(art, ((size - art.width) // 2, (size - art.height) // 2))
+    return canvas
+
+
+official_square(64).save(B / "favicon.png", optimize=True)
+official_square(1024).save(B / "app-icon.png", optimize=True)
+official_square(1024).save(N / "icon-only.png", optimize=True)
+official_square(1024, 0.6).save(N / "icon-foreground.png", optimize=True)
+Image.new("RGB", (1024, 1024), BACKDROP).save(N / "icon-background.png")
+share = Image.new("RGB", (1200, 630), BACKDROP)
+share.paste(fit(official, 1200), (0, (630 - fit(official, 1200).height) // 2))
+share.save(B / "social-share.jpg", quality=90)
+
 # Files that must sit at fixed public addresses
-rounded(icon.resize((64, 64), Image.LANCZOS)).save(PUBLIC / "favicon.png", optimize=True)
-icon.resize((180, 180), Image.LANCZOS).save(PUBLIC / "apple-touch-icon.png", optimize=True)
-icon.resize((192, 192), Image.LANCZOS).save(PUBLIC / "icon-192.png", optimize=True)
-icon.resize((512, 512), Image.LANCZOS).save(PUBLIC / "icon-512.png", optimize=True)
-safe.resize((512, 512), Image.LANCZOS).save(PUBLIC / "icon-512-maskable.png", optimize=True)
-icon.resize((512, 512), Image.LANCZOS).save(PUBLIC / "logo.png", optimize=True)   # kept for links in sent emails
-share.save(PUBLIC / "social-share.jpg", quality=88)
+official_square(64).save(PUBLIC / "favicon.png", optimize=True)
+official_square(180).save(PUBLIC / "apple-touch-icon.png", optimize=True)
+official_square(192).save(PUBLIC / "icon-192.png", optimize=True)
+official_square(512).save(PUBLIC / "icon-512.png", optimize=True)
+official_square(512, 0.78).save(PUBLIC / "icon-512-maskable.png", optimize=True)  # inside the maskable safe zone
+official.save(PUBLIC / "logo.png", optimize=True)   # 512x268, linked from sent emails
+share.save(PUBLIC / "social-share.jpg", quality=90)
 
 # Loading screen bundled inside the phone apps
 fit(transparent(lockup), 480).save(ROOT / "capacitor-shell" / "brand-logo.webp", quality=88, method=6)

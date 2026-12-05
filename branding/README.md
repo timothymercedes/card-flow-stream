@@ -13,7 +13,7 @@ and re-run it, never edit a generated file.
 | `official-logo.webp` | Owner's approved logo, byte-for-byte as supplied Dec 5 2026 (512x268); not built by build.py, never redrawn, recolored or cropped | website header, landing, sign-in page and pop-up, launch creatives (`src/lib/brand.ts`) |
 | `website-logo.webp`, `compact-logo.webp` | Earlier derived marks, rejected by the owner; no longer shown on the website | nothing |
 | `app-icon.png` | App icon, 1024x1024, no transparency | App Store / Play listing uploads |
-| `favicon.png` | Favicon, 64x64 | copied to `public/favicon.png` |
+| `favicon.png` | Favicon, 64x64, whole official logo centred | copied to `public/favicon.png` |
 | `social-share.jpg` | Link preview, 1200x630 | copied to `public/social-share.jpg` |
 | `native/icon-only.png` | iOS icons source (all sizes incl. 1024 App Store icon) | Codemagic iOS workflow |
 | `native/icon-foreground.png`, `native/icon-background.png` | Android adaptive launcher icon | Codemagic Android workflow |

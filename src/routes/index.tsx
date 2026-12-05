@@ -195,7 +195,7 @@ function Home() {
               {t("home.cta_watch_live")}
             </Link>
             {!user ? (
-              <Link to="/auth" className="rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-center text-sm font-bold shadow-[var(--shadow-xs)] backdrop-blur transition hover:bg-card">{t("home.cta_sign_up")}</Link>
+              <Link to="/auth" search={{ mode: "signup" }} className="rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-center text-sm font-bold shadow-[var(--shadow-xs)] backdrop-blur transition hover:bg-card">{t("home.cta_sign_up")}</Link>
             ) : (
               <Link to="/market" className="rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-center text-sm font-bold shadow-[var(--shadow-xs)] backdrop-blur transition hover:bg-card">{t("home.cta_browse_market")}</Link>
             )}
