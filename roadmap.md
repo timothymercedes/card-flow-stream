@@ -18,6 +18,14 @@
 
 # Current work
 
+## Selected security fixes (Dec 5, 18:53 UTC)
+- [x] Preview code: prevent staff self-clearing buyer restrictions; reject narration voice path injection; regression tests added.
+- [ ] Seller approval enforcement, wheel reward authority and Bazaar pricing authority: require specific shared-database approval and isolated rehearsal.
+- [ ] Live-start push/email content: existing sanitization is present; confirm whether to replace seller-written titles with fixed wording.
+- [ ] Private Flex revocation: immediate revocation requires a different delivery authorization design; approval needed.
+- [ ] OBS status ownership: permission hardening must preserve pre-show OBS checks; shared credential protections need specific approval.
+- [ ] Activate fixes on hosted endpoints: requires publishing/deployment authorization; nothing deployed in this request.
+
 ## Dec 5 follow-ups (owner request, 14:52 UTC)
 - [x] Check Admin → Suspensions usernames open the right profile and Lift/ban controls still work (phone + desktop, sample data, nothing written)
 - [x] Tracking numbers sellers type in never got carrier updates — fixed in the app (not published)

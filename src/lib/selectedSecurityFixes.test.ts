@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { memoryDb, type MemoryDb } from "@/test/helpers/memoryDb";
+import { ttsVoiceUrl } from "../../supabase/functions/_shared/ttsInput";
+
+const state = vi.hoisted(() => ({ db: null as MemoryDb | null }));
+vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
+  const builder = { middleware: () => builder, inputValidator: () => builder, handler: (handler: unknown) => handler };
+  return builder;
+} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { return state.db; } }));
+import { clearBuyerRestrictionFn } from "./buyer-risk.functions";
+
+type ClearHandler = (input: { data: { restrictionId: string }; context: { userId: string } }) => Promise<{ ok: boolean }>;
+const clearRestriction = clearBuyerRestrictionFn as unknown as ClearHandler;
+
+beforeEach(() => {
+  state.db = memoryDb({
+    user_roles: [{ user_id: "admin", role: "admin" }, { user_id: "owner", role: "owner" }],
+    buyer_restrictions: [
+      { id: "own", user_id: "admin", active: true },
+      { id: "owner-own", user_id: "owner", active: true },
+      { id: "other", user_id: "buyer", active: true },
+    ],
+  });
+});
+
+describe("selected restriction security fix", () => {
+  it.each(["admin", "owner"])("%s cannot clear their own restriction", async (userId) => {
+    const id = userId === "admin" ? "own" : "owner-own";
+    const before = state.db?.snapshot("buyer_restrictions");
+    await expect(clearRestriction({ data: { restrictionId: id }, context: { userId } })).rejects.toThrow("Another administrator");
+    expect(state.db?.snapshot("buyer_restrictions")).toBe(before);
+    expect(state.db?.writes.filter((write) => write.rows > 0)).toEqual([]);
+  });
+
+  it("allows an authorized admin to clear another buyer's restriction", async () => {
+    expect(await clearRestriction({ data: { restrictionId: "other" }, context: { userId: "admin" } })).toEqual({ ok: true });
+    expect(state.db?.tables["buyer_restrictions"]?.find((row) => row["id"] === "other")).toMatchObject({ active: false, cleared_by: "admin" });
+    expect(state.db?.tables["buyer_restrictions"]?.find((row) => row["id"] === "own")?.["active"]).toBe(true);
+  });
+
+  it("refuses a non-staff caller without changing any restriction", async () => {
+    await expect(clearRestriction({ data: { restrictionId: "other" }, context: { userId: "buyer" } })).rejects.toThrow("forbidden");
+    expect(state.db?.writes).toEqual([]);
+  });
+
+  it("does not report success for a missing restriction", async () => {
+    await expect(clearRestriction({ data: { restrictionId: "missing" }, context: { userId: "admin" } })).rejects.toThrow("could not be cleared");
+    expect(state.db?.writes.filter((write) => write.rows > 0)).toEqual([]);
+  });
+});
+
+describe("selected narration path security fix", () => {
+  it("preserves the default voice and fixed narration endpoint", () => {
+    expect(ttsVoiceUrl("JBFqnCBsd6RMkjVDRZzb")).toBe("https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format=mp3_44100_128");
+  });
+
+  it.each(["../../voices/add", "%2e%2e%2fvoices", "voice?path=other", "voice#fragment", "https://evil.test", "voice\\other", {}, null, "", "a".repeat(129)])("rejects invalid provider path input: %j", (input) => {
+    expect(ttsVoiceUrl(input)).toBeNull();
+  });
+});

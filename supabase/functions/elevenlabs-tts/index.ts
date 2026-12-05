@@ -1,5 +1,6 @@
 // ElevenLabs TTS narration. Auth required. Returns mp3 audio.
 import { verifyUser } from "../_shared/auth.ts";
+import { ttsVoiceUrl } from "../_shared/ttsInput.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -20,11 +21,22 @@ Deno.serve(async (req) => {
     });
   }
 
-  let body: { text?: string; voiceId?: string; modelId?: string };
-  try { body = await req.json(); } catch { body = {}; }
-  const text = (body.text || "").trim();
+  let body: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = await req.json();
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) body = parsed as Record<string, unknown>;
+  } catch { body = {}; }
+  const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!text || text.length > 5000) {
     return new Response(JSON.stringify({ error: "text required (max 5000 chars)" }), {
+      status: 400,
+      headers: { ...CORS, "Content-Type": "application/json" },
+    });
+  }
+
+  const voiceUrl = ttsVoiceUrl(body.voiceId ?? DEFAULT_VOICE);
+  if (!voiceUrl) {
+    return new Response(JSON.stringify({ error: "Invalid voice identifier" }), {
       status: 400,
       headers: { ...CORS, "Content-Type": "application/json" },
     });
@@ -38,11 +50,10 @@ Deno.serve(async (req) => {
     });
   }
 
-  const voiceId = body.voiceId || DEFAULT_VOICE;
   const modelId = body.modelId || "eleven_multilingual_v2";
 
   const r = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
+    voiceUrl,
     {
       method: "POST",
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },

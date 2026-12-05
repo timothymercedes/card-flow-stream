@@ -151,15 +151,18 @@ export const clearBuyerRestrictionFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
 
-    const { error } = await supabaseAdmin
+    const { data: cleared, error } = await supabaseAdmin
       .from("buyer_restrictions")
       .update({
         active: false,
         cleared_at: new Date().toISOString(),
         cleared_by: context.userId,
       })
-      .eq("id", data.restrictionId);
-    if (error) throw new Error(error.message);
+      .eq("id", data.restrictionId)
+      // Match the database's self-clear safeguard even for privileged writes.
+      .neq("user_id", context.userId)
+      .select("id");
+    if (error || cleared?.length !== 1) throw new Error("Restriction could not be cleared. Another administrator must review your own restrictions.");
     return { ok: true };
   });
 
