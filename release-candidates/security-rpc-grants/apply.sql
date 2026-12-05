@@ -1,4 +1,4 @@
--- CANDIDATE — NOT APPLIED. Needs the owner's separate approval before it touches the shared database.
+-- APPLIED Dec 5 2026 as drizzle/migrations/0128 (owner-approved).
 -- Removes direct browser/visitor access to four internal database actions that have no caller check.
 -- Every in-database caller is SECURITY DEFINER (runs as the owner) and every app caller uses the
 -- server credential, so nothing in the app calls these as anon/authenticated.

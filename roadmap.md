@@ -25,7 +25,8 @@
 - [x] Store assets: 5 of 6 iPhone (1320x2868) and Android (1080x1920) screenshots from real screens, new Play feature graphic
 - [x] Phone build setup: Android camera/microphone/notification permissions added to the build, iPhone permission wording made multi-category, export-compliance flag set
 - [ ] Sixth store screenshot (live auction) — needs a real test show with two people
-- [ ] APPROVAL NEEDED: release-candidates/security-rpc-grants (five internal database actions callable by anyone; tested on a throwaway database, not applied)
+- [x] Owner-approved safety change applied Dec 5 03:03 UTC (0128): five internal database actions refuse visitors and members (four confirmed refused from outside, grants read back, no dependent rules or member-run functions); rollback in release-candidates/security-rpc-grants
+- [ ] Same gap, smaller: sweep_stuck_auctions is callable by anyone; needs a staff check inside the function (database change, needs approval)
 - [x] Seller Store dashboard product list timed out and then said "No products yet"; now loads 50 at a time with a retry message
 - [ ] DECISION NEEDED: staff Bazaar catalog list still times out at 6,826 products (release-candidates/bazaar-catalog-speed)
 - [ ] Verify scheduled jobs 35 (03:15 UTC) and 36 (04:00 UTC) first runs; old 14/15 retire only with owner approval

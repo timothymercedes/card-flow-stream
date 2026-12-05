@@ -1,4 +1,4 @@
-# Direct access to five internal database actions (candidate, NOT applied)
+# Direct access to five internal database actions (APPLIED Dec 5 2026 03:03 UTC as migration 0128, owner-approved)
 
 Found Dec 5 2026 by reading live grants and function bodies (read-only).
 
