@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createShow } from "@/lib/liveCreate";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
@@ -236,12 +237,12 @@ function ObsHub() {
         live_input_id: p.cf_live_input_id, rtmps_url: p.cf_rtmps_url, stream_key: p.cf_stream_key,
         hls_url: p.cf_playback_hls, whip_url: p.cf_whip_url,
       });
-      const { data, error } = await supabase.from('live_streams').insert({
+      const { data, error } = await createShow((row) => supabase.from('live_streams').insert(row as any), {
         seller_id: user.id, title, category: p.default_category || null,
         stream_type: p.default_stream_type || 'auction', tcg_tags: tags, listing_type: 'auction',
         starting_bid: 1, current_bid: 1, current_item: title,
         ...connectingStreamFields(), ...publicPlaybackFields(input),
-      }).select('id').single();
+      });
       if (error) throw error;
       const { error: credentialError } = await supabase.from('live_stream_credentials' as any).insert(privateCredentialRow(data.id, input)).select('stream_id').single();
       if (credentialError) {
@@ -267,12 +268,12 @@ function ObsHub() {
       let streamId = open.data?.id;
       if (!streamId) {
         const title = profile.default_title?.trim() || 'PullBidLive Card Auction';
-        const created = await supabase.from('live_streams').insert({
+        const created = await createShow((row) => supabase.from('live_streams').insert(row as any), {
           seller_id: ownerId, title, category: profile.default_category || null,
           stream_type: profile.default_stream_type || 'auction', tcg_tags: profile.default_tcg_tags?.length ? profile.default_tcg_tags : ['pokemon'],
           listing_type: 'auction', starting_bid: 1, current_bid: 1, current_item: title,
           ...connectingStreamFields(), cf_playback_hls: profile.cf_playback_hls,
-        }).select('id').single();
+        });
         if (created.error || !created.data) throw new Error('create');
         streamId = created.data.id;
         if (!current()) return; // Inactive room is retained; never activate a stale owner's request.

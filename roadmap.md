@@ -558,8 +558,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Preflight 4: CJ capacity limit documented; scan shares the allowance between listed products and drafts
 - [x] Preflight 5: backup of Dec 4 12:20 UTC confirmed by owner; rollback files rehearsed
 - [x] Phase 1: auction steps 2–7 and four refund-recovery steps applied (0117–0126), each byte-identical to its reviewed file; 18 live checks pass
-- [ ] Phase 2: publish the tested app
-- [ ] Phase 3: apply auction step 9
+- [x] Phase 2: tested app published (live Dec 5 01:32 UTC)
+- [x] Phase 3: auction step 9 applied (0127); direct delete refused, safe removal works on the live database
 - [ ] Phase 4: functional checks on the live site
 - [ ] After 04:05 UTC: verify reconciliation jobs 35/36, then retire old jobs 14/15
 - [ ] Two-user auction and evidence rehearsal (retention and alerts stay off until owner approves)

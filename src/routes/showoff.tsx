@@ -1,4 +1,5 @@
 import { CameraCheck } from "@/components/CameraCheck";
+import { createShow } from "@/lib/liveCreate";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -109,7 +110,7 @@ function ShowOff() {
       disableInput: id => disableProvisionedInput(id, supabase.functions.invoke),
     });
 
-    const { data, error } = await supabase.from("live_streams").insert({
+    const { data, error } = await createShow((row) => supabase.from("live_streams").insert(row as any), {
       seller_id: user.id,
       title: title.trim(),
       mode: "show_off",
@@ -121,7 +122,7 @@ function ShowOff() {
       listing_type: "auction",
       ...connectingStreamFields(),
       ...cfPublic,
-    }).select().single();
+    });
     if (error) {
       setBusy(false);
       try { await cleanupFailedSetup(); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : error.message); }
