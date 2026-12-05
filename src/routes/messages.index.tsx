@@ -40,7 +40,7 @@ function Messages() {
       .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
       .order("created_at", { ascending: false });
     // Mark everything that reached this device as delivered; per-conversation mute and unread markers are the member's own.
-    void (supabase.rpc as any)("dm_mark_delivered");
+    (supabase.rpc as any)("dm_mark_delivered").then(() => {});
     const { data: mine } = await (supabase as any).from("dm_conversation_settings").select("other_id, muted, last_read_at").eq("user_id", user.id);
     const settingsBy = new Map<string, any>(((mine as any[]) || []).map((r) => [r.other_id, r]));
     const map = new Map<string, any>();

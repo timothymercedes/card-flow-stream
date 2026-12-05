@@ -1,6 +1,6 @@
 # Communications update (private messages, live chat, evidence, alert choices)
 
-Status: prepared and tested on a throwaway database. NOT applied to the shared database until the owner approves.
+Status: APPLIED to the shared database on Dec 5 2026 (owner approved 04:51 UTC) as drizzle migration 0129, identical to apply.sql; the private message-attachments bucket exists. rollback.sql remains the way back.
 
 ## What it changes
 - `apply.sql`: additive only. New columns on direct_messages, chat_messages and notification_preferences; five new

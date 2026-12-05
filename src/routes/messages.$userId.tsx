@@ -108,7 +108,7 @@ function ChatThread() {
   const lastIncoming = messages.filter((m) => m.sender_id === userId).at(-1)?.id;
   useEffect(() => {
     if (!user || !lastIncoming) return;
-    void (supabase.rpc as any)("dm_mark_read", { _other: userId });
+    (supabase.rpc as any)("dm_mark_read", { _other: userId }).then(() => {});
     supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("type", "message").eq("read", false).like("link", `%/messages/${userId}%`).then(() => {});
   }, [user, userId, lastIncoming]);
 
@@ -351,12 +351,13 @@ function ChatThread() {
               {m.deleted_at ? (
                 <div className="max-w-[75%] rounded-2xl border border-dashed border-border px-3 py-2 text-xs italic text-muted-foreground">{mine ? "You unsent a message" : "Message unsent"}</div>
               ) : (
-                <button type="button" onClick={(e) => { e.stopPropagation(); setActiveId(activeId === m.id ? null : m.id); }}
-                  className={`max-w-[80%] text-left ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-2 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
+                <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setActiveId(activeId === m.id ? null : m.id); }}
+                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setActiveId(activeId === m.id ? null : m.id); } }}
+                  className={`max-w-[80%] cursor-pointer text-left ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-2 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
                   {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? "Unsent message" : parent.content}</span>}
                   {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap break-words">{m.content}</span>}
                   {m.edited_at && <span className="ml-1 text-[10px] opacity-60">edited</span>}
-                </button>
+                </div>
               )}
               {notice && <p className="mt-1 flex max-w-[80%] items-start gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />{notice}</p>}
               {rx && rx.size > 0 && (

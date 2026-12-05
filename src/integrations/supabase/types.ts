@@ -2866,10 +2866,17 @@ export type Database = {
           audience: string
           content: string
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           id: string
+          image_path: string | null
           is_announcement: boolean
           is_hype: boolean
           is_system: boolean
+          pinned_at: string | null
+          pinned_by: string | null
+          reply_to_id: string | null
+          safety_flag: string | null
           stream_id: string
           user_id: string | null
           username: string
@@ -2879,10 +2886,17 @@ export type Database = {
           audience?: string
           content: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: string
+          image_path?: string | null
           is_announcement?: boolean
           is_hype?: boolean
           is_system?: boolean
+          pinned_at?: string | null
+          pinned_by?: string | null
+          reply_to_id?: string | null
+          safety_flag?: string | null
           stream_id: string
           user_id?: string | null
           username: string
@@ -2891,10 +2905,17 @@ export type Database = {
           audience?: string
           content?: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           id?: string
+          image_path?: string | null
           is_announcement?: boolean
           is_hype?: boolean
           is_system?: boolean
+          pinned_at?: string | null
+          pinned_by?: string | null
+          reply_to_id?: string | null
+          safety_flag?: string | null
           stream_id?: string
           user_id?: string | null
           username?: string
@@ -3607,30 +3628,60 @@ export type Database = {
       }
       direct_messages: {
         Row: {
+          attachment: Json | null
           content: string
+          context_id: string | null
+          context_type: string | null
           created_at: string
+          deleted_at: string | null
+          delivered_at: string | null
+          edited_at: string | null
           id: string
+          kind: string
           read: boolean
+          read_at: string | null
           recipient_id: string
+          reply_to_id: string | null
+          safety_flag: string | null
           sender_id: string
           sender_username: string
         }
         ComputedFields: never
         Insert: {
+          attachment?: Json | null
           content: string
+          context_id?: string | null
+          context_type?: string | null
           created_at?: string
+          deleted_at?: string | null
+          delivered_at?: string | null
+          edited_at?: string | null
           id?: string
+          kind?: string
           read?: boolean
+          read_at?: string | null
           recipient_id: string
+          reply_to_id?: string | null
+          safety_flag?: string | null
           sender_id: string
           sender_username: string
         }
         Update: {
+          attachment?: Json | null
           content?: string
+          context_id?: string | null
+          context_type?: string | null
           created_at?: string
+          deleted_at?: string | null
+          delivered_at?: string | null
+          edited_at?: string | null
           id?: string
+          kind?: string
           read?: boolean
+          read_at?: string | null
           recipient_id?: string
+          reply_to_id?: string | null
+          safety_flag?: string | null
           sender_id?: string
           sender_username?: string
         }
@@ -4573,6 +4624,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      dm_conversation_settings: {
+        Row: {
+          last_read_at: string | null
+          muted: boolean
+          other_id: string
+          theme: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_read_at?: string | null
+          muted?: boolean
+          other_id: string
+          theme?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          last_read_at?: string | null
+          muted?: boolean
+          other_id?: string
+          theme?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       email_send_log: {
         Row: {
@@ -6667,6 +6746,92 @@ export type Database = {
           },
         ]
       }
+      message_evidence: {
+        Row: {
+          actor_id: string | null
+          author_id: string | null
+          counterpart_id: string | null
+          created_at: string
+          event: string
+          id: string
+          legal_hold: boolean
+          message_created_at: string | null
+          message_id: string
+          prev_attachment: Json | null
+          prev_content: string | null
+          reason: string | null
+          report_id: string | null
+          retain_until: string
+          scope: string
+          stream_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          author_id?: string | null
+          counterpart_id?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          legal_hold?: boolean
+          message_created_at?: string | null
+          message_id: string
+          prev_attachment?: Json | null
+          prev_content?: string | null
+          reason?: string | null
+          report_id?: string | null
+          retain_until?: string
+          scope: string
+          stream_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          author_id?: string | null
+          counterpart_id?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          legal_hold?: boolean
+          message_created_at?: string | null
+          message_id?: string
+          prev_attachment?: Json | null
+          prev_content?: string | null
+          reason?: string | null
+          report_id?: string | null
+          retain_until?: string
+          scope?: string
+          stream_id?: string | null
+        }
+        Relationships: []
+      }
+      message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          message_id: string
+          scope: string
+          stream_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emoji: string
+          message_id: string
+          scope: string
+          stream_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          message_id?: string
+          scope?: string
+          stream_id?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       message_requests: {
         Row: {
           created_at: string
@@ -6860,10 +7025,13 @@ export type Database = {
           cat_system: boolean
           created_at: string
           email_enabled: boolean
+          event_prefs: NonNullable<Json>
           inapp_enabled: boolean
           push_enabled: boolean
           quiet_end: string | null
           quiet_start: string | null
+          sms_consent_at: string | null
+          sms_enabled: boolean
           timezone: string
           updated_at: string
           user_id: string
@@ -6878,10 +7046,13 @@ export type Database = {
           cat_system?: boolean
           created_at?: string
           email_enabled?: boolean
+          event_prefs?: NonNullable<Json>
           inapp_enabled?: boolean
           push_enabled?: boolean
           quiet_end?: string | null
           quiet_start?: string | null
+          sms_consent_at?: string | null
+          sms_enabled?: boolean
           timezone?: string
           updated_at?: string
           user_id: string
@@ -6895,10 +7066,13 @@ export type Database = {
           cat_system?: boolean
           created_at?: string
           email_enabled?: boolean
+          event_prefs?: NonNullable<Json>
           inapp_enabled?: boolean
           push_enabled?: boolean
           quiet_end?: string | null
           quiet_start?: string | null
+          sms_consent_at?: string | null
+          sms_enabled?: boolean
           timezone?: string
           updated_at?: string
           user_id?: string
@@ -10898,6 +11072,28 @@ export type Database = {
         }
         Relationships: []
       }
+      stream_chat_settings: {
+        Row: {
+          photos_enabled: boolean
+          stream_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          photos_enabled?: boolean
+          stream_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          photos_enabled?: boolean
+          stream_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       stream_cohost_tracks: {
         Row: {
           audio_track_name: string | null
@@ -12079,6 +12275,31 @@ export type Database = {
         Update: {
           last_opened_date?: string | null
           total_opened?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_messaging_prefs: {
+        Row: {
+          last_active_at: string | null
+          read_receipts: boolean
+          show_presence: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_active_at?: string | null
+          read_receipts?: boolean
+          show_presence?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          last_active_at?: string | null
+          read_receipts?: boolean
+          show_presence?: boolean
           updated_at?: string
           user_id?: string
         }
@@ -13725,6 +13946,10 @@ export type Database = {
         Args: { _amount_cents?: number; _user_id: string }
         Returns: boolean
       }
+      can_react_to_message: {
+        Args: { _message: string; _scope: string; _stream: string }
+        Returns: boolean
+      }
       can_see_mod_chat: { Args: { _stream_id: string }; Returns: boolean }
       can_view_story: {
         Args: { _story_owner: string; _viewer: string; _visibility: string }
@@ -13745,6 +13970,14 @@ export type Database = {
       cancel_listing_boost: { Args: { _boost_id: string }; Returns: undefined }
       cancel_unstarted_stream: { Args: { _stream_id: string }; Returns: Json }
       change_shop_name: { Args: { _new_name: string }; Returns: Json }
+      chat_pin_message: {
+        Args: { _id: string; _pin: boolean }
+        Returns: undefined
+      }
+      chat_remove_message: {
+        Args: { _id: string; _reason?: string }
+        Returns: undefined
+      }
       claim_break_slots: {
         Args: { _slot_numbers: number[]; _stream_id: string }
         Returns: {
@@ -13822,6 +14055,13 @@ export type Database = {
         Args: { p_closure_reason: string; p_dispute_id: string }
         Returns: string
       }
+      comm_chat_restricted: {
+        Args: { _stream: string; _user: string }
+        Returns: boolean
+      }
+      comm_receipts_on: { Args: { _user: string }; Returns: boolean }
+      comm_safety_flag: { Args: { _content: string }; Returns: string }
+      comm_users_blocked: { Args: { _a: string; _b: string }; Returns: boolean }
       complete_payout: {
         Args: { _id: string; _transfer_id: string }
         Returns: {
@@ -13983,6 +14223,20 @@ export type Database = {
         }
         Returns: string
       }
+      dm_edit: { Args: { _content: string; _id: string }; Returns: undefined }
+      dm_is_participant: { Args: { _message: string }; Returns: boolean }
+      dm_mark_delivered: { Args: Record<PropertyKey, never>; Returns: number }
+      dm_mark_read: { Args: { _other: string }; Returns: undefined }
+      dm_presence: {
+        Args: { _ids: string[] }
+        Returns: {
+          last_active_at: string
+          online: boolean
+          user_id: string
+        }[]
+      }
+      dm_receipts_pair: { Args: { _a: string; _b: string }; Returns: boolean }
+      dm_unsend: { Args: { _id: string }; Returns: undefined }
       enforce_late_shipments: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -14564,6 +14818,10 @@ export type Database = {
           username: string
         }[]
       }
+      purge_expired_message_evidence: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       purge_old_notifications: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -14821,6 +15079,15 @@ export type Database = {
         Args: { _message: string; _story_id: string }
         Returns: undefined
       }
+      report_message: {
+        Args: {
+          _category: string
+          _message: string
+          _reason: string
+          _scope: string
+        }
+        Returns: string
+      }
       request_payout: {
         Args: { _amount_cents: number }
         Returns: {
@@ -15064,6 +15331,16 @@ export type Database = {
         }
       }
       story_is_highlighted: { Args: { _story_id: string }; Returns: boolean }
+      stream_moderation_log: {
+        Args: { _stream: string }
+        Returns: {
+          actor_username: string
+          at: string
+          detail: string
+          kind: string
+          target_username: string
+        }[]
+      }
       submit_appeal_waiver: {
         Args: { p_dispute_id: string; p_statement: string }
         Returns: string
@@ -15113,6 +15390,7 @@ export type Database = {
         Args: { _activity_type?: string; _stream_id: string }
         Returns: undefined
       }
+      touch_presence: { Args: Record<PropertyKey, never>; Returns: undefined }
       trade_action: {
         Args: {
           p_action: string

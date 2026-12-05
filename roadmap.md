@@ -589,7 +589,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] All 13 features built in preview: alerts (push/email/text choices), themes, emoji + reactions, receipts, edit/unsend/mute/block/report, attachments, voice, search, order/listing links, scam and link warnings, online status, typing/recording, live chat upgrades.
 - [x] Database update prepared with rollback; 105 isolated checks pass; full suite 1,589 passed.
 - [x] Codemagic install step fixed for iOS and Android (scripts/ci-install.sh).
-- [ ] Owner approval to apply release-candidates/communications/apply.sql and create the private message-attachments bucket.
+- [x] Owner approved Dec 5 04:51 UTC: applied as 0129 (file identical to the tested apply.sql) and private message-attachments storage created; live grants, rules and triggers read back.
+- [x] Two temporary test members against the live rules: 75 of 75 checks (requests, blocks both ways, receipts and privacy, reactions, edit, unsend, evidence unreadable, safety warnings, attachments, reports, status, mute, live-chat member rules) and 8 of 8 screen checks with both signed in. Test rows removed; evidence records stay by design; one 1-pixel test image remains in private storage.
+- [x] Found and fixed in that check: "Read" and "Delivered" marks were never sent from the screen; message bubble held a button inside a button.
+- [ ] Not yet exercised with real people: host and moderator actions in a running show (pin, remove, mute, ban, slow mode, photo sharing, moderation log), voice recording on a real microphone, push alerts on real phones.
+- [ ] Publish the communication features — only when the owner authorizes it (database is ready; the published site still shows the old message screens).
 - [ ] After approval: apply, two-account preview test of every flow, one consolidated report.
 - [ ] Needs owner: Twilio connection + sending number for text alerts; retention schedule approval; Codemagic run of both workflows.
 
