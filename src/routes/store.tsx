@@ -1,4 +1,5 @@
 import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isPlausibleTracking } from "@/lib/listingScreening";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SellerCommissionCard } from "@/components/SellerCommissionCard";
@@ -245,6 +246,7 @@ function KpiDrillModal({
 
 function SellerHub() {
   const { user, profile } = useAuth();
+  const notifyActivity = useServerFn(notifyActivityFn);
   const tutorial = useTutorialMode();
 
   // Data
@@ -389,11 +391,7 @@ function SellerHub() {
       payment_status: "resolved",
     }).eq("id", o.id);
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({
-      user_id: o.buyer_id, type: "order",
-      body: `Payment for "${o.title}" was marked resolved by the seller.`,
-      link: "/orders",
-    });
+    void notifyActivity({ data: { event: "order_payment_resolved", orderId: o.id, variant: "store" } }).catch(() => {});
     toast.success("Marked resolved");
     load();
   }
@@ -407,7 +405,7 @@ function SellerHub() {
       status: "shipped", tracking_number: tn, carrier: c, shipped_at: new Date().toISOString(),
     }).eq("id", o.id);
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({ user_id: o.buyer_id, type: "order", body: `Your "${o.title}" shipped — ${tn}`, link: "/orders" });
+    // The buyer's "shipped" alert comes from the database when the status changes.
     toast.success("Marked shipped");
     load();
   }
@@ -484,11 +482,7 @@ function SellerHub() {
         status: "shipped", carrier: "USPS (untracked)",
         shipped_at: new Date().toISOString(),
       }).eq("id", o.id);
-      await supabase.from("notifications").insert({
-        user_id: o.buyer_id, type: "order",
-        body: `Your "${o.title}" was sent untracked via USPS letter mail. Allow 3–7 business days.`,
-        link: "/orders",
-      });
+      // The buyer's "shipped" alert comes from the database when the status changes.
       toast.message("Marked as shipped (untracked). Drop in any USPS mailbox.", { duration: 6000 });
       load();
       return;

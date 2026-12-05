@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -46,6 +47,7 @@ function PayBadge({ s }: { s: string }) {
 
 function Orders() {
   const { user, profile } = useAuth();
+  const notifyActivity = useServerFn(notifyActivityFn);
   const [orders, setOrders] = useState<any[]>([]);
   const [paying, setPaying] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Record<string, any>>({});
@@ -130,7 +132,7 @@ function Orders() {
     }
     const { error } = await supabase.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", o.id);
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({ user_id: o.seller_id, type: "order", body: `Buyer marked "${o.title}" as delivered ✅`, link: "/store" });
+    void notifyActivity({ data: { event: "order_delivered", orderId: o.id } }).catch(() => {});
     toast.success("Marked delivered");
     load();
   }

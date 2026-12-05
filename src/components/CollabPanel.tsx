@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { X, Search, UserPlus, Check, Trash2, Mic, MicOff, BadgeCheck, Users2, RotateCcw, XCircle } from "lucide-react";
@@ -21,6 +23,7 @@ export function CollabPanel({
   onClose: () => void;
   maxParticipants?: number;
 }) {
+  const notifyActivity = useServerFn(notifyActivityFn);
   const [tab, setTab] = useState<"invite" | "requests" | "participants">(isHost ? "invite" : "participants");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Profile[]>([]);
@@ -85,11 +88,7 @@ export function CollabPanel({
       if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab");
       return toast.error(error.message);
     }
-    await supabase.from("notifications").insert({
-      user_id: u.id, type: "collab_invite",
-      body: `🤝 @${hostUsername} invited you to collab on their live`,
-      link: `/live/${streamId}`,
-    });
+    void notifyActivity({ data: { event: "collab_invite", streamId, inviteeId: u.id, variant: "collab" } }).catch(() => {});
     toast.success(`Invite sent to @${u.username}`);
     setQ(""); setResults([]);
   }
@@ -124,11 +123,7 @@ export function CollabPanel({
       if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab");
       return toast.error(error.message);
     }
-    await supabase.from("notifications").insert({
-      user_id: inv.invitee_id, type: "collab_invite",
-      body: `🤝 @${hostUsername} invited you to collab on their live`,
-      link: `/live/${streamId}`,
-    });
+    void notifyActivity({ data: { event: "collab_invite", streamId, inviteeId: inv.invitee_id, variant: "collab" } }).catch(() => {});
     toast.success(`Re-invited @${inv.invitee_username}`);
   }
 
@@ -136,13 +131,7 @@ export function CollabPanel({
     const { error } = await supabase.from("stream_collab_join_requests")
       .update({ status }).eq("id", r.id);
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({
-      user_id: r.requester_id, type: "collab_response",
-      body: status === "accepted"
-        ? `✅ @${hostUsername} approved your collab request`
-        : `❌ @${hostUsername} declined your collab request`,
-      link: `/live/${streamId}`,
-    });
+    void notifyActivity({ data: { event: "collab_response", requestId: r.id } }).catch(() => {});
   }
 
   async function requestJoin() {
@@ -158,11 +147,7 @@ export function CollabPanel({
       if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab — verify your account first");
       return toast.error(error.message);
     }
-    await supabase.from("notifications").insert({
-      user_id: hostId, type: "collab_request",
-      body: `🙋 @${prof.username} wants to collab on your live`,
-      link: `/live/${streamId}`,
-    });
+    void notifyActivity({ data: { event: "collab_request", streamId } }).catch(() => {});
     toast.success("Request sent");
     setMyReqStatus("pending");
   }

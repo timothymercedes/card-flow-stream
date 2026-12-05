@@ -1,4 +1,6 @@
 import { CameraCheck } from "@/components/CameraCheck";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { createShow } from "@/lib/liveCreate";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -29,6 +31,7 @@ type ShowStream = {
 
 function ShowOff() {
   const { user, profile } = useAuth();
+  const notifyActivity = useServerFn(notifyActivityFn);
   const tutorial = useTutorialMode();
   const nav = useNavigate();
   const [verified, setVerified] = useState<boolean | null>(null);
@@ -143,13 +146,8 @@ function ShowOff() {
         invitee_id: t.id, invitee_username: t.username,
       }));
       await supabase.from("stream_collab_invites").insert(invites);
-      await supabase.from("notifications").insert(
-        tagged.map((t) => ({
-          user_id: t.id, type: "collab_invite",
-          body: `✨ @${profile.username} invited you to a Flex Live`,
-          link: `/live/${data.id}`,
-        }))
-      );
+      await Promise.all(tagged.map((t) =>
+        notifyActivity({ data: { event: "collab_invite", streamId: data.id, inviteeId: t.id, variant: "flex" } }).catch(() => null)));
     }
     nav({ to: "/live/$id", params: { id: data.id } });
   }

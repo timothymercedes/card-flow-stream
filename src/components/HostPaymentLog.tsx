@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -43,6 +44,7 @@ function classifyOrder(o: Order): Tab | null {
 export function HostPaymentLog({
   streamId, open, onClose,
 }: { streamId: string; open: boolean; onClose: () => void }) {
+  const notifyActivity = useServerFn(notifyActivityFn);
   const [orders, setOrders] = useState<Order[]>([]);
   const [usernames, setUsernames] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<Tab>("processing");
@@ -139,14 +141,10 @@ export function HostPaymentLog({
 
   async function notifyBuyerRetry(o: Order) {
     setBusy(o.id);
-    const { error } = await supabase.from("notifications").insert({
-      user_id: o.buyer_id, type: "payment_failed",
-      body: `❗ Payment for "${o.title}" failed — please retry payment to keep bidding.`,
-      link: "/orders",
-    });
+    const res = await notifyActivity({ data: { event: "payment_retry", orderId: o.id } }).catch(() => null);
     setBusy(null);
-    if (error) return toast.error(error.message);
-    toast.success("Buyer notified to retry");
+    if (!res?.ok) return toast.error("Couldn't notify the buyer. Please try again.");
+    toast.success(res.sent ? "Buyer notified to retry" : "Buyer was already notified recently");
   }
 
   async function blockBidder(o: Order) {
@@ -169,11 +167,7 @@ export function HostPaymentLog({
       // Remove the block, if any
       await supabase.from("live_bid_blocks").delete()
         .eq("stream_id", streamId).eq("user_id", o.buyer_id);
-      await supabase.from("notifications").insert({
-        user_id: o.buyer_id, type: "payment",
-        body: `✓ Payment for "${o.title}" was marked resolved. You can keep bidding.`,
-        link: "/orders",
-      });
+      void notifyActivity({ data: { event: "order_payment_resolved", orderId: o.id, variant: "live" } }).catch(() => {});
     }
     setBusy(null);
     if (error) return toast.error(error.message);

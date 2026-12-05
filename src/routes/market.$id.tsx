@@ -1,4 +1,5 @@
 import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, resolveCardShip } from "@/lib/shippingRules";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
@@ -51,6 +52,7 @@ function fmtCountdown(ms: number) {
 
 function ListingDetail() {
   const { id } = Route.useParams();
+  const notifyActivity = useServerFn(notifyActivityFn);
   const nav = useNavigate();
   const { user, profile } = useAuth();
   const { requireAuth } = useAuthGate();
@@ -184,11 +186,7 @@ function ListingDetail() {
     const key = `notified-below-reserve-${listing.id}`;
     if (typeof window !== "undefined" && window.localStorage.getItem(key)) return;
     (async () => {
-      await supabase.from("notifications").insert({
-        user_id: listing.seller_id, type: "bid",
-        body: `Auction "${listing.title}" ended below reserve. Top bid: $${Number(listing.current_bid || 0).toFixed(0)} — accept or decline.`,
-        link: `/market/${listing.id}`,
-      });
+      await notifyActivity({ data: { event: "below_reserve_ended", listingId: listing.id } }).catch(() => null);
       window.localStorage.setItem(key, "1");
     })();
   }, [listing, user]);
@@ -203,7 +201,7 @@ function ListingDetail() {
     gateIntl(async () => {
       const { error } = await (supabase.rpc as any)("place_listing_bid", { _listing_id: id, _amount: amt });
       if (error) return toast.error(error.message || "Could not place bid");
-      await supabase.from("notifications").insert({ user_id: listing.seller_id, type: "bid", body: `@${profile.username} bid $${amt} on "${listing.title}"`, link: `/market/${id}` });
+      void notifyActivity({ data: { event: "listing_bid", listingId: id } }).catch(() => {});
       setBidAmt(""); load(); toast.success("Bid placed");
     });
   }
@@ -218,15 +216,15 @@ function ListingDetail() {
     if (dup) return toast.error("You already offered that amount");
     gateIntl(async () => {
       const expiresAt = new Date(Date.now() + offerExpiresInHours * 3600 * 1000).toISOString();
-      const { error } = await supabase.from("offers").insert({
+      const { data: newOffer, error } = await supabase.from("offers").insert({
         listing_id: id, buyer_id: profile.id, buyer_username: profile.username, seller_id: listing.seller_id, amount: amt, expires_at: expiresAt,
-      });
+      }).select("id").single();
       if (error) {
         if (error.message?.includes("greater than $1")) return toast.error("Offer must be more than $1");
         if (error.code === "23505") return toast.error("You already offered that amount");
         return toast.error(error.message);
       }
-      await supabase.from("notifications").insert({ user_id: listing.seller_id, type: "offer", body: `@${profile.username} offered $${amt} on "${listing.title}"`, link: `/market/${id}` });
+      if (newOffer?.id) void notifyActivity({ data: { event: "listing_offer", offerId: newOffer.id } }).catch(() => {});
       setOfferAmt(""); load(); toast.success("Offer sent");
     });
   }
@@ -274,7 +272,7 @@ function ListingDetail() {
       if (error.message?.includes("inventory")) return toast.error(error.message);
       return toast.error(error.message);
     }
-    await supabase.from("notifications").insert({ user_id: listing.seller_id, type: "order", body: `New order from @${profile!.username} for "${listing.title}"`, link: "/orders" });
+    void notifyActivity({ data: { event: "listing_order", listingId: id } }).catch(() => {});
     setShowShip(false);
     if (cartMode === "cart") {
       toast.success("Added to cart");
@@ -290,23 +288,21 @@ function ListingDetail() {
       const { error } = await (supabase.rpc as any)("accept_listing_offer", { _offer_id: o.id });
       if (error) return toast.error(error.message || "Could not accept offer");
       recordPolicyAcceptance({ data: { context: "offer_accept", listingId: id, metadata: { amount: o.amount, buyer_id: o.buyer_id } } }).catch(() => {});
+      void notifyActivity({ data: { event: "offer_response", offerId: o.id } }).catch(() => {});
       toast.success("Offer accepted — listing closed");
       load();
       return;
     }
-    await supabase.from("offers").update({ status }).eq("id", o.id);
-    await supabase.from("notifications").insert({ user_id: o.buyer_id, type: "offer", body: `Your offer of $${o.amount} on "${listing.title}" was ${status}`, link: `/market/${id}` });
+    const { error: respondErr } = await supabase.from("offers").update({ status }).eq("id", o.id);
+    if (respondErr) return toast.error(respondErr.message);
+    void notifyActivity({ data: { event: "offer_response", offerId: o.id } }).catch(() => {});
     load();
   }
 
   async function acceptTopBidBelowReserve() {
     if (!listing?.top_bidder_id || !listing?.current_bid) return toast.error("No bids yet");
     await supabase.from("listings").update({ auction_status: "accepted_below_reserve" }).eq("id", id);
-    await supabase.from("notifications").insert({
-      user_id: listing.top_bidder_id, type: "bid",
-      body: `Seller accepted your $${listing.current_bid} bid on "${listing.title}" — complete checkout!`,
-      link: `/market/${id}`,
-    });
+    void notifyActivity({ data: { event: "below_reserve_decision", listingId: id } }).catch(() => {});
     toast.success("Top bidder notified");
     load();
   }
@@ -315,11 +311,7 @@ function ListingDetail() {
     if (!listing) return;
     await supabase.from("listings").update({ auction_status: "declined_below_reserve" }).eq("id", id);
     if (listing.top_bidder_id) {
-      await supabase.from("notifications").insert({
-        user_id: listing.top_bidder_id, type: "bid",
-        body: `Seller declined your $${listing.current_bid} bid on "${listing.title}" — reserve not met`,
-        link: `/market/${id}`,
-      });
+      void notifyActivity({ data: { event: "below_reserve_decision", listingId: id } }).catch(() => {});
     }
     toast.success("Bid declined");
     load();

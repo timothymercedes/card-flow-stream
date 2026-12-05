@@ -137,11 +137,6 @@ function StoreContent() {
       setIsFollowing(true);
       setFollowPrefs({ notify_on_live: true, notify_new_listing: true, notify_auction_start: true, notify_promotions: true });
       setFollowers((c) => c + 1);
-      await supabase.from("notifications").insert({
-        user_id: seller.id, type: "follow",
-        body: `@${myProfile.username} started following you`,
-        link: `/@${myProfile.username}`,
-      });
       if (pushSupported()) {
         ensurePushSubscribed(user.id).then((r) => {
           if (r.ok) toast.success(`You'll get a ping when @${seller.username} goes live`);

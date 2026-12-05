@@ -1,4 +1,5 @@
 import { AuctionHype } from "@/components/AuctionHype";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { MatureRoomGate } from "@/components/MatureRoomGate";
 import { FlexSoundboard, FlexVaultSpotlightPicker } from "@/components/FlexLoungeTools";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -212,6 +213,7 @@ function RemoteStreamVideo({
 
 function LiveDetail() {
   const { id } = Route.useParams();
+  const notifyActivity = useServerFn(notifyActivityFn);
   const nav = useNavigate();
   const { user, profile } = useAuth();
   const activeViewer = useRef(user?.id);
@@ -2305,12 +2307,7 @@ function LiveDetail() {
         return toast.error(`@${u.username} already has a pending invite`);
       return toast.error(error.message);
     }
-    await supabase.from("notifications").insert({
-      user_id: u.id,
-      type: "collab_invite",
-      body: `🤝 @${profile.username} invited you to co-host "${stream.title}"`,
-      link: `/live/${id}`,
-    });
+    void notifyActivity({ data: { event: "collab_invite", streamId: id, inviteeId: u.id, variant: "cohost" } }).catch(() => {});
     toast.success(`Invite sent to @${u.username}`);
     setModSearchQ("");
     setModSearchRes([]);
@@ -2647,22 +2644,8 @@ function LiveDetail() {
         await sendMsg(`💥 SUDDEN-DEATH WIN — @${profile.username} took it for $${amount}!`, true);
       }
       await sendMsg(`💎 ${profile.username} bid $${amount}`, true);
-      if (stream.seller_id !== user.id) {
-        supabase.from("notifications").insert({
-          user_id: stream.seller_id,
-          type: "bid",
-          body: `@${profile.username} bid $${amount} on "${stream.current_item || stream.title}"`,
-          link: `/live/${id}`,
-        }).then(() => null);
-      }
-      if (prevBidder && prevBidder !== user.id) {
-        supabase.from("notifications").insert({
-          user_id: prevBidder,
-          type: "outbid",
-          body: `You were outbid on "${stream.current_item || stream.title}" — now $${amount}`,
-          link: `/live/${id}`,
-        }).then(() => null);
-      }
+      // Seller and the outbid member are told by the server, which re-reads the show's real top bid.
+      void notifyActivity({ data: { event: "live_bid", streamId: id, ...(prevBidder && prevBidder !== user.id ? { previousBidderId: prevBidder } : {}) } }).catch(() => {});
       // Notify the new top bidder they're winning
       supabase.from("notifications").insert({
         user_id: user.id,
@@ -3316,12 +3299,7 @@ function LiveDetail() {
       recipient_id: recipientId,
       content,
     });
-    await supabase.from("notifications").insert({
-      user_id: recipientId,
-      type: "share",
-      body: `@${profile.username} shared a live with you`,
-      link,
-    });
+    void notifyActivity({ data: { event: "share_live", streamId: id, recipientId } }).catch(() => {});
     toast.success(`Shared with @${recipientUsername}`);
     setShareOpen(false);
     setShareQuery("");
@@ -3358,22 +3336,17 @@ function LiveDetail() {
     const remaining = 50 - mySpent;
     if (amt > remaining)
       return toast.error(`You have $${remaining} shout-out budget left for this stream`);
-    const { error } = await supabase.from("stream_shoutouts").insert({
+    const { data: shout, error } = await supabase.from("stream_shoutouts").insert({
       stream_id: id,
       seller_id: stream.seller_id,
       buyer_id: user.id,
       buyer_username: profile.username,
       message: msg,
       amount: amt,
-    });
+    }).select("id").single();
     if (error) return toast.error(error.message);
     await sendMsg(`📣 @${profile.username} sent a $${amt} shout-out: "${msg}"`, true);
-    await supabase.from("notifications").insert({
-      user_id: stream.seller_id,
-      type: "shoutout",
-      body: `📣 @${profile.username} ($${amt}): "${msg}"`,
-      link: `/live/${id}`,
-    });
+    if (shout?.id) void notifyActivity({ data: { event: "shoutout", shoutoutId: shout.id } }).catch(() => {});
     toast.success("Shout-out sent! (safe mode — no real charge)");
     setShoutoutOpen(false);
     setShoutoutMsg("");

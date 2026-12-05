@@ -97,6 +97,8 @@ function Admin() {
   const [reportStatus, setReportStatus] = useState<"open" | "all">("open");
   const [banForm, setBanForm] = useState({ user_id: "", username: "", reason: "", type: "suspension", days: "7" });
   const [roles, setRoles] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null }[]>([]);
+  const [rolesListState, setRolesListState] = useState<"loading" | "ready" | "error">("loading");
+  const [profilesUnavailable, setProfilesUnavailable] = useState(false);
   const [activityFor, setActivityFor] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null } | null>(null);
   const [roleForm, setRoleForm] = useState({ username: "", role: "moderator" as Role });
   const [orders, setOrders] = useState<any[]>([]);
@@ -148,14 +150,19 @@ function Admin() {
   }
 
   async function loadRoles() {
-    const { data } = await supabase.from("user_roles").select("user_id, role, created_at");
+    setRolesListState("loading");
+    const { data, error } = await supabase.from("user_roles").select("user_id, role, created_at");
+    if (error) { setRolesListState("error"); return; }
     const list = (data || []) as { user_id: string; role: Role; created_at: string | null }[];
-    if (list.length === 0) { setRoles([]); return; }
-    const { data: profs } = await supabase.from("profiles").select("id, username").in("id", list.map(r => r.user_id));
+    if (list.length === 0) { setRoles([]); setProfilesUnavailable(false); setRolesListState("ready"); return; }
+    // Profile links are resolved from each role's user_id, never from the typed/displayed name.
+    const { data: profs, error: profErr } = await supabase.from("profiles").select("id, username").in("id", [...new Set(list.map(r => r.user_id))]);
+    setProfilesUnavailable(!!profErr);
     const map = new Map((profs || []).map((p: any) => [p.id, p.username]));
     setRoles(list.map(r => ({ ...r, username: map.get(r.user_id) })).sort((a, b) =>
       (["owner","admin","moderator","support"].indexOf(a.role) - ["owner","admin","moderator","support"].indexOf(b.role))
     ));
+    setRolesListState("ready");
   }
 
   async function assignRole() {
@@ -942,7 +949,16 @@ function Admin() {
                       {r.role === "owner" && <Crown className="h-3 w-3" />} {r.role}
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold">@{r.username || r.user_id.slice(0, 8)}</p>
+                      {r.username ? (
+                        <Link to="/@{$username}" params={{ username: r.username }} aria-label={`Open @${r.username}'s profile`}
+                          className="block truncate text-xs font-bold text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:text-primary hover:decoration-primary focus-visible:text-primary">
+                          @{r.username}
+                        </Link>
+                      ) : (
+                        <p className="truncate text-xs font-bold text-muted-foreground" title={r.user_id}>
+                          {profilesUnavailable ? "Profile couldn't load" : "No profile found"} · {r.user_id.slice(0, 8)}
+                        </p>
+                      )}
                       <p className="truncate text-[10px] text-muted-foreground">{formatAssigned(r.created_at)}</p>
                     </div>
                   </div>
@@ -955,7 +971,18 @@ function Admin() {
                   )}
                 </div>
               ))}
-              {roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No role assignments.</p>}
+              {rolesListState === "loading" && roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground" role="status">Loading team roles…</p>}
+              {rolesListState === "error" && (
+                <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
+                  Team roles couldn't load. <button onClick={() => void loadRoles()} className="font-bold underline">Try again</button>
+                </div>
+              )}
+              {profilesUnavailable && rolesListState === "ready" && (
+                <div role="alert" className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+                  Some profile names couldn't load, so their links are unavailable. <button onClick={() => void loadRoles()} className="font-bold underline">Try again</button>
+                </div>
+              )}
+              {rolesListState === "ready" && roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No role assignments.</p>}
               <StaffActivityDrawer staff={activityFor} onOpenChange={(o) => { if (!o) setActivityFor(null); }} />
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -52,6 +53,7 @@ interface Props {
 
 export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
   const { user, profile } = useAuth();
+  const notifyActivity = useServerFn(notifyActivityFn);
   const cancelOrderServer = useServerFn(cancelOrderAction);
   const [cancellation, setCancellation] = useState<CancellationRecord | null>(null);
   const [reason, setReason] = useState("");
@@ -98,13 +100,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
     if (error) return toast.error(error.message);
     const otherId = role === "buyer" ? order.seller_id : order.buyer_id;
     if (otherId) {
-      await supabase.from("notifications").insert({
-        user_id: otherId,
-        sender_id: user.id,
-        type: "order",
-        body: `${profile?.username || "User"} requested cancellation on "${order.title}"`,
-        link: role === "buyer" ? "/store" : "/orders",
-      });
+      void notifyActivity({ data: { event: "order_cancel_request", orderId: order.id } }).catch(() => {});
     }
     toast.success("Cancellation request sent");
     setReason("");

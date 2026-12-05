@@ -18,6 +18,12 @@
 
 # Current work
 
+## Fix-everything pass (Dec 5, 2026, afternoon)
+- [x] Admin Roles tab: every username opens that exact person's profile (resolved by their account, not the typed name); loading, error and missing-profile states; View activity and role controls unchanged. Checked as a separate admin at desktop and phone size (owner, two admins)
+- [x] Alerts to other members (bids, offers, offer answers, orders, cancellations, payment reminders, live co-host/collab invites and requests, shares, shout-outs) were silently refused for non-staff; now sent by the server after it re-checks the real record. Offer alert checked end to end with two test members
+- [x] Story Highlights failed to load on every profile (looping read rule) — fixed in the live database (0132, owner-approved); rollback in release-candidates/story-highlights-recursion
+- [ ] Owner-side live checks of the alerts on a real show (needs a live show)
+
 ## Coordinated completion pass (Dec 5, 2026) — report in Files: PullBid-Live-Completion-Report-2026-12-05.md
 - [x] Walked 89 pages signed in and 39 signed out, at desktop and phone size; no crashes, no sideways scrolling
 - [x] Fixed: public Status page showed "Major outage" to every visitor; seller packing queue never loaded (and would have listed unpaid/cancelled orders); Vault totals overlapped on small phones; visitors hit refused requests on Home, Discover, listings and feed; demo accounts showed on Discover; site title and installed-app name said "Live Card Auctions"

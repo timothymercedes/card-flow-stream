@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { X, Search, Users, BadgeCheck, Shield, UserPlus } from "lucide-react";
@@ -27,6 +29,7 @@ export function ViewerListModal({
   modIds: Set<string>;
   onClose: () => void;
 }) {
+  const notifyActivity = useServerFn(notifyActivityFn);
   const [viewers, setViewers] = useState<(PresenceUser & { joined_at_ms: number })[]>([]);
   const [verifiedMap, setVerifiedMap] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState("");
@@ -99,11 +102,7 @@ export function ViewerListModal({
       if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab");
       return toast.error(error.message);
     }
-    await supabase.from("notifications").insert({
-      user_id: v.user_id, type: "collab_invite",
-      body: `🤝 @${hostUsername} invited you to collab on their live`,
-      link: `/live/${streamId}`,
-    });
+    void notifyActivity({ data: { event: "collab_invite", streamId, inviteeId: v.user_id, variant: "collab" } }).catch(() => {});
     toast.success(`Invite sent to @${v.username}`);
   }
 

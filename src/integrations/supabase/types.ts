@@ -15330,6 +15330,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      story_highlight_has_visible_item: {
+        Args: { _highlight_id: string }
+        Returns: boolean
+      }
       story_is_highlighted: { Args: { _story_id: string }; Returns: boolean }
       stream_moderation_log: {
         Args: { _stream: string }

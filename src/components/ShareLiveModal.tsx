@@ -15,6 +15,8 @@
  * one-tap deep-link back to the stream.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
@@ -51,6 +53,7 @@ export function ShareLiveModal({
   sellerUsername?: string | null;
   isLive?: boolean;
 }) {
+  const notifyActivity = useServerFn(notifyActivityFn);
   const { user, profile } = useAuth();
   const { requireAuth } = useAuthGate();
   const [follows, setFollows] = useState<Recipient[]>([]);
@@ -178,12 +181,7 @@ export function ShareLiveModal({
       content,
     });
     if (error) return toast.error(error.message);
-    await supabase.from("notifications").insert({
-      user_id: r.id,
-      type: "share_live",
-      body: `@${profile.username} shared a LIVE auction with you — tap to join`,
-      link: `/live/${streamId}`,
-    });
+    void notifyActivity({ data: { event: "share_live", streamId, recipientId: r.id } }).catch(() => {});
     // Best-effort referral tracking (silently ignored if table absent)
     try {
       await supabase.from("share_events" as any).insert({
