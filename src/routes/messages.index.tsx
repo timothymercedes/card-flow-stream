@@ -7,9 +7,10 @@ import { MessageCircle, Search, Inbox, Check, X as XIcon, PenSquare, BellOff } f
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
-import { useRealtimeChannel } from "@/lib/realtime";
+import { useInbox } from "@/hooks/useInbox";
+import { fetchMutualFollowIds } from "@/lib/inbox";
 import { usePresence } from "@/hooks/useConversationSignals";
-import { isMissingSchema, NOT_READY_MSG, showsInChats } from "@/lib/messaging";
+import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
 
 export const Route = createFileRoute("/messages/")({ component: Messages });
 
@@ -18,8 +19,7 @@ function Messages() {
   const nav = useNavigate();
   const notifyRequest = useServerFn(notifyMessageRequestFn);
   const [tab, setTab] = useState<"chats" | "requests">("chats");
-  const [threads, setThreads] = useState<any[]>([]);
-  const [requests, setRequests] = useState<any[]>([]);
+  const { threads, requests, reload: load } = useInbox(user?.id, "dm-list");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -32,51 +32,13 @@ function Messages() {
   const [finding, setFinding] = useState(false);
   const presence = usePresence(threads.map((t) => t.uid));
 
-  async function load() {
-    if (!user) return;
-    const { data: reqRows } = await supabase.from("message_requests").select("*")
-      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`);
-    const acceptedPairs = new Set((reqRows || []).filter((r) => r.status === "accepted").map((r) => [r.sender_id, r.recipient_id].sort().join("-")));
-    // Requests you sent that are still waiting: your own conversation stays listed in Chats.
-    const waiting = new Map((reqRows || []).filter((r) => r.status === "pending" && r.sender_id === user.id).map((r) => [r.recipient_id as string, r]));
-
-    const { data } = await supabase.from("direct_messages").select("*")
-      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
-      .order("created_at", { ascending: false });
-    // Mark everything that reached this device as delivered; per-conversation mute and unread markers are the member's own.
-    (supabase.rpc as any)("dm_mark_delivered").then(() => {});
-    const { data: mine } = await (supabase as any).from("dm_conversation_settings").select("other_id, muted, last_read_at").eq("user_id", user.id);
-    const settingsBy = new Map<string, any>(((mine as any[]) || []).map((r) => [r.other_id, r]));
-    const map = new Map<string, any>();
-    const unread = new Map<string, number>();
-    for (const m of (data || []) as any[]) {
-      const other = m.sender_id === user.id ? m.recipient_id : m.sender_id;
-      const key = [m.sender_id, m.recipient_id].sort().join("-");
-      // Buyer/seller conversations about an order need no request.
-      if (!showsInChats({ accepted: acceptedPairs.has(key), aboutOrder: m.context_type === "order", iSentPendingRequest: waiting.has(other) })) continue;
-      if (!waiting.has(other)) acceptedPairs.add(key);
-      if (!map.has(other)) map.set(other, m);
-      const lastRead = settingsBy.get(other)?.last_read_at;
-      if (m.recipient_id === user.id && !m.read && !m.deleted_at && (!lastRead || m.created_at > lastRead)) unread.set(other, (unread.get(other) || 0) + 1);
-    }
-    // A request sent from Compose with no message yet still shows, so it is never lost.
-    for (const [rid, r] of waiting) if (!map.has(rid)) map.set(rid, { sender_id: user.id, recipient_id: rid, content: (r as any).request_message || "Message request sent", created_at: r.last_request_at });
-    const otherIds = [...map.entries()].sort((a, b) => String(b[1].created_at).localeCompare(String(a[1].created_at))).map(([id]) => id);
-    if (otherIds.length) {
-      const { data: profs } = await (supabase.rpc as any)("public_profiles_by_ids", { _ids: otherIds });
-      const byId = Object.fromEntries((profs || []).map((p: any) => [p.id, p]));
-      setThreads(otherIds.map((uid) => ({ uid, msg: map.get(uid), profile: byId[uid], unread: unread.get(uid) || 0, muted: !!settingsBy.get(uid)?.muted, pending: waiting.has(uid) })));
-    } else setThreads([]);
-
-    const { data: reqs } = await supabase.from("message_requests").select("*")
-      .eq("recipient_id", user.id).eq("status", "pending").order("last_request_at", { ascending: false });
-    setRequests(reqs || []);
+  // Members who follow each other go straight to the conversation; nobody has to accept anything.
+  async function openIfMutual(otherId: string) {
+    if (!user || !(await fetchMutualFollowIds(user.id, [otherId])).has(otherId)) return false;
+    setComposeOpen(false); setComposeTarget(null); setComposeMsg(""); setQuery(""); setResults([]);
+    nav({ to: "/messages/$userId", params: { userId: otherId } });
+    return true;
   }
-
-  useEffect(() => { if (user) load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user]);
-  useRealtimeChannel({ name: `dm-list-${user?.id ?? "anon"}`, enabled: !!user }, (ch) => ch
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "direct_messages" } as any, () => load())
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "message_requests" } as any, () => load()));
 
   useEffect(() => {
     if (!query.trim()) return setResults([]);
@@ -111,6 +73,7 @@ function Messages() {
   async function sendRequest(otherId: string, otherName: string, message?: string) {
     if (!user || !profile) return;
     const msg = (message || "").trim() || null;
+    if (await openIfMutual(otherId)) return;
     // Check if pair already exists
     const { data: existing } = await supabase.from("message_requests").select("*")
       .or(`and(sender_id.eq.${user.id},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${user.id})`)
@@ -283,7 +246,7 @@ function Messages() {
                   {results.map((p) => (
                     <button
                       key={p.id}
-                      onClick={() => setComposeTarget({ id: p.id, username: p.username })}
+                      onClick={async () => { if (!(await openIfMutual(p.id))) setComposeTarget({ id: p.id, username: p.username }); }}
                       className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
                     >
                       <span>@{p.username}</span>

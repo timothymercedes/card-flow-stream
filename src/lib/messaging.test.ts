@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  showsInChats,
+  showsInChats, isMutualFollow, requestState,
   attachmentProblem, canEdit, eventChannelOn, isEmojiOnly, lastActiveLabel, mentionedUsernames,
   outsideLinks, privateShowPhotoAllowed, receiptState, sniffMatches,
 } from "./messaging";
@@ -97,5 +97,33 @@ describe("messaging rules", () => {
     expect(showsInChats({ ...none, aboutOrder: true })).toBe(true);
     // A request someone else sent me stays under Requests until I accept it.
     expect(showsInChats(none)).toBe(false);
+  });
+});
+
+describe("members who follow each other need no message request", () => {
+  const me = "me", them = "them";
+  it("counts a follow in both directions only", () => {
+    expect(isMutualFollow([{ follower_id: me, followee_id: them }, { follower_id: them, followee_id: me }], me, them)).toBe(true);
+    expect(isMutualFollow([{ follower_id: me, followee_id: them }], me, them)).toBe(false);
+    expect(isMutualFollow([{ follower_id: them, followee_id: me }], me, them)).toBe(false);
+    expect(isMutualFollow([{ follower_id: me, followee_id: "x" }, { follower_id: them, followee_id: me }], me, them)).toBe(false);
+  });
+  it("accepts a waiting request from a mutual follower instead of asking", () => {
+    expect(requestState({ status: "pending", sender_id: them }, me, true)).toEqual({ canSend: true, waiting: false, acceptNow: true });
+  });
+  it("still asks when the two do not follow each other", () => {
+    expect(requestState({ status: "pending", sender_id: them }, me, false)).toEqual({ canSend: false, waiting: false, acceptNow: false });
+    expect(requestState({ status: "pending", sender_id: me }, me, false)).toEqual({ canSend: true, waiting: true, acceptNow: false });
+  });
+  it("never shows a mutual follower their message as waiting", () => {
+    expect(requestState({ status: "pending", sender_id: me }, me, true)).toEqual({ canSend: true, waiting: false, acceptNow: false });
+  });
+  it("keeps a declined request declined even between mutual followers", () => {
+    expect(requestState({ status: "declined", sender_id: them }, me, true).canSend).toBe(false);
+    expect(requestState({ status: "declined", sender_id: me }, me, true).canSend).toBe(false);
+  });
+  it("lets anyone write when nothing or an accepted request exists", () => {
+    expect(requestState(null, me, false).canSend).toBe(true);
+    expect(requestState({ status: "accepted", sender_id: them }, me, false)).toEqual({ canSend: true, waiting: false, acceptNow: false });
   });
 });

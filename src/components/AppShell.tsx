@@ -24,6 +24,8 @@ import {
 import { AdminAlertBanner } from "@/components/AdminAlertBanner";
 import { AccountHoldBanner } from "@/components/AccountHoldBanner";
 import { HelpBubble } from "@/components/HelpBubble";
+import { MessagesBubble } from "@/components/MessagesBubble";
+import { useInbox } from "@/hooks/useInbox";
 import { ReturnToLiveBadge } from "@/components/ReturnToLiveBadge";
 import { FeedbackWidget, openFeedback } from "@/components/FeedbackWidget";
 import { SellMenu } from "@/components/SellMenu";
@@ -69,8 +71,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = useNavigate();
   const { user, profile, signOut } = useAuth();
   usePresenceHeartbeat(user?.id);
+  const onMessages = loc.pathname.startsWith("/messages");
   const tutorial = useTutorialMode();
   const { t } = useTranslation();
+  const inbox = useInbox(user?.id, "dm-shell", !tutorial);
   const [isSeller, setIsSeller] = useState(false);
   const [isStaff, setIsStaff] = useState(false);
   const [staffTitle, setStaffTitle] = useState("Admin Portal");
@@ -192,6 +196,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex shrink-0 items-center gap-1">
             <SellMenu />
             {!tutorial && user && isStaff && <AdminAlertBadge />}
+            {!tutorial && user && (
+              <Link to="/messages" aria-label={inbox.unread > 0 ? `Messages, ${inbox.unread} unread` : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 lg:hidden xl:inline-flex ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                {inbox.unread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground sm:right-0 sm:top-0">{inbox.unread > 99 ? "99+" : inbox.unread}</span>}
+              </Link>
+            )}
             {!tutorial && user && <NotificationBell />}
             {!tutorial && user && <XPBadge />}
             {/* Desktop-only quick actions */}
@@ -275,6 +285,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Link to="/@{$username}" params={{ username: profile.username }}><UserCircle className="mr-2 h-4 w-4 text-primary" />{t("nav.personalProfile", "My Profile")}</Link>
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem asChild>
+                  <Link to="/messages"><MessageCircle className="mr-2 h-4 w-4 text-primary" />{t("nav.chat", "Messages")}{inbox.unread > 0 && <span className="ml-auto rounded-full bg-live px-1.5 text-[10px] font-bold text-live-foreground">{inbox.unread}</span>}</Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/vault"><Lock className="mr-2 h-4 w-4 text-primary" />{t("nav.myVault", "My Vault")}</Link>
                 </DropdownMenuItem>
@@ -430,6 +443,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* ========== Global widgets ========== */}
       {!tutorial && <HelpBubble />}
+      {!tutorial && user && !onMessages && <MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} />}
       {!tutorial && <NotifyPrompt />}
       {!tutorial && <ReturnToLiveBadge />}
       {!tutorial && <FeedbackWidget />}

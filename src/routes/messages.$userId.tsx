@@ -21,7 +21,9 @@ import { notifyDirectMessageFn, notifyReactionFn } from "@/lib/commNotify.functi
 import {
   ATTACHMENT_ACCEPT, CONVERSATION_THEMES, NOT_READY_MSG, QUICK_REACTIONS, attachmentKindOf, attachmentProblem, canEdit,
   isEmojiOnly, isMissingSchema, lastActiveLabel, outsideLinks, receiptState, safetyNotice, themeFor, type ThemeKey,
+  requestState,
 } from "@/lib/messaging";
+import { fetchMutualFollowIds } from "@/lib/inbox";
 
 export const Route = createFileRoute("/messages/$userId")({
   validateSearch: (s: Record<string, unknown>): { ctx?: string } => (typeof s["ctx"] === "string" ? { ctx: s["ctx"] } : {}),
@@ -93,12 +95,16 @@ function ChatThread() {
     (async () => {
       const { data } = await supabase.from("message_requests").select("*").or(pair).maybeSingle();
       // Allowed when accepted, or when you sent the pending request (your first messages are the request). The database enforces the same rule.
+      // Members who follow each other need no request: one waiting for you is accepted here, with your own permission.
+      const mutual = data?.status === "pending" && (await fetchMutualFollowIds(user.id, [userId])).has(userId);
+      const state = requestState(data, user.id, mutual);
+      if (state.acceptNow && data) {
+        const { error } = await supabase.from("message_requests").update({ status: "accepted" }).eq("id", data.id);
+        if (error) state.canSend = false;
+      }
       noRequest.current = !data;
-      setWaiting(data?.status === "pending" && data.sender_id === user.id);
-      if (data?.status === "accepted") setAccepted(true);
-      else if (data?.status === "pending" && data.sender_id === user.id) setAccepted(true);
-      else if (!data) setAccepted(true);
-      else setAccepted(false);
+      setWaiting(state.waiting);
+      setAccepted(state.canSend);
     })();
     void load();
     db.from("user_blocks").select("blocker_id").eq("blocker_id", user.id).eq("blocked_id", userId).maybeSingle().then(({ data }: any) => setBlockedByMe(!!data));

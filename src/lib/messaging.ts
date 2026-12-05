@@ -172,3 +172,22 @@ export function privateShowPhotoAllowed(
 export function showsInChats(c: { accepted: boolean; aboutOrder: boolean; iSentPendingRequest: boolean }): boolean {
   return c.accepted || c.aboutOrder || c.iSentPendingRequest;
 }
+
+type FollowRow = { follower_id: string; followee_id: string };
+
+/** Two members who follow each other. */
+export function isMutualFollow(rows: FollowRow[], me: string, other: string): boolean {
+  return rows.some((r) => r.follower_id === me && r.followee_id === other) && rows.some((r) => r.follower_id === other && r.followee_id === me);
+}
+
+/**
+ * What a member may do in a conversation given the request between the two.
+ * Members who follow each other need no request: one still waiting is accepted on the receiving side (acceptNow)
+ * and never shown as waiting on the sending side. A declined request stays declined.
+ */
+export function requestState(req: { status: string; sender_id: string } | null | undefined, me: string, mutual: boolean): { canSend: boolean; waiting: boolean; acceptNow: boolean } {
+  if (!req || req.status === "accepted") return { canSend: true, waiting: false, acceptNow: false };
+  if (req.status !== "pending") return { canSend: false, waiting: false, acceptNow: false };
+  if (req.sender_id === me) return { canSend: true, waiting: !mutual, acceptNow: false };
+  return { canSend: mutual, waiting: false, acceptNow: mutual };
+}

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { fetchMutualFollowIds } from "@/lib/inbox";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -153,7 +154,8 @@ function StoreContent() {
     const { data: existing } = await supabase.from("message_requests").select("*")
       .or(`and(sender_id.eq.${user.id},recipient_id.eq.${seller.id}),and(sender_id.eq.${seller.id},recipient_id.eq.${user.id})`)
       .maybeSingle();
-    if (!existing) {
+    // Members who follow each other go straight to the conversation without a request.
+    if (!existing && !(await fetchMutualFollowIds(user.id, [seller.id])).has(seller.id)) {
       await supabase.from("message_requests").insert({
         sender_id: user.id, sender_username: myProfile.username, recipient_id: seller.id,
       });
