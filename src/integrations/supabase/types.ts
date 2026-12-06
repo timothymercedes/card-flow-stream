@@ -14726,6 +14726,16 @@ export type Database = {
           xp_bonus: number
         }[]
       }
+      order_addresses: {
+        Args: { _order_ids: string[] }
+        Returns: {
+          order_id: string
+          ship_address: string
+          ship_city: string
+          ship_name: string
+          ship_zip: string
+        }[]
+      }
       order_merch_cents: {
         Args: { _amount: number; _shipping: number }
         Returns: number

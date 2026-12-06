@@ -953,6 +953,13 @@
       "when": 1796498469014,
       "tag": "0135_sale_show_seller_approval_and_owner_only_reward_boost_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1796516361196,
+      "tag": "0136_order_addresses_lookup",
+      "breakpoints": true
     }
   ]
 }
