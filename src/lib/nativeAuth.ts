@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isNative, nativePlatform } from "@/lib/capacitor";
 import { authDiagnostic } from "@/lib/authDiagnostics";
 import { getNativeAuthRuntimeConfig } from "@/lib/nativeAuthConfig.functions";
+import { isValidGoogleClientId, validGoogleClientId } from "@/lib/googleClientId";
 
 const BUILD_GOOGLE_WEB_CLIENT_ID = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined;
 const BUILD_GOOGLE_IOS_CLIENT_ID = import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID as string | undefined;
@@ -35,14 +36,22 @@ function present(value?: string) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function googleSource(buildValue: string | undefined, runtimeValue: string | undefined, runtimeKey: string | undefined) {
+  if (isValidGoogleClientId(buildValue)) return "web bundle";
+  if (isValidGoogleClientId(runtimeValue)) return runtimeKey || "runtime";
+  return present(buildValue) || present(runtimeValue) ? "invalid (ignored)" : "missing";
+}
+
 function resolvedConfig() {
   return {
-    googleWebClientId: present(BUILD_GOOGLE_WEB_CLIENT_ID) ? BUILD_GOOGLE_WEB_CLIENT_ID : runtimeConfig?.googleWebClientId,
-    googleIosClientId: present(BUILD_GOOGLE_IOS_CLIENT_ID) ? BUILD_GOOGLE_IOS_CLIENT_ID : runtimeConfig?.googleIosClientId,
+    // Google IDs are used only when they are real client IDs; a placeholder or
+    // malformed value is treated as missing so the native SDK is never started.
+    googleWebClientId: validGoogleClientId(BUILD_GOOGLE_WEB_CLIENT_ID) ?? validGoogleClientId(runtimeConfig?.googleWebClientId),
+    googleIosClientId: validGoogleClientId(BUILD_GOOGLE_IOS_CLIENT_ID) ?? validGoogleClientId(runtimeConfig?.googleIosClientId),
     appleServicesId: present(BUILD_APPLE_SERVICES_ID) ? BUILD_APPLE_SERVICES_ID : runtimeConfig?.appleServicesId,
     sources: {
-      googleWebClientId: present(BUILD_GOOGLE_WEB_CLIENT_ID) ? "web bundle" : runtimeConfig?.sourceKeys.googleWebClientId || "missing",
-      googleIosClientId: present(BUILD_GOOGLE_IOS_CLIENT_ID) ? "web bundle" : runtimeConfig?.sourceKeys.googleIosClientId || "missing",
+      googleWebClientId: googleSource(BUILD_GOOGLE_WEB_CLIENT_ID, runtimeConfig?.googleWebClientId, runtimeConfig?.sourceKeys.googleWebClientId),
+      googleIosClientId: googleSource(BUILD_GOOGLE_IOS_CLIENT_ID, runtimeConfig?.googleIosClientId, runtimeConfig?.sourceKeys.googleIosClientId),
       appleServicesId: present(BUILD_APPLE_SERVICES_ID) ? "web bundle" : runtimeConfig?.sourceKeys.appleServicesId || "missing",
     },
   };
@@ -50,7 +59,11 @@ function resolvedConfig() {
 
 function providerConfigured(provider: "google" | "apple", cfg = resolvedConfig()): boolean {
   const platform = nativePlatform();
-  if (provider === "google") return platform === "ios" ? present(cfg.googleWebClientId) && present(cfg.googleIosClientId) : present(cfg.googleWebClientId);
+  if (provider === "google") {
+    return platform === "ios"
+      ? isValidGoogleClientId(cfg.googleWebClientId) && isValidGoogleClientId(cfg.googleIosClientId)
+      : isValidGoogleClientId(cfg.googleWebClientId);
+  }
   if (provider === "apple") return platform === "ios" || present(cfg.appleServicesId);
   return false;
 }
@@ -108,8 +121,10 @@ async function ensureInit() {
   if (initialized) return;
   const cfg = resolvedConfig();
   const { SocialLogin } = await import("@capgo/capacitor-social-login");
+  // Hand Google to the native SDK only with a complete, valid configuration.
+  const googleReady = providerConfigured("google", cfg);
   await SocialLogin.initialize({
-    google: cfg.googleWebClientId
+    google: googleReady && cfg.googleWebClientId
       ? {
           webClientId: cfg.googleWebClientId,
           iOSClientId: cfg.googleIosClientId,
@@ -169,7 +184,15 @@ export async function nativeSignIn(provider: "google" | "apple"): Promise<boolea
     });
     return false;
   }
-  await ensureInit();
+  // Errors the plugin reports back to JavaScript are logged and rethrown as a
+  // normal sign-in error. A native exception that terminates the app process
+  // cannot be caught here; the configuration checks above are what prevent it.
+  try {
+    await ensureInit();
+  } catch (error: any) {
+    authDiagnostic("native-auth", "native initialization failed", { provider, error: error?.message }, "error");
+    throw error instanceof Error ? error : new Error("Native sign-in could not start");
+  }
   const { SocialLogin } = await import("@capgo/capacitor-social-login");
 
   // Native Google/Apple SDKs put the SHA-256 nonce digest in the ID token.
