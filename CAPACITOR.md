@@ -61,6 +61,19 @@ bunx cap open ios
 
 ## Required native config
 
+### iOS scene lifecycle (required from iOS 27)
+
+iOS 27 closes an app at launch (black screen, `UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`)
+when it has not adopted the scene lifecycle. Capacitor 8.5+ generates the full
+wiring with `bunx cap add ios`: `SceneDelegate.swift`, the
+`UIApplicationSceneManifest` in `Info.plist`, and
+`application(_:configurationForConnecting:options:)` in `AppDelegate.swift`.
+Keep `@capacitor/core`, `cli`, `ios` and `android` at 8.5 or later. Check a
+generated project with `node scripts/verify-ios-scene.mjs ios`; Codemagic runs
+it before archiving and inspects the built `.ipa` before upload. An `ios/`
+folder created with an older Capacitor needs `bunx cap migrate` or a fresh
+`bunx cap add ios`. Minimum iOS stays 15.0.
+
 ### iOS — `ios/App/App/Info.plist`
 
 Add usage strings (Apple rejects builds without them):

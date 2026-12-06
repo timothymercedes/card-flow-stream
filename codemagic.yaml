@@ -68,6 +68,10 @@ workflows:
           bunx cap sync ios
           # Capacitor 8 uses Swift Package Manager (no CocoaPods / no .xcworkspace)
           test -d ios/App/App.xcodeproj
+          # iOS 27 kills apps that have not adopted the scene lifecycle. Capacitor
+          # 8.5+ generates SceneDelegate.swift + UIApplicationSceneManifest; stop
+          # here if the generated project lacks any part of that wiring.
+          node scripts/verify-ios-scene.mjs ios
 
       - name: Generate app icons & splash (incl. 1024 App Store icon)
         script: |
@@ -175,6 +179,9 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:$IDX:CFBundleURLSchemes:0 string $REVERSED" "$P"
           echo "Registered Google reversed-client-ID URL scheme: $REVERSED"
 
+      - name: Re-verify scene lifecycle after Info.plist edits
+        script: |
+          node scripts/verify-ios-scene.mjs ios
       - name: Increment build number
         script: |
           cd ios/App
@@ -277,6 +284,22 @@ workflows:
             --project "ios/App/App.xcodeproj" \
             --scheme "$XCODE_SCHEME" \
             --export-options-plist "$HOME/export_options.plist"
+      - name: Verify the built app declares the scene lifecycle
+        script: |
+          # Inspects the Info.plist inside the signed .ipa, i.e. exactly what
+          # TestFlight receives. Runs before publishing, so a build that would
+          # crash at launch on iOS 27 is never uploaded.
+          IPA="$(ls build/ios/ipa/*.ipa | head -1)"
+          WORK="$(mktemp -d)"
+          unzip -q "$IPA" 'Payload/*.app/Info.plist' -d "$WORK"
+          BUILT_PLIST="$(ls "$WORK"/Payload/*.app/Info.plist | head -1)"
+          DELEGATE="$(/usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName' "$BUILT_PLIST")"
+          MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$BUILT_PLIST")"
+          echo "Built app scene delegate: $DELEGATE (minimum iOS $MIN_OS)"
+          case "$DELEGATE" in
+            *.SceneDelegate) ;;
+            *) echo "FATAL: built app has no scene delegate; it would crash at launch on iOS 27." >&2; exit 1 ;;
+          esac
 
 
     artifacts:
