@@ -397,7 +397,7 @@ function ListingDetail() {
             {payingOffer ? "Preparing checkout…" : "Your offer was accepted — pay now"}
           </Button>
         )}
-        <div className="mt-4 space-y-3 rounded-xl bg-card p-4">
+        <div className="mt-4 space-y-3 pb-panel p-4">
           {type === "auction" ? (
             <>
               <div>
@@ -537,7 +537,7 @@ function ListingDetail() {
           const shipPrice = shipQuote.buyerCents / 100;
           const total = itemPrice + shipPrice;
           return (
-            <div className="mt-4 space-y-2 rounded-xl bg-card p-4">
+            <div className="mt-4 space-y-2 pb-panel p-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-bold">Ship to</p>
                 <Link to="/profile" className="text-[11px] font-semibold text-primary">Edit in profile</Link>
@@ -577,7 +577,7 @@ function ListingDetail() {
             <h2 className="mb-2 text-sm font-bold">Offers</h2>
             <div className="space-y-2">
               {offers.map((o) => (
-                <div key={o.id} className="flex items-center justify-between rounded-xl bg-card p-3 text-sm">
+                <div key={o.id} className="flex items-center justify-between pb-panel p-3 text-sm">
                   <div>
                     <p className="font-semibold">@{o.buyer_username} — ${Number(o.amount).toFixed(0)}</p>
                     <p className="text-[10px] capitalize text-muted-foreground">{o.status}</p>
@@ -597,7 +597,7 @@ function ListingDetail() {
         {type === "auction" && bids.length > 0 && (
           <div className="mt-4">
             <h2 className="mb-2 text-sm font-bold">Bid History</h2>
-            <div className="space-y-1 rounded-xl bg-card p-3">
+            <div className="space-y-1 pb-panel p-3">
               {bids.map((b) => (
                 <div key={b.id} className="flex justify-between text-sm">
                   <span className="text-muted-foreground">@{b.username}</span>

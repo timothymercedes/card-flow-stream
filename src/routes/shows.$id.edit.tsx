@@ -111,7 +111,7 @@ function EditShow() {
           </h1>
         </div>
 
-        <div className="space-y-2 rounded-xl bg-card p-3 ring-1 ring-border">
+        <div className="space-y-2 pb-panel p-3 ring-1 ring-border">
           <label className="block">
             <span className="text-[10px] font-bold uppercase text-muted-foreground">Title</span>
             <input value={show.title} onChange={(e) => setShow((s: any) => ({ ...s, title: e.target.value }))}

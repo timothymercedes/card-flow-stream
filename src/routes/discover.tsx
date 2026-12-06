@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Compass as HeroIcon } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -167,8 +169,7 @@ function DiscoverPage() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-5xl px-4 pt-4">
-        <h1 className="mb-1 text-2xl font-bold tracking-tight lg:text-3xl">Discover Collectors</h1>
-        <p className="mb-3 text-xs text-muted-foreground">Find sellers, hosts, and friends to follow</p>
+        <div className="pb-hero mb-4 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Discover Collectors</>} subtitle={<>Find sellers, hosts, and friends to follow</>} /></div>
 
 
         <div className="relative">
@@ -220,7 +221,7 @@ function DiscoverPage() {
                   <Link
                     to="/live/$id"
                     params={{ id: h.stream_id }}
-                    className="flex items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-border hover:ring-primary/60"
+                    className="flex items-center gap-2 pb-panel p-2 ring-1 ring-border hover:ring-primary/60"
                   >
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
                       {h.thumbnail_url && <img src={h.thumbnail_url} alt="" className="h-full w-full object-cover" />}
@@ -332,7 +333,7 @@ function DiscoverPage() {
 
 function UserRow({ u, onOpen, subtitle }: { u: UserRow; onOpen: (username: string) => void; subtitle?: string }) {
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-card p-2.5 ring-1 ring-border">
+    <li className="flex items-center gap-3 pb-panel p-2.5 ring-1 ring-border">
       <button onClick={() => onOpen(u.username)} className="flex flex-1 items-center gap-3 text-left">
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
           {u.avatar_url ? <img src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold text-muted-foreground">{u.username.slice(0,1).toUpperCase()}</div>}

@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Tag as HeroIcon } from "lucide-react";
 import { CameraCheck } from "@/components/CameraCheck";
 import { createShow } from "@/lib/liveCreate";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
@@ -267,7 +269,7 @@ function Sell() {
   if (!user)
     return (
       <AppShell>
-        <div className="px-6 py-16 text-center">
+        <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
           <h1 className="text-xl font-bold">Live Auction</h1>
           <p className="mt-2 text-sm text-muted-foreground">Host a live show, sell items and take real-time bids. Sign in to get started.</p>
           <p className="mt-1 text-xs text-muted-foreground">Just want to watch? <Link to="/live" className="font-semibold text-primary underline">See live shows</Link></p>
@@ -285,7 +287,7 @@ function Sell() {
   if (gateSellerStatus && gateSellerStatus !== "approved")
     return (
       <AppShell>
-        <div className="px-6 py-16 text-center">
+        <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
           <h1 className="text-xl font-bold">Seller application required</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {gateSellerStatus === "pending"
@@ -305,7 +307,7 @@ function Sell() {
   if (gateSellerStatus === "approved" && gateStripeReady === false)
     return (
       <AppShell>
-        <div className="px-6 py-16 text-center">
+        <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
           <h1 className="text-xl font-bold">Connect payouts to start selling</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             You need to connect your Stripe account to receive payments before you can list or go
@@ -324,7 +326,7 @@ function Sell() {
   if (gateSellerStatus === "approved" && gateShopName === null)
     return (
       <AppShell>
-        <div className="px-6 py-16 text-center">
+        <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
           <h1 className="text-xl font-bold">Claim your shop name</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Pick a unique shop name so buyers know who they're purchasing from. You can do this in
@@ -729,7 +731,7 @@ function Sell() {
     on: boolean;
     set: (v: boolean) => void;
   }) => (
-    <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl bg-card p-3">
+    <label className="flex cursor-pointer items-start justify-between gap-3 pb-panel p-3">
       <div>
         <p className="text-sm font-semibold">{label}</p>
         {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
@@ -748,8 +750,8 @@ function Sell() {
     <SellerVerificationGate>
       <AppShell>
         <div className="px-4 py-4 pb-40">
-          <div className="mb-4 flex items-center justify-between">
-            <h1 className="text-2xl font-bold">Sell</h1>
+          <div className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5">
+            <PageTitle icon={HeroIcon} tone="primary" title={<>Sell</>} />
             <WatchTutorial routePath="/sell" label="Watch tutorial" />
           </div>
           <div className="mb-4 flex rounded-xl bg-card p-1">
@@ -1375,7 +1377,7 @@ function LiveWizard(p: LiveWizardProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 rounded-2xl bg-card p-3">
+      <div className="flex items-center justify-between gap-2 pb-panel p-3">
         <div className="min-w-0">
           <p className="text-sm font-bold">{oneScreen ? "🔴 Live Auction · Quick start" : "Step-by-step setup"}</p>
           <p className="text-[11px] text-muted-foreground">{oneScreen ? "Live Auction = sell items and take real-time bids. Name it, pick a category, hit Go Live. Just want to hang out? Use Flex Live." : "Walk through every setting one screen at a time."}</p>
@@ -1414,7 +1416,7 @@ function LiveWizard(p: LiveWizardProps) {
 
       {/* Step body */}
       {(oneScreen || p.step === 1) && (
-        <section className="space-y-3 rounded-2xl bg-card p-4">
+        <section className="space-y-3 pb-panel p-4">
           <div>
             <h2 className="text-base font-bold">What's your stream called?</h2>
             <p className="text-xs text-muted-foreground">
@@ -1441,7 +1443,7 @@ function LiveWizard(p: LiveWizardProps) {
       )}
 
       {(oneScreen || p.step === 2) && (
-        <section className="space-y-3 rounded-2xl bg-card p-4">
+        <section className="space-y-3 pb-panel p-4">
           <div>
             <h2 className="text-base font-bold">What are you selling?</h2>
             <p className="text-xs text-muted-foreground">
@@ -1493,7 +1495,7 @@ function LiveWizard(p: LiveWizardProps) {
       )}
 
       {((oneScreen && showMore) || p.step === 3) && (
-        <section className="space-y-3 rounded-2xl bg-card p-4">
+        <section className="space-y-3 pb-panel p-4">
           <div>
             <h2 className="text-base font-bold">How will you stream?</h2>
             <p className="text-xs text-muted-foreground">
@@ -1631,7 +1633,7 @@ function LiveWizard(p: LiveWizardProps) {
       )}
 
       {((oneScreen && showMore) || p.step === 4) && (
-        <section className="space-y-3 rounded-2xl bg-card p-4">
+        <section className="space-y-3 pb-panel p-4">
           <div>
             <h2 className="text-base font-bold">Set up Pre-B (optional)</h2>
             <p className="text-xs text-muted-foreground">
@@ -1837,7 +1839,7 @@ function LiveWizard(p: LiveWizardProps) {
       )}
 
       {((oneScreen && showMore) || p.step === 5) && (
-        <section className="space-y-3 rounded-2xl bg-card p-4">
+        <section className="space-y-3 pb-panel p-4">
           <div>
             <h2 className="text-base font-bold">Auction settings</h2>
             <p className="text-xs text-muted-foreground">

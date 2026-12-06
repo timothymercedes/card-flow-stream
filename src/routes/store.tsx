@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { LayoutDashboard as HeroIcon } from "lucide-react";
 import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isPlausibleTracking } from "@/lib/listingScreening";
@@ -588,7 +590,7 @@ function SellerHub() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">Seller Hub</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to manage your seller account.</p>
         <Link to="/auth" search={{ returnTo: "/store" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -623,10 +625,9 @@ function SellerHub() {
       <div className="px-4 py-4 pb-24">
         <LiveNowPill />
         {/* Header */}
-        <div className="mb-3 flex items-start justify-between">
+        <div className="pb-hero mb-4 flex items-start justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="text-2xl font-bold">Seller Hub</h1>
-            <p className="text-xs text-muted-foreground">Manage listings, orders, live streams, shipping & payouts</p>
+            <PageTitle icon={HeroIcon} tone="primary" title={<>Seller Hub</>} subtitle={<>Manage listings, orders, live streams, shipping & payouts</>} />
             <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
               <span><span className="font-bold text-foreground">{followers}</span> followers</span>
               <span><span className="font-bold text-foreground">{following}</span> following</span>
@@ -646,7 +647,7 @@ function SellerHub() {
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last 7 days</p>
           <p className="text-[10px] text-muted-foreground">Tap any tile for full history</p>
         </div>
-        <div className="mb-4 grid grid-cols-3 gap-2 rounded-xl bg-card p-3 sm:grid-cols-6">
+        <div className="mb-4 grid grid-cols-3 gap-2 pb-panel p-3 sm:grid-cols-6">
           <KpiCard label="Gross" value={`$${totals.gross.toFixed(0)}`} onClick={() => setKpiOpen("gross")} />
           <KpiCard label="Fees" value={`-$${totals.commission.toFixed(0)}`} tone="destructive" onClick={() => setKpiOpen("fees")} />
           <KpiCard label="Net" value={`$${totals.net.toFixed(0)}`} tone="primary" onClick={() => setKpiOpen("net")} />
@@ -713,7 +714,7 @@ function SellerHub() {
               ]}
             />
             {filteredListings.length === 0 && (
-              <div className="rounded-xl bg-card p-6 text-center">
+              <div className="pb-panel p-6 text-center">
                 <StoreIcon className="mx-auto h-8 w-8 text-muted-foreground" />
                 <p className="mt-2 text-sm font-semibold">Nothing here</p>
                 <Link to="/sell" className="mt-3 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Create a listing</Link>
@@ -724,7 +725,7 @@ function SellerHub() {
                 const display = getListingPriceDisplay(l);
                 const saleLabel = display.kind === "offer" ? "Make Offer" : l.is_auction ? `Auction · ${display.label}` : `Buy Now · ${display.label}`;
                 return (
-                  <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="flex items-start gap-3 rounded-xl bg-card p-3">
+                  <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="flex items-start gap-3 pb-panel p-3">
                     {l.image_url && <img src={l.image_url} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold">{l.title}</p>
@@ -763,7 +764,7 @@ function SellerHub() {
                 const fee = amount * rate;
                 const net = amount - fee;
                 return (
-                  <div key={o.id} className="rounded-xl bg-card p-3">
+                  <div key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
                       {o.item_image_url && <img src={o.item_image_url} alt={o.title} className="h-16 w-16 rounded-lg object-cover" />}
                       <div className="min-w-0 flex-1">
@@ -1023,7 +1024,7 @@ function SellerHub() {
               <div className="space-y-3">
                 {filteredStreams.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No streams</p>}
                 {filteredStreams.map((s) => (
-                  <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="flex items-start gap-3 rounded-xl bg-card p-3">
+                  <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="flex items-start gap-3 pb-panel p-3">
                     {s.thumbnail_url && <img src={s.thumbnail_url} alt={s.title} className="h-16 w-20 rounded-lg object-cover" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold">{s.title}</p>
@@ -1040,9 +1041,9 @@ function SellerHub() {
                   📡 Go Live in Browser <span className="ml-1 rounded-full bg-live px-2 py-0.5 text-[10px] text-live-foreground">NEW</span>
                   <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">Stream straight from this device — no OBS needed.</p>
                 </Link>
-                <Link to="/sell" className="block rounded-xl bg-card p-3 text-sm font-semibold">🎬 Go Live (Quick Start)</Link>
-                <Link to="/obs-hub" className="block rounded-xl bg-card p-3 text-sm font-semibold">🎛️ OBS / Flex Live Hub</Link>
-                <div className="rounded-xl bg-card p-3 text-xs text-muted-foreground">
+                <Link to="/sell" className="block pb-panel p-3 text-sm font-semibold">🎬 Go Live (Quick Start)</Link>
+                <Link to="/obs-hub" className="block pb-panel p-3 text-sm font-semibold">🎛️ OBS / Flex Live Hub</Link>
+                <div className="pb-panel p-3 text-xs text-muted-foreground">
                   <p className="font-bold text-foreground">Live shipping controls</p>
                   Switch package presets (PWE / Bubble / Box) directly from the host bar in any live stream — buyer totals recalc when the stream ends.
                 </div>
@@ -1070,7 +1071,7 @@ function SellerHub() {
                 {(Object.keys(SHIPPING_PRESETS) as ShippingPresetKey[]).map((k) => {
                   const p = SHIPPING_PRESETS[k];
                   return (
-                    <div key={k} className="rounded-xl bg-card p-3">
+                    <div key={k} className="pb-panel p-3">
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-bold">{p.label}</p>
                         {p.flatRate
@@ -1135,25 +1136,25 @@ function SellerHub() {
               </div>
             )}
             {shippingTab === "auto" && (
-              <div className="rounded-xl bg-card p-4 text-sm">
+              <div className="pb-panel p-4 text-sm">
                 <p className="font-bold">Auto Shipping Mode</p>
                 <p className="mt-1 text-xs text-muted-foreground">Automatically pick the cheapest USPS rate based on the package preset for each order. Currently always on for label purchases — manual override available per order.</p>
               </div>
             )}
             {shippingTab === "combined" && (
-              <div className="rounded-xl bg-card p-4 text-sm">
+              <div className="pb-panel p-4 text-sm">
                 <p className="font-bold">Combined Shipping</p>
                 <p className="mt-1 text-xs text-muted-foreground">When a buyer wins multiple items in one stream, orders are grouped by stream so you can ship them together. Combined-cap rules coming next.</p>
               </div>
             )}
             {shippingTab === "caps" && (
-              <div className="rounded-xl bg-card p-4 text-sm">
+              <div className="pb-panel p-4 text-sm">
                 <p className="font-bold">Shipping Caps</p>
                 <p className="mt-1 text-xs text-muted-foreground">Set max shipping per buyer / per stream so buyers aren't overcharged on multi-wins. UI for custom caps coming soon — defaults: PWE caps at $3, Bubble at $6, Box at $12.</p>
               </div>
             )}
             {shippingTab === "carriers" && (
-              <div className="rounded-xl bg-card p-4 text-sm">
+              <div className="pb-panel p-4 text-sm">
                 <p className="font-bold">Default Carriers</p>
                 <p className="mt-1 text-xs text-muted-foreground">USPS Ground Advantage is prioritized for lightweight TCG shipments. UPS / FedEx will be added for heavier boxes.</p>
               </div>
@@ -1170,7 +1171,7 @@ function SellerHub() {
         {section === "coupons" && user && <StoreCouponsManager sellerId={user.id} />}
         {section === "reviews" && (
           <>
-            <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-card p-3">
+            <div className="mb-3 grid grid-cols-2 gap-2 pb-panel p-3">
               <div>
                 <p className="text-[10px] uppercase text-muted-foreground">Seller rating</p>
                 <div className="mt-1 flex items-center gap-1">
@@ -1190,7 +1191,7 @@ function SellerHub() {
             <div className="space-y-3">
               {reviews.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No reviews yet — buyers can leave one once an order is delivered.</p>}
               {reviews.map((r) => (
-                <div key={r.id} className="rounded-xl bg-card p-3">
+                <div key={r.id} className="pb-panel p-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-bold">@{r.buyer_username}</p>
                     <span className="text-[10px] text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span>

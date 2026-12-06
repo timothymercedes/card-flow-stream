@@ -131,7 +131,7 @@ function AdminRecovery() {
             </p>
           )}
           {stuck.map((s) => (
-            <div key={s.id} className="rounded-xl bg-card p-3 text-xs">
+            <div key={s.id} className="pb-panel p-3 text-xs">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{s.title || s.id}</p>

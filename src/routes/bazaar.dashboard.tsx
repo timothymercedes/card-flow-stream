@@ -64,7 +64,7 @@ function Dashboard() {
           <Link to="/bazaar/apply" className="text-sm font-semibold text-primary">Apply for another store</Link>
         </div>
         {stores.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : !store ? (
-          <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
+          <div className="pb-panel p-6 text-center ring-1 ring-border">
             <p className="text-sm">You don't manage any Bazaar stores yet.</p>
             <Link to="/bazaar/apply" className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Open a store</Link>
           </div>
@@ -75,7 +75,7 @@ function Dashboard() {
                 {myStores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             )}
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-4 ring-1 ring-border">
+            <div className="flex flex-wrap items-center gap-2 pb-panel p-4 ring-1 ring-border">
               <p className="font-bold">{store.name}</p>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{STATUS[store.status] ?? store.status}</span>
               {store.status === "active" && <Link to="/bazaar/stores/$slug" params={{ slug: store.slug }} className="ml-auto text-sm font-semibold text-primary">View public store</Link>}
@@ -91,9 +91,9 @@ function Dashboard() {
               <div className="space-y-3">
                 <Button onClick={() => setEditing({ open: true, id: null })}><Plus className="mr-1 h-4 w-4" /> Add product</Button>
                 {products.isLoading ? <p className="text-sm text-muted-foreground">Loading products…</p> : products.isError ? (
-                  <div role="alert" className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border"><p>Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Try again</Button></div>
+                  <div role="alert" className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border"><p>Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Try again</Button></div>
                 ) : !productRows.length ? (
-                  <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products yet.</p>
+                  <p className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products yet.</p>
                 ) : (
                   <ul className="divide-y divide-border rounded-2xl bg-card ring-1 ring-border">{productRows.map((p) => {
                     const price = lowestPriceCents(p.bazaar_product_variants ?? []);
@@ -138,7 +138,7 @@ function ProfileForm({ store, onSaved }: { store: StoreRow; onSaved: () => void 
     toast.success("Store updated"); onSaved();
   }
   return (
-    <div className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
+    <div className="space-y-3 pb-panel p-4 ring-1 ring-border">
       <div className="flex flex-wrap gap-4">
         <label className="text-sm font-semibold">Logo<input type="file" accept="image/*" className="mt-1 block text-xs" onChange={(e) => up(e.target.files?.[0], "logo_url")} />{f.logo_url && <BazaarImage src={f.logo_url} alt="" className="mt-2 h-16 w-16 rounded-xl object-cover" />}</label>
         <label className="text-sm font-semibold">Banner<input type="file" accept="image/*" className="mt-1 block text-xs" onChange={(e) => up(e.target.files?.[0], "cover_url")} />{f.cover_url && <BazaarImage src={f.cover_url} alt="" className="mt-2 h-16 w-40 rounded-xl object-cover" />}</label>
@@ -174,7 +174,7 @@ function TeamPanel({ storeId, canManage }: { storeId: string; canManage: boolean
   }
   const ROLE: Record<string, string> = { owner: "Owner", admin: "Store admin", catalog: "Catalog manager", fulfillment: "Orders & shipping", viewer: "Read-only" };
   return (
-    <div className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
+    <div className="space-y-3 pb-panel p-4 ring-1 ring-border">
       <ul className="space-y-1 text-sm">
         <li className="text-muted-foreground">You (owner)</li>
         {(team.data ?? []).map((m) => (

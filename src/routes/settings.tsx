@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Settings as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,7 +65,7 @@ function SettingsPage() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-3xl px-4 py-4 space-y-4">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight lg:text-3xl">{t("settings.title")}</h1>
+        <div className="pb-hero mb-4 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="primary" title={<>{t("settings.title")}</>} /></div>
 
 
         <div className="flex gap-1 overflow-x-auto pb-1">
@@ -110,7 +112,7 @@ function LanguageSection() {
   }
 
   return (
-    <div className="rounded-xl bg-card p-4 space-y-3">
+    <div className="pb-panel p-4 space-y-3">
       <p className="text-sm font-bold">{t("settings.language_label")}</p>
       <p className="text-xs text-muted-foreground">{t("settings.language_help")}</p>
       <div className="grid grid-cols-2 gap-2">
@@ -148,7 +150,7 @@ function AccessibilitySection() {
   ];
 
   return (
-    <div className="rounded-xl bg-card p-2 divide-y divide-border">
+    <div className="pb-panel p-2 divide-y divide-border">
       {rows.map(r => (
         <button key={r.key} onClick={() => toggle(r.key)}
           className="flex w-full items-center justify-between p-3 text-left">
@@ -183,7 +185,7 @@ function SellerSection() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-card p-4 space-y-3">
+      <div className="pb-panel p-4 space-y-3">
         <p className="text-sm font-bold">{t("settings.shop_name")}</p>
         <p className="text-xs text-muted-foreground">{t("settings.shop_name_help")}</p>
         <input value={name} onChange={e => setName(e.target.value)} disabled={locked}
@@ -202,7 +204,7 @@ function AccountSection() {
   const { user } = useAuth();
   return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-card p-4 space-y-2 text-sm">
+      <div className="pb-panel p-4 space-y-2 text-sm">
         <p><span className="text-muted-foreground">Email:</span> {user?.email}</p>
         <Link to="/profile" className="inline-block text-xs font-bold text-primary">Edit profile →</Link>
       </div>
@@ -213,7 +215,7 @@ function AccountSection() {
 
 function PaymentSection() {
   return (
-    <div className="rounded-xl bg-card p-4 space-y-2 text-sm">
+    <div className="pb-panel p-4 space-y-2 text-sm">
       <p>Manage saved payment methods at checkout.</p>
       <Link to="/payouts" className="inline-block text-xs font-bold text-primary">Seller payouts →</Link>
       <Link to="/appeals" className="inline-block text-xs font-bold text-primary">Account limits & appeals →</Link>
@@ -224,7 +226,7 @@ function PaymentSection() {
 function TutorialsSection() {
   const { resetAllSeen } = useTour();
   return (
-    <div className="rounded-xl bg-card p-4 space-y-3 text-sm">
+    <div className="pb-panel p-4 space-y-3 text-sm">
       <div>
         <h3 className="font-bold">Tutorials & guided tours</h3>
         <p className="mt-1 text-xs text-muted-foreground">Replay onboarding mascots and feature walkthroughs you previously dismissed.</p>
@@ -241,5 +243,5 @@ function TutorialsSection() {
 }
 
 function ComingSoon({ label }: { label: string }) {
-  return <div className="rounded-xl bg-card p-6 text-center text-xs text-muted-foreground">{label} — coming soon.</div>;
+  return <div className="pb-panel p-6 text-center text-xs text-muted-foreground">{label} — coming soon.</div>;
 }

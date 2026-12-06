@@ -335,7 +335,7 @@ function ObsHub() {
   if (!user) {
     return (
       <AppShell>
-        <div className="px-6 py-16 text-center">
+        <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
           <h1 className="text-xl font-bold">OBS Streamer Hub</h1>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to set up OBS.</p>
           <Link
@@ -354,7 +354,7 @@ function ObsHub() {
     <SellerAgreementGate>
       <AppShell>
         <div className="space-y-4 px-4 py-4">
-          <header className="rounded-2xl bg-card p-4">
+          <header className="pb-panel p-4">
             <div className="flex items-center gap-2">
               <Radio className="h-5 w-5 text-primary" />
               <h1 className="text-2xl font-bold">OBS Streamer Hub</h1>
@@ -406,7 +406,7 @@ function ObsHub() {
 
           {/* Step 1: provision */}
           {loading ? (
-            <div className="rounded-2xl bg-card p-6 text-center text-xs text-muted-foreground">
+            <div className="pb-panel p-6 text-center text-xs text-muted-foreground">
               <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" /> Loading…
             </div>
           ) : !profile?.cf_stream_key ? (
@@ -431,7 +431,7 @@ function ObsHub() {
           ) : (
             <>
               {/* Step 2: keys */}
-              <div className="rounded-2xl bg-card p-4">
+              <div className="pb-panel p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <p className="text-sm font-bold">Step 2 · Paste in OBS</p>
                   <Button variant="secondary" size="sm" disabled={!obsRotationAvailable()} title={OBS_ROTATION_BLOCKER}>
@@ -574,7 +574,7 @@ function ObsHub() {
               </div>
 
               {/* Step 3: defaults */}
-              <div className="rounded-2xl bg-card p-4 space-y-3">
+              <div className="pb-panel p-4 space-y-3">
                 <p className="text-sm font-bold">Step 3 · Save your stream defaults</p>
                 <p className="text-[11px] text-muted-foreground">
                   Set once — we reuse these every time you go live with OBS. No more typing the same
@@ -726,7 +726,7 @@ function ObsHub() {
               </Link>
 
               {/* Method picker */}
-              <div className="rounded-2xl bg-card p-4">
+              <div className="pb-panel p-4">
                 <p className="mb-2 text-sm font-bold">Streaming method</p>
                 <div className="grid grid-cols-2 gap-2">
                   <MethodTile
@@ -749,7 +749,7 @@ function ObsHub() {
               </div>
 
               {/* Future / coming-soon section */}
-              <div className="rounded-2xl bg-card p-4">
+              <div className="pb-panel p-4">
                 <p className="mb-2 text-sm font-bold">Coming soon</p>
                 <ul className="grid grid-cols-2 gap-1.5 text-[11px] text-muted-foreground">
                   <li className="rounded-lg bg-muted px-2 py-1.5">🪄 Overlays & alerts</li>

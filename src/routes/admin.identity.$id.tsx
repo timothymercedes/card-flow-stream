@@ -91,7 +91,7 @@ function IdentityInspectorPage() {
 
         {i && (
           <div className="space-y-4">
-            <div className="rounded-xl bg-card p-4 ring-1 ring-border/60 space-y-3">
+            <div className="pb-panel p-4 ring-1 ring-border/60 space-y-3">
               <div className="flex items-start gap-3">
                 {i.image_url ? (
                   <img src={i.image_url} alt={i.name} className="h-20 w-14 object-contain rounded-md bg-muted" />
@@ -181,7 +181,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 function CountCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <div className="rounded-xl bg-card p-3 ring-1 ring-border/60 flex flex-col items-center gap-1">
+    <div className="pb-panel p-3 ring-1 ring-border/60 flex flex-col items-center gap-1">
       <div className="text-muted-foreground">{icon}</div>
       <div className="text-lg font-bold">{value}</div>
       <div className="text-[10px] text-muted-foreground">{label}</div>

@@ -61,11 +61,11 @@ function Storefront() {
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search in this store…" className="w-full bg-transparent text-sm outline-none" aria-label="Search this store" />
               </label>
               {list.length ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((p) => <ProductCard key={p.id} p={p} />)}</div>
-              ) : <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products yet.</p>}
+                <div className="pb-product-grid">{list.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+              ) : <p className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products yet.</p>}
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl bg-card p-4 ring-1 ring-border"><p className="flex items-center gap-1.5 text-sm font-bold"><Truck className="h-4 w-4" /> Shipping</p><p className="mt-1 text-sm text-muted-foreground">{store.shipping_policy || "Not provided yet."}{store.processing_days != null ? ` Ships in ${store.processing_days} business day(s).` : ""}</p></div>
-                <div className="rounded-2xl bg-card p-4 ring-1 ring-border"><p className="flex items-center gap-1.5 text-sm font-bold"><RotateCcw className="h-4 w-4" /> Returns</p><p className="mt-1 text-sm text-muted-foreground">{store.return_policy || "Not provided yet."}</p></div>
+                <div className="pb-panel p-4 ring-1 ring-border"><p className="flex items-center gap-1.5 text-sm font-bold"><Truck className="h-4 w-4" /> Shipping</p><p className="mt-1 text-sm text-muted-foreground">{store.shipping_policy || "Not provided yet."}{store.processing_days != null ? ` Ships in ${store.processing_days} business day(s).` : ""}</p></div>
+                <div className="pb-panel p-4 ring-1 ring-border"><p className="flex items-center gap-1.5 text-sm font-bold"><RotateCcw className="h-4 w-4" /> Returns</p><p className="mt-1 text-sm text-muted-foreground">{store.return_policy || "Not provided yet."}</p></div>
               </div>
             </div>
           );

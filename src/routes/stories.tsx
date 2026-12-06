@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Sparkles as HeroIcon } from "lucide-react";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
@@ -29,9 +31,9 @@ function StoriesPage() {
 
   return (
     <AppShell>
-      <div className="px-4 py-4">
-        <div className="mb-3 flex items-center justify-between"><h1 className="text-xl font-bold">Stories</h1><Link to="/stories/archive" className="rounded-full bg-muted px-3 py-1.5 text-xs font-bold">My archive</Link></div>
-        <StoryRail />
+      <div className="mx-auto w-full max-w-7xl px-4 py-4">
+        <div className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title="Stories" subtitle="Moments from collectors, live for a day." /><Link to="/stories/archive" className="rounded-full bg-muted px-3 py-1.5 text-xs font-bold">My archive</Link></div>
+        <section aria-label="Story creators" className="pb-panel p-3 sm:p-4"><StoryRail variant="cards" /></section>
         <div className="mb-2 mt-4 text-xs font-bold uppercase text-muted-foreground">All active stories</div>
         {stories.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">No stories yet — be the first to post!</p>}
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">

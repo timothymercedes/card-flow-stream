@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
-import { Radio, Calendar, Plus, X, Trash2, Users, Filter, Share2 } from "lucide-react";
+import { Radio, Calendar, Plus, X, Trash2, Users, Share2, UserCheck, Flame, Zap, Check, LayoutGrid, Layers, Gavel, Play } from "lucide-react";
+import { PageHero, HeroStat, SectionHeading, EmptyPanel } from "@/components/PageKit";
 import { toast } from "sonner";
 import { LISTING_CATEGORIES, categoryEmoji, categoryLabel } from "@/lib/listingCategories";
 import { STREAM_TYPES, TCG_TAGS, tcgTagMeta } from "@/lib/streamTaxonomy";
@@ -16,7 +17,7 @@ import { InternationalBadge } from "@/components/InternationalBadge";
 import { Button } from '@/components/ui/button';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
-export const Route = createFileRoute("/live/")({ component: LiveList,head:()=>({meta:[{title:'Live Auctions — PullBid Live'},{name:'description',content:'Discover public live auctions and upcoming shows on PullBid Live.'},{property:'og:title',content:'Live Auctions — PullBid Live'},{property:'og:description',content:'Browse live auctions and upcoming shows without demo activity counted as real broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
+export const Route = createFileRoute("/live/")({ component: LiveList,head:()=>({meta:[{title:'Discover Live — PullBid Live'},{name:'description',content:'Watch, shop, bid and connect in real time: live shows and upcoming streams on PullBid Live.'},{property:'og:title',content:'Discover Live — PullBid Live'},{property:'og:description',content:'Browse live auctions and upcoming shows without demo activity counted as real broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
 
 type Stream = { id: string; title: string; thumbnail_url: string | null; current_bid: number; ends_at: string | null; category: string | null; seller_id: string; stream_type?: string | null; tcg_tags?: string[] | null; ships_internationally?: boolean | null };
 type Show = {
@@ -55,7 +56,7 @@ function StreamCountdown({ endsAt }: { endsAt: string }) {
 
 function LiveList() {
   const { user, profile } = useAuth();
-  const [tab, setTab] = useState<"live" | "scheduled">("live");
+  const [tab, setTab] = useState<"live" | "scheduled" | "following" | "popular">("live");
   const [streams, setStreams] = useState<Stream[]>([]);
   const [liveLoading, setLiveLoading] = useState(true);
   const [liveError, setLiveError] = useState(false);
@@ -115,6 +116,28 @@ function LiveList() {
     });
   }, [streams, catFilter, typeFilter, tcgFilter, viewerBucket, viewerCounts]);
 
+  // People this member follows: powers the Following tab. Null while unknown, so a failed read is never shown as "0".
+  const [followingIds, setFollowingIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!user) { setFollowingIds(null); return; }
+    let cancelled = false;
+    supabase.from("follows").select("followee_id").eq("follower_id", user.id).limit(1000)
+      .then(({ data, error }) => { if (!cancelled) setFollowingIds(error ? null : (data ?? []).map((r) => r.followee_id)); });
+    return () => { cancelled = true; };
+  }, [user?.id]);
+  const shownStreams = useMemo(() => {
+    if (tab === "following") return filteredStreams.filter((s) => followingIds?.includes(s.seller_id));
+    if (tab === "popular") return [...filteredStreams].sort((a, b) => (viewerCounts[b.id] || 0) - (viewerCounts[a.id] || 0));
+    return filteredStreams;
+  }, [tab, filteredStreams, followingIds, viewerCounts]);
+  const liveByCategory = useMemo(() => {
+    const m = new Map<string, number>();
+    streams.forEach((s) => { if (s.category) m.set(s.category, (m.get(s.category) ?? 0) + 1); });
+    return m;
+  }, [streams]);
+  const featured = shownStreams[0];
+  const selectClass = (on: boolean) => `h-11 w-full min-w-0 rounded-xl border px-3 text-sm font-semibold outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 ${on ? "border-primary/70 bg-primary/15 text-primary" : "border-border bg-card"}`;
+
   useEffect(() => { load(); }, []);
   useRealtimeChannel({ name: "live-shows" }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "scheduled_shows" } as any, () => load())
@@ -165,201 +188,265 @@ function LiveList() {
     load();
   }
 
+  const streamCard = (s: Stream) => (
+    <div key={s.id} className="group min-w-0">
+      <Link to="/live/$id" params={{ id: s.id }} className="pb-card block overflow-hidden">
+        <div className="relative aspect-video overflow-hidden bg-muted">
+          {s.thumbnail_url ? <img src={s.thumbnail_url} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" alt={s.title} /> : <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-primary/25 via-card to-highlight/25"><Radio className="h-10 w-10 text-live" /></div>}
+          <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground shadow-[var(--shadow-sm)]">
+            <span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" /> LIVE
+          </div>
+          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold tabular-nums backdrop-blur">
+            <Users className="h-2.5 w-2.5" />{viewerCounts[s.id] || 0}
+          </div>
+          {s.ends_at && (
+            <div className="absolute bottom-2 right-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold tabular-nums backdrop-blur">
+              <StreamCountdown endsAt={s.ends_at} />
+            </div>
+          )}
+        </div>
+        <div className="space-y-1.5 p-3">
+          <p className="line-clamp-1 text-sm font-bold">{s.title}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SellerBadge sellerId={s.seller_id} linkable={false} />
+            <InternationalBadge enabled={s.ships_internationally} />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {s.category && <span className="rounded-full bg-muted px-2 py-0.5 font-semibold">{categoryEmoji(s.category)} {categoryLabel(s.category)}</span>}
+            {Number(s.current_bid) > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 font-bold text-primary"><Gavel className="h-3 w-3" />${Number(s.current_bid).toFixed(0)}</span>}
+          </div>
+          {Array.isArray(s.tcg_tags) && s.tcg_tags.length > 0 && (
+            <p className="line-clamp-1 text-[10px] text-muted-foreground">
+              {s.tcg_tags.slice(0, 3).map((t) => `${tcgTagMeta(t)?.emoji ?? ""} ${tcgTagMeta(t)?.label ?? t}`).join(" · ")}
+            </p>
+          )}
+          <span className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-bold text-primary-foreground"><Play className="h-3.5 w-3.5" />Watch Live</span>
+        </div>
+      </Link>
+      <button
+        onClick={() => setShareTarget(s)}
+        className="mt-1.5 inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 transition hover:bg-card hover:text-foreground"
+        aria-label="Share live"
+      >
+        <Share2 className="h-3 w-3" /> Share
+      </button>
+    </div>
+  );
+  const showCard = (sh: Show) => (
+    <div key={sh.id} className="pb-panel flex min-w-0 flex-col overflow-hidden">
+      <div className="relative aspect-video bg-muted">
+        {sh.thumbnail_url ? <img src={sh.thumbnail_url} loading="lazy" className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-highlight/25 via-card to-primary/15"><Calendar className="h-8 w-8 text-highlight" /></div>}
+        <time dateTime={sh.scheduled_for} className="absolute left-2 top-2 rounded-full bg-background/85 px-2.5 py-1 text-[11px] font-bold backdrop-blur">
+          {new Date(sh.scheduled_for).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
+        </time>
+        <span className="absolute right-2 top-2 rounded-full bg-primary/90 px-2 py-0.5 text-[10px] font-bold text-primary-foreground">in {fmtCountdown(sh.scheduled_for)}</span>
+      </div>
+      <div className="flex flex-1 flex-col gap-1.5 p-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+          <p className="line-clamp-1 text-sm font-bold">{sh.title}</p>
+          {user?.id === sh.seller_id && (
+            <button aria-label="Cancel this show" onClick={() => deleteShow(sh.id)} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+          )}
+        </div>
+        <SellerBadge sellerId={sh.seller_id} username={sh.seller_username} linkable={true} />
+        {sh.category && <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">{categoryEmoji(sh.category)} {categoryLabel(sh.category) || sh.category}</span>}
+        {sh.description && <p className="line-clamp-2 text-xs text-muted-foreground">{sh.description}</p>}
+        <div className="mt-auto pt-2"><BookmarkButton showId={sh.id} /></div>
+      </div>
+    </div>
+  );
+  const goLiveCard = (
+    <aside className="pb-panel flex flex-col gap-3 border-primary/40 bg-linear-to-br from-primary/12 via-card to-card p-5">
+      <p className="flex items-center gap-2 text-lg font-black"><Zap className="h-5 w-5 text-highlight" />Go Live &amp; Sell</p>
+      <ul className="space-y-2 text-sm">
+        {["Run Live Auctions with real-time bidding", "Hang out on Flex Live — no sales", "Chat and connect with buyers", "Schedule shows so followers get reminders"].map((line) => (
+          <li key={line} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2"><Check className="mt-0.5 h-4 w-4 text-primary" /><span>{line}</span></li>
+        ))}
+      </ul>
+      <Button asChild className="mt-auto min-h-11 shadow-[var(--shadow-primary)]">
+        {user ? <Link to="/sell"><Radio className="mr-1.5 h-4 w-4" />Start a Live Show</Link> : <Link to="/auth" search={{ returnTo: "/live" }}>Sign in to go live</Link>}
+      </Button>
+    </aside>
+  );
+
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Live</h1>
-            <p className="text-xs text-muted-foreground">
-              {liveLoading ? 'Checking live shows…' : liveError ? 'Live shows unavailable' : `${streams.length} streaming now`} • {shows.length} upcoming
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <div className="mx-auto w-full max-w-7xl space-y-5 px-3 py-4 sm:px-4 lg:py-6">
+        <PageHero icon={Radio} tone="live" title="Discover Live" subtitle="Watch, shop, bid and connect in real time."
+          actions={<>
             <WatchTutorial routePath="/live" label="Watch tutorial" />
-            {tab === "scheduled" && user && (
-              <button onClick={() => setComposeOpen(true)} className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-[var(--shadow-primary)] transition active:scale-[0.98]">
+            {user && (
+              <button onClick={() => setComposeOpen(true)} className="flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground shadow-[var(--shadow-primary)] transition active:scale-[0.98] lg:min-h-9">
                 <Plus className="h-3.5 w-3.5" /> Schedule
               </button>
             )}
-          </div>
+          </>}
+          stats={<>
+            <HeroStat icon={Radio} value={liveLoading || liveError ? null : streams.length} label="Live Now" />
+            <HeroStat icon={Calendar} value={shows.length} label="Upcoming" />
+            {user && <HeroStat icon={UserCheck} value={followingIds?.length} label="Following" />}
+          </>} />
+
+        <div role="tablist" aria-label="Live views" className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+          {([
+            { v: "live", label: "Live Now", icon: Radio },
+            { v: "scheduled", label: "Scheduled", icon: Calendar },
+            { v: "following", label: "Following", icon: UserCheck },
+            { v: "popular", label: "Popular", icon: Flame },
+          ] as const).map((t) => (
+            <button key={t.v} role="tab" aria-selected={tab === t.v} disabled={t.v === "following" && !user} onClick={() => setTab(t.v)} className="pb-chip"><t.icon className="h-4 w-4" />{t.label}</button>
+          ))}
         </div>
 
-        <div className="mb-4 flex gap-2 border-b border-border/60">
-          <button onClick={() => setTab("live")} className={`flex items-center gap-1 border-b-2 px-3 py-2 text-sm transition-colors ${tab === "live" ? "border-primary font-bold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-            <Radio className="h-3.5 w-3.5" /> Live now
-          </button>
-          <button onClick={() => setTab("scheduled")} className={`flex items-center gap-1 border-b-2 px-3 py-2 text-sm transition-colors ${tab === "scheduled" ? "border-primary font-bold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-            <Calendar className="h-3.5 w-3.5" /> Scheduled
-          </button>
-        </div>
-
-        {tab === "live" && (
+        {tab !== "scheduled" && (
           <>
-            {/* Sticky filter bar */}
-            <div className="sticky top-0 z-20 -mx-4 mb-3 space-y-2 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-                <Filter className="h-3 w-3" /> Pick what you're into
-              </div>
-              <div className="grid min-w-0 gap-2 lg:grid-cols-2">
+            <div className="pb-panel grid gap-2 p-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,4fr)] lg:items-center" aria-label="Live filters">
+              <div className="grid min-w-0 gap-2 sm:grid-cols-3">
                 <select
                   aria-label="Live category"
                   value={catFilter}
                   onChange={(e) => setCatFilter(e.target.value)}
-                  className={`w-full rounded-full px-3 py-1.5 text-[11px] font-bold ring-1 ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${catFilter !== "all" ? "bg-primary text-primary-foreground" : "bg-card/60"}`}
+                  className={selectClass(catFilter !== "all")}
                 >
-                  <option value="all">✨ All categories</option>
+                  <option value="all">All Categories</option>
                   {LISTING_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>
                   ))}
                 </select>
-                <div className="grid min-w-0 grid-cols-2 gap-1.5">
-                  <select
-                    aria-label="Stream type"
-                    value={typeFilter}
-                    onChange={(e) => setTypeFilter(e.target.value)}
-                    className={`min-w-0 flex-1 rounded-full px-3 py-1.5 text-[11px] font-bold ring-1 ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${typeFilter !== "all" ? "bg-primary text-primary-foreground" : "bg-card/60"}`}
-                  >
-                    <option value="all">All types</option>
-                    {STREAM_TYPES.map((s) => (
-                      <option key={s.value} value={s.value}>{s.emoji} {s.label}</option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Trading card game"
-                    value={tcgFilter}
-                    onChange={(e) => setTcgFilter(e.target.value)}
-                    className={`min-w-0 flex-1 rounded-full px-3 py-1.5 text-[11px] font-bold ring-1 ring-border/60 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${tcgFilter !== "all" ? "bg-primary text-primary-foreground" : "bg-card/60"}`}
-                  >
-                    <option value="all">All TCGs</option>
-                    {TCG_TAGS.map((t) => (
-                      <option key={t.value} value={t.value}>{t.emoji} {t.label}</option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  aria-label="Stream type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className={selectClass(typeFilter !== "all")}
+                >
+                  <option value="all">All Types</option>
+                  {STREAM_TYPES.map((s) => (
+                    <option key={s.value} value={s.value}>{s.emoji} {s.label}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Trading card game"
+                  value={tcgFilter}
+                  onChange={(e) => setTcgFilter(e.target.value)}
+                  className={selectClass(tcgFilter !== "all")}
+                >
+                  <option value="all">All TCGs</option>
+                  {TCG_TAGS.map((t) => (
+                    <option key={t.value} value={t.value}>{t.emoji} {t.label}</option>
+                  ))}
+                </select>
               </div>
-              <div className="flex gap-1.5">
+              <div className="no-scrollbar flex gap-2 overflow-x-auto" role="group" aria-label="Audience size">
                 {([
-                  { v: "any", label: "Any size" },
-                  { v: "intimate", label: "🤝 Cozy ≤10" },
-                  { v: "warm", label: "🔥 Warm 11–50" },
-                  { v: "hot", label: "🚀 Packed 50+" },
+                  { v: "any", label: "Any Size" },
+                  { v: "intimate", label: "Cozy ≤10" },
+                  { v: "warm", label: "Warm 11–50" },
+                  { v: "hot", label: "Packed 50+" },
                 ] as { v: ViewerBucket; label: string }[]).map((b) => (
-                  <button key={b.v} onClick={() => setViewerBucket(b.v)} className={`flex-1 rounded-full px-2 py-1 text-[10px] font-bold transition ${viewerBucket === b.v ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 ring-1 ring-border/60 hover:bg-card"}`}>
+                  <button key={b.v} aria-pressed={viewerBucket === b.v} onClick={() => setViewerBucket(b.v)} className="pb-chip flex-1 justify-center">
                     {b.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            {liveLoading && <p role="status" className="py-12 text-center text-sm text-muted-foreground">Checking live shows…</p>}
-            {!liveLoading && liveError && <div role="alert" className="py-12 text-center text-sm text-muted-foreground">Live shows are unavailable right now. <Button variant="outline" size="sm" onClick={() => void load()}>Retry</Button></div>}
-            {!liveLoading && !liveError && filteredStreams.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
-                <Radio className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-                <p className="text-sm font-semibold">
-                  {streams.length === 0 ? "No active streams yet" : "No streams match these filters"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {streams.length === 0 ? "Be the first to go live!" : "Try widening your picks."}
-                </p>
-                {streams.length === 0 ? (
-                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                    {!user ? (
-                      <Button asChild><Link to="/auth" search={{ returnTo: "/live" }}>Sign in to go live</Link></Button>
-                    ) : (
-                      <Button asChild className="shadow-[var(--shadow-primary)]"><Link to="/sell"><Radio className="mr-1.5 h-4 w-4" />Go Live now</Link></Button>
-                    )}
-                    <Button variant="outline" onClick={() => setTab("scheduled")}><Calendar className="mr-1.5 h-4 w-4" />Upcoming shows</Button>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              {liveLoading ? <EmptyPanel role="status" icon={Radio} tone="live">Checking live shows…</EmptyPanel>
+                : liveError ? <EmptyPanel role="alert" tone="error" icon={Radio} title="Live shows are unavailable right now" actions={<Button variant="outline" size="sm" onClick={() => void load()}>Retry</Button>} />
+                : !featured ? (
+                  <div className="pb-hero flex flex-col items-center justify-center gap-2 px-5 py-8 text-center">
+                    <Radio className="h-9 w-9 text-highlight" />
+                    <p className="text-lg font-black">
+                      {streams.length === 0 ? "No one is live right now" : tab === "following" ? "No one you follow is live right now" : "No streams match these filters"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {streams.length === 0 ? "Be the first to go live and grab the spotlight!" : tab === "following" ? "Follow sellers to see their shows here." : "Try widening your picks."}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                      {streams.length === 0 && (!user ? (
+                        <Button asChild className="min-h-11"><Link to="/auth" search={{ returnTo: "/live" }}>Sign in to go live</Link></Button>
+                      ) : (
+                        <Button asChild className="min-h-11 shadow-[var(--shadow-primary)]"><Link to="/sell"><Radio className="mr-1.5 h-4 w-4" />Go Live now</Link></Button>
+                      ))}
+                      <Button variant="outline" className="min-h-11" onClick={() => setTab("scheduled")}><Calendar className="mr-1.5 h-4 w-4" />Upcoming shows</Button>
+                    </div>
                   </div>
-                ) : null}
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {filteredStreams.map((s) => (
-                <div key={s.id} className="min-w-0 group">
-                  <Link to="/live/$id" params={{ id: s.id }} className="block">
-                    <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted ring-1 ring-border/60 shadow-[var(--shadow-card)] transition group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-lg)] group-hover:ring-primary/50">
-                      {s.thumbnail_url ? <img src={s.thumbnail_url} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" alt={s.title} /> : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/30 to-live/30"><Radio className="h-10 w-10" /></div>}
-                      <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground shadow-[var(--shadow-sm)]">
-                        <span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" /> LIVE
-                      </div>
-                      <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur">
-                        <Users className="h-2.5 w-2.5" />{viewerCounts[s.id] || 0}
-                      </div>
-                      {s.category && (
-                        <div className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
-                          {categoryEmoji(s.category)} {categoryLabel(s.category)}
-                        </div>
-                      )}
-                      {s.ends_at && (
-                        <div className="absolute bottom-9 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur">
-                          <StreamCountdown endsAt={s.ends_at} />
-                        </div>
-                      )}
+                ) : (
+                  <Link to="/live/$id" params={{ id: featured.id }} className="pb-hero group grid min-w-0 gap-4 p-3 sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] sm:items-center sm:p-4" aria-label={`Featured live show: ${featured.title}`}>
+                    <div className="relative aspect-video overflow-hidden rounded-xl bg-muted ring-1 ring-highlight/50">
+                      {featured.thumbnail_url ? <img src={featured.thumbnail_url} fetchPriority="high" className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-primary/25 via-card to-highlight/25"><Radio className="h-12 w-12 text-live" /></div>}
+                      <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-1 text-xs font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />LIVE</span>
                     </div>
-                    <p className="mt-2 line-clamp-1 text-sm font-semibold">{s.title}</p>
-                    <div className="mt-0.5 flex items-center gap-1.5">
-                      <SellerBadge sellerId={s.seller_id} linkable={false} />
-                      <InternationalBadge enabled={s.ships_internationally} />
+                    <div className="min-w-0 space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-highlight">Featured stream</p>
+                      <p className="line-clamp-2 text-xl font-black leading-tight sm:text-2xl">{featured.title}</p>
+                      <SellerBadge sellerId={featured.seller_id} linkable={false} />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-primary"><Users className="h-4 w-4" />{viewerCounts[featured.id] || 0} watching</span>
+                        {featured.category && <span>{categoryEmoji(featured.category)} {categoryLabel(featured.category)}</span>}
+                        {Number(featured.current_bid) > 0 && <span className="inline-flex items-center gap-1.5"><Gavel className="h-4 w-4" />Current bid ${Number(featured.current_bid).toFixed(0)}</span>}
+                      </div>
+                      <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-[var(--shadow-primary)]">Watch Live Now <Play className="h-4 w-4" /></span>
                     </div>
-                    {Number(s.current_bid) > 0 && <p className="text-xs font-bold text-primary">${Number(s.current_bid).toFixed(0)}</p>}
-                    {Array.isArray(s.tcg_tags) && s.tcg_tags.length > 0 && (
-                      <p className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
-                        {s.tcg_tags.slice(0, 3).map((t) => `${tcgTagMeta(t)?.emoji ?? ""} ${tcgTagMeta(t)?.label ?? t}`).join(" · ")}
-                      </p>
-                    )}
                   </Link>
-                  <button
-                    onClick={() => setShareTarget(s)}
-                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-card/60 px-2 py-1 text-[10px] font-bold text-muted-foreground ring-1 ring-border/60 transition hover:bg-card hover:text-foreground"
-                    aria-label="Share live"
-                  >
-                    <Share2 className="h-3 w-3" /> Share
+                )}
+              {goLiveCard}
+            </div>
+
+            {shownStreams.length > 1 && (
+              <section aria-label="Live streams">
+                <SectionHeading icon={Radio} tone="live" title={tab === "popular" ? "Most watched right now" : tab === "following" ? "From sellers you follow" : "More live shows"} subtitle={`${shownStreams.length} streaming`} />
+                <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-4">
+                  {shownStreams.slice(1).map(streamCard)}
+                </div>
+                <p className="mt-3 text-center text-[11px] text-muted-foreground">Tip: inside a stream, swipe left or right to jump to the next live show.</p>
+              </section>
+            )}
+
+            <div className="grid gap-6 xl:grid-cols-2">
+              <section aria-label="Upcoming shows" className="min-w-0">
+                <SectionHeading icon={Calendar} tone="highlight" title="Upcoming Shows" subtitle="Scheduled live streams from sellers" action={shows.length > 0 ? <button onClick={() => setTab("scheduled")} className="inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline lg:min-h-0">See All →</button> : undefined} />
+                {shows.length === 0 ? <EmptyPanel compact icon={Calendar} tone="highlight" title="No shows scheduled yet">{user ? "Schedule one so your followers get a reminder." : "Check back soon."}</EmptyPanel> : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">{shows.slice(0, 3).map(showCard)}</div>
+                )}
+              </section>
+              <section aria-label="Explore live categories" className="min-w-0">
+                <SectionHeading icon={Layers} title="Explore Live Categories" subtitle="Find live streams by what you collect" />
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {LISTING_CATEGORIES.slice(0, 7).map((c) => {
+                    const n = liveByCategory.get(c.value) ?? 0;
+                    return (
+                      <button key={c.value} aria-pressed={catFilter === c.value} onClick={() => { setCatFilter(c.value); setTab("live"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                        className={`pb-card flex min-h-24 flex-col items-center justify-center gap-1 p-3 text-center ${catFilter === c.value ? "border-primary/70" : ""}`}>
+                        <span aria-hidden="true" className="text-2xl">{c.emoji}</span>
+                        <span className="line-clamp-1 text-xs font-bold">{c.label}</span>
+                        <span className={`text-[10px] font-semibold ${n > 0 ? "text-live" : "text-muted-foreground"}`}>{n > 0 ? `${n} live` : "None live"}</span>
+                      </button>
+                    );
+                  })}
+                  <button aria-pressed={catFilter === "all"} onClick={() => { setCatFilter("all"); setTab("live"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="pb-card flex min-h-24 flex-col items-center justify-center gap-1 p-3 text-center">
+                    <LayoutGrid className="h-6 w-6 text-primary" />
+                    <span className="text-xs font-bold">All Categories</span>
                   </button>
                 </div>
-              ))}
+              </section>
             </div>
-            <p className="mt-3 text-center text-[10px] text-muted-foreground">💡 Tip: inside a stream, swipe left/right to jump to the next live show.</p>
           </>
         )}
 
-
         {tab === "scheduled" && (
-          <>
-            {shows.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No upcoming shows. Tap Schedule to plan one.</p>}
-            <div className="space-y-3">
-              {shows.map((sh) => (
-                <div key={sh.id} className="flex gap-3 rounded-xl bg-card p-3">
-                  <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {sh.thumbnail_url ? <img src={sh.thumbnail_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center"><Calendar className="h-6 w-6 text-muted-foreground" /></div>}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="line-clamp-1 text-sm font-bold">{sh.title}</p>
-                      {user?.id === sh.seller_id && (
-                        <button onClick={() => deleteShow(sh.id)} className="rounded-full p-1 text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
-                      )}
-                    </div>
-                    <div className="mt-0.5"><SellerBadge sellerId={sh.seller_id} username={sh.seller_username} linkable={true} /></div>
-                    {sh.category && <p className="text-[10px] text-muted-foreground">{categoryEmoji(sh.category)} {categoryLabel(sh.category) || sh.category}</p>}
-                    {sh.description && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{sh.description}</p>}
-                    <p className="mt-1 text-xs">
-                      {new Date(sh.scheduled_for).toLocaleString()}
-                      <span className="ml-2 rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary">in {fmtCountdown(sh.scheduled_for)}</span>
-                    </p>
-                    <div className="mt-2"><BookmarkButton showId={sh.id} /></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
+          <section aria-label="Scheduled shows">
+            <SectionHeading icon={Calendar} tone="highlight" title="Scheduled Shows" subtitle="Start times are shown in your local time" />
+            {shows.length === 0 ? <EmptyPanel compact icon={Calendar} tone="highlight" title="No upcoming shows">{user ? "Tap Schedule to plan one." : "Check back soon."}</EmptyPanel> : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-4">{shows.map(showCard)}</div>
+            )}
+          </section>
         )}
       </div>
 
       {composeOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setComposeOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-2 rounded-2xl bg-card p-4">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-2 pb-panel p-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-bold">Schedule a show</p>
               <button onClick={() => setComposeOpen(false)}><X className="h-4 w-4" /></button>

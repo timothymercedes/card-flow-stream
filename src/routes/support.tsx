@@ -7,6 +7,8 @@
  * Writes to support_tickets / support_ticket_messages (RLS enforces ownership).
  * Staff (admin/moderator/support) reply via /admin SupportInbox.
  */
+import { PageTitle } from "@/components/PageKit";
+import { LifeBuoy as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -135,10 +137,9 @@ function Support() {
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl px-4 py-4">
-        <header className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-primary/15 via-accent/10 to-card p-4 shadow-[var(--shadow-card)] ring-1 ring-border/60">
+        <header className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight lg:text-3xl"><LifeBuoy className="h-5 w-5" /> Help & Support</h1>
-            <p className="text-xs text-muted-foreground">Browse FAQs or open a ticket — we usually reply within 24h.</p>
+            <PageTitle icon={HeroIcon} tone="primary" title={<>Help & Support</>} subtitle={<>Browse FAQs or open a ticket — we usually reply within 24h.</>} />
           </div>
           <button
             onClick={() => { setShowForm((s) => !s); setActive(null); }}
@@ -206,12 +207,12 @@ function Support() {
             <section className="mb-5">
               <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">Your tickets</h2>
               {tickets.length === 0 ? (
-                <p className="rounded-xl bg-card p-4 text-center text-xs text-muted-foreground">No tickets yet. Open one above if you need help.</p>
+                <p className="pb-panel p-4 text-center text-xs text-muted-foreground">No tickets yet. Open one above if you need help.</p>
               ) : (
                 <ul className="space-y-2">
                   {tickets.map((t) => (
                     <li key={t.id}>
-                      <button onClick={() => setActive(t)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-card p-3 text-left hover:bg-muted/40">
+                      <button onClick={() => setActive(t)} className="flex w-full items-center justify-between gap-2 pb-panel p-3 text-left hover:bg-muted/40">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold">{t.subject}</p>
                           <p className="text-[10px] text-muted-foreground">{t.category} · {t.priority} · updated {new Date(t.updated_at).toLocaleDateString()}</p>

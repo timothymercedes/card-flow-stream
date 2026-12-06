@@ -163,8 +163,8 @@ function SuppliersAdmin() {
       {tab === "pricing" && <div className="space-y-3">{(rules.data ?? []).filter((r) => r.scope === "default").map((r) => <RuleEditor key={r.id} rule={r} canEdit={!!owner.data} onSaved={refresh} />)}</div>}
 
       {tab === "history" && <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-2xl bg-card p-4 ring-1 ring-border"><h2 className="font-bold">Sync jobs</h2>{!history.data?.jobs.length ? <p className="text-sm text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-1 text-xs">{history.data.jobs.map((j) => <li key={j.id}>{new Date(j.started_at).toLocaleString()} · {(j.bazaar_suppliers as { name: string } | null)?.name} · {j.kind} · {j.status} · {j.items_changed}/{j.items_seen}</li>)}</ul>}</section>
-        <section className="rounded-2xl bg-card p-4 ring-1 ring-border"><h2 className="font-bold">Changes</h2>{!history.data?.events.length ? <p className="text-sm text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-1 text-xs">{history.data.events.map((e) => <li key={e.id}>{new Date(e.created_at).toLocaleString()} · {e.event_type} · {JSON.stringify(e.details)}</li>)}</ul>}</section>
+        <section className="pb-panel p-4 ring-1 ring-border"><h2 className="font-bold">Sync jobs</h2>{!history.data?.jobs.length ? <p className="text-sm text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-1 text-xs">{history.data.jobs.map((j) => <li key={j.id}>{new Date(j.started_at).toLocaleString()} · {(j.bazaar_suppliers as { name: string } | null)?.name} · {j.kind} · {j.status} · {j.items_changed}/{j.items_seen}</li>)}</ul>}</section>
+        <section className="pb-panel p-4 ring-1 ring-border"><h2 className="font-bold">Changes</h2>{!history.data?.events.length ? <p className="text-sm text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-1 text-xs">{history.data.events.map((e) => <li key={e.id}>{new Date(e.created_at).toLocaleString()} · {e.event_type} · {JSON.stringify(e.details)}</li>)}</ul>}</section>
       </div>}
     </>}
   </div></AppShell>;
@@ -176,7 +176,7 @@ function SupplierRow({ s, onSaved, onDemo }: { s: { id: string; name: string; st
     const { error } = await supabase.from("bazaar_suppliers").update({ delivery_min_days: f.min, delivery_max_days: f.max, stale_after_hours: f.stale }).eq("id", s.id);
     if (error) toast.error(error.message); else { toast.success("Saved"); onSaved(); }
   }
-  return <li className="space-y-2 rounded-2xl bg-card p-4 ring-1 ring-border">
+  return <li className="space-y-2 pb-panel p-4 ring-1 ring-border">
     <div className="flex flex-wrap items-center gap-2"><p className="font-bold">{s.name}</p><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${s.is_demo ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}>{STATUS_LABEL[s.status] ?? s.status}</span></div>
     <div className="grid grid-cols-3 gap-2 text-xs"><label>Delivery min days<Input type="number" value={f.min} onChange={(e) => setF({ ...f, min: +e.target.value })} /></label><label>Delivery max days<Input type="number" value={f.max} onChange={(e) => setF({ ...f, max: +e.target.value })} /></label><label>Stale after (hours)<Input type="number" value={f.stale} onChange={(e) => setF({ ...f, stale: +e.target.value })} /></label></div>
     <div className="flex flex-wrap gap-2"><Button size="sm" onClick={save}>Save</Button>{s.is_demo && <Button size="sm" variant="outline" onClick={onDemo}>Load labeled demo items</Button>}</div>
@@ -190,7 +190,7 @@ function ImportRow({ l, onReprice, onApprove, onReject, onDiscontinue, onDelete,
   const [override, setOverride] = useState(l.price_override_cents != null ? (l.price_override_cents / 100).toFixed(2) : "");
   const [stock, setStock] = useState(String(l.supplier_stock ?? 0));
   const toCents = (v: string) => Math.round(parseFloat(v) * 100);
-  return <li className="space-y-2 rounded-2xl bg-card p-4 ring-1 ring-border">
+  return <li className="space-y-2 pb-panel p-4 ring-1 ring-border">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">{l.bazaar_products?.title ?? "Deleted product"}</p><p className="text-xs text-muted-foreground">{l.bazaar_suppliers?.name}{l.bazaar_suppliers?.is_demo ? " (DEMO)" : ""} · review: {l.review_status} · sync: {l.sync_status} · product: {l.bazaar_products?.status}{l.bazaar_products?.status === "private_test" && <> · <Link to="/admin/bazaar-preview/$id" params={{ id: l.bazaar_products.id }} className="font-semibold text-primary">Test preview</Link></>}</p></div>
     <p className="text-sm">Cost {formatCents(l.supplier_cost_cents)} → price <strong>{l.computed_price_cents != null ? formatCents(l.computed_price_cents) : "not calculated"}</strong>{l.margin_cents != null && ` · profit ${formatCents(l.margin_cents)}`}{l.below_floor && <span className="ml-2 font-bold text-destructive">Below profit floor</span>}</p>
     {(() => { const ev = l.bazaar_supplier_events?.find((e) => e.event_type === "imported"); const d = ev?.details as { breakdown?: Parameters<typeof Breakdown>[0]["b"]; shipping_confirmed?: boolean; shipping_method?: string; shipping_days?: string; ships_from?: string; stock?: number } | undefined;
@@ -222,7 +222,7 @@ function RuleEditor({ rule, canEdit, onSaved }: { rule: Rule; canEdit: boolean; 
     // The database refuses non-owners by changing nothing, so success needs a changed row.
     if (error) toast.error(error.message); else if ((saved ?? []).length !== 1) toast.error("Only the website owner can change pricing rules."); else { toast.success("Pricing saved — use Recalculate all prices on Imports"); onSaved(); }
   }
-  return <section className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
+  return <section className="space-y-3 pb-panel p-4 ring-1 ring-border">
     <h2 className="font-bold">Default pricing rule</h2>
     {!canEdit && <p role="note" className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">View only. Pricing rules can be changed by the website owner only.</p>}
     <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">{fields.map(([k, label]) => <label key={k}>{label}<Input type="number" step="any" disabled={!canEdit} value={isMoney(k) ? f[k] / 100 : f[k]} onChange={(e) => setF({ ...f, [k]: isMoney(k) ? Math.round(Number(e.target.value) * 100) : Number(e.target.value) })} /></label>)}</div>

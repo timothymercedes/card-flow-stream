@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Sparkles as HeroIcon } from "lucide-react";
 import { CameraCheck } from "@/components/CameraCheck";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
@@ -155,7 +157,7 @@ function ShowOff() {
   if (!user) {
     return (
       <AppShell>
-        <div className="px-6 py-16 text-center">
+        <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
           <h1 className="text-xl font-bold">Flex Live your collection</h1>
           <p className="mt-2 text-sm text-muted-foreground">Show off your collection and hang out — no selling or bidding. Sign in to start.</p>
           <Link to="/auth" search={{ returnTo: "/showoff" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -167,9 +169,8 @@ function ShowOff() {
   return (
     <AppShell>
       <div className="px-4 py-4">
-        <div className="mb-4 flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-fuchsia-400" />
-          <h1 className="text-2xl font-bold">Flex Live <span className="text-base font-semibold text-muted-foreground">· Hangout lounge</span></h1>
+        <div className="pb-hero mb-4 flex items-center gap-2 p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="highlight" title={<>Flex Live <span className="text-base font-semibold text-muted-foreground">· Hangout lounge</span></>} />
         </div>
         <p className="mb-4 text-xs text-muted-foreground">Not an auction: no selling or bidding here. Casual collector hangouts — just vibes. Talk cards, show pulls, collab with friends.</p>
 
@@ -193,7 +194,7 @@ function ShowOff() {
         <div className="mb-3"><CameraCheck /></div>
 
         {/* ── Section 1: Title ── */}
-        <div className="mb-3 space-y-2 rounded-2xl bg-card p-4">
+        <div className="mb-3 space-y-2 pb-panel p-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Stream title</p>
             <p className="text-[10px] text-muted-foreground">Be specific — viewers see this in the live feed.</p>
@@ -208,7 +209,7 @@ function ShowOff() {
         </div>
 
         {/* ── Section 2: TCG tags ── */}
-        <div className="mb-3 space-y-2 rounded-2xl bg-card p-4">
+        <div className="mb-3 space-y-2 pb-panel p-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Category <span className="text-destructive">*</span> <span className="font-normal">(pick 1+)</span>
@@ -233,7 +234,7 @@ function ShowOff() {
         </div>
 
         {/* ── Section 3: Privacy + collab ── */}
-        <div className="mb-5 space-y-3 rounded-2xl bg-card p-4">
+        <div className="mb-5 space-y-3 pb-panel p-4">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"

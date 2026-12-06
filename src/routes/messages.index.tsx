@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { MessageCircle as HeroIcon } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -112,7 +114,7 @@ function Messages() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">Messages</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to chat with sellers and collectors.</p>
         <Link to="/auth" search={{ returnTo: "/messages" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -123,10 +125,9 @@ function Messages() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-3xl px-4 py-4">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Messages</h1>
-            <p className="text-xs text-muted-foreground">{threads.length} chat{threads.length !== 1 ? "s" : ""} · {requests.length} request{requests.length !== 1 ? "s" : ""}</p>
+            <PageTitle icon={HeroIcon} tone="highlight" title={<>Messages</>} subtitle={<>{threads.length} chat{threads.length !== 1 ? "s" : ""} · {requests.length} request{requests.length !== 1 ? "s" : ""}</>} />
           </div>
           <button
             onClick={() => { setComposeOpen(true); setQuery(""); setResults([]); }}
@@ -151,7 +152,7 @@ function Messages() {
                 <Search className="h-3.5 w-3.5" /> {findOpen ? "Close search" : "Search message history"}
               </button>
               {findOpen && (
-                <form onSubmit={runFind} className="mt-2 space-y-2 rounded-xl bg-card p-3">
+                <form onSubmit={runFind} className="mt-2 space-y-2 pb-panel p-3">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <input value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value })} placeholder="Words" aria-label="Words to find" className="min-w-0 rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
                     <input value={find.person} onChange={(e) => setFind({ ...find, person: e.target.value })} placeholder="Person (username)" aria-label="Person" className="min-w-0 rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
@@ -185,7 +186,7 @@ function Messages() {
             {threads.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No conversations yet</p>}
             <div className="space-y-2">
               {threads.map((t) => (
-                <Link key={t.uid} to="/messages/$userId" params={{ userId: t.uid }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-card p-3">
+                <Link key={t.uid} to="/messages/$userId" params={{ userId: t.uid }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 pb-panel p-3">
                   <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-primary/20">
                     <MessageCircle className="h-5 w-5" />
                     {presence[t.uid]?.online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-card" aria-label="Online" />}
@@ -205,7 +206,7 @@ function Messages() {
             {requests.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground"><Inbox className="mx-auto mb-2 h-6 w-6" />No pending requests</p>}
             <div className="space-y-2">
               {requests.map((r) => (
-                <div key={r.id} className="flex items-start gap-3 rounded-xl bg-card p-3">
+                <div key={r.id} className="flex items-start gap-3 pb-panel p-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20"><MessageCircle className="h-5 w-5" /></div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">@{r.sender_username}</p>
@@ -222,7 +223,7 @@ function Messages() {
 
       {composeOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => { setComposeOpen(false); setComposeTarget(null); setComposeMsg(""); }}>
-          <div className="w-full max-w-md space-y-3 rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md space-y-3 pb-panel p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <p className="font-bold">{composeTarget ? `Message @${composeTarget.username}` : "New message"}</p>
               <button onClick={() => { setComposeOpen(false); setComposeTarget(null); setComposeMsg(""); }}><XIcon className="h-4 w-4" /></button>

@@ -536,7 +536,7 @@ function Admin() {
           </div>
         )}
         {isAdmin && (
-          <div className="rounded-xl bg-card p-3 shadow-[var(--shadow-card)] ring-1 ring-border/60">
+          <div className="pb-panel p-3 shadow-[var(--shadow-card)] ring-1 ring-border/60">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold">Test push notification</p>
@@ -671,7 +671,7 @@ function Admin() {
                 </button>
               </div>
               {filtered.map(r => (
-                <div key={r.id} className="rounded-xl bg-card p-3">
+                <div key={r.id} className="pb-panel p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold truncate">
                       <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground mr-1.5">{r.target_type}</span>
@@ -717,7 +717,7 @@ function Admin() {
               <span className="ml-auto self-center text-[10px] text-muted-foreground">{orders.length} shown</span>
             </div>
             {orders.map((o) => (
-              <div key={o.id} className="rounded-xl bg-card p-3">
+              <div key={o.id} className="pb-panel p-3">
                 <div className="flex items-start gap-3">
                   {o.item_image_url && <img src={o.item_image_url} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />}
                   <div className="min-w-0 flex-1">
@@ -757,21 +757,21 @@ function Admin() {
           <div className="space-y-3">
             {signupStats && (
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl bg-card p-3 text-center">
+                <div className="pb-panel p-3 text-center">
                   <p className="text-[10px] uppercase text-muted-foreground">Total signups</p>
                   <p className="text-xl font-bold">{signupStats.total}</p>
                 </div>
-                <div className="rounded-xl bg-card p-3 text-center">
+                <div className="pb-panel p-3 text-center">
                   <p className="text-[10px] uppercase text-muted-foreground">Last 24h</p>
                   <p className="text-xl font-bold text-primary">{signupStats.last_24h}</p>
                 </div>
-                <div className="rounded-xl bg-card p-3 text-center">
+                <div className="pb-panel p-3 text-center">
                   <p className="text-[10px] uppercase text-muted-foreground">Last 7d</p>
                   <p className="text-xl font-bold">{signupStats.last_7d}</p>
                 </div>
               </div>
             )}
-            <div className="rounded-xl bg-card p-3 space-y-2">
+            <div className="pb-panel p-3 space-y-2">
               <p className="flex items-center gap-2 text-sm font-bold"><UserIcon className="h-4 w-4" /> Find a user</p>
               <div className="flex gap-2">
                 <input value={userQuery} onChange={(e) => setUserQuery(e.target.value)}
@@ -786,7 +786,7 @@ function Admin() {
                 <p className="mb-2 text-[11px] font-bold uppercase text-muted-foreground">Recent signups</p>
                 <div className="space-y-2">
                   {recentSignups.map((u) => (
-                    <div key={u.id} className="flex items-center gap-2 rounded-xl bg-card p-2.5">
+                    <div key={u.id} className="flex items-center gap-2 pb-panel p-2.5">
                       {u.avatar_url ? <img src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" /> : <div className="h-8 w-8 rounded-full bg-muted" />}
                       <div className="min-w-0 flex-1">
                         <Link to="/@{$username}" params={{ username: u.username }} className="block truncate text-xs font-bold hover:text-primary">@{u.username}</Link>
@@ -804,7 +804,7 @@ function Admin() {
             {userResults.map((u) => {
               const activeSusp = suspensions.find((s) => s.user_id === u.id && s.active);
               return (
-                <div key={u.id} className="rounded-xl bg-card p-3">
+                <div key={u.id} className="pb-panel p-3">
                   <div className="flex items-center gap-2">
                     {u.avatar_url && <img src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" />}
                     <div className="min-w-0 flex-1">
@@ -843,7 +843,7 @@ function Admin() {
               <div className="space-y-2">
                 <p className="text-[11px] font-bold uppercase text-muted-foreground">Orders</p>
                 {searchExtra.orders.map((o) => (
-                  <div key={o.id} className="rounded-xl bg-card p-2.5 text-xs">
+                  <div key={o.id} className="pb-panel p-2.5 text-xs">
                     <p className="font-bold">{o.orderNumber} · {o.title} · ${Number(o.amount).toFixed(2)}</p>
                     <p className="text-[10px] text-muted-foreground">{o.status} · {new Date(o.createdAt).toLocaleString()} · buyer {o.buyer ? `@${o.buyer}` : "—"} · seller {o.seller ? `@${o.seller}` : "—"}</p>
                   </div>
@@ -854,7 +854,7 @@ function Admin() {
               <div className="space-y-2">
                 <p className="text-[11px] font-bold uppercase text-muted-foreground">Reports</p>
                 {searchExtra.reports.map((r) => (
-                  <div key={r.id} className="rounded-xl bg-card p-2.5 text-xs">
+                  <div key={r.id} className="pb-panel p-2.5 text-xs">
                     <p className="font-bold">{r.category} · {r.status}</p>
                     <p className="text-[10px] text-muted-foreground">{new Date(r.createdAt).toLocaleString()} · about {r.subject ? `@${r.subject}` : "—"} · by {r.reporter ? `@${r.reporter}` : "—"}</p>
                   </div>
@@ -896,7 +896,7 @@ function Admin() {
 
         {tab === "suspensions" && (
           <>
-            <div className="rounded-xl bg-card p-4 space-y-2">
+            <div className="pb-panel p-4 space-y-2">
               <p className="text-sm font-bold">Suspend or ban a user</p>
               <input placeholder="User ID (uuid)" value={banForm.user_id} onChange={(e) => setBanForm({ ...banForm, user_id: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
               <input placeholder="Username" value={banForm.username} onChange={(e) => setBanForm({ ...banForm, username: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
@@ -917,7 +917,7 @@ function Admin() {
             </div>
             <div className="space-y-2">
               {suspensions.map((s) => { const currentName = suspensionNames[s.user_id]; return (
-                <div key={s.id} className="rounded-xl bg-card p-3">
+                <div key={s.id} className="pb-panel p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-xs font-bold">
                       {currentName ? (
@@ -948,7 +948,7 @@ function Admin() {
 
         {tab === "roles" && isAdmin && (
           <div className="space-y-3">
-            <div className="rounded-xl bg-card p-4 space-y-2">
+            <div className="pb-panel p-4 space-y-2">
               <p className="flex items-center gap-2 text-sm font-bold"><UserCog className="h-4 w-4" /> Assign role</p>
               <AdminUserPicker value={roleForm.username} onChange={(username) => setRoleForm({ ...roleForm, username })} />
               <select value={roleForm.role} onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value as Role })}
@@ -964,7 +964,7 @@ function Admin() {
             </div>
             <div className="space-y-2">
               {roles.map((r) => (
-                <div key={`${r.user_id}-${r.role}`} className="flex items-center justify-between rounded-xl bg-card p-3">
+                <div key={`${r.user_id}-${r.role}`} className="flex items-center justify-between pb-panel p-3">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${ROLE_BADGES[r.role]}`}>
                       {r.role === "owner" && <Crown className="h-3 w-3" />} {r.role}
@@ -1053,7 +1053,7 @@ function AdminDisputeRow({
   const closed = isDisputeClosedForParties(d.status);
 
   return (
-    <div className="rounded-xl bg-card p-3">
+    <div className="pb-panel p-3">
       <div className="flex items-center justify-between">
         <p className="text-xs font-bold">@{d.reporter_username} — {d.reason}</p>
         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

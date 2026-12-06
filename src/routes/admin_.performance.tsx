@@ -247,7 +247,7 @@ function Kpi({ label, value, icon, accent }: { label: string; value: string; ico
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl bg-card p-3">
+    <section className="pb-panel p-3">
       <h2 className="mb-2 text-sm font-bold">{title}</h2>
       {children}
     </section>

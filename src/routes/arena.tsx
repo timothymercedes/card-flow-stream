@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Swords as HeroIcon } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -435,10 +437,9 @@ function ArenaPage() {
     <AppShell>
       <div className="mx-auto max-w-5xl px-4 pb-24 pt-4">
         {/* Header */}
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold"><Swords className="h-6 w-6 text-primary" />PullBid Arena</h1>
-            <p className="text-sm text-muted-foreground">Battle digital companions. Real cards are never at risk.</p>
+            <PageTitle icon={HeroIcon} tone="highlight" title={<>PullBid Arena</>} subtitle={<>Battle digital companions. Real cards are never at risk.</>} />
           </div>
           <Button onClick={() => syncM.mutate()} disabled={syncM.isPending} size="sm" variant="secondary">
             <RefreshCw className={`mr-2 h-4 w-4 ${syncM.isPending ? "animate-spin" : ""}`} />Unlock from Vault

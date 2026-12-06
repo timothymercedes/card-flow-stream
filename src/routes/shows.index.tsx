@@ -3,6 +3,8 @@
  * Tabs make it easy to flip between "My Shows" and "Bookmarked",
  * each with a count bubble so users can spot saved shows at a glance.
  */
+import { PageTitle } from "@/components/PageKit";
+import { Calendar as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -38,9 +40,7 @@ function ShowsIndex() {
       <div className="space-y-4 px-4 py-5">
         <div className="flex items-center gap-2">
           <Link to="/profile" className="rounded-full bg-muted p-2"><ArrowLeft className="h-4 w-4" /></Link>
-          <h1 className="flex items-center gap-2 text-lg font-bold">
-            <Calendar className="h-5 w-5 text-fuchsia-500" /> Live Show Schedule
-          </h1>
+          <PageTitle icon={HeroIcon} tone="highlight" title="Live Show Schedule" subtitle="Start times are shown in your local time." />
         </div>
 
         <Link

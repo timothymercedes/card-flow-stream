@@ -75,14 +75,14 @@ function ApplyPage() {
           </div>
         </div>
         {!user ? (
-          <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
+          <div className="pb-panel p-6 text-center ring-1 ring-border">
             <p className="text-sm">Sign in to apply for a store.</p>
             <Link to="/auth" search={{ returnTo: "/bazaar/apply" }} className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Sign in</Link>
           </div>
         ) : (
           <>
             {!!mine.data?.length && (
-              <div className="rounded-2xl bg-card p-4 ring-1 ring-border">
+              <div className="pb-panel p-4 ring-1 ring-border">
                 <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">Your stores</p><Link to="/bazaar/dashboard" className="text-sm font-semibold text-primary">Store dashboard</Link></div>
                 <ul className="space-y-2">{mine.data.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-2 text-sm">
@@ -92,7 +92,7 @@ function ApplyPage() {
                 ))}</ul>
               </div>
             )}
-            <form onSubmit={submit} className="space-y-4 rounded-2xl bg-card p-4 ring-1 ring-border">
+            <form onSubmit={submit} className="space-y-4 pb-panel p-4 ring-1 ring-border">
               <div className="grid grid-cols-2 gap-2">
                 {(["independent", "brand"] as const).map((t) => (
                   <button type="button" key={t} onClick={() => setForm((f) => ({ ...f, store_type: t }))} className={`rounded-xl p-3 text-left text-sm ring-1 ${form.store_type === t ? "bg-primary/10 ring-primary" : "ring-border"}`}>

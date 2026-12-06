@@ -3,12 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { Plus } from "lucide-react";
+import { ProtectedImage } from "@/components/ProtectedMedia";
 import { StoryViewer } from "@/components/StoryViewer";
 import { StoryComposer } from "@/components/StoryComposer";
 import { signStories, groupStories, firstUnreadIndex, loadSeen, type Story } from "@/lib/stories";
 
 /** Horizontal story circles. Pass userId to show only one member's stories (profiles). */
-export function StoryRail({ userId, label }: { userId?: string; label?: string } = {}) {
+export function StoryRail({ userId, label, variant = "circles" }: { userId?: string; label?: string; variant?: "circles" | "cards" } = {}) {
   const { user, profile } = useAuth();
   const { requireAuth } = useAuthGate();
   const [stories, setStories] = useState<Story[]>([]);
@@ -39,43 +40,75 @@ export function StoryRail({ userId, label }: { userId?: string; label?: string }
 
   return (
     <>
-      <div className="mb-3 flex gap-3 overflow-x-auto pb-2" role="list" aria-label={label || "Stories"}>
-        {showAdd && (
-          <div className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
-            <div className="relative">
-              <button aria-label={myGroup >= 0 ? "View your story" : "Add story"} onClick={() => (myGroup >= 0 ? setOpen({ group: myGroup, index: 0 }) : setCompose(true))}
-                className={`block rounded-full p-[2px] ${myGroup >= 0 ? (groups[myGroup]!.unread ? "bg-gradient-to-tr from-primary via-accent to-live" : "bg-muted-foreground/40") : ""}`}>
-                <span className="block h-16 w-16 overflow-hidden rounded-full border-2 border-background bg-muted">
-                  {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{profile?.username?.[0]?.toUpperCase()}</span>}
-                </span>
-              </button>
-              <button aria-label="Add story" onClick={() => setCompose(true)} className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-background bg-primary p-0.5 text-primary-foreground"><Plus className="h-3.5 w-3.5" /></button>
-            </div>
-            <span className="max-w-[68px] truncate text-[10px]">Your story</span>
+      {variant === "cards" ? (
+        <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1" role="list" aria-label={label || "Stories"}>
+          <div role="listitem" className="shrink-0 snap-start">
+            <button aria-label="Add story" onClick={() => { if (requireAuth("post a story")) setCompose(true); }}
+              className="pb-card flex h-36 w-24 flex-col items-center justify-center gap-2 bg-linear-to-b from-primary/15 to-card text-center sm:h-44 sm:w-28">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground"><Plus className="h-5 w-5" /></span>
+              <span className="px-2 text-xs font-bold">Add Your Story</span>
+            </button>
           </div>
-        )}
-        {groups.map((g, gi) => {
-          const f = g.stories[0]!;
-          if (f.user_id === user?.id && showAdd) return null;
-          return (
-            <div key={f.user_id} className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
-              <button aria-label={`${g.unread ? "New stories" : "Stories"} from @${f.username}`} onClick={() => setOpen({ group: gi, index: firstUnreadIndex(g.stories, seen) })}
-                className={`rounded-full p-[2px] ${g.unread ? "bg-gradient-to-tr from-primary via-accent to-live" : "bg-muted-foreground/40"}`}>
-                <span className="block h-16 w-16 overflow-hidden rounded-full border-2 border-background bg-muted">
-                  {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{f.username[0]?.toUpperCase()}</span>}
-                </span>
-              </button>
-              <span className={`max-w-[68px] truncate text-[10px] ${g.unread ? "font-bold" : "text-muted-foreground"}`}>{f.username}</span>
+          {groups.map((g, gi) => {
+            const f = g.stories[0]!;
+            const cover = g.stories.at(-1)!;
+            const mine = f.user_id === user?.id;
+            return (
+              <div key={f.user_id} role="listitem" className="shrink-0 snap-start">
+                <button aria-label={mine ? "View your story" : `${g.unread ? "New stories" : "Stories"} from @${f.username}`} onClick={() => setOpen({ group: gi, index: firstUnreadIndex(g.stories, seen) })}
+                  className={`pb-card relative block h-36 w-24 overflow-hidden bg-muted text-left sm:h-44 sm:w-28 ${g.unread ? "border-primary/70" : ""}`}>
+                  {cover.media_type === "image"
+                    ? <ProtectedImage src={cover.image_url} alt="" className="absolute inset-0 block h-full w-full object-cover" />
+                    : <span aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-highlight/30 via-card to-primary/20" />}
+                  <span aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-background/90 via-transparent to-background/40" />
+                  <span className={`absolute left-2 top-2 block h-9 w-9 overflow-hidden rounded-full border-2 bg-muted ${g.unread ? "border-primary" : "border-border"}`}>
+                    {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{f.username[0]?.toUpperCase()}</span>}
+                  </span>
+                  <span className="absolute inset-x-2 bottom-2 truncate text-xs font-bold">{mine ? "Your story" : f.username}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mb-3 flex gap-3 overflow-x-auto pb-2" role="list" aria-label={label || "Stories"}>
+          {showAdd && (
+            <div className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
+              <div className="relative">
+                <button aria-label={myGroup >= 0 ? "View your story" : "Add story"} onClick={() => (myGroup >= 0 ? setOpen({ group: myGroup, index: 0 }) : setCompose(true))}
+                  className={`block rounded-full p-[2px] ${myGroup >= 0 ? (groups[myGroup]!.unread ? "bg-gradient-to-tr from-primary via-accent to-live" : "bg-muted-foreground/40") : ""}`}>
+                  <span className="block h-16 w-16 overflow-hidden rounded-full border-2 border-background bg-muted">
+                    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{profile?.username?.[0]?.toUpperCase()}</span>}
+                  </span>
+                </button>
+                <button aria-label="Add story" onClick={() => setCompose(true)} className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-background bg-primary p-0.5 text-primary-foreground"><Plus className="h-3.5 w-3.5" /></button>
+              </div>
+              <span className="max-w-[68px] truncate text-[10px]">Your story</span>
             </div>
-          );
-        })}
-        {!user && !userId && groups.length === 0 && (
-          <button onClick={() => requireAuth("post a story")} className="flex flex-shrink-0 flex-col items-center gap-1">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-primary"><Plus className="h-6 w-6 text-primary" /></span>
-            <span className="text-[10px]">Add story</span>
-          </button>
-        )}
-      </div>
+          )}
+          {groups.map((g, gi) => {
+            const f = g.stories[0]!;
+            if (f.user_id === user?.id && showAdd) return null;
+            return (
+              <div key={f.user_id} className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
+                <button aria-label={`${g.unread ? "New stories" : "Stories"} from @${f.username}`} onClick={() => setOpen({ group: gi, index: firstUnreadIndex(g.stories, seen) })}
+                  className={`rounded-full p-[2px] ${g.unread ? "bg-gradient-to-tr from-primary via-accent to-live" : "bg-muted-foreground/40"}`}>
+                  <span className="block h-16 w-16 overflow-hidden rounded-full border-2 border-background bg-muted">
+                    {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{f.username[0]?.toUpperCase()}</span>}
+                  </span>
+                </button>
+                <span className={`max-w-[68px] truncate text-[10px] ${g.unread ? "font-bold" : "text-muted-foreground"}`}>{f.username}</span>
+              </div>
+            );
+          })}
+          {!user && !userId && groups.length === 0 && (
+            <button onClick={() => requireAuth("post a story")} className="flex flex-shrink-0 flex-col items-center gap-1">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-primary"><Plus className="h-6 w-6 text-primary" /></span>
+              <span className="text-[10px]">Add story</span>
+            </button>
+          )}
+        </div>
+      )}
       {open && <StoryViewer groups={groups.map((g) => g.stories)} start={open} onClose={() => setOpen(null)} onChanged={load} onSeen={(id) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)))} />}
       {compose && <StoryComposer onClose={() => setCompose(false)} onPosted={load} />}
     </>

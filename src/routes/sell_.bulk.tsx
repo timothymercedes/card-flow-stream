@@ -114,7 +114,7 @@ function BulkSell() {
           <input aria-label="Search Vault" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your Vault" className="mb-3 w-full rounded-xl bg-input px-3 py-3 text-sm outline-none" />
           {!vault ? <p className="text-sm text-muted-foreground"><Loader2 className="mr-1 inline h-4 w-4 animate-spin" />Loading Vault…</p> :
             filtered.length === 0 ? <p className="text-sm text-muted-foreground">No available Vault items. <Link to="/vault" className="text-primary underline">Add items to your Vault</Link></p> :
-            <ul className="grid gap-2 sm:grid-cols-2">{filtered.map((v) => <li key={v.id}><label className="flex cursor-pointer items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-border">
+            <ul className="grid gap-2 sm:grid-cols-2">{filtered.map((v) => <li key={v.id}><label className="flex cursor-pointer items-center gap-3 pb-panel p-3 ring-1 ring-border">
               <input type="checkbox" className="h-5 w-5" checked={picked.has(v.id)} onChange={(e) => setPicked((s) => { const n = new Set(s); e.target.checked ? n.add(v.id) : n.delete(v.id); return n; })} />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{v.name}</span><span className="text-[11px] text-muted-foreground">{v.estimated_value ? `$${v.estimated_value}` : "No value"}{v.visibility === "public" && (v.accept_trades || v.trade_plus_cash) ? " · Trade-ready" : ""}</span></span>
             </label></li>)}</ul>}
@@ -122,7 +122,7 @@ function BulkSell() {
         </section>}
 
         {step === "details" && <section className="space-y-4">
-          <div className="rounded-xl bg-card p-3 ring-1 ring-border">
+          <div className="pb-panel p-3 ring-1 ring-border">
             <p className="mb-2 text-sm font-semibold">Photo tray (optional)</p>
             <p className="mb-2 text-[11px] text-muted-foreground">Upload many photos at once, then assign each photo to the right item. Items are never merged.</p>
             <ListingPhotoManager value={tray} onChange={setTray} label="Unassigned photos" required={false} />
@@ -132,7 +132,7 @@ function BulkSell() {
                 <option value="">Assign to…</option>{items.map((it) => <option key={it.vaultId} value={it.vaultId}>{it.title}</option>)}
               </select></li>)}</ul>}
           </div>
-          {items.map((it, idx) => <article key={it.vaultId} className="rounded-xl bg-card p-3 ring-1 ring-border" aria-label={`Item ${idx + 1}`}>
+          {items.map((it, idx) => <article key={it.vaultId} className="pb-panel p-3 ring-1 ring-border" aria-label={`Item ${idx + 1}`}>
             <input aria-label={`Title for item ${idx + 1}`} value={it.title} onChange={(e) => update(it.vaultId, { title: e.target.value })} className="mb-2 w-full rounded-lg bg-input px-3 py-2 text-sm font-semibold outline-none" />
             <ListingPhotoManager value={it.photos} onChange={(photos) => update(it.vaultId, { photos })} label="Photos" />
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -156,7 +156,7 @@ function BulkSell() {
 
         {step === "review" && <section>
           <p className="mb-3 text-sm text-muted-foreground">{items.length} separate listings will publish together.</p>
-          <ul className="space-y-2">{items.map((it) => <li key={it.vaultId} className="flex items-center gap-3 rounded-xl bg-card p-2 ring-1 ring-border">
+          <ul className="space-y-2">{items.map((it) => <li key={it.vaultId} className="flex items-center gap-3 pb-panel p-2 ring-1 ring-border">
             <img src={it.photos[0]} alt="" className="h-14 w-14 rounded object-cover" />
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{it.title}</p>
               <p className="text-[11px] text-muted-foreground">{it.photos.length} photos · {it.condition} · Qty {it.quantity} · {[it.sell && `$${Number(it.price).toFixed(2)}`, it.offers && "Offers", it.trade && "Trade"].filter(Boolean).join(" · ")}</p></div>

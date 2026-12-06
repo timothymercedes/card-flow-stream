@@ -66,10 +66,10 @@ function BazaarAdmin() {
               <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${tab === k ? "bg-primary text-primary-foreground ring-primary" : "ring-border text-muted-foreground"}`}>{l}</button>
             ))}</div>
             {stores.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : !stores.data?.length ? (
-              <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">Nothing here.</p>
+              <p className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border">Nothing here.</p>
             ) : (
               <ul className="space-y-3">{stores.data.map((s) => (
-                <li key={s.id} className="space-y-2 rounded-2xl bg-card p-4 ring-1 ring-border">
+                <li key={s.id} className="space-y-2 pb-panel p-4 ring-1 ring-border">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-bold">{s.name} <span className="text-sm font-normal text-muted-foreground">/{s.slug}</span></p>
@@ -89,7 +89,7 @@ function BazaarAdmin() {
                 </li>
               ))}</ul>
             )}
-            <form onSubmit={createPb} className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
+            <form onSubmit={createPb} className="space-y-3 pb-panel p-4 ring-1 ring-border">
               <p className="flex items-center gap-1.5 font-bold"><Store className="h-4 w-4" /> Create a Retail Partner Store</p>
               <Input required placeholder="Store name" value={pb.name} onChange={(e) => setPb((p) => ({ ...p, name: e.target.value, slug: slugifyStoreName(e.target.value) }))} />
               <Input required placeholder="store-link" value={pb.slug} onChange={(e) => setPb((p) => ({ ...p, slug: e.target.value.toLowerCase() }))} />

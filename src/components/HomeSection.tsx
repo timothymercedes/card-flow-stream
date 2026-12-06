@@ -19,7 +19,7 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
     : accent === 'live' ? 'bg-live/10 text-live ring-live/25' : 'bg-primary/10 text-primary ring-primary/25';
   return (
     <section className="home-band" data-tour={dataTour}>
-      <div className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-6 lg:py-10">
+      <div className="mx-auto w-full max-w-7xl px-4 py-7 lg:px-6 lg:py-9">
         {show && (
           <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 pb-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -47,7 +47,7 @@ export function HomeNote({ icon: Icon, tone = 'muted', role, children }: {
   icon?: IconType; tone?: 'muted' | 'error'; role?: 'status' | 'alert'; children: ReactNode;
 }) {
   return (
-    <div role={role} className={`col-span-full flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 px-6 py-8 text-center text-sm ${tone === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>
+    <div role={role} className={`col-span-full flex min-h-20 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/40 px-6 py-5 text-center text-sm ${tone === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>
       {Icon && <Icon className="h-6 w-6" />}
       <div>{children}</div>
     </div>

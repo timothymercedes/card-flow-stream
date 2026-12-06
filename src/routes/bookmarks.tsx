@@ -1,6 +1,8 @@
 /**
  * /bookmarks — saved upcoming shows + reminder preferences for the current user.
  */
+import { PageTitle } from "@/components/PageKit";
+import { Bookmark as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -83,7 +85,7 @@ function BookmarksPage() {
   // Guests get a prompt, not a forced jump to sign-in; the link brings them back here afterwards.
   if (!loading && !user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">Saved shows</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to see the shows you bookmarked and choose your reminders.</p>
         <Link to="/auth" search={{ returnTo: "/bookmarks" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -95,9 +97,8 @@ function BookmarksPage() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-2xl space-y-5 p-4">
-        <header>
-          <h1 className="text-2xl font-black tracking-tight">My Bookmarks</h1>
-          <p className="text-sm text-muted-foreground">Upcoming shows you've saved. We'll remind you 24h and 1h before each one goes live.</p>
+        <header className="pb-hero p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="highlight" title={<>My Bookmarks</>} subtitle={<>Upcoming shows you've saved. We'll remind you 24h and 1h before each one goes live.</>} />
         </header>
 
         {/* Reminder preferences */}

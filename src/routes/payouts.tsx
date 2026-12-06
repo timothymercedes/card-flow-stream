@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Wallet as HeroIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -174,7 +176,7 @@ function PayoutsPage() {
     <SellerVerificationGate setupPage>
     <div className="mx-auto w-full max-w-2xl px-4 py-8 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Payouts</h1>
+        <PageTitle icon={HeroIcon} tone="primary" title={<>Payouts</>} />
         {mode?.environment === "test" && (
           <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
             <strong>Stripe test mode.</strong>{" "}

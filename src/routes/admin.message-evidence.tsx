@@ -65,7 +65,7 @@ function Page() {
             Every search is recorded with your name and reason, and the owner can read that record.
           </p>
         </div>
-        <form onSubmit={search} className="space-y-2 rounded-xl bg-card p-3">
+        <form onSubmit={search} className="space-y-2 pb-panel p-3">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Username" required className="min-w-0 rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
             <select value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Where" className="rounded-lg bg-input px-3 py-2 text-sm">
@@ -75,10 +75,10 @@ function Page() {
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for this review (report, dispute or safety case)" aria-label="Reason for this review" rows={2} required className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
           <button disabled={busy || allowed !== true} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "Searching…" : "Record reason and search"}</button>
         </form>
-        {note && <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">{note}</p>}
+        {note && <p className="pb-panel p-4 text-sm text-muted-foreground">{note}</p>}
         <ul className="space-y-2">
           {(rows ?? []).map((r) => (
-            <li key={r.id} className="rounded-xl bg-card p-3 text-sm">
+            <li key={r.id} className="pb-panel p-3 text-sm">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                 <span className="rounded bg-muted px-1.5 py-0.5 font-bold uppercase text-foreground">{r.scope === "dm" ? "Private" : "Live chat"}</span>
                 <span className="font-semibold text-foreground">{EVENT_LABEL[r.event] ?? r.event}</span>

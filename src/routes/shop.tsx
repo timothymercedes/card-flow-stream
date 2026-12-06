@@ -27,7 +27,7 @@ export const Route = createFileRoute('/shop')({
 
 function PBStore() {
   return <AppShell><main className="mx-auto w-full max-w-7xl px-3 pb-12 pt-4 sm:px-6">
-    <section className="relative overflow-hidden rounded-lg">
+    <section className="relative overflow-hidden rounded-2xl border border-border shadow-(--shadow-card)">
       <DepartmentPhoto value="collectibles" className="h-64 w-full object-cover sm:h-80" />
       <div className="absolute inset-x-0 bottom-0 bg-background/95 px-5 py-5 sm:px-8">
         <p className="text-xs font-semibold uppercase text-primary">PullBid Live retail</p>
@@ -86,7 +86,7 @@ function StoreProducts() {
   if (!items.length) return <><PbStoreProductManager /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Store items will appear here as soon as they are published.</p></div></div></>;
   return (
     <><PbStoreProductManager />
-    <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="mt-5 pb-product-grid">
       {items.map((p) => {
         const price = Number(p.buy_now_price ?? p.price ?? 0);
         return (

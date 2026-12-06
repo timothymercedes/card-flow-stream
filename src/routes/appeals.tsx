@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Scale as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -43,16 +45,15 @@ function AppealsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-5 p-4">
-        <div>
-          <h1 className="text-xl font-bold">Appeals</h1>
-          <p className="text-sm text-muted-foreground">If something on your account was limited, tell us what happened. A real person reviews every appeal — nothing is decided automatically.</p>
+        <div className="pb-hero p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="primary" title={<>Appeals</>} subtitle={<>If something on your account was limited, tell us what happened. A real person reviews every appeal — nothing is decided automatically.</>} />
         </div>
         <section className="space-y-2">
           <h2 className="text-sm font-bold">Current limits on your account</h2>
           {!data && <p className="text-xs text-muted-foreground">Loading…</p>}
-          {data?.items.length === 0 && <p className="rounded-xl bg-card p-4 text-sm ring-1 ring-border">Your account has no active limits. 🎉</p>}
+          {data?.items.length === 0 && <p className="pb-panel p-4 text-sm ring-1 ring-border">Your account has no active limits. 🎉</p>}
           {data?.items.map((it) => (
-            <div key={it.kind + it.ref} className="rounded-xl bg-card p-3 ring-1 ring-border">
+            <div key={it.kind + it.ref} className="pb-panel p-3 ring-1 ring-border">
               <p className="text-sm font-semibold">{it.label}</p>
               {it.detail && <p className="text-xs text-muted-foreground">{it.detail}</p>}
               <p className="text-[11px] text-muted-foreground">Since {new Date(it.since).toLocaleDateString()}</p>
@@ -64,7 +65,7 @@ function AppealsPage() {
           <button onClick={() => setDraft({ kind: "other", ref: null })} className="text-xs font-semibold text-primary">Something else? Send a general appeal</button>
         </section>
         {draft && (
-          <section className="space-y-2 rounded-xl bg-card p-3 ring-1 ring-primary">
+          <section className="space-y-2 pb-panel p-3 ring-1 ring-primary">
             <label htmlFor="appeal-msg" className="text-sm font-bold">Your appeal</label>
             <textarea id="appeal-msg" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={5} className="w-full rounded-lg border bg-background p-2 text-sm" placeholder="Explain what happened and why you think this should change." />
             <div className="flex gap-2">
@@ -77,7 +78,7 @@ function AppealsPage() {
           <h2 className="text-sm font-bold">Your appeal history</h2>
           {data?.appeals.length === 0 && <p className="text-xs text-muted-foreground">No appeals yet.</p>}
           {data?.appeals.map((a) => (
-            <div key={a.id} className="rounded-xl bg-card p-3 ring-1 ring-border">
+            <div key={a.id} className="pb-panel p-3 ring-1 ring-border">
               <p className="text-[11px] text-muted-foreground">{new Date(a.created_at).toLocaleDateString()} · {a.restriction_kind.replace(/_/g, " ")} · <span className="font-bold capitalize">{a.status}</span></p>
               <p className="mt-1 whitespace-pre-wrap text-sm">{a.message}</p>
               {a.decision_note && <p className="mt-1 text-xs text-muted-foreground">Team response: {a.decision_note}</p>}

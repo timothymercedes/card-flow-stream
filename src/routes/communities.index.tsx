@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Users as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -50,11 +52,9 @@ function CommunitiesPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <header className="flex items-center gap-2">
-          <Users className="h-6 w-6 text-primary" />
+        <header className="pb-hero flex items-center gap-2 p-4 sm:p-5">
           <div>
-            <h1 className="text-xl font-bold">Communities</h1>
-            <p className="text-xs text-muted-foreground">Official hubs for every collector category. Share, trade, and grow together.</p>
+            <PageTitle icon={HeroIcon} tone="highlight" title={<>Communities</>} subtitle={<>Official hubs for every collector category. Share, trade, and grow together.</>} />
           </div>
         </header>
 

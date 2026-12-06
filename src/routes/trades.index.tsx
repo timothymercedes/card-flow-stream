@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { ArrowLeftRight as HeroIcon } from "lucide-react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -120,13 +122,10 @@ function TradesPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <div className="flex items-center justify-between gap-2">
+      <div className="mx-auto max-w-4xl space-y-4 p-4">
+        <div className="pb-hero flex items-center justify-between gap-2 p-4 sm:p-5">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold">
-              <ArrowLeftRight className="h-6 w-6 text-primary" /> Trade Center
-            </h1>
-            <p className="text-sm text-muted-foreground">Swap cards from your vault with other collectors.</p>
+            <PageTitle icon={HeroIcon} title="Trade Center" subtitle="Swap cards from your vault with other collectors." />
           </div>
           <Button asChild size="sm" variant="secondary" className="h-8 shrink-0">
             <Link to="/trades/discover"><Sparkles className="mr-1 h-3.5 w-3.5" /> Discover</Link>

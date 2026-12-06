@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Tag as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -176,7 +178,7 @@ function MyListings() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">My Listings</h1>
         <Link to="/auth" search={{ returnTo: "/my-listings" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
       </div>
@@ -197,10 +199,9 @@ function MyListings() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="pb-hero mb-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">My Listings</h1>
-            <p className="text-xs text-muted-foreground">{activeCount} active · {expiredCount} expired</p>
+            <PageTitle icon={HeroIcon} tone="primary" title={<>My Listings</>} subtitle={<>{activeCount} active · {expiredCount} expired</>} />
           </div>
           <Link to="/vault" className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-[var(--shadow-primary)] transition active:scale-[0.98]">
             <Tag className="h-3.5 w-3.5" /> List from Vault
@@ -307,7 +308,7 @@ function MyListings() {
         const hasBids = editing.is_auction && (editing.current_bid ?? 0) > (editing.starting_bid ?? 0);
         return (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setEditing(null)}>
-            <div className="w-full max-w-md space-y-2 overflow-y-auto rounded-2xl bg-card p-4 max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
+            <div className="w-full max-w-md space-y-2 overflow-y-auto pb-panel p-4 max-h-[85vh]" onClick={(e) => e.stopPropagation()}>
               <p className="font-bold">Edit listing</p>
               <label className="block text-[11px] text-muted-foreground">Title
                 <input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })}

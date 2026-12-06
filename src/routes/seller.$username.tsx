@@ -249,7 +249,7 @@ function StoreContent() {
 
   if (!seller) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">Store unavailable</h1>
         <p className="mt-2 text-sm text-muted-foreground">This store is not approved or is no longer available.</p>
         <Link to="/market" className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Browse Market</Link>
@@ -267,18 +267,19 @@ function StoreContent() {
           </div>
         )}
         {user?.id === seller.id && !buyerView && (
-          <div className="store-owner-toolbar mb-4 space-y-3 border-b border-border py-4" data-profile-component="PublicStore">
-            <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-primary">OWNER VIEW · YOUR STORE</strong><span className="text-xs text-muted-foreground">Only you see these controls.</span></div>
-            <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap">
-              <Button className="h-auto min-h-11 whitespace-normal" onClick={() => setCustomizeOpen(true)}><Paintbrush /> Customize Store</Button>
-              <Button className="h-auto min-h-11 whitespace-normal" variant="outline" onClick={() => setBuyerView(true)}><Eye /> Preview as Buyer</Button>
-              <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/store">Seller Hub</Link></Button>
-              <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/my-listings"><Package />Manage listings</Link></Button>
-              <Button className="h-auto min-h-11 whitespace-normal" asChild variant="outline"><Link to="/vault"><ArrowLeftRight />Manage trade items</Link></Button>
-              <Button className="h-auto min-h-11 whitespace-normal" asChild variant="ghost"><Link to="/@{$username}" params={{ username: seller.username }}>My Personal Profile</Link></Button>
+          <div className="store-owner-toolbar pb-panel mb-4 p-3" data-profile-component="PublicStore">
+            <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><strong className="text-primary">OWNER VIEW · YOUR STORE</strong><span className="text-xs text-muted-foreground">Only you see these controls.</span></div>
+            <div className="no-scrollbar -mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible [&>*]:shrink-0">
+              <Button size="sm" className="min-h-11 sm:min-h-9" onClick={() => setCustomizeOpen(true)}><Paintbrush /> Customize Store</Button>
+              <Button size="sm" className="min-h-11 sm:min-h-9" variant="outline" onClick={() => setBuyerView(true)}><Eye /> Preview as Buyer</Button>
+              <Button size="sm" className="min-h-11 sm:min-h-9" asChild variant="outline"><Link to="/store">Seller Hub</Link></Button>
+              <Button size="sm" className="min-h-11 sm:min-h-9" asChild variant="outline"><Link to="/my-listings"><Package />Manage listings</Link></Button>
+              <Button size="sm" className="min-h-11 sm:min-h-9" asChild variant="outline"><Link to="/vault"><ArrowLeftRight />Manage trade items</Link></Button>
+              <Button size="sm" className="min-h-11 sm:min-h-9" asChild variant="ghost"><Link to="/@{$username}" params={{ username: seller.username }}>My Personal Profile</Link></Button>
               <StoreShareSheet username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />
               <StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} />
             </div>
+            <details className="mt-2 border-t border-border/60 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary sm:min-h-9">Store QR · download &amp; print</summary><StoreShareQR username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} /></details>
           </div>
         )}
         <Dialog open={customizeOpen && user?.id === seller.id && !buyerView} onOpenChange={setCustomizeOpen}>
@@ -294,7 +295,6 @@ function StoreContent() {
         ) : (
           <Link to="/market" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground"><ArrowLeft className="h-3.5 w-3.5" /> Back</Link>
         )}
-        {user?.id===seller.id&&!buyerView&&<details className="mb-4 border-b border-border pb-3"><summary className="cursor-pointer py-2 text-sm font-semibold text-primary">Store QR · download &amp; print</summary><StoreShareQR username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} /></details>}
 
         {liveStreamId && (
           <Link
@@ -315,10 +315,9 @@ function StoreContent() {
           {seller.banner_url ? (
             <img src={seller.banner_url} alt="" className="h-40 w-full object-cover sm:h-64" />
           ) : (
-            <div className="h-40 w-full bg-muted sm:h-64">
+            <div className="store-cover-empty w-full bg-linear-to-r from-primary/25 via-card to-highlight/25" style={seller.accent_color ? { backgroundImage: `linear-gradient(90deg, ${seller.accent_color}55, transparent 70%)` } : undefined}>
               <div className="flex h-full flex-col justify-end p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Marketplace storefront</p>
-                <p className="text-2xl font-black tracking-tight sm:text-3xl">{seller.shop_name || `${seller.display_name || seller.username}'s Shop`}</p>
               </div>
             </div>
           )}
@@ -339,11 +338,11 @@ function StoreContent() {
         <div className="store-brand-identity mb-4 border-b border-border p-4" style={seller.accent_color ? { boxShadow: `inset 0 2px 0 0 ${seller.accent_color}` } : undefined}>
 
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex">
-            <div className={`-mt-12 shrink-0 ring-4 ring-card ${storeLogo ? "rounded-2xl" : "rounded-full"}`}>
+            <div className="relative z-10 -mt-12 shrink-0">
             {storeLogo ? (
-              <img src={storeLogo} alt={`${seller.shop_name || seller.username} store logo`} className="h-16 w-16 rounded-2xl bg-card object-cover sm:h-20 sm:w-20" />
+              <img src={storeLogo} alt={`${seller.shop_name || seller.username} store logo`} className="h-20 w-20 rounded-2xl bg-card object-cover ring-4 ring-background sm:h-24 sm:w-24" />
             ) : (
-            <span aria-label="Store logo not set" className="flex h-16 w-16 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-20 sm:w-20"><Store className="size-8" /></span>
+            <span aria-label="Store logo not set" className="flex h-20 w-20 items-center justify-center rounded-2xl bg-muted text-muted-foreground ring-4 ring-background sm:h-24 sm:w-24"><Store className="size-8" /></span>
             )}
             {user && seller.id === user.id && !buyerView && (
               <Button variant="ghost" size="sm" className="mt-1 min-h-11 px-0 text-xs" onClick={()=>setCustomizeOpen(true)}>{storeLogo ? "Edit logo" : "Add logo"}</Button>
@@ -460,54 +459,54 @@ function StoreContent() {
               <BuyerTrustBadges userId={seller.id} compact />
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Completed sales</p>
                 <p className="mt-1 text-lg font-bold text-primary">{sellerStats.completed_sales ?? 0}</p>
                 <p className="text-[9px] text-muted-foreground">of {sellerStats.total_sales ?? 0} paid</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Avg rating</p>
                 <p className="mt-1 text-lg font-bold text-amber-400">
                   {sellerStats.avg_rating ? `${Number(sellerStats.avg_rating).toFixed(1)}★` : "—"}
                 </p>
                 <p className="text-[9px] text-muted-foreground">{sellerStats.review_count ?? 0} review{sellerStats.review_count === 1 ? "" : "s"}</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Ship speed</p>
                 <p className="mt-1 text-lg font-bold text-emerald-400">
                   {sellerStats.avg_shipping_days != null ? `${Number(sellerStats.avg_shipping_days).toFixed(1)}d` : "—"}
                 </p>
                 <p className="text-[9px] text-muted-foreground">avg paid → shipped</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">On-time</p>
                 <p className="mt-1 text-lg font-bold text-primary">
                   {sellerStats.on_time_rate != null ? `${Number(sellerStats.on_time_rate).toFixed(0)}%` : "—"}
                 </p>
                 <p className="text-[9px] text-muted-foreground">within 3-day SLA</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Success rate</p>
                 <p className="mt-1 text-lg font-bold text-primary">
                   {sellerStats.success_rate != null ? `${Number(sellerStats.success_rate).toFixed(0)}%` : "—"}
                 </p>
                 <p className="text-[9px] text-muted-foreground">delivered / paid</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Refund rate</p>
                 <p className={`mt-1 text-lg font-bold ${Number(sellerStats.refund_rate || 0) > 5 ? "text-amber-400" : "text-foreground"}`}>
                   {sellerStats.refund_rate != null ? `${Number(sellerStats.refund_rate).toFixed(0)}%` : "—"}
                 </p>
                 <p className="text-[9px] text-muted-foreground">refunded orders</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Cancel rate</p>
                 <p className={`mt-1 text-lg font-bold ${Number(sellerStats.cancel_rate || 0) > 5 ? "text-amber-400" : "text-foreground"}`}>
                   {sellerStats.cancel_rate != null ? `${Number(sellerStats.cancel_rate).toFixed(0)}%` : "—"}
                 </p>
                 <p className="text-[9px] text-muted-foreground">cancelled orders</p>
               </div>
-              <div className="rounded-xl bg-card p-3 text-center">
+              <div className="pb-panel p-3 text-center">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Response</p>
                 <p className="mt-1 text-lg font-bold text-foreground">
                   {sellerStats.avg_response_minutes != null ? `${Math.max(1, Math.round(Number(sellerStats.avg_response_minutes) / 60))}h` : "—"}
@@ -520,7 +519,7 @@ function StoreContent() {
 
         {listOpen && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setListOpen(null)}>
-            <div onClick={(e) => e.stopPropagation()} className="max-h-[70vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-4">
+            <div onClick={(e) => e.stopPropagation()} className="max-h-[70vh] w-full max-w-md overflow-y-auto pb-panel p-4">
               <p className="mb-3 text-sm font-bold capitalize">{listOpen}</p>
               {(listOpen === "followers" ? followersList : followingList)?.length === 0 && (
                 <p className="py-8 text-center text-xs text-muted-foreground">{(listOpen === "followers" ? seller?.show_followers_list === false || (followers > 0) : seller?.show_following_list === false || (following > 0)) ? `@${seller?.username}'s ${listOpen} list is private.` : "No users yet."}</p>
@@ -586,7 +585,7 @@ function StoreContent() {
         )}
         {tab === "live" && seller?.id && (
           <>
-            {liveStreamId && <Link to="/live/$id" params={{ id: liveStreamId }} className="mb-3 block rounded-xl bg-card p-3 text-sm font-bold text-live">● Live now — join the show</Link>}
+            {liveStreamId && <Link to="/live/$id" params={{ id: liveStreamId }} className="mb-3 block pb-panel p-3 text-sm font-bold text-live">● Live now — join the show</Link>}
             <UpcomingShowsSection sellerId={seller.id} />
           </>
         )}
@@ -603,7 +602,7 @@ function StoreContent() {
             {(user?.id !== seller.id || buyerView) ? <div className="store-empty"><Package /><h2>Sold history is private.</h2><p>Public sold-item history is unavailable.</p></div> : soldOrders.length === 0 && <div className="store-empty"><Package /><h2>A new chapter for your shop.</h2><p>No sold items yet.</p></div>}
             <div className="space-y-2">
               {(user?.id === seller.id && !buyerView ? soldOrders : []).map((o) => (
-                <div key={o.id} className="flex gap-3 rounded-xl bg-card p-2">
+                <div key={o.id} className="flex gap-3 pb-panel p-2">
                   <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
                     {o.item_image_url ? <img src={o.item_image_url} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5 m-auto text-muted-foreground" />}
                   </div>

@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Sparkles as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -74,11 +76,9 @@ function DiscoverPage() {
           <ArrowLeft className="h-4 w-4" /> Trade Center
         </Link>
 
-        <header className="flex items-center gap-2">
-          <Sparkles className="h-6 w-6 text-primary" />
+        <header className="pb-hero flex items-center gap-2 p-4 sm:p-5">
           <div>
-            <h1 className="text-xl font-bold">Trade Discovery</h1>
-            <p className="text-xs text-muted-foreground">Collectors who own cards you need — based on your wishlist & sets in progress.</p>
+            <PageTitle icon={HeroIcon} tone="highlight" title={<>Trade Discovery</>} subtitle={<>Collectors who own cards you need — based on your wishlist & sets in progress.</>} />
           </div>
         </header>
 

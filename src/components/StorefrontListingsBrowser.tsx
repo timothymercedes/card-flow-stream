@@ -135,11 +135,11 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
         {listings.length === 0 && !isOwner && <EmptyStoreSuggestions excludeSellerId={sellerId} />}
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="pb-product-grid">
           {filtered.map((l) => {
             const display = getListingPriceDisplay(l);
             return (
-              <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product min-w-0 overflow-hidden rounded-lg border border-border bg-card focus-visible:outline-2 focus-visible:outline-ring">
+              <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card) focus-visible:outline-2 focus-visible:outline-ring">
                 <div className="aspect-square overflow-hidden bg-muted">
                   {l.image_url ? (
                     <img src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-contain" />
@@ -147,13 +147,15 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
                     <div className="flex h-full w-full items-center justify-center"><Package className="h-8 w-8 text-muted-foreground" /></div>
                   )}
                 </div>
-                <div className="store-product-info p-3">
+                <div className="store-product-info flex-1 p-3">
                   <p className="line-clamp-2 text-sm font-semibold">{l.title}</p>
                   {display.kind === "offer" ? (
                     <span className="mt-1 inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">Make Offer</span>
                   ) : (
-                    <p className="text-xs text-primary">{display.label}{display.suffix ? ` ${display.suffix}` : ""}</p>
+                    <p className="text-base font-black text-primary">{display.label}{display.suffix ? ` ${display.suffix}` : ""}</p>
                   )}
+                  {(l.product_details?.condition || l.condition) && <p className="text-[11px] text-muted-foreground">{String(l.product_details?.condition || l.condition)}</p>}
+                  <span className="mt-auto flex min-h-10 items-center justify-center rounded-xl border border-primary/50 text-xs font-bold text-primary">{display.kind === "offer" ? "Make Offer" : storefrontKindMatches(l, "auction") ? "View Auction" : "View & Buy"}</span>
                 </div>
               </Link>
             );

@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Search as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,10 +128,8 @@ function MissingCenter() {
 
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Search className="h-6 w-6 text-primary" />
             <div>
-              <h1 className="text-xl font-bold">Missing Cards Center</h1>
-              <p className="text-xs text-muted-foreground">Complete your sets — buy, trade, watch, or wishlist what you need.</p>
+              <PageTitle icon={HeroIcon} tone="primary" title={<>Missing Cards Center</>} subtitle={<>Complete your sets — buy, trade, watch, or wishlist what you need.</>} />
             </div>
           </div>
           <Button asChild size="sm" variant="secondary" className="h-8 shrink-0">

@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Archive as HeroIcon } from "lucide-react";
 import { ProtectedImage } from "@/components/ProtectedMedia";
 import { mediaReference } from "@/lib/securityMediaPolicy";
 import { fetchProtectedMedia } from "@/lib/protectedMedia";
@@ -46,13 +48,12 @@ function StoryArchive() {
     load();
   }
 
-  if (!user) return <AppShell><div className="px-6 py-16 text-center"><h1 className="text-xl font-bold">Story Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your past Stories.</p><Link to="/auth" search={{ returnTo: "/stories/archive" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center"><h1 className="text-xl font-bold">Story Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your past Stories.</p><Link to="/auth" search={{ returnTo: "/stories/archive" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
 
   return (
     <AppShell>
       <div className="mx-auto max-w-4xl px-4 py-6">
-        <h1 className="text-2xl font-black">My Story Archive</h1>
-        <p className="text-sm text-muted-foreground">Only you can see this. Stories leave the public row after 24 hours but stay here. They never go public again on their own.</p>
+        <div className="pb-hero mb-4 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>My Story Archive</>} subtitle={<>Only you can see this. Stories leave the public row after 24 hours but stay here. They never go public again on their own.</>} /></div>
         {rows === null ? <p className="mt-6 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? <p className="mt-6 text-sm text-muted-foreground">No Stories yet.</p> : (
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {rows.map((r) => {

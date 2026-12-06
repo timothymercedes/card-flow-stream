@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Heart as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -87,12 +89,10 @@ function WishlistPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <header className="flex items-center justify-between gap-2">
+        <header className="pb-hero flex items-center justify-between gap-2 p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <Heart className="h-6 w-6 text-primary" />
             <div>
-              <h1 className="text-xl font-bold">Wishlist</h1>
-              <p className="text-xs text-muted-foreground">Get alerted when a wanted card is listed, tradeable, or live.</p>
+              <PageTitle icon={HeroIcon} tone="highlight" title={<>Wishlist</>} subtitle={<>Get alerted when a wanted card is listed, tradeable, or live.</>} />
             </div>
           </div>
           <Button size="sm" onClick={() => setAdding(true)}><Plus className="mr-1 h-4 w-4" /> Add</Button>

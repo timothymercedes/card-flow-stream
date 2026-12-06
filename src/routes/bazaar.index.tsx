@@ -63,12 +63,15 @@ function BazaarHome() {
           <span aria-current="page" className="rounded-md bg-card px-3 py-2 text-center text-foreground shadow-sm">PB Bazaar <span className="hidden text-xs font-normal text-muted-foreground sm:inline">· new, fixed price</span></span>
           <Link to="/marketplace/$department" params={{ department: marketDept.slug }} search={{}} className="rounded-md px-3 py-2 text-center text-muted-foreground hover:text-foreground">Independent Market <span className="hidden text-xs font-normal sm:inline">· sellers &amp; auctions</span></Link>
         </nav>}
-        <section className="border-b border-border py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-primary"><ShoppingBag className="h-3.5 w-3.5" /> PB Bazaar</p>
-              <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">PB Bazaar</h1>
+        <section className="pb-hero p-4 sm:p-6" style={{ ["--pb-hero-tint" as string]: "var(--gold)", overflow: "visible" }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gold/12 text-gold ring-1 ring-gold/30 sm:h-14 sm:w-14"><ShoppingBag className="h-6 w-6" /></span>
+              <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">New · fixed prices</p>
+              <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">PB Bazaar</h1>
               <p className="mt-1 max-w-xl text-sm text-muted-foreground">Supplier-sourced general merchandise — separate from member Marketplace listings and PB Store collectibles.</p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/bazaar/cart"><ShoppingCart />Bazaar cart</Link></Button></div>
           </div>
@@ -113,7 +116,7 @@ function BazaarHome() {
           {stores.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Stores could not load.</p><Button variant="outline" className="mt-2" onClick={() => stores.refetch()}>Retry stores</Button></div> : stores.isLoading ? <p className="text-sm text-muted-foreground">Loading stores…</p> : storeList.length ? (
             <div className="flex gap-3 overflow-x-auto pb-2">{storeList.map((s) => <StoreCard key={s.id} s={s} />)}</div>
           ) : (
-            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
+            <div className="pb-panel p-6 text-center ring-1 ring-border">
               <Store className="mx-auto h-8 w-8 text-muted-foreground" />
               <p className="mt-2 text-sm font-semibold">Partner stores are coming soon</p>
             </div>
@@ -146,22 +149,22 @@ function BazaarHome() {
           </div>
           {searchUpdating ? <p role="status" className="text-sm text-muted-foreground">Searching products…</p> : products.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Retry products</Button></div> : products.isPending ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{productList.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+              <div className="pb-product-grid">{productList.map((p) => <ProductCard key={p.id} p={p} />)}</div>
               {products.hasNextPage && <div className="mt-4 flex justify-center"><Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Loading more…" : "Load more products"}</Button></div>}
             </>
           ) : products.hasNextPage ? (
-            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm text-muted-foreground">No matches in this batch.</p><Button variant="outline" className="mt-3" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Searching…" : "Search more products"}</Button></div>
+            <div className="pb-panel p-6 text-center ring-1 ring-border"><p className="text-sm text-muted-foreground">No matches in this batch.</p><Button variant="outline" className="mt-3" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Searching…" : "Search more products"}</Button></div>
           ) : term ? (
-            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match “{q.trim()}”.</p><Button variant="outline" className="mt-3" onClick={() => { setQ(""); setOpen(false); }}>Clear search</Button></div>
+            <div className="pb-panel p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match “{q.trim()}”.</p><Button variant="outline" className="mt-3" onClick={() => { setQ(""); setOpen(false); }}>Clear search</Button></div>
           ) : activeFilters > 0 ? (
-            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match these filters.</p><Button variant="outline" className="mt-3" onClick={() => nav({ search: (p) => ({ ...p, sort: undefined, price: undefined, stock: undefined }) })}>Clear filters</Button></div>
+            <div className="pb-panel p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match these filters.</p><Button variant="outline" className="mt-3" onClick={() => nav({ search: (p) => ({ ...p, sort: undefined, price: undefined, stock: undefined }) })}>Clear filters</Button></div>
           ) : dept ? (
-            <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
+            <div className="pb-panel p-6 text-center ring-1 ring-border">
               <p className="text-sm font-semibold">No {dept} items are published yet.</p>
               <p className="mt-1 text-sm text-muted-foreground">Try another department, or browse everything in PB Bazaar.</p>
               <Button variant="outline" className="mt-3" onClick={() => nav({ search: (p) => ({ ...p, dept: undefined }) })}>Show all Bazaar items</Button>
             </div>
-          ) : <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products published yet.</p>}
+          ) : <p className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products published yet.</p>}
         </section>
       </div>
     </AppShell>

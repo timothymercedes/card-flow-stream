@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Store as HeroIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -206,10 +208,9 @@ function Market() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <header className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+        <header className="pb-hero mb-4 grid items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Marketplace</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Vehicles, electronics, tools, fashion, collectibles and more from PullBid Live sellers.</p>
+            <PageTitle icon={HeroIcon} tone="primary" title={<>Marketplace</>} subtitle={<>Vehicles, electronics, tools, fashion, collectibles and more from PullBid Live sellers.</>} />
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <div className="hidden sm:block"><WatchTutorial routePath="/market" label="How it works" /></div>
@@ -287,7 +288,7 @@ function Market() {
         {searchError && <p role="alert" className="mb-3 text-sm text-destructive">{searchError} <Button variant="ghost" size="sm" onClick={loadMarket}>Retry</Button></p>}
 
         {loading && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="pb-product-grid">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="overflow-hidden rounded-xl bg-card ring-1 ring-border/60 shadow-[var(--shadow-card)]">
                 <div className="aspect-[4/5] animate-pulse bg-muted" />
@@ -310,7 +311,7 @@ function Market() {
         )}
 
         {!loading && feed.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="pb-product-grid">
             {feed.map((l) => (
               <MarketListingCard key={l.sponsored ? `sp-${l.boost_id}` : l.id} listing={l} onQuickView={setQuickView} />
             ))}

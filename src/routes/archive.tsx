@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Archive as HeroIcon } from "lucide-react";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -26,14 +28,13 @@ function ContentArchive() {
   const load = useServerFn(loadMyContentArchive);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Stories");
   const q = useQuery({ queryKey: ["my-archive", user?.id], queryFn: () => load(), enabled: !!user });
-  if (!user) return <AppShell><div className="px-6 py-16 text-center"><h1 className="text-xl font-bold">Content Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your archive.</p><Link to="/auth" search={{ returnTo: "/archive" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center"><h1 className="text-xl font-bold">Content Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your archive.</p><Link to="/auth" search={{ returnTo: "/archive" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
   const all = q.data?.items ?? [];
   const shown: ArchiveItem[] = tab === "Stories" ? all.filter((i) => i.kind === "story") : tab === "Posts" ? all.filter((i) => i.kind === "post") : all.filter((i) => i.media_url);
   return (
     <AppShell>
       <div className="mx-auto max-w-4xl px-4 py-6">
-        <h1 className="text-2xl font-black">My Content Archive</h1>
-        <p className="text-sm text-muted-foreground">Only you can see this. Nothing here goes public again on its own.</p>
+        <div className="pb-hero mb-4 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>My Content Archive</>} subtitle={<>Only you can see this. Nothing here goes public again on its own.</>} /></div>
         <div className="mt-4 flex gap-2 overflow-x-auto">
           {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${tab === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{t}</button>)}
           <Link to="/stories/archive" className="ml-auto shrink-0 rounded-full bg-muted px-3 py-1.5 text-xs font-bold">Manage Stories</Link>

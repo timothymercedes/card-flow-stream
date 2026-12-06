@@ -1240,6 +1240,7 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .seller-boutique .store-owner-toolbar strong { font-size:11px; }
 .store-brand-cover { isolation:isolate; }
 .seller-boutique .store-brand-cover > img,.seller-boutique .store-brand-cover > div:first-child { height:300px; }
+.seller-boutique .store-brand-cover > div.store-cover-empty { height:150px; }
 .store-brand-cover > div:first-child > div { padding:28px; }
 .seller-boutique .store-brand-identity { padding:24px 0 28px;margin-bottom:0; }
 .store-brand-identity h1 { font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:38px;line-height:1.2; }
@@ -1260,9 +1261,9 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .store-product img { padding:10px;transition:transform .3s; }
 .store-product:hover { border-color:var(--primary);box-shadow:var(--boutique-depth);transform:translateY(-3px); }
 .store-product:hover img { transform:scale(1.025); }
-.store-product-info { min-height:94px;display:flex;flex-direction:column;gap:8px; }
+.store-product-info { min-height:94px;display:flex;flex-direction:column;gap:6px; }
 .store-product-info > p:last-child { font-size:14px;font-weight:700; }
-.store-empty { display:flex;align-items:center;flex-direction:column;justify-content:center;min-height:280px;padding:44px 20px;border-block:1px solid var(--border);text-align:center;gap:14px; }
+.store-empty { display:flex;align-items:center;flex-direction:column;justify-content:center;min-height:180px;padding:28px 20px;border-block:1px solid var(--border);text-align:center;gap:14px; }
 .store-empty > svg { width:32px;height:32px;color:var(--primary); }
 .store-empty p { font-size:14px;color:var(--muted-foreground);line-height:1.8;max-width:400px; }
 .store-about { max-width:720px;line-height:1.9; }
@@ -1277,6 +1278,7 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
  .personal-page--approved .personal-counts { gap:20px; }
  .seller-boutique { padding-top:16px; }
  .seller-boutique .store-brand-cover > img,.seller-boutique .store-brand-cover > div:first-child { height:210px; }
+ .seller-boutique .store-brand-cover > div.store-cover-empty { height:110px; }
  .store-brand-cover > div:first-child > div { padding:18px; }
  .store-brand-identity h1 { font-size:30px; }
  .seller-boutique .store-brand-identity { padding:20px 0; }
@@ -1456,3 +1458,166 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
   &:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   &:active { transform: scale(0.98); }
 }
+
+/* ── Platform design kit: shared surfaces every page builds its own layout from ── */
+/* A bordered, rounded panel: the basic separated surface on every page */
+@utility pb-panel {
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+/* Page header band with a soft teal-to-purple glow; --pb-hero-tint picks the page's own accent */
+@utility pb-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(70% 120% at 0% 0%, color-mix(in oklab, var(--pb-hero-tint, var(--primary)) 22%, transparent), transparent 62%),
+    radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--highlight) 18%, transparent), transparent 60%),
+    var(--gradient-surface);
+  box-shadow: var(--shadow-card);
+}
+/* Clickable card: one lift and border glow everywhere */
+@utility pb-card {
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  &:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+    box-shadow: var(--shadow-md);
+  }
+  &:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover { transform: none; }
+  }
+}
+/* Product catalogs: 2 across on phones, 3 on tablets, 4 then 5 on wide screens; a single item never stretches */
+@utility pb-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  @media (min-width: 40rem) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 64rem) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 80rem) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+/* Pill used for tabs and filters: at least 44px tall on touch screens */
+@utility pb-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 150ms, border-color 150ms, background-color 150ms;
+  &:hover { color: var(--foreground); border-color: color-mix(in oklab, var(--primary) 45%, var(--border)); }
+  &:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  &[aria-pressed="true"], &[aria-selected="true"], &[data-active="true"] {
+    color: var(--primary);
+    border-color: color-mix(in oklab, var(--primary) 70%, transparent);
+    background: color-mix(in oklab, var(--primary) 14%, var(--card));
+  }
+  &:disabled { opacity: 0.5; }
+  @media (min-width: 64rem) { min-height: 2.25rem; }
+}
+/* Menu row in side navigation panels */
+@utility pb-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  transition: color 150ms, background-color 150ms;
+  &:hover { color: var(--foreground); background: color-mix(in oklab, var(--muted) 70%, transparent); }
+  &:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  &[aria-current="page"], &[aria-pressed="true"], &[data-active="true"] {
+    color: var(--primary);
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+  }
+}
+
+/* ── Personal profile: creator / collector dashboard (Dec 6 2026 direction, same for every account) ── */
+.personal-profile-theme {
+  --background: oklch(0.16 0.02 250);
+  --foreground: oklch(0.98 0.005 240);
+  --card: oklch(0.21 0.025 250);
+  --primary: oklch(0.72 0.17 165);
+  --primary-foreground: oklch(0.13 0.02 250);
+  --muted: oklch(0.25 0.02 250);
+  --muted-foreground: oklch(0.72 0.02 240);
+  --border: oklch(0.3 0.03 240);
+  --accent: oklch(0.32 0.05 220);
+  --personal-rose: var(--highlight);
+  --radius: 0.875rem;
+  font-family: inherit;
+}
+.personal-profile-theme h1, .personal-profile-theme h2, .personal-profile-theme h3 { font-family: inherit; font-weight: 800; letter-spacing: -0.01em; }
+.personal-profile-theme button { border-radius: 0.75rem; }
+.personal-profile-theme .personal-page--approved { max-width: 76rem; padding-top: 20px; }
+.personal-profile-theme .personal-page--approved .personal-cover { height: 260px; border-radius: 1.25rem; border: 1px solid var(--border); background: radial-gradient(70% 140% at 0% 0%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 62%), radial-gradient(60% 140% at 100% 0%, color-mix(in oklab, var(--highlight) 22%, transparent), transparent 60%), var(--card); }
+.personal-profile-theme .personal-cover-caption, .personal-profile-theme .personal-cover-fallback { display: none; }
+.personal-profile-theme .personal-page--approved .personal-identity { grid-template-columns: 136px minmax(0, 1fr); gap: 10px 24px; margin: 0 20px; padding-bottom: 20px; border-bottom: 0; }
+.personal-profile-theme .personal-page--approved .personal-portrait { width: 136px; height: 136px; margin-top: -68px; overflow: hidden; border-radius: 9999px; border: 4px solid var(--background); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 75%, transparent), var(--shadow-lg); background: var(--muted); }
+.personal-profile-theme .personal-page--approved .personal-portrait img { object-fit: cover; border-radius: 9999px; }
+.personal-profile-theme .personal-page--approved .personal-portrait > span { border-radius: 9999px; font-weight: 800; }
+.personal-profile-theme .personal-page--approved .personal-name { margin-top: 14px; }
+.personal-profile-theme .personal-page--approved .personal-name h1 { font-size: 34px; line-height: 1.1; }
+.personal-profile-theme .personal-name em { display: none; }
+.personal-profile-theme .personal-page--approved .personal-name > p { font-size: 15px; color: var(--muted-foreground); }
+.personal-profile-theme .personal-page--approved .personal-bio { font-size: 14px; max-width: 46rem; }
+.personal-profile-theme .personal-page--approved .personal-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 11rem)); gap: 12px; }
+.personal-profile-theme .personal-page--approved .personal-counts > button,
+.personal-profile-theme .personal-page--approved .personal-counts > span { display: flex !important; flex-direction: column-reverse !important; align-items: flex-start !important; gap: 2px !important; height: auto !important; padding: 12px 16px !important; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-card); }
+.personal-profile-theme .personal-page--approved .personal-counts strong { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.personal-profile-theme .personal-page--approved .personal-counts span span,
+.personal-profile-theme .personal-page--approved .personal-counts button > span { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-foreground); }
+.personal-profile-theme .personal-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 20px; }
+@media (min-width: 761px) { .personal-profile-theme .personal-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.personal-profile-theme .personal-page--approved .personal-tabs { gap: 8px; padding: 0 0 14px; margin-top: 4px; border-bottom: 1px solid var(--border); }
+.personal-profile-theme .personal-page--approved .personal-tabs button { flex: 0 0 auto; min-height: 44px; padding-inline: 18px; border: 1px solid var(--border); border-radius: 9999px; background: color-mix(in oklab, var(--card) 70%, transparent); font-weight: 700; }
+.personal-profile-theme .personal-page--approved .personal-tabs button.active { border-color: color-mix(in oklab, var(--primary) 70%, transparent); background: color-mix(in oklab, var(--primary) 14%, var(--card)); box-shadow: none; color: var(--primary); }
+.personal-profile-theme .personal-tabs button > span { display: none; }
+.personal-profile-theme .personal-post { border-radius: 1rem; box-shadow: var(--shadow-card); }
+.personal-profile-theme .note-story .personal-story-caption { font-family: inherit; font-size: 18px; line-height: 1.5; font-weight: 600; }
+.personal-profile-theme .personal-aside { border: 1px solid var(--border); border-radius: 1rem; background: var(--card); padding: 18px; align-self: start; }
+.personal-profile-theme .personal-empty { border: 1px dashed var(--border); border-radius: 1rem; padding: 28px 20px; text-align: center; }
+.personal-profile-theme .personal-empty > svg { margin-inline: auto; }
+@media (max-width: 760px) {
+  .personal-profile-theme .personal-page--approved { padding-top: 12px; }
+  .personal-profile-theme .personal-page--approved .personal-cover { height: 150px; border-radius: 1rem; }
+  .personal-profile-theme .personal-page--approved .personal-identity { grid-template-columns: 96px minmax(0, 1fr); gap: 10px 14px; margin: 0 8px; }
+  .personal-profile-theme .personal-page--approved .personal-portrait { width: 96px; height: 96px; margin-top: -48px; }
+  .personal-profile-theme .personal-page--approved .personal-name { margin-top: 6px; }
+  .personal-profile-theme .personal-page--approved .personal-name h1 { font-size: 24px; }
+  .personal-profile-theme .personal-page--approved .personal-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Seller storefront: platform typography and a squared logo tile that sits cleanly on the cover */
+.seller-boutique .store-brand-identity h1,
+.seller-boutique .store-collection-heading h2,
+.seller-boutique .store-empty h2,
+.seller-boutique .store-about h2 { font-family: inherit; font-weight: 800; letter-spacing: -0.01em; }
+.seller-boutique .store-brand-identity h1 { font-size: 32px; }
+.seller-boutique .store-collection-heading h2 { font-size: 22px; }
+.seller-boutique .store-brand-cover { border-radius: 1.25rem; }
+.seller-boutique .store-product { border-radius: 1rem; }
+.seller-boutique .store-discovery { border: 1px solid var(--border); border-radius: 1rem; background: var(--card); padding: 14px; }
+@media (max-width: 760px) { .seller-boutique .store-brand-identity h1 { font-size: 24px; } }

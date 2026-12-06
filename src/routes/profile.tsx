@@ -235,7 +235,7 @@ function AccountProfile() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">Profile</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to view your profile.</p>
         <Link to="/auth" search={{ returnTo: "/profile" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -362,19 +362,19 @@ function AccountProfile() {
         {/* Seller stats quick-view */}
         {myStats && Number(myStats.completed_sales || 0) > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-xl bg-card p-3 text-center">
+            <div className="pb-panel p-3 text-center">
               <p className="text-[10px] uppercase text-muted-foreground">Sold</p>
               <p className="mt-1 text-base font-bold text-primary">{myStats.completed_sales ?? 0}</p>
             </div>
-            <div className="rounded-xl bg-card p-3 text-center">
+            <div className="pb-panel p-3 text-center">
               <p className="text-[10px] uppercase text-muted-foreground">Rating</p>
               <p className="mt-1 text-base font-bold text-amber-400">{myStats.avg_rating ? `${Number(myStats.avg_rating).toFixed(1)}★` : "—"}</p>
             </div>
-            <div className="rounded-xl bg-card p-3 text-center">
+            <div className="pb-panel p-3 text-center">
               <p className="text-[10px] uppercase text-muted-foreground">On-time</p>
               <p className="mt-1 text-base font-bold text-emerald-400">{myStats.on_time_rate != null ? `${Number(myStats.on_time_rate).toFixed(0)}%` : "—"}</p>
             </div>
-            <div className="rounded-xl bg-card p-3 text-center">
+            <div className="pb-panel p-3 text-center">
               <p className="text-[10px] uppercase text-muted-foreground">Reviews</p>
               <p className="mt-1 text-base font-bold">{myStats.review_count ?? 0}</p>
             </div>
@@ -382,12 +382,12 @@ function AccountProfile() {
         )}
 
         {/* Scheduled Shows */}
-        <section className="rounded-xl bg-card p-3 ring-1 ring-border">
+        <section className="pb-panel p-3 ring-1 ring-border">
           <ScheduledShowsPanel compact />
         </section>
 
         {showMyReviews && (
-          <section className="rounded-xl bg-card p-3">
+          <section className="pb-panel p-3">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-bold">My Reviews</p>
               {p.username && (
@@ -417,7 +417,7 @@ function AccountProfile() {
 
         {acct === "profile" && (<>
         {(sellerCompleted < 100 || buyerCompleted < 35) && (
-          <section className="rounded-xl bg-card p-3 space-y-2">
+          <section className="pb-panel p-3 space-y-2">
             <p className="text-xs font-bold">Verification progress</p>
             {sellerCompleted < 100 && (
               <div>
@@ -436,7 +436,7 @@ function AccountProfile() {
 
         {listOpen && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setListOpen(null)}>
-            <div onClick={(e) => e.stopPropagation()} className="max-h-[70vh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-4">
+            <div onClick={(e) => e.stopPropagation()} className="max-h-[70vh] w-full max-w-md overflow-y-auto pb-panel p-4">
               <p className="mb-3 text-sm font-bold capitalize">{listOpen}</p>
               {listRows.length === 0 && <p className="py-8 text-center text-xs text-muted-foreground">No users yet.</p>}
               <div className="space-y-2">
@@ -453,7 +453,7 @@ function AccountProfile() {
           </div>
         )}
 
-        <section className="rounded-xl bg-card p-4 space-y-2">
+        <section className="pb-panel p-4 space-y-2">
           <p className="text-sm font-bold">Contact & Mailing</p>
           <input value={p.full_name || ""} onChange={(e) => setP({ ...p, full_name: e.target.value })} placeholder="Full name" className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
           <div className="space-y-1.5">
@@ -505,7 +505,7 @@ function AccountProfile() {
           </button>
         </section>
 
-        <section className="rounded-xl bg-card p-4 space-y-1">
+        <section className="pb-panel p-4 space-y-1">
           <p className="flex items-center gap-2 text-sm font-bold"><ShieldCheck className="h-4 w-4" /> Identity & KYC</p>
           <p className="text-[11px] text-muted-foreground">
             For your privacy, PullBid Live does <strong>not</strong> store government IDs or selfies.
@@ -516,7 +516,7 @@ function AccountProfile() {
         </>)}
 
         {acct === "security" && (
-        <section className="rounded-2xl bg-card p-5 ring-1 ring-border space-y-2">
+        <section className="pb-panel p-5 ring-1 ring-border space-y-2">
           <p className="flex items-center gap-2 text-sm font-bold"><Fingerprint className="h-4 w-4" /> Face ID / Passkey Login</p>
           <p className="text-[11px] text-muted-foreground">Add a passkey on this device so you can sign in with Face ID, Touch ID, or Windows Hello — no password.</p>
           <button onClick={async () => {
@@ -531,7 +531,7 @@ function AccountProfile() {
         )}
 
         {acct === "selling" && (<>
-        <section className="rounded-2xl bg-card p-5 ring-1 ring-border space-y-2">
+        <section className="pb-panel p-5 ring-1 ring-border space-y-2">
           <p className="text-sm font-bold">Sell on Pull Bid</p>
           <p className="text-[11px] text-muted-foreground">Apply to host live auctions and list on the marketplace. Identity verification is handled by Stripe Connect during payout setup.</p>
           {p.seller_status === "approved" ? (
@@ -589,23 +589,23 @@ function AccountProfile() {
               <div className="rounded-xl bg-primary/10 p-3 text-xs sm:col-span-2">
                 🏪 Your shop: <span className="font-bold text-primary">{p.shop_name}</span>
               </div>
-              <Link to="/sell" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+              <Link to="/sell" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
                 <Radio className="h-5 w-5 text-live" />
                 <div className="flex-1"><p className="text-sm font-semibold">Go Live</p><p className="text-xs text-muted-foreground">Start a live auction stream</p></div>
               </Link>
-              <Link to="/sell" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+              <Link to="/sell" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
                 <Tag className="h-5 w-5 text-primary" />
                 <div className="flex-1"><p className="text-sm font-semibold">List an Item</p><p className="text-xs text-muted-foreground">Sell or auction a card</p></div>
               </Link>
-              <Link to="/my-listings" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+              <Link to="/my-listings" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
                 <Tag className="h-5 w-5 text-accent" />
                 <div className="flex-1"><p className="text-sm font-semibold">My Listings</p><p className="text-xs text-muted-foreground">Manage active &amp; expired listings</p></div>
               </Link>
-              <Link to="/store" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+              <Link to="/store" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
                 <StoreIcon className="h-5 w-5 text-primary" />
                 <div className="flex-1"><p className="text-sm font-semibold">Seller Hub</p><p className="text-xs text-muted-foreground">Manage your shop, sales &amp; orders</p></div>
               </Link>
-              <Link to="/payouts" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+              <Link to="/payouts" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
                 <Banknote className="h-5 w-5 text-primary" />
                 <div className="flex-1"><p className="text-sm font-semibold">Payouts</p><p className="text-xs text-muted-foreground">Connect Stripe to receive payments</p></div>
               </Link>
@@ -616,15 +616,15 @@ function AccountProfile() {
 
         {acct === "purchases" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Link to="/orders" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+          <Link to="/orders" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
             <Package className="h-5 w-5 text-primary" />
             <div className="flex-1"><p className="text-sm font-semibold">My Orders</p><p className="text-xs text-muted-foreground">Items you've purchased</p></div>
           </Link>
-          <Link to="/bookmarks" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+          <Link to="/bookmarks" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
             <Bell className="h-5 w-5 text-primary" />
             <div className="flex-1"><p className="text-sm font-semibold">My Bookmarks</p><p className="text-xs text-muted-foreground">Saved shows & reminder settings</p></div>
           </Link>
-          <Link to="/saved-searches" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+          <Link to="/saved-searches" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
             <Bell className="h-5 w-5 text-primary" />
             <div className="flex-1"><p className="text-sm font-semibold">Saved Searches</p><p className="text-xs text-muted-foreground">Marketplace searches & new-listing alerts</p></div>
           </Link>
@@ -633,16 +633,16 @@ function AccountProfile() {
 
         {acct === "help" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Link to="/support" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+          <Link to="/support" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
             <LifeBuoy className="h-5 w-5 text-primary" />
             <div className="flex-1"><p className="text-sm font-semibold">Help & Support</p><p className="text-xs text-muted-foreground">FAQs and contact our team</p></div>
           </Link>
           <PushToggle userId={user.id} />
-          <Link to="/disputes" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+          <Link to="/disputes" className="flex items-center gap-3 pb-panel p-4 ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
             <ShieldCheck className="h-5 w-5 text-primary" />
             <div className="flex-1"><p className="text-sm font-semibold">Disputes & Reports</p><p className="text-xs text-muted-foreground">File or track a dispute</p></div>
           </Link>
-          <div className="rounded-xl bg-card p-4 sm:col-span-2">
+          <div className="pb-panel p-4 sm:col-span-2">
             <p className="mb-2 text-sm font-bold">Legal</p>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <Link to="/legal/tos" className="rounded-lg bg-muted/50 px-3 py-2 font-semibold">Terms of Service</Link>
@@ -651,7 +651,7 @@ function AccountProfile() {
               <Link to="/legal/seller-agreement" className="rounded-lg bg-muted/50 px-3 py-2 font-semibold">Seller Agreement</Link>
             </div>
           </div>
-          <button onClick={() => setSignOutOpen(true)} className="flex w-full items-center gap-3 rounded-xl bg-card p-4 text-left">
+          <button onClick={() => setSignOutOpen(true)} className="flex w-full items-center gap-3 pb-panel p-4 text-left">
             <LogOut className="h-5 w-5 text-destructive" />
             <p className="text-sm font-semibold">Sign Out</p>
           </button>
@@ -767,7 +767,7 @@ function PushToggle({ userId }: { userId: string }) {
   }
   if (!pushSupported()) return null;
   return (
-    <button onClick={toggle} disabled={busy} className="flex w-full items-center gap-3 rounded-xl bg-card p-4 text-left disabled:opacity-60">
+    <button onClick={toggle} disabled={busy} className="flex w-full items-center gap-3 pb-panel p-4 text-left disabled:opacity-60">
       {enabled ? <Bell className="h-5 w-5 text-primary" /> : <BellOff className="h-5 w-5 text-muted-foreground" />}
       <div className="flex-1">
         <p className="text-sm font-semibold">Live alerts</p>

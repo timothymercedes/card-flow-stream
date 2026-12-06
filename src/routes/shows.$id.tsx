@@ -137,7 +137,7 @@ function ShowDetail() {
           ) : (
             <ul className="space-y-1.5">
               {items.map((it, i) => (
-                <li key={it.id} className="flex items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-border">
+                <li key={it.id} className="flex items-center gap-2 pb-panel p-2 ring-1 ring-border">
                   {it.image_url
                     ? <img src={it.image_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                     : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-muted text-xs font-bold text-muted-foreground">#{i + 1}</div>}

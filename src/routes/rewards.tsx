@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Trophy as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -82,11 +84,9 @@ function RewardsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <header className="flex items-center gap-2">
-          <Trophy className="h-6 w-6 text-primary" />
+        <header className="pb-hero flex items-center gap-2 p-4 sm:p-5">
           <div className="flex-1">
-            <h1 className="text-xl font-bold">Rewards Center</h1>
-            <p className="text-xs text-muted-foreground">Earn as you collect, complete, trade and buy.</p>
+            <PageTitle icon={HeroIcon} tone="gold" title={<>Rewards Center</>} subtitle={<>Earn as you collect, complete, trade and buy.</>} />
           </div>
         </header>
 

@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Activity as HeroIcon } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -113,8 +115,8 @@ function StatusPage() {
   return (
     <AppShell>
       <main className="px-4 py-6">
-        <header className="mb-6">
-          <h1 className="text-2xl font-black">Platform Status</h1>
+        <header className="pb-hero mb-6 p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="primary" title={<>Platform Status</>} />
           <p className="mt-1 text-sm text-muted-foreground">
             Real-time health of PullBid Live core systems.
           </p>
@@ -140,7 +142,7 @@ function StatusPage() {
             const p = pill(s.health);
             const Icon = s.icon;
             return (
-              <li key={s.key} className="flex items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-border">
+              <li key={s.key} className="flex items-center gap-3 pb-panel p-3 ring-1 ring-border">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
                   <Icon className="h-4 w-4 text-primary" />
                 </div>

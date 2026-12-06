@@ -1,4 +1,6 @@
 // Manage saved Marketplace searches and their new-listing alerts (owner-only rows).
+import { PageTitle } from "@/components/PageKit";
+import { Search as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Search, Trash2 } from "lucide-react";
@@ -57,15 +59,15 @@ function SavedSearches() {
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-4 px-4 py-5">
-        <h1 className="flex items-center gap-2 text-lg font-bold"><Search className="h-5 w-5 text-primary" /> Saved searches</h1>
+        <div className="pb-hero mb-4 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="primary" title={<>Saved searches</>} /></div>
         {!user && !authLoading && (
-          <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
+          <p className="pb-panel p-4 text-sm text-muted-foreground">
             <Link to="/auth" search={{ returnTo: "/saved-searches" }} className="font-bold text-primary">Sign in</Link> to see your saved searches.
           </p>
         )}
-        {failed && <p role="alert" className="rounded-xl bg-card p-4 text-sm text-destructive">Saved searches couldn't be loaded. Please try again.</p>}
+        {failed && <p role="alert" className="pb-panel p-4 text-sm text-destructive">Saved searches couldn't be loaded. Please try again.</p>}
         {user && rows?.length === 0 && (
-          <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
+          <p className="pb-panel p-4 text-sm text-muted-foreground">
             Nothing saved yet. Search the <Link to="/market" className="font-bold text-primary">Marketplace</Link> and press "Save search" to get alerts.
           </p>
         )}
@@ -73,7 +75,7 @@ function SavedSearches() {
           {(rows ?? []).map((row) => {
             const department = row.department && row.department !== "all" ? row.department : undefined;
             return (
-              <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-border/60">
+              <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 pb-panel p-3 ring-1 ring-border/60">
                 <Link to="/market" search={{ ...(row.query ? { q: row.query } : {}), ...(department ? { department } : {}), ...(row.max_price ? { filters: { max_price: String(row.max_price) } } : {}) }} className="min-w-0">
                   <p className="truncate text-sm font-bold">{row.query || "All items"}</p>
                   <p className="truncate text-[11px] capitalize text-muted-foreground">

@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { ShoppingBag as HeroIcon } from "lucide-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -127,7 +129,7 @@ function Cart() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">My Cart</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to view your cart.</p>
         <Link to="/auth" search={{ returnTo: "/cart" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -167,8 +169,8 @@ function Cart() {
             <X className="h-4 w-4" />
           </Link>
         </div>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-2xl font-bold"><ShoppingBag className="h-6 w-6" /> My Cart</h1>
+        <div className="pb-hero mb-3 flex items-center justify-between gap-2 p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="primary" title={<>My Cart</>} />
           <WatchTutorial routePath="/cart" label="Checkout help" />
         </div>
         <p className="mb-4 text-xs text-muted-foreground">Pay once per seller — combined shipping is already applied.</p>
@@ -225,7 +227,7 @@ function Cart() {
             const sellerCountry = sellerCountries[sellerId] || "US";
             const isIntl = sellerCountry !== buyerCountry;
             return (
-              <div key={sellerId} className="rounded-xl bg-card p-3">
+              <div key={sellerId} className="pb-panel p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-xs font-bold">{items.length} item{items.length === 1 ? "" : "s"} from this seller</p>
                   <p className="text-base font-extrabold text-primary">${total.toFixed(2)}</p>

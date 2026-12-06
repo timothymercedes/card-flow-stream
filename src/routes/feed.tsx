@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { AppShell } from "@/components/AppShell";
-import { Pencil, Trash2, History, X, Check, Sparkles, Plus, MessageCircle, Send, ImagePlus } from "lucide-react";
+import { Pencil, Trash2, History, X, Check, Sparkles, ImagePlus, Newspaper, UserCheck, UserCircle, MessageCircle, Bookmark, Heart, Users, Radio, Hash, Compass, Settings, LifeBuoy, ScrollText } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { publishFeedPhoto } from "@/lib/feedPhoto.functions";
 import { FEED_PHOTO_BUCKET, FEED_PHOTO_TYPES, feedPhotoFileProblem, feedPhotoPath } from "@/lib/feedPhoto";
@@ -27,6 +27,12 @@ import { FeedCaption } from '@/components/FeedCaption';
 import { FeedPhotoItem } from '@/components/FeedPhotoItem';
 import { Input } from '@/components/ui/input';
 import { RefreshCw, Search } from 'lucide-react';
+import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
+import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
+import { FollowSuggestion } from '@/components/FollowSuggestion';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { listCommunities } from '@/lib/communities.functions';
+import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
@@ -42,7 +48,7 @@ function Feed() {
   const { q = '' } = Route.useSearch();
   const [search, setSearch] = useState(q);
   const [debouncedSearch, setDebouncedSearch] = useState(q);
-  const [view, setView] = useState<'latest' | 'following' | 'relevant'>('latest');
+  const [view, setView] = useState<'latest' | 'following' | 'relevant' | 'mine'>('latest');
   useEffect(() => { setSearch(q); }, [q]);
   useEffect(() => { const timer = setTimeout(() => setDebouncedSearch(search), 250); return () => clearTimeout(timer); }, [search]);
   const following = useQuery({ queryKey: ['feed-following', user?.id], enabled: !!user,
@@ -220,6 +226,7 @@ function Feed() {
       if (debouncedSearch && item.kind === 'hype') return false;
       const text = item.kind === 'hype' ? `${item.data.title} ${item.data.body}` : item.data.caption;
       if (!matchesFeedSearch(text, debouncedSearch)) return false;
+      if (view === 'mine') return item.kind !== 'hype' && item.data.user_id === user?.id;
       return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
     });
     if (view === 'relevant' && debouncedSearch) visible.sort((a, b) => {
@@ -227,85 +234,233 @@ function Feed() {
       return score(b) - score(a);
     });
     return visible;
-  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data]);
-  const tags = [...new Set(posts.flatMap(p => hashtags(p.caption)))].slice(0, 8);
+  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id]);
+  // Side panels: built only from posts this viewer can already see and from public shows and communities.
+  const tagCounts = new Map<string, number>();
+  for (const text of [...posts.map(p => p.caption), ...(profilePosts ?? []).map(p => p.caption)]) for (const tag of hashtags(text ?? '')) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+  const creators = [...new Map([...posts, ...(profilePosts ?? [])].filter(p => p.user_id !== user?.id && p.username && !following.data?.includes(p.user_id)).map(p => [p.user_id, p.username] as const)).entries()].slice(0, 5);
+  const fetchCommunities = useServerFn(listCommunities);
+  const communities = useQuery({ queryKey: ['communities'], queryFn: () => fetchCommunities(), staleTime: 300_000 });
+  const liveNow = useQuery({ queryKey: ['feed-live-now'], staleTime: 30_000, refetchInterval: 60_000, queryFn: async () => {
+    const result = await supabase.from('live_streams').select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq('status', 'live').eq('is_demo', false).eq('is_private', false).order('created_at', { ascending: false }).limit(3);
+    if (result.error) throw new Error('Live shows unavailable.');
+    return result.data ?? [];
+  } });
+  const counts = useQuery({ queryKey: ['feed-follow-counts', user?.id], enabled: !!user, staleTime: 60_000, queryFn: async () => {
+    const [followers, followingCount] = await Promise.all([
+      supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', user?.id ?? ''),
+      supabase.from('follows').select('followee_id', { count: 'exact', head: true }).eq('follower_id', user?.id ?? ''),
+    ]);
+    return { followers: followers.error ? null : followers.count, following: followingCount.error ? null : followingCount.count };
+  } });
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const navItems = [
+    { key: 'latest', label: 'Feed', icon: Newspaper, needsUser: false },
+    { key: 'following', label: 'Following', icon: UserCheck, needsUser: true },
+    { key: 'mine', label: 'My Posts', icon: UserCircle, needsUser: true },
+  ] as const;
+  const navLinks = [
+    { to: '/messages', label: 'Messages', icon: MessageCircle },
+    { to: '/stories', label: 'Stories', icon: Sparkles },
+    { to: '/bookmarks', label: 'Saved Shows', icon: Bookmark },
+    { to: '/favorites', label: 'Saved Items', icon: Heart },
+    { to: '/communities', label: 'Community', icon: Users },
+  ] as const;
+  const discovery = (
+    <div className="space-y-4">
+      <Panel padded={false}>
+        <div aria-hidden="true" className="h-16 rounded-t-2xl bg-linear-to-r from-primary/30 via-highlight/20 to-card" />
+        {user && profile ? (
+          <div className="px-4 pb-4 text-center">
+            <span className="mx-auto -mt-8 block h-16 w-16 overflow-hidden rounded-full border-4 border-card bg-muted">
+              {profile.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xl font-black">{profile.username?.[0]?.toUpperCase()}</span>}
+            </span>
+            <Link to="/@{$username}" params={{ username: profile.username }} className="mt-2 block truncate text-sm font-bold hover:text-primary">@{profile.username}</Link>
+            <dl className="mt-3 grid grid-cols-2 divide-x divide-border/70 text-center">
+              <div><dt className="text-[11px] text-muted-foreground">Followers</dt><dd className="text-base font-black tabular-nums">{counts.data?.followers ?? '—'}</dd></div>
+              <div><dt className="text-[11px] text-muted-foreground">Following</dt><dd className="text-base font-black tabular-nums">{counts.data?.following ?? '—'}</dd></div>
+            </dl>
+            <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to="/@{$username}" params={{ username: profile.username }}>View my profile</Link></Button>
+          </div>
+        ) : (
+          <div className="px-4 pb-4 pt-3 text-center">
+            <p className="text-sm font-bold">Join the conversation</p>
+            <p className="mt-1 text-xs text-muted-foreground">Sign in to post, follow collectors and react.</p>
+            <Button asChild size="sm" className="mt-3 w-full"><Link to="/auth" search={{ returnTo: '/feed' }}>Sign In</Link></Button>
+          </div>
+        )}
+      </Panel>
+      <Panel title="Suggested Creators" padded={false}>
+        {creators.length === 0 ? <p className="px-4 py-4 text-xs text-muted-foreground">Members who post will be suggested here.</p> : (
+          <ul className="divide-y divide-border/60">
+            {creators.map(([id, name]) => (
+              <li key={id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5">
+                <FeedAuthorAvatar userId={id} username={name} />
+                <Link to="/@{$username}" params={{ username: name }} className="truncate text-sm font-semibold hover:text-primary">@{name}</Link>
+                <FollowSuggestion userId={id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <Panel title="Trending Hashtags">
+        {tags.length === 0 ? <p className="text-xs text-muted-foreground">No hashtags in recent posts yet.</p> : (
+          <ul className="space-y-1" aria-label="Post hashtags">
+            {tags.map(([tag, count]) => (
+              <li key={tag}><Link to="/feed" search={{ q: `#${tag}` }} onClick={() => setDiscoverOpen(false)} className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted/60 lg:min-h-9">
+                <Hash className="h-4 w-4 text-primary" /><span className="truncate font-semibold">{tag}</span><span className="text-xs tabular-nums text-muted-foreground">{count} {count === 1 ? 'post' : 'posts'}</span>
+              </Link></li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <Panel title={<span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-live live-pulse" />Live Now</span>} action={<Link to="/live" className="text-xs font-bold text-primary hover:underline">See All</Link>} padded={false}>
+        {liveNow.isPending ? <p role="status" className="px-4 py-4 text-xs text-muted-foreground">Checking live shows…</p> : liveNow.isError ? <p role="alert" className="px-4 py-4 text-xs text-destructive">Live shows are unavailable.</p> : liveNow.data.length === 0 ? (
+          <div className="px-4 py-4 text-xs text-muted-foreground">No one is live right now. <Link to="/shows" className="font-bold text-primary hover:underline">Upcoming shows</Link></div>
+        ) : (
+          <ul className="divide-y divide-border/60">
+            {liveNow.data.map((s: any) => (
+              <li key={s.id}><Link to="/live/$id" params={{ id: s.id }} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-2.5 hover:bg-muted/50">
+                <span className="relative block h-12 w-12 overflow-hidden rounded-lg bg-muted">{s.thumbnail_url ? <img src={s.thumbnail_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Radio className="m-3.5 h-5 w-5 text-live" />}</span>
+                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{s.title}</span><span className="text-[11px] font-bold uppercase text-live">{s.stream_type === 'show_off' ? 'Flex Live' : 'Live Auction'}</span></span>
+              </Link></li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <Panel title="Community Channels" action={<Link to="/communities" className="text-xs font-bold text-primary hover:underline">See All</Link>} padded={false}>
+        {communities.isPending ? <p role="status" className="px-4 py-4 text-xs text-muted-foreground">Loading communities…</p> : communities.isError ? <p role="alert" className="px-4 py-4 text-xs text-destructive">Communities are unavailable.</p> : communities.data.length === 0 ? <p className="px-4 py-4 text-xs text-muted-foreground">No communities yet.</p> : (
+          <ul className="divide-y divide-border/60">
+            {communities.data.slice(0, 5).map(c => (
+              <li key={c.id}><Link to="/communities/$slug" params={{ slug: c.slug }} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-2.5 hover:bg-muted/50">
+                <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-lg">{c.emoji || '👥'}</span>
+                <span className="min-w-0"><span className="block truncate text-sm font-semibold">{c.name}</span><span className="text-[11px] text-muted-foreground">{c.member_count ?? 0} {c.member_count === 1 ? 'member' : 'members'}</span></span>
+              </Link></li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-3xl px-4 py-4">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Feed</h1>
-            <p className="text-xs text-muted-foreground">Stories, drops, and live moments from people you follow</p>
+      <div className="mx-auto grid w-full max-w-7xl gap-5 px-3 py-4 sm:px-4 md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_19rem] lg:py-6">
+        {/* Left: community menu (a scrolling row of pills on phones) */}
+        <nav aria-label="Community" className="min-w-0 md:sticky md:top-[calc(var(--app-header-h,5rem)_+_0.75rem)] md:self-start">
+          <div className="pb-panel hidden p-2 md:block">
+            <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Community</p>
+            {navItems.map(item => (
+              <button key={item.key} type="button" aria-pressed={view === item.key} disabled={item.needsUser && !user} onClick={() => setView(item.key)} className="pb-nav-item w-full disabled:opacity-50"><item.icon className="h-4 w-4 shrink-0" />{item.label}</button>
+            ))}
+            {navLinks.map(item => <Link key={item.to} to={item.to} className="pb-nav-item"><item.icon className="h-4 w-4 shrink-0" />{item.label}</Link>)}
+            <p className="mt-2 border-t border-border/60 px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">More</p>
+            <Link to="/settings" className="pb-nav-item"><Settings className="h-4 w-4 shrink-0" />Settings</Link>
+            <Link to="/support" className="pb-nav-item"><LifeBuoy className="h-4 w-4 shrink-0" />Help &amp; Support</Link>
+            <Link to="/legal/community-guidelines" className="pb-nav-item"><ScrollText className="h-4 w-4 shrink-0" />Guidelines</Link>
           </div>
-          {isAdmin && (
-            <button onClick={generateHype} disabled={generating}
-              className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary ring-1 ring-primary/30 disabled:opacity-50">
-              <Sparkles className="h-3.5 w-3.5" /> {generating ? "..." : "AI Hype"}
-            </button>
-          )}
-        </div>
+          <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 md:hidden">
+            {navItems.map(item => (
+              <button key={item.key} type="button" aria-pressed={view === item.key} disabled={item.needsUser && !user} onClick={() => setView(item.key)} className="pb-chip"><item.icon className="h-4 w-4" />{item.label}</button>
+            ))}
+            {navLinks.map(item => <Link key={item.to} to={item.to} className="pb-chip"><item.icon className="h-4 w-4" />{item.label}</Link>)}
+          </div>
+        </nav>
 
-        <StoryRail />
-
-        <form className="mb-3 flex min-w-0 items-center gap-2" onSubmit={e => { e.preventDefault(); void nav({ to: '/feed', search: search.trim() ? { q: search.trim() } : {} }); }}>
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input aria-label="Search community posts" placeholder="Search posts or #hashtags" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} />
-          {search && <Button type="button" variant="ghost" size="icon" aria-label="Clear post search" onClick={() => { setSearch(''); void nav({ to: '/feed', search: {} }); }}><X /></Button>}
-          <Button type="button" variant="outline" size="icon" aria-label="Refresh community posts" disabled={feed.isFetching} onClick={() => load()}><RefreshCw className={feed.isFetching ? 'animate-spin' : ''} /></Button>
-        </form>
-        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Feed views">
-          {(['latest', 'following', 'relevant'] as const).map(v => <Button key={v} size="sm" variant={view === v ? 'default' : 'outline'} disabled={v === 'following' && !user} onClick={() => setView(v)}>{v === 'relevant' ? 'Most Relevant' : v === 'latest' ? 'Latest' : 'Following'}</Button>)}
-        </div>
-        {tags.length > 0 && <div className="mb-3 flex flex-wrap gap-2" aria-label="Post hashtags">{tags.map(tag => <Link key={tag} to="/feed" search={{ q: `#${tag}` }} className="text-xs font-semibold text-primary hover:underline">#{tag}</Link>)}</div>}
-
-        <div className="sticky top-0 z-20 -mx-4 mb-3 flex gap-1.5 overflow-x-auto border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          {(["all", "stories", "drops"] as const).map((f) => (
-            <button key={f} onClick={() => setFilter(f)}
-              className={`flex-shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${filter === f ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
-
-              {f === "all" ? "All" : f === "stories" ? "Posts" : "🔥 Drops"}
-            </button>
-          ))}
-        </div>
-
-        <div id="feed-composer" className="mb-4 rounded-xl bg-card p-3">
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo ? "Write a caption..." : "Share an update...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none disabled:opacity-50" />
-          <div className="mt-2 flex items-center justify-between">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={newAllowComments}
-                onChange={(e) => setNewAllowComments(e.target.checked)}
-                className="h-4 w-4 rounded accent-primary"
-              />
-              Allow comments
-            </label>
+        {/* Centre: stories, composer, search, filters and the timeline */}
+        <div className="min-w-0 space-y-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-black tracking-tight">Community Feed</h1>
+              <p className="text-xs text-muted-foreground">Posts, drops and collector talk from the PullBid Live community</p>
+            </div>
             <div className="flex items-center gap-2">
-              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" data-testid="feed-photo-file" onChange={(e) => choosePhoto(e.target.files?.[0])} />
-              <Button type="button" variant="outline" size="sm" disabled={!user || posting} onClick={() => photoInput.current?.click()}><ImagePlus />{photo ? "Change photo" : "Add photo"}</Button>
-              <button onClick={post} disabled={!user || posting || (!caption.trim() && !photo)} className="rounded-lg bg-primary px-6 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{posting ? "Posting…" : "Post"}</button>
+              {isAdmin && (
+                <button onClick={generateHype} disabled={generating}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary/15 px-3 text-xs font-bold text-primary ring-1 ring-primary/30 disabled:opacity-50 lg:min-h-9">
+                  <Sparkles className="h-3.5 w-3.5" /> {generating ? "..." : "AI Hype"}
+                </button>
+              )}
+              <Sheet open={discoverOpen} onOpenChange={setDiscoverOpen}>
+                <SheetTrigger asChild><Button variant="outline" size="sm" className="min-h-11 xl:hidden"><Compass />Discover</Button></SheetTrigger>
+                <SheetContent side="right" className="w-[92vw] max-w-sm overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                  <SheetHeader><SheetTitle>Discover</SheetTitle></SheetHeader>
+                  <div className="px-4">{discoverOpen && discovery}</div>
+                </SheetContent>
+              </Sheet>
             </div>
           </div>
-          {photoUrl && (
-            <div className="relative mt-3 w-fit">
-              <img src={photoUrl} alt="Photo to post" className="max-h-56 rounded-lg object-contain" />
-              <Button type="button" variant="secondary" size="icon" aria-label="Remove photo" disabled={posting} className="absolute right-1 top-1 h-7 w-7" onClick={() => setPhoto(null)}><X /></Button>
+
+          <section aria-label="Stories" className="pb-panel p-3 sm:p-4"><StoryRail variant="cards" /></section>
+
+          <div id="feed-composer" className="pb-panel scroll-mt-24 p-3 sm:p-4">
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+              <span aria-hidden="true" className="mt-1 block h-10 w-10 overflow-hidden rounded-full bg-muted">
+                {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-black">{profile?.username?.[0]?.toUpperCase() ?? <UserCircle className="h-5 w-5 text-muted-foreground" />}</span>}
+              </span>
+              <textarea aria-label="Write a post" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo ? "Write a caption..." : "Share an update with the community...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none border-0 border-b border-border bg-transparent px-1 py-2 text-sm outline-hidden transition-colors focus:border-primary disabled:opacity-50" />
             </div>
-          )}
-        </div>
+            {photoUrl && (
+              <div className="relative mt-3 w-fit sm:ml-13">
+                <img src={photoUrl} alt="Photo to post" className="max-h-56 rounded-xl object-contain" />
+                <Button type="button" variant="secondary" size="icon" aria-label="Remove photo" disabled={posting} className="absolute right-1 top-1 h-9 w-9" onClick={() => setPhoto(null)}><X /></Button>
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" data-testid="feed-photo-file" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+                <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-9" disabled={!user || posting} onClick={() => photoInput.current?.click()}><ImagePlus />{photo ? "Change photo" : "Add photo"}</Button>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground lg:min-h-9">
+                  <input
+                    type="checkbox"
+                    checked={newAllowComments}
+                    onChange={(e) => setNewAllowComments(e.target.checked)}
+                    className="h-4 w-4 rounded accent-primary"
+                  />
+                  Allow comments
+                </label>
+              </div>
+              <button onClick={post} disabled={!user || posting || (!caption.trim() && !photo)} className="min-h-11 rounded-xl bg-primary px-7 text-sm font-bold text-primary-foreground shadow-(--shadow-primary) transition hover:brightness-110 disabled:opacity-50 disabled:shadow-none">{posting ? "Posting…" : "Post"}</button>
+            </div>
+          </div>
+
+          <div className="pb-panel space-y-3 p-3 sm:p-4">
+            <form className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2" onSubmit={e => { e.preventDefault(); void nav({ to: '/feed', search: search.trim() ? { q: search.trim() } : {} }); }}>
+              <div className="relative min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input aria-label="Search community posts" placeholder="Search posts or #hashtags" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} className="h-11 rounded-full pl-9" />
+              </div>
+              {search ? <Button type="button" variant="ghost" size="icon" className="h-11 w-11" aria-label="Clear post search" onClick={() => { setSearch(''); void nav({ to: '/feed', search: {} }); }}><X /></Button> : <span />}
+              <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-full" aria-label="Refresh community posts" disabled={feed.isFetching} onClick={() => load()}><RefreshCw className={feed.isFetching ? 'animate-spin' : ''} /></Button>
+            </form>
+            <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto px-1">
+              <div className="flex gap-2" role="group" aria-label="Feed views">
+                {(['latest', 'following', 'relevant'] as const).map(v => <button key={v} type="button" aria-pressed={view === v} className="pb-chip" disabled={v === 'following' && !user} onClick={() => setView(v)}>{v === 'relevant' ? 'Most Relevant' : v === 'latest' ? 'Latest' : 'Following'}</button>)}
+              </div>
+              <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
+              <div className="flex gap-2" role="group" aria-label="Post types">
+                {(["all", "stories", "drops"] as const).map((f) => (
+                  <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className="pb-chip">
+                    {f === "all" ? "All" : f === "stories" ? "Posts" : "🔥 Drops"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
 
         {feed.isError && <div role="alert" className="py-6 text-sm text-destructive">Community posts couldn't load. <Button variant="link" onClick={() => load()}>Retry</Button></div>}
         {view === 'following' && following.isError && <p role="alert" className="text-sm text-destructive">Your following list couldn't load.</p>}
-        {feed.isPending ? <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading posts…</p> : !feed.isError && merged.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{search ? 'No matching posts. Try another keyword or hashtag.' : view === 'following' ? 'No posts from accounts you follow yet.' : 'No posts yet.'}</p>}
-        <div className="space-y-3">
+        {feed.isPending ? <EmptyPanel role="status" compact>Loading posts…</EmptyPanel> : !feed.isError && merged.length === 0 && <EmptyPanel icon={Newspaper} title={search ? 'No matching posts' : view === 'following' ? 'Nothing from people you follow yet' : view === 'mine' ? 'You have not posted yet' : 'No posts yet'}>{search ? 'Try another keyword or hashtag.' : view === 'following' ? 'Follow collectors and their posts will appear here.' : 'Share the first update with the community.'}</EmptyPanel>}
+        <div className="space-y-4">
           {merged.map((item) => {
             if (item.kind === "hype") {
               const h = item.data;
               return (
-                <div key={"h-" + h.id} className="relative overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 to-live/5 p-3">
-                  <div className="mb-1 flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+                <div key={"h-" + h.id} data-testid="feed-drop-alert" className="relative overflow-hidden rounded-2xl border border-highlight/45 bg-linear-to-br from-highlight/15 via-card to-primary/10 p-4 shadow-(--shadow-card)">
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-linear-to-b from-highlight to-primary" />
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-highlight/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-highlight ring-1 ring-highlight/30">
                       <Sparkles className="h-3 w-3" /> AI Drop Alert {h.category && `· ${categoryEmoji(h.category)} ${categoryLabel(h.category)}`}
                     </div>
                     {isAdmin && (
@@ -316,7 +471,7 @@ function Feed() {
                   </div>
                   <p className="text-sm font-bold">{h.title}</p>
                   <p className="mt-1 text-sm">{h.body}</p>
-                  <p className="mt-2 text-[10px] text-muted-foreground">{new Date(h.created_at).toLocaleString()}</p>
+                  <p className="mt-2"><TimeAgo iso={h.created_at} /></p>
                 </div>
               );
             }
@@ -324,14 +479,13 @@ function Feed() {
               const s = item.data;
               const note = s.mine ? PROFILE_AUDIENCE_NOTE[s.audience] : undefined;
               return (
-                <div id={`profile-post-${s.id}`} key={"s-" + s.id} data-testid="feed-profile-post" className="relative rounded-xl bg-card p-3">
+                <div id={`profile-post-${s.id}`} key={"s-" + s.id} data-testid="feed-profile-post" className="pb-panel relative p-4">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} /><TimeAgo iso={s.created_at} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
                     <Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link>
                   </div>
                   {s.caption && <FeedCaption text={s.caption} />}
                   {s.media.length > 0 && <div className={`mt-2 grid gap-2 overflow-hidden rounded-lg ${s.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{s.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user?.id} />)}</div>}
-                  <p className="mt-2 text-[10px] text-muted-foreground">{new Date(s.created_at).toLocaleString()}</p>
                   <SocialEngagement source="personal" postId={s.id} allowComments={s.allow_comments} />
                 </div>
               );
@@ -340,15 +494,15 @@ function Feed() {
             const mine = user?.id === p.user_id;
             const isEditing = editingId === p.id;
             return (
-              <div id={`post-${p.id}`} key={p.id} className="relative rounded-xl bg-card p-3">
+              <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="pb-panel relative scroll-mt-24 p-4">
                   <div className="flex items-center justify-between">
-                  <div className="flex min-w-0 items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} />{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
                   <div className="flex items-center gap-1">
-                    <button onClick={() => openHistory(p)} className="rounded-full p-1 text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => openHistory(p)} aria-label="Post history" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>
                     {mine && !isEditing && (
                       <>
-                        <button aria-label={p.image_url ? "Edit caption" : "Edit post"} title={p.image_url ? "Edit caption" : "Edit post"} onClick={() => { setEditingId(p.id); setEditText(p.caption); setEditAllowComments(p.allow_comments); }} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button onClick={() => remove(p)} className="rounded-full p-1 text-muted-foreground hover:bg-muted"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button aria-label={p.image_url ? "Edit caption" : "Edit post"} title={p.image_url ? "Edit caption" : "Edit post"} onClick={() => { setEditingId(p.id); setEditText(p.caption); setEditAllowComments(p.allow_comments); }} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button aria-label="Delete post" onClick={() => remove(p)} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-3.5 w-3.5" /></button>
                       </>
                     )}
                   </div>
@@ -374,7 +528,6 @@ function Feed() {
                   <FeedCaption text={p.caption} />
                 )}
                 {p.image_url && <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} />}
-                <time dateTime={p.created_at} className="mt-2 block text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString()}</time>
                 {p.image_url && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
@@ -383,12 +536,16 @@ function Feed() {
             );
           })}
         </div>
-        {feed.hasNextPage && <div className="mt-4 text-center"><Button variant="outline" disabled={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>{feed.isFetchingNextPage ? 'Loading…' : 'Load more posts'}</Button></div>}
+        {feed.hasNextPage && <div className="text-center"><Button variant="outline" className="min-h-11" disabled={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>{feed.isFetchingNextPage ? 'Loading…' : 'Load more posts'}</Button></div>}
+        </div>
+
+        {/* Right: discovery panels (inside the Discover drawer on smaller screens) */}
+        <aside aria-label="Discover" className="hidden min-w-0 xl:block">{discovery}</aside>
       </div>
 
       {historyFor && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setHistoryFor(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-card p-4">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md pb-panel p-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-bold">Post history</p>
               <button onClick={() => setHistoryFor(null)}><X className="h-4 w-4" /></button>

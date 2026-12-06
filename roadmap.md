@@ -18,6 +18,18 @@
 
 # Current work
 
+## Platform-wide redesign (Dec 6, 19:30 UTC) — preview only, not published
+- [x] Shared design kit (panels, page headers, cards, chips, 2/3/4/5 product grid)
+- [x] Community Feed three-column layout, story cards, Discover drawer on phones
+- [x] Discover Live hub (tabs, filter bar, featured stream, Go Live card, upcoming shows, categories)
+- [x] Personal profile dashboard for every account + owner-only analytics
+- [x] Seller storefront header, compact owner toolbar, wider catalog
+- [x] Homepage: featured live banner, compact empty states, aligned feed controls
+- [x] Own header + panels on 34 member pages (Vault, Seller Hub, Marketplace, Bazaar, orders, cart, messages, settings, support, trades, communities and more)
+- [ ] Still on their earlier layout: product detail pages, checkout steps, live room, Live Studio, OBS hub, message threads, Seller Hub inner tabs, sign-in/onboarding, legal pages, all admin tools
+- [ ] Not built (needs owner decision / data): saved posts, profile views and reaction totals, public interest tags on profiles, store collections
+- [ ] Owner review in preview, then publishing approval
+
 ## Rehearsals and preview checks (Dec 6, 17:31 UTC)
 - [x] Staff-monitoring candidate (3 tables, owner-only, append-only): isolated rehearsal 89/89. Not applied; no collection.
 - [x] Recently Sold projection candidate: isolated rehearsal 30/30. Not applied; homepage unchanged.

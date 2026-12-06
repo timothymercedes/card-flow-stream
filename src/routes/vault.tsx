@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Lock as HeroIcon } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -2069,7 +2071,7 @@ function Vault() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">Your Vault</h1>
         <p className="mt-2 text-sm text-muted-foreground">{scannerIntent ? 'Sign in to scan a card.' : 'Sign in to save your cards.'}</p>
         <Link to="/auth" search={{returnTo:scannerReturnPath(scannerIntent)}} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">{scannerIntent ? 'Sign in to scan a card' : 'Sign In'}</Link>
@@ -2080,10 +2082,9 @@ function Vault() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="pb-hero mb-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">My Vault</h1>
-            <p className="text-xs text-muted-foreground">{cards.length} item{cards.length !== 1 ? "s" : ""} · save, value, list</p>
+            <PageTitle icon={HeroIcon} tone="gold" title={<>My Vault</>} subtitle={<>{cards.length} item{cards.length !== 1 ? "s" : ""} · save, value, list</>} />
             {profile?.username && <Link to="/@{$username}" params={{ username: profile.username }} className="text-[11px] font-semibold text-primary">← My Personal Profile</Link>}
           </div>
           <div className="flex gap-2">
@@ -2186,7 +2187,7 @@ function Vault() {
 
 
         {showAdd && (
-          <div className="mb-4 space-y-2 rounded-xl bg-card p-3">
+          <div className="mb-4 space-y-2 pb-panel p-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <p className="text-[10px] text-muted-foreground">Front photo</p>
@@ -2390,7 +2391,7 @@ function Vault() {
             const cv = parseVariant(c.description);
             if (viewMode === "list") {
               return (
-                <button key={c.id} onClick={() => setActionFor(c)} className="flex items-center gap-3 overflow-hidden rounded-xl bg-card p-2 text-left active:scale-[0.99]">
+                <button key={c.id} onClick={() => setActionFor(c)} className="flex items-center gap-3 overflow-hidden pb-panel p-2 text-left active:scale-[0.99]">
                   <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
                     {displayImage(c) ? <img src={displayImage(c)} loading="lazy" decoding="async" className="h-full w-full object-cover" alt={c.name} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}{isAiVisual(c) && <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1 text-[9px] font-bold text-foreground">AI visual</span>}
                   </div>
@@ -2478,7 +2479,7 @@ function Vault() {
       {/* Card expanded view */}
       {actionFor && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/80 p-4" onClick={() => setActionFor(null)}>
-          <div className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-3 overflow-y-auto pb-panel p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
               <button onClick={() => setActionFor(null)} aria-label="Back" className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted/80">
                 <ArrowLeft className="h-3.5 w-3.5" /> Back
@@ -2911,7 +2912,7 @@ function Vault() {
       {/* Edit modal */}
       {editing && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/70 p-4" onClick={() => setEditing(null)}>
-          <div className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-2 overflow-y-auto rounded-2xl bg-card p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-2 overflow-y-auto pb-panel p-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <div><p className="font-bold">Edit card</p>{lockLabel(editing.id)}</div>
               <button onClick={() => setEditing(null)}><X className="h-4 w-4" /></button>
@@ -3047,7 +3048,7 @@ function SellModal({ card, onClose, onSubmit }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-card p-4 max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md space-y-3 overflow-y-auto pb-panel p-4 max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <p className="font-bold">List "{card.name}"</p>
           <button onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>

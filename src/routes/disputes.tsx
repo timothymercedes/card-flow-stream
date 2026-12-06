@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { ShieldAlert as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -62,7 +64,7 @@ function Disputes() {
   }
 
   if (!user) return (
-    <AppShell><div className="px-6 py-16 text-center">
+    <AppShell><div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
       <p className="text-sm text-muted-foreground">Sign in to view disputes.</p>
       <Link to="/auth" search={{ returnTo: "/disputes" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
     </div></AppShell>
@@ -71,15 +73,15 @@ function Disputes() {
   return (
     <AppShell>
       <div className="px-4 py-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h1 className="flex items-center gap-2 text-2xl font-bold"><ShieldAlert className="h-6 w-6" /> Disputes</h1>
+        <div className="pb-hero flex items-center justify-between gap-3 p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="live" title={<>Disputes</>} />
           <button onClick={() => setCreating((v) => !v)} className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">
             <Plus className="h-3.5 w-3.5" /> File
           </button>
         </div>
 
         {creating && (
-          <div className="rounded-xl bg-card p-4 space-y-2">
+          <div className="pb-panel p-4 space-y-2">
             <p className="text-sm font-bold">New dispute</p>
             <input value={form.order_id} onChange={(e) => setForm({ ...form, order_id: e.target.value })} placeholder="Order ID (optional)" className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
             <select value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none">
@@ -97,7 +99,7 @@ function Disputes() {
           {list.map((d) => {
             const open = !!expanded[d.id];
             return (
-              <div key={d.id} className="rounded-xl bg-card p-3">
+              <div key={d.id} className="pb-panel p-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold">{REASONS.find((r) => r.v === d.reason)?.l || d.reason}</p>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

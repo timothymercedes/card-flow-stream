@@ -1,3 +1,5 @@
+import { PageTitle } from "@/components/PageKit";
+import { Package as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useEffect, useState } from "react";
@@ -141,7 +143,7 @@ function Orders() {
 
   if (!user) return (
     <AppShell>
-      <div className="px-6 py-16 text-center">
+      <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
         <h1 className="text-xl font-bold">My Orders</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to view your orders.</p>
         <Link to="/auth" search={{ returnTo: "/orders" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
@@ -164,10 +166,9 @@ function Orders() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="pb-hero mb-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">My Orders</h1>
-            <p className="text-xs text-muted-foreground">Items you've purchased</p>
+            <PageTitle icon={HeroIcon} tone="primary" title={<>My Orders</>} subtitle={<>Items you've purchased</>} />
           </div>
           <WatchTutorial routePath="/orders" label="Shipping help" />
         </div>

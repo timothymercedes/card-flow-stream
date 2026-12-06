@@ -279,7 +279,7 @@ function IdentityAuditPage() {
               {visibleDupGroups.map((g) => {
                 const groupBusy = busyId === g.fingerprint;
                 return (
-                  <div key={g.fingerprint} className="rounded-xl bg-card p-3 ring-1 ring-border/60">
+                  <div key={g.fingerprint} className="pb-panel p-3 ring-1 ring-border/60">
                     <div className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground">
                       <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{g.fingerprint}</code>
                       <span className="font-bold text-destructive">{g.copies} copies</span>
@@ -314,7 +314,7 @@ function IdentityAuditPage() {
             <h2 className="flex items-center gap-2 text-sm font-bold text-amber-500">
               <Languages className="h-4 w-4" /> Invalid language codes ({visibleBadLang.length}{q ? ` of ${badLang.length}` : ""})
             </h2>
-            <div className="rounded-xl bg-card p-3 ring-1 ring-border/60 space-y-1.5">
+            <div className="pb-panel p-3 ring-1 ring-border/60 space-y-1.5">
               {visibleBadLang.map((r) => (
                 <RowLine
                   key={r.id} category={r.category} name={r.name} set={r.set} number={r.number} language={r.language} id={r.id} highlightLang

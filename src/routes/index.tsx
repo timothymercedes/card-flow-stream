@@ -192,18 +192,36 @@ function Home() {
         {(hubTab === "all" || hubTab === "live") && (
           <HomeSection title="Live Now" subtitle="Shows streaming right now" to="/live" show={hubTab === "all"} icon={Radio} accent="live">
             {liveReadState === 'pending' ? <HomeNote role="status">Loading live shows…</HomeNote> : liveReadState === 'error' ? <HomeNote role="alert">Live shows are unavailable. <Button variant="link" onClick={() => setRtTick(tick => tick + 1)}>Retry</Button></HomeNote> : (streams.length + showOffStreams.length) === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-gradient-to-br from-live/10 to-transparent p-8 text-center">
-                <Radio className="h-8 w-8 text-live" />
-                <p className="text-sm font-bold">No one is live right now</p>
-                <p className="text-xs text-muted-foreground">Be the first to go live and grab the spotlight.</p>
+              <div className="grid items-center gap-3 rounded-2xl border border-dashed border-border bg-linear-to-r from-live/10 via-transparent to-highlight/10 px-5 py-4 text-center sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:text-left">
+                <Radio className="mx-auto h-8 w-8 text-live" />
+                <div className="min-w-0"><p className="text-sm font-bold">No one is live right now</p>
+                <p className="text-xs text-muted-foreground">Be the first to go live and grab the spotlight.</p></div>
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button asChild size="sm"><Link to={user ? "/sell" : "/auth"}><Radio className="mr-1 h-3.5 w-3.5" />{user ? "Go Live now" : "Sign in to go live"}</Link></Button>
                   <Button asChild size="sm" variant="outline"><Link to="/shows">Upcoming shows</Link></Button>
                 </div>
               </div>
             ) : (
+              <>
+              {liveStreams[0] && (() => { const f = liveStreams[0]; return (
+                <Link to="/live/$id" params={{ id: f.id }} aria-label={`Featured live show: ${f.title}`} className="pb-hero group mb-4 grid min-w-0 gap-4 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:p-4">
+                  <div className="relative aspect-video overflow-hidden rounded-xl bg-muted ring-1 ring-highlight/50">
+                    <SafeImg src={f.thumbnail_url} alt={f.title} />
+                    <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-1 text-xs font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />{f.stream_type === "show_off" ? "FLEX LIVE" : "LIVE"}</span>
+                  </div>
+                  <div className="min-w-0 space-y-2">
+                    <p className="line-clamp-2 text-xl font-black leading-tight sm:text-2xl">{f.title}</p>
+                    <SellerBadge sellerId={f.seller_id} linkable={false} />
+                    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-primary"><Users className="h-4 w-4" />{viewers.data?.has(f.id) ? `${viewers.data.get(f.id)} watching` : 'Viewer count unavailable'}</span>
+                      {Number(f.current_bid) > 0 && <span className="inline-flex items-center gap-1.5"><Gavel className="h-4 w-4" />Current bid ${Number(f.current_bid).toFixed(0)}</span>}
+                    </p>
+                    <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-[var(--shadow-primary)]">Watch Live Now <ChevronRight className="h-4 w-4" /></span>
+                  </div>
+                </Link>
+              ); })()}
               <div className={HOME_CARD_GRID}>
-                {liveStreams.slice(0, hubTab === "all" ? 5 : 15).map((s) => (
+                {liveStreams.slice(1, hubTab === "all" ? 6 : 16).map((s) => (
                   <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="group min-w-0">
                     <div className="home-card relative aspect-[3/4] overflow-hidden bg-muted">
                       <SafeImg src={s.thumbnail_url} alt={s.title} />
@@ -220,12 +238,13 @@ function Home() {
                   </Link>
                 ))}
               </div>
+              </>
             )}
           </HomeSection>
         )}
 
         {(hubTab === "all" || hubTab === "market") && (
-          <HomeSection title="Trending Products" subtitle="Marketplace items with active bidding" to="/market" show={hubTab === "all"} icon={Gavel}>
+          <HomeSection title="Trending Products" subtitle="Popular items collectors are bidding on right now" to="/market" show={hubTab === "all"} icon={Gavel}>
             <div className={HOME_CARD_GRID}>
               {listingReadFailed ? <HomeNote role="alert" tone="error">Marketplace products couldn’t load.</HomeNote> : trending.length === 0 && <HomeNote icon={Gavel}>No products with current bidding activity yet.</HomeNote>}
               {trending.slice(0, hubTab === "all" ? 5 : 20).map((l) => <ProductCard key={l.id} listing={l} />)}
@@ -234,7 +253,12 @@ function Home() {
         )}
 
         {(hubTab === "all" || hubTab === "feed") && (
-          <HomeSection title="Community Feed" subtitle="Latest posts from members" to="/feed" icon={Newspaper} accent="highlight"><HomeSocialPreview /></HomeSection>
+          <HomeSection title="Community Feed" subtitle="Latest posts, drops and collector talk from members" to="/feed" icon={Newspaper} accent="highlight" action={
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <Button asChild variant="outline" size="sm"><Link to="/feed" hash="feed-composer">Share a Post</Link></Button>
+              <Link to="/feed" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">See all <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+            </div>
+          }><HomeSocialPreview /></HomeSection>
         )}
         {hubTab === "all" && <>
           <HomeSection title="Recently Added" subtitle="Newest Marketplace listings" to="/market" icon={Package}>
