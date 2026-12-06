@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +21,7 @@ import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { HomeSocialPreview } from '@/components/HomeSocialPreview';
 import { HomeFeaturedStores, HomeUpcomingShows } from '@/components/HomeDiscoverySections';
 import { useQuery } from '@tanstack/react-query';
+import { HomeSection, HomeNote, HOME_CARD_GRID } from '@/components/HomeSection';
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -149,8 +150,8 @@ function Home() {
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "listings" } as any, () => setRtTick((n) => n + 1)));
 
   return (
-    <AppShell>
-    <div className="mx-auto w-full max-w-7xl">
+    <AppShell fullBleed>
+    <div className="w-full">
       {/* HERO */}
       <HomeHero signedIn={!!user} extras={<>
         <div className="flex max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-full border border-gold/30 bg-card/40 px-6 py-2 text-[11px] shadow-[var(--shadow-xs)] backdrop-blur">
@@ -174,10 +175,8 @@ function Home() {
         )}
       </>} />
 
-
-
-      <section className="mb-6 mt-2 px-4" aria-label="Discover">
-        <div className="sticky top-0 z-10 -mx-4 mb-4 bg-background/85 px-4 py-2 backdrop-blur">
+      <div className="sticky top-0 z-10 border-t border-border bg-background/85 backdrop-blur" aria-label="Discover">
+        <div className="mx-auto w-full max-w-7xl px-4 py-3 lg:px-6">
           <div role="tablist" className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl bg-card p-1 ring-1 ring-border">
             {HUB_TABS.map((h) => (
               <button key={h.key} role="tab" aria-selected={hubTab === h.key} onClick={() => setHubTab(h.key)}
@@ -188,11 +187,12 @@ function Home() {
             ))}
           </div>
         </div>
+      </div>
 
         {(hubTab === "all" || hubTab === "live") && (
-          <HubBlock title="Live Now" to="/live" show={hubTab === "all"} icon={Radio}>
-            {liveReadState === 'pending' ? <EmptyMini text="Loading live shows…" /> : liveReadState === 'error' ? <div role="alert" className="py-4 text-sm text-muted-foreground">Live shows are unavailable. <Button variant="link" onClick={() => setRtTick(tick => tick + 1)}>Retry</Button></div> : (streams.length + showOffStreams.length) === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-gradient-to-br from-live/10 to-transparent p-8 text-center">
+          <HomeSection title="Live Now" subtitle="Shows streaming right now" to="/live" show={hubTab === "all"} icon={Radio} accent="live">
+            {liveReadState === 'pending' ? <HomeNote role="status">Loading live shows…</HomeNote> : liveReadState === 'error' ? <HomeNote role="alert">Live shows are unavailable. <Button variant="link" onClick={() => setRtTick(tick => tick + 1)}>Retry</Button></HomeNote> : (streams.length + showOffStreams.length) === 0 ? (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-gradient-to-br from-live/10 to-transparent p-8 text-center">
                 <Radio className="h-8 w-8 text-live" />
                 <p className="text-sm font-bold">No one is live right now</p>
                 <p className="text-xs text-muted-foreground">Be the first to go live and grab the spotlight.</p>
@@ -202,17 +202,17 @@ function Home() {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div className={HOME_CARD_GRID}>
                 {liveStreams.slice(0, hubTab === "all" ? 5 : 15).map((s) => (
-                  <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="group">
-                    <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted ring-1 ring-border transition group-hover:-translate-y-0.5 group-hover:ring-primary/60">
+                  <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="group min-w-0">
+                    <div className="home-card relative aspect-[3/4] overflow-hidden bg-muted">
                       <SafeImg src={s.thumbnail_url} alt={s.title} />
                       <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground">
                         <span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" /> {s.stream_type === "show_off" ? "FLEX" : "LIVE"}
                       </div>
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/95 to-transparent p-2">
-                        <p className="line-clamp-1 text-xs font-bold">{s.title}</p>
-                        {Number(s.current_bid) > 0 && <p className="text-[11px] font-semibold text-primary">${Number(s.current_bid).toFixed(0)}</p>}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/95 to-transparent p-2.5">
+                        <p className="line-clamp-1 text-sm font-bold">{s.title}</p>
+                        {Number(s.current_bid) > 0 && <p className="text-xs font-semibold text-primary">${Number(s.current_bid).toFixed(0)}</p>}
                       </div>
                     </div>
                     <div className="mt-2"><SellerBadge sellerId={s.seller_id} linkable={false} /></div>
@@ -221,106 +221,89 @@ function Home() {
                 ))}
               </div>
             )}
-          </HubBlock>
+          </HomeSection>
         )}
 
         {(hubTab === "all" || hubTab === "market") && (
-          <HubBlock title="Trending Products" to="/market" show={hubTab === "all"} icon={Gavel}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {listingReadFailed ? <p role="alert" className="col-span-full text-sm text-destructive">Marketplace products couldn’t load.</p> : trending.length === 0 && <EmptyMini text="No products with current bidding activity yet." />}
-              {trending.slice(0, hubTab === "all" ? 5 : 20).map((l) => {
-                const display = getListingPriceDisplay(l, true);
-                return (
-                  <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="group overflow-hidden rounded-xl bg-card ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
-                    <div className="aspect-square overflow-hidden bg-muted"><SafeImg src={l.image_url} alt={l.title} /></div>
-                    <div className="p-2.5">
-                      <p className="line-clamp-1 text-xs font-semibold">{l.title}</p>
-                      <div className="mt-1"><SellerBadge sellerId={l.seller_id} linkable={false} className="max-w-full flex-wrap" /></div>
-                      {display.kind === "offer" ? (
-                        <span className="mt-1 inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{t("home.make_offer")}</span>
-                      ) : (
-                        <p className="mt-1 text-sm font-black text-primary">{display.label}{display.suffix ? ` ${display.suffix}` : ""}</p>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
+          <HomeSection title="Trending Products" subtitle="Marketplace items with active bidding" to="/market" show={hubTab === "all"} icon={Gavel}>
+            <div className={HOME_CARD_GRID}>
+              {listingReadFailed ? <HomeNote role="alert" tone="error">Marketplace products couldn’t load.</HomeNote> : trending.length === 0 && <HomeNote icon={Gavel}>No products with current bidding activity yet.</HomeNote>}
+              {trending.slice(0, hubTab === "all" ? 5 : 20).map((l) => <ProductCard key={l.id} listing={l} />)}
             </div>
-          </HubBlock>
+          </HomeSection>
         )}
 
         {(hubTab === "all" || hubTab === "feed") && (
-          <HubBlock title="Community Feed" to="/feed" show icon={Newspaper}><HomeSocialPreview /></HubBlock>
+          <HomeSection title="Community Feed" subtitle="Latest posts from members" to="/feed" icon={Newspaper} accent="highlight"><HomeSocialPreview /></HomeSection>
         )}
         {hubTab === "all" && <>
-          <HubBlock title="Recently Added" to="/market" show icon={Package}>
-            {listingReadFailed ? <p role="alert" className="text-sm text-destructive">New listings couldn't load.</p> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {!listingsAll.length && <EmptyMini text="No new listings available yet." />}
-              {listingsAll.slice(0,5).map(l => <Link key={l.id} to="/market/$id" params={{id:l.id}} className="overflow-hidden rounded-lg border border-border bg-card"><div className="aspect-square bg-muted"><SafeImg src={l.image_url} alt={l.title} contain /></div><div className="p-3"><p className="line-clamp-2 text-sm font-semibold">{l.title}</p><p className="mt-1 text-sm font-bold text-primary">{getListingPriceDisplay(l,true).label}</p><SellerBadge sellerId={l.seller_id} linkable={false} /></div></Link>)}
+          <HomeSection title="Recently Added" subtitle="Newest Marketplace listings" to="/market" icon={Package}>
+            {listingReadFailed ? <HomeNote role="alert" tone="error">New listings couldn't load.</HomeNote> : <div className={HOME_CARD_GRID}>
+              {!listingsAll.length && <HomeNote icon={Package}>No new listings available yet.</HomeNote>}
+              {listingsAll.slice(0, 10).map(l => <ProductCard key={l.id} listing={l} />)}
             </div>}
-          </HubBlock>
-          <HubBlock title="Recently Sold" to="/market" show icon={ShoppingBag}>
-            <p className="py-5 text-sm text-muted-foreground">Verified completed sales are currently unavailable.</p>
-          </HubBlock>
-          <HubBlock title="Top Sellers & Featured Stores" to="/bazaar" show icon={Users}>
+          </HomeSection>
+          <HomeSection title="Recently Sold" subtitle="Completed, paid sales only" to="/market" icon={ShoppingBag}>
+            <HomeNote icon={ShoppingBag}>Verified completed sales are currently unavailable.</HomeNote>
+          </HomeSection>
+          <HomeSection title="Top Sellers & Featured Stores" subtitle="Approved public stores" to="/bazaar" icon={Users}>
             <HomeFeaturedStores />
-          </HubBlock>
-          <HubBlock title="Upcoming Live Shows" to="/shows" show icon={Radio}><HomeUpcomingShows /></HubBlock>
+          </HomeSection>
+          <HomeSection title="Upcoming Live Shows" subtitle="Scheduled by sellers" to="/shows" icon={Radio} accent="live"><HomeUpcomingShows /></HomeSection>
         </>}
         {(hubTab === "all" || hubTab === "stories") && (
-          <HubBlock title="Stories" to="/stories" show={hubTab === "all"}>
+          <HomeSection title="Stories" to="/stories" show={hubTab === "all"} icon={Sparkles} accent="highlight">
             <StoryRail />
-          </HubBlock>
+          </HomeSection>
         )}
 
         {(hubTab === "all" || hubTab === "trade") && (
-          <HubBlock title="Open for trade" to="/trades" show={hubTab === "all"} icon={ArrowLeftRight}>
+          <HomeSection title="Open for trade" subtitle="Vault items members are open to trading" to="/trades" show={hubTab === "all"} icon={ArrowLeftRight}>
             {tradeCards.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-8 text-center">
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 p-8 text-center">
                 <ArrowLeftRight className="h-8 w-8 text-primary" />
                 <p className="text-sm font-bold">No items listed for trade yet</p>
                 <p className="text-xs text-muted-foreground">Mark items in your Vault as “Open to trade” and they will show up here.</p>
                 <div className="flex gap-2"><Button asChild size="sm"><Link to="/trades">Create a trade</Link></Button><Button asChild size="sm" variant="outline"><Link to="/vault">Open my Vault</Link></Button></div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div className={HOME_CARD_GRID}>
                 {tradeCards.slice(0, hubTab === "all" ? 5 : 20).map((v) => (
-                  <Link key={v.id} to="/trades/discover" className="group overflow-hidden rounded-xl bg-card ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
+                  <Link key={v.id} to="/trades/discover" className="home-card group flex min-w-0 flex-col overflow-hidden">
                     <div className="relative aspect-[3/4] overflow-hidden bg-muted">
                       <SafeImg src={v.image_url} alt={v.name} contain />
                       <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">TRADE</span>
                     </div>
-                    <div className="p-2.5">
-                      <p className="line-clamp-1 text-xs font-semibold">{v.name}</p>
-                      {v.profiles?.username && <p className="line-clamp-1 text-[11px] text-muted-foreground">@{v.profiles.username}</p>}
-                      {Number(v.market_price || v.estimated_value) > 0 && <p className="text-xs font-bold text-primary">≈ ${Number(v.market_price || v.estimated_value).toFixed(2)}</p>}
+                    <div className="p-3">
+                      <p className="line-clamp-1 text-sm font-semibold">{v.name}</p>
+                      {v.profiles?.username && <p className="line-clamp-1 text-xs text-muted-foreground">@{v.profiles.username}</p>}
+                      {Number(v.market_price || v.estimated_value) > 0 && <p className="mt-1 text-sm font-bold text-primary">≈ ${Number(v.market_price || v.estimated_value).toFixed(2)}</p>}
                     </div>
                   </Link>
                 ))}
               </div>
             )}
-          </HubBlock>
+          </HomeSection>
         )}
 
         {hubTab === "all" && vault.length > 0 && (
-          <HubBlock title={t("home.section_vault")} to="/discover" show icon={Lock}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <HomeSection title={t("home.section_vault")} to="/discover" icon={Lock}>
+            <div className={HOME_CARD_GRID}>
               {vault.slice(0, 5).map((v) => (
-                <div key={v.id} className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
+                <div key={v.id} className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
                   <div className="aspect-[3/4] overflow-hidden bg-muted"><SafeImg src={v.image_url} alt={v.name} contain /></div>
-                  <div className="p-2.5">
-                    <p className="line-clamp-1 text-xs font-semibold">{v.name}</p>
-                    {v.profiles?.username && <Link to="/@{$username}" params={{ username: v.profiles.username }} className="line-clamp-1 text-[11px] font-semibold text-primary hover:underline">@{v.profiles.username}</Link>}
+                  <div className="p-3">
+                    <p className="line-clamp-1 text-sm font-semibold">{v.name}</p>
+                    {v.profiles?.username && <Link to="/@{$username}" params={{ username: v.profiles.username }} className="line-clamp-1 text-xs font-semibold text-primary hover:underline">@{v.profiles.username}</Link>}
                   </div>
                 </div>
               ))}
             </div>
-          </HubBlock>
+          </HomeSection>
         )}
-      </section>
 
       <DivisionGrid />
-      <footer className="px-4 pb-8 pt-2 text-center text-[11px] text-muted-foreground">
+      <footer className="border-t border-border px-4 py-8 text-center text-[11px] text-muted-foreground">
         <div className="flex items-center justify-center gap-1.5">
           <Users className="h-3 w-3" /> {t("home.footer_built_by")}
         </div>
@@ -328,6 +311,26 @@ function Home() {
       </footer>
     </div>
     </AppShell>
+  );
+}
+
+/** One product card for every homepage product section: same image area, title, price and seller rows. */
+function ProductCard({ listing: l }: { listing: any }) {
+  const { t } = useTranslation();
+  const display = getListingPriceDisplay(l, true);
+  return (
+    <Link to="/market/$id" params={{ id: l.id }} className="home-card group flex h-full min-w-0 flex-col overflow-hidden">
+      <div className="aspect-square overflow-hidden bg-muted"><SafeImg src={l.image_url} alt={l.title} contain /></div>
+      <div className="flex flex-1 flex-col gap-1.5 p-3">
+        <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{l.title}</p>
+        {display.kind === "offer" ? (
+          <span className="inline-flex w-fit rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">{t("home.make_offer")}</span>
+        ) : (
+          <p className="text-base font-black text-primary">{display.label}{display.suffix ? ` ${display.suffix}` : ""}</p>
+        )}
+        <div className="mt-auto pt-1"><SellerBadge sellerId={l.seller_id} linkable={false} className="max-w-full flex-wrap" /></div>
+      </div>
+    </Link>
   );
 }
 
@@ -373,24 +376,6 @@ function SafeImg({ src, alt, contain }: { src?: string | null; alt: string; cont
   return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className={`h-full w-full transition duration-300 group-hover:scale-105 ${contain ? "object-contain p-1" : "object-cover"}`} />;
 }
 
-function HubBlock({ title, to, show, icon: Icon, children }: { title: string; to: string; show: boolean; icon?: any; children: ReactNode }) {
-  return (
-    <section className="mb-7">
-      {show && (
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">{Icon && <Icon className="h-4 w-4 text-primary" />}{title}</h2>
-          <Link to={to} className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:text-primary-glow">See all <ChevronRight className="h-3 w-3" /></Link>
-        </div>
-      )}
-      {children}
-    </section>
-  );
-}
-
-function EmptyMini({ text }: { text: string }) {
-  return <div className="col-span-full w-full rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">{text}</div>;
-}
-
 const DIVISIONS = [
   { key: "live", to: "/live", icon: Radio, name: "Live", desc: "Live shows, hosts and real-time auctions." },
   { key: "market", to: "/market", icon: Gavel, name: "Marketplace", desc: "Buy and sell collectibles with other collectors." },
@@ -404,23 +389,21 @@ function DivisionGrid() {
   const { startTour } = useTour();
   const { t } = useTranslation();
   return (
-    <section className="mb-5 mt-4 px-4" data-tour="divisions">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold tracking-tight">{t("home.explore_title", "Explore PullBid Live")}</h2>
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={() => startTour("platform-quick", true)}><Compass className="mr-1 h-3.5 w-3.5" />{t("home.quick_tour", "Quick Tour")}</Button>
-          <Button size="sm" variant="outline" onClick={() => startTour("platform-full", true)}>{t("home.full_tour", "Full Tour")}</Button>
-        </div>
+    <HomeSection title={t("home.explore_title", "Explore PullBid Live")} subtitle="Every part of PullBid Live in one place" icon={Compass} dataTour="divisions" action={
+      <div className="flex shrink-0 flex-wrap justify-end gap-2">
+        <Button size="sm" variant="secondary" onClick={() => startTour("platform-quick", true)}><Compass className="mr-1 h-3.5 w-3.5" />{t("home.quick_tour", "Quick Tour")}</Button>
+        <Button size="sm" variant="outline" onClick={() => startTour("platform-full", true)}>{t("home.full_tour", "Full Tour")}</Button>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    }>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {DIVISIONS.map((d) => (
-          <Link key={d.key} to={d.to} data-tour={`div-${d.key}`} className="group rounded-xl border border-border bg-card p-3 transition hover:border-primary/60">
+          <Link key={d.key} to={d.to} data-tour={`div-${d.key}`} className="home-card group p-4">
             <d.icon className="h-5 w-5 text-primary" />
             <p className="mt-2 flex items-center gap-1.5 text-sm font-bold">{t(`home.div_${d.key}_name`, d.name)}{"soon" in d && d.soon && <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase text-muted-foreground">{t("home.soon", "Soon")}</span>}</p>
             <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{t(`home.div_${d.key}_desc`, d.desc)}</p>
           </Link>
         ))}
       </div>
-    </section>
+    </HomeSection>
   );
 }

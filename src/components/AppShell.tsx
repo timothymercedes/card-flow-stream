@@ -56,7 +56,7 @@ const PRIMARY = [
   { to: "/messages", labelKey: "nav.chat", icon: MessageCircle, mobile: false },
 ] as const;
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) {
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = headerRef.current;
@@ -436,7 +436,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-7xl flex-1 pb-24 lg:pb-8"
+        className={`mx-auto w-full flex-1 pb-24 lg:pb-8 ${fullBleed ? "" : "max-w-7xl"}`}
       >
         {children}
       </main>

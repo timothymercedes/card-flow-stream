@@ -35,6 +35,7 @@
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
   --color-hero-surface: var(--hero-surface);
+  --color-highlight: var(--highlight);
 }
 
 :root {
@@ -71,6 +72,8 @@
   --gold-foreground: oklch(0.17 0.03 85);
   /* Stage behind the homepage hero: the same black as the official logo file, so the logo sits in it without a visible box */
   --hero-surface: oklch(0.145 0 0);
+  /* Restrained purple for social sections and section dividers */
+  --highlight: oklch(0.72 0.16 300);
   --gradient-primary: linear-gradient(135deg, oklch(0.72 0.17 165), oklch(0.82 0.16 170));
   --gradient-live: linear-gradient(135deg, oklch(0.68 0.25 25), oklch(0.62 0.24 15));
   --gradient-flex: linear-gradient(135deg, oklch(0.72 0.20 330), oklch(0.65 0.22 290));
@@ -1333,6 +1336,41 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
  .personal-dialog h2 { padding-right:32px;font-size:25px;overflow-wrap:anywhere; }
  .personal-dialog input,.personal-dialog textarea,.personal-dialog select { font-size:16px; }
  .personal-dialog form { gap:16px; }
+}
+
+/* Homepage sections: full-width bands that alternate charcoal shades, each opened by a soft divider */
+@utility home-band {
+  position: relative;
+  border-top: 1px solid var(--border);
+  &:nth-of-type(even) { background: var(--surface-1); }
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: -1px;
+    height: 1px;
+    margin-inline: auto;
+    max-width: 72rem;
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 55%, transparent), color-mix(in oklab, var(--highlight) 45%, transparent), transparent);
+    pointer-events: none;
+  }
+}
+/* Homepage cards: one border, radius, shadow and gentle lift for every clickable card */
+@utility home-card {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  &:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
+    box-shadow: var(--shadow-md);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover { transform: none; }
+  }
 }
 
 /* Homepage hero: black stage with gold light, glowing rings, pills and category tiles */
