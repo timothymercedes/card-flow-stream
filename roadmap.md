@@ -746,3 +746,9 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Reels editor (trim, filters, text, audio), saves and collections, creator analytics — need your database approval
 - [ ] Free-form cover height and overlay stored as settings (today: three heights, shade baked into the picture)
 - [ ] Check on tablet and installed iOS / Android apps
+
+## Upload repair and universal Back navigation (Dec 6)
+- [x] Fix unique avatar uploads without changing storage permissions; safe failure messages; temporary member upload saved and read back after refresh
+- [x] Shared keyed in-app history, section fallbacks, existing router scroll restoration, nonduplicate 44px Back controls; 48 pages checked with no runtime errors
+- [x] Android Back shares router history; desktop/phone/tablet, refresh, Back/Forward and simulated Android event verified; 34 affected tests passed
+- [ ] Physical Android Back and iOS edge-swipe verification — installed devices/builds unavailable; page-local filters not already stored in URLs remain outside shared history restoration

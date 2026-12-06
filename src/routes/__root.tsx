@@ -20,6 +20,7 @@ import { CapacitorBootstrap } from "@/components/CapacitorBootstrap";
 import { supabase } from "@/integrations/supabase/client";
 import { OAUTH_RETURN_KEY, safeAuthReturnTo } from "@/lib/authFlow";
 import { recoveryLinkAtStartup } from "@/lib/recoveryLink";
+import { NavigationBack } from '@/components/NavigationBack';
 
 // Read a password-reset link before the sign-in client consumes and clears it.
 recoveryLinkAtStartup();
@@ -117,7 +118,10 @@ function RootComponent() {
             <CapacitorBootstrap />
             <SessionSignalRecorder />
             <BetaGate>
-              <Outlet />
+              <div data-navigation-root className="contents">
+                <NavigationBack />
+                <Outlet />
+              </div>
               <LegalGate />
             </BetaGate>
             <RealtimeStatusBadge />

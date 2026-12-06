@@ -18,6 +18,7 @@ import { TrustedSellerProgress } from "@/components/TrustedSellerProgress";
 import { SellerResponseBadges } from "@/components/SellerResponseBadges";
 import { BuyerTrustBadges } from "@/components/BuyerTrustBadges";
 import { ScheduledShowsPanel } from "@/components/ScheduledShowsPanel";
+import { AVATAR_UPLOAD_OPTIONS, uploadFailure } from '@/lib/avatarUpload';
 
 // SAFE MODE: skip real SMS; auto-accept any 6-digit code.
 // When ready, replace sendOtp/verifyOtp with Twilio Verify API calls.
@@ -190,8 +191,8 @@ function AccountProfile() {
     setUploading(true);
     const ext = file.name.split(".").pop();
     const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
-    if (error) { setUploading(false); return toast.error(error.message); }
+    const { error } = await supabase.storage.from("avatars").upload(path, file, AVATAR_UPLOAD_OPTIONS);
+    if (error) { setUploading(false); return toast.error(uploadFailure(error)); }
     const { data } = supabase.storage.from("avatars").getPublicUrl(path);
 
     // 🆕 AI moderation — block obviously inappropriate avatars before they go live.

@@ -12,6 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { readAdministration } from '@/lib/administration.functions';
 import { administrationSection } from '@/lib/administration';
 import { AdministrationSignOut } from '@/components/admin/AdministrationSignOut';
+import { PageBack } from '@/components/NavigationBack';
 
 const sections = [
   ['overview', 'Overview', Home], ['members', 'Members', Users], ['administrators', 'Administrators', ShieldCheck],
@@ -62,6 +63,7 @@ function AdministrationPortal() {
       </header>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}><SheetContent side="left" className="administration-theme administration-sidebar w-80 max-w-[90vw] overflow-y-auto"><SheetHeader><SheetTitle className="sr-only">Administration navigation</SheetTitle></SheetHeader>{navigation}</SheetContent></Sheet>
       <main id="main-content" className="mx-auto max-w-6xl p-4 sm:p-8">
+        <PageBack />
         {section !== 'overview' && <Button asChild variant="link" className="mb-4 px-0"><Link to="/admin-control" search={{ section: 'overview' }}><ArrowLeft className="h-4 w-4" />Back to Overview</Link></Button>}
         <div className="mb-8"><h1 className="text-3xl font-bold">{title}</h1><p className="mt-2 text-xs text-muted-foreground">Read-only preview · Updated {new Date(data.refreshedAt).toLocaleTimeString()}</p></div>
         {section === 'overview' ? <>

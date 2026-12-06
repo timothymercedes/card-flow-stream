@@ -9,7 +9,7 @@ import {
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeaderSearch } from "@/components/HeaderSearch";
-import { BackButton } from "@/components/BackButton";
+import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -363,9 +363,9 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
           </div>
         </div>
 
-        {/* Second row — back + search + Flex (mobile/tablet only) */}
+        {/* Second row — categories + search + Flex (mobile/tablet only) */}
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 pb-2 sm:flex sm:px-4 lg:hidden">
-          <div className="flex shrink-0 items-center gap-1 [&>button]:h-11 [&>button]:w-11"><BackButton /><CategoryMenu compact className="h-11 w-11 px-0 text-xs sm:w-auto sm:px-2" /></div>
+          <div className="flex shrink-0 items-center gap-1 [&>button]:h-11 [&>button]:w-11"><CategoryMenu compact className="h-11 w-11 px-0 text-xs sm:w-auto sm:px-2" /></div>
           <HeaderSearch className="min-w-0 flex-1" />
           <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:shrink-0 sm:gap-1 [&>a]:flex-1 sm:[&>a]:flex-none">
           {isSeller && (
@@ -442,6 +442,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
         tabIndex={-1}
         className={`mx-auto w-full flex-1 pb-24 lg:pb-8 ${fullBleed ? "" : "max-w-7xl"}`}
       >
+        <PageBack />
         {children}
       </main>
 

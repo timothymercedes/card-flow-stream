@@ -8,6 +8,7 @@ import { DEFAULT_CROP, cropRectangle, type Crop } from '@/lib/designStudio';
 import { validateProfileImage } from '@/lib/profileImageValidation';
 import { preparePersonalMedia, removePersonalMedia } from '@/lib/personalProfileCandidate.functions';
 import { savePersonalLook } from '@/lib/personalCustomization.functions';
+import { AVATAR_UPLOAD_OPTIONS, uploadFailure } from '@/lib/avatarUpload';
 
 type Media = { id: string; slot: string; object_path: string };
 type Layout = 'classic' | 'centered' | 'compact';
@@ -92,7 +93,7 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
   async function storeSlot(file: File, replace: string[]) {
     const binding = await prepare({ data: { post_id: null, slot, kind: 'image', extension: 'jpg' } });
     const up = await supabase.storage.from('personal-profile-media').upload(binding.object_path, await file.arrayBuffer(), { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
-    if (up.error) { await remove({ data: { id: binding.id } }).catch(() => {}); throw new Error('The upload did not finish. Check your connection and try again.'); }
+    if (up.error) { await remove({ data: { id: binding.id } }).catch(() => {}); throw new Error(uploadFailure(up.error)); }
     // The new image is in place first; only then are the ones it replaces taken away.
     for (const m of media.filter(m => replace.includes(m.slot))) await remove({ data: { id: m.id } });
   }
@@ -108,8 +109,8 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
         if (mode === 'avatar') {
           setBusy('Uploading…');
           const path = `${ownerId}/avatar-${Date.now()}.jpg`;
-          const up = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: 'image/jpeg' });
-          if (up.error) throw new Error('The upload did not finish. Check your connection and try again.');
+          const up = await supabase.storage.from('avatars').upload(path, file, { ...AVATAR_UPLOAD_OPTIONS, contentType: 'image/jpeg' });
+          if (up.error) throw new Error(uploadFailure(up.error));
           const publicUrl = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
           setBusy('Checking picture…');
           const { data: mod } = await supabase.functions.invoke('moderate-image', { body: { image_url: publicUrl } }).catch(() => ({ data: null }));

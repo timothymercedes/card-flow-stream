@@ -8,6 +8,7 @@
  */
 
 import { authDiagnostic } from "@/lib/authDiagnostics";
+import { NATIVE_BACK_EVENT } from '@/lib/backNavigation';
 
 let cachedNative: boolean | null = null;
 
@@ -169,13 +170,11 @@ export async function initCapacitor(): Promise<void> {
     App.addListener("appUrlOpen", ({ url }) => {
       routeNativeUrl(url);
     });
-    // Hardware back on Android: pop history, or exit on root.
-    App.addListener("backButton", ({ canGoBack }) => {
-      if (canGoBack) {
-        window.history.back();
-      } else {
-        void App.exitApp();
-      }
+    // The mounted router owns Back, including direct-link section fallbacks.
+    App.addListener("backButton", () => {
+      const event = new Event(NATIVE_BACK_EVENT, { cancelable: true });
+      window.dispatchEvent(event);
+      if (!event.defaultPrevented && window.location.pathname === '/') void App.exitApp();
     });
   } catch (e) {
     console.warn("[capacitor] app listener failed", e);
