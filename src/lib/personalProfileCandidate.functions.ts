@@ -3,7 +3,7 @@ import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { candidateIdentity, candidatePost, candidateMedia } from './personalProfileCandidate';
 import { z } from 'zod';
-import { assertPersonalMediaReady } from './personalCustomization';
+import { assertPersonalMediaReady, assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomization';
 import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
@@ -113,16 +113,18 @@ export const changePersonalComment = createServerFn({ method: 'POST' }).middlewa
   });
 export const preparePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateMedia.parse(input))
   .handler(async ({ data, context }) => {
-    assertPersonalMediaReady();
+    assertPersonalSlotReady(data.slot, data.kind);
+    if (isOwnerImageSlot(data.slot) && !["jpg","png","webp"].includes(data.extension)) throw new Error("Choose a JPG, PNG or WebP image.");
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
     const object_path = `${context.userId}/${crypto.randomUUID()}.${data.extension}`;
     return checked(await context.supabase.from('personal_social_media').insert({ user_id: context.userId, post_id: data.post_id, slot: data.slot, kind: data.kind, object_path }).select('id,object_path').single());
   });
 export const removePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    assertPersonalMediaReady();
+    
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
-    const item = checked(await context.supabase.from('personal_social_media').select('id,object_path').eq('id', data.id).eq('user_id', context.userId).single());
+    const item = checked(await context.supabase.from('personal_social_media').select('id,object_path,slot').eq('id', data.id).eq('user_id', context.userId).single());
+    assertPersonalSlotReady(item.slot);
     checked(await context.supabase.storage.from('personal-profile-media').remove([item.object_path]));
     checked(await context.supabase.from('personal_social_media').delete().eq('id', item.id).eq('user_id', context.userId).select('id'));
     return { ok: true };

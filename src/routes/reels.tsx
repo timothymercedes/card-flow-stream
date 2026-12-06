@@ -11,7 +11,7 @@ import { SocialEngagement } from "@/components/SocialEngagement";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { loadFeedProfilePosts } from "@/lib/feedProfilePosts.functions";
-import { captionParts, reelsFromPosts, type Reel } from "@/lib/reels";
+import { captionParts, customReelTopics, reelsFromPosts, reelsInTopic, REEL_CATEGORIES, type Reel } from "@/lib/reels";
 
 export const Route = createFileRoute("/reels")({
   component: ReelsPage,
@@ -100,7 +100,10 @@ function ReelsPage() {
   const { user, profile } = useAuth();
   const fetchPosts = useServerFn(loadFeedProfilePosts);
   const query = useQuery({ queryKey: ["feed-profile-posts", user?.id ?? "guest"], queryFn: () => fetchPosts(), staleTime: 30_000 });
-  const reels = reelsFromPosts(query.data?.posts ?? []);
+  const allReels = reelsFromPosts(query.data?.posts ?? []);
+  const [topic, setTopic] = useState("all");
+  const reels = reelsInTopic(allReels, topic);
+  const topics = [{ key: "all", label: "All" }, ...REEL_CATEGORIES.map((c) => ({ key: c.key as string, label: c.label as string })), { key: "other", label: "Other" }, ...customReelTopics(allReels).map((t) => ({ key: `#${t}`, label: `#${t}` }))];
   const scroller = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -138,13 +141,18 @@ function ReelsPage() {
       <div className="mx-auto flex h-[calc(100dvh-9.5rem)] min-h-[420px] w-full max-w-5xl flex-col px-0 sm:px-4 lg:h-[calc(100dvh-6rem)]">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 sm:px-0">
           <h1 className="flex min-w-0 items-center gap-2 text-xl font-black tracking-tight"><Clapperboard className="h-5 w-5 shrink-0 text-highlight" /><span className="truncate">Reels</span></h1>
-          {reels.length > 0 && postLink}
+          {allReels.length > 0 && postLink}
         </div>
+        {allReels.length > 0 && <div role="tablist" aria-label="Reel topics" className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-2 sm:px-0">
+          {topics.map((t) => <button key={t.key} type="button" role="tab" aria-selected={topic === t.key} onClick={() => { setTopic(t.key); setIndex(0); scroller.current?.scrollTo({ top: 0 }); }} className={`min-h-11 shrink-0 rounded-full px-4 text-xs font-bold ${topic === t.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>{t.label}</button>)}
+        </div>}
         {query.isPending ? <EmptyPanel role="status" compact>Loading reels…</EmptyPanel>
           : query.isError ? <EmptyPanel role="alert" tone="error" title="Reels couldn't load" actions={<button type="button" onClick={() => void query.refetch()} className="min-h-11 rounded-full bg-muted px-5 text-sm font-bold">Try again</button>} />
-          : reels.length === 0 ? (
+          : allReels.length > 0 && reels.length === 0 ? (
+            <EmptyPanel icon={Clapperboard} compact title="No reels in this topic yet">Add its hashtag to a video's caption to file it here.</EmptyPanel>
+          ) : reels.length === 0 ? (
             <EmptyPanel icon={Clapperboard} tone="highlight" title="No reels yet" actions={postLink}>
-              Reels are short videos members post from their profile. Share a pull, a haul or a grail and it will show up here for the people allowed to see it.
+              Reels are short videos members post from their profile. Any topic is welcome. Add a hashtag such as #comedy, #music or #sports to file a video under a topic.
             </EmptyPanel>
           ) : (
             <div className="relative min-h-0 flex-1">

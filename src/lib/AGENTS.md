@@ -127,3 +127,6 @@
 - Feed moderation uses retryFeedModeration and rejects legacy infrastructure approval fallbacks; failed verification remains pending instead of publishing unchecked media.
 - Owner monitoring reads/export reauthorize through caller-scoped has_role and staff_private_access_log RLS without a privileged client; new collection schema stays in release-candidates/staff-monitoring until migration approval.
 - Homepage sale cards require a trusted completed-and-paid privacy-safe projection; never infer completion from payment alone or expose private order reads, so missing projections remain unavailable.
+- The staff Content Archive (contentArchiveAdmin.*, /admin/content-archive) is Owner/Admin only, checked per request on the server, reads existing soft-delete/edit/audit tables and logs every view before returning rows; folders without a retained source say so instead of showing empty results. /archive only redirects there.
+- Personal media: avatar and cover slots are owner-editable images (assertPersonalSlotReady); post attachments stay locked until video/photo monitoring is approved.
+- Reel topics are derived from caption hashtags (src/lib/reels.ts); no topic or rating is stored until the Reels database change is approved.

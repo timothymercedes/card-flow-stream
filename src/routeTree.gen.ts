@@ -60,6 +60,7 @@ import { Route as AdminBazaarSuppliersRouteImport } from './routes/admin.bazaar-
 import { Route as AdminBoostsRouteImport } from './routes/admin.boosts'
 import { Route as AdminCheckoutTestRouteImport } from './routes/admin.checkout-test'
 import { Route as AdminCollectionWheelRouteImport } from './routes/admin.collection-wheel'
+import { Route as AdminContentArchiveRouteImport } from './routes/admin.content-archive'
 import { Route as AdminIdentityAuditRouteImport } from './routes/admin.identity-audit'
 import { Route as AdminInsuranceClaimsRouteImport } from './routes/admin.insurance-claims'
 import { Route as AdminMessageEvidenceRouteImport } from './routes/admin.message-evidence'
@@ -410,6 +411,11 @@ const AdminCheckoutTestRoute = AdminCheckoutTestRouteImport.update({
 const AdminCollectionWheelRoute = AdminCollectionWheelRouteImport.update({
   id: '/collection-wheel',
   path: '/collection-wheel',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentArchiveRoute = AdminContentArchiveRouteImport.update({
+  id: '/content-archive',
+  path: '/content-archive',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminIdentityAuditRoute = AdminIdentityAuditRouteImport.update({
@@ -950,6 +956,7 @@ export interface FileRoutesByFullPath {
   '/admin/boosts': typeof AdminBoostsRoute
   '/admin/checkout-test': typeof AdminCheckoutTestRoute
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
+  '/admin/content-archive': typeof AdminContentArchiveRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/message-evidence': typeof AdminMessageEvidenceRoute
@@ -1094,6 +1101,7 @@ export interface FileRoutesByTo {
   '/admin/boosts': typeof AdminBoostsRoute
   '/admin/checkout-test': typeof AdminCheckoutTestRoute
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
+  '/admin/content-archive': typeof AdminContentArchiveRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/message-evidence': typeof AdminMessageEvidenceRoute
@@ -1241,6 +1249,7 @@ export interface FileRoutesById {
   '/admin/boosts': typeof AdminBoostsRoute
   '/admin/checkout-test': typeof AdminCheckoutTestRoute
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
+  '/admin/content-archive': typeof AdminContentArchiveRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
   '/admin/insurance-claims': typeof AdminInsuranceClaimsRoute
   '/admin/message-evidence': typeof AdminMessageEvidenceRoute
@@ -1389,6 +1398,7 @@ export interface FileRouteTypes {
     | '/admin/boosts'
     | '/admin/checkout-test'
     | '/admin/collection-wheel'
+    | '/admin/content-archive'
     | '/admin/identity-audit'
     | '/admin/insurance-claims'
     | '/admin/message-evidence'
@@ -1533,6 +1543,7 @@ export interface FileRouteTypes {
     | '/admin/boosts'
     | '/admin/checkout-test'
     | '/admin/collection-wheel'
+    | '/admin/content-archive'
     | '/admin/identity-audit'
     | '/admin/insurance-claims'
     | '/admin/message-evidence'
@@ -1679,6 +1690,7 @@ export interface FileRouteTypes {
     | '/admin/boosts'
     | '/admin/checkout-test'
     | '/admin/collection-wheel'
+    | '/admin/content-archive'
     | '/admin/identity-audit'
     | '/admin/insurance-claims'
     | '/admin/message-evidence'
@@ -2252,6 +2264,13 @@ declare module '@tanstack/react-router' {
       path: '/collection-wheel'
       fullPath: '/admin/collection-wheel'
       preLoaderRoute: typeof AdminCollectionWheelRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/content-archive': {
+      id: '/admin/content-archive'
+      path: '/content-archive'
+      fullPath: '/admin/content-archive'
+      preLoaderRoute: typeof AdminContentArchiveRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/identity-audit': {
@@ -2916,6 +2935,7 @@ interface AdminRouteChildren {
   AdminBoostsRoute: typeof AdminBoostsRoute
   AdminCheckoutTestRoute: typeof AdminCheckoutTestRoute
   AdminCollectionWheelRoute: typeof AdminCollectionWheelRoute
+  AdminContentArchiveRoute: typeof AdminContentArchiveRoute
   AdminIdentityAuditRoute: typeof AdminIdentityAuditRoute
   AdminInsuranceClaimsRoute: typeof AdminInsuranceClaimsRoute
   AdminMessageEvidenceRoute: typeof AdminMessageEvidenceRoute
@@ -2939,6 +2959,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminBoostsRoute: AdminBoostsRoute,
   AdminCheckoutTestRoute: AdminCheckoutTestRoute,
   AdminCollectionWheelRoute: AdminCollectionWheelRoute,
+  AdminContentArchiveRoute: AdminContentArchiveRoute,
   AdminIdentityAuditRoute: AdminIdentityAuditRoute,
   AdminInsuranceClaimsRoute: AdminInsuranceClaimsRoute,
   AdminMessageEvidenceRoute: AdminMessageEvidenceRoute,

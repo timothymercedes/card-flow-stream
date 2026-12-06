@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { X, Eye, Heart, Send, MoreHorizontal, Trash2, Star, Flag, Ban, Pause, Loader2, RotateCw } from "lucide-react";
+import { X, Eye, Heart, Send, MoreHorizontal, Trash2, Star, Flag, Ban, Pause, Loader2, RotateCw, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { STORY_REACTIONS, IMAGE_SECONDS, storyBackground, type Story } from "@/lib/stories";
 
@@ -46,9 +46,9 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
     else onClose();
   }
   function prev() {
+    // Stays inside this creator's stories; moving between creators is a separate gesture.
     if (pos.index > 0) setPos({ group: pos.group, index: pos.index - 1 });
-    else if (pos.group > 0) setPos({ group: pos.group - 1, index: 0 });
-    else setProgress(0);
+    else { setProgress(0); if (videoRef.current) videoRef.current.currentTime = 0; }
   }
   function jumpGroup(d: 1 | -1) {
     const g = pos.group + d;
@@ -91,6 +91,8 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") next();
       if (e.key === "ArrowLeft") prev();
+      if (e.key === "ArrowDown") { e.preventDefault(); jumpGroup(1); }
+      if (e.key === "ArrowUp") { e.preventDefault(); jumpGroup(-1); }
       if (e.key === " ") { e.preventDefault(); setPaused((p) => !p); }
     };
     window.addEventListener("keydown", k);
@@ -184,8 +186,9 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
     window.clearTimeout(p.timer);
     const dx = e.clientX - p.x, dy = e.clientY - p.y, long = Date.now() - p.t > 220;
     setPaused(false);
+    // Swipe down: next creator. Swipe up: previous creator. Sideways swipes do the same.
+    if (Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx)) return jumpGroup(dy > 0 ? 1 : -1);
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) return jumpGroup(dx < 0 ? 1 : -1);
-    if (dy > 90 && Math.abs(dy) > Math.abs(dx)) return onClose();
     if (long) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     if (e.clientX - rect.left < rect.width * 0.33) prev(); else next();
@@ -197,6 +200,16 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
 
   return createPortal(
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black" role="dialog" aria-label={`Story by @${s.username}`}>
+      <div className="absolute inset-0 hidden items-center justify-center sm:flex">
+        <div className="pointer-events-none relative h-[92dvh] w-full max-w-md">
+          <button type="button" aria-label="Previous story" disabled={pos.index === 0} onClick={prev} className="pointer-events-auto absolute -left-16 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25 disabled:opacity-30"><ChevronLeft className="h-6 w-6" /></button>
+          <button type="button" aria-label="Next story" onClick={next} className="pointer-events-auto absolute -right-16 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"><ChevronRight className="h-6 w-6" /></button>
+          {groups.length > 1 && <div className="pointer-events-auto absolute -right-44 bottom-4 hidden w-36 flex-col gap-2 lg:flex">
+            <button type="button" aria-label="Previous creator" disabled={pos.group === 0} onClick={() => jumpGroup(-1)} className="flex min-h-11 items-center gap-2 rounded-full bg-white/15 px-3 text-xs font-bold text-white backdrop-blur hover:bg-white/25 disabled:opacity-30"><ChevronUp className="h-4 w-4" />Previous creator</button>
+            <button type="button" aria-label="Next creator" disabled={pos.group >= groups.length - 1} onClick={() => jumpGroup(1)} className="flex min-h-11 items-center gap-2 rounded-full bg-white/15 px-3 text-xs font-bold text-white backdrop-blur hover:bg-white/25 disabled:opacity-30"><ChevronDown className="h-4 w-4" />Next creator</button>
+          </div>}
+        </div>
+      </div>
       <div className="relative h-[100dvh] w-full max-w-md select-none overflow-hidden bg-black sm:h-[92dvh] sm:rounded-2xl" onContextMenu={(e) => e.preventDefault()}>
         {/* media: the timer waits until the picture or video is really on screen */}
         <div className="absolute inset-0 flex touch-none items-center justify-center [container-type:size]" style={{ background: storyBackground(s.overlays) }} onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; setPaused(false); }} data-testid="story-stage">

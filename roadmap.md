@@ -733,3 +733,16 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Real photo upload/private storage/recovery: isolated test backend and durable approved recovery design needed; no live writes permitted.
 - [ ] Staff collection/history: isolated candidate migration, trusted ingestion/session lifecycle and legal retention/backups require approval; live tracking stays off.
 - [x] Relevant tests, initial full suite and desktop/mobile owner/photo fixture checks; final full regression/report saved in .lovable/reviews/coordinated-repair-report.md.
+
+## Master additional requirements (Dec 6, 21:30 UTC) — preview only, not published
+- [x] Top bar scrolls away with the page; phone bottom navigation kept
+- [x] Profile: five shortcuts under Stories; Content Archive and duplicate links removed
+- [x] Separate, unlocked profile picture and cover photo editors (real save not yet tried on a live account)
+- [x] Content Archive in the Control Center (Owner/Admin only): removed posts, photos, videos, stories, edit history, restored content, moderation actions
+- [x] Story ring segments; tap / swipe / arrow / keyboard navigation
+- [x] Reel topics from hashtags
+- [ ] Archive folders for removed comments, reels, messages, profile pictures and covers; export and permanent erasure — need your database approval
+- [ ] Reels: PG-13 / R rating, automatic video monitoring, Admin flag queue, deactivate / reactivate, age limits — need your database approval; video posting stays off until then
+- [ ] Reels editor (trim, filters, text, audio), saves and collections, creator analytics — need your database approval
+- [ ] Free-form cover height and overlay stored as settings (today: three heights, shade baked into the picture)
+- [ ] Check on tablet and installed iOS / Android apps

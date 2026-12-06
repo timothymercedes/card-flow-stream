@@ -245,7 +245,7 @@ export default function PublicLanding() {
 
 function SiteNav() {
   return (
-    <nav className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
+    <nav className="relative z-40 border-b border-border bg-background/80 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <Link to="/" className="flex items-center gap-2">
           <img src={logo} alt="PullBid Live" width={512} height={268} className="h-10 w-auto" />

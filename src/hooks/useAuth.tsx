@@ -41,7 +41,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.session?.user ?? null);
       setLoading(false);
     });
-    return () => sub.subscription.unsubscribe();
+    // A saved profile picture or name refreshes the copy every page reads.
+    const reload = async () => {
+      const { data: current } = await supabase.auth.getSession();
+      const id = current.session?.user.id; if (!id) return;
+      const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+      if (data) setProfile(data as Profile);
+    };
+    const onChanged = () => { void reload(); };
+    window.addEventListener("pb:profile-changed", onChanged);
+    return () => { sub.subscription.unsubscribe(); window.removeEventListener("pb:profile-changed", onChanged); };
   }, []);
 
   const tutorial = useTutorialMode();

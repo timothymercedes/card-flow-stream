@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { personalLookInput, assertPersonalMediaReady } from './personalCustomization';
+import { personalLookInput, assertPersonalMediaReady, assertPersonalSlotReady } from './personalCustomization';
 
 vi.mock('@tanstack/react-start', () => ({ createServerFn: () => {
   const builder = { middleware: () => builder, inputValidator: () => builder, handler: (fn: unknown) => fn };
@@ -24,15 +24,31 @@ describe('owner customization handler boundaries (not hosted RLS proof)', () => 
   it('rejects target-owner spoofing in the request schema', () => expect(personalLookInput.safeParse({profile_layout:'classic',profile_cover_position:50,ownerId:'other'}).success).toBe(false));
   it('rejects store or contact fields', () => expect(personalLookInput.safeParse({profile_layout:'classic',profile_cover_position:50,banner_url:'store',phone:'private'}).success).toBe(false));
   it('rejects unsupported layout', () => expect(personalLookInput.safeParse({profile_layout:'invented',profile_cover_position:50}).success).toBe(false));
-  it('refuses media before any database/storage call', async () => {
+  it('keeps post attachments locked before any database/storage call', async () => {
     const from=vi.fn(); const storage=vi.fn();
-    const ctx={userId:'owner',supabase:{from,storage}};
-    for(const fn of [preparePersonalMedia,removePersonalMedia]) {
-      const handler=fn as unknown as (input:unknown)=>Promise<unknown>;
-      await expect(handler({data:{id:'other-media'},context:ctx})).rejects.toThrow('locked');
-    }
+    const handler=preparePersonalMedia as unknown as (input:unknown)=>Promise<unknown>;
+    await expect(handler({data:{post_id:'p',slot:'post',kind:'image',extension:'jpg'},context:{userId:'owner',supabase:{from,storage}}})).rejects.toThrow('locked');
     expect(from).not.toHaveBeenCalled();expect(storage).not.toHaveBeenCalled();
     expect(assertPersonalMediaReady).toThrow('locked');
+  });
+  it('lets the owner change their own profile picture and cover, as images only', async () => {
+    for(const slot of ['avatar','cover0','cover1','cover2']) expect(()=>assertPersonalSlotReady(slot,'image')).not.toThrow();
+    expect(()=>assertPersonalSlotReady('avatar','video')).toThrow('images');
+    expect(()=>assertPersonalSlotReady('post','image')).toThrow('locked');
+    const inserted:unknown[]=[];
+    const db={from:()=>{const q={insert:(v:unknown)=>{inserted.push(v);return q;},select:()=>q,single:async()=>({data:{id:'m1',object_path:'owner/x.jpg'},error:null})};return q;}};
+    const handler=preparePersonalMedia as unknown as (input:unknown)=>Promise<unknown>;
+    await handler({data:{post_id:null,slot:'cover0',kind:'image',extension:'jpg'},context:{userId:'owner',supabase:db}});
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({user_id:'owner',slot:'cover0',kind:'image',post_id:null});
+    await expect(handler({data:{post_id:null,slot:'avatar',kind:'image',extension:'mp4'},context:{userId:'owner',supabase:db}})).rejects.toThrow('JPG');
+  });
+  it('removes only the caller\'s own picture row and still refuses post attachments', async () => {
+    const eqs:[string,string][]=[];
+    const make=(slot:string)=>({from:()=>{const q={select:()=>q,eq:(k:string,v:string)=>{eqs.push([k,v]);return q;},single:async()=>({data:{id:'m1',object_path:'owner/x.jpg',slot},error:null})};return q;},storage:{from:()=>({remove:vi.fn(async()=>({data:[],error:null}))})}});
+    const handler=removePersonalMedia as unknown as (input:unknown)=>Promise<unknown>;
+    await expect(handler({data:{id:'m1'},context:{userId:'owner',supabase:make('post')}})).rejects.toThrow('locked');
+    expect(eqs).toContainEqual(['user_id','owner']);
   });
   it('saves and reads back only the verified caller, leaving another account untouched', async () => {
     const rows:Record<string,unknown>={owner:{profile_layout:'classic',profile_cover_position:50},other:{profile_layout:'compact',profile_cover_position:20}};

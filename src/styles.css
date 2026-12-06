@@ -1308,7 +1308,8 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .personal-page--approved .personal-photo-gallery { grid-template-columns:repeat(2,minmax(0,1fr));align-items:start; }
 .personal-page--approved .personal-portrait > button { width:44px;height:44px;bottom:-8px;right:-8px; }
 .personal-page--approved .personal-identity-actions { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;width:100%;max-width:520px; }
-.personal-shortcuts { grid-column:1/-1;order:5;display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none; }
+.personal-page--approved .personal-stories { grid-column:1/-1;order:1; }
+.personal-shortcuts { grid-column:1/-1;order:2;display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none; }
 .personal-shortcuts a { display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:color-mix(in oklab,var(--card) 80%,transparent);font-size:12px;font-weight:700;white-space:nowrap; }
 .personal-shortcuts a:hover { border-color:var(--primary);color:var(--primary); }
 .personal-shortcuts svg { width:15px;height:15px;color:var(--primary); }
@@ -1626,3 +1627,15 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .seller-boutique .store-product { border-radius: 1rem; }
 .seller-boutique .store-discovery { border: 1px solid var(--border); border-radius: 1rem; background: var(--card); padding: 14px; }
 @media (max-width: 760px) { .seller-boutique .store-brand-identity h1 { font-size: 24px; } }
+
+/* Owner's camera strip on the profile picture: opens the profile picture editor only. */
+.personal-profile-theme .personal-portrait .personal-portrait-edit { position:absolute !important; inset:auto 0 0 0 !important; width:100% !important; height:44px !important; min-height:0; padding:0; border:0; border-radius:0 !important; background:color-mix(in oklab, var(--background) 72%, transparent) !important; display:grid; place-items:center; z-index:2; }
+.personal-profile-theme .personal-portrait .personal-portrait-edit svg { width:18px; height:18px; }
+/* Cover height the owner picks in the cover editor (saved with the profile layout). */
+.personal-profile-theme .personal-page--approved[data-personal-layout=centered] .personal-cover { height: 320px; }
+.personal-profile-theme .personal-page--approved[data-personal-layout=compact] .personal-cover { height: 180px; }
+@media (max-width: 760px) {
+  .personal-profile-theme .personal-page--approved .personal-cover { height: 200px; }
+  .personal-profile-theme .personal-page--approved[data-personal-layout=centered] .personal-cover { height: 230px; }
+  .personal-profile-theme .personal-page--approved[data-personal-layout=compact] .personal-cover { height: 150px; }
+}

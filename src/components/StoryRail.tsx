@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { ProtectedImage } from "@/components/ProtectedMedia";
 import { StoryViewer } from "@/components/StoryViewer";
 import { StoryComposer } from "@/components/StoryComposer";
+import { StoryRing } from "@/components/StoryRing";
 import { signStories, groupStories, firstUnreadIndex, loadSeen, type Story } from "@/lib/stories";
 
 /** Horizontal story circles. Pass userId to show only one member's stories (profiles). */
@@ -61,8 +62,11 @@ export function StoryRail({ userId, label, variant = "circles" }: { userId?: str
                     ? <ProtectedImage src={cover.image_url} alt="" className="absolute inset-0 block h-full w-full object-cover" />
                     : <span aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-highlight/30 via-card to-primary/20" />}
                   <span aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-background/90 via-transparent to-background/40" />
-                  <span className={`absolute left-2 top-2 block h-9 w-9 overflow-hidden rounded-full border-2 bg-muted ${g.unread ? "border-primary" : "border-border"}`}>
-                    {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{f.username[0]?.toUpperCase()}</span>}
+                  <span className="absolute left-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-background/70">
+                    <StoryRing size={44} seen={g.stories.map((st) => seen.has(st.id))} />
+                    <span className="block h-9 w-9 overflow-hidden rounded-full bg-muted">
+                      {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{f.username[0]?.toUpperCase()}</span>}
+                    </span>
                   </span>
                   <span className="absolute inset-x-2 bottom-2 truncate text-xs font-bold">{mine ? "Your story" : f.username}</span>
                 </button>
@@ -76,8 +80,9 @@ export function StoryRail({ userId, label, variant = "circles" }: { userId?: str
             <div className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
               <div className="relative">
                 <button aria-label={myGroup >= 0 ? "View your story" : "Add story"} onClick={() => (myGroup >= 0 ? setOpen({ group: myGroup, index: 0 }) : setCompose(true))}
-                  className={`block rounded-full p-[2px] ${myGroup >= 0 ? (groups[myGroup]!.unread ? "bg-gradient-to-tr from-primary via-accent to-live" : "bg-muted-foreground/40") : ""}`}>
-                  <span className="block h-16 w-16 overflow-hidden rounded-full border-2 border-background bg-muted">
+                  className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full">
+                  {myGroup >= 0 && <StoryRing seen={groups[myGroup]!.stories.map((st) => seen.has(st.id))} />}
+                  <span className="block h-[60px] w-[60px] overflow-hidden rounded-full bg-muted">
                     {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{profile?.username?.[0]?.toUpperCase()}</span>}
                   </span>
                 </button>
@@ -92,8 +97,9 @@ export function StoryRail({ userId, label, variant = "circles" }: { userId?: str
             return (
               <div key={f.user_id} className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
                 <button aria-label={`${g.unread ? "New stories" : "Stories"} from @${f.username}`} onClick={() => setOpen({ group: gi, index: firstUnreadIndex(g.stories, seen) })}
-                  className={`rounded-full p-[2px] ${g.unread ? "bg-gradient-to-tr from-primary via-accent to-live" : "bg-muted-foreground/40"}`}>
-                  <span className="block h-16 w-16 overflow-hidden rounded-full border-2 border-background bg-muted">
+                  className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full">
+                  <StoryRing seen={g.stories.map((st) => seen.has(st.id))} />
+                  <span className="block h-[60px] w-[60px] overflow-hidden rounded-full bg-muted">
                     {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{f.username[0]?.toUpperCase()}</span>}
                   </span>
                 </button>
