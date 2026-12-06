@@ -34,7 +34,7 @@ function QueuePage() {
   };
   return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><h1 className="text-2xl font-bold">PB Bazaar fulfillment approval</h1>
     <p className="text-sm text-muted-foreground">Approval is manual. Nothing is sent to CJ, no CJ balance is spent and no refunds are issued from this page.</p>
-    {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth">Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
+    {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth" search={{ returnTo: "/admin/bazaar-orders" }}>Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
       : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !queue.data?.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
       : <ul className="divide-y divide-border border-t border-border">{queue.data.map((o) => <li key={o.id} className="space-y-2 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{o.order_number} · {formatCents(o.total_cents)}</p><p className="text-sm text-muted-foreground">{ORDER_STATUS_LABEL[o.status]} · tax {formatCents(o.tax_cents)} ({o.tax_jurisdiction}) · {o.shipping_name}, {o.shipping_city} {o.shipping_region} {o.shipping_postal_code}</p></div>

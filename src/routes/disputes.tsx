@@ -64,7 +64,7 @@ function Disputes() {
   if (!user) return (
     <AppShell><div className="px-6 py-16 text-center">
       <p className="text-sm text-muted-foreground">Sign in to view disputes.</p>
-      <Link to="/auth" className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
+      <Link to="/auth" search={{ returnTo: "/disputes" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
     </div></AppShell>
   );
 

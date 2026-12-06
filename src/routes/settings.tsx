@@ -41,7 +41,7 @@ function SettingsPage() {
       <AppShell>
         <div className="p-8 text-center text-sm">
           <p>Please sign in.</p>
-          <Link to="/auth" className="mt-3 inline-block text-primary text-xs font-bold">Sign in</Link>
+          <Link to="/auth" search={{ returnTo: "/settings" }} className="mt-3 inline-block text-primary text-xs font-bold">Sign in</Link>
         </div>
       </AppShell>
     );

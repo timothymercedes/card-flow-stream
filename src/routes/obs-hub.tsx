@@ -340,6 +340,7 @@ function ObsHub() {
           <p className="mt-2 text-sm text-muted-foreground">Sign in to set up OBS.</p>
           <Link
             to="/auth"
+            search={{ returnTo: "/obs-hub" }}
             className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
           >
             Sign In

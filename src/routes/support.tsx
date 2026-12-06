@@ -122,7 +122,7 @@ function Support() {
           <LifeBuoy className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
           <h1 className="text-xl font-bold">Help & Support</h1>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to open a support ticket or view your conversations.</p>
-          <Link to="/auth" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground">Sign in</Link>
+          <Link to="/auth" search={{ returnTo: "/support" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground">Sign in</Link>
           <div className="mx-auto mt-8 max-w-md text-left">
             <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">Quick FAQ</h2>
             <FaqList openFaq={openFaq} setOpenFaq={setOpenFaq} />

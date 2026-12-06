@@ -38,7 +38,7 @@ function AppealsPage() {
     setDraft(null); setMessage(""); refresh();
   };
 
-  if (!user) return <AppShell><div className="p-6 text-center text-sm">Please <Link to="/auth" className="font-bold text-primary">sign in</Link> to see your appeals.</div></AppShell>;
+  if (!user) return <AppShell><div className="p-6 text-center text-sm">Please <Link to="/auth" search={{ returnTo: "/appeals" }} className="font-bold text-primary">sign in</Link> to see your appeals.</div></AppShell>;
 
   return (
     <AppShell>

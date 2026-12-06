@@ -71,7 +71,7 @@ function RewardsPage() {
           <Trophy className="mx-auto h-10 w-10 text-muted-foreground" />
           <h1 className="mt-3 text-xl font-bold">Rewards Center</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to track rewards, milestones, and PullBid Credits.</p>
-          <Button asChild className="mt-4"><Link to="/auth">Sign in</Link></Button>
+          <Button asChild className="mt-4"><Link to="/auth" search={{ returnTo: "/rewards" }}>Sign in</Link></Button>
         </div>
       </AppShell>
     );

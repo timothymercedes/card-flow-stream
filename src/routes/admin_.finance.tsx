@@ -110,7 +110,7 @@ function OwnerFinanceDashboard() {
   // Role check
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { navigate({ to: "/auth" }); return; }
+    if (!user) { navigate({ to: "/auth", search: { returnTo: "/admin/finance" } }); return; }
     supabase.from("user_roles").select("role").eq("user_id", user.id)
       .then(({ data }) => {
         const roles = ((data ?? []) as any[]).map((r) => r.role);

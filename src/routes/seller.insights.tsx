@@ -37,7 +37,7 @@ function Page() {
       return { s: summarizeSales((orders.data ?? []) as InsightOrder[]), listings: listings.count ?? 0, followers: followers.count ?? 0, shows: streams.count ?? 0 };
     },
   });
-  if (!user) return <AppShell><div className="mx-auto max-w-md p-8 text-center"><p className="mb-4">Sign in to see your seller insights.</p><Link to="/auth" className="rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="mx-auto max-w-md p-8 text-center"><p className="mb-4">Sign in to see your seller insights.</p><Link to="/auth" search={{ returnTo: "/seller/insights" }} className="rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
   const s = data?.s;
   const tiles = [
     { icon: DollarSign, label: "Sales (30 days)", value: s ? money(s.revenue30) : "—" },

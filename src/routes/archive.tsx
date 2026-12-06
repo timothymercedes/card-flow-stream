@@ -26,7 +26,7 @@ function ContentArchive() {
   const load = useServerFn(loadMyContentArchive);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Stories");
   const q = useQuery({ queryKey: ["my-archive", user?.id], queryFn: () => load(), enabled: !!user });
-  if (!user) return <AppShell><div className="px-6 py-16 text-center"><h1 className="text-xl font-bold">Content Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your archive.</p><Link to="/auth" className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="px-6 py-16 text-center"><h1 className="text-xl font-bold">Content Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your archive.</p><Link to="/auth" search={{ returnTo: "/archive" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
   const all = q.data?.items ?? [];
   const shown: ArchiveItem[] = tab === "Stories" ? all.filter((i) => i.kind === "story") : tab === "Posts" ? all.filter((i) => i.kind === "post") : all.filter((i) => i.media_url);
   return (

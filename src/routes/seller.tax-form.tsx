@@ -47,7 +47,7 @@ function TaxFormPage() {
   }
 
   if (loading) return <AppShell><p className="p-6 text-sm text-muted-foreground">Loading…</p></AppShell>;
-  if (!user) return <AppShell><div className="p-8 text-center"><h1 className="text-lg font-bold">Sign in required</h1><Link to="/auth" className="mt-4 inline-block text-sm text-primary">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="p-8 text-center"><h1 className="text-lg font-bold">Sign in required</h1><Link to="/auth" search={{ returnTo: "/seller/tax-form" }} className="mt-4 inline-block text-sm text-primary">Sign in</Link></div></AppShell>;
   return (
     <AppShell>
       <form onSubmit={check} className="mx-auto max-w-xl space-y-5 px-4 py-6">

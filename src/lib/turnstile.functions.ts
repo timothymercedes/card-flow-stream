@@ -4,7 +4,9 @@ import { z } from "zod";
 /** Public site key — safe to expose to the browser. */
 export const getTurnstileSiteKey = createServerFn({ method: "GET" }).handler(
   async () => {
-    return { siteKey: process.env.TURNSTILE_SITE_KEY ?? "" };
+    // AUTH_CAPTCHA_ENFORCED is switched on only together with the sign-in service's own
+    // bot protection; until then the site confirms the check itself before each request.
+    return { siteKey: process.env.TURNSTILE_SITE_KEY ?? "", enforcedBySignInService: process.env["AUTH_CAPTCHA_ENFORCED"] === "true" };
   },
 );
 

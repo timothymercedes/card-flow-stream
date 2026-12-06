@@ -54,7 +54,7 @@ function Dashboard() {
   }, getNextPageParam: (last, all) => (last.length === PAGE ? all.length * PAGE : undefined) });
   const productRows = products.data?.pages.flat() ?? [];
 
-  if (!user) return <AppShell><div className="p-6 text-center text-sm">Sign in to manage your store. <Link to="/auth" className="font-semibold text-primary">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="p-6 text-center text-sm">Sign in to manage your store. <Link to="/auth" search={{ returnTo: "/bazaar/dashboard" }} className="font-semibold text-primary">Sign in</Link></div></AppShell>;
 
   return (
     <AppShell>

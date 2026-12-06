@@ -46,7 +46,7 @@ function StoryArchive() {
     load();
   }
 
-  if (!user) return <AppShell><div className="px-6 py-16 text-center"><h1 className="text-xl font-bold">Story Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your past Stories.</p><Link to="/auth" className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="px-6 py-16 text-center"><h1 className="text-xl font-bold">Story Archive</h1><p className="mt-2 text-sm text-muted-foreground">Sign in to see your past Stories.</p><Link to="/auth" search={{ returnTo: "/stories/archive" }} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign in</Link></div></AppShell>;
 
   return (
     <AppShell>

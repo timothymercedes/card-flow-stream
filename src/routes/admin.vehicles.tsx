@@ -31,7 +31,7 @@ function VehicleReview() {
     return (data ?? []).map(l => ({ ...l, flags: reviewVehicle({ ...l, product_details: l.product_details as Record<string, string> }) }));
   } });
   if (authLoading) return <AppShell><p className="p-6 text-sm text-muted-foreground">Checking access…</p></AppShell>;
-  if (!user) return <AppShell><div className="p-8 text-center"><h1 className="text-lg font-bold">Sign in required</h1><p className="mt-1 text-sm text-muted-foreground">Please sign in with an administrator account to review vehicle listings.</p><Link to="/auth" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Sign in</Link></div></AppShell>;
+  if (!user) return <AppShell><div className="p-8 text-center"><h1 className="text-lg font-bold">Sign in required</h1><p className="mt-1 text-sm text-muted-foreground">Please sign in with an administrator account to review vehicle listings.</p><Link to="/auth" search={{ returnTo: "/admin/vehicles" }} className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Sign in</Link></div></AppShell>;
   if (role.isLoading) return <AppShell><p className="p-6 text-sm text-muted-foreground">Verifying permissions…</p></AppShell>;
   if (!role.data) return <AppShell><div className="p-8 text-center"><h1 className="text-lg font-bold">Access denied</h1><p className="mt-1 text-sm text-muted-foreground">This review queue is restricted to authorized administrators.</p><Link to="/" className="mt-4 inline-block text-sm text-primary">Go home</Link></div></AppShell>;
   const rows = (list.data ?? []).filter(r => !onlyFlagged || r.flags.length);

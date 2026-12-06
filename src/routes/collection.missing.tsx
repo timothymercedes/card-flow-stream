@@ -86,7 +86,7 @@ function MissingCenter() {
           <Search className="mx-auto h-10 w-10 text-muted-foreground" />
           <h1 className="mt-3 text-xl font-bold">Missing Cards Center</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to see every card you still need.</p>
-          <Button asChild className="mt-4"><Link to="/auth">Sign in</Link></Button>
+          <Button asChild className="mt-4"><Link to="/auth" search={{ returnTo: "/collection/missing" }}>Sign in</Link></Button>
         </div>
       </AppShell>
     );

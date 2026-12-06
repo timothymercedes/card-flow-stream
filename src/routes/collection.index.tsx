@@ -69,7 +69,7 @@ function CollectionPage() {
           <Library className="mx-auto h-10 w-10 text-muted-foreground" />
           <h1 className="mt-3 text-xl font-bold">Collection Books</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to track your set completion and find missing cards.</p>
-          <Button asChild className="mt-4"><Link to="/auth">Sign in</Link></Button>
+          <Button asChild className="mt-4"><Link to="/auth" search={{ returnTo: "/collection" }}>Sign in</Link></Button>
         </div>
       </AppShell>
     );

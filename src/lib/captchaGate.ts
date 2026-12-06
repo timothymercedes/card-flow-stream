@@ -21,3 +21,28 @@ export function captchaServerVerdict(result: { success: boolean; error?: string 
   if (result.success) return "pass";
   return result.error === "turnstile_not_configured" ? "pass" : "retry";
 }
+
+/**
+ * What a submit does with the check.
+ * Today the site confirms the token itself (preVerify) before calling the sign-in service.
+ * Once the sign-in service is set to demand the check, the token is single-use and must reach
+ * that service untouched, so it is sent with the request (sendToken) and never confirmed twice.
+ */
+export type CaptchaSubmission =
+  | { step: "blocked" }
+  | { step: "wait" }
+  | { step: "proceed"; preVerify: boolean; sendToken: string | null };
+
+export function captchaSubmission(i: { gate: CaptchaGate; token: string | null; enforcedBySignInService: boolean }): CaptchaSubmission {
+  if (i.gate === "blocked") return { step: "blocked" };
+  if (i.gate === "wait" || (i.gate === "ready" && !i.token)) return { step: "wait" };
+  if (i.gate === "skip") return { step: "proceed", preVerify: false, sendToken: null };
+  return i.enforcedBySignInService
+    ? { step: "proceed", preVerify: false, sendToken: i.token }
+    : { step: "proceed", preVerify: true, sendToken: null };
+}
+
+/** True when the sign-in service itself refused the attempt because of the security check. */
+export function isCaptchaRefusal(message: string | undefined | null): boolean {
+  return !!message && /captcha/i.test(message);
+}

@@ -77,7 +77,7 @@ function ApplyPage() {
         {!user ? (
           <div className="rounded-2xl bg-card p-6 text-center ring-1 ring-border">
             <p className="text-sm">Sign in to apply for a store.</p>
-            <Link to="/auth" className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Sign in</Link>
+            <Link to="/auth" search={{ returnTo: "/bazaar/apply" }} className="mt-3 inline-block rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Sign in</Link>
           </div>
         ) : (
           <>

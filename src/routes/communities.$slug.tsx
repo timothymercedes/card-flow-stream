@@ -146,7 +146,7 @@ function CommunityDetailPage() {
               <Button size="sm" onClick={() => joinMut.mutate()} disabled={joinMut.isPending}>Join</Button>
             )
           ) : (
-            <Button size="sm" asChild><Link to="/auth">Join</Link></Button>
+            <Button size="sm" asChild><Link to="/auth" search={{ returnTo: `/communities/${slug}` }}>Join</Link></Button>
           )}
         </Card>
 

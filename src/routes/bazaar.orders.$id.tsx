@@ -41,7 +41,7 @@ function OrderPage() {
   const o = order.data;
   return <AppShell><div className="mx-auto max-w-3xl space-y-5 px-3 py-5 sm:px-5">
     <Button asChild variant="ghost" size="sm"><Link to="/bazaar/orders"><ArrowLeft />My retail orders</Link></Button>
-    {loading ? <p>Loading…</p> : !user ? <div className="space-y-3"><p>Sign in to see this order.</p><Button asChild><Link to="/auth">Sign in</Link></Button></div>
+    {loading ? <p>Loading…</p> : !user ? <div className="space-y-3"><p>Sign in to see this order.</p><Button asChild><Link to="/auth" search={{ returnTo: `/bazaar/orders/${id}` }}>Sign in</Link></Button></div>
       : order.isLoading ? <p>Loading order…</p> : !o ? <p role="alert">Order not found.</p>
       : <>
         <div><h1 className="text-2xl font-bold">Order {o.order_number}</h1><p className="mt-1 font-medium">{ORDER_STATUS_LABEL[o.status] ?? o.status}</p>

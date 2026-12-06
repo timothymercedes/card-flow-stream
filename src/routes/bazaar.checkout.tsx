@@ -51,7 +51,7 @@ function CheckoutPage() {
     <h1 className="flex items-center gap-2 text-2xl font-bold"><Lock className="h-5 w-5" />Checkout</h1>
     {token?.startsWith("pk_test_") && <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">Test mode — use card 4242 4242 4242 4242. No real money is charged.</p>}
     {loading || !ready ? <p>Loading…</p>
-      : !user ? <section className="space-y-3 border-t border-border pt-5"><p>Sign in to check out. Your cart stays saved.</p><Button asChild><Link to="/auth">Sign in</Link></Button></section>
+      : !user ? <section className="space-y-3 border-t border-border pt-5"><p>Sign in to check out. Your cart stays saved.</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/checkout" }}>Sign in</Link></Button></section>
       : !lines.length ? <section className="space-y-3 border-t border-border pt-5"><p className="text-muted-foreground">Nothing to check out.</p><Button asChild><Link to="/bazaar">Browse PB Bazaar</Link></Button></section>
       : <CheckoutForm source={source} lines={lines} email={user.email ?? ""} />}
   </div></AppShell>;

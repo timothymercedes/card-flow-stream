@@ -48,7 +48,9 @@ function ResetPassword() {
       sessionToken = data.session?.access_token ?? sessionToken;
       update();
     }).catch(() => undefined);
-    const timer = setTimeout(() => { settled = true; update(); }, link.kind === "none" ? 1500 : SETTLE_MS);
+    // A link that arrives as a one-time code is exchanged by the sign-in client, which can take a moment on a phone.
+    const carriesCode = /[?&](code|token_hash)=/.test(window.location.search);
+    const timer = setTimeout(() => { settled = true; update(); }, link.kind === "none" && !carriesCode ? 1500 : SETTLE_MS);
     update();
     return () => { cancelled = true; clearTimeout(timer); sub.subscription.unsubscribe(); };
   }, []);
@@ -85,7 +87,7 @@ function ResetPassword() {
       {unusable && (
         <div className="space-y-3">
           <Button asChild className="w-full"><Link to="/auth" search={{ mode: "forgot" }}>Request a new link</Link></Button>
-          <Button asChild variant="outline" className="w-full"><Link to="/auth">Back to sign in</Link></Button>
+          <Button asChild variant="outline" className="w-full"><Link to="/auth" search={{ mode: "signin" }}>Back to sign in</Link></Button>
           <p className="text-center text-xs text-muted-foreground">Joined with Google or Apple? Sign in with that button instead — there is no password to reset.</p>
         </div>
       )}

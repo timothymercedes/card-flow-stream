@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Heart, MessageCircle, Plus, Reply, Send, Pencil, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { useReturnTo } from '@/hooks/useReturnTo';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -38,7 +39,8 @@ export function PhotoHeart({ source, postId, photoId }: { source: SocialSource; 
   const { user, query, refresh } = useEngagement(source, postId);
   const set = useServerFn(setSocialReaction);
   const [busy, setBusy] = useState(false);
-  if (!user) return <Button asChild size="sm" variant="ghost"><Link to="/auth"><Heart className="size-4" />Sign in to heart</Link></Button>;
+  const returnTo = useReturnTo();
+  if (!user) return <Button asChild size="sm" variant="ghost"><Link to="/auth" search={{ returnTo }}><Heart className="size-4" />Sign in to heart</Link></Button>;
   if (!query.data) return <Button variant="ghost" size="sm" disabled={query.isPending} onClick={() => void query.refetch()}><Heart className="size-4" />{query.isError ? 'Retry hearts' : '…'}</Button>;
   return <ReactionControl rows={query.data.reactions} kind="photo" targetId={photoId} busy={busy} choose={async reaction => { setBusy(true); try { await set({ data: { source, postId, kind: 'photo', targetId: photoId, reaction } }); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Heart could not be saved.'); } finally { setBusy(false); } }} />;
 }
@@ -52,6 +54,7 @@ export function SocialEngagement({ source, postId, allowComments = true, default
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
+  const returnTo = useReturnTo();
   const viewer = useRef(user?.id); viewer.current = user?.id;
   useEffect(() => { setOpen(defaultOpen); setText(''); setReplyTo(null); setEditing(null); setBusy(false); }, [user?.id, source, postId, defaultOpen]);
   useEffect(() => {
@@ -63,7 +66,7 @@ export function SocialEngagement({ source, postId, allowComments = true, default
     }
   }, [postId, query.data]);
   const run = async (fn: () => Promise<unknown>) => { const actor = user?.id; setBusy(true); try { await fn(); if (viewer.current === actor) await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save.'); } finally { if (viewer.current === actor) setBusy(false); } };
-  if (!user) return <div className="mt-3 border-t border-border pt-2"><Button asChild variant="ghost" size="sm"><Link to="/auth"><Heart className="size-4" />Sign in to react or reply</Link></Button></div>;
+  if (!user) return <div className="mt-3 border-t border-border pt-2"><Button asChild variant="ghost" size="sm"><Link to="/auth" search={{ returnTo }}><Heart className="size-4" />Sign in to react or reply</Link></Button></div>;
   if (query.isError) return <div className="mt-3 text-xs" role="alert">Reactions and comments unavailable. <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>Retry</Button></div>;
   if (!query.data) return <p className="mt-3 text-xs text-muted-foreground" role="status">Loading reactions…</p>;
   const { comments, reactions } = query.data;

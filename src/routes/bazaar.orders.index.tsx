@@ -20,7 +20,7 @@ function OrdersPage() {
     if (error) throw error; return data;
   } });
   return <AppShell><div className="mx-auto max-w-3xl space-y-5 px-3 py-5 sm:px-5"><h1 className="flex items-center gap-2 text-2xl font-bold"><Package />My retail orders</h1>
-    {loading ? <p>Loading…</p> : !user ? <div className="space-y-3"><p>Sign in to see your orders.</p><Button asChild><Link to="/auth">Sign in</Link></Button></div>
+    {loading ? <p>Loading…</p> : !user ? <div className="space-y-3"><p>Sign in to see your orders.</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/orders" }}>Sign in</Link></Button></div>
       : orders.isLoading ? <p>Loading orders…</p> : orders.error ? <p role="alert">Couldn't load your orders.</p>
       : !orders.data?.length ? <div className="space-y-3"><p className="text-muted-foreground">No PB Bazaar orders yet.</p><Button asChild><Link to="/bazaar">Shop PB Bazaar</Link></Button></div>
       : <ul className="divide-y divide-border border-t border-border">{orders.data.map((o) => <li key={o.id}><Link to="/bazaar/orders/$id" params={{ id: o.id }} className="flex justify-between gap-3 py-4 hover:text-primary"><div className="min-w-0"><p className="font-semibold">{o.order_number}</p><p className="truncate text-sm text-muted-foreground">{o.bazaar_order_items.map((i) => `${i.title} ×${i.quantity}`).join(", ")}</p><p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString()} · {ORDER_STATUS_LABEL[o.status] ?? o.status}</p></div><strong className="shrink-0">{formatCents(o.total_cents)}</strong></Link></li>)}</ul>}

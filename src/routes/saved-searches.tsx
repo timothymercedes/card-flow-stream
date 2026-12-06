@@ -60,7 +60,7 @@ function SavedSearches() {
         <h1 className="flex items-center gap-2 text-lg font-bold"><Search className="h-5 w-5 text-primary" /> Saved searches</h1>
         {!user && !authLoading && (
           <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
-            <Link to="/auth" className="font-bold text-primary">Sign in</Link> to see your saved searches.
+            <Link to="/auth" search={{ returnTo: "/saved-searches" }} className="font-bold text-primary">Sign in</Link> to see your saved searches.
           </p>
         )}
         {failed && <p role="alert" className="rounded-xl bg-card p-4 text-sm text-destructive">Saved searches couldn't be loaded. Please try again.</p>}

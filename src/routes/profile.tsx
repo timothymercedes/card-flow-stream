@@ -238,7 +238,7 @@ function AccountProfile() {
       <div className="px-6 py-16 text-center">
         <h1 className="text-xl font-bold">Profile</h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to view your profile.</p>
-        <Link to="/auth" className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
+        <Link to="/auth" search={{ returnTo: "/profile" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
       </div>
     </AppShell>
   );

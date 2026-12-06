@@ -1,7 +1,7 @@
 /**
  * /bookmarks — saved upcoming shows + reminder preferences for the current user.
  */
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,10 +51,6 @@ function BookmarksPage() {
   const [qEnd, setQEnd] = useState<number | "">((profile as any)?.notify_quiet_end ?? "");
 
   useEffect(() => {
-    if (!loading && !user) throw redirect({ to: "/auth", search: { returnTo: "/bookmarks" } as any });
-  }, [user, loading]);
-
-  useEffect(() => {
     if (!user) return;
     setBusy(true);
     supabase
@@ -83,6 +79,18 @@ function BookmarksPage() {
   }
 
   if (loading) return null;
+
+  // Guests get a prompt, not a forced jump to sign-in; the link brings them back here afterwards.
+  if (!loading && !user) return (
+    <AppShell>
+      <div className="px-6 py-16 text-center">
+        <h1 className="text-xl font-bold">Saved shows</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Sign in to see the shows you bookmarked and choose your reminders.</p>
+        <Link to="/auth" search={{ returnTo: "/bookmarks" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
+        <p className="mt-3 text-xs text-muted-foreground"><Link to="/shows" className="font-semibold text-primary underline">Browse the show schedule</Link></p>
+      </div>
+    </AppShell>
+  );
 
   return (
     <AppShell>

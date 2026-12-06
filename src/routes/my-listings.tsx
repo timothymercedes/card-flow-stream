@@ -178,7 +178,7 @@ function MyListings() {
     <AppShell>
       <div className="px-6 py-16 text-center">
         <h1 className="text-xl font-bold">My Listings</h1>
-        <Link to="/auth" className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
+        <Link to="/auth" search={{ returnTo: "/my-listings" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
       </div>
     </AppShell>
   );

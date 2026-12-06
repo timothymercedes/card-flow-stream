@@ -10,12 +10,12 @@ import { brandLogo as logo } from "@/lib/brand";
 import { AgreementModal } from "@/components/AgreementModal";
 import { legalAcceptanceMetadata } from "@/lib/legal";
 import { Turnstile } from "@/components/Turnstile";
-import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { verifyTurnstile, getTurnstileSiteKey } from "@/lib/turnstile.functions";
 import { beginSocialSignIn } from "@/lib/socialAuthFlow";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { normalizeAuthEmail, safeAuthReturnTo, signupNextStep } from "@/lib/authFlow";
-import { captchaGate, captchaServerVerdict, type CaptchaStatus } from "@/lib/captchaGate";
+import { captchaGate, captchaServerVerdict, captchaSubmission, isCaptchaRefusal, type CaptchaStatus } from "@/lib/captchaGate";
 import { Button } from "@/components/ui/button";
 import { AdministrationBrand, AdministrationFavicon } from '@/components/admin/AdministrationBrand';
 
@@ -83,19 +83,29 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   // A token works once: after any attempt, drop it and run a fresh check.
   const refreshCaptcha = useCallback(() => { setCaptchaToken(null); setCaptchaStatus("loading"); setCaptchaRound((n) => n + 1); }, []);
 
-  async function ensureCaptcha(action: string): Promise<boolean> {
+  // Whether the sign-in service itself demands the check (a setting outside this page).
+  const [serviceEnforced, setServiceEnforced] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getTurnstileSiteKey().then((r) => { if (!cancelled) setServiceEnforced(!!r.enforcedBySignInService); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  /** ok:false stops the submit. token is set only when the sign-in service must receive it. */
+  async function ensureCaptcha(action: string): Promise<{ ok: boolean; token: string | null }> {
     // The verification key only works on pullbidlive.com, so localhost and recognized
     // Lovable preview hosts have no check. Everywhere else it must be completed.
-    const now = captchaGate({ previewHost: isPreviewHost(), status: captchaStatus, hasToken: !!captchaToken });
-    if (now === "skip") return true;
-    if (now === "blocked") { toast.error("The security check didn't finish. Tap “Retry security check” and try again."); return false; }
-    if (now === "wait" || !captchaToken) { toast.error("Please wait for the security check to finish"); return false; }
+    const gateNow = captchaGate({ previewHost: isPreviewHost(), status: captchaStatus, hasToken: !!captchaToken });
+    const plan = captchaSubmission({ gate: gateNow, token: captchaToken, enforcedBySignInService: serviceEnforced });
+    if (plan.step === "blocked") { toast.error("The security check didn't finish. Tap “Retry security check” and try again."); return { ok: false, token: null }; }
+    if (plan.step === "wait") { toast.error("Please wait for the security check to finish"); return { ok: false, token: null }; }
+    if (!plan.preVerify) return { ok: true, token: plan.sendToken };
     let result: { success: boolean; error?: string } | null = null;
-    try { result = await verifyTurnstile({ data: { token: captchaToken, action } }); } catch { result = null; }
-    if (captchaServerVerdict(result) === "pass") return true;
+    try { result = await verifyTurnstile({ data: { token: captchaToken ?? "", action } }); } catch { result = null; }
+    if (captchaServerVerdict(result) === "pass") return { ok: true, token: null };
     toast.error(result ? "Security check failed. Please try again." : "We couldn't confirm the security check. Check your connection and try again.");
     refreshCaptcha();
-    return false;
+    return { ok: false, token: null };
   }
 
   useEffect(() => {
@@ -155,13 +165,19 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       const resetEmail = normalizeAuthEmail(email);
       if (!resetEmail) return toast.error("Enter your email address");
       setEmail(resetEmail);
-      if (!(await ensureCaptcha("password_reset"))) return;
+      const check = await ensureCaptcha("password_reset");
+      if (!check.ok) return;
       setLoading(true);
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
         redirectTo: window.location.origin + "/reset-password",
+        ...(check.token ? { captchaToken: check.token } : {}),
       });
       setLoading(false);
       refreshCaptcha();
+      if (error && isCaptchaRefusal(error.message)) {
+        toast.error("The security check couldn't be confirmed. Please try again.");
+        return;
+      }
       // Rate-limit is the only error worth surfacing. For "user not found" Supabase
       // returns no error (privacy-preserving), so we always show success otherwise.
       if (error && /rate|too many|limit/i.test(error.message)) {
@@ -182,15 +198,20 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       if (!ageOk) return toast.error("You must confirm you are 18 or older");
       if (!tosOk) return toast.error("You must agree to the Terms & Privacy Policy");
       if (!guidelinesOk) return toast.error("You must agree to the Community Guidelines");
-      if (!(await ensureCaptcha("signup"))) return;
+      if (!(await ensureCaptcha("signup")).ok) return;
       setShowTerms(true);
       return;
     }
-    if (!(await ensureCaptcha("signin"))) return;
+    const check = await ensureCaptcha("signin");
+    if (!check.ok) return;
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: normalizeAuthEmail(email), password });
+      const { error } = await supabase.auth.signInWithPassword({
+        email: normalizeAuthEmail(email), password,
+        ...(check.token ? { options: { captchaToken: check.token } } : {}),
+      });
       refreshCaptcha();
+      if (error && isCaptchaRefusal(error.message)) throw new Error("The security check couldn't be confirmed. Please try again.");
       if (error) throw error;
       window.location.replace(returnTo);
     } catch (error) {
@@ -204,8 +225,18 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     const acceptanceMeta = legalAcceptanceMetadata();
     const { data: signupData, error } = await supabase.auth.signUp({
       email: normalizeAuthEmail(email), password,
-      options: { emailRedirectTo: window.location.origin, data: { username, is_seller: isSeller, ...acceptanceMeta } },
+      options: {
+        emailRedirectTo: window.location.origin, data: { username, is_seller: isSeller, ...acceptanceMeta },
+        ...(serviceEnforced && captchaToken ? { captchaToken } : {}),
+      },
     });
+    if (error && isCaptchaRefusal(error.message)) {
+      toast.error("The security check couldn't be confirmed. Please try again.");
+      refreshCaptcha();
+      setShowTerms(false);
+      setLoading(false);
+      return;
+    }
     if (error) {
       // Surface HIBP / weak-password errors clearly
       const msg = /pwned|breach|leaked/i.test(error.message)
