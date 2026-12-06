@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/PageKit";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { Package as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
@@ -112,7 +113,7 @@ function Orders() {
     if (file.size > 8 * 1024 * 1024) return toast.error("Photo must be under 8MB");
     setUploadingPhoto(orderId);
     const path = `${user.id}/${orderId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
-    const { error } = await supabase.storage.from("review-photos").upload(path, file, { upsert: false, contentType: file.type });
+    const { error } = await managedStorageUpload("review-photos", path, file, { contentType: file.type, label: "Review photo" });
     setUploadingPhoto(null);
     if (error) return toast.error(error.message);
     const { data: pub } = supabase.storage.from("review-photos").getPublicUrl(path);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { Download, FileText, Mic, Pause, Play, RotateCcw, Square, Trash2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,7 +33,7 @@ export function useMessageMedia(messageId: string | null | undefined, scope: "dm
 /** Uploads into the caller's own private folder under a random name. Returns the stored path. */
 export async function uploadMessageFile(folder: string, blob: Blob, mime: string): Promise<string> {
   const path = `${folder}/${attachmentObjectName(mime)}`;
-  const { error } = await supabase.storage.from("message-attachments").upload(path, blob, { contentType: mime.split(";")[0], upsert: false });
+  const { error } = await managedStorageUpload("message-attachments", path, blob, { contentType: mime, label: mime.startsWith("audio/") ? "Voice message" : "Message attachment" });
   if (error) throw new Error(/bucket|not found/i.test(error.message) ? "Attachments turn on after the pending database update is approved." : error.message);
   return path;
 }

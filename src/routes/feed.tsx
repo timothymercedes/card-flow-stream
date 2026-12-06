@@ -7,8 +7,8 @@ import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { AppShell } from "@/components/AppShell";
 import { Pencil, Trash2, History, X, Check, Sparkles, ImagePlus, Newspaper, UserCheck, UserCircle, MessageCircle, Bookmark, Heart, Users, Radio, Hash, Compass, Settings, LifeBuoy, ScrollText } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { publishFeedPhoto } from "@/lib/feedPhoto.functions";
-import { FEED_PHOTO_BUCKET, FEED_PHOTO_TYPES, feedPhotoFileProblem, feedPhotoPath } from "@/lib/feedPhoto";
+import { queueFeedPhoto } from "@/lib/uploadTasks";
+import { FEED_PHOTO_TYPES, feedPhotoFileProblem, feedPhotoPath } from "@/lib/feedPhoto";
 import { toast } from "sonner";
 import { StoryRail } from "@/components/StoryRail";
 import { SellerBadge } from "@/components/SellerBadge";
@@ -74,7 +74,6 @@ function Feed() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
-  const publishPhoto = useServerFn(publishFeedPhoto);
   // Posts made on personal profiles; the server decides which ones this viewer may see.
   const fetchProfilePosts = useServerFn(loadFeedProfilePosts);
   const profilePostsQuery = useQuery({ queryKey: ["feed-profile-posts", user?.id ?? "guest"], queryFn: () => fetchProfilePosts(), staleTime: 30_000, refetchInterval: 60_000 });
@@ -95,14 +94,18 @@ function Feed() {
     setPhoto(file);
   }
 
-  async function load() {
-    window.dispatchEvent(new Event('community-posts-changed'));
-    void profilePostsQuery.refetch();
+  async function loadHype() {
     const { data: hs } = await supabase.from('ai_hype_posts').select('*').order('created_at', { ascending: false }).limit(20);
     setHype((hs as HypePost[]) || []);
   }
+  async function load() {
+    window.dispatchEvent(new Event('community-posts-changed'));
+    void profilePostsQuery.refetch();
+    await loadHype();
+  }
 
-  useEffect(() => { load(); }, []);
+  // Opening the page reads each list once; `load` is the full refresh used after a change.
+  useEffect(() => { void loadHype(); }, []);
   useRealtimeChannel({ name: "feed-all" }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "ai_hype_posts" } as any, () => load()));
 
@@ -110,7 +113,7 @@ function Feed() {
     if (!user) { setIsAdmin(false); return; }
     supabase.rpc("has_role", { _user_id: user.id, _role: "admin" } as any)
       .then(({ data }) => setIsAdmin(!!data));
-  }, [user]);
+  }, [user?.id]);
 
   async function post() {
     if (!requireAuth("post to the feed")) return;
@@ -123,13 +126,9 @@ function Feed() {
         const extension = FEED_PHOTO_TYPES[photo.type];
         if (!extension) throw new Error("Choose a JPG, PNG or WebP photo.");
         const path = feedPhotoPath(profile.id, crypto.randomUUID(), extension);
-        const up = await supabase.storage.from(FEED_PHOTO_BUCKET).upload(path, photo, { contentType: photo.type, upsert: false });
-        if (up.error) throw new Error("Photo upload failed. Please try again.");
-        let res: Awaited<ReturnType<typeof publishPhoto>>;
-        try { res = await publishPhoto({ data: { path, caption: text, allowComments: newAllowComments } }); }
-        catch (e) { await supabase.storage.from(FEED_PHOTO_BUCKET).remove([path]); throw e; }
-        if (!res.ok) { toast.error(`Photo not posted: ${res.reason}`); return; }
-        toast.success(res.status === "pending" ? "Posted — others will see it once the photo is reviewed" : "Posted!");
+        // The photo uploads and posts in the background, so the member can leave this page meanwhile.
+        queueFeedPhoto({ userId: profile.id, photo, path, caption: text, allowComments: newAllowComments });
+        toast.message("Your photo is uploading. You can keep browsing — we'll tell you when it's posted.");
       } else {
         const { error } = await supabase.from("posts").insert({ user_id: profile.id, username: profile.username, caption: text, allow_comments: newAllowComments });
         if (error) throw new Error("Couldn't post. Please try again.");

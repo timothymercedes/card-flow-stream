@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { sharedRead } from "@/lib/sharedRead";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Trophy } from "lucide-react";
@@ -47,7 +48,7 @@ export function LevelUpListener() {
     if (!user) return;
     let prevLevel: number | null = null;
     (async () => {
-      const { data } = await supabase.from("user_progression" as any).select("level").eq("user_id", user.id).maybeSingle();
+      const { data } = await sharedRead(`progression:${user.id}`, 5_000, () => supabase.from("user_progression" as any).select("*").eq("user_id", user.id).maybeSingle());
       prevLevel = (data as any)?.level ?? 1;
     })();
     const ch = supabase

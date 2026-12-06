@@ -17,7 +17,12 @@ export async function fetchMutualFollowIds(me: string, ids: string[]): Promise<S
 
 /** One source for the Messages page, the header button and the side bubble. */
 export async function loadInbox(me: string): Promise<Inbox> {
-  const { data: reqData } = await supabase.from("message_requests").select("*").or(`sender_id.eq.${me},recipient_id.eq.${me}`);
+  // These three reads do not depend on each other, so they start together.
+  const messagesRead = supabase.from("direct_messages").select("*").or(`sender_id.eq.${me},recipient_id.eq.${me}`).order("created_at", { ascending: false });
+  const settingsRead = (supabase as any).from("dm_conversation_settings").select("other_id, muted, last_read_at").eq("user_id", me);
+  const [{ data: reqData }, { data }, { data: mine }] = await Promise.all([
+    supabase.from("message_requests").select("*").or(`sender_id.eq.${me},recipient_id.eq.${me}`), messagesRead, settingsRead,
+  ]);
   const reqRows = (reqData ?? []) as any[];
   const pending = reqRows.filter((r) => r.status === "pending");
   const mutual = await fetchMutualFollowIds(me, pending.map((r) => (r.sender_id === me ? r.recipient_id : r.sender_id)));
@@ -36,10 +41,8 @@ export async function loadInbox(me: string): Promise<Inbox> {
   // Requests this member sent that are still waiting: their own conversation stays listed in Chats.
   const waiting = new Map<string, any>(reqRows.filter((r) => r.status === "pending" && r.sender_id === me).map((r) => [r.recipient_id as string, r]));
 
-  const { data } = await supabase.from("direct_messages").select("*").or(`sender_id.eq.${me},recipient_id.eq.${me}`).order("created_at", { ascending: false });
   // Mark everything that reached this device as delivered; per-conversation mute and unread markers are the member's own.
   (supabase.rpc as any)("dm_mark_delivered").then(() => {});
-  const { data: mine } = await (supabase as any).from("dm_conversation_settings").select("other_id, muted, last_read_at").eq("user_id", me);
   const settingsBy = new Map<string, any>(((mine as any[]) || []).map((r) => [r.other_id, r]));
   const map = new Map<string, any>();
   const unread = new Map<string, number>();

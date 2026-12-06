@@ -33,7 +33,8 @@ export function writeA11yLocal(s: A11ySettings) {
 export function A11yClassSync() {
   useEffect(() => {
     applyA11yToDocument(readA11yLocal());
-    supabase.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data: found }) => {
+      const data = { user: found.session?.user ?? null };
       if (!data.user) return;
       const { data: prof } = await supabase
         .from("profiles").select("a11y_settings").eq("id", data.user.id).maybeSingle();

@@ -1,4 +1,6 @@
 import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
+import { UPLOAD_FINISHED_EVENT } from '@/lib/uploads';
+import { managedStorageUpload } from '@/lib/uploadTasks';
 import { ProfileBadges } from "@/components/ProfileBadges";
 import { ProfileFollowCounts } from '@/components/ProfileFollowCounts';
 import { StoryRail } from '@/components/StoryRail';
@@ -80,6 +82,13 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
   } });
   const look = useQuery({queryKey:['personal-look',viewer],enabled:owner,queryFn:async()=>{if(!viewer)throw new Error('Unavailable');const {data,error}=await supabase.from('profiles').select('profile_layout,profile_cover_position').eq('id',viewer).single();if(error)throw error;return data;}});
   const refresh = async () => { await Promise.all([client.invalidateQueries({ queryKey: key }),client.invalidateQueries({queryKey:['personal-look',viewer]})]); };
+  // A profile picture or cover saved in the background shows here as soon as it is finished.
+  useEffect(() => {
+    const done = (e: Event) => { const kind = (e as CustomEvent<{ kind?: string }>).detail?.kind; if (kind === 'avatar' || kind === 'cover') void refresh(); };
+    window.addEventListener(UPLOAD_FINISHED_EVENT, done);
+    return () => window.removeEventListener(UPLOAD_FINISHED_EVENT, done);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewer, username]);
   const saveActivityAudience = useServerFn(savePersonalActivityAudience);
   const run = async (task: () => Promise<unknown>) => { const current = viewer; setBusy(true); setError(''); try { await task(); if(viewerRef.current===current) await refresh(); } catch (e) { if(viewerRef.current===current) setError(e instanceof Error ? e.message : 'Unable to save.'); } finally { if(viewerRef.current===current) setBusy(false); } };
   const openIdentity = () => { setFields({ username: identity?.username ?? '', display_name: identity?.display_name ?? '', bio: identity?.bio ?? '', audience: identity?.audience as Audience ?? 'only_me' }); setDialog('Edit profile'); setError(''); };
@@ -91,8 +100,9 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
     const extension = mime[file.type as keyof typeof mime];
     if (!extension || file.size > 20 * 1024 * 1024 || (slot !== 'post' && !file.type.startsWith('image/'))) throw new Error('Choose a JPG, PNG, WebP, MP4 or WebM file up to 20 MB.');
     const binding = await prepare({ data: { post_id, slot, kind: file.type.startsWith('video/') ? 'video' : 'image', extension } });
-    const result = await supabase.storage.from('personal-profile-media').upload(binding.object_path, await file.arrayBuffer(), { contentType: file.type, cacheControl: '0', upsert: false });
-    if (result.error) { await removeMedia({ data: { id: binding.id } }); throw result.error; }
+    const { error: failure } = await managedStorageUpload('personal-profile-media', binding.object_path, file, { contentType: file.type, cacheControl: '0', label: file.type.startsWith('video/') ? 'Post video' : 'Post photo' });
+    const reason = failure?.message;
+    if (reason) { await removeMedia({ data: { id: binding.id } }); throw new Error(reason); }
   };
   const media = model?.media ?? [];
   const photos = profilePhotos(media, model?.posts ?? []);
@@ -103,7 +113,14 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
   const postSummary = profilePostSummary(model?.posts ?? [], model?.feedPosts ?? [], model?.communityPosts ?? [], model?.feedPostsUnavailable ?? false);
   const posts = [...(model?.posts ?? [])].sort((a,b) => Number(b.pinned)-Number(a.pinned));
   return <AppShell><div className="personal-profile-theme" data-profile-component="PersonalProfileCandidate">
-    {publicLook && identity ? <div><div className="mx-auto max-w-6xl px-4 pt-4"><Button variant="outline" size="sm" onClick={() => setPublicLook(false)}>← Back to my editor</Button></div><PersonalProfileVisitor username={identity.username} /></div> : username && (!viewer || model?.unavailable) ? <PersonalProfileVisitor username={username} /> : !viewer ? <div className="personal-empty"><Lock /><h1>Sign in to your personal profile</h1><Button asChild><Link to="/auth" search={{ returnTo: '/preview/personal-profile-candidate' }}>Sign in</Link></Button></div> : query.isPending ? <div className="personal-empty">Opening personal profile…</div> : query.isError ? <div className="personal-empty" role="alert"><p>{query.error.message}</p><Button onClick={() => query.refetch()}>Retry</Button></div> : model?.unavailable ? <div className="personal-empty"><Lock /><h1>Profile unavailable</h1><p>Visitor access remains locked while privacy safeguards are under review.</p></div> : <main className="personal-page personal-page--approved" data-personal-layout={look.data?.profile_layout??"classic"} style={{["--profile-focal" as string]:`${look.data?.profile_cover_position??50}%`}}>
+    {publicLook && identity ? <div><div className="mx-auto max-w-6xl px-4 pt-4"><Button variant="outline" size="sm" onClick={() => setPublicLook(false)}>← Back to my editor</Button></div><PersonalProfileVisitor username={identity.username} /></div> : username && (!viewer || model?.unavailable) ? <PersonalProfileVisitor username={username} /> : !viewer ? <div className="personal-empty"><Lock /><h1>Sign in to your personal profile</h1><Button asChild><Link to="/auth" search={{ returnTo: '/preview/personal-profile-candidate' }}>Sign in</Link></Button></div> : query.isPending ? (ownName && (!username || username === ownName)
+      // The owner's name and picture are already known, so they show at once while the rest loads.
+      ? <main className="personal-page personal-page--approved" aria-busy="true" data-profile-header-first><section className="personal-masthead"><div className="personal-identity">
+          <div className="personal-portrait">{profile?.avatar_url ? <img src={profile.avatar_url} alt="Profile picture" decoding="async" /> : <span>{ownName.slice(0, 2).toUpperCase()}</span>}</div>
+          <div className="personal-name"><h1>{profile?.username}<em>.</em></h1><p>@{ownName}</p></div>
+          <div className="mt-6 space-y-3" role="status" aria-label="Loading the rest of your profile"><div className="h-4 w-3/4 animate-pulse rounded bg-muted" /><div className="h-4 w-1/2 animate-pulse rounded bg-muted" /><div className="h-24 animate-pulse rounded-lg bg-muted" /></div>
+        </div><div className="h-56 animate-pulse rounded-lg bg-muted" /></section></main>
+      : <div className="personal-empty">Opening personal profile…</div>) : query.isError ? <div className="personal-empty" role="alert"><p>{query.error.message}</p><Button onClick={() => query.refetch()}>Retry</Button></div> : model?.unavailable ? <div className="personal-empty"><Lock /><h1>Profile unavailable</h1><p>Visitor access remains locked while privacy safeguards are under review.</p></div> : <main className="personal-page personal-page--approved" data-personal-layout={look.data?.profile_layout??"classic"} style={{["--profile-focal" as string]:`${look.data?.profile_cover_position??50}%`}}>
       {model?.needsSetup && <div role="status" className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-primary/40 py-4 text-sm"><div className="min-w-0"><Sparkles className="mb-2 text-primary" /><p className="font-bold">Set up your personal profile</p><p className="text-muted-foreground">This is you as a collector — your name, photo and bio. Your store stays separate on its own page.</p></div><Button onClick={openIdentity}><Pencil />Set up profile</Button></div>}
       <section className="personal-masthead"><div className="personal-identity">
         <div className="personal-portrait">{photoSlot('avatar') ? renderMedia(photoSlot('avatar') as typeof media[number]) : profile?.avatar_url ? <PersonalPhotoViewer key={profile.avatar_url} src={profile.avatar_url} alt="Profile picture" /> : <span>{identity?.display_name.slice(0,2).toUpperCase() ?? '?'}</span>}<Button variant="outline" size="icon" className="personal-portrait-edit" aria-label="Change profile picture" onClick={() => setDialog('Profile picture')}><Camera /></Button></div>

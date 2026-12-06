@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { useServerFn } from "@tanstack/react-start";
 import { submitClaim } from "@/lib/insurance.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,7 +31,7 @@ export function ClaimForm({ orderId, maxCoverageCents, onSubmitted, onClose }: P
       const uploads: typeof files = [];
       for (const file of Array.from(e.target.files)) {
         const path = `${user.id}/${orderId}/${Date.now()}-${file.name}`;
-        const { error } = await supabase.storage.from("insurance-evidence").upload(path, file);
+        const { error } = await managedStorageUpload("insurance-evidence", path, file, { contentType: file.type, label: "Claim evidence" });
         if (error) throw error;
         uploads.push({
           filePath: path,

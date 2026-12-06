@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -76,9 +77,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
     if (file.size > 8 * 1024 * 1024) return toast.error("Photo must be under 8MB");
     setUploading(true);
     const path = buildEvidencePath(user.id, disputeId, file.name);
-    const { error: upErr } = await supabase.storage
-      .from("dispute-evidence")
-      .upload(path, file, { upsert: false, contentType: file.type });
+    const { error: upErr } = await managedStorageUpload("dispute-evidence", path, file, { contentType: file.type, label: "Dispute evidence" });
     if (upErr) { setUploading(false); return toast.error(upErr.message); }
     // The database checks the caller, dispute and uploaded object before appending the path.
     let { error } = await (supabase.rpc as any)("attach_dispute_evidence", { p_dispute_id: disputeId, p_object_path: path });

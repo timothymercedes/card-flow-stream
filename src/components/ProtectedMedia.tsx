@@ -1,6 +1,6 @@
 import { useEffect, useState, type ImgHTMLAttributes, type VideoHTMLAttributes, type Ref } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { fetchProtectedMedia } from "@/lib/protectedMedia";
+import { fetchProtectedMedia, takePreloadedMedia } from "@/lib/protectedMedia";
 
 export type ProtectedMediaStatus = "loading" | "ready" | "error";
 /** Loads protected media and reports whether it is still loading, ready or failed, with a way to try again. */
@@ -14,7 +14,7 @@ export function useProtectedMediaState(src: string) {
     let blob: string | null = null;
     setState(null);
     if (!src.startsWith("/api/secure-media?")) { setState({ src, identity, failed: true }); return; }
-    void fetchProtectedMedia(src, controller.signal).then((url) => {
+    void takePreloadedMedia(src, identity).then((ready) => ready ?? fetchProtectedMedia(src, controller.signal)).then((url) => {
       if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
       blob = url; setState({ src, identity, url });
     }).catch(() => { if (!controller.signal.aborted) setState({ src, identity, failed: true }); });

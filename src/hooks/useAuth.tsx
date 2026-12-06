@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { supabase } from "@/integrations/supabase/client";
 import { TUTORIAL_DEMO_USER, useTutorialMode } from "@/lib/tutorialMode";
 import type { Session, User } from "@supabase/supabase-js";
+import { forgetSharedReads } from "@/lib/sharedRead";
 
 type Profile = { id: string; username: string; is_seller: boolean; avatar_url: string | null; interests?: string[]; onboarding_completed?: boolean; current_streak?: number; longest_streak?: number; last_login_date?: string | null };
 
@@ -22,23 +23,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Sign-in events repeat (start-up, tab focus, token refresh). The same member keeps the same
+    // objects, so pages do not reload their data each time, and the profile is read once per member.
+    let loadedFor: string | null = null;
+    const apply = (s: Session | null) => {
+      setSession((prev) => (prev?.access_token === s?.access_token ? prev : s));
+      setUser((prev) => (prev && s?.user && prev.id === s.user.id && prev.updated_at === s.user.updated_at && prev.email === s.user.email ? prev : s?.user ?? null));
+    };
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) {
-        setTimeout(async () => {
-          // Bump daily login streak (no-op if already today)
-          try { await (supabase.rpc as any)("bump_login_streak"); } catch {}
-          const { data } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
-          setProfile(data as Profile | null);
+      apply(s);
+      const id = s?.user?.id ?? null;
+      if (id === loadedFor) return;
+      loadedFor = id; forgetSharedReads();
+      if (id) {
+        setTimeout(() => {
+          // Bump daily login streak (no-op if already today); the profile does not wait for it.
+          void Promise.resolve((supabase.rpc as any)("bump_login_streak")).then(() => {}, () => {});
+          void supabase.from("profiles").select("*").eq("id", id).maybeSingle().then(({ data }) => { if (loadedFor === id) setProfile(data as Profile | null); });
         }, 0);
       } else {
         setProfile(null);
       }
     });
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
+      apply(data.session);
       setLoading(false);
     });
     // A saved profile picture or name refreshes the copy every page reads.

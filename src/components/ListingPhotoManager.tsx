@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, RotateCcw, Star, X, AlertCircle } from "lucide-react";
@@ -28,9 +29,7 @@ export function ListingPhotoManager({ value, onChange, label = "Photos", require
     try {
       const ext = (p.file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error } = await supabase.storage.from("listing-images").upload(path, p.file, {
-        cacheControl: "3600", contentType: p.file.type || "image/jpeg", upsert: false,
-      });
+      const { error } = await managedStorageUpload("listing-images", path, p.file, { cacheControl: "3600", contentType: p.file.type || "image/jpeg", label: "Product photo" });
       if (error) throw error;
       const url = supabase.storage.from("listing-images").getPublicUrl(path).data.publicUrl;
       if (latest.current.length >= MAX_LISTING_PHOTOS) throw new Error("Photo limit reached");

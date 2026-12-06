@@ -13,7 +13,8 @@ export function LanguageSync() {
   }, [i18n.language]);
   useEffect(() => {
     let cancel = false;
-    supabase.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data: found }) => {
+      const data = { user: found.session?.user ?? null };
       if (cancel || !data.user) return;
       const { data: prof } = await supabase
         .from("profiles")

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { BazaarImage } from "@/components/bazaar/BazaarImage";
 import { useQuery, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -128,7 +129,7 @@ function ProfileForm({ store, onSaved }: { store: StoreRow; onSaved: () => void 
   async function up(file: File | undefined, key: "logo_url" | "cover_url") {
     if (!file || !user) return;
     const path = `${store.id}/${user.id}/${key}-${crypto.randomUUID()}.${file.name.split(".").pop() || "jpg"}`;
-    const { error } = await supabase.storage.from("bazaar-media").upload(path, file, { contentType: file.type });
+    const { error } = await managedStorageUpload("bazaar-media", path, file, { contentType: file.type, label: "Store picture" });
     if (error) return toast.error(error.message);
     setF((x) => ({ ...x, [key]: path }));
   }

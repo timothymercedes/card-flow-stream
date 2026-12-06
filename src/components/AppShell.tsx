@@ -13,6 +13,7 @@ import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { memberRoles } from "@/lib/memberRoles";
 import { NotificationBell } from "@/components/NotificationBell";
 import { AdminAlertBadge } from "@/components/AdminAlertBadge";
 import { NotifyPrompt } from "@/components/NotifyPrompt";
@@ -79,7 +80,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const tutorial = useTutorialMode();
   const { t } = useTranslation();
   const inbox = useInbox(user?.id, "dm-shell", !tutorial);
-  const [isSeller, setIsSeller] = useState(false);
+  // The profile the header already loaded carries the seller status; no second read.
+  const isSeller = tutorial || (!!user && (profile as { seller_status?: string } | null)?.seller_status === "approved");
   const [isStaff, setIsStaff] = useState(false);
   const [staffTitle, setStaffTitle] = useState("Admin Portal");
   const [cartCount, setCartCount] = useState(0);
@@ -95,12 +97,9 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   }, [user?.id, tutorial]);
 
   useEffect(() => {
-    if (tutorial) { setIsSeller(true); setCartCount(2); return; }
-    if (!user) { setIsSeller(false); setCartCount(0); return; }
-    supabase.from("profiles").select("seller_status").eq("id", user.id).maybeSingle()
-      .then(({ data }) => setIsSeller(data?.seller_status === "approved"));
-    supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner","admin","moderator","support"])
-      .then(({ data }) => { setIsStaff((data?.length ?? 0) > 0); setStaffTitle(STAFF_PORTAL_TITLE[staffTier((data ?? []).map((r: any) => r.role)) ?? "admin"]); });
+    if (tutorial) { setCartCount(2); return; }
+    if (!user) { setCartCount(0); return; }
+    void memberRoles(user.id).then((roles) => { const staff = roles.filter((r) => ["owner","admin","moderator","support"].includes(r)); setIsStaff(staff.length > 0); setStaffTitle(STAFF_PORTAL_TITLE[staffTier(staff as never) ?? "admin"]); });
     refreshCart();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tutorial]);

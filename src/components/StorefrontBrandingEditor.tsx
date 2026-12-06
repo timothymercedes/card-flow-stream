@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Link } from "@tanstack/react-router";
@@ -62,10 +63,10 @@ export function StorefrontBrandingEditor({ onSaved, branding }: { onSaved?: () =
         const brandingPatch=storeBrandingPatch(draft.store,(eligible??[]).filter(row=>isActiveFeaturedListing(row,Date.now())).map(l=>l.id));
         const updates:{store_logo_url?:string|null;banner_url?:string|null}={};
         if(draft.avatar.changed){
-          if(draft.avatar.src){const file=await croppedImageFile(draft.avatar.src,draft.avatar.crop,1,'store-logo',1000);const path=`${user.id}/store-logo-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['store_logo_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['store_logo_url']=null;
+          if(draft.avatar.src){const file=await croppedImageFile(draft.avatar.src,draft.avatar.crop,1,'store-logo',1000);const path=`${user.id}/store-logo-${crypto.randomUUID()}.jpg`;const {error}=await managedStorageUpload(STORE_BANNER_BUCKET,path,file,{contentType:'image/jpeg',label:'Storefront picture'});if(error)throw new Error(error.message);updates['store_logo_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['store_logo_url']=null;
         }
         const banner=draft.panels[0];
-        if(banner?.changed){if(banner.src){const file=await croppedImageFile(banner.src,banner.crop,3,'store-banner');const path=`${user.id}/banner-${crypto.randomUUID()}.jpg`;const {error}=await supabase.storage.from(STORE_BANNER_BUCKET).upload(path,file,{contentType:'image/jpeg',upsert:false});if(error)throw error;updates['banner_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['banner_url']=null;}
+        if(banner?.changed){if(banner.src){const file=await croppedImageFile(banner.src,banner.crop,3,'store-banner');const path=`${user.id}/banner-${crypto.randomUUID()}.jpg`;const {error}=await managedStorageUpload(STORE_BANNER_BUCKET,path,file,{contentType:'image/jpeg',label:'Storefront picture'});if(error)throw new Error(error.message);updates['banner_url']=supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(path).data.publicUrl;}else updates['banner_url']=null;}
         const requestedName=draft.store.title.trim();
         if(requestedName&&(!/^[A-Za-z0-9_ -]{3,30}$/.test(requestedName)))throw new Error('Shop name must be 3–30 letters, numbers, spaces, underscores or hyphens.');
         const patch={...brandingPatch,...updates,...(requestedName&&requestedName!==(p?.shop_name??'')?{shop_name:requestedName}:{})};

@@ -92,36 +92,37 @@ function Home() {
     const load = async () => {
       setLiveReadState('pending');
       setFlexReadState('pending');
-      let sQ = supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
-      if (interests.length > 0) sQ = sQ.in("category", interests);
-      const { data: sData, error: sError } = await sQ;
-      if (cancelled) return;
-      setLiveReadState(sError ? 'error' : 'ready');
-      if (!sError && (sData?.length || 0) === 0 && interests.length > 0) {
-        const { data: fallback, error: fallbackError } = await supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
+      // Each homepage section loads on its own, at the same time, and shows as soon as it arrives.
+      const liveSection = (async () => {
+        let sQ = supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
+        if (interests.length > 0) sQ = sQ.in("category", interests);
+        const { data: sData, error: sError } = await sQ;
         if (cancelled) return;
-        setLiveReadState(fallbackError ? 'error' : 'ready');
-        setStreamsAll(fallback || []);
-      } else setStreamsAll(sData || []);
-
-      const { data: showData, error: showError } = await supabase.from("live_streams")
-        .select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq("stream_type", "show_off").eq("is_private", false)
-        .order("created_at", { ascending: false }).limit(40);
-      if (cancelled) return;
-      setShowOffAll(showData || []);
-      setFlexReadState(showError ? 'error' : 'ready');
-
-      // Marketplace only, and only listings any visitor could see: staff sessions can read expired/private rows, which must never surface here.
-      const liveListings = () => supabase.from("listings").select("id,title,image_url,seller_id,price,buy_now_price,is_auction,listing_type,accepts_offers,accepts_trades,current_bid,starting_bid,created_at,quantity,sold_count").eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(80);
-      let lQ = liveListings();
-      const { data: lData, error: lError } = await lQ;
-      setListingReadFailed(!!lError);
-      if (cancelled) return;
-      if ((lData?.length || 0) === 0 && interests.length > 0) {
-        const { data: fb } = await liveListings();
+        setLiveReadState(sError ? 'error' : 'ready');
+        if (!sError && (sData?.length || 0) === 0 && interests.length > 0) {
+          const { data: fallback, error: fallbackError } = await supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
+          if (cancelled) return;
+          setLiveReadState(fallbackError ? 'error' : 'ready');
+          setStreamsAll(fallback || []);
+        } else setStreamsAll(sData || []);
+      })();
+      const flexSection = (async () => {
+        const { data: showData, error: showError } = await supabase.from("live_streams")
+          .select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq("stream_type", "show_off").eq("is_private", false)
+          .order("created_at", { ascending: false }).limit(40);
         if (cancelled) return;
-        setListingsAll((fb || []).filter(isPublicListingVisible).filter(notDemo));
-      } else setListingsAll((lData || []).filter(isPublicListingVisible).filter(notDemo));
+        setShowOffAll(showData || []);
+        setFlexReadState(showError ? 'error' : 'ready');
+      })();
+      const listingSection = (async () => {
+        // Marketplace only, and only listings any visitor could see: staff sessions can read expired/private rows, which must never surface here.
+        const liveListings = () => supabase.from("listings").select("id,title,image_url,seller_id,price,buy_now_price,is_auction,listing_type,accepts_offers,accepts_trades,current_bid,starting_bid,created_at,quantity,sold_count").eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(80);
+        let lQ = liveListings();
+        const { data: lData, error: lError } = await lQ;
+        setListingReadFailed(!!lError);
+        if (cancelled) return;
+        setListingsAll((lData || []).filter(isPublicListingVisible).filter(notDemo));
+      })();
 
       // Vault showcases and the member count are readable by signed-in members only.
       if (user) supabase.from("vault_cards")
@@ -141,6 +142,7 @@ function Home() {
         supabase.from("listings").select("id", { count: "exact", head: true }).eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()),
       ]);
       if (!cancelled) setStats({ live: liveCount, collectors: collectorCount, listings: listingCount });
+      await Promise.all([liveSection, flexSection, listingSection]);
     };
     load();
     return () => { cancelled = true; };

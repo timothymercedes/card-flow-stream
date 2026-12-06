@@ -31,19 +31,21 @@ function useReelVideo(mediaId: string, viewer: string | undefined, near: boolean
   useEffect(() => {
     if (!near) return;
     let blob: string | null = null, cancelled = false;
+    // Swiping past a reel stops its download instead of letting it finish unseen.
+    const controller = new AbortController();
     setState({});
     void (async () => {
       try {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
-        const res = await fetch(`/api/personal-media/${mediaId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
+        const res = await fetch(`/api/personal-media/${mediaId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: controller.signal });
         if (!res.ok) throw new Error("unavailable");
         const bytes = await res.blob();
         if (cancelled) return;
         blob = URL.createObjectURL(bytes); setState({ url: blob });
       } catch { if (!cancelled) setState({ failed: true }); }
     })();
-    return () => { cancelled = true; if (blob) URL.revokeObjectURL(blob); };
+    return () => { cancelled = true; controller.abort(); if (blob) URL.revokeObjectURL(blob); };
   }, [mediaId, viewer, near, attempt]);
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }

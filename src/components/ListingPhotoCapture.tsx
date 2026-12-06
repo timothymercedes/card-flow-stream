@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { createPortal } from "react-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -79,11 +80,7 @@ export function ListingPhotoCapture({ value, onChange, label = "Photo", classNam
         canvas.toBlob((b) => (b ? res(b) : rej(new Error("Capture failed"))), "image/jpeg", 0.9)
       );
       const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error } = await supabase.storage.from("listing-images").upload(path, blob, {
-        cacheControl: "3600",
-        contentType: "image/jpeg",
-        upsert: false,
-      });
+      const { error } = await managedStorageUpload("listing-images", path, blob, { cacheControl: "3600", contentType: "image/jpeg", label: "Product photo" });
       if (error) throw error;
       const { data } = supabase.storage.from("listing-images").getPublicUrl(path);
       onChange(data.publicUrl);

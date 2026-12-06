@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { sharedRead } from "./sharedRead";
 
 /**
  * Progression helpers — thin wrappers over the SECURITY DEFINER RPCs.
@@ -12,7 +13,8 @@ export type QuestBumpResult = { progress: number; target: number; completed: boo
 
 /** Claim today's daily-login bonus. Idempotent — returns already_claimed=true if already done today. */
 export async function claimDailyLogin(): Promise<DailyLoginResult | null> {
-  const { data, error } = await (supabase.rpc as any)("claim_daily_login");
+  // One claim per page load, however many parts of the page ask.
+  const { data, error } = await sharedRead("daily-login", 30_000, () => (supabase.rpc as any)("claim_daily_login") as PromiseLike<{ data: unknown; error: { message: string } | null }>);
   if (error) { console.warn("[xp] daily login failed", error.message); return null; }
   return (Array.isArray(data) ? data[0] : data) as DailyLoginResult;
 }

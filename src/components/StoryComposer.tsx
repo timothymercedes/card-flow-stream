@@ -7,14 +7,12 @@ import {
   ArrowUpToLine, ArrowDownToLine, Pencil, Check, Star, RotateCw, AlertTriangle, Maximize2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { publishStory } from "@/lib/storyPublish.functions";
 import { MAX_STORY_ITEMS, MAX_VIDEO_SECONDS, STORY_COLORS, STORY_STICKERS, storyBackground, type StoryOverlay } from "@/lib/stories";
 import {
   addOverlay, duplicateOverlay, emptyHistory, extendPath, moveOverlay, patchOverlay, placeable, pushRecent, redo, remember, removeOverlay,
   reorderOverlay, setBackground, transformOverlay, undo, type History,
 } from "@/lib/storyEditor";
-import { compressStoryImage, solidStoryImage, uploadStoryFile, withRetry, withTimeout } from "@/lib/storyUpload";
+import { queueStory } from "@/lib/uploadTasks";
 import { DrawStroke, OverlayContent, overlayBoxStyle, overlayTextStyle } from "@/components/StoryOverlayLayer";
 
 type Item = {
@@ -66,7 +64,6 @@ function EditableText({ o, innerRef, onDone }: { o: StoryOverlay; innerRef: RefO
 
 export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const { user, profile } = useAuth();
-  const publish = useServerFn(publishStory);
   const [items, setItems] = useState<Item[]>([]);
   const [sel, setSel] = useState(0);
   const [hist, setHist] = useState<Record<string, History<StoryOverlay[]>>>({});
@@ -93,6 +90,8 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
   const editMeta = useRef<{ isNew: boolean; snapshot: StoryOverlay[] } | null>(null);
   const lastRecord = useRef<{ tag: string; at: number }>({ tag: "", at: 0 });
   const sequence = useRef<string | null>(null);
+  const composeId = useRef("");
+  if (!composeId.current) composeId.current = crypto.randomUUID();
   const itemsRef = useRef(items); itemsRef.current = items;
 
   const cur = items[sel];
@@ -302,65 +301,21 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
   }
 
   // ---- publishing ----------------------------------------------------------------
-  async function post() {
+  function post() {
     if (!user || !profile || !items.length || posting) return;
     if (editing !== null) commitEdit();
     setPosting(true);
-    if (sequence.current === null && items.length > 1) sequence.current = crypto.randomUUID();
     const list = itemsRef.current;
-    let done = 0, pending = 0, failed = 0, blocked = 0;
-    for (let i = 0; i < list.length; i++) {
-      const it = itemsRef.current.find((x) => x.id === list[i]!.id);
-      if (!it) continue;
-      if (it.status === "done") { done++; continue; }
-      if (it.status === "blocked") { blocked++; continue; }
-      patchItem(it.id, { status: "working", stage: "Getting ready", progress: 0, error: "" });
-      try {
-        let path = it.path;
-        if (!path) {
-          const prepared = it.blank ? { blob: await solidStoryImage(storyBackground(it.overlays)), type: "image/jpeg", ext: "jpg" }
-            : it.video ? { blob: it.file as Blob, type: it.file?.type || "video/mp4", ext: (it.file?.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4" }
-            : await compressStoryImage(it.file!);
-          const target = `${user.id}/${Date.now()}-${i}.${prepared.ext}`;
-          patchItem(it.id, { stage: "Uploading" });
-          await withRetry(async (attempt) => {
-            const { data } = await supabase.auth.getSession();
-            if (!data.session) throw Object.assign(new Error("Please sign in again"), { fatal: true });
-            if (attempt > 1) patchItem(it.id, { stage: `Uploading (try ${attempt})`, progress: 0 });
-            await uploadStoryFile({ path: target, blob: prepared.blob, type: prepared.type, token: data.session.access_token, onProgress: (f) => patchItem(it.id, { progress: f }) });
-          });
-          path = target; patchItem(it.id, { path });
-        }
-        patchItem(it.id, { stage: "Checking and publishing", progress: 1 });
-        // If an earlier try reached the server before the connection dropped, do not post it twice.
-        const already = it.tried ? (await supabase.from("stories").select("id,moderation_status").eq("user_id", user.id).eq("image_url", path).maybeSingle()).data : null;
-        if (already) { if (already.moderation_status === "pending") pending++; }
-        else {
-          patchItem(it.id, { tried: true });
-          const res = await withTimeout(publish({ data: {
-            path, caption: i === 0 && caption.trim() ? caption.trim().slice(0, 300) : null, visibility,
-            mediaType: it.video ? "video" : "image", sequenceId: sequence.current, overlays: it.overlays,
-          } }), 90_000, "Publishing took too long. Your story is still here — try again.");
-          if (!res.ok) {
-            await supabase.storage.from("stories").remove([path]);
-            patchItem(it.id, { status: "blocked", stage: "", error: `Not allowed: ${res.reason || "inappropriate content"}` });
-            blocked++; continue;
-          }
-          if (res.status === "pending") pending++;
-        }
-        done++;
-        patchItem(it.id, { status: "done", stage: "Posted", progress: 1 });
-      } catch (e) {
-        failed++;
-        patchItem(it.id, { status: "failed", stage: "", error: e instanceof Error && e.message ? e.message : "Couldn't post this part" });
-      }
-    }
-    setPosting(false);
-    if (done) onPosted();
-    if (!failed && done) {
-      toast.success(pending ? "Story posted — it will show once review finishes" : blocked ? `Story posted (${blocked} part${blocked > 1 ? "s" : ""} not allowed)` : done > 1 ? `Story posted (${done} parts)` : "Story posted");
-      onClose();
-    }
+    if (sequence.current === null && list.length > 1) sequence.current = crypto.randomUUID();
+    // The story uploads, is checked and published in the background: the Studio closes and the member
+    // can keep browsing. Photos, text, stickers and drawings stay saved on this device until it is published.
+    queueStory({
+      userId: user.id, parts: list.map((i) => ({ file: i.file, video: i.video, blank: i.blank, overlays: i.overlays })),
+      caption: caption.trim() ? caption.trim().slice(0, 300) : null, visibility, sequenceId: sequence.current, dedupeKey: `story:${user.id}:${composeId.current}`,
+    });
+    toast.message("Your story is uploading. You can keep browsing — we'll tell you when it's published.");
+    onPosted();
+    onClose();
   }
   function requestClose() {
     if (posting) return;

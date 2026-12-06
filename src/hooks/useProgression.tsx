@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { sharedRead } from "@/lib/sharedRead";
 import { useAuth } from "@/hooks/useAuth";
 
 export type Progression = {
@@ -22,18 +23,18 @@ export function useProgression() {
   const [data, setData] = useState<Progression | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    if (!user) { setData(null); setLoading(false); return; }
-    const { data: row } = await supabase
-      .from("user_progression" as any)
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
+  const userId = user?.id;
+  const refresh = useCallback(async (fresh = true) => {
+    if (!userId) { setData(null); setLoading(false); return; }
+    const user = { id: userId };
+    const read = () => supabase.from("user_progression" as any).select("*").eq("user_id", userId).maybeSingle();
+    // Every badge on the page shares the first read; live updates always read again.
+    const { data: row } = await (fresh ? read() : sharedRead(`progression:${userId}`, 5_000, read));
     setData((row as any) || { user_id: user.id, xp: 0, lifetime_xp: 0, level: 1, login_streak: 0, longest_login_streak: 0, watch_streak: 0, last_login_date: null });
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { void refresh(false); }, [refresh]);
 
   useEffect(() => {
     if (!user) return;
@@ -44,7 +45,7 @@ export function useProgression() {
       () => refresh(),
     ).subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [user, refresh]);
+  }, [userId, refresh]);
 
   return { progression: data, loading, refresh };
 }

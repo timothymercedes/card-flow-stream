@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Upload, X, Loader2 } from "lucide-react";
@@ -32,11 +33,7 @@ export function ListingImageUpload({ value, onChange, label = "Photo", className
       // guarantees a web-displayable file (iPhone HEIC won't render raw).
       const file = await compressImage(rawFile, { maxDimension: 1600, quality: 0.82 });
       const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-      const { error } = await supabase.storage.from("listing-images").upload(path, file, {
-        cacheControl: "3600",
-        upsert: false,
-        contentType: file.type || "image/jpeg",
-      });
+      const { error } = await managedStorageUpload("listing-images", path, file, { cacheControl: "3600", contentType: file.type || "image/jpeg", label: "Product photo" });
       if (error) throw error;
       const { data } = supabase.storage.from("listing-images").getPublicUrl(path);
       onChange(data.publicUrl);

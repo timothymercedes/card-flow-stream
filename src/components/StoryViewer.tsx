@@ -1,4 +1,5 @@
 import { useProtectedMediaState } from "@/components/ProtectedMedia";
+import { cancelPreloadedMedia, preloadProtectedMedia } from "@/lib/protectedMedia";
 import { StoryOverlayLayer } from "@/components/StoryOverlayLayer";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -39,6 +40,11 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
   const isMine = !!s && user?.id === s.user_id;
   const media = useProtectedMediaState(s?.image_url ?? "");
   const holding = paused || menu || !!drawer || reply.length > 0 || media.status !== "ready";
+  // Only the story on screen is downloaded; once it is showing, the next photo is fetched ahead.
+  const upcoming = group[pos.index + 1] ?? groups[pos.group + 1]?.[0];
+  const upcomingSrc = upcoming && upcoming.media_type !== "video" ? upcoming.image_url : null;
+  useEffect(() => { if (media.status === "ready" && upcomingSrc) preloadProtectedMedia(upcomingSrc, user?.id ?? "guest"); }, [media.status, upcomingSrc, user?.id]);
+  useEffect(() => () => cancelPreloadedMedia(), []);
 
   function next() {
     if (pos.index < group.length - 1) setPos({ group: pos.group, index: pos.index + 1 });

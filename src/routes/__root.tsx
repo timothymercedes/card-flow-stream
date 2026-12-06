@@ -21,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { OAUTH_RETURN_KEY, safeAuthReturnTo } from "@/lib/authFlow";
 import { recoveryLinkAtStartup } from "@/lib/recoveryLink";
 import { NavigationBack } from '@/components/NavigationBack';
+import { UploadManager } from '@/components/UploadManager';
 
 // Read a password-reset link before the sign-in client consumes and clears it.
 recoveryLinkAtStartup();
@@ -124,6 +125,7 @@ function RootComponent() {
               </div>
               <LegalGate />
             </BetaGate>
+            <UploadManager />
             <RealtimeStatusBadge />
             <BidAnnouncer />
             <Toaster position="top-center" />

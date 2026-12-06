@@ -20,6 +20,9 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const { supabase, userId } = context;
     // Ownership comes only from the verified session (userId), never from the browser-supplied username.
     // All owner reads run in parallel (one round trip instead of seven in a row).
+    // Community posts depend on nothing else here, so they start with the first batch.
+    const communityRead = import('./communityProfilePosts.server').then(m => m.loadCommunityPostsFor(supabase as never, userId));
+    communityRead.catch(() => {});
     const [identityResult, profileResult, postsRes, mediaRes, cardsRes, legacyPhotosRes, feedPostsRes] = await Promise.all([
       supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('username').eq('id', userId).maybeSingle(),
@@ -53,8 +56,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     ]) : [null, null];
     const comments = commentsRes ? checked(commentsRes) : [];
     const reactions = reactionsRes ? checked(reactionsRes) : [];
-    const { loadCommunityPostsFor } = await import('./communityProfilePosts.server');
-    const communityPosts = await loadCommunityPostsFor(supabase as never, userId);
+    const communityPosts = await communityRead;
     return { unavailable: false as const, communityPosts, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards, legacyPhotos, legacyPhotosUnavailable: !!legacyPhotosRes.error, feedPostsUnavailable: !!feedPostsRes.error, feedPosts: feedPostsRes.error ? [] : (feedPostsRes.data ?? []) };
   });
 

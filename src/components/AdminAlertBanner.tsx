@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { ShieldAlert, X, Bell, BellOff } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { memberRoles } from "@/lib/memberRoles";
 import { useRealtimeChannel } from "@/lib/realtime";
 
 type Counts = {
@@ -78,15 +79,14 @@ export function AdminAlertBanner() {
     if (!user) { setIsStaff(false); return; }
     let cancelled = false;
     (async () => {
-      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-      const set = new Set((roles || []).map((r: any) => r.role));
+      const set = new Set(await memberRoles(user.id));
       const staff = set.has("admin") || set.has("owner") || set.has("moderator") || set.has("support");
       if (cancelled) return;
       setIsStaff(staff);
       if (staff) refresh();
     })();
     return () => { cancelled = true; };
-  }, [user, refresh]);
+  }, [user?.id, refresh]);
 
   useRealtimeChannel({ name: "admin-alert-banner", enabled: isStaff }, (ch) =>
     ch

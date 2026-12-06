@@ -190,7 +190,8 @@ function StoreContent() {
     if (prof.username !== username) { await nav({to:'/seller/$username',params:{username:prof.username},replace:true}); return; }
     setSeller(prof);
     void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) setStoreLogo(l.store_logo_url); }).catch(() => {});
-    const [l, o, r, fr, fg, sc, bc, vc] = await Promise.all([
+    // Statistics and the live-show lookup depend only on the seller, so they load with everything else.
+    const [l, o, r, fr, fg, sc, bc, vc, statsRes, liveRes] = await Promise.all([
       supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }),
       (user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] })),
       supabase.from("seller_reviews").select("*").eq("seller_id", prof.id).order("created_at", { ascending: false }),
@@ -199,6 +200,8 @@ function StoreContent() {
       (supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }),
       (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id }),
       supabase.from("vault_cards").select("id,user_id,name,image_url,category,tcg_set,tcg_number,tcg_year,condition,estimated_value,visibility,accept_trades,created_at").eq("user_id", prof.id).eq("visibility", "public").order("created_at", { ascending: false }),
+      (supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id }),
+      supabase.from("live_streams").select("id").eq("seller_id", prof.id).eq("status", "live").order("started_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (version !== readVersion.current) return;
     if (l.error || r.error || fr.error || fg.error) throw new Error("Store details could not load. Please try again.");
@@ -213,18 +216,9 @@ function StoreContent() {
 
     setVaultCards(vc.data || []);
     setVaultReadFailed(!!vc.error);
-    const { data: ss } = await (supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id });
-    if (version !== readVersion.current) return;
+    const ss = (statsRes as any)?.data;
     setSellerStats(Array.isArray(ss) ? ss[0] : ss);
-    const { data: live } = await supabase
-      .from("live_streams")
-      .select("id")
-      .eq("seller_id", prof.id)
-      .eq("status", "live")
-      .order("started_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (version === readVersion.current) setLiveStreamId((live as any)?.id ?? null);
+    setLiveStreamId((liveRes.data as any)?.id ?? null);
     } catch { if (version === readVersion.current) setLoadError("Store details could not load. Please try again."); }
     finally { if (version === readVersion.current) setLoading(false); }
   }

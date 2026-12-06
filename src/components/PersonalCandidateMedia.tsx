@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNearViewport } from '@/hooks/useNearViewport';
 import { supabase } from '@/integrations/supabase/client';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';
 
@@ -8,7 +9,11 @@ export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: stri
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [decodeFailed, setDecodeFailed] = useState<string|null>(null);
+  // Nothing is downloaded until the picture or video is close to the screen.
+  const holder = useRef<HTMLDivElement>(null);
+  const near = useNearViewport(holder);
   useEffect(() => {
+    if (!near) return;
     let cancelled = false;
     let blobUrl: string | null = null;
     let generation = 0;
@@ -25,8 +30,8 @@ export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: stri
     document.addEventListener('visibilitychange', focus);
     const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 60000);
     return () => { cancelled = true; generation++; window.clearInterval(timer); document.removeEventListener('visibilitychange', focus); if (blobUrl) URL.revokeObjectURL(blobUrl); };
-  }, [path, viewer]);
-  if (!url) return <div className="personal-empty" role="status">{failed ? 'Media unavailable' : 'Loading media…'}</div>;
+  }, [path, viewer, near]);
+  if (!url) return <div ref={holder} className="personal-empty" role="status">{failed ? 'Media unavailable' : 'Loading media…'}</div>;
   if (decodeFailed===url) return <div className="personal-empty" role="status">Media unavailable</div>;
   return kind === 'video' ? <video src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="w-full" /> : <PersonalPhotoViewer key={url} src={url} onError={()=>setDecodeFailed(url)} alt={alt} />;
 }

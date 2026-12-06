@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { memberRoles } from "@/lib/memberRoles";
 import { useRealtimeChannel } from "@/lib/realtime";
 
 export function AdminAlertBadge() {
@@ -23,15 +24,14 @@ export function AdminAlertBadge() {
     if (!user) { setShow(false); return; }
     let cancelled = false;
     (async () => {
-      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-      const set = new Set((roles || []).map((r: any) => r.role));
+      const set = new Set(await memberRoles(user.id));
       const isStaff = set.has("admin") || set.has("owner") || set.has("moderator") || set.has("support");
       if (!isStaff || cancelled) return;
       setShow(true);
       refresh();
     })();
     return () => { cancelled = true; };
-  }, [user, refresh]);
+  }, [user?.id, refresh]);
 
   useRealtimeChannel({ name: "admin-alerts", enabled: show }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "user_reports" } as any, () => refresh())

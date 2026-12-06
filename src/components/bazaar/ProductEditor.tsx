@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { managedStorageUpload } from "@/lib/uploadTasks";
 import { BazaarImage } from "@/components/bazaar/BazaarImage";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,7 +46,7 @@ export function ProductEditor({ storeId, productId, open, onClose, onSaved }: { 
     for (const file of Array.from(files).slice(0, 10 - images.length)) {
       if (!file.type.startsWith("image/") || file.size > 8_000_000) { toast.error(`${file.name}: images up to 8MB only`); continue; }
       const path = `${storeId}/${user.id}/${crypto.randomUUID()}.${file.name.split(".").pop() || "jpg"}`;
-      const { error } = await supabase.storage.from("bazaar-media").upload(path, file, { contentType: file.type });
+      const { error } = await managedStorageUpload("bazaar-media", path, file, { contentType: file.type, label: "Product photo" });
       if (error) { toast.error(error.message); continue; }
       urls.push(path);
     }
