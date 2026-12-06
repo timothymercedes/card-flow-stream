@@ -132,10 +132,10 @@ function CommunityDetailPage() {
           <ArrowLeft className="h-4 w-4" /> Communities
         </Link>
 
-        <Card className="flex items-start gap-3 p-4">
+        <Card className="pb-hero flex items-start gap-3 p-4 sm:p-5">
           <span className="text-4xl">{community.emoji ?? "✨"}</span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold">{community.name}</h1>
+            <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">{community.name}</h1>
             <p className="text-xs text-muted-foreground">{community.description}</p>
             <Badge variant="secondary" className="mt-2 gap-1 text-[11px]"><Users className="h-3 w-3" /> {community.member_count} members · {community.post_count} posts</Badge>
           </div>

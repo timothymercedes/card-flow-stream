@@ -12,6 +12,8 @@ import { useBazaarCart } from "@/hooks/useBazaarCart";
 import { formatCents } from "@/lib/bazaar";
 import { toast } from "sonner";
 import { availabilityLabel, deliveryWindow } from "@/lib/bazaarPricing";
+import { ShoppingCart as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/bazaar/cart")({
   head: () => ({ meta: [{ title: "Your Multi-Store Cart — PB Bazaar" }, { name: "description", content: "Review your PB Bazaar products, selected options, stock and shipping by store." }, { property: "og:title", content: "Your PB Bazaar Cart" }, { property: "og:description", content: "A separate multi-store shopping cart for PB Bazaar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -21,7 +23,7 @@ export const Route = createFileRoute("/bazaar/cart")({
 });
 function CartPage() {
   const cart = useBazaarCart();
-  return <AppShell><div className="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:px-5"><Button asChild variant="ghost" size="sm"><Link to="/bazaar"><ArrowLeft />Continue shopping</Link></Button><h1 className="flex items-center gap-3 text-2xl font-bold"><ShoppingCart />Your Bazaar cart</h1>
+  return <AppShell><div className="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:px-5"><Button asChild variant="ghost" size="sm"><Link to="/bazaar"><ArrowLeft />Continue shopping</Link></Button><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Your Bazaar cart</>} subtitle={<>Fixed prices. Stock and prices are rechecked before you pay.</>} /></div>
     {cart.storageError && <p role="alert" className="text-destructive">Allow site storage to access your saved cart.</p>}
     {!cart.ready ? <p>Loading cart…</p> : !cart.items.length ? <section className="space-y-4 border-t border-border py-10"><p className="text-muted-foreground">Your cart is empty.</p><Button asChild><Link to="/bazaar">Browse PB Bazaar</Link></Button></section> : <Suspense fallback={<p>Checking availability and prices…</p>}><CartContents items={cart.items} update={cart.update} /></Suspense>}
   </div></AppShell>;

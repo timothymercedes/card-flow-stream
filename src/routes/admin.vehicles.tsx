@@ -36,7 +36,7 @@ function VehicleReview() {
   if (!role.data) return <AppShell><div className="p-8 text-center"><h1 className="text-lg font-bold">Access denied</h1><p className="mt-1 text-sm text-muted-foreground">This review queue is restricted to authorized administrators.</p><Link to="/" className="mt-4 inline-block text-sm text-primary">Go home</Link></div></AppShell>;
   const rows = (list.data ?? []).filter(r => !onlyFlagged || r.flags.length);
   return <AppShell><div className="mx-auto max-w-4xl space-y-4 p-4">
-    <div className="flex items-center gap-2"><Car className="h-5 w-5 text-primary"/><h1 className="text-xl font-bold">Vehicle listing review</h1></div>
+    <div className="pb-hero flex items-center gap-3 p-4 sm:p-5"><span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-highlight/12 text-highlight ring-1 ring-highlight/30"><Car className="h-6 w-6" /></span><h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Vehicle listing review</h1></div>
     <p className="text-xs text-muted-foreground">Automatic checks for VIN privacy, mileage and odometer disclosure, title status and off-platform payment risk. Take action from the listing page or the Reports tab.</p>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyFlagged} onChange={e => setOnlyFlagged(e.target.checked)}/>Only listings with issues</label>
     {list.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}

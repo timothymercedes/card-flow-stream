@@ -51,8 +51,8 @@ function TaxFormPage() {
   return (
     <AppShell>
       <form onSubmit={check} className="mx-auto max-w-xl space-y-5 px-4 py-6">
-        <div>
-          <h1 className="text-2xl font-bold">Seller tax form</h1>
+        <div className="pb-hero p-4 sm:p-5">
+          <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Seller tax form</h1>
           <p className="mt-1 text-sm text-muted-foreground">Used only for year-end tax reporting. We keep the last 4 digits of your tax ID number; the full number goes to our payment provider and is never stored by PullBid Live.</p>
         </div>
         {q.data && !q.data.open && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm">{q.data.notice}</p>}

@@ -38,8 +38,8 @@ function Page() {
     <SellerVerificationGate>
       <AppShell>
         <div className="px-4 py-6 max-w-5xl mx-auto space-y-6">
-          <div>
-            <h1 className="text-2xl font-bold">Shipping & Payouts</h1>
+          <div className="pb-hero p-4 sm:p-5">
+            <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Shipping & Payouts</h1>
             <p className="text-muted-foreground text-sm">Your fulfillment speed, delivery rate, and what's ready to withdraw.</p>
           </div>
 

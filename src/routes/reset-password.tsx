@@ -76,8 +76,9 @@ function ResetPassword() {
 
   const unusable = state === "expired" || state === "invalid";
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center bg-background px-6">
-      <h1 className="mb-2 text-2xl font-bold">Reset password</h1>
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
+    <div className="pb-panel w-full max-w-md p-6 sm:p-8">
+      <h1 className="mb-2 text-2xl font-black tracking-tight">Reset password</h1>
       <p className="mb-6 text-sm text-muted-foreground" role="status">
         {state === "ready" && "Enter a new password for your account."}
         {state === "checking" && "Checking your reset link…"}
@@ -116,6 +117,7 @@ function ResetPassword() {
           </Button>
         </form>
       )}
+    </div>
     </div>
   );
 }

@@ -44,7 +44,7 @@ function OrderPage() {
     {loading ? <p>Loading…</p> : !user ? <div className="space-y-3"><p>Sign in to see this order.</p><Button asChild><Link to="/auth" search={{ returnTo: `/bazaar/orders/${id}` }}>Sign in</Link></Button></div>
       : order.isLoading ? <p>Loading order…</p> : !o ? <p role="alert">Order not found.</p>
       : <>
-        <div><h1 className="text-2xl font-bold">Order {o.order_number}</h1><p className="mt-1 font-medium">{ORDER_STATUS_LABEL[o.status] ?? o.status}</p>
+        <div className="pb-hero p-4 sm:p-5"><h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Order {o.order_number}</h1><p className="mt-1 font-medium text-primary">{ORDER_STATUS_LABEL[o.status] ?? o.status}</p>
           {o.status === "pending_payment" && <p className="text-sm text-muted-foreground">Waiting for payment confirmation from Stripe… This page updates automatically.</p>}
           {o.status === "awaiting_fulfillment_approval" && <p className="text-sm text-muted-foreground">Payment received. Our team will approve and prepare your order.</p>}
           {o.status === "paid_inventory_exception" && <p className="text-sm text-muted-foreground">Payment received, but stock changed during checkout. Our team will contact you.</p>}

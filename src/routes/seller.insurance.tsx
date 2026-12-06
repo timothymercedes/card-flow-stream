@@ -38,9 +38,9 @@ function SellerInsurance() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl p-4">
-        <div className="mb-4 flex items-center gap-2">
-          <Shield className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-extrabold">Shipping Insurance</h1>
+        <div className="pb-hero mb-4 flex items-center gap-3 p-4 sm:p-5">
+          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary ring-1 ring-primary/30"><Shield className="h-6 w-6" /></span>
+          <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Shipping Insurance</h1>
         </div>
 
         <h2 className="mb-2 text-sm font-bold text-muted-foreground">Insured orders</h2>

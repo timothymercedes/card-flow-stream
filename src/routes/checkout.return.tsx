@@ -6,6 +6,8 @@ import { getCheckoutConfirmation } from "@/lib/checkoutConfirmation.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { paymentEnvironment } from "@/lib/paymentConfirmation";
+import { BadgeCheck as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/checkout/return")({
   validateSearch: (search: Record<string, unknown>) => ({ session_id: typeof search.session_id === "string" ? search.session_id : undefined, test: search.test === true || search.test === "true" }),
@@ -36,7 +38,7 @@ function Confirmation() {
     return () => { cancelled = true; };
   }, [user, session_id, test, confirm]);
   return <AppShell><main className="mx-auto max-w-lg px-6 py-16 space-y-6">
-    <h1 className="text-2xl font-bold">Payment confirmation</h1>
+    <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="primary" title={<>Payment confirmation</>} /></div>
     <p role="status" className="text-muted-foreground">{!session_id ? "No payment information found." : loading ? "Checking your account…" : !user ? "Sign in to verify your payment." : message}</p>
     <Button asChild><Link to={user ? "/orders" : "/auth"}> {user ? "View orders" : "Sign in"}</Link></Button>
   </main></AppShell>;

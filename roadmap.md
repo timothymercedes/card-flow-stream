@@ -26,8 +26,14 @@
 - [x] Seller storefront header, compact owner toolbar, wider catalog
 - [x] Homepage: featured live banner, compact empty states, aligned feed controls
 - [x] Own header + panels on 34 member pages (Vault, Seller Hub, Marketplace, Bazaar, orders, cart, messages, settings, support, trades, communities and more)
-- [ ] Still on their earlier layout: product detail pages, checkout steps, live room, Live Studio, OBS hub, message threads, Seller Hub inner tabs, sign-in/onboarding, legal pages, all admin tools
-- [ ] Not built (needs owner decision / data): saved posts, profile views and reaction totals, public interest tags on profiles, store collections
+- [x] Dec 6, 21:00 UTC: Story Studio (type on the story, repeat stickers, recent/favourites, drag/resize/rotate, drawing, background, layers, undo/redo), faster posting with real progress and retry, Story viewer waits for the picture
+- [x] Reels page (/reels) from member videos; profile Manage menu and shortcuts; All / Marketplace / PB Bazaar switch on category pages
+- [x] New headers on admin tools, seller tools, retail cart/checkout/orders, grading, collection, community page, onboarding, reset password; policy pages with a document list
+- [ ] Post a real story from the new Studio on a phone (not posted in testing, to keep test content off the live site)
+- [ ] Still on their earlier layout: live room, Live Studio, OBS hub, message thread, sell form, product detail internals, Seller Hub inner tabs, sign-in page (left untouched on purpose), owner finance, PB Store front page, tutorials, quests
+- [ ] Reels: no dedicated video editor (trim, filters) yet; videos are posted from the profile
+- [ ] Not built (needs owner decision / data): saved posts, profile views and reaction totals, public interest tags on profiles, store collections, favourites-based "Popular" ranking
+- [ ] Needs database approval before it can work: Recently Sold on the homepage, staff monitoring collection
 - [ ] Owner review in preview, then publishing approval
 
 ## Rehearsals and preview checks (Dec 6, 17:31 UTC)

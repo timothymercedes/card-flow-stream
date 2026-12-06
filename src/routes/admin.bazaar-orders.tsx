@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCents } from "@/lib/bazaar";
 import { ORDER_STATUS_LABEL } from "@/lib/bazaarCheckout";
 import { approveBazaarFulfillment } from "@/lib/bazaarCheckout.functions";
+import { ClipboardCheck as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/admin/bazaar-orders")({
   head: () => ({ meta: [{ title: "PB Bazaar Fulfillment Approval — Admin" }, { name: "description", content: "Review paid PB Bazaar orders and approve fulfillment manually." }, { property: "og:title", content: "PB Bazaar Fulfillment Approval" }, { property: "og:description", content: "Manual approval queue for PB Bazaar orders." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -32,8 +34,7 @@ function QueuePage() {
     const r = await approve({ data: { orderId: id } });
     if (r.error) toast.error(r.error); else { toast.success("Approved for fulfillment"); void qc.invalidateQueries({ queryKey: ["bz-queue"] }); }
   };
-  return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><h1 className="text-2xl font-bold">PB Bazaar fulfillment approval</h1>
-    <p className="text-sm text-muted-foreground">Approval is manual. Nothing is sent to CJ, no CJ balance is spent and no refunds are issued from this page.</p>
+  return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Bazaar fulfillment approval</>} subtitle={<>Approval is manual. Nothing is sent to CJ, no CJ balance is spent and no refunds are issued from this page.</>} /></div>
     {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth" search={{ returnTo: "/admin/bazaar-orders" }}>Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
       : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !queue.data?.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
       : <ul className="divide-y divide-border border-t border-border">{queue.data.map((o) => <li key={o.id} className="space-y-2 py-4">

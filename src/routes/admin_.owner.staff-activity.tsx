@@ -10,6 +10,8 @@ import { easternMidnight, easternPeriod, shiftCalendarDay } from '@/lib/easternR
 import { Input } from '@/components/ui/input';
 import { csvCell } from '@/lib/staffMonitoring';
 import { ShieldCheck, Download, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ShieldCheck as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute('/admin_/owner/staff-activity')({
   head: () => ({ meta: [{ title: 'Owner Staff Activity & Audit History — PullBid Live' }, { name: 'description', content: 'Private owner-authorized staff access history on PullBid Live.' }, { property: 'og:title', content: 'Owner Control Center — PullBid Live' }, { property: 'og:description', content: 'Restricted staff activity and audit history.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'robots', content: 'noindex,nofollow' }] }),
@@ -36,7 +38,7 @@ function OwnerStaffActivity() {
   };
   return <AppShell><section className="mx-auto max-w-6xl space-y-5 px-4 py-6">
     <Link to="/admin" className="text-sm text-primary">Owner Portal</Link>
-    <h1 className="flex items-center gap-2 text-2xl font-bold"><ShieldCheck />Staff Activity & Audit History</h1>
+    <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Staff Activity &amp; Audit History</>} subtitle={<>Only the verified owner can open this page.</>} /></div>
     {loading || (user && q.isPending) ? <p role="status">Checking owner access…</p> : !user ? <p role="alert">Access denied. Sign in with the owner account.</p> : q.isError ? <p role="alert">Access denied or history unavailable. Only the verified owner can open this page.</p> : q.data?.owner && <>
       <div role="status" className="border-l-2 border-primary pl-4 text-sm text-muted-foreground">Working-time tracking is awaiting approval. Active, idle, online and session totals are not available.</div>
       <div className="flex flex-wrap gap-2">{(['day','week','month','year'] as const).map(mode => <Button key={mode} variant="outline" size="sm" onClick={() => { const range=easternPeriod(new Date(),mode);setSince(range.since);setUntil(range.until);setPage(0); }}>{mode === 'day' ? 'Today' : mode === 'week' ? 'This week' : mode === 'month' ? 'This month' : 'This year'}</Button>)}</div>

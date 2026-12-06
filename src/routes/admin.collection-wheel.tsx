@@ -104,11 +104,11 @@ function Page() {
         <Link to="/admin" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Admin
         </Link>
-        <header className="flex items-center gap-2">
-          <Disc3 className="h-6 w-6 text-primary" />
+        <header className="pb-hero flex items-center gap-3 p-4 sm:p-5">
+          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-highlight/12 text-highlight ring-1 ring-highlight/30"><Disc3 className="h-6 w-6" /></span>
           <div>
-            <h1 className="text-xl font-bold">Collection Reward Wheel</h1>
-            <p className="text-xs text-muted-foreground">Tune drop probabilities and reward values — no code changes needed.</p>
+            <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Collection Reward Wheel</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Tune drop probabilities and reward values — no code changes needed.</p>
           </div>
         </header>
         {!isOwner && (

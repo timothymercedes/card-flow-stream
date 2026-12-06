@@ -9,6 +9,8 @@ import { adminReleasePayout } from "@/lib/payouts.functions";
 import { getShippingHealth } from "@/lib/adminShippingHealth.functions";
 import { FinancialAdminGate } from "@/components/admin/FinancialAdminGate";
 import { AdminShipmentsPanel } from "@/components/admin/AdminShipmentsPanel";
+import { Truck as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/admin/shipping-health")({
   head: () => ({ meta: [{ title: "Shipping health — Admin" }] }),
@@ -39,7 +41,7 @@ function Page() {
   return (
     <AppShell>
       <div className="px-4 py-6 max-w-6xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold">Shipping Health</h1>
+        <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Shipping Health</>} subtitle={<>Labels, tracking and delivery problems across all orders.</>} /></div>
         <AdminShipmentsPanel />
 
         <Card className="p-4">

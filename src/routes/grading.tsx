@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { CertificateVerification } from '@/components/CertificateVerification';
+import { BadgeCheck as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 export const Route = createFileRoute('/grading')({
   head: () => ({ meta: [
     { title: 'Grading Verification — PullBid Live' },
@@ -12,5 +14,5 @@ export const Route = createFileRoute('/grading')({
   component: Grading,
 });
 function Grading() {
-  return <AppShell><main className="mx-auto max-w-xl space-y-4 px-4 py-6"><h1 className="text-2xl font-bold">Grading Verification</h1><CertificateVerification /><Link to="/vault" className="text-sm text-primary underline">Back to Vault</Link></main></AppShell>;
+  return <AppShell><main className="mx-auto max-w-xl space-y-4 px-4 py-6"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="primary" title={<>Grading Verification</>} subtitle={<>Check a graded card certificate.</>} /></div><CertificateVerification /><Link to="/vault" className="text-sm text-primary underline">Back to Vault</Link></main></AppShell>;
 }

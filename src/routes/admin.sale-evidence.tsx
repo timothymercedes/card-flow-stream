@@ -56,8 +56,8 @@ function Page() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-6xl px-4 py-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div><h1 className="text-2xl font-bold tracking-tight">Live sale evidence</h1><p className="text-xs text-muted-foreground">Photos, sale clips, case history and stored order amounts. Every search and view is logged.</p></div>
+        <div className="pb-hero flex flex-wrap items-end justify-between gap-2 p-4 sm:p-5">
+          <div><h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Live sale evidence</h1><p className="mt-1 text-sm text-muted-foreground">Photos, sale clips, case history and stored order amounts. Every search and view is logged.</p></div>
           <Link to="/admin" className="text-xs font-semibold text-primary">Back to staff portal</Link>
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">

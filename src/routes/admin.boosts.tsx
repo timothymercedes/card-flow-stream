@@ -7,6 +7,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Rocket as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/admin/boosts")({
   head: () => ({ meta: [{ title: "Listing Boosts — Admin" }, { name: "description", content: "Configure listing boost packages and feed limits." }] }),
@@ -67,7 +69,7 @@ function Page() {
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
         <Link to="/admin" className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground"><ArrowLeft className="h-3 w-3" /> Admin</Link>
-        <h1 className="flex items-center gap-2 text-xl font-bold"><Rocket className="h-5 w-5 text-primary" /> Listing Boosts</h1>
+        <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Listing Boosts</>} subtitle={<>Packages, limits and active boosts.</>} /></div>
         <Card className="space-y-3 p-4">
           <h2 className="text-sm font-bold">Paid packages</h2>
           {(s.packages as Pkg[]).map((p, i) => (

@@ -85,12 +85,12 @@ function CollectionPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
-        <header className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-6 w-6 text-primary" />
+        <header className="pb-hero flex items-center justify-between gap-2 p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary ring-1 ring-primary/30"><BookOpen className="h-6 w-6" /></span>
             <div>
-              <h1 className="text-xl font-bold">Collection Books</h1>
-              <p className="text-xs text-muted-foreground">Your sets, completion progress, and missing cards.</p>
+              <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Collection Books</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Your sets, completion progress, and missing cards.</p>
             </div>
           </div>
           <Button asChild size="sm" variant="secondary" className="h-8">

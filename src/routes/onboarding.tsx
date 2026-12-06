@@ -49,7 +49,7 @@ function Onboarding() {
     const picked = isReasons ? reasons : goals;
     const set = isReasons ? setReasons : setGoals;
     return (
-      <AppShell><div className="mx-auto max-w-md px-4 py-6">
+      <AppShell><div className="pb-panel mx-auto my-6 w-[calc(100%-2rem)] max-w-md p-5 sm:p-6">
         <p className="text-xs font-bold uppercase tracking-wide text-primary">Step {isReasons ? 2 : 3} of 3</p>
         <h1 className="mt-1 text-2xl font-extrabold">{isReasons ? "What brings you here?" : "What are your goals?"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">Pick as many as you like. You can change this anytime.</p>

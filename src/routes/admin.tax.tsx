@@ -37,8 +37,8 @@ function Page() {
   return (
     <AppShell>
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-          <div className="min-w-0"><h1 className="text-2xl font-bold">Tax</h1><p className="text-sm text-muted-foreground">Read-only. Tax is held for tax authorities and is never earnings.</p></div>
+        <div className="pb-hero grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 p-4 sm:p-5">
+          <div className="min-w-0"><h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Tax</h1><p className="text-sm text-muted-foreground">Read-only. Tax is held for tax authorities and is never earnings.</p></div>
           <label className="text-sm">Year <select aria-label="Year" className="ml-2 h-9 rounded-md border border-input bg-background px-2" value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {[0, 1, 2].map((n) => { const y = new Date().getUTCFullYear() - n; return <option key={y} value={y}>{y}</option>; })}</select></label>
         </div>

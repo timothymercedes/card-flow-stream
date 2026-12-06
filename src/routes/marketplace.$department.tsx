@@ -1,9 +1,12 @@
 import { createFileRoute, Link, notFound, useNavigate, useRouter } from '@tanstack/react-router';
-import { useSuspenseQuery, useQueryClient, useQueryErrorResetBoundary } from '@tanstack/react-query';
+import { useSuspenseQuery, useQuery, useQueryClient, useQueryErrorResetBoundary } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import { zodValidator } from '@tanstack/zod-adapter';
-import { ArrowRight, Search, SlidersHorizontal, Radio, Tag, X } from 'lucide-react';
+import { ArrowRight, Search, SlidersHorizontal, Radio, Tag, X, ShoppingBag } from 'lucide-react';
+import { fetchBazaarProducts } from '@/lib/bazaar';
+import { ProductCard, type BazaarProductRow } from '@/components/bazaar/BazaarCards';
+import { EmptyPanel, SectionHeading } from '@/components/PageKit';
 import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -18,7 +21,9 @@ import { VEHICLE_TYPES, TRANSMISSIONS, TITLE_STATUSES, MILEAGE_PRESETS } from '@
 import { departmentDisplayLabel } from '@/lib/departmentPhotography';
 import { BAZAAR_DEPT } from '@/components/DepartmentChoiceDialog';
 
-const schema = z.object({ q: z.string().optional(), subcategory: z.string().optional(), filters: z.record(z.string(),z.string()).optional(), sort: z.string().optional(), page: z.number().optional() });
+const schema = z.object({ q: z.string().optional(), subcategory: z.string().optional(), filters: z.record(z.string(),z.string()).optional(), sort: z.string().optional(), page: z.number().optional(), source: z.string().optional() });
+/** The source switch only chooses which division's shelves show; it never changes the Marketplace query. */
+const marketSearch = ({source: _source, ...rest}: z.infer<typeof schema>): ShoppingSearch => rest;
 
 export const Route = createFileRoute('/marketplace/$department')({
   validateSearch: zodValidator(schema),
@@ -28,7 +33,7 @@ export const Route = createFileRoute('/marketplace/$department')({
     const department = shoppingDepartment(params.department);
     if (!department) throw notFound();
     await Promise.all([
-      context.queryClient.ensureQueryData(categoryCatalogOptions(department.value, deps)),
+      context.queryClient.ensureQueryData(categoryCatalogOptions(department.value, marketSearch(deps))),
       context.queryClient.ensureQueryData(categoryOverviewOptions(department.value)),
     ]);
   },
@@ -56,6 +61,21 @@ function ProductSection({title, items, children}: {title:string;items:ShoppingLi
   return <section className="py-5"><h2 className="mb-3 text-base font-bold">{title}</h2>{children}<div className="pb-product-grid">{items.slice(0,8).map(l=><CategoryListingCard key={l.id} listing={l}/>)}</div></section>;
 }
 
+/** PB Bazaar items for this department, shown on their own shelf with their own cards and links. */
+function BazaarShelf({dept, label, full}: {dept:string|undefined; label:string; full:boolean}) {
+  const products = useQuery({queryKey:['bazaar','products',dept ?? '','newest','',false,''], enabled:!!dept, queryFn:()=>fetchBazaarProducts(dept,0,{}), staleTime:60_000});
+  const items = ((products.data?.items ?? []) as unknown as BazaarProductRow[]).slice(0, full ? 40 : 5);
+  if (!dept) return full ? <EmptyPanel icon={ShoppingBag} tone="gold" title={`PB Bazaar has no ${label} department yet`} actions={<Button asChild variant="outline"><Link to="/bazaar">Browse PB Bazaar</Link></Button>}/> : null;
+  if (!full && !products.isPending && !products.isError && !items.length) return null;
+  return <section className="py-5" aria-label={`PB Bazaar ${label}`}>
+    <SectionHeading icon={ShoppingBag} tone="gold" title={<>PB Bazaar · {label}</>} subtitle="New items at fixed prices. Add to cart or Buy Now." action={<Link to="/bazaar" search={{dept}} className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-primary hover:underline">Open PB Bazaar</Link>}/>
+    {products.isPending ? <EmptyPanel role="status" compact>Loading PB Bazaar…</EmptyPanel>
+      : products.isError ? <EmptyPanel role="alert" tone="error" compact title="PB Bazaar couldn't load" actions={<Button variant="outline" size="sm" onClick={()=>void products.refetch()}>Try again</Button>}/>
+      : items.length ? <div className="pb-product-grid">{items.map(p=><ProductCard key={p.id} p={p}/>)}</div>
+      : <EmptyPanel icon={ShoppingBag} tone="gold" compact title={`No PB Bazaar ${label.toLowerCase()} items right now`}/>}
+  </section>;
+}
+
 function CategoryShopping() {
   const {department:slug} = Route.useParams();
   const department = shoppingDepartment(slug);
@@ -67,7 +87,8 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
   const search = Route.useSearch();
   const navigate = useNavigate({from:'/marketplace/$department'});
   const client = useQueryClient();
-  const {data:catalog} = useSuspenseQuery(categoryCatalogOptions(department.value,search));
+  const source = search.source === 'marketplace' || search.source === 'bazaar' ? search.source : 'all';
+  const {data:catalog} = useSuspenseQuery(categoryCatalogOptions(department.value,marketSearch(search)));
   const {data:overview} = useSuspenseQuery(categoryOverviewOptions(department.value));
   const [filtersOpen,setFiltersOpen] = useState(false);
   const [queryDraft,setQueryDraft] = useState(search.q ?? '');
@@ -96,12 +117,12 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
     <DepartmentNavigation selected={department.value}/>
     <div className="px-4 lg:px-8">
       <nav aria-label="Breadcrumb" className="flex flex-wrap gap-2 py-4 text-xs text-muted-foreground"><Link to="/">Home</Link><span>/</span><Link to="/market">Marketplace</Link><span>/</span><span className="text-foreground">{department.label}</span></nav>
-      <nav aria-label="Where to shop" className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm font-semibold">
-        <Link to="/bazaar" search={{dept:BAZAAR_DEPT[department.value]}} className="rounded-md px-3 py-2 text-center text-muted-foreground hover:text-foreground">PB Bazaar <span className="hidden text-xs font-normal sm:inline">· new, fixed price</span></Link>
-        <span aria-current="page" className="rounded-md bg-card px-3 py-2 text-center text-foreground shadow-sm">Independent Market <span className="hidden text-xs font-normal text-muted-foreground sm:inline">· sellers &amp; auctions</span></span>
+      <nav aria-label="Where to shop" className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 text-sm font-semibold">
+        {([['all','All','both, kept separate'],['marketplace','Marketplace','sellers & auctions'],['bazaar','PB Bazaar','new, fixed price']] as const).map(([value,label,note])=><Link key={value} to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,source:value==='all'?undefined:value,page:1})} resetScroll={false} aria-current={source===value?'page':undefined} className={`flex min-h-11 flex-col items-center justify-center rounded-md px-2 py-1.5 text-center ${source===value?'bg-card text-foreground shadow-sm':'text-muted-foreground hover:text-foreground'}`}>{label}<span className="hidden text-[11px] font-normal text-muted-foreground sm:inline">{note}</span></Link>)}
       </nav>
       <header className="border-b border-border/60 pb-5">
         <div className="relative flex min-h-52 flex-col justify-end overflow-hidden rounded-lg p-5 sm:min-h-64 sm:p-8"><DepartmentPhoto value={department.value} eager className="absolute inset-0 h-full w-full"/><div className="category-photo-shade absolute inset-0"/><div className="relative max-w-xl">{department.value === 'collectibles' && <p className="mb-2 text-xs font-bold text-primary">SIGNATURE DEPARTMENT</p>}<h1 className="text-2xl font-bold sm:text-3xl">{departmentDisplayLabel(department)}</h1><p className="mt-2 text-sm text-foreground">{department.description}</p></div></div>
+        {source !== 'bazaar' && <>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <form className="flex min-w-0 flex-1 gap-2" onSubmit={e=>{e.preventDefault();void update({q:queryDraft});}}>
             <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><input aria-label={`Search ${department.label}`} placeholder={`Search ${department.label.toLowerCase()}…`} value={queryDraft} onChange={e=>setQueryDraft(e.target.value)} className="h-10 w-full rounded-full bg-input pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"/></div>
@@ -111,7 +132,10 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
         </div>
         <nav aria-label="Subcategories" className="mt-3 flex gap-1 overflow-x-auto pb-1"><Link to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,subcategory:undefined,page:1})} resetScroll={false} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold text-primary">All {department.label}</Link>{department.subcategories.map(s=><Link key={s.value} to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,subcategory:s.value,page:1})} resetScroll={false} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${search.subcategory===s.value?'bg-primary text-primary-foreground':'bg-muted text-muted-foreground'}`}>{s.label}</Link>)}</nav>
         {department.value==='collectibles' && <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-primary"><Link to="/vault">Vault</Link><Link to="/vault" search={{scan:true}}>Scan a card</Link><Link to="/collection">Collection books</Link></div>}
+        </>}
       </header>
+      {source !== 'marketplace' && <BazaarShelf dept={BAZAAR_DEPT[department.value]} label={department.label} full={source === 'bazaar'}/>}
+      {source !== 'bazaar' && <>
       {!active && <>
         <ProductSection title="Trending products · active bidding" items={overview.trending.items}/>
         {brands.length>0 && <section className="py-5"><h2 className="mb-3 text-base font-bold">Brands in recent listings</h2><div className="flex flex-wrap gap-2">{brands.map(brand=><Link key={brand} to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,filters:{...prev.filters,brand},page:1})} className="rounded-full border border-border px-3 py-2 text-xs font-semibold">{brand}</Link>)}</div></section>}
@@ -126,6 +150,7 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
           <div className="mt-5 flex items-center justify-center gap-3"><Button variant="outline" size="sm" disabled={page<=1} onClick={()=>update({page:page-1})}>Previous</Button><span className="text-xs text-muted-foreground">Page {page}</span><Button variant="outline" size="sm" disabled={page*40>=catalog.total} onClick={()=>update({page:page+1})}>Next</Button></div>
         </div></div>
       </section>
+      </>}
     </div>
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="right" className="w-[85vw] overflow-y-auto"><SheetHeader><SheetTitle>{department.label} filters</SheetTitle></SheetHeader><div className="px-4 py-5">{controls}</div></SheetContent></Sheet>
   </div></AppShell>;

@@ -73,9 +73,9 @@ function AdminInsuranceClaims() {
   return (
     <AppShell>
       <div className="mx-auto max-w-4xl p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Shield className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-extrabold">Insurance Claims</h1>
+        <div className="pb-hero mb-4 flex items-center gap-3 p-4 sm:p-5">
+          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-highlight/12 text-highlight ring-1 ring-highlight/30"><Shield className="h-6 w-6" /></span>
+          <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Insurance Claims</h1>
         </div>
 
         <div className="mb-3 flex flex-wrap gap-1">

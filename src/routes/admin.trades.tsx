@@ -7,6 +7,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ArrowLeftRight as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/admin/trades")({
   head: () => ({ meta: [{ title: "PB Trade Oversight — Admin" }, { name: "description", content: "Review PB Trades, tracking and issue reports." }] }),
@@ -55,7 +57,7 @@ function Page() {
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-4 p-4">
         <Link to="/admin" className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground"><ArrowLeft className="h-3 w-3" /> Admin</Link>
-        <h1 className="flex items-center gap-2 text-xl font-bold"><ArrowLeftRight className="h-5 w-5 text-primary" /> PB Trade oversight</h1>
+        <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Trade oversight</>} subtitle={<>Open trades and reported issues.</>} /></div>
         <div className="flex gap-2">{(["open", "issues", "all"] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>{f === "open" ? "Open" : f === "issues" ? `Issues (${openIssueTrades.size})` : "All"}</Button>)}</div>
         {shown.length === 0 && <p className="text-sm text-muted-foreground">No trades here.</p>}
         {shown.map((t) => (

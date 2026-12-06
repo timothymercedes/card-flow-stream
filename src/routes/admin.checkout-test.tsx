@@ -5,6 +5,8 @@ import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe
 import { loadStripe } from "@stripe/stripe-js";
 import { createSafeCheckoutTest } from "@/lib/checkoutConfirmation.functions";
 import { Button } from "@/components/ui/button";
+import { FlaskConical as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 export const Route = createFileRoute("/admin/checkout-test")({
   head: () => ({ meta: [
@@ -20,8 +22,7 @@ function CheckoutTest() {
   const [busy, setBusy] = useState(false);
   const [stripe] = useState(() => import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN?.startsWith("pk_test_") ? loadStripe(import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN) : null);
   return <main className="mx-auto max-w-3xl px-6 py-10 space-y-6">
-    <h1 className="text-2xl font-bold">Checkout test</h1>
-    <p className="border-b border-border pb-4 text-muted-foreground">Test mode only. No real money is charged and no orders are changed.</p>
+    <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Checkout test</>} subtitle={<>Test mode only. No real money is charged and no orders are changed.</>} /></div>
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {!secret ? <Button disabled={busy || !stripe} onClick={async () => {
       setBusy(true); setError(undefined);

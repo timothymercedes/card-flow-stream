@@ -49,9 +49,9 @@ function Page() {
   ];
   return <AppShell>
     <div className="mx-auto max-w-5xl px-4 py-6">
-      <header className="mb-6 flex items-center gap-3">
-        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground"><BarChart3 className="h-6 w-6" /></div>
-        <div className="min-w-0"><h1 className="truncate text-2xl font-black">Seller insights</h1><p className="text-sm text-muted-foreground">Only paid orders count. Refunds are left out.</p></div>
+      <header className="pb-hero mb-6 flex items-center gap-3 p-4 sm:p-5">
+        <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary ring-1 ring-primary/30"><BarChart3 className="h-6 w-6" /></span>
+        <div className="min-w-0"><h1 className="truncate text-2xl font-black leading-tight tracking-tight sm:text-3xl">Seller insights</h1><p className="text-sm text-muted-foreground">Only paid orders count. Refunds are left out.</p></div>
       </header>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {tiles.map(t => <div key={t.label} className="rounded-2xl border border-border bg-card p-4">

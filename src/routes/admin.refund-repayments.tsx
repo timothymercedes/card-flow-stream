@@ -66,7 +66,7 @@ function Page() {
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-6">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold">Refund repayments</h1>
+            <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Refund repayments</h1>
             <p className="text-sm text-muted-foreground">For buyers whose card refund failed for good. One staff member records the repayment; a different one confirms it.</p>
           </div>
           <Link to="/admin" className="shrink-0 text-xs text-muted-foreground underline">Back to admin</Link>

@@ -110,7 +110,7 @@ function Page() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <Bell className="h-5 w-5 text-primary" />
-            <h1 className="text-lg font-extrabold sm:text-xl">Push Subscriptions</h1>
+            <h1 className="text-xl font-black tracking-tight sm:text-2xl">Push Subscriptions</h1>
           </div>
           <button
             onClick={load}

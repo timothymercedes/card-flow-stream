@@ -17,6 +17,8 @@ import { variantLabel } from "@/lib/bazaarShopping";
 import { formatCents } from "@/lib/bazaar";
 import { paymentEnvironment } from "@/lib/paymentConfirmation";
 import type { CheckoutLine, ShippingAddress } from "@/lib/bazaarCheckout";
+import { Lock as HeroIcon } from "lucide-react";
+import { PageTitle } from "@/components/PageKit";
 
 const token = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN;
 const stripePromise = token ? loadStripe(token) : null;
@@ -48,7 +50,7 @@ function CheckoutPage() {
   const ready = buyNow || cart.ready;
   return <AppShell><div className="mx-auto max-w-3xl space-y-6 px-3 py-5 sm:px-5">
     <Button asChild variant="ghost" size="sm"><Link to={buyNow ? "/bazaar/products/$id" : "/bazaar/cart"} params={{ id: search.product ?? "" }}><ArrowLeft />Back</Link></Button>
-    <h1 className="flex items-center gap-2 text-2xl font-bold"><Lock className="h-5 w-5" />Checkout</h1>
+    <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Checkout</>} subtitle={<>PB Bazaar retail order</>} /></div>
     {token?.startsWith("pk_test_") && <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">Test mode — use card 4242 4242 4242 4242. No real money is charged.</p>}
     {loading || !ready ? <p>Loading…</p>
       : !user ? <section className="space-y-3 border-t border-border pt-5"><p>Sign in to check out. Your cart stays saved.</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/checkout" }}>Sign in</Link></Button></section>
