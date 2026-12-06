@@ -11,7 +11,7 @@
 - Conservative time engine and isolated append-only monitoring schema, indexes and database denial rehearsal. No live staff heartbeat collection, monitoring rows or migration.
 
 ## Verification
-- Full regression suite before last small reporting/navigation changes: 1,808 passed, 9 skipped; all 203 runnable files passed. Final full-suite results are recorded below after rerun.
+- Full regression suite before last small reporting/navigation changes: 1,808 passed, 9 skipped; all 203 runnable files passed. Final rerun: 1,813 passed, 9 skipped, 0 failed; 204 runnable test files passed.
 - New targeted tests cover image retries/fallback rejection, hashtag/search escaping, duplicate pages, owner/admin/moderator/support denial, CSV formulas, active/idle/unobserved math, duplicate/overlapping/background/disconnected heartbeats, completed-and-paid/refund/cancel/dispute sale boundary, and Eastern DST/week/year boundaries.
 - Isolated local PostgreSQL rehearsal passed owner read, admin/nonowner denial, role self-promotion/client forgery denial, service mutation denial, append-only trigger. No live data copied or mutated.
 - Browser: actual owner session opened existing private-access history (currently zero records); guest denied; Eastern week presets worked. Homepage search reached `/market?q=pokemon`; actual guest search `awesome` returned one matching existing post; refresh worked; no page errors; desktop 1122×892 and phone 390×844 had no horizontal overflow.
@@ -29,3 +29,7 @@
 
 ## Production safety
 No publish/deploy, native build, settings/credentials/permissions change, production migration, customer-data modification or real send. No payment, payout, fee, tax, shipping, refund or auction-settlement behavior changed. Address/certificate held work untouched.
+
+## Saved preview
+Preview: https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app
+Implementation commit: b2e24745. No publication authorized or performed.
