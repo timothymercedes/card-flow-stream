@@ -1,7 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Gavel, Play, Radio, ShoppingCart, Tag, UserPlus } from "lucide-react";
+import { Gavel, Play, Radio, ShoppingCart, Tag, UserPlus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { SellMenu } from "@/components/SellMenu";
 import wordmark from "@/assets/hero/wordmark.webp";
 import { HERO_AUCTIONS_SEARCH, HERO_BID_SEARCH, HERO_BUY_NOW_SEARCH, HERO_TILES, type HeroTile, type HeroTileKey } from "@/lib/homeHeroLinks";
@@ -57,6 +59,8 @@ function Tile({ tile }: { tile: HeroTile }) {
  */
 export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: ReactNode }) {
   const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const navigate = useNavigate();
   const part2 = t("home.headline_part_2");
   const cut = part2.lastIndexOf(" ");
   const pillIcon = "h-4 w-4 shrink-0 text-gold";
@@ -78,6 +82,10 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
           </h1>
           <p className="mt-2 max-w-xl text-sm text-foreground/85 lg:text-base">{t("home.subheadline")}</p>
 
+          <form className="mt-4 flex w-full max-w-lg items-center gap-2" onSubmit={e => { e.preventDefault(); void navigate({ to: '/market', search: { q: query.trim() } }); }}>
+            <Input aria-label="Search products and collectibles" value={query} onChange={e => setQuery(e.target.value)} maxLength={200} placeholder="Search products and collectibles" />
+            <Button type="submit" size="icon" aria-label="Search marketplace"><Search /></Button>
+          </form>
           <nav aria-label={t("home.hero_nav", "Shop, sell and bid")} className="mt-4 flex flex-wrap justify-center gap-2">
             <Link to="/live" className="hero-pill">
               <Radio className="h-4 w-4 shrink-0 text-live" aria-hidden="true" />{t("home.pill_live_shopping", "Live Shopping")}

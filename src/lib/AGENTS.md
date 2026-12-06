@@ -122,3 +122,8 @@
 - The password-reset form opens only for a proven reset (recovery event, or the session carried by the link itself, see src/lib/recoveryLink.ts); the link is read in __root before the sign-in client clears it, so a signed-in visitor cannot change a password by opening the page.
 - Bazaar and Listing Boost checkout keep the "card" payment type: it already carries Apple Pay/Google Pay, and delayed methods would outlive the Bazaar stock hold and its immediate-payment settlement.
 - Sign-in security check: captchaSubmission (captchaGate.ts) decides per submit; the site pre-verifies the Turnstile token unless AUTH_CAPTCHA_ENFORCED is "true", when the unused token goes to the sign-in service instead, because tokens are single-use and only the service's own bot protection stops direct API calls. Never set the flag without that service setting.
+
+- Community homepage and full-feed reads share useCommunityFeed caller-scoped queries; realtime payloads are refetch hints and polling remains until separately approved delivery infrastructure, preventing duplicate or privacy-bypassing feeds.
+- Feed moderation uses retryFeedModeration and rejects legacy infrastructure approval fallbacks; failed verification remains pending instead of publishing unchecked media.
+- Owner monitoring reads/export reauthorize through caller-scoped has_role and staff_private_access_log RLS without a privileged client; new collection schema stays in release-candidates/staff-monitoring until migration approval.
+- Homepage sale cards require a trusted completed-and-paid privacy-safe projection; never infer completion from payment alone or expose private order reads, so missing projections remain unavailable.

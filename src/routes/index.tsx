@@ -18,7 +18,9 @@ import { StoryRail } from "@/components/StoryRail";
 import { prioritizeInterestListings } from '@/lib/departmentInterests';
 import { Button } from '@/components/ui/button';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
-import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
+import { HomeSocialPreview } from '@/components/HomeSocialPreview';
+import { HomeFeaturedStores, HomeUpcomingShows } from '@/components/HomeDiscoverySections';
+import { useQuery } from '@tanstack/react-query';
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -30,8 +32,6 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Explore category shopping, live auctions and collectible discoveries on PullBid Live." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://pullbidlive.com/social-share.jpg" },
-      { name: "twitter:image", content: "https://pullbidlive.com/social-share.jpg" },
     ],
   }),
 });
@@ -62,7 +62,7 @@ function Home() {
   const interests = (profile?.interests as string[] | undefined) || [];
   const [streamsAll, setStreamsAll] = useState<any[]>([]);
   const [showOffAll, setShowOffAll] = useState<any[]>([]);
-  const [postsAll, setPostsAll] = useState<any[]>([]);
+  const [listingReadFailed, setListingReadFailed] = useState(false);
   const [listingsAll, setListingsAll] = useState<any[]>([]);
   const [vaultAll, setVaultAll] = useState<any[]>([]);
   const [stats, setStats] = useState<{live:number|null;collectors:number|null;listings:number|null}>({ live: null, collectors: null, listings: null });
@@ -75,10 +75,16 @@ function Home() {
   const streams = useMemo(() => shuffleBy(streamsAll, bucket).slice(0, 6), [streamsAll, bucket]);
   const showOffStreams = useMemo(() => shuffleBy(showOffAll, bucket + 1).slice(0, 6), [showOffAll, bucket]);
   const listings = useMemo(() => prioritizeInterestListings(shuffleBy(listingsAll, bucket + 2), interests).slice(0, 20), [listingsAll, bucket, interests.join(',')]);
-  const posts = useMemo(() => postsAll.slice(0, 12), [postsAll]);
+  const trending = useMemo(() => listingsAll.filter(l => l.is_auction && Number(l.current_bid) > Number(l.starting_bid ?? 0)).sort((a,b) => Number(b.current_bid) - Number(a.current_bid)).slice(0, 5), [listingsAll]);
   const vault = useMemo(() => shuffleBy(vaultAll, bucket + 4).slice(0, 10), [vaultAll, bucket]);
   const tradeCards = useMemo(() => shuffleBy(tradeAll, bucket + 5).slice(0, 20), [tradeAll, bucket]);
 
+  const liveStreams = useMemo(() => [...new Map([...streams, ...showOffStreams].map(s => [s.id,s])).values()], [streams,showOffStreams]);
+  const viewers = useQuery({ queryKey: ['home-live-viewers', liveStreams.map(s => s.id).join(',')], enabled: liveStreams.length > 0, refetchInterval: 30_000, queryFn: async () => {
+    const result = await supabase.rpc('live_stream_viewer_counts', { _stream_ids: liveStreams.map(s => s.id) });
+    if (result.error) throw new Error('Viewer counts unavailable.');
+    return new Map((result.data ?? []).map(row => [row.stream_id, row.viewers]));
+  } });
   const [rtTick, setRtTick] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -105,9 +111,10 @@ function Home() {
       setFlexReadState(showError ? 'error' : 'ready');
 
       // Marketplace only, and only listings any visitor could see: staff sessions can read expired/private rows, which must never surface here.
-      const liveListings = () => supabase.from("listings").select("*").eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(80);
+      const liveListings = () => supabase.from("listings").select("id,title,image_url,seller_id,price,buy_now_price,is_auction,listing_type,accepts_offers,accepts_trades,current_bid,starting_bid,created_at,quantity,sold_count").eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(80);
       let lQ = liveListings();
-      const { data: lData } = await lQ;
+      const { data: lData, error: lError } = await lQ;
+      setListingReadFailed(!!lError);
       if (cancelled) return;
       if ((lData?.length || 0) === 0 && interests.length > 0) {
         const { data: fb } = await liveListings();
@@ -115,7 +122,6 @@ function Home() {
         setListingsAll((fb || []).filter(isPublicListingVisible).filter(notDemo));
       } else setListingsAll((lData || []).filter(isPublicListingVisible).filter(notDemo));
 
-      supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(40).then(({ data }) => { if (!cancelled) setPostsAll(data || []); });
       // Vault showcases and the member count are readable by signed-in members only.
       if (user) supabase.from("vault_cards")
         .select("*, profiles:user_id(id, username)")
@@ -140,7 +146,6 @@ function Home() {
   }, [interests.join(","), rtTick, user?.id]);
   useRealtimeChannel({ name: "home-discover" }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "live_streams" } as any, () => setRtTick((n) => n + 1))
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "posts" } as any, () => setRtTick((n) => n + 1))
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "listings" } as any, () => setRtTick((n) => n + 1)));
 
   return (
@@ -169,7 +174,6 @@ function Home() {
         )}
       </>} />
 
-      <DivisionGrid />
 
 
       <section className="mb-6 mt-2 px-4" aria-label="Discover">
@@ -185,14 +189,8 @@ function Home() {
           </div>
         </div>
 
-        {(hubTab === "all" || hubTab === "stories") && (
-          <HubBlock title="Stories" to="/stories" show={hubTab === "all"}>
-            <StoryRail />
-          </HubBlock>
-        )}
-
         {(hubTab === "all" || hubTab === "live") && (
-          <HubBlock title="Live auctions" to="/live" show={hubTab === "all"} icon={Radio}>
+          <HubBlock title="Live Now" to="/live" show={hubTab === "all"} icon={Radio}>
             {liveReadState === 'pending' ? <EmptyMini text="Loading live shows…" /> : liveReadState === 'error' ? <div role="alert" className="py-4 text-sm text-muted-foreground">Live shows are unavailable. <Button variant="link" onClick={() => setRtTick(tick => tick + 1)}>Retry</Button></div> : (streams.length + showOffStreams.length) === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-gradient-to-br from-live/10 to-transparent p-8 text-center">
                 <Radio className="h-8 w-8 text-live" />
@@ -205,7 +203,7 @@ function Home() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {[...streams, ...showOffStreams].slice(0, hubTab === "all" ? 5 : 15).map((s) => (
+                {liveStreams.slice(0, hubTab === "all" ? 5 : 15).map((s) => (
                   <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="group">
                     <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted ring-1 ring-border transition group-hover:-translate-y-0.5 group-hover:ring-primary/60">
                       <SafeImg src={s.thumbnail_url} alt={s.title} />
@@ -217,6 +215,8 @@ function Home() {
                         {Number(s.current_bid) > 0 && <p className="text-[11px] font-semibold text-primary">${Number(s.current_bid).toFixed(0)}</p>}
                       </div>
                     </div>
+                    <div className="mt-2"><SellerBadge sellerId={s.seller_id} linkable={false} /></div>
+                    <p className="mt-1 text-xs text-muted-foreground">{viewers.data?.has(s.id) ? `${viewers.data.get(s.id)} viewers` : 'Viewer count unavailable'}</p>
                   </Link>
                 ))}
               </div>
@@ -225,10 +225,10 @@ function Home() {
         )}
 
         {(hubTab === "all" || hubTab === "market") && (
-          <HubBlock title="Hot in the Market" to="/market" show={hubTab === "all"} icon={Gavel}>
+          <HubBlock title="Trending Products" to="/market" show={hubTab === "all"} icon={Gavel}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {listings.length === 0 && <EmptyMini text="No active listings right now — check back soon." />}
-              {listings.slice(0, hubTab === "all" ? 5 : 20).map((l) => {
+              {listingReadFailed ? <p role="alert" className="col-span-full text-sm text-destructive">Marketplace products couldn’t load.</p> : trending.length === 0 && <EmptyMini text="No products with current bidding activity yet." />}
+              {trending.slice(0, hubTab === "all" ? 5 : 20).map((l) => {
                 const display = getListingPriceDisplay(l, true);
                 return (
                   <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="group overflow-hidden rounded-xl bg-card ring-1 ring-border transition hover:-translate-y-0.5 hover:ring-primary/50">
@@ -246,6 +246,30 @@ function Home() {
                 );
               })}
             </div>
+          </HubBlock>
+        )}
+
+        {(hubTab === "all" || hubTab === "feed") && (
+          <HubBlock title="Community Feed" to="/feed" show icon={Newspaper}><HomeSocialPreview /></HubBlock>
+        )}
+        {hubTab === "all" && <>
+          <HubBlock title="Recently Added" to="/market" show icon={Package}>
+            {listingReadFailed ? <p role="alert" className="text-sm text-destructive">New listings couldn't load.</p> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {!listingsAll.length && <EmptyMini text="No new listings available yet." />}
+              {listingsAll.slice(0,5).map(l => <Link key={l.id} to="/market/$id" params={{id:l.id}} className="overflow-hidden rounded-lg border border-border bg-card"><div className="aspect-square bg-muted"><SafeImg src={l.image_url} alt={l.title} contain /></div><div className="p-3"><p className="line-clamp-2 text-sm font-semibold">{l.title}</p><p className="mt-1 text-sm font-bold text-primary">{getListingPriceDisplay(l,true).label}</p><SellerBadge sellerId={l.seller_id} linkable={false} /></div></Link>)}
+            </div>}
+          </HubBlock>
+          <HubBlock title="Recently Sold" to="/market" show icon={ShoppingBag}>
+            <p className="py-5 text-sm text-muted-foreground">Verified completed sales are currently unavailable.</p>
+          </HubBlock>
+          <HubBlock title="Top Sellers & Featured Stores" to="/bazaar" show icon={Users}>
+            <HomeFeaturedStores />
+          </HubBlock>
+          <HubBlock title="Upcoming Live Shows" to="/shows" show icon={Radio}><HomeUpcomingShows /></HubBlock>
+        </>}
+        {(hubTab === "all" || hubTab === "stories") && (
+          <HubBlock title="Stories" to="/stories" show={hubTab === "all"}>
+            <StoryRail />
           </HubBlock>
         )}
 
@@ -278,28 +302,6 @@ function Home() {
           </HubBlock>
         )}
 
-        {(hubTab === "all" || hubTab === "feed") && (
-          <HubBlock title="Community feed" to="/feed" show={hubTab === "all"} icon={Newspaper}>
-            <div className={`grid gap-3 ${posts.length > 1 ? "sm:grid-cols-2" : ""}`}>
-              {posts.length === 0 && <EmptyMini text={t("home.empty_posts")} />}
-              {posts.slice(0, hubTab === "all" ? 4 : 12).map((p) => (
-                <article key={p.id} className="flex gap-3 rounded-2xl bg-card p-4 ring-1 ring-border">
-                  <FeedAuthorAvatar userId={p.user_id} username={p.username ?? ''} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <Link to="/@{$username}" params={{ username: p.username }} className="truncate text-xs font-bold hover:text-primary">@{p.username}</Link>
-                      <span className="text-[10px] text-muted-foreground">{timeAgo(p.created_at)}</span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-3 text-sm">{p.caption}</p>
-                    {p.image_url && <img src={p.image_url} loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} className="mt-2 max-h-40 w-full rounded-lg object-cover" alt="" />}
-                    <Link to="/feed" className="mt-2 inline-block text-[11px] font-semibold text-primary hover:underline">Like, comment or share →</Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </HubBlock>
-        )}
-
         {hubTab === "all" && vault.length > 0 && (
           <HubBlock title={t("home.section_vault")} to="/discover" show icon={Lock}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -317,6 +319,7 @@ function Home() {
         )}
       </section>
 
+      <DivisionGrid />
       <footer className="px-4 pb-8 pt-2 text-center text-[11px] text-muted-foreground">
         <div className="flex items-center justify-center gap-1.5">
           <Users className="h-3 w-3" /> {t("home.footer_built_by")}
@@ -372,7 +375,7 @@ function SafeImg({ src, alt, contain }: { src?: string | null; alt: string; cont
 
 function HubBlock({ title, to, show, icon: Icon, children }: { title: string; to: string; show: boolean; icon?: any; children: ReactNode }) {
   return (
-    <div className="mb-7">
+    <section className="mb-7">
       {show && (
         <div className="mb-3 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-black tracking-tight">{Icon && <Icon className="h-4 w-4 text-primary" />}{title}</h2>
@@ -380,7 +383,7 @@ function HubBlock({ title, to, show, icon: Icon, children }: { title: string; to
         </div>
       )}
       {children}
-    </div>
+    </section>
   );
 }
 

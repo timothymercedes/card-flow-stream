@@ -19,8 +19,16 @@ import { useQuery } from "@tanstack/react-query";
 import { loadFeedProfilePosts } from "@/lib/feedProfilePosts.functions";
 import type { FeedProfilePost } from "@/lib/feedProfilePosts";
 import { PersonalVisitorMedia } from "@/components/PersonalVisitorMedia";
+import { z } from 'zod';
+import { zodValidator } from '@tanstack/zod-adapter';
+import { useCommunityFeed } from '@/hooks/useCommunityFeed';
+import { hashtags, matchesFeedSearch } from '@/lib/communityFeed';
+import { FeedCaption } from '@/components/FeedCaption';
+import { FeedPhotoItem } from '@/components/FeedPhotoItem';
+import { Input } from '@/components/ui/input';
+import { RefreshCw, Search } from 'lucide-react';
 
-export const Route = createFileRoute("/feed")({ component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
+export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
 type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean; moderation_status?: string };
 type Edit = { id: string; post_id: string; prev_caption: string | null; prev_image_url: string | null; action: string; edited_at: string };
@@ -31,7 +39,20 @@ function Feed() {
   const { user, profile } = useAuth();
   const { requireAuth } = useAuthGate();
   const nav = useNavigate();
-  const [posts, setPosts] = useState<Post[]>([]);
+  const { q = '' } = Route.useSearch();
+  const [search, setSearch] = useState(q);
+  const [debouncedSearch, setDebouncedSearch] = useState(q);
+  const [view, setView] = useState<'latest' | 'following' | 'relevant'>('latest');
+  useEffect(() => { setSearch(q); }, [q]);
+  useEffect(() => { const timer = setTimeout(() => setDebouncedSearch(search), 250); return () => clearTimeout(timer); }, [search]);
+  const following = useQuery({ queryKey: ['feed-following', user?.id], enabled: !!user,
+    queryFn: async () => {
+      const result = await supabase.from('follows').select('followee_id').eq('follower_id', user?.id ?? '').limit(1000);
+      if (result.error) throw new Error('Following list unavailable.');
+      return (result.data ?? []).map(row => row.followee_id);
+    } });
+  const feed = useCommunityFeed(user?.id, debouncedSearch, view === 'following' ? (following.data ?? []) : null);
+  const posts = feed.posts;
   const [hype, setHype] = useState<HypePost[]>([]);
   const [caption, setCaption] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -69,17 +90,14 @@ function Feed() {
   }
 
   async function load() {
-    const [{ data: ps }, { data: hs }] = await Promise.all([
-      supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(50),
-      supabase.from("ai_hype_posts").select("*").order("created_at", { ascending: false }).limit(20),
-    ]);
-    setPosts((ps as Post[]) || []);
+    window.dispatchEvent(new Event('community-posts-changed'));
+    void profilePostsQuery.refetch();
+    const { data: hs } = await supabase.from('ai_hype_posts').select('*').order('created_at', { ascending: false }).limit(20);
     setHype((hs as HypePost[]) || []);
   }
 
   useEffect(() => { load(); }, []);
   useRealtimeChannel({ name: "feed-all" }, (ch) => ch
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "posts" } as any, () => load())
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "ai_hype_posts" } as any, () => load()));
 
   useEffect(() => {
@@ -126,7 +144,7 @@ function Feed() {
     if (!user || user.id !== p.user_id) return;
     const next = !p.allow_comments;
     await supabase.from("posts").update({ allow_comments: next }).eq("id", p.id);
-    setPosts((prev) => prev.map((x) => x.id === p.id ? { ...x, allow_comments: next } : x));
+    load();
     toast.success(next ? "Comments enabled" : "Comments disabled");
   }
 
@@ -198,8 +216,19 @@ function Feed() {
       h.forEach((p) => items.push({ kind: "hype", data: p }));
     }
     items.sort((a, b) => new Date(b.data.created_at).getTime() - new Date(a.data.created_at).getTime());
-    return items;
-  }, [posts, hype, filter, interests, profilePosts]);
+    const visible = items.filter(item => {
+      if (debouncedSearch && item.kind === 'hype') return false;
+      const text = item.kind === 'hype' ? `${item.data.title} ${item.data.body}` : item.data.caption;
+      if (!matchesFeedSearch(text, debouncedSearch)) return false;
+      return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
+    });
+    if (view === 'relevant' && debouncedSearch) visible.sort((a, b) => {
+      const score = (item: typeof a) => item.kind !== 'hype' && item.data.caption.toLowerCase().startsWith(debouncedSearch.toLowerCase()) ? 1 : 0;
+      return score(b) - score(a);
+    });
+    return visible;
+  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data]);
+  const tags = [...new Set(posts.flatMap(p => hashtags(p.caption)))].slice(0, 8);
 
   return (
     <AppShell>
@@ -219,6 +248,17 @@ function Feed() {
 
         <StoryRail />
 
+        <form className="mb-3 flex min-w-0 items-center gap-2" onSubmit={e => { e.preventDefault(); void nav({ to: '/feed', search: search.trim() ? { q: search.trim() } : {} }); }}>
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Input aria-label="Search community posts" placeholder="Search posts or #hashtags" value={search} maxLength={200} onChange={e => setSearch(e.target.value)} />
+          {search && <Button type="button" variant="ghost" size="icon" aria-label="Clear post search" onClick={() => { setSearch(''); void nav({ to: '/feed', search: {} }); }}><X /></Button>}
+          <Button type="button" variant="outline" size="icon" aria-label="Refresh community posts" disabled={feed.isFetching} onClick={() => load()}><RefreshCw className={feed.isFetching ? 'animate-spin' : ''} /></Button>
+        </form>
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Feed views">
+          {(['latest', 'following', 'relevant'] as const).map(v => <Button key={v} size="sm" variant={view === v ? 'default' : 'outline'} disabled={v === 'following' && !user} onClick={() => setView(v)}>{v === 'relevant' ? 'Most Relevant' : v === 'latest' ? 'Latest' : 'Following'}</Button>)}
+        </div>
+        {tags.length > 0 && <div className="mb-3 flex flex-wrap gap-2" aria-label="Post hashtags">{tags.map(tag => <Link key={tag} to="/feed" search={{ q: `#${tag}` }} className="text-xs font-semibold text-primary hover:underline">#{tag}</Link>)}</div>}
+
         <div className="sticky top-0 z-20 -mx-4 mb-3 flex gap-1.5 overflow-x-auto border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
           {(["all", "stories", "drops"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)}
@@ -229,7 +269,7 @@ function Feed() {
           ))}
         </div>
 
-        <div className="mb-4 rounded-xl bg-card p-3">
+        <div id="feed-composer" className="mb-4 rounded-xl bg-card p-3">
           <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo ? "Write a caption..." : "Share an update...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none disabled:opacity-50" />
           <div className="mt-2 flex items-center justify-between">
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -255,7 +295,9 @@ function Feed() {
           )}
         </div>
 
-        {merged.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing yet</p>}
+        {feed.isError && <div role="alert" className="py-6 text-sm text-destructive">Community posts couldn't load. <Button variant="link" onClick={() => load()}>Retry</Button></div>}
+        {view === 'following' && following.isError && <p role="alert" className="text-sm text-destructive">Your following list couldn't load.</p>}
+        {feed.isPending ? <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading posts…</p> : !feed.isError && merged.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{search ? 'No matching posts. Try another keyword or hashtag.' : view === 'following' ? 'No posts from accounts you follow yet.' : 'No posts yet.'}</p>}
         <div className="space-y-3">
           {merged.map((item) => {
             if (item.kind === "hype") {
@@ -287,7 +329,7 @@ function Feed() {
                     <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
                     <Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link>
                   </div>
-                  {s.caption && <p className="mt-1 whitespace-pre-wrap text-sm">{s.caption}</p>}
+                  {s.caption && <FeedCaption text={s.caption} />}
                   {s.media.length > 0 && <div className={`mt-2 grid gap-2 overflow-hidden rounded-lg ${s.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{s.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user?.id} />)}</div>}
                   <p className="mt-2 text-[10px] text-muted-foreground">{new Date(s.created_at).toLocaleString()}</p>
                   <SocialEngagement source="personal" postId={s.id} allowComments={s.allow_comments} />
@@ -329,9 +371,10 @@ function Feed() {
                     </div>
                   </div>
                 ) : (
-                  <p className="mt-1 text-sm">{p.caption}</p>
+                  <FeedCaption text={p.caption} />
                 )}
-                {p.image_url && <img src={p.image_url} className="mt-2 max-h-64 w-full rounded-lg object-cover" alt="" />}
+                {p.image_url && <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} />}
+                <time dateTime={p.created_at} className="mt-2 block text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString()}</time>
                 {p.image_url && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
@@ -340,6 +383,7 @@ function Feed() {
             );
           })}
         </div>
+        {feed.hasNextPage && <div className="mt-4 text-center"><Button variant="outline" disabled={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>{feed.isFetchingNextPage ? 'Loading…' : 'Load more posts'}</Button></div>}
       </div>
 
       {historyFor && (

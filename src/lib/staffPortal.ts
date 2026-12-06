@@ -1,7 +1,7 @@
 export type StaffRole = "owner" | "admin" | "moderator" | "support";
 
 /** Owner-only: revenue and the staff private-access log. */
-const OWNER_ONLY_TABS: readonly string[] = ["revenue", "private_access"];
+const OWNER_ONLY_TABS: readonly string[] = ["revenue", "private_access", "staff_activity"];
 
 /** Tabs each staff tier may open. Owner/admin get everything (revenue stays owner-only elsewhere). */
 const MODERATOR_TABS = ["reports", "mod_reports", "verifications", "support", "lookup"] as const;

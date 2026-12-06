@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { FEED_PHOTO_BUCKET, MAX_FEED_PHOTO_BYTES, feedPhotoInput, feedPhotoPathOwned, sniffImageMime } from "./feedPhoto";
-import { storyVerdict, bytesToBase64 } from "./storyPublish";
+import { bytesToBase64 } from "./storyPublish";
+import { retryFeedModeration } from './feedModeration';
 
 // Community Feed photo post: the photo is checked here before any post exists. An allowed photo
 // is posted with the member's own session; when the check cannot run the post is saved as
@@ -23,11 +24,10 @@ export const publishFeedPhoto = createServerFn({ method: "POST" })
     const mime = sniffImageMime(bytes);
     if (!mime) return refuse("Choose a JPG, PNG or WebP photo.");
 
-    let check: unknown = null;
-    const res = await supabase.functions.invoke("moderate-image", { body: { image_url: `data:${mime};base64,${bytesToBase64(bytes)}` } }).catch(() => null);
-    if (res && !res.error) check = res.data;
-    else console.error("feed photo moderation unavailable");
-    const verdict = storyVerdict("image", check);
+    const verdict = await retryFeedModeration(async () => {
+      const res = await supabase.functions.invoke('moderate-image', { body: { image_url: `data:${mime};base64,${bytesToBase64(bytes)}` } });
+      return res.error ? null : res.data;
+    });
     if (verdict.status === "rejected") return refuse(verdict.reason);
 
     const { data: profile } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();

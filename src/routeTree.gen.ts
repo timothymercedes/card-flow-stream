@@ -117,6 +117,7 @@ import { Route as TradesIndexRouteImport } from './routes/trades.index'
 import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as AdminOwnerStaffActivityRouteImport } from './routes/admin_.owner.staff-activity'
 import { Route as ApiMessageMediaIdRouteImport } from './routes/api/message-media.$id'
 import { Route as ApiPersonalMediaIdRouteImport } from './routes/api/personal-media.$id'
 import { Route as ApiPublicBetaRequestRouteImport } from './routes/api/public/beta-request'
@@ -698,6 +699,11 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOwnerStaffActivityRoute = AdminOwnerStaffActivityRouteImport.update({
+  id: '/admin_/owner/staff-activity',
+  path: '/admin/owner/staff-activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMessageMediaIdRoute = ApiMessageMediaIdRouteImport.update({
   id: '/api/message-media/$id',
   path: '/api/message-media/$id',
@@ -995,6 +1001,7 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1137,6 +1144,7 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1282,6 +1290,7 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin_/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1428,6 +1437,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/staff-activity'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1570,6 +1580,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/staff-activity'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1714,6 +1725,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin_/owner/staff-activity'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1834,6 +1846,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  AdminOwnerStaffActivityRoute: typeof AdminOwnerStaffActivityRoute
   ApiMessageMediaIdRoute: typeof ApiMessageMediaIdRoute
   ApiPersonalMediaIdRoute: typeof ApiPersonalMediaIdRoute
   ApiPublicBetaRequestRoute: typeof ApiPublicBetaRequestRoute
@@ -2627,6 +2640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/owner/staff-activity': {
+      id: '/admin_/owner/staff-activity'
+      path: '/admin/owner/staff-activity'
+      fullPath: '/admin/owner/staff-activity'
+      preLoaderRoute: typeof AdminOwnerStaffActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/message-media/$id': {
       id: '/api/message-media/$id'
       path: '/api/message-media/$id'
@@ -3049,6 +3069,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  AdminOwnerStaffActivityRoute: AdminOwnerStaffActivityRoute,
   ApiMessageMediaIdRoute: ApiMessageMediaIdRoute,
   ApiPersonalMediaIdRoute: ApiPersonalMediaIdRoute,
   ApiPublicBetaRequestRoute: ApiPublicBetaRequestRoute,

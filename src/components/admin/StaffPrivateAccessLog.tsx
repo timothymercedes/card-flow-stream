@@ -23,6 +23,7 @@ export function StaffPrivateAccessLog() {
     <section className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold">Private Access Log</h2>
+        <Link to="/admin/owner/staff-activity" className="text-sm font-semibold text-primary hover:underline">Owner Control Center → Staff Activity & Audit History</Link>
         <p className="text-sm text-muted-foreground">Only you can see this. Every time a staff member opens a private page, their written reason is recorded here.</p>
       </div>
       {rows.length === 0 && <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No private page visits yet.</p>}

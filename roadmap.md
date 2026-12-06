@@ -695,3 +695,16 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] WAITING ON OWNER: certificate database rule (release-candidates/security-grading-address, 23/23 checks) — "not yet"
 - [ ] WAITING ON OWNER: grading lookup deployment and its limits (10/hour, 30/day proposed) — held until the feature is ready
 - [ ] DECISION NEEDED: admin screen's direct cancel / mark-refunded on orders changes nothing (no staff edit rule; "refunded" is not an allowed order status)
+
+## Coordinated homepage / social / owner-monitoring repair (Dec 6)
+- [x] Google hosted-broker diagnostic; safe diagnostic redaction, credentials untouched.
+- [x] Fail-closed moderation retries and shared photo rendering; visible author pending state retained.
+- [x] Caption/hashtag search, Latest/Following/relevance, 20-row deduplicated pages, automatic polling/manual refresh.
+- [x] Ordered homepage discovery, real bid trending/live counts, shared social, public stores/schedule; preserved hero/navigation/tours.
+- [x] Owner-authorized existing access-history screen/filter/page export; isolated append-only candidate and conservative time/DST tests.
+- [ ] Google web restoration: requires separately approved broker/provider mapping correction; never remove iOS audience blindly.
+- [ ] True realtime/search ranking and global profile pagination: authorized projection/index/doorbell approvals required.
+- [ ] Recently Sold/top sellers: public-safe completed+paid/refund/dispute and seller aggregate projections require approval.
+- [ ] Real photo upload/private storage/recovery: isolated test backend and durable approved recovery design needed; no live writes permitted.
+- [ ] Staff collection/history: isolated candidate migration, trusted ingestion/session lifecycle and legal retention/backups require approval; live tracking stays off.
+- [x] Relevant tests, initial full suite and desktop/mobile owner/photo fixture checks; final full regression/report saved in .lovable/reviews/coordinated-repair-report.md.

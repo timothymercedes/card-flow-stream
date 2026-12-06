@@ -11,6 +11,10 @@ describe("staff portal access", () => {
     expect(canOpenStaffTab(["moderator"], "private_access")).toBe(false);
     expect(canOpenStaffTab(["owner"], "private_access")).toBe(true);
   });
+  it("staff monitoring is owner-only", () => {
+    expect(canOpenStaffTab(["owner"], "staff_activity")).toBe(true);
+    for (const role of ["admin", "moderator", "support", "user"]) expect(canOpenStaffTab([role], "staff_activity")).toBe(false);
+  });
   it("moderators get safety tools only", () => {
     expect(canOpenStaffTab(["moderator"], "reports")).toBe(true);
     expect(canOpenStaffTab(["moderator"], "roles")).toBe(false);
