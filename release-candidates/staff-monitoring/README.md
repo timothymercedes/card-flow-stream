@@ -1,24 +1,47 @@
-# Owner staff monitoring — isolated approval candidate
+# Owner staff monitoring — isolated approval candidate (v2, Dec 6 2026)
 
-Nothing in this folder is imported by the app or applied to the shared database.
-`bash release-candidates/staff-monitoring/run.sh` creates a socket-only throwaway PostgreSQL database, unsets all managed connection variables, rehearses policies, and destroys that database. It copies no customer records.
+Nothing here is imported by the app, placed in a migration folder or applied to the shared database. No staff
+heartbeat or telemetry is collected anywhere. Read-only check on Dec 6: none of these tables/functions exist live.
 
-## Delivered now
-- `/admin/owner/staff-activity`: caller-authenticated, owner-role checked read of the existing owner-only private-access log. No service credential is used. Name, role, Eastern calendar dates, paging, and re-authorized current-page CSV export.
-- Conservative pure time-estimate engine: login alone is not active, hidden/disconnected/stale heartbeats never count as active, duplicate sequences deduplicate and overlapping tabs union rather than sum. Unobserved time is distinct from idle time.
-- Candidate append-only `staff_monitoring_events`: UUID staff identity and immutable label survive account departure (no cascade FK); server receipt timestamps; unique session/tab/sequence; authenticated SELECT with owner-only policy; no client write or anonymous grants; service SELECT/INSERT only; mutation trigger; historical indexes.
+`bash release-candidates/staff-monitoring/run.sh` builds a throwaway, socket-only local PostgreSQL from the
+structure-only snapshot of the live database (real `has_role`, `is_user_suspended`, `protect_owner_role` code and the
+live role-table rules; no live rows), applies `schema.sql`, runs the checks, rolls back and destroys the database.
+Last run: **ALL 89 CHECKS PASSED**.
 
-## Must be approved/designed before activation
-1. Review the exact candidate SQL and retention policy, then separately approve the shared database migration. This is a prototype schema, not a complete production collection engine.
-2. A trusted ingestion handler must derive the staff account/role/session itself, validate bounded payloads, assign server timestamps, enforce sequence/idempotency and rate limits, and recheck active-account status. Browser timestamps must never be authoritative. Do not import or start heartbeats against production before that engine is reviewed.
-3. Add app-bound trusted click/scroll/navigation heartbeats, page allowlists, focus/visibility/offline transitions, session expiration and reconnect handling. Do not log keystroke values, screens, messages or personal browsing. Data is estimated activity, not proof of work or unattended payroll evidence; clients can falsify signals.
-4. Administrative mutation events must be written by the authoritative server action or same database transaction with redacted safe before/after fields. An activity heartbeat does not prove an action succeeded. Reuse existing audits, but do not copy sensitive arbitrary JSON into the owner endpoint.
-5. Decide employment notice/consent and lawful retention with counsel. Proposed default: no automatic deletion or arbitrary weekly/yearly retention limit. Reporting views are not retention policies. Legal erasure/retention exceptions require documented owner-authorized procedures; no purge exists here.
-6. Verify backup coverage, encryption/access boundaries, backup retention and an actual isolated restore before claiming durable permanent history. The local rehearsal tests immutability, not provider backups or disaster recovery. Privileged database operators can still alter triggers/schema; backups and separation of duties are necessary.
-7. Add multi-year rollup/query performance tests, year/employee/action/resource filters, durable session totals and complete-range export jobs with independent owner checks. Current screen only exports its authorized 25-row page and displays historical private-access events.
+## Files
+- `schema.sql` — the complete proposed tables, row rules, grants, append-only and server-clock triggers, indexes,
+  Eastern Time boundary function and owner-only time summary.
+- `rollback.sql` — removes only what `schema.sql` adds (destroys history; export first).
+- `setup.sql`, `seed.sql` — rehearsal-only stand-ins and invented staff signals.
+- `scenarios.sql`, `scenarios-owner.sql` — the 89 checks.
 
-## Existing access evidence
-Read-only deployed inspection on Dec 6 found exactly one owner role. `has_role` checks active account/suspensions. `admin_assign_role` and `admin_remove_role` reject owner assignment/removal and any modification of the owner account; admins cannot change admin memberships. Existing private-access-log policy is owner-only. The unrelated existing `admin_action_log` remains admin-readable: this candidate does NOT claim it is owner-exclusive or change that policy.
+## What the rehearsal proves
+- Read: owner sees all three tables; administrator, moderator, support, ordinary member and a suspended
+  administrator see zero rows; signed-out visitors are refused outright. A suspended owner account loses access
+  immediately and regains it when the suspension is lifted.
+- Self-promotion: an administrator cannot insert, change or delete owner roles; only one owner can exist.
+- Write: no browser role (owner included) can add, edit or delete. The trusted server can only append; it cannot
+  edit, delete or truncate. The table owner hits the append-only trigger for update, delete and truncate.
+- Integrity: record times are always the database clock; duplicate heartbeats, heartbeats filed under another
+  person's session, unknown event types and oversized audit details are refused.
+- Time: sign-in alone = 0; background tab, >5 min without interaction, >45 s silence and offline are never
+  active; overlapping tabs merge instead of adding; non-owners are refused the summary.
+- Eastern Time: winter/summer midnight, 23-hour and 25-hour daylight-saving days, Monday–Sunday week, month, year.
 
-## Rehearsal scope
-Owner sees seeded monitoring event; admin and nonowner see zero; client cannot forge/delete events or self-promote; service cannot update/delete; table-owner mutation hits immutable trigger. SQL role-write test uses an isolated minimal role fixture, while deployed protected-role RPCs were reviewed read-only, not invoked on production.
+## Limits (not proven here)
+- A database superuser can disable triggers or drop tables; real permanence needs verified backups and
+  separation of duties. Backup coverage and an actual restore have not been tested.
+- The rehearsal uses broad table grants on pre-existing tables and local role stand-ins; hosted default
+  privileges may differ, which is why `schema.sql` revokes everything before granting.
+- No ingestion endpoint exists. Before any collection: a server handler that derives staff identity/role from the
+  verified session, rate-limits, validates payloads and re-checks active status; staff notice/consent and lawful
+  retention decided with counsel. Proposed default retention: keep indefinitely, no automatic purge.
+- Heartbeats are browser signals and can be falsified; results are estimates, not payroll evidence.
+- Heartbeat volume: about 2,880 rows per staff member per 24 h of open tab; yearly partitioning/roll-ups should be
+  designed before multi-year use.
+- The existing `admin_action_log` stays administrator-readable; this candidate does not change it.
+
+## Approval needed to go further
+1. Apply `schema.sql` to the shared database (new objects only).
+2. Build and review the ingestion handler and switch collection on.
+3. Retention/backup decision.

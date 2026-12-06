@@ -18,6 +18,13 @@
 
 # Current work
 
+## Rehearsals and preview checks (Dec 6, 17:31 UTC)
+- [x] Staff-monitoring candidate (3 tables, owner-only, append-only): isolated rehearsal 89/89. Not applied; no collection.
+- [x] Recently Sold projection candidate: isolated rehearsal 30/30. Not applied; homepage unchanged.
+- [x] Preview checks: guest, stand-in posts, owner page; full suite 1,813 passed.
+- [x] Google sign-in traced; plan in .lovable/reviews/google-oauth-resolution.md.
+- [ ] Waiting on owner approval: apply staff-monitoring schema; apply Recently Sold function + wire homepage; Google Client ID field change and iPhone browser-flow switch; publish.
+
 ## Three selected security findings (Dec 5, 23:33 UTC)
 - [x] Rechecked existing grading registration race fix and added stale-owner-write regression coverage; 21 focused tests pass. Source finding marked fixed; hosted grading release remains held.
 - [x] Rehearsed held address (52/52) and certificate (23/23) candidates again without touching the shared database. Live policies confirmed unchanged by read-only inspection.
