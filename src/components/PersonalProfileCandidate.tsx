@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Pencil, Settings, Gem, Video, ImagePlus, Sparkles, MessageCircle, Pin, Trash2, Lock, Share2, Palette, FileText } from 'lucide-react';
+import { Camera, Pencil, Settings, Gem, Video, ImagePlus, Sparkles, MessageCircle, Pin, Trash2, Lock, Share2, Palette, FileText, MoreHorizontal, Eye, Store, BarChart3, Repeat, Radio } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { MetricCard } from '@/components/PageKit';
 import { ProfileOwnerAnalytics } from '@/components/ProfileOwnerAnalytics';
 import { AppShell } from '@/components/AppShell';
@@ -107,7 +108,22 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
         <div className="personal-portrait">{photoSlot('avatar') ? renderMedia(photoSlot('avatar') as typeof media[number]) : profile?.avatar_url ? <PersonalPhotoViewer key={profile.avatar_url} src={profile.avatar_url} alt="Profile picture" /> : <span>{identity?.display_name.slice(0,2).toUpperCase() ?? '?'}</span>}</div>
         <div className="personal-name"><h1>{identity?.display_name ?? 'Your personal profile'}<em>.</em></h1><p>{identity ? `@${identity.username}` : 'Create your social identity'}</p><ProfileBadges userId={viewer} className="mt-2" /></div><p className="personal-bio">{identity?.bio}</p>{viewer && <div className="personal-stories"><StoryRail userId={viewer} label="Your stories" /><StoryHighlights userId={viewer} /></div>}
         {viewer && <ProfileFollowCounts userId={viewer} followers={counts.data?.followers} following={counts.data?.following} />}
-        <div className="personal-identity-actions"><Button onClick={openIdentity}><Pencil />Edit profile</Button><Button asChild variant="outline"><Link to="/messages"><MessageCircle />Messages</Link></Button><Button variant="outline" aria-label="Design Studio" onClick={()=>setDialog('Personal Design Studio')}><Palette />Customize Profile</Button><Button variant="outline" disabled={!identity} onClick={() => setPublicLook(true)}>View as visitor</Button><Button variant="outline" aria-label="Change profile photo" title="Change profile photo" onClick={() => setDialog('Personal Design Studio')}><Camera />Profile photo</Button><Button asChild variant="outline" title="Account settings"><Link to="/profile" aria-label="Account settings"><Settings /></Link></Button><Button variant="outline" aria-label="Share profile" disabled={!identity} onClick={() => run(async () => { if (identity) await navigator.clipboard.writeText(window.location.origin + candidateProfileLink(identity.username)); })}><Share2 />Share Profile</Button></div>
+        <div className="personal-identity-actions"><Button onClick={openIdentity}><Pencil />Edit profile</Button><Button asChild variant="outline"><Link to="/messages"><MessageCircle />Messages</Link></Button>
+          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" aria-label="Manage profile"><MoreHorizontal />Manage</Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem className="min-h-11" onSelect={openIdentity}><Pencil />Edit Profile</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => setDialog('Personal Design Studio')}><Palette />Customize Profile</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => setDialog('Personal Design Studio')}><Camera />Profile Photo</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" onSelect={() => setDialog('Personal Design Studio')}><ImagePlus />Cover Photo</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="min-h-11" asChild><Link to="/profile"><Settings />Settings</Link></DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={!identity} onSelect={() => run(async () => { if (identity) { await navigator.clipboard.writeText(window.location.origin + candidateProfileLink(identity.username)); setNotice('Profile link copied'); } })}><Share2 />Share Profile</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={!identity} onSelect={() => setPublicLook(true)}><Eye />View as Visitor</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu></div>
+        <nav className="personal-shortcuts" aria-label="Your places">
+          {profile?.is_seller && <Link to="/seller/$username" params={{ username: profile.username }}><Store />Storefront</Link>}
+          <Link to="/store"><BarChart3 />Seller Hub</Link><Link to="/vault"><Gem />Vault</Link><Link to="/trades"><Repeat />Trades</Link><Link to="/live"><Radio />Live Shows</Link>
+        </nav>
       </div><div className="personal-cover" data-cover-mode={coverMode}>{coverMode==='empty'?<div className="personal-cover-fallback"><span>YOUR COLLECTOR JOURNAL</span><strong>Space for your next chapter.</strong></div>:PERSONAL_COVER_SLOTS.filter(slot=>coverMode==='collage'||photoSlot(slot)).map(slot => { const m = photoSlot(slot); return <div key={slot} className="personal-candidate-panel">{m ? renderMedia(m) : <div className="personal-empty"><Gem /></div>}</div>; })}{coverMode!=='empty'&&<div className="personal-cover-caption"><span>COLLECTOR JOURNAL / 01</span><h2>Stories worth keeping.</h2></div>}<Button variant="outline" size="icon" aria-label="Change cover" onClick={() => setDialog('Personal Design Studio')}><Camera /></Button></div></section>
       {viewer && <div className="personal-metrics" aria-label="Profile statistics">
         <MetricCard icon={FileText} label="Posts" value={postSummary.count} />

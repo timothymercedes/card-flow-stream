@@ -4,7 +4,7 @@ import {
   Home, Radio, Store, Lock, MessageCircle, User, Package, Newspaper, Sparkles,
   Menu, ShoppingBag, Settings, MessageCircleHeart, LogOut, ChevronDown,
   Bell, Wallet, TrendingUp, BarChart3, Gift, Video, CalendarDays, Crown, Swords, ShieldCheck,
-  ArrowLeftRight, BookOpen, Heart, Users, Trophy, UserCircle,
+  ArrowLeftRight, BookOpen, Heart, Users, Trophy, UserCircle, Clapperboard,
 } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -670,6 +670,7 @@ function PlatformSheet({
         { to: "/bazaar", icon: ShoppingBag, label: t("nav.bazaar", "PB Bazaar") },
         { to: "/live", icon: Radio, label: t("nav.live", "Live") },
         { to: "/feed", icon: Newspaper, label: t("nav.feed", "Feed") },
+        { to: "/reels", icon: Clapperboard, label: t("nav.reels", "Reels") },
         { to: "/messages", icon: MessageCircle, label: t("nav.chat", "Messages") },
       ],
     },

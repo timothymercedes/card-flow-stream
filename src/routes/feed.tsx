@@ -26,7 +26,7 @@ import { hashtags, matchesFeedSearch } from '@/lib/communityFeed';
 import { FeedCaption } from '@/components/FeedCaption';
 import { FeedPhotoItem } from '@/components/FeedPhotoItem';
 import { Input } from '@/components/ui/input';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, Clapperboard } from 'lucide-react';
 import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 import { FollowSuggestion } from '@/components/FollowSuggestion';
@@ -263,6 +263,7 @@ function Feed() {
   const navLinks = [
     { to: '/messages', label: 'Messages', icon: MessageCircle },
     { to: '/stories', label: 'Stories', icon: Sparkles },
+    { to: '/reels', label: 'Reels', icon: Clapperboard },
     { to: '/bookmarks', label: 'Saved Shows', icon: Bookmark },
     { to: '/favorites', label: 'Saved Items', icon: Heart },
     { to: '/communities', label: 'Community', icon: Users },

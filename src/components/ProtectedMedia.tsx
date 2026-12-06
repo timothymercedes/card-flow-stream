@@ -2,22 +2,30 @@ import { useEffect, useState, type ImgHTMLAttributes, type VideoHTMLAttributes, 
 import { useAuth } from "@/hooks/useAuth";
 import { fetchProtectedMedia } from "@/lib/protectedMedia";
 
-export function useProtectedMedia(src: string) {
+export type ProtectedMediaStatus = "loading" | "ready" | "error";
+/** Loads protected media and reports whether it is still loading, ready or failed, with a way to try again. */
+export function useProtectedMediaState(src: string) {
   const { session } = useAuth();
   const identity = session?.user.id ?? "guest";
-  const [state, setState] = useState<{ src: string; identity: string; url: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{ src: string; identity: string; url?: string; failed?: boolean } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     let blob: string | null = null;
     setState(null);
-    if (!src.startsWith("/api/secure-media?")) return;
+    if (!src.startsWith("/api/secure-media?")) { setState({ src, identity, failed: true }); return; }
     void fetchProtectedMedia(src, controller.signal).then((url) => {
       if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
       blob = url; setState({ src, identity, url });
-    }).catch(() => { if (!controller.signal.aborted) setState(null); });
+    }).catch(() => { if (!controller.signal.aborted) setState({ src, identity, failed: true }); });
     return () => { controller.abort(); if (blob) URL.revokeObjectURL(blob); };
-  }, [src, identity]);
-  return state?.src === src && state.identity === identity ? state.url : undefined;
+  }, [src, identity, attempt]);
+  const current = state?.src === src && state.identity === identity ? state : null;
+  const status: ProtectedMediaStatus = current?.url ? "ready" : current?.failed ? "error" : "loading";
+  return { url: current?.url, status, retry: () => setAttempt((n) => n + 1) };
+}
+export function useProtectedMedia(src: string) {
+  return useProtectedMediaState(src).url;
 }
 export function ProtectedImage({ src, ...props }: ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
   const url = useProtectedMedia(src);

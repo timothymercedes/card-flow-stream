@@ -1,12 +1,13 @@
-import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
+import { useProtectedMediaState } from "@/components/ProtectedMedia";
+import { StoryOverlayLayer } from "@/components/StoryOverlayLayer";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { X, Eye, Heart, Send, MoreHorizontal, Trash2, Star, Flag, Ban, Pause } from "lucide-react";
+import { X, Eye, Heart, Send, MoreHorizontal, Trash2, Star, Flag, Ban, Pause, Loader2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
-import { STORY_REACTIONS, IMAGE_SECONDS, type Story } from "@/lib/stories";
+import { STORY_REACTIONS, IMAGE_SECONDS, storyBackground, type Story } from "@/lib/stories";
 
 type Props = {
   groups: Story[][];
@@ -36,7 +37,8 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
   const group = groups[pos.group] || [];
   const s = group[pos.index];
   const isMine = !!s && user?.id === s.user_id;
-  const holding = paused || menu || !!drawer || reply.length > 0;
+  const media = useProtectedMediaState(s?.image_url ?? "");
+  const holding = paused || menu || !!drawer || reply.length > 0 || media.status !== "ready";
 
   function next() {
     if (pos.index < group.length - 1) setPos({ group: pos.group, index: pos.index + 1 });
@@ -81,7 +83,7 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
   useEffect(() => {
     const v = videoRef.current; if (!v) return;
     if (holding) v.pause(); else v.play().catch(() => {});
-  }, [holding, s?.id]);
+  }, [holding, s?.id, media.url]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -196,19 +198,26 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
   return createPortal(
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black" role="dialog" aria-label={`Story by @${s.username}`}>
       <div className="relative h-[100dvh] w-full max-w-md select-none overflow-hidden bg-black sm:h-[92dvh] sm:rounded-2xl" onContextMenu={(e) => e.preventDefault()}>
-        {/* media */}
-        <div className="absolute inset-0 touch-none" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; setPaused(false); }} data-testid="story-stage">
-          {s.media_type === "video" ? (
-            <ProtectedVideo key={s.id} ref={videoRef} src={s.image_url} autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture
-              className="pointer-events-none h-full w-full object-contain"
-              onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(Math.min(1, v.currentTime / Math.min(v.duration, 60))); if (v.currentTime >= 60) next(); }}
-              onEnded={next} />
-          ) : (
-            <ProtectedImage key={s.id} src={s.image_url} alt={s.caption || `Story by @${s.username}`} draggable={false} className="pointer-events-none h-full w-full object-contain" />
-          )}
-          {s.overlays.map((o, i) => (
-            <span key={i} className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${o.kind === "sticker" ? "text-5xl drop-shadow" : "max-w-[85%] rounded-lg bg-black/55 px-3 py-1.5 text-center text-lg font-bold text-white"}`} style={{ left: `${o.x}%`, top: `${o.y}%` }}>{o.value}</span>
-          ))}
+        {/* media: the timer waits until the picture or video is really on screen */}
+        <div className="absolute inset-0 flex touch-none items-center justify-center [container-type:size]" style={{ background: storyBackground(s.overlays) }} onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; setPaused(false); }} data-testid="story-stage">
+          <div className="@container relative aspect-[9/16] overflow-hidden" style={{ width: "min(100cqw, calc(100cqh * 9 / 16))" }}>
+            {media.status === "ready" && media.url ? (s.media_type === "video" ? (
+              <video key={s.id} ref={videoRef} src={media.url} autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture
+                className="pointer-events-none h-full w-full object-contain"
+                onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(Math.min(1, v.currentTime / Math.min(v.duration, 60))); if (v.currentTime >= 60) next(); }}
+                onEnded={next} />
+            ) : (
+              <img key={s.id} src={media.url} alt={s.caption || `Story by @${s.username}`} draggable={false} className="pointer-events-none h-full w-full object-contain" data-testid="story-media" />
+            )) : media.status === "error" ? (
+              <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white">
+                <p className="text-sm font-bold">This story couldn't load.</p>
+                <button type="button" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={media.retry} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/15 px-5 text-sm font-bold backdrop-blur"><RotateCw className="h-4 w-4" />Try again</button>
+              </div>
+            ) : (
+              <div role="status" aria-label="Loading story" className="absolute inset-0 flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-white/80" /></div>
+            )}
+            {media.status === "ready" && <StoryOverlayLayer overlays={s.overlays} />}
+          </div>
         </div>
 
         {/* progress */}

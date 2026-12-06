@@ -6,11 +6,22 @@ import { z } from "zod";
 export const STORY_VISIBILITIES = ["public", "followers", "close_friends"] as const;
 export const MAX_STORY_IMAGE_BYTES = 15 * 1024 * 1024;
 
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const overlay = z.object({
-  kind: z.enum(["text", "sticker"]),
-  value: z.string().max(200),
+  kind: z.enum(["text", "sticker", "draw", "bg"]),
+  value: z.string().max(6000),
   x: z.number().finite(),
   y: z.number().finite(),
+  s: z.number().min(0.3).max(6).optional(),
+  r: z.number().min(-360).max(360).optional(),
+  c: hex.optional(),
+  f: z.enum(["plain", "box", "fill"]).optional(),
+  w: z.number().min(2).max(60).optional(),
+}).superRefine((o, ctx) => {
+  // Only a drawing may be long; it must be a plain path. A background is one colour.
+  if (o.kind === "draw") { if (!/^[ML0-9 ]+$/.test(o.value)) ctx.addIssue({ code: "custom", message: "Invalid drawing" }); }
+  else if (o.kind === "bg") { if (!/^#[0-9a-fA-F]{6}$/.test(o.value)) ctx.addIssue({ code: "custom", message: "Invalid background" }); }
+  else if (o.value.length > 200) ctx.addIssue({ code: "custom", message: "Text is too long" });
 });
 
 export const storyPublishInput = z.object({
@@ -19,7 +30,7 @@ export const storyPublishInput = z.object({
   visibility: z.enum(STORY_VISIBILITIES),
   mediaType: z.enum(["image", "video"]),
   sequenceId: z.string().uuid().nullable(),
-  overlays: z.array(overlay).max(30),
+  overlays: z.array(overlay).max(40),
 });
 export type StoryPublishInput = z.infer<typeof storyPublishInput>;
 

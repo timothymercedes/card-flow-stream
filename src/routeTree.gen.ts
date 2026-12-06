@@ -34,6 +34,7 @@ import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PayoutsRouteImport } from './routes/payouts'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuestsRouteImport } from './routes/quests'
+import { Route as ReelsRouteImport } from './routes/reels'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
@@ -277,6 +278,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const QuestsRoute = QuestsRouteImport.update({
   id: '/quests',
   path: '/quests',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReelsRoute = ReelsRouteImport.update({
+  id: '/reels',
+  path: '/reels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -918,6 +924,7 @@ export interface FileRoutesByFullPath {
   '/payouts': typeof PayoutsRoute
   '/profile': typeof ProfileRoute
   '/quests': typeof QuestsRoute
+  '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRoute
   '/saved-searches': typeof SavedSearchesRoute
@@ -1062,6 +1069,7 @@ export interface FileRoutesByTo {
   '/payouts': typeof PayoutsRoute
   '/profile': typeof ProfileRoute
   '/quests': typeof QuestsRoute
+  '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRoute
   '/saved-searches': typeof SavedSearchesRoute
@@ -1207,6 +1215,7 @@ export interface FileRoutesById {
   '/payouts': typeof PayoutsRoute
   '/profile': typeof ProfileRoute
   '/quests': typeof QuestsRoute
+  '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRoute
   '/saved-searches': typeof SavedSearchesRoute
@@ -1354,6 +1363,7 @@ export interface FileRouteTypes {
     | '/payouts'
     | '/profile'
     | '/quests'
+    | '/reels'
     | '/reset-password'
     | '/rewards'
     | '/saved-searches'
@@ -1498,6 +1508,7 @@ export interface FileRouteTypes {
     | '/payouts'
     | '/profile'
     | '/quests'
+    | '/reels'
     | '/reset-password'
     | '/rewards'
     | '/saved-searches'
@@ -1642,6 +1653,7 @@ export interface FileRouteTypes {
     | '/payouts'
     | '/profile'
     | '/quests'
+    | '/reels'
     | '/reset-password'
     | '/rewards'
     | '/saved-searches'
@@ -1788,6 +1800,7 @@ export interface RootRouteChildren {
   PayoutsRoute: typeof PayoutsRoute
   ProfileRoute: typeof ProfileRoute
   QuestsRoute: typeof QuestsRoute
+  ReelsRoute: typeof ReelsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
@@ -2057,6 +2070,13 @@ declare module '@tanstack/react-router' {
       path: '/quests'
       fullPath: '/quests'
       preLoaderRoute: typeof QuestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reels': {
+      id: '/reels'
+      path: '/reels'
+      fullPath: '/reels'
+      preLoaderRoute: typeof ReelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -3010,6 +3030,7 @@ const rootRouteChildren: RootRouteChildren = {
   PayoutsRoute: PayoutsRoute,
   ProfileRoute: ProfileRoute,
   QuestsRoute: QuestsRoute,
+  ReelsRoute: ReelsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRoute,
   SavedSearchesRoute: SavedSearchesRoute,

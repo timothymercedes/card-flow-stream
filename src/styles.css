@@ -1307,7 +1307,11 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .personal-page--approved .personal-photo-gallery .personal-photo-trigger img { height:100%;max-height:220px;aspect-ratio:auto;object-fit:contain; }
 .personal-page--approved .personal-photo-gallery { grid-template-columns:repeat(2,minmax(0,1fr));align-items:start; }
 .personal-page--approved .personal-portrait > button { width:44px;height:44px;bottom:-8px;right:-8px; }
-.personal-page--approved .personal-identity-actions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:620px; }
+.personal-page--approved .personal-identity-actions { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;width:100%;max-width:520px; }
+.personal-shortcuts { grid-column:1/-1;order:5;display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none; }
+.personal-shortcuts a { display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:color-mix(in oklab,var(--card) 80%,transparent);font-size:12px;font-weight:700;white-space:nowrap; }
+.personal-shortcuts a:hover { border-color:var(--primary);color:var(--primary); }
+.personal-shortcuts svg { width:15px;height:15px;color:var(--primary); }
 .personal-page--approved .personal-identity-actions > :is(button,a) { min-width:0;min-height:44px;height:auto;white-space:normal;padding:10px;overflow-wrap:anywhere; }
 .personal-page--approved .personal-stories { flex-wrap:wrap;gap:12px; }
 .personal-about-heading { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start; }
@@ -1328,7 +1332,8 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .personal-dialog-footer > button { min-height:44px;height:auto;white-space:normal; }
 .personal-upload-status { font-size:12px;line-height:1.6;color:var(--muted-foreground);border-left:2px solid var(--primary);padding-left:12px; }
 @media(max-width:760px) {
- .personal-page--approved .personal-identity-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .personal-page--approved .personal-identity-actions { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px; }
+ .personal-page--approved .personal-identity-actions > :is(button,a) { padding:10px 8px;overflow-wrap:normal; }
  .personal-about-heading { grid-template-columns:minmax(0,1fr); }
  .personal-about-heading > button { justify-self:start; }
  .personal-page--approved .personal-photo-gallery { grid-template-columns:minmax(0,1fr); }
