@@ -106,6 +106,50 @@ async function getAccessToken(sa: ServiceAccount): Promise<string | null> {
   }
 }
 
+/** iOS app the device tokens belong to; TestFlight and App Store builds use Apple's production push service. */
+const IOS_BUNDLE_ID = "com.pullbidlive.app";
+
+/**
+ * Exchanges an Apple device token for the Firebase token the sender uses.
+ * The iPhone app has no Firebase code inside it, so this is the only place an
+ * Apple token becomes deliverable. Reasons returned here are safe to show.
+ */
+export async function exchangeApnsToken(
+  apnsToken: string,
+): Promise<{ ok: true; token: string } | { ok: false; reason: string }> {
+  const sa = getServiceAccount();
+  if (!sa) return { ok: false, reason: "Phone notifications are not set up on the server yet" };
+  const accessToken = await getAccessToken(sa);
+  if (!accessToken) return { ok: false, reason: "The push service could not be reached" };
+  try {
+    const res = await fetch("https://iid.googleapis.com/iid/v1:batchImport", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        access_token_auth: "true",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ application: IOS_BUNDLE_ID, sandbox: false, apns_tokens: [apnsToken] }),
+    });
+    if (!res.ok) {
+      console.warn("APNs token exchange failed:", res.status, (await res.text()).slice(0, 500));
+      return { ok: false, reason: "The push service refused this iPhone" };
+    }
+    const json = (await res.json()) as {
+      results?: Array<{ status?: string; registration_token?: string }>;
+    };
+    const first = json.results?.[0];
+    if (first?.status !== "OK" || !first.registration_token) {
+      console.warn("APNs token exchange returned:", first?.status ?? "no result");
+      return { ok: false, reason: "The push service did not accept this iPhone" };
+    }
+    return { ok: true, token: first.registration_token };
+  } catch (e) {
+    console.warn("APNs token exchange error:", (e as Error)?.message);
+    return { ok: false, reason: "The push service could not be reached" };
+  }
+}
+
 export type NativeTokenResult = {
   token: string;
   ok: boolean;

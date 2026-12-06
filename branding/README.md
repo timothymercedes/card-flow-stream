@@ -16,7 +16,7 @@ and re-run it, never edit a generated file.
 | `app-icon.png` | App icon, 1024x1024, no transparency | App Store / Play listing uploads |
 | `favicon.png` | Favicon, 64x64, whole official logo centred | copied to `public/favicon.png` |
 | `social-share.jpg` | Link preview, 1200x630 | copied to `public/social-share.jpg` |
-| `native/icon-only.png` | iOS icons source (all sizes incl. 1024 App Store icon) | Codemagic iOS workflow |
+| `native/icon-only.png` | iOS icons source (all sizes incl. 1024 App Store icon): the whole official logo at about 78% of the square, taken from `source/full-logo-master.png` for sharpness | Codemagic iOS workflow |
 | `native/icon-foreground.png`, `native/icon-background.png` | Android adaptive launcher icon | Codemagic Android workflow |
 | `native/splash.png`, `native/splash-dark.png` | iOS launch screen and Android splash | both workflows |
 

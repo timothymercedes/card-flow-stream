@@ -1,6 +1,8 @@
 // Push subscribe/unsubscribe helpers — web (VAPID) + native (Capacitor APNs/FCM).
 import { supabase } from "@/integrations/supabase/client";
 import { isNative, nativePlatform } from "@/lib/capacitor";
+import { NATIVE_PUSH_TIMEOUT_MS, nativePushEndpoint, resolveNativePushToken } from "@/lib/nativePushToken";
+import { registerIosPushToken } from "@/lib/push.functions";
 
 // Public VAPID key — safe to ship in client bundle.
 export const VAPID_PUBLIC_KEY =
@@ -52,21 +54,41 @@ export async function ensurePushSubscribed(userId: string): Promise<{ ok: boolea
       const perm = await PushNotifications.requestPermissions();
       if (perm.receive !== "granted") return { ok: false, reason: "Permission denied" };
       await new Promise<void>((resolve, reject) => {
-        const okSub = PushNotifications.addListener("registration", async (token) => {
-          const endpoint = `${nativePlatform()}://${token.value}`;
-          await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
-          const { error } = await supabase.from("push_subscriptions").insert({
-            user_id: userId, endpoint, p256dh: token.value, auth_key: nativePlatform(),
-          });
-          okSub.then((s) => s.remove());
-          errSub.then((s) => s.remove());
-          if (error) reject(new Error(error.message));
+        let settled = false;
+        const finish = (error?: Error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          void okSub.then((s) => s.remove());
+          void errSub.then((s) => s.remove());
+          if (error) reject(error);
           else resolve();
+        };
+        // The phone answers through one of the two listeners; never wait forever.
+        const timer = setTimeout(
+          () => finish(new Error("The phone did not return a push token. Please try again.")),
+          NATIVE_PUSH_TIMEOUT_MS,
+        );
+        const okSub = PushNotifications.addListener("registration", async (token) => {
+          try {
+            const platform = nativePlatform();
+            // iPhones report Apple's device token; the server exchanges it for
+            // the token notifications are sent to. Android needs no exchange.
+            const deviceToken = await resolveNativePushToken(platform, token.value, (apnsToken) =>
+              registerIosPushToken({ data: { apnsToken } }),
+            );
+            const endpoint = nativePushEndpoint(platform, deviceToken);
+            await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+            const { error } = await supabase.from("push_subscriptions").insert({
+              user_id: userId, endpoint, p256dh: deviceToken, auth_key: platform,
+            });
+            finish(error ? new Error(error.message) : undefined);
+          } catch (e: any) {
+            finish(new Error(e?.message ?? "Could not save this device"));
+          }
         });
         const errSub = PushNotifications.addListener("registrationError", (err) => {
-          okSub.then((s) => s.remove());
-          errSub.then((s) => s.remove());
-          reject(new Error(err.error || "Registration error"));
+          finish(new Error(err.error || "Registration error"));
         });
         void PushNotifications.register();
       });

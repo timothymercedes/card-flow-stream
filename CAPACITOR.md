@@ -74,6 +74,19 @@ it before archiving and inspects the built `.ipa` before upload. An `ios/`
 folder created with an older Capacitor needs `bunx cap migrate` or a fresh
 `bunx cap add ios`. Minimum iOS stays 15.0.
 
+### iOS push token (handled in CI)
+
+Capacitor's generated `AppDelegate.swift` does not pass Apple's push device
+token to the app, so `PushNotifications.register()` would never answer.
+Codemagic runs `node scripts/patch-ios-push.mjs ios` after `cap sync ios` to add
+the two callbacks, and rechecks with `--check` before archiving. The app then
+sends the Apple token to the server (`registerIosPushToken`), which exchanges it
+for the Firebase token notifications are sent to, and saves the device as
+`ios://<token>` like before. The exchange assumes Apple's production push
+service (TestFlight / App Store builds); a debug build run from Xcode uses the
+sandbox service and will not receive pushes. Delivery also needs the APNs key
+uploaded in the same Firebase project as the `FCM_SERVICE_ACCOUNT` secret.
+
 ### iOS — `ios/App/App/Info.plist`
 
 Add usage strings (Apple rejects builds without them):

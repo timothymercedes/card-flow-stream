@@ -104,7 +104,25 @@ def official_square(size, width_ratio=1.0):
 
 official_square(64).save(B / "favicon.png", optimize=True)
 official_square(1024).save(B / "app-icon.png", optimize=True)
-official_square(1024).save(N / "icon-only.png", optimize=True)
+
+
+def official_app_icon(size=1024, coverage=0.78):
+    """iPhone app icon: the whole official logo filling most of the square.
+
+    The approved logo file is only 257px of artwork, so the same artwork is taken
+    from its high-resolution master to stay sharp. It is only trimmed of empty
+    backdrop, scaled evenly and centred; coverage keeps it inside Apple's
+    rounded-corner mask.
+    """
+    art = full.crop(content_box(full))
+    scale = size * coverage / max(art.width, art.height)
+    art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
+    canvas = Image.new("RGB", (size, size), BACKDROP)
+    canvas.paste(art, ((size - art.width) // 2, (size - art.height) // 2))
+    return Image.fromarray(np.maximum(np.asarray(canvas), np.array(BACKDROP, dtype=np.uint8)))
+
+
+official_app_icon().save(N / "icon-only.png", optimize=True)        # iOS icons, incl. 1024 App Store icon
 official_square(1024, 0.6).save(N / "icon-foreground.png", optimize=True)
 Image.new("RGB", (1024, 1024), BACKDROP).save(N / "icon-background.png")
 share = Image.new("RGB", (1200, 630), BACKDROP)

@@ -72,6 +72,10 @@ workflows:
           # 8.5+ generates SceneDelegate.swift + UIApplicationSceneManifest; stop
           # here if the generated project lacks any part of that wiring.
           node scripts/verify-ios-scene.mjs ios
+          # The generated AppDelegate never passes Apple's push device token on,
+          # so no iPhone could register for notifications. Add the two callbacks
+          # the Capacitor push plugin listens for.
+          node scripts/patch-ios-push.mjs ios
 
       - name: Generate app icons & splash (incl. 1024 App Store icon)
         script: |
@@ -179,9 +183,10 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:$IDX:CFBundleURLSchemes:0 string $REVERSED" "$P"
           echo "Registered Google reversed-client-ID URL scheme: $REVERSED"
 
-      - name: Re-verify scene lifecycle after Info.plist edits
+      - name: Re-verify scene lifecycle and push token forwarding
         script: |
           node scripts/verify-ios-scene.mjs ios
+          node scripts/patch-ios-push.mjs ios --check
       - name: Increment build number
         script: |
           cd ios/App
@@ -300,6 +305,16 @@ workflows:
             *.SceneDelegate) ;;
             *) echo "FATAL: built app has no scene delegate; it would crash at launch on iOS 27." >&2; exit 1 ;;
           esac
+          # Push needs the signed app to carry Apple's push permission. Report it
+          # here; a missing permission only disables notifications, so it warns
+          # instead of blocking the upload.
+          unzip -q -o "$IPA" 'Payload/*.app/*' -d "$WORK" || true
+          BUILT_APP="$(ls -d "$WORK"/Payload/*.app | head -1)"
+          if codesign -d --entitlements :- "$BUILT_APP" 2>/dev/null | grep -q "aps-environment"; then
+            echo "Built app carries the push notification permission (aps-environment)."
+          else
+            echo "WARNING: built app has no aps-environment entitlement; iPhone push will not register." >&2
+          fi
 
 
     artifacts:

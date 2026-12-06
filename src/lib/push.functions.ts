@@ -7,6 +7,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
 import { sendEmail } from "@/server/email.server";
+import { exchangeApnsToken } from "@/server/fcm.server";
+import { APNS_TOKEN_PATTERN } from "@/lib/nativePushToken";
 
 // Notify all followers of the seller, AND any users who bookmarked one of the
 // seller's upcoming scheduled shows, that the seller just went live.
@@ -193,3 +195,13 @@ export const listPushSubscriptions = createServerFn({ method: "GET" })
       return { ok: false as const, error: err?.message ?? "DB_ERROR", rows: [] as any[] };
     }
   });
+
+// An iPhone reports Apple's device token; notifications are sent with the
+// Firebase token it maps to. Signed-in members exchange their own phone's
+// token here and then save the device through the usual registration.
+export const registerIosPushToken = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    apnsToken: z.string().regex(APNS_TOKEN_PATTERN),
+  }).parse(input))
+  .handler(async ({ data }) => exchangeApnsToken(data.apnsToken.toLowerCase()));
