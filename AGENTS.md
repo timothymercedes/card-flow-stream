@@ -58,6 +58,3 @@
 - Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI-install: src/lib/AGENTS.md
-- The sign-in security check is decided only by src/lib/captchaGate.ts: a failed or unreachable check blocks the form with a retry and never counts as passed; only preview hosts and a site with no check configured skip it.
-- The password-reset form opens only for a proven reset (recovery event, or the session carried by the link itself, see src/lib/recoveryLink.ts); the link is read in __root before the sign-in client clears it, so a signed-in visitor cannot change a password by opening the page.
-- Bazaar and Listing Boost checkout keep the "card" payment type: it already carries Apple Pay/Google Pay, and delayed methods would outlive the Bazaar stock hold and its immediate-payment settlement.

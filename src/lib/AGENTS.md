@@ -117,3 +117,7 @@
 - iPhone push: CI adds the token callbacks to the generated AppDelegate (scripts/patch-ios-push.mjs) and the server exchanges the Apple token for the sender token (registerIosPushToken) before the device row is saved, because the iOS app ships no Firebase code and the sender cannot use raw Apple tokens.
 - The iPhone app icon (branding/native/icon-only.png) is the whole official logo from its high-resolution master at about 78% of the square; other brand files keep their own sizing in branding/build.py.
 - Native Google sign-in starts only when isValidGoogleClientId (src/lib/googleClientId.ts) accepts the configured IDs; anything else takes the browser flow, because the native SDK aborts the app on a bad client ID.
+
+- The sign-in security check is decided only by src/lib/captchaGate.ts: a failed or unreachable check blocks the form with a retry and never counts as passed; only preview hosts and a site with no check configured skip it.
+- The password-reset form opens only for a proven reset (recovery event, or the session carried by the link itself, see src/lib/recoveryLink.ts); the link is read in __root before the sign-in client clears it, so a signed-in visitor cannot change a password by opening the page.
+- Bazaar and Listing Boost checkout keep the "card" payment type: it already carries Apple Pay/Google Pay, and delayed methods would outlive the Bazaar stock hold and its immediate-payment settlement.
