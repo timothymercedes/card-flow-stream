@@ -10,7 +10,7 @@ import { AddPbStoreProductDialog } from '@/components/AddPbStoreProductDialog';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { DepartmentPhoto } from '@/components/DepartmentPhoto';
-import { StoreManagementPreview } from '@/components/StoreManagementPreview';
+import { PbStoreProductManager } from '@/components/PbStoreProductManager';
 
 export const Route = createFileRoute('/shop')({
   head: () => ({ meta: [
@@ -83,9 +83,9 @@ function StoreProducts() {
   if (q.isPending) return <p className="py-6 text-sm text-muted-foreground" role="status">Loading products…</p>;
   if (q.isError) return <div className="py-6" role="alert"><p className="font-semibold">Products couldn’t load.</p><Button size="sm" variant="outline" className="mt-2" onClick={() => q.refetch()}>Try again</Button></div>;
   const items = q.data.filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0 && (p.quantity ?? 1) > (p.sold_count ?? 0));
-  if (!items.length) return <><StoreManagementPreview products={q.data} /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Store items will appear here as soon as they are published.</p></div></div></>;
+  if (!items.length) return <><PbStoreProductManager /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Store items will appear here as soon as they are published.</p></div></div></>;
   return (
-    <><StoreManagementPreview products={q.data} />
+    <><PbStoreProductManager />
     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {items.map((p) => {
         const price = Number(p.buy_now_price ?? p.price ?? 0);

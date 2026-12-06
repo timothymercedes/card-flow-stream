@@ -212,7 +212,9 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     return { error: /INSUFFICIENT_INVENTORY/.test(rErr.message) ? "Someone just bought the last one. Please review your quantities." : "Couldn't hold these items. Please try again." };
   }
 
-  // 7. Stripe Checkout Session (embedded, cards only). Same idempotency key on every retry.
+  // 7. Stripe Checkout Session (embedded). The "card" type already carries Apple Pay and Google Pay wallets;
+  // delayed methods (bank debits) stay off because stock is held only until the session expires and this
+  // settlement path handles immediate payments only. Same idempotency key on every retry.
   let session: Awaited<ReturnType<typeof stripe.checkout.sessions.create>>;
   try {
     const customer = await resolveCustomer(stripe, input.userId, input.email);

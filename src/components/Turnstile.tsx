@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getTurnstileSiteKey } from "@/lib/turnstile.functions";
+import type { CaptchaStatus } from "@/lib/captchaGate";
 
 declare global {
   interface Window {
@@ -13,9 +14,10 @@ declare global {
 }
 
 const SCRIPT_ID = "cf-turnstile-script";
-// If the widget hasn't produced a token within this window, treat it as
-// unavailable so the user is never stuck on "Verifying..." forever.
-const VERIFY_TIMEOUT_MS = 15000;
+// Phones on slow networks (and the app's built-in browser) can need longer than a desktop.
+// After this window the check is reported as failed, retried once on its own, then offered for manual retry.
+const VERIFY_TIMEOUT_MS = 30000;
+const AUTO_RETRIES = 1;
 
 function loadScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
@@ -48,44 +50,60 @@ interface Props {
   action?: string;
   onVerify: (token: string) => void;
   onExpire?: () => void;
-  /** Fired when the widget cannot complete (timeout, network/domain error). */
+  /** Fired when the check cannot be used (failed, or not configured for this site). */
   onUnavailable?: () => void;
+  /** Every state change, so the form can show it and hold its submit button. */
+  onStatus?: (status: CaptchaStatus) => void;
   className?: string;
 }
 
 /**
- * Cloudflare Turnstile widget. Renders nothing if no site key is configured
- * (fail-open in local/dev) so the auth form remains usable.
- *
- * Adds a hard timeout + error state so a misconfigured domain or blocked
- * challenge never leaves the user stuck on "Verifying..." indefinitely.
+ * Cloudflare Turnstile widget. A failure (script blocked, timeout, network or domain error)
+ * is always shown with a retry and reported as "failed"; it never counts as passed.
+ * "not_configured" is reported only when the server says this site has no check at all.
  */
-export function Turnstile({ action, onVerify, onExpire, onUnavailable, className }: Props) {
+export function Turnstile({ action, onVerify, onExpire, onUnavailable, onStatus, className }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const verifiedRef = useRef(false);
+  const autoRetriesRef = useRef(0);
+  const cb = useRef({ onVerify, onExpire, onUnavailable, onStatus });
+  cb.current = { onVerify, onExpire, onUnavailable, onStatus };
   const [error, setError] = useState<string | null>(null);
-  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [pending, setPending] = useState(true);
+  const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    if (siteKey) return;
+    setPending(true); setError(null);
+    cb.current.onStatus?.("loading");
     getTurnstileSiteKey()
       .then((r) => {
         if (cancelled) return;
-        setSiteKey(r.siteKey || null);
-        if (!r.siteKey) onUnavailable?.();
+        if (r.siteKey) { setSiteKey(r.siteKey); return; }
+        setSiteKey(null); setPending(false);
+        cb.current.onStatus?.("not_configured");
+        cb.current.onUnavailable?.();
       })
-      .catch(() => { if (!cancelled) { setSiteKey(null); onUnavailable?.(); } });
+      .catch(() => {
+        if (cancelled) return;
+        setPending(false);
+        setError("The security check couldn't load. Check your connection and retry.");
+        cb.current.onStatus?.("failed");
+        cb.current.onUnavailable?.();
+      });
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt, siteKey]);
 
   useEffect(() => {
     if (!siteKey || !ref.current) return;
     let cancelled = false;
     verifiedRef.current = false;
-    setError(null);
+    setError(null); setPending(true);
+    cb.current.onStatus?.("loading");
 
     const clearTimer = () => {
       if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
@@ -94,16 +112,18 @@ export function Turnstile({ action, onVerify, onExpire, onUnavailable, className
     const fail = (msg: string) => {
       if (cancelled || verifiedRef.current) return;
       clearTimer();
+      if (autoRetriesRef.current < AUTO_RETRIES) { autoRetriesRef.current += 1; setAttempt((a) => a + 1); return; }
+      setPending(false);
       setError(msg);
-      onUnavailable?.();
+      cb.current.onStatus?.("failed");
+      cb.current.onUnavailable?.();
     };
 
     loadScript()
       .then(() => {
         if (cancelled || !ref.current || !window.turnstile) return;
-        // Start the safety timeout once the widget is rendered.
         timeoutRef.current = setTimeout(
-          () => fail("Verification is taking too long. You can retry or continue."),
+          () => fail("The security check is taking too long. Retry to continue."),
           VERIFY_TIMEOUT_MS,
         );
         widgetIdRef.current = window.turnstile.render(ref.current, {
@@ -111,21 +131,24 @@ export function Turnstile({ action, onVerify, onExpire, onUnavailable, className
           action,
           callback: (t: string) => {
             verifiedRef.current = true;
+            autoRetriesRef.current = 0;
             clearTimer();
-            setError(null);
-            onVerify(t);
+            setError(null); setPending(false);
+            cb.current.onVerify(t);
+            cb.current.onStatus?.("verified");
           },
           "expired-callback": () => {
             verifiedRef.current = false;
-            onExpire?.();
+            cb.current.onExpire?.();
+            setAttempt((a) => a + 1);
           },
-          "error-callback": () => fail("Verification failed. You can retry or continue."),
-          "timeout-callback": () => fail("Verification timed out. You can retry or continue."),
+          "error-callback": () => fail("The security check didn't finish. Retry to continue."),
+          "timeout-callback": () => fail("The security check timed out. Retry to continue."),
           theme: "auto",
           retry: "never",
         });
       })
-      .catch(() => fail("Could not load verification. You can retry or continue."));
+      .catch(() => fail("The security check couldn't load. Check your connection and retry."));
 
     return () => {
       cancelled = true;
@@ -135,24 +158,27 @@ export function Turnstile({ action, onVerify, onExpire, onUnavailable, className
       }
       widgetIdRef.current = null;
     };
-  }, [siteKey, action, onVerify, onExpire, onUnavailable, attempt]);
+  }, [siteKey, action, attempt]);
 
-  if (!siteKey) return null;
+  if (siteKey === null) return null;
   return (
     <div className={className}>
-      <div ref={ref} />
-      {error && (
-        <div className="mt-2 flex flex-col items-center gap-1">
-          <p className="text-[11px] text-destructive text-center">{error}</p>
-          <button
-            type="button"
-            onClick={() => { setError(null); setAttempt((a) => a + 1); }}
-            className="text-[11px] font-semibold text-primary underline"
-          >
-            Retry verification
-          </button>
-        </div>
-      )}
+      <div className="flex flex-col items-center gap-1">
+        <div ref={ref} />
+        {pending && !error && <p role="status" className="text-[11px] text-muted-foreground">Running a quick security check…</p>}
+        {error && (
+          <div role="alert" className="flex flex-col items-center gap-1">
+            <p className="text-center text-[11px] text-destructive">{error}</p>
+            <button
+              type="button"
+              onClick={() => { autoRetriesRef.current = AUTO_RETRIES; setError(null); setAttempt((a) => a + 1); }}
+              className="text-[11px] font-semibold text-primary underline"
+            >
+              Retry security check
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

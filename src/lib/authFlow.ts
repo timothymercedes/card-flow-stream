@@ -12,3 +12,8 @@ export function signupNextStep(session: unknown): "confirm-email" | "onboarding"
 }
 
 export const OAUTH_RETURN_KEY = "pullbidlive.oauthReturnTo";
+
+/** Emails are matched exactly by the sign-in service, so strip stray spaces and capitals before any request. */
+export function normalizeAuthEmail(raw: string): string {
+  return raw.trim().toLowerCase();
+}

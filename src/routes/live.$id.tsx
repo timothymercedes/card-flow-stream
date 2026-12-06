@@ -122,6 +122,7 @@ import { ViewerListModal } from "@/components/ViewerListModal";
 import { Users2, ChevronDown, Store, ShieldOff } from "lucide-react";
 import { useVoiceCommands } from "@/hooks/useVoiceCommands";
 import { useSaleEvidenceCapture } from "@/hooks/useSaleEvidenceCapture";
+import { shouldTakeAutoBackup } from "@/lib/saleEvidence";
 import { SaleEvidenceHud } from "@/components/live/SaleEvidenceHud";
 import { ObsEvidenceGate } from "@/components/live/ObsEvidenceNotice";
 import { OBS_EVIDENCE_BLOCKED, OBS_EVIDENCE_SHORT, mayStartShow, obsEvidenceNoticeApplies, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from "@/lib/obsEvidenceNotice";
@@ -1717,10 +1718,10 @@ function LiveDetail() {
     externalEncoder: usingObs,
   });
 
-  // Auto-end auction round when timer hits 0 (seller drives this); automatic backup photo at T-2s
+  // Auto-end auction round when timer hits 0 (seller drives this); automatic backup photo at T-2s, only once a bid is accepted
   useEffect(() => {
     if (!isSeller || !stream || stream.status !== "live" || !stream.ends_at) return;
-    if (!snapshotRef.current && remaining > 0 && remaining <= 2000) {
+    if (shouldTakeAutoBackup({ remainingMs: remaining, alreadyTaken: snapshotRef.current, bidderId: stream.current_bidder_id, currentBid: stream.current_bid })) {
       snapshotRef.current = true;
       void evidence.takePhoto("auto_backup");
     }

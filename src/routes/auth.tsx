@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,7 +14,8 @@ import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { beginSocialSignIn } from "@/lib/socialAuthFlow";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { OAUTH_RETURN_KEY, safeAuthReturnTo, signupNextStep } from "@/lib/authFlow";
+import { normalizeAuthEmail, safeAuthReturnTo, signupNextStep } from "@/lib/authFlow";
+import { captchaGate, captchaServerVerdict, type CaptchaStatus } from "@/lib/captchaGate";
 import { Button } from "@/components/ui/button";
 import { AdministrationBrand, AdministrationFavicon } from '@/components/admin/AdministrationBrand';
 
@@ -70,38 +71,31 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   const [tosOk, setTosOk] = useState(false);
   const [guidelinesOk, setGuidelinesOk] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaUnavailable, setCaptchaUnavailable] = useState(false);
+  const [captchaStatus, setCaptchaStatus] = useState<CaptchaStatus>("loading");
+  const [captchaRound, setCaptchaRound] = useState(0);
   const [resetSent, setResetSent] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
-  const captchaVerified = useCallback((token: string) => { setCaptchaToken(token); setCaptchaUnavailable(false); }, []);
+  const captchaVerified = useCallback((token: string) => setCaptchaToken(token), []);
   const captchaExpired = useCallback(() => setCaptchaToken(null), []);
-  const captchaFailed = useCallback(() => setCaptchaUnavailable(true), []);
   const [onPreview, setOnPreview] = useState(false);
   useEffect(() => { setOnPreview(isPreviewHost()); }, []);
+  const gate = captchaGate({ previewHost: onPreview, status: captchaStatus, hasToken: !!captchaToken });
+  // A token works once: after any attempt, drop it and run a fresh check.
+  const refreshCaptcha = useCallback(() => { setCaptchaToken(null); setCaptchaStatus("loading"); setCaptchaRound((n) => n + 1); }, []);
 
   async function ensureCaptcha(action: string): Promise<boolean> {
-    // The verification key only works on pullbidlive.com, so skip it on
-    // localhost and recognized Lovable preview hosts.
-    if (isPreviewHost()) return true;
-    // If the challenge could not load/complete (e.g. domain not allowed or
-    // network blocked), don't trap the user — allow them to proceed.
-    if (!captchaToken) {
-      if (captchaUnavailable) return true;
-      toast.error("Please complete the verification challenge");
-      return false;
-    }
-    try {
-      const v = await verifyTurnstile({ data: { token: captchaToken, action } });
-      if (!v.success && v.error !== "turnstile_not_configured") {
-        toast.error("Verification failed, please retry");
-        setCaptchaToken(null);
-        return false;
-      }
-    } catch {
-      // Backend verification unreachable — fail open so login isn't blocked.
-      return true;
-    }
-    return true;
+    // The verification key only works on pullbidlive.com, so localhost and recognized
+    // Lovable preview hosts have no check. Everywhere else it must be completed.
+    const now = captchaGate({ previewHost: isPreviewHost(), status: captchaStatus, hasToken: !!captchaToken });
+    if (now === "skip") return true;
+    if (now === "blocked") { toast.error("The security check didn't finish. Tap “Retry security check” and try again."); return false; }
+    if (now === "wait" || !captchaToken) { toast.error("Please wait for the security check to finish"); return false; }
+    let result: { success: boolean; error?: string } | null = null;
+    try { result = await verifyTurnstile({ data: { token: captchaToken, action } }); } catch { result = null; }
+    if (captchaServerVerdict(result) === "pass") return true;
+    toast.error(result ? "Security check failed. Please try again." : "We couldn't confirm the security check. Check your connection and try again.");
+    refreshCaptcha();
+    return false;
   }
 
   useEffect(() => {
@@ -158,14 +152,16 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (mode === "forgot") {
-      if (!email) return toast.error("Enter your email address");
+      const resetEmail = normalizeAuthEmail(email);
+      if (!resetEmail) return toast.error("Enter your email address");
+      setEmail(resetEmail);
       if (!(await ensureCaptcha("password_reset"))) return;
       setLoading(true);
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
         redirectTo: window.location.origin + "/reset-password",
       });
       setLoading(false);
-      setCaptchaToken(null);
+      refreshCaptcha();
       // Rate-limit is the only error worth surfacing. For "user not found" Supabase
       // returns no error (privacy-preserving), so we always show success otherwise.
       if (error && /rate|too many|limit/i.test(error.message)) {
@@ -193,8 +189,8 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     if (!(await ensureCaptcha("signin"))) return;
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      setCaptchaToken(null);
+      const { error } = await supabase.auth.signInWithPassword({ email: normalizeAuthEmail(email), password });
+      refreshCaptcha();
       if (error) throw error;
       window.location.replace(returnTo);
     } catch (error) {
@@ -207,7 +203,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     try {
     const acceptanceMeta = legalAcceptanceMetadata();
     const { data: signupData, error } = await supabase.auth.signUp({
-      email: email.trim(), password,
+      email: normalizeAuthEmail(email), password,
       options: { emailRedirectTo: window.location.origin, data: { username, is_seller: isSeller, ...acceptanceMeta } },
     });
     if (error) {
@@ -232,7 +228,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     }
     setLoading(false);
     setShowTerms(false);
-    setCaptchaToken(null);
+    refreshCaptcha();
     if (signupNextStep(signupData.session) === "confirm-email") {
       setConfirmationSent(true);
       toast.success("Check your email to confirm your account.");
@@ -248,6 +244,12 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   return (
     <div className={`${administration ? 'administration-theme administration-login' : ''} mx-auto flex min-h-screen w-full max-w-md flex-col justify-center bg-background px-6 py-8`}>
       {administration && <AdministrationFavicon />}
+      {!administration && (
+        <nav aria-label="Leave sign in" className="mb-4 flex items-center justify-between gap-3 text-sm">
+          <Link to="/" className="font-semibold text-muted-foreground hover:text-primary">← Back to Home</Link>
+          <Link to="/discover" className="font-semibold text-primary hover:underline">Explore as Guest</Link>
+        </nav>
+      )}
       <div className="mb-6 text-center">
         {administration ? <><AdministrationBrand large /><h1 className="mt-6 text-xl font-semibold">Authorized Personnel Only</h1></> : <img src={logo} alt="PullBid Live" width={512} height={268} className="mx-auto mb-2 h-28 w-auto sm:h-36" />}
         <p className="mt-3 text-sm text-muted-foreground">{administration ? 'Owner & Admin Control Center' : mode === "signin" ? "Welcome back" : "Create your account"}</p>
@@ -298,6 +300,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
         {mode === "forgot" && !resetSent && (
           <p className="text-center text-[12px] text-muted-foreground">
             Enter your account email and we'll send a secure password reset link.
+            If you joined with Google or Apple, there is no password to reset — use those buttons below instead.
           </p>
         )}
         {mode === "forgot" && resetSent && (
@@ -308,19 +311,22 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
               reset link within a few minutes. Be sure to check your spam or
               promotions folder. The link expires after 1 hour.
             </p>
+            <p className="mt-1 text-muted-foreground">
+              Nothing arrived? Check the spelling, or sign in with Google or Apple below if that is how you joined.
+            </p>
           </div>
         )}
         {!onPreview && <Turnstile
           action={mode === "forgot" ? "password_reset" : mode}
-          key={mode}
+          key={`${mode}-${captchaRound}`}
           onVerify={captchaVerified}
           onExpire={captchaExpired}
-          onUnavailable={captchaFailed}
+          onStatus={setCaptchaStatus}
           className="flex justify-center"
         />}
 
-        <Button type="submit" disabled={loading || (mode === "signup" && (usernameOk === false || !ageOk || !tosOk || !guidelinesOk))} className="h-auto w-full py-3 text-sm font-bold">
-          {loading ? "..." : mode === "signin" ? "Sign In" : mode === "forgot" ? "Send Reset Link" : "Review Buyer Terms & Sign Up"}
+        <Button type="submit" disabled={loading || gate === "wait" || gate === "blocked" || (mode === "signup" && (usernameOk === false || !ageOk || !tosOk || !guidelinesOk))} className="h-auto w-full py-3 text-sm font-bold">
+          {loading ? "..." : gate === "wait" ? "Checking security…" : gate === "blocked" ? "Security check needed" : mode === "signin" ? "Sign In" : mode === "forgot" ? "Send Reset Link" : "Review Buyer Terms & Sign Up"}
         </Button>
         {mode === "signup" && (
           <p className="text-center text-[11px] text-muted-foreground">

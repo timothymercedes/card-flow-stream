@@ -18,7 +18,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 }
 
 // Configuration
-const SITE_NAME = "Live Bid Connect"
+const SITE_NAME = "PullBid Live"
 const ROOT_DOMAIN = "pullbidlive.com"
 
 // Sample data for preview mode ONLY (not used in actual email sending).

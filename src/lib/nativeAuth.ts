@@ -228,7 +228,8 @@ export async function nativeSignIn(provider: "google" | "apple"): Promise<boolea
   const { error } = await supabase.auth.signInWithIdToken({
     provider,
     token: idToken,
-    nonce: provider === "google" ? rawNonce : undefined,
+    // Both providers put the SHA-256 digest in the ID token, so both need the raw nonce here.
+    nonce: rawNonce,
     access_token: res?.result?.accessToken?.token,
   });
   if (error) {

@@ -1,31 +1,56 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { clearRecoveryLink, parseRecoveryLink, recoveryLinkAtStartup, resolveResetState, type ResetPageState } from "@/lib/recoveryLink";
 
-export const Route = createFileRoute("/reset-password")({ component: ResetPassword });
+export const Route = createFileRoute("/reset-password")({
+  component: ResetPassword,
+  head: () => ({ meta: [
+    { title: "Reset Password — PullBid Live" },
+    { name: "description", content: "Choose a new password for your PullBid Live account." },
+    { name: "robots", content: "noindex" },
+    { property: "og:title", content: "Reset Password — PullBid Live" },
+    { property: "og:description", content: "Choose a new password for your PullBid Live account." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+});
+
+// How long to wait for the sign-in service to confirm a link before calling it unusable.
+const SETTLE_MS = 8000;
 
 function ResetPassword() {
   const nav = useNavigate();
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<ResetPageState>("checking");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Only allow this form when Supabase issues a real PASSWORD_RECOVERY event
-    // (i.e. the user clicked the email link). Don't trust an existing session —
-    // a signed-in user landing here directly should NOT be able to change their
-    // password without re-proving ownership of the email.
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setReady(true);
+    // The form opens only for a proven reset (see resolveResetState): being signed in is
+    // not enough, so a signed-in visitor landing here directly cannot change the password.
+    const atStartup = recoveryLinkAtStartup();
+    // Reached without a fresh page load: read whatever the address still carries.
+    const link = atStartup.kind === "none" ? parseRecoveryLink(window.location.hash, window.location.search) : atStartup;
+    let cancelled = false;
+    let recoveryEvent = false;
+    let sessionToken: string | null = null;
+    let settled = false;
+    const update = () => { if (!cancelled) setState(resolveResetState({ link, recoveryEvent, sessionToken, settled })); };
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") recoveryEvent = true;
+      sessionToken = session?.access_token ?? sessionToken;
+      update();
     });
-    // If the page was reloaded mid-flow, detectSessionInUrl will have already
-    // fired the event — fall back to checking the hash for a recovery type.
-    if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
-      setReady(true);
-    }
-    return () => sub.subscription.unsubscribe();
+    void supabase.auth.getSession().then(({ data }) => {
+      sessionToken = data.session?.access_token ?? sessionToken;
+      update();
+    }).catch(() => undefined);
+    const timer = setTimeout(() => { settled = true; update(); }, link.kind === "none" ? 1500 : SETTLE_MS);
+    update();
+    return () => { cancelled = true; clearTimeout(timer); sub.subscription.unsubscribe(); };
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -36,25 +61,38 @@ function ResetPassword() {
     const { error } = await supabase.auth.updateUser({ password });
     setLoading(false);
     if (error) {
+      if (/session|expired|jwt|not authenticated/i.test(error.message)) { clearRecoveryLink(); setState("expired"); return; }
       const msg = /pwned|breach|leaked/i.test(error.message)
         ? "This password has appeared in a known data breach. Please choose a different one."
         : error.message;
       return toast.error(msg);
     }
+    clearRecoveryLink();
     toast.success("Password updated");
     nav({ to: "/" });
   }
 
+  const unusable = state === "expired" || state === "invalid";
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center bg-background px-6">
       <h1 className="mb-2 text-2xl font-bold">Reset password</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        {ready ? "Enter a new password for your account." : "Validating your reset link…"}
+      <p className="mb-6 text-sm text-muted-foreground" role="status">
+        {state === "ready" && "Enter a new password for your account."}
+        {state === "checking" && "Checking your reset link…"}
+        {state === "expired" && "This reset link has expired or was already used. Links work once and last 1 hour."}
+        {state === "invalid" && "This page opens from the reset link in your email. The link is missing or no longer valid."}
       </p>
-      {ready && (
+      {unusable && (
+        <div className="space-y-3">
+          <Button asChild className="w-full"><Link to="/auth" search={{ mode: "forgot" }}>Request a new link</Link></Button>
+          <Button asChild variant="outline" className="w-full"><Link to="/auth">Back to sign in</Link></Button>
+          <p className="text-center text-xs text-muted-foreground">Joined with Google or Apple? Sign in with that button instead — there is no password to reset.</p>
+        </div>
+      )}
+      {state === "ready" && (
         <form onSubmit={submit} className="space-y-3">
           <input
-            type="password"
+            type="password" aria-label="New password" autoComplete="new-password"
             className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             placeholder="New password"
             value={password}
@@ -63,7 +101,7 @@ function ResetPassword() {
             minLength={6}
           />
           <input
-            type="password"
+            type="password" aria-label="Confirm password" autoComplete="new-password"
             className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring"
             placeholder="Confirm password"
             value={confirm}
@@ -71,12 +109,9 @@ function ResetPassword() {
             required
             minLength={6}
           />
-          <button
-            disabled={loading}
-            className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-60"
-          >
+          <Button type="submit" disabled={loading} className="h-auto w-full py-3 text-sm font-bold">
             {loading ? "..." : "Update password"}
-          </button>
+          </Button>
         </form>
       )}
     </div>

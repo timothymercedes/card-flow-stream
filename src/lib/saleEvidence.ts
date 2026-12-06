@@ -14,6 +14,17 @@ export const SOURCE_LABEL: Record<CaptureSource, string> = {
   auto_backup: "Automatic backup photo",
   auto_clip: "Sale clip",
 };
+/**
+ * The automatic backup photo in the last 2 seconds of a round is evidence for a sale,
+ * so it is taken only once a bid has been accepted (a bidder and a bid above $0).
+ */
+export function shouldTakeAutoBackup(i: { remainingMs: number; alreadyTaken: boolean; bidderId: string | null | undefined; currentBid: number | string | null | undefined }): boolean {
+  if (i.alreadyTaken) return false;
+  if (!(i.remainingMs > 0 && i.remainingMs <= 2000)) return false;
+  if (typeof i.bidderId !== "string" || !i.bidderId) return false;
+  const bid = Number(i.currentBid ?? 0);
+  return Number.isFinite(bid) && bid > 0;
+}
 export const isManualSource = (s: string): boolean => s === "manual_f8" || s === "manual_voice" || s === "manual_touch";
 
 export const MAX_PHOTO_BYTES = 6 * 1024 * 1024;

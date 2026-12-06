@@ -9,7 +9,7 @@ import { EmailChangeEmail } from '@/lib/email-templates/email-change'
 import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
-const SITE_NAME = "Live Bid Connect"
+const SITE_NAME = "PullBid Live"
 const SENDER_DOMAIN = "notify.pullbidlive.com"
 const ROOT_DOMAIN = "pullbidlive.com"
 const FROM_DOMAIN = "pullbidlive.com"

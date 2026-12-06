@@ -8,8 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ListingPhotoManager } from "@/components/ListingPhotoManager";
-import { createPbStoreProduct } from "@/lib/pbStore.functions";
-import { pbStoreProductSchema, PB_STORE_CATEGORIES, PB_STORE_CONDITIONS } from "@/lib/pbStore";
+import { createPbStoreProduct, updatePbStoreProduct } from "@/lib/pbStore.functions";
+import { pbStoreProductSchema, PB_STORE_CATEGORIES, PB_STORE_CONDITIONS, type ManagedPbStoreProduct } from "@/lib/pbStore";
+
+type Category = (typeof PB_STORE_CATEGORIES)[number];
+type Condition = (typeof PB_STORE_CONDITIONS)[number];
+const asCategory = (v?: string): Category => PB_STORE_CATEGORIES.find((c) => c === v) ?? "pokemon";
+const asCondition = (v?: string): Condition => PB_STORE_CONDITIONS.find((c) => c === v) ?? "NM";
 
 const CATEGORY_LABELS: Record<(typeof PB_STORE_CATEGORIES)[number], string> = {
   pokemon: "Pokémon", sports: "Sports cards", one_piece: "One Piece", yugioh: "Yu-Gi-Oh!", mtg: "Magic: The Gathering",
@@ -17,25 +22,28 @@ const CATEGORY_LABELS: Record<(typeof PB_STORE_CATEGORIES)[number], string> = {
 };
 const selectCls = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 
-/** Staff-only form that publishes a fixed-price PB Store product (Buy Now / Add to Cart only). */
-export function AddPbStoreProductDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+/** Staff-only form that publishes, or edits, a fixed-price PB Store product (Buy Now / Add to Cart only). */
+export function AddPbStoreProductDialog({ open, onOpenChange, editing }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: ManagedPbStoreProduct }) {
   const qc = useQueryClient();
   const create = useServerFn(createPbStoreProduct);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<(typeof PB_STORE_CATEGORIES)[number]>("pokemon");
-  const [condition, setCondition] = useState<(typeof PB_STORE_CONDITIONS)[number]>("NM");
-  const [price, setPrice] = useState("");
-  const [quantity, setQuantity] = useState("1");
-  const [shipping, setShipping] = useState("0");
-  const [photos, setPhotos] = useState<string[]>([]);
+  const update = useServerFn(updatePbStoreProduct);
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [description, setDescription] = useState(editing?.description ?? "");
+  const [category, setCategory] = useState<Category>(asCategory(editing?.category));
+  const [condition, setCondition] = useState<Condition>(asCondition(editing?.condition));
+  const [price, setPrice] = useState(editing ? String(editing.price) : "");
+  const [quantity, setQuantity] = useState(editing ? String(editing.quantity) : "1");
+  const [shipping, setShipping] = useState(editing ? String(editing.shippingPrice) : "0");
+  const [photos, setPhotos] = useState<string[]>(editing?.photos ?? []);
 
   const m = useMutation({
-    mutationFn: (input: unknown) => create({ data: input as never }),
+    mutationFn: (input: unknown) => editing ? update({ data: { id: editing.id, product: input } as never }) : create({ data: input as never }),
     onSuccess: () => {
-      toast.success("Product is live in PB Store");
+      toast.success(editing ? "Product updated" : "Product is live in PB Store");
       qc.invalidateQueries({ queryKey: ["pb-store-products"] });
-      setTitle(""); setDescription(""); setPrice(""); setQuantity("1"); setShipping("0"); setPhotos([]);
+      qc.invalidateQueries({ queryKey: ["pb-store-managed"] });
+      qc.invalidateQueries({ queryKey: ["pb-store-history"] });
+      if (!editing) { setTitle(""); setDescription(""); setPrice(""); setQuantity("1"); setShipping("0"); setPhotos([]); }
       onOpenChange(false);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "The product couldn't be saved."),
@@ -52,8 +60,8 @@ export function AddPbStoreProductDialog({ open, onOpenChange }: { open: boolean;
     <Dialog open={open} onOpenChange={(v) => { if (!m.isPending) onOpenChange(v); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Add a PB Store product</DialogTitle>
-          <DialogDescription>Fixed price only — shoppers can Add to Cart or Buy Now. Use 2–10 real photos.</DialogDescription>
+          <DialogTitle>{editing ? "Edit PB Store product" : "Add a PB Store product"}</DialogTitle>
+          <DialogDescription>Fixed price only — shoppers can Add to Cart or Buy Now. Use 2–10 real photos.{editing ? " Every change is kept in the product history." : ""}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
           <ListingPhotoManager value={photos} onChange={setPhotos} label="Product photos" />
@@ -74,7 +82,7 @@ export function AddPbStoreProductDialog({ open, onOpenChange }: { open: boolean;
             <div><Label htmlFor="pbs-qty">Quantity</Label><Input id="pbs-qty" type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></div>
             <div><Label htmlFor="pbs-ship">Shipping ($)</Label><Input id="pbs-ship" type="number" min="0" step="0.01" value={shipping} onChange={(e) => setShipping(e.target.value)} /></div>
           </div>
-          <Button type="submit" className="w-full" disabled={m.isPending}>{m.isPending ? "Publishing…" : "Publish to PB Store"}</Button>
+          <Button type="submit" className="w-full" disabled={m.isPending}>{m.isPending ? "Saving…" : editing ? "Save changes" : "Publish to PB Store"}</Button>
         </form>
       </DialogContent>
     </Dialog>

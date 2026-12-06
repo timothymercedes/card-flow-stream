@@ -8,7 +8,7 @@
 - Profile follower-list rows link both photo and username to /@username as requested; lists reuse existing privacy-filtered RPCs, keyed by viewer and profile, without table-read fallbacks.
 - PersonalPhotoViewer uses only caller-authorized image bytes; homepage personal avatars recheck the existing media endpoint and revoke blobs on viewer/focus changes, so enlargement never creates a raw-storage bypass.
 - Trade posts are Vault cards set accept_trades + public (CreateTradeDialog), so PB Trade/"Open for trade" read one source without a new table.
-- Store management review uses existing server-verified PB Store authority and preview-host gating with dialog-local drafts only; no writes, uploads or retained history may be implied before approval.
+- PB Store management (PbStoreProductManager) changes products only through the pbStore server functions: the listing update runs as the signed-in staff member so database PB Store rules still decide, the history record is written first, and archiving hides a product instead of deleting it so orders and records stay intact.
 - People search: public suggestions use privacy-filtered search_users (guests see stores only); admin pickers use admin-checked searchUsersFn (also full user IDs).
 
 - Owner photo actions reuse existing post adapters; avatar captions and media removal stay visibly unavailable until retained-history approval. Profile source failures are explicit, never zero-post states.
