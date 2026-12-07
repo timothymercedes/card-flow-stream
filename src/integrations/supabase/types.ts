@@ -10933,6 +10933,34 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_time_reviewers: {
+        Row: {
+          appointed_at: string
+          appointed_by: string
+          ended_at: string | null
+          ended_by: string | null
+          id: string
+          reviewer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointed_at?: string
+          appointed_by: string
+          ended_at?: string | null
+          ended_by?: string | null
+          id?: string
+          reviewer_id: string
+        }
+        Update: {
+          appointed_at?: string
+          appointed_by?: string
+          ended_at?: string | null
+          ended_by?: string | null
+          id?: string
+          reviewer_id?: string
+        }
+        Relationships: []
+      }
       store_coupons: {
         Row: {
           active: boolean
@@ -14929,6 +14957,14 @@ export type Database = {
         Args: { _approve: boolean; _correction: string; _note: string }
         Returns: Json
       }
+      owner_time_reviewers: {
+        Args: Record<PropertyKey, never>
+        Returns: Json[]
+      }
+      owner_time_set_reviewer: {
+        Args: { _active: boolean; _user: string }
+        Returns: undefined
+      }
       owner_time_shift_detail: { Args: { _shift: string }; Returns: Json }
       owner_time_shifts: {
         Args: { _from: string; _to: string }
@@ -15510,6 +15546,16 @@ export type Database = {
       staff_clock_in: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_clock_out: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_time_acknowledge: { Args: { _version: number }; Returns: undefined }
+      staff_time_apply_decision: {
+        Args: {
+          _approve: boolean
+          _correction: string
+          _decider: string
+          _note: string
+        }
+        Returns: Json
+      }
+      staff_time_is_reviewer: { Args: { _uid: string }; Returns: boolean }
       staff_time_me: { Args: Record<PropertyKey, never>; Returns: string }
       staff_time_my_corrections: {
         Args: Record<PropertyKey, never>
@@ -15532,6 +15578,14 @@ export type Database = {
           _shift: string
         }
         Returns: string
+      }
+      staff_time_review_decide: {
+        Args: { _approve: boolean; _correction: string; _note: string }
+        Returns: Json
+      }
+      staff_time_review_queue: {
+        Args: Record<PropertyKey, never>
+        Returns: Json[]
       }
       staff_time_role: { Args: { _uid: string }; Returns: string }
       staff_time_shift_json: {

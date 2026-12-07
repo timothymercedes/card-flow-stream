@@ -52,7 +52,7 @@ function ReviewerSettings() {
           </li>
         ))}{!q.data.reviewers.length && <li className="py-2 text-sm text-muted-foreground">Nobody is appointed. Your own corrections will wait until someone is.</li>}</ul>
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <Input aria-label="Admin username to appoint" placeholder="Admin username" value={name} maxLength={41} onChange={(e) => setName(e.target.value)} className="min-h-11" />
+          <Input aria-label="Admin username to appoint" placeholder="Admin username" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} className="min-h-11" />
           <Button className="min-h-11" disabled={busy || name.trim().length < 2} onClick={() => void change({ username: name.trim(), active: true })}>Appoint</Button>
         </div>
         {error && <p role="alert" className="mt-2 text-sm font-semibold text-destructive">{error}</p>}

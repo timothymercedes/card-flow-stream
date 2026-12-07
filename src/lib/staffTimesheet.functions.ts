@@ -80,7 +80,7 @@ export const getTimeReviewers = createServerFn({ method: "POST" }).middleware([r
     return { available: res.installed, error: res.error, reviewers: await withUsernames(context.supabase, res.data ?? []) };
   });
 export const setTimeReviewer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ username: z.string().trim().regex(/^@?[A-Za-z0-9_.-]{2,40}$/).optional(), userId: z.string().uuid().optional(), active: z.boolean() }).strict().parse(input))
+  .inputValidator((input) => z.object({ username: z.string().trim().min(2).max(64).optional(), userId: z.string().uuid().optional(), active: z.boolean() }).strict().parse(input))
   .handler(async ({ data, context }) => {
     let id = data.userId ?? null;
     if (!id && data.username) {

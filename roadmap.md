@@ -788,3 +788,4 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Not checked on screen: the new Admin tab and Roles summary (Admin needs the Owner's authenticator code). The same view was checked at /admin/owner/timesheets.
 - [ ] Still locked by earlier safety decisions (need Owner approval): attaching, replacing or removing photos and videos on profile posts; profile post edit history.
 - [ ] A change is lost if the member leaves in the same instant they tap Save (before the request is sent); the button shows "Saving…" until confirmed.
+- Staff timekeeping: correction approval/rejection fails on live (notification type refused); fix prepared in release-candidates/staff-timesheets-v3, waits on Owner approval. After applying: approve the pending test correction as Owner in the UI and confirm.
