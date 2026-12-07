@@ -74,6 +74,7 @@ import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminFinanceRouteImport } from './routes/admin_.finance'
 import { Route as AdminPerformanceRouteImport } from './routes/admin_.performance'
+import { Route as AdminTimesheetRouteImport } from './routes/admin_.timesheet'
 import { Route as ApiSecureMediaRouteImport } from './routes/api/secure-media'
 import { Route as BazaarIndexRouteImport } from './routes/bazaar.index'
 import { Route as BazaarApplyRouteImport } from './routes/bazaar.apply'
@@ -121,6 +122,7 @@ import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
 import { Route as AdminOwnerStaffActivityRouteImport } from './routes/admin_.owner.staff-activity'
+import { Route as AdminOwnerTimesheetsRouteImport } from './routes/admin_.owner.timesheets'
 import { Route as ApiMessageMediaIdRouteImport } from './routes/api/message-media.$id'
 import { Route as ApiPersonalMediaIdRouteImport } from './routes/api/personal-media.$id'
 import { Route as ApiPublicBetaRequestRouteImport } from './routes/api/public/beta-request'
@@ -485,6 +487,11 @@ const AdminPerformanceRoute = AdminPerformanceRouteImport.update({
   path: '/admin/performance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTimesheetRoute = AdminTimesheetRouteImport.update({
+  id: '/admin_/timesheet',
+  path: '/admin/timesheet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSecureMediaRoute = ApiSecureMediaRouteImport.update({
   id: '/api/secure-media',
   path: '/api/secure-media',
@@ -721,6 +728,11 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
 const AdminOwnerStaffActivityRoute = AdminOwnerStaffActivityRouteImport.update({
   id: '/admin_/owner/staff-activity',
   path: '/admin/owner/staff-activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminOwnerTimesheetsRoute = AdminOwnerTimesheetsRouteImport.update({
+  id: '/admin_/owner/timesheets',
+  path: '/admin/owner/timesheets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMessageMediaIdRoute = ApiMessageMediaIdRouteImport.update({
@@ -982,6 +994,7 @@ export interface FileRoutesByFullPath {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
+  '/admin/timesheet': typeof AdminTimesheetRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
@@ -1029,6 +1042,7 @@ export interface FileRoutesByFullPath {
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
+  '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1129,6 +1143,7 @@ export interface FileRoutesByTo {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
+  '/admin/timesheet': typeof AdminTimesheetRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
@@ -1176,6 +1191,7 @@ export interface FileRoutesByTo {
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
+  '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1279,6 +1295,7 @@ export interface FileRoutesById {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin_/finance': typeof AdminFinanceRoute
   '/admin_/performance': typeof AdminPerformanceRoute
+  '/admin_/timesheet': typeof AdminTimesheetRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
@@ -1326,6 +1343,7 @@ export interface FileRoutesById {
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
   '/admin_/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
+  '/admin_/owner/timesheets': typeof AdminOwnerTimesheetsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1430,6 +1448,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/finance'
     | '/admin/performance'
+    | '/admin/timesheet'
     | '/api/secure-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
@@ -1477,6 +1496,7 @@ export interface FileRouteTypes {
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
     | '/admin/owner/staff-activity'
+    | '/admin/owner/timesheets'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1577,6 +1597,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/finance'
     | '/admin/performance'
+    | '/admin/timesheet'
     | '/api/secure-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
@@ -1624,6 +1645,7 @@ export interface FileRouteTypes {
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
     | '/admin/owner/staff-activity'
+    | '/admin/owner/timesheets'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1726,6 +1748,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin_/finance'
     | '/admin_/performance'
+    | '/admin_/timesheet'
     | '/api/secure-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
@@ -1773,6 +1796,7 @@ export interface FileRouteTypes {
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
     | '/admin_/owner/staff-activity'
+    | '/admin_/owner/timesheets'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1857,6 +1881,7 @@ export interface RootRouteChildren {
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminPerformanceRoute: typeof AdminPerformanceRoute
+  AdminTimesheetRoute: typeof AdminTimesheetRoute
   ApiSecureMediaRoute: typeof ApiSecureMediaRoute
   BazaarApplyRoute: typeof BazaarApplyRoute
   BazaarCartRoute: typeof BazaarCartRoute
@@ -1897,6 +1922,7 @@ export interface RootRouteChildren {
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
   AdminOwnerStaffActivityRoute: typeof AdminOwnerStaffActivityRoute
+  AdminOwnerTimesheetsRoute: typeof AdminOwnerTimesheetsRoute
   ApiMessageMediaIdRoute: typeof ApiMessageMediaIdRoute
   ApiPersonalMediaIdRoute: typeof ApiPersonalMediaIdRoute
   ApiPublicBetaRequestRoute: typeof ApiPublicBetaRequestRoute
@@ -2390,6 +2416,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPerformanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/timesheet': {
+      id: '/admin_/timesheet'
+      path: '/admin/timesheet'
+      fullPath: '/admin/timesheet'
+      preLoaderRoute: typeof AdminTimesheetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/secure-media': {
       id: '/api/secure-media'
       path: '/api/secure-media'
@@ -2717,6 +2750,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/owner/staff-activity'
       fullPath: '/admin/owner/staff-activity'
       preLoaderRoute: typeof AdminOwnerStaffActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/owner/timesheets': {
+      id: '/admin_/owner/timesheets'
+      path: '/admin/owner/timesheets'
+      fullPath: '/admin/owner/timesheets'
+      preLoaderRoute: typeof AdminOwnerTimesheetsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/message-media/$id': {
@@ -3113,6 +3153,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminPerformanceRoute: AdminPerformanceRoute,
+  AdminTimesheetRoute: AdminTimesheetRoute,
   ApiSecureMediaRoute: ApiSecureMediaRoute,
   BazaarApplyRoute: BazaarApplyRoute,
   BazaarCartRoute: BazaarCartRoute,
@@ -3153,6 +3194,7 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
   AdminOwnerStaffActivityRoute: AdminOwnerStaffActivityRoute,
+  AdminOwnerTimesheetsRoute: AdminOwnerTimesheetsRoute,
   ApiMessageMediaIdRoute: ApiMessageMediaIdRoute,
   ApiPersonalMediaIdRoute: ApiPersonalMediaIdRoute,
   ApiPublicBetaRequestRoute: ApiPublicBetaRequestRoute,

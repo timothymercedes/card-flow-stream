@@ -39,6 +39,7 @@ function OwnerStaffActivity() {
   };
   return <AppShell><section className="mx-auto max-w-6xl space-y-5 px-4 py-6">
     <Link to="/admin" className="text-sm text-primary">Owner Portal</Link>
+    <Link to="/admin/owner/timesheets" className="ml-4 text-sm font-semibold text-primary">Staff timesheets</Link>
     <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Staff Activity &amp; Audit History</>} subtitle={<>Only the verified owner can open this page.</>} /></div>
     {loading || (user && q.isPending) ? <p role="status">Checking owner access…</p> : !user ? <p role="alert">Access denied. Sign in with the owner account.</p> : q.isError ? <p role="alert">Access denied or history unavailable. Only the verified owner can open this page.</p> : q.data?.owner && <>
       <div role="status" className="border-l-2 border-primary pl-4 text-sm text-muted-foreground">Working-time tracking is awaiting approval. Active, idle, online and session totals are not available.</div>
