@@ -19,6 +19,8 @@ import { useQuery } from "@tanstack/react-query";
 import { loadFeedProfilePosts } from "@/lib/feedProfilePosts.functions";
 import type { FeedProfilePost } from "@/lib/feedProfilePosts";
 import { PersonalVisitorMedia } from "@/components/PersonalVisitorMedia";
+import { RepostItemView, useReposts } from "@/components/PostShare";
+import type { RepostEntry } from "@/lib/postShare";
 import { z } from 'zod';
 import { zodValidator } from '@tanstack/zod-adapter';
 import { useCommunityFeed } from '@/hooks/useCommunityFeed';
@@ -206,10 +208,12 @@ function Feed() {
     if (error) toast.error(error.message); else load();
   }
 
+  const reposts = useReposts(user?.id);
   // Personalized merge: interleave posts + AI hype, filter by user interests if any
   const interests = profile?.interests as string[] | undefined;
   const merged = useMemo(() => {
-    const items: Array<{ kind: "post"; data: Post } | { kind: "hype"; data: HypePost } | { kind: "profile"; data: FeedProfilePost }> = [];
+    const items: Array<{ kind: "post"; data: Post } | { kind: "hype"; data: HypePost } | { kind: "profile"; data: FeedProfilePost } | { kind: "repost"; data: { created_at: string; user_id: string; caption: string; entry: RepostEntry } }> = [];
+    if (filter !== "drops") (reposts.data?.items ?? []).forEach((entry) => items.push({ kind: "repost", data: { created_at: entry.createdAt, user_id: entry.reposterId, caption: entry.card.available ? entry.card.caption : "", entry } }));
     if (filter !== "drops") posts.forEach((p) => items.push({ kind: "post", data: p }));
     if (filter !== "drops") (profilePosts ?? []).forEach((p) => items.push({ kind: "profile", data: p }));
     if (filter !== "stories") {
@@ -233,7 +237,7 @@ function Feed() {
       return score(b) - score(a);
     });
     return visible;
-  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id]);
+  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id, reposts.data]);
   // Side panels: built only from posts this viewer can already see and from public shows and communities.
   const tagCounts = new Map<string, number>();
   for (const text of [...posts.map(p => p.caption), ...(profilePosts ?? []).map(p => p.caption)]) for (const tag of hashtags(text ?? '')) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
@@ -475,6 +479,7 @@ function Feed() {
                 </div>
               );
             }
+            if (item.kind === "repost") return <RepostItemView key={"r-" + item.data.entry.id} entry={item.data.entry} />;
             if (item.kind === "profile") {
               const s = item.data;
               const note = s.mine ? PROFILE_AUDIENCE_NOTE[s.audience] : undefined;

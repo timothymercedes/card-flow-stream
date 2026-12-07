@@ -133,6 +133,7 @@ import { Route as BazaarProductsIdRouteImport } from './routes/bazaar.products.$
 import { Route as BazaarStoresSlugRouteImport } from './routes/bazaar.stores.$slug'
 import { Route as JoinCamStreamIdTokenRouteImport } from './routes/join-cam.$streamId.$token'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
+import { Route as PostKindIdRouteImport } from './routes/post.$kind.$id'
 import { Route as ShowsIdEditRouteImport } from './routes/shows.$id.edit'
 import { Route as ApiPublicHooksAuctionEndingRouteImport } from './routes/api/public/hooks/auction-ending'
 import { Route as ApiPublicHooksBazaarCjScanRouteImport } from './routes/api/public/hooks/bazaar-cj-scan'
@@ -781,6 +782,11 @@ const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   path: '/lovable/email/events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PostKindIdRoute = PostKindIdRouteImport.update({
+  id: '/post/$kind/$id',
+  path: '/post/$kind/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShowsIdEditRoute = ShowsIdEditRouteImport.update({
   id: '/edit',
   path: '/edit',
@@ -1028,6 +1034,7 @@ export interface FileRoutesByFullPath {
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
+  '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
@@ -1173,6 +1180,7 @@ export interface FileRoutesByTo {
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
+  '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
@@ -1321,6 +1329,7 @@ export interface FileRoutesById {
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
+  '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
@@ -1470,6 +1479,7 @@ export interface FileRouteTypes {
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
+    | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders/'
     | '/api/public/hooks/auction-ending'
@@ -1615,6 +1625,7 @@ export interface FileRouteTypes {
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
+    | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders'
     | '/api/public/hooks/auction-ending'
@@ -1762,6 +1773,7 @@ export interface FileRouteTypes {
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
+    | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders/'
     | '/api/public/hooks/auction-ending'
@@ -1884,6 +1896,7 @@ export interface RootRouteChildren {
   BazaarStoresSlugRoute: typeof BazaarStoresSlugRoute
   JoinCamStreamIdTokenRoute: typeof JoinCamStreamIdTokenRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
+  PostKindIdRoute: typeof PostKindIdRoute
   BazaarOrdersIndexRoute: typeof BazaarOrdersIndexRoute
   ApiPublicHooksAuctionEndingRoute: typeof ApiPublicHooksAuctionEndingRoute
   ApiPublicHooksBazaarCjScanRoute: typeof ApiPublicHooksBazaarCjScanRoute
@@ -2777,6 +2790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/post/$kind/$id': {
+      id: '/post/$kind/$id'
+      path: '/post/$kind/$id'
+      fullPath: '/post/$kind/$id'
+      preLoaderRoute: typeof PostKindIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shows/$id/edit': {
       id: '/shows/$id/edit'
       path: '/edit'
@@ -3124,6 +3144,7 @@ const rootRouteChildren: RootRouteChildren = {
   BazaarStoresSlugRoute: BazaarStoresSlugRoute,
   JoinCamStreamIdTokenRoute: JoinCamStreamIdTokenRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
+  PostKindIdRoute: PostKindIdRoute,
   BazaarOrdersIndexRoute: BazaarOrdersIndexRoute,
   ApiPublicHooksAuctionEndingRoute: ApiPublicHooksAuctionEndingRoute,
   ApiPublicHooksBazaarCjScanRoute: ApiPublicHooksBazaarCjScanRoute,

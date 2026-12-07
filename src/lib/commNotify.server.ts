@@ -211,7 +211,7 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
 
 const lastPostAlert = new Map<string, number>();
 /** Push/email/text for a comment or reaction on someone's post. The bell entry is already written by the database. */
-export async function notifyPostActivity(actorId: string, ownerId: string | null | undefined, event: "comment" | "reaction", link: string) {
+export async function notifyPostActivity(actorId: string, ownerId: string | null | undefined, event: "comment" | "reaction" | "repost", link: string) {
   if (!ownerId || ownerId === actorId) return;
   if (await blockedEitherWay(actorId, ownerId)) return;
   const key = `${actorId}:${ownerId}:${event}:${link}`; const now = Date.now();
@@ -219,8 +219,10 @@ export async function notifyPostActivity(actorId: string, ownerId: string | null
   lastPostAlert.set(key, now);
   if (lastPostAlert.size > 500) lastPostAlert.clear();
   const { data: me } = await db.from("profiles").select("username").eq("id", actorId).maybeSingle();
-  const text = `@${me?.username || "Someone"} ${event === "comment" ? "commented on" : "reacted to"} your post`;
+  const text = `@${me?.username || "Someone"} ${event === "comment" ? "commented on" : event === "repost" ? "reposted" : "reacted to"} your post`;
   if (batched) return;
+  // A repost has no database-made bell alert, so it gets one here; it follows the member's "Reactions" choices.
+  if (event === "repost") { await deliver(ownerId, "reaction", { type: "repost", link, body: text, title: "PullBid Live", pushBody: text, emailHeadline: text }, { batched: false }); return; }
   await deliver(ownerId, event, { type: event === "comment" ? "comment" : "like", link, body: text, title: "PullBid Live", pushBody: text, emailHeadline: text }, { skipBell: true, batched: false });
 }
 

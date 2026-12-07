@@ -1,0 +1,64 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { FileText, Lock } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { EmptyPanel } from "@/components/PageKit";
+import { SocialEngagement } from "@/components/SocialEngagement";
+import { PersonalVisitorMedia } from "@/components/PersonalVisitorMedia";
+import { useAuth } from "@/hooks/useAuth";
+import { useReturnTo } from "@/hooks/useReturnTo";
+import { sourceOfKind } from "@/lib/postShare";
+import { getSharedPost } from "@/lib/postShare.functions";
+
+// One stable page per community post. The same audience, block and moderation checks as the feed and
+// the profile decide what appears, so a shared link never shows more than the reader could already see.
+export const Route = createFileRoute("/post/$kind/$id")({
+  component: PostPage,
+  head: () => ({ meta: [
+    { title: "Post — PullBid Live" },
+    { name: "description", content: "A post shared from the PullBid Live community." },
+    { name: "robots", content: "noindex, nofollow" },
+    { property: "og:title", content: "A post on PullBid Live" },
+    { property: "og:description", content: "Open PullBid Live to see this post." },
+    { property: "og:type", content: "article" }, { name: "twitter:card", content: "summary" },
+  ] }),
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function PostPage() {
+  const { kind, id } = Route.useParams();
+  const { user, loading } = useAuth();
+  const returnTo = useReturnTo();
+  const source = sourceOfKind(kind);
+  const valid = !!source && UUID.test(id);
+  const load = useServerFn(getSharedPost);
+  const query = useQuery({ queryKey: ["post-share", user?.id, source, id], queryFn: () => load({ data: { source: source!, postId: id } }), enabled: !!user && valid, staleTime: 15_000, retry: false });
+  const card = query.data?.card;
+  return (
+    <AppShell>
+      <div className="mx-auto w-full max-w-2xl px-4 py-4">
+        <h1 className="mb-3 flex items-center gap-2 text-xl font-black tracking-tight"><FileText className="h-5 w-5 shrink-0 text-highlight" />Post</h1>
+        {!valid ? <EmptyPanel icon={Lock} title="This post is no longer available" actions={<Link to="/feed" className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">Go to the feed</Link>} />
+          : loading ? <EmptyPanel role="status" compact>Loading post…</EmptyPanel>
+          : !user ? <EmptyPanel icon={Lock} title="Sign in to see this post" actions={<Link to="/auth" search={{ returnTo }} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">Sign in</Link>}>Posts follow the privacy their author chose, so we need to know who is looking.</EmptyPanel>
+          : query.isPending ? <EmptyPanel role="status" compact>Loading post…</EmptyPanel>
+          : query.isError ? <EmptyPanel role="alert" tone="error" title="This post couldn't load" actions={<button type="button" onClick={() => void query.refetch()} className="min-h-11 rounded-full bg-muted px-5 text-sm font-bold">Try again</button>} />
+          : !card?.available ? <EmptyPanel icon={Lock} title="This post is no longer available" actions={<Link to="/feed" className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">Go to the feed</Link>}>It may have been removed, or its author limited who can see it.</EmptyPanel>
+          : (
+            <article data-testid="post-detail" className="pb-panel p-4">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                <Link to="/@{$username}" params={{ username: card.authorUsername }} className="min-w-0 truncate font-black text-primary hover:underline">@{card.authorUsername}</Link>
+                <time className="text-xs text-muted-foreground">{new Date(card.createdAt).toLocaleString()}</time>
+              </div>
+              {card.caption && <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{card.caption}</p>}
+              {card.imageUrl && <img src={card.imageUrl} alt={`Photo posted by @${card.authorUsername}`} className="mt-3 max-h-[70dvh] w-full rounded-lg object-contain" />}
+              {card.media.length > 0 && <div className={`mt-3 grid gap-2 overflow-hidden rounded-lg ${card.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{card.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user.id} />)}</div>}
+              <SocialEngagement source={card.source} postId={card.postId} allowComments={card.allowComments} defaultOpen />
+            </article>
+          )}
+      </div>
+    </AppShell>
+  );
+}

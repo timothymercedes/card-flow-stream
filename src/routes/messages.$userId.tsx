@@ -16,6 +16,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { EmojiPicker } from "@/components/messaging/EmojiPicker";
 import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
 import { ContextCard, parseContext } from "@/components/messaging/ContextCard";
+import { MessagePostCard } from "@/components/PostShare";
+import { parseSharedPostLink } from "@/lib/postShare";
 import { useConversationSignals, usePresence } from "@/hooks/useConversationSignals";
 import { notifyDirectMessageFn, notifyReactionFn } from "@/lib/commNotify.functions";
 import {
@@ -357,6 +359,7 @@ function ChatThread() {
           return (
             <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
               {linked && <div className="mb-1 w-full max-w-[85%]"><ContextCard context={linked} /></div>}
+              {!m.deleted_at && (!m.kind || m.kind === "text") && parseSharedPostLink(m.content, typeof window === "undefined" ? null : window.location.host) && <div className="mb-1 w-full max-w-[85%]"><MessagePostCard content={m.content} /></div>}
               {m.deleted_at ? (
                 <div className="max-w-[75%] rounded-2xl border border-dashed border-border px-3 py-2 text-xs italic text-muted-foreground">{mine ? "You unsent a message" : "Message unsent"}</div>
               ) : (
