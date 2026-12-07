@@ -36,6 +36,31 @@ export const Route = createFileRoute("/reels")({
   ] }),
 });
 
+/** Sizes the page to the space between the top of the content and the phone's bottom bar, on any screen. */
+function useFillViewport() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const started = Date.now(); let target = 0;
+    const set = () => {
+      const nav = document.querySelector<HTMLElement>("[data-bottom-nav]");
+      const phone = !!nav && getComputedStyle(nav).display !== "none";
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      // Phones: the reels take the whole screen above the bottom bar once the top bar is scrolled away.
+      el.style.height = `${Math.max(420, Math.round(phone ? window.innerHeight - nav.getBoundingClientRect().height - 4 : window.innerHeight - top - 16))}px`;
+      // Open with the video in view (the top bar and Back are one swipe up). Only while the page is still
+      // settling and the member has not scrolled somewhere else themselves.
+      if (phone && Date.now() - started < 2000 && Math.abs(window.scrollY - target) < 4) { target = Math.max(0, Math.round(top - 4)); window.scrollTo({ top: target }); }
+    };
+    set();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(set);
+    observer?.observe(document.body);
+    window.addEventListener("resize", set);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", set); };
+  }, []);
+  return ref;
+}
+
 const topicLabel = (topic: string) => (topic.startsWith("#") ? topic : reelCategoryLabel(topic));
 /** The same order for one member for a whole day, so "new for you" reels do not reshuffle while watching. */
 function daySeed(userId: string | undefined) {
@@ -46,7 +71,7 @@ function daySeed(userId: string | undefined) {
 }
 
 function ReelsPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, loading } = useAuth();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const tab: TabKey = TABS.some((t) => t.key === search.tab) ? (search.tab as TabKey) : "foryou";
@@ -54,9 +79,11 @@ function ReelsPage() {
   const q = tab === "search" ? (search.q ?? "").slice(0, 80) : "";
   const go = (next: { tab: TabKey; topic?: string; q?: string }) => void navigate({ to: ".", search: { tab: next.tab, ...(next.topic ? { topic: next.topic } : {}), ...(next.q ? { q: next.q } : {}) }, replace: true });
 
+  const frame = useFillViewport();
   const fetchPage = useServerFn(loadReelPosts);
   const query = useInfiniteQuery({
-    queryKey: ["reel-posts", user?.id ?? "guest"], staleTime: 30_000, initialPageParam: null as string | null,
+    // Waits until the session is known, so a signed-in member's reels are not fetched once as a visitor first.
+    queryKey: ["reel-posts", user?.id ?? "guest"], enabled: !loading, staleTime: 30_000, initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => fetchPage({ data: { before: pageParam } }),
     getNextPageParam: (last) => last.nextBefore,
   });
@@ -68,6 +95,9 @@ function ReelsPage() {
   } });
   const { interests, save } = useReelInterests(user?.id);
   const [interestsOpen, setInterestsOpen] = useState(false);
+  // The feed takes new choices when the picker closes, so it does not reshuffle behind it with every tap.
+  const [applied, setApplied] = useState<string[]>([]);
+  useEffect(() => { if (!interestsOpen) setApplied(interests); }, [interests, interestsOpen]);
   const [text, setText] = useState(q);
   useEffect(() => { setText(q); }, [q]);
   useEffect(() => {
@@ -79,18 +109,18 @@ function ReelsPage() {
 
   // Reels watched in this visit. The order only changes when the member changes tab, never while watching.
   const watched = useRef(new Set<string>());
-  const view = `${tab}|${topic}|${q}|${interests.join(",")}`;
+  const view = `${tab}|${topic}|${q}|${applied.join(",")}`;
   const seen = useMemo(() => new Set(watched.current), [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const seed = useMemo(() => daySeed(user?.id), [user?.id]);
   const followIds = following.data ?? [];
   const list: PlayerReel[] = useMemo(() => {
-    if (tab === "foryou") return forYouFeed(all, { interests, following: followIds, seen, seed });
+    if (tab === "foryou") return forYouFeed(all, { interests: applied, following: followIds, seen, seed });
     if (tab === "following") return followingFeed(all, followIds);
     if (tab === "explore") return exploreFeed(all, followIds, seen);
     if (tab === "categories") return topic ? reelsInTopic(all, topic) : [];
     return searchReels(all, q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, tab, topic, q, interests, following.data, seen, seed]);
+  }, [all, tab, topic, q, applied, following.data, seen, seed]);
   const trending = useMemo(() => trendingTopics(all), [all]);
   const more = () => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); };
   const loadMore = query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} onClick={more} className="mx-auto mt-3 block min-h-11 rounded-full bg-muted px-5 text-sm font-bold">{query.isFetchingNextPage ? "Loading…" : "Load more reels"}</button> : null;
@@ -114,7 +144,7 @@ function ReelsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex h-[calc(100dvh-9.5rem)] min-h-[480px] w-full max-w-6xl flex-col px-0 sm:px-4 lg:h-[calc(100dvh-6rem)]">
+      <div ref={frame} className="mx-auto flex h-[calc(100dvh-14rem)] min-h-[420px] w-full max-w-6xl flex-col px-0 sm:px-4 lg:h-[calc(100dvh-8rem)]">
         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-2 sm:px-0">
           <h1 className="flex min-w-0 items-center gap-2 text-xl font-black tracking-tight"><Clapperboard className="h-5 w-5 shrink-0 text-highlight" /><span className="truncate">Reels</span></h1>
           <button type="button" onClick={() => setInterestsOpen(true)} aria-label={`Your interests${interests.length ? `, ${interests.length} chosen` : ""}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-muted px-4 text-xs font-bold"><SlidersHorizontal className="h-4 w-4" /><span className="hidden sm:inline">Interests</span>{interests.length > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{interests.length}</span>}</button>
