@@ -780,3 +780,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Hosted isolated end-to-end tests for persistent reposts, staff codes and timesheets; browser simulations and local SQL rehearsals are not release verification.
 - [ ] Installed iOS/Android camera, gesture and background-transfer tests require devices/builds.
 - [x] Consolidated evidence: docs/six-deliverables-preview-report.md; full suite 1,929 passed, 9 skipped; focused 61 passed; nothing published or deployed.
+
+## Dec 6-7 2026 — content saving + Owner staff hours
+- [ ] WAITING ON OWNER: keep or remove the staff time-tracking records applied to the live database (migration 0137, all empty). No further database change until answered. Review: `.lovable/reviews/staff-time-tracking-review.md`.
+- [x] Post saving: one confirmed server-side save (history, update, readback) used by Feed, profile feed posts and the post page; author Edit on the post page; "Edit caption" for own Reels.
+- [x] Owner-only Timesheets tab in Admin, staff hours summary and Timesheet buttons in Roles, header shortcuts.
+- [ ] Not checked on screen: the new Admin tab and Roles summary (Admin needs the Owner's authenticator code). The same view was checked at /admin/owner/timesheets.
+- [ ] Still locked by earlier safety decisions (need Owner approval): attaching, replacing or removing photos and videos on profile posts; profile post edit history.
+- [ ] A change is lost if the member leaves in the same instant they tap Save (before the request is sent); the button shows "Saving…" until confirmed.

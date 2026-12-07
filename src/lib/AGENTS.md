@@ -136,3 +136,5 @@
 - useAuth keeps the same user/session objects while the member is unchanged; effects depend on user?.id so repeated sign-in events do not reload page data.
 - Protected and personal media are fetched only near the screen and aborted when no longer wanted; the story viewer preloads one next photo through its own authorized request, held 30 seconds for one member and used once.
 - Back navigation uses the root NavigationBack tracker and session-keyed history (never history.length); the page-level control and Android Back share section fallbacks in backNavigation.ts.
+- Edits to a published post go only through saveOwnPost (postEdit.*): one request confirms ownership, keeps the previous wording, updates the same row and reads it back, because two browser-side writes lost changes and reported success on failure.
+- Staff time records are reachable only through the staff_*/owner_time_* database functions (no table grants or policies); Owner views check the owner role in the database, so screens never decide who may see hours.

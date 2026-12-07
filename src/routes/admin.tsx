@@ -11,8 +11,9 @@ import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { ORDER_MEMBER_COLUMNS } from "@/lib/orderAddresses";
 import { toast } from "sonner";
-import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search } from "lucide-react";
+import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search, Clock } from "lucide-react";
 import { SupportInbox } from "@/components/admin/SupportInbox";
+import { OwnerTimesheetsPanel } from "@/components/admin/OwnerTimesheetsPanel";
 import { OrderLookup } from "@/components/admin/OrderLookup";
 import { StaffPrivateAccessLog } from "@/components/admin/StaffPrivateAccessLog";
 import { SellerBadgesAdmin } from "@/components/admin/SellerBadgesAdmin";
@@ -59,8 +60,8 @@ const REPORT_GROUPS = [
   { key: "listings", label: "Listings", icon: Tag, types: ["listing"] },
 ] as const;
 
-type AdminTab = "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access" | "seller_badges" | "fraud_security";
-const ADMIN_TABS: AdminTab[] = ["reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access", "seller_badges", "fraud_security"];
+type AdminTab = "timesheets" | "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access" | "seller_badges" | "fraud_security";
+const ADMIN_TABS: AdminTab[] = ["timesheets", "reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access", "seller_badges", "fraud_security"];
 
 
 export const Route = createFileRoute("/admin")({
@@ -510,6 +511,14 @@ function Admin() {
                 <Car className="h-3.5 w-3.5" /> Vehicles
               </Link>
             )}
+            {isOwner && (
+              <button type="button" onClick={() => setTab("timesheets")} className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary ring-1 ring-primary/30 active:scale-[0.98]">
+                <Clock className="h-3.5 w-3.5" /> Staff Timesheets
+              </button>
+            )}
+            <Link to="/admin/timesheet" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
+              <Clock className="h-3.5 w-3.5" /> My timesheet
+            </Link>
             {isAdmin && (
             <Link to="/admin/performance" className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow-[var(--shadow-primary)] active:scale-[0.98]">
               <Gauge className="h-3.5 w-3.5" /> Performance
@@ -582,6 +591,7 @@ function Admin() {
             { key: "tutorials", label: "Tutorials", count: counts.tutorials, icon: Video, admin: true },
             { key: "audit", label: "Audit Log", icon: FileText, admin: true },
             { key: "beta", label: "Beta Invites", count: counts.beta, icon: Sparkles, admin: true },
+            ...(isOwner ? [{ key: "timesheets" as const, label: "Timesheets", icon: Clock, admin: true }] : []),
             ...(isOwner ? [{ key: "revenue" as const, label: "Revenue", icon: Crown, admin: true }] : []),
             { key: "seller_badges" as const, label: "Seller Badges", icon: ShieldCheck, admin: true },
             ...(isOwner ? [{ key: "private_access" as const, label: "Private Access Log", icon: ShieldCheck, admin: true }] : []),
@@ -985,6 +995,7 @@ function Admin() {
                     </div>
                   </div>
                   <button onClick={() => setActivityFor(r)} className="ml-auto mr-2 shrink-0 rounded-lg bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary">View activity →</button>
+                  {isOwner && <button onClick={() => setTab("timesheets")} className="mr-2 inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[10px] font-bold text-foreground"><Clock className="h-3 w-3" /> Timesheet</button>}
                   {r.role !== "owner" && (isOwner || r.role !== "admin") && (
                     <button onClick={() => removeRole(r.user_id, r.role)}
                       className="rounded-lg bg-destructive/20 p-1.5 text-destructive" title="Remove role">
@@ -1007,9 +1018,11 @@ function Admin() {
               {rolesListState === "ready" && roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No role assignments.</p>}
               <StaffActivityDrawer staff={activityFor} onOpenChange={(o) => { if (!o) setActivityFor(null); }} />
             </div>
+            {isOwner && <OwnerTimesheetsPanel compact onOpenFull={() => setTab("timesheets")} />}
           </div>
         )}
 
+        {tab === "timesheets" && isOwner && <OwnerTimesheetsPanel />}
         {tab === "tutorials" && isAdmin && <TutorialsAdmin />}
         {tab === "audit" && isAdmin && <AuditLogsAdmin />}
         {tab === "beta" && isAdmin && <BetaInvitesAdmin />}

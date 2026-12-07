@@ -10753,6 +10753,186 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_shift_activity: {
+        Row: {
+          interacted: boolean
+          minute: string
+          shift_id: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          interacted: boolean
+          minute: string
+          shift_id: string
+          staff_id: string
+        }
+        Update: {
+          interacted?: boolean
+          minute?: string
+          shift_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_shift_activity_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "staff_shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_shift_breaks: {
+        Row: {
+          ended_at: string | null
+          id: string
+          shift_id: string
+          staff_id: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ended_at?: string | null
+          id?: string
+          shift_id: string
+          staff_id: string
+          started_at?: string
+        }
+        Update: {
+          ended_at?: string | null
+          id?: string
+          shift_id?: string
+          staff_id?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_shift_breaks_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "staff_shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_shifts: {
+        Row: {
+          adjusted_by: string | null
+          adjusted_clock_in: string | null
+          adjusted_clock_out: string | null
+          clock_in: string
+          clock_out: string | null
+          created_at: string
+          from_correction: boolean
+          id: string
+          staff_id: string
+          staff_role: string
+          staff_time_shift_json: Json | null
+        }
+        ComputedFields: "staff_time_shift_json"
+        Insert: {
+          adjusted_by?: string | null
+          adjusted_clock_in?: string | null
+          adjusted_clock_out?: string | null
+          clock_in?: string
+          clock_out?: string | null
+          created_at?: string
+          from_correction?: boolean
+          id?: string
+          staff_id: string
+          staff_role: string
+        }
+        Update: {
+          adjusted_by?: string | null
+          adjusted_clock_in?: string | null
+          adjusted_clock_out?: string | null
+          clock_in?: string
+          clock_out?: string | null
+          created_at?: string
+          from_correction?: boolean
+          id?: string
+          staff_id?: string
+          staff_role?: string
+        }
+        Relationships: []
+      }
+      staff_time_corrections: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          original_clock_in: string | null
+          original_clock_out: string | null
+          reason: string
+          requested_clock_in: string
+          requested_clock_out: string
+          shift_id: string | null
+          staff_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          original_clock_in?: string | null
+          original_clock_out?: string | null
+          reason: string
+          requested_clock_in: string
+          requested_clock_out: string
+          shift_id?: string | null
+          staff_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          original_clock_in?: string | null
+          original_clock_out?: string | null
+          reason?: string
+          requested_clock_in?: string
+          requested_clock_out?: string
+          shift_id?: string | null
+          staff_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_time_corrections_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "staff_shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_time_policy_acks: {
+        Row: {
+          acknowledged_at: string
+          policy_version: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string
+          policy_version: number
+          user_id: string
+        }
+        Update: {
+          acknowledged_at?: string
+          policy_version?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       store_coupons: {
         Row: {
           active: boolean
@@ -14744,6 +14924,16 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string
       }
+      owner_time_corrections: { Args: { _status?: string }; Returns: Json[] }
+      owner_time_decide: {
+        Args: { _approve: boolean; _correction: string; _note: string }
+        Returns: Json
+      }
+      owner_time_shift_detail: { Args: { _shift: string }; Returns: Json }
+      owner_time_shifts: {
+        Args: { _from: string; _to: string }
+        Returns: Json[]
+      }
       payout_tier_pct: { Args: { _deliveries: number }; Returns: number }
       perf_slow_routes: {
         Args: { _limit?: number; _minutes?: number }
@@ -15314,6 +15504,46 @@ export type Database = {
           xp: number
         }[]
       }
+      staff_activity_ping: { Args: { _interacted: boolean }; Returns: boolean }
+      staff_break_end: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_break_start: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_clock_in: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_clock_out: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_time_acknowledge: { Args: { _version: number }; Returns: undefined }
+      staff_time_me: { Args: Record<PropertyKey, never>; Returns: string }
+      staff_time_my_corrections: {
+        Args: Record<PropertyKey, never>
+        Returns: Json[]
+      }
+      staff_time_my_shifts: {
+        Args: { _from: string; _to: string }
+        Returns: Json[]
+      }
+      staff_time_owner: { Args: Record<PropertyKey, never>; Returns: string }
+      staff_time_policy_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      staff_time_request_correction: {
+        Args: {
+          _clock_in: string
+          _clock_out: string
+          _reason: string
+          _shift: string
+        }
+        Returns: string
+      }
+      staff_time_role: { Args: { _uid: string }; Returns: string }
+      staff_time_shift_json: {
+        Args: {
+          s: Omit<
+            Database["public"]["Tables"]["staff_shifts"]["Row"],
+            Database["public"]["Tables"]["staff_shifts"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      staff_time_status: { Args: Record<PropertyKey, never>; Returns: Json }
       start_free_listing_boost: {
         Args: { _listing_id: string }
         Returns: {

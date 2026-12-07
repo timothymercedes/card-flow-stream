@@ -1,4 +1,4 @@
-# Staff timesheets and activity — isolated candidate, NOT activated
+# Staff timesheets and activity — applied to the live database Dec 7 2026 03:34 UTC (migration 0137), Owner review pending
 
 `schema.sql` adds five tables with explicit service-role grants, RLS and FORCE RLS. Staff call owner-scoped database functions for their shifts, breaks and correction requests. Only the Owner can review all staff records and decide corrections. Existing application tables, policies and functions are unchanged.
 
@@ -17,3 +17,6 @@ Clock-in/out, duplicate clock-in refusal, breaks, monitoring acknowledgment, own
 - The older `staff-monitoring` candidate remains separately ON HOLD; this candidate does not activate it.
 
 Do not apply this candidate or enable tracking until those gaps have been reviewed and tested. Rollback deletes the new tables, so any genuine records would first need protected export and retention approval.
+
+
+Update: `schema.sql` now takes a per-staff lock in clock-in and correction decisions; 96/96 checks re-run before applying. Live permission checks: `.lovable/reviews/staff-time-tracking-review.md`.

@@ -29,3 +29,4 @@
 - Profile picture and cover are edited only in PersonalImageEditor, one instance per mode, so neither can open or replace the other; it stores the new image before removing the one it replaces, and the picture also updates profiles.avatar_url so the rest of the app shows it.
 - The app header scrolls with the page (never sticky); --app-header-h tracks only the part still on screen, so sticky sidebars and the category sheet follow it.
 - Story rings come from StoryRing (one segment per story); in the viewer taps stay inside one creator and vertical swipes or Up/Down change creator.
+- Staff hours for the Owner render only through OwnerTimesheetsPanel (Admin Timesheets tab, Roles summary, /admin/owner/timesheets) so every place shows the same server-checked figures.

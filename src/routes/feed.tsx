@@ -17,6 +17,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { Button } from '@/components/ui/button';
 import { useQuery } from "@tanstack/react-query";
 import { loadFeedProfilePosts } from "@/lib/feedProfilePosts.functions";
+import { saveOwnPost } from "@/lib/postEdit.functions";
 import type { FeedProfilePost } from "@/lib/feedProfilePosts";
 import { PersonalVisitorMedia } from "@/components/PersonalVisitorMedia";
 import { RepostItemView, useReposts } from "@/components/PostShare";
@@ -78,6 +79,8 @@ function Feed() {
   const photoInput = useRef<HTMLInputElement>(null);
   // Posts made on personal profiles; the server decides which ones this viewer may see.
   const fetchProfilePosts = useServerFn(loadFeedProfilePosts);
+  const saveOwn = useServerFn(saveOwnPost);
+  const [savingId, setSavingId] = useState<string | null>(null);
   const profilePostsQuery = useQuery({ queryKey: ["feed-profile-posts", user?.id ?? "guest"], queryFn: () => fetchProfilePosts(), staleTime: 30_000, refetchInterval: 60_000 });
   const profilePosts = profilePostsQuery.data?.posts;
 
@@ -148,24 +151,29 @@ function Feed() {
   }
 
   async function toggleAllowComments(p: Post) {
-    if (!user || user.id !== p.user_id) return;
+    if (!user || user.id !== p.user_id || savingId) return;
     const next = !p.allow_comments;
-    await supabase.from("posts").update({ allow_comments: next }).eq("id", p.id);
-    load();
-    toast.success(next ? "Comments enabled" : "Comments disabled");
+    setSavingId(p.id);
+    try {
+      await saveOwn({ data: { source: "feed", id: p.id, allowComments: next } });
+      toast.success(next ? "Comments enabled" : "Comments disabled");
+      load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Your change could not be saved. Please try again."); }
+    finally { setSavingId(null); }
   }
 
+  // One request saves the edit and confirms it; the editor stays open with the text if it fails.
   async function saveEdit(p: Post) {
-    if (!user || user.id !== p.user_id) return;
+    if (!user || user.id !== p.user_id || savingId) return;
     if (!editText.trim() && !p.image_url) return toast.error("Caption required");
-    await supabase.from("post_edits").insert({
-      post_id: p.id, user_id: user.id,
-      prev_caption: p.caption, prev_image_url: p.image_url, action: "edit",
-    });
-    await supabase.from("posts").update({ caption: editText, allow_comments: editAllowComments }).eq("id", p.id);
-    setEditingId(null);
-    toast.success("Updated");
-    load();
+    setSavingId(p.id);
+    try {
+      await saveOwn({ data: { source: "feed", id: p.id, caption: editText, allowComments: editAllowComments } });
+      setEditingId(null);
+      toast.success("Changes saved");
+      load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Your change could not be saved. Please try again."); }
+    finally { setSavingId(null); }
   }
 
   async function remove(p: Post) {
@@ -525,8 +533,8 @@ function Feed() {
                       Allow comments
                     </label>
                     <div className="mt-2 flex gap-2">
-                      <button onClick={() => saveEdit(p)} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary py-1.5 text-xs font-bold text-primary-foreground"><Check className="h-3 w-3" /> Save</button>
-                      <button onClick={() => setEditingId(null)} className="rounded-lg bg-muted px-3 py-1.5 text-xs"><X className="h-3 w-3" /></button>
+                      <button onClick={() => saveEdit(p)} disabled={savingId === p.id} className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg bg-primary py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-60"><Check className="h-3 w-3" /> {savingId === p.id ? "Saving…" : "Save"}</button>
+                      <button aria-label="Cancel editing" disabled={savingId === p.id} onClick={() => setEditingId(null)} className="min-h-11 rounded-lg bg-muted px-3 py-1.5 text-xs"><X className="h-3 w-3" /></button>
                     </div>
                   </div>
                 ) : (
@@ -535,7 +543,7 @@ function Feed() {
                 {p.image_url && <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} />}
                 {p.image_url && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
-                {mine && <Button variant="ghost" size="sm" onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
+                {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
 
               </div>
             );

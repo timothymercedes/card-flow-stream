@@ -72,6 +72,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, view
           <div className="pointer-events-auto flex items-center gap-2">
             <Link to="/@{$username}" params={{ username: reel.username }} className="min-w-0 truncate text-sm font-black hover:underline">@{reel.username}</Link>
             {!reel.mine && <FollowButton userId={reel.userId} />}
+            {reel.mine && <Link to="/post/$kind/$id" params={{ kind: "profile", id: reel.postId }} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-background/70 px-3 text-xs font-bold backdrop-blur hover:underline">Edit caption</Link>}
           </div>
           {reel.caption && <p className="pointer-events-auto mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-sm">{captionParts(reel.caption).map((p, i) => p.tag ? <Link key={i} to="/reels" search={{ tab: "categories", topic: `#${p.tag}` }} className="font-bold text-primary hover:underline">{p.text}</Link> : <span key={i}>{p.text}</span>)}</p>}
         </div>

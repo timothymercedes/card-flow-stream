@@ -1,5 +1,7 @@
 import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { saveOwnPost } from '@/lib/postEdit.functions';
 import { Pencil, Trash2, Globe2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -16,18 +18,14 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
   const [text, setText] = useState('');
   const [audience, setAudience] = useState('public');
   const [busy, setBusy] = useState(false);
+  const saveOwn = useServerFn(saveOwnPost);
   if (!posts.length) return null;
 
   const save = async (p: FeedPost) => {
     if (!text.trim() && !p.image_url) return toast.error('Write something first.');
     setBusy(true);
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sign in again to edit.');
-      const audit = await supabase.from('post_edits').insert({ post_id: p.id, user_id: auth.user.id, prev_caption: p.caption, prev_image_url: p.image_url, action: 'edit' });
-      if (audit.error) throw audit.error;
-      const { error } = await supabase.from('posts').update({ caption: text.trim(), visibility: audience }).eq('id', p.id);
-      if (error) throw error;
+      await saveOwn({ data: { source: 'feed', id: p.id, caption: text, audience: audience as 'public' | 'followers' | 'friends' | 'only_me' } });
       toast.success('Post updated');
       setEditing(null);
       await onChanged();
