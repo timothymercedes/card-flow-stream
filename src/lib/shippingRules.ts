@@ -34,8 +34,16 @@ const CARD_CATEGORIES = new Set([
   "soccer", "star_wars", "flesh_and_blood", "union_arena", "tcg", "trading_cards",
 ]);
 
+/** Card games also arrive as display names ("Pokémon", "One Piece", "Yu-Gi-Oh!", "Magic: The Gathering"). */
+const CARD_CATEGORY_ALIASES = new Set([
+  ...[...CARD_CATEGORIES].map((k) => k.replace(/[^a-z0-9]/g, "")),
+  "magicthegathering", "disneylorcana", "weissschwarz", "dragonballsuper", "dragonballz", "sportscards", "tradingcardgames", "pokemontcg", "onepiecetcg",
+]);
+
+/** Accents, capitals, spaces and punctuation never decide whether something is a trading card. */
 export function isCardCategory(category?: string | null): boolean {
-  return CARD_CATEGORIES.has((category || "").toLowerCase().trim());
+  const compact = (category || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return compact.length > 0 && CARD_CATEGORY_ALIASES.has(compact);
 }
 
 export function classifyShipItem(input: {

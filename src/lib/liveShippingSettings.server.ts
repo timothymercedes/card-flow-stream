@@ -23,7 +23,8 @@ export async function loadLiveShipping(db: Db, sellerId: string): Promise<LiveSh
   return { installed, ...resolveLiveShipping(saved, last), version: saved && row ? Number(row.version) : null };
 }
 
-export type SaveLiveShippingResult = { ok: true; openShowsUpdated: boolean } | { ok: false; reason: "invalid" | "not_installed" };
+/** openShows = how many of the seller's shows that are open right now took the new shipping for their next sales. */
+export type SaveLiveShippingResult = { ok: true; openShowsUpdated: boolean; openShows: number } | { ok: false; reason: "invalid" | "not_installed" };
 
 /** Saves the settings for future sales. Existing orders and labels are never touched. */
 export async function saveLiveShipping(db: Db, sellerId: string, input: unknown, opts: { applyToOpenShows: boolean }): Promise<SaveLiveShippingResult> {
@@ -35,12 +36,13 @@ export async function saveLiveShipping(db: Db, sellerId: string, input: unknown,
     if (notInstalled(error)) return { ok: false, reason: "not_installed" };
     throw new Error("Shipping settings could not be saved.");
   }
-  let openShowsUpdated = false;
+  let openShowsUpdated = false, openShows = 0;
   if (opts.applyToOpenShows) {
     // A show that is still open uses the new shipping for its next sales only.
     const upd = await db.from("live_streams").update({ shipping_price: s.priceCents / 100, shipping_method: s.method })
-      .eq("seller_id", sellerId).is("ended_at", null).neq("status", "ended");
+      .eq("seller_id", sellerId).is("ended_at", null).neq("status", "ended").select("id");
     openShowsUpdated = !upd.error;
+    openShows = Array.isArray(upd.data) ? upd.data.length : 0;
   }
-  return { ok: true, openShowsUpdated };
+  return { ok: true, openShowsUpdated, openShows };
 }

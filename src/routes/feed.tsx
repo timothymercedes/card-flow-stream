@@ -5,9 +5,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { AppShell } from "@/components/AppShell";
-import { Pencil, Trash2, History, X, Check, Sparkles, ImagePlus, Newspaper, UserCheck, UserCircle, MessageCircle, Bookmark, Heart, Users, Radio, Hash, Compass, Settings, LifeBuoy, ScrollText } from "lucide-react";
+import { Pencil, Trash2, History, X, Check, Sparkles, ImagePlus, Video, Newspaper, UserCheck, UserCircle, MessageCircle, Bookmark, Heart, Users, Radio, Hash, Compass, Settings, LifeBuoy, ScrollText } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { queueFeedPhoto } from "@/lib/uploadTasks";
+import { queueFeedPhoto, queueFeedVideo } from "@/lib/uploadTasks";
+import { FEED_VIDEO_ACCEPT, feedVideoExtension, feedVideoFileProblem, feedVideoPath, isFeedVideoUrl } from "@/lib/feedVideo";
+import { makeReelPoster } from "@/lib/reelPoster";
 import { FEED_PHOTO_TYPES, feedPhotoFileProblem, feedPhotoPath } from "@/lib/feedPhoto";
 import { toast } from "sonner";
 import { StoryRail } from "@/components/StoryRail";
@@ -77,6 +79,10 @@ function Feed() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
+  // A regular video post. It stays a feed post; Reels are made on their own page.
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
   // Posts made on personal profiles; the server decides which ones this viewer may see.
   const fetchProfilePosts = useServerFn(loadFeedProfilePosts);
   const saveOwn = useServerFn(saveOwnPost);
@@ -91,12 +97,29 @@ function Feed() {
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
+  useEffect(() => {
+    if (!video) { setVideoUrl(null); return; }
+    const url = URL.createObjectURL(video);
+    setVideoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [video]);
+
   function choosePhoto(file: File | undefined) {
     if (photoInput.current) photoInput.current.value = "";
     if (!file) return;
     const problem = feedPhotoFileProblem(file);
     if (problem) { toast.error(problem); return; }
+    setVideo(null);
     setPhoto(file);
+  }
+
+  function chooseVideo(file: File | undefined) {
+    if (videoInput.current) videoInput.current.value = "";
+    if (!file) return;
+    const problem = feedVideoFileProblem(file);
+    if (problem) { toast.error(problem); return; }
+    setPhoto(null);
+    setVideo(file);
   }
 
   async function loadHype() {
@@ -124,10 +147,18 @@ function Feed() {
     if (!requireAuth("post to the feed")) return;
     if (!profile || posting) return;
     const text = caption.trim();
-    if (!text && !photo) return;
+    if (!text && !photo && !video) return;
     setPosting(true);
     try {
-      if (photo) {
+      if (video) {
+        const extension = feedVideoExtension(video.type);
+        if (!extension) throw new Error("Choose an MP4, MOV or WebM video.");
+        const path = feedVideoPath(profile.id, crypto.randomUUID(), extension);
+        // One small preview frame is made here for the automatic content check; the video itself uploads in the background.
+        const frame = await makeReelPoster(video).catch(() => null);
+        queueFeedVideo({ userId: profile.id, video, poster: frame?.blob ?? null, path, caption: text, allowComments: newAllowComments });
+        toast.message("Your video is uploading. You can keep browsing — we'll tell you when it's posted.");
+      } else if (photo) {
         const extension = FEED_PHOTO_TYPES[photo.type];
         if (!extension) throw new Error("Choose a JPG, PNG or WebP photo.");
         const path = feedPhotoPath(profile.id, crypto.randomUUID(), extension);
@@ -141,6 +172,7 @@ function Feed() {
       }
       setCaption("");
       setPhoto(null);
+      setVideo(null);
       setNewAllowComments(true);
       load();
     } catch (e) {
@@ -411,7 +443,7 @@ function Feed() {
               <span aria-hidden="true" className="mt-1 block h-10 w-10 overflow-hidden rounded-full bg-muted">
                 {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-black">{profile?.username?.[0]?.toUpperCase() ?? <UserCircle className="h-5 w-5 text-muted-foreground" />}</span>}
               </span>
-              <textarea aria-label="Write a post" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo ? "Write a caption..." : "Share an update with the community...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none border-0 border-b border-border bg-transparent px-1 py-2 text-sm outline-hidden transition-colors focus:border-primary disabled:opacity-50" />
+              <textarea aria-label="Write a post" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo || video ? "Write a caption..." : "Share an update with the community...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none border-0 border-b border-border bg-transparent px-1 py-2 text-sm outline-hidden transition-colors focus:border-primary disabled:opacity-50" />
             </div>
             {photoUrl && (
               <div className="relative mt-3 w-fit sm:ml-13">
@@ -419,10 +451,19 @@ function Feed() {
                 <Button type="button" variant="secondary" size="icon" aria-label="Remove photo" disabled={posting} className="absolute right-1 top-1 h-9 w-9" onClick={() => setPhoto(null)}><X /></Button>
               </div>
             )}
+            {videoUrl && (
+              <div className="relative mt-3 w-full max-w-md sm:ml-13">
+                <video src={videoUrl} controls playsInline preload="metadata" aria-label="Video to post" className="pb-video" />
+                <Button type="button" variant="secondary" size="icon" aria-label="Remove video" disabled={posting} className="absolute right-1 top-1 h-9 w-9" onClick={() => setVideo(null)}><X /></Button>
+                <p className="mt-1 text-[11px] text-muted-foreground">Posts as a regular video in the feed. For a full-screen vertical video, use Reels.</p>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
+                <input ref={videoInput} type="file" accept={FEED_VIDEO_ACCEPT} className="hidden" data-testid="feed-video-file" onChange={(e) => chooseVideo(e.target.files?.[0])} />
                 <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" data-testid="feed-photo-file" onChange={(e) => choosePhoto(e.target.files?.[0])} />
                 <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-9" disabled={!user || posting} onClick={() => photoInput.current?.click()}><ImagePlus />{photo ? "Change photo" : "Add photo"}</Button>
+                <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-9" disabled={!user || posting} onClick={() => videoInput.current?.click()}><Video />{video ? "Change video" : "Add video"}</Button>
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground lg:min-h-9">
                   <input
                     type="checkbox"
@@ -433,7 +474,7 @@ function Feed() {
                   Allow comments
                 </label>
               </div>
-              <button onClick={post} disabled={!user || posting || (!caption.trim() && !photo)} className="min-h-11 rounded-xl bg-primary px-7 text-sm font-bold text-primary-foreground shadow-(--shadow-primary) transition hover:brightness-110 disabled:opacity-50 disabled:shadow-none">{posting ? "Posting…" : "Post"}</button>
+              <button onClick={post} disabled={!user || !profile || posting || (!caption.trim() && !photo && !video)} className="min-h-11 rounded-xl bg-primary px-7 text-sm font-bold text-primary-foreground shadow-(--shadow-primary) transition hover:brightness-110 disabled:opacity-50 disabled:shadow-none">{posting ? "Posting…" : "Post"}</button>
             </div>
           </div>
 
@@ -541,7 +582,7 @@ function Feed() {
                   <FeedCaption text={p.caption} />
                 )}
                 {p.image_url && <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} />}
-                {p.image_url && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
+                {p.image_url && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
 

@@ -13,8 +13,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-VERSION = "1.1"
-DATE = "December 1, 2026"
+VERSION = "1.2"
+DATE = "December 7, 2026"
 TITLE = "Master Platform, Operations & Team Handbook"
 FD = "/usr/share/fonts/truetype/dejavu/"
 pdfmetrics.registerFont(TTFont("DV", FD + "DejaVuSans.ttf"))
@@ -260,7 +260,7 @@ note("Rule that must never be broken",
 p("The name TCG NEGOTIATOR is the owner's name for the PB Store division. It does not appear on the site today; screens and addresses say “PB Store”.")
 h2("1.3 How the business earns money")
 t(["Income", "Rule in the app", "Status"], [
- ["Marketplace buyer fee", "$1.23 once per checkout when the items total $20.00 or more (shipping and tax do not count toward the $20). Nothing under $20.", "{ACTIVE}"],
+ ["Marketplace buyer fee", "None. Buyers pay no Marketplace platform fee at any order size (removed by the owner on December 7, 2026).", "{ACTIVE}"],
  ["Live buyer fee", "2% of the items, capped at $5.00, on a buyer's first 5 paid transactions in a stream. $0 from the 6th.", "{ACTIVE}"],
  ["Seller commission", "5% on the first $500 a seller sells in a week, 8% above that. Week starts Monday 12:00 am Eastern.", "{ACTIVE}"],
  ["Tips and shoutouts", "The platform keeps 10% of each tip; the host receives the rest.", "{ACTIVE}"],
@@ -419,7 +419,7 @@ t(["", "PB Store / TCG NEGOTIATOR", "PB Bazaar", "Marketplace (for comparison)"]
  ["Who posts products", "Owner and admins only.", "Admins import and approve supplier products.", "Approved member sellers."],
  ["Who ships", "The company.", "The supplier, after staff approval.", "The member seller."],
  ["Pricing", "Fixed price set by staff.", "Supplier cost plus markup with a profit floor.", "Seller's choice."],
- ["Buyer platform fee", "None.", "None.", "$1.23 at $20+ / Live 2%."],
+ ["Buyer platform fee", "None.", "None.", "Marketplace none / Live 2%."],
  ["Seller commission", "None.", "None.", "5% / 8% weekly."],
  ["Local pickup", "No. Ships only.", "No. Partner shipping only.", "Yes, for verified sellers."],
  ["Today", "{NOT IN USE YET} 0 products", "{TEST ONLY} payments", "{ACTIVE}"],
@@ -544,9 +544,9 @@ chapter(8, "Fees, Commissions & Financial Rules")
 note("Scope", "These rules apply to Marketplace and Live only, in every department. PB Store / TCG NEGOTIATOR and PB Bazaar never use them. No staff member, including the owner, is exempt from fees when buying or selling.")
 h2("8.1 Master fee table")
 t(["Fee", "Paid by", "Amount", "Rule", "Status"], [
- ["Marketplace platform fee", "Buyer", "$1.23", "Once per checkout when items total $20.00 or more, before shipping and tax. $0 under $20.", "{ACTIVE}"],
+ ["Marketplace platform fee", "Buyer", "$0.00", "None. Buyers pay no Marketplace platform fee at any order size, accepted offers included (removed December 7, 2026).", "{ACTIVE}"],
  ["Live platform fee", "Buyer", "2%, max $5.00", "Per transaction, on the buyer's first 5 paid transactions in a stream. $0 after that. One payment equals one transaction, even if it covers several items.", "{ACTIVE}"],
- ["Card processing (Marketplace)", "Buyer", "Processor's rate", "Added so the charge covers items, platform fee, shipping, tax and insurance. Published as about 2.9% + $0.30.", "{ACTIVE}"],
+ ["Card processing (Marketplace)", "Buyer", "Processor's rate", "Added so the charge covers items, shipping, tax and insurance. Published as about 2.9% + $0.30.", "{ACTIVE}"],
  ["Card processing (Live)", "Buyer, then seller", "Processor's rate", "Buyer-paid on transactions 1–5 in a stream; absorbed by the seller from the 6th.", "{ACTIVE}"],
  ["Seller commission", "Seller", "5% / 8%", "5% on the first $500 of sales in a week; 8% on everything above. Week runs from Monday 12:00 am Eastern.", "{ACTIVE}"],
  ["VIP credit", "Seller receives", "Back to 5%", "A week with $6,500 or more in delivered sales earns a credit that brings that whole week down to 5%, after staff review.", "{ACTIVE}"],
@@ -573,9 +573,9 @@ n(["The seller's sales for one Monday-to-Sunday week reach $6,500.",
    "The credit is the commission charged minus 5% of the week's sales. Credits are added as new entries; nothing is rewritten, and refunds do not reverse them automatically."])
 h2("8.4 Buyer fee examples")
 t(["Purchase", "Platform fee", "Why"], [
- ["Marketplace, $19.99 of items", "$0.00", "Under $20."],
- ["Marketplace, $20.00 of items", "$1.23", "At the $20 line."],
- ["Marketplace cart, 3 sellers, $85 of items", "$1.23", "Once per checkout, recorded on the first order."],
+ ["Marketplace, $19.99 of items", "$0.00", "No Marketplace platform fee."],
+ ["Marketplace, $20.00 of items", "$0.00", "No Marketplace platform fee."],
+ ["Marketplace cart, 3 sellers, $85 of items", "$0.00", "No Marketplace platform fee."],
  ["Live, $40 win (1st transaction)", "$0.80", "2%."],
  ["Live, $300 win (2nd transaction)", "$5.00", "2% would be $6.00; capped at $5."],
  ["Live, any win (6th transaction in the same stream)", "$0.00", "Fee applies to the first 5 only."],
@@ -869,7 +869,7 @@ h2("15.1 Published policies")
 p("Four pages were corrected on December 1, 2026 to match what the app does. The corrected wording is in the working copy of the site and reaches customers at the next publish, which only the owner authorizes.")
 t(["Document", "Last updated", "Key points"], [
  ["Terms of Service", "May 4, 2026", "18+. One account per person. No fraud, fakes, harassment, auction manipulation or off-site deals. Bids are binding. The platform connects buyers and sellers and is not a party to the sale. Accounts may be warned, suspended or banned. Contact: support@pullbidlive.com."],
- ["Buyer Terms", "Dec 1, 2026 (corrected)", "Bids and instant wins are final. Pay within the cart window. Marketplace $1.23 fee at $20+; Live 2% fee capped at $5 on the first 5 transactions; sales tax collected at checkout; 4% international fee. No false chargebacks; use the dispute system first. Dispute time limits and the three-level appeal policy."],
+ ["Buyer Terms", "Dec 7, 2026 (updated)", "Bids and instant wins are final. Pay within the cart window. No Marketplace platform fee; Live 2% fee capped at $5 on the first 5 transactions; sales tax collected at checkout; 4% international fee. No false chargebacks; use the dispute system first. Dispute time limits and the three-level appeal policy."],
  ["Seller Agreement", "Dec 1, 2026 (corrected)", "Ship within 3 business days, live wins included; late flag at 24 hours and cancellation at 72 hours; tracking within 24 hours; 2–10 real photos, no AI images; no counterfeits; commission 5% / 8% weekly; payout levels 10 / 30 / 70 / 95% with 5% reserved; release timing; three-level appeal policy; the platform collects sales tax."],
  ["Seller & Live Host Agreement", "Dec 1, 2026 (corrected)", "Verification and admin approval before selling or going live; 3-business-day shipping; Live buyer fees and seller-absorbed processing from the 6th transaction; commission; payout levels; three-level appeal policy; prohibited items; no shill bidding; streams may be AI-moderated and recorded."],
  ["Community Guidelines", "May 6, 2026", "Be respectful, be honest, keep it legal and safe; no nudity, hate, threats, scams, weapons, drugs; report in the app; severe violations mean immediate permanent ban."],
@@ -996,7 +996,7 @@ t(["Problem", "How to recognise it", "Correct response"], [
  ["“I can't bid or check out.”", "Member has not accepted the current agreements, has no saved payment method, or has a buying limit.", "Ask them to accept the agreements and add a payment method. Check Buyer Risk for a limit; if there is one, point them to Appeals."],
  ["“I can't sell or go live.”", "The Stripe identity check is unfinished, the Seller Agreement is not accepted, or verification is pending.", "Tell them which step is open. Check Admin → Verifications."],
  ["“When am I charged?”", "—", "Auction wins are charged when the auction ends. Buy Now is charged at checkout."],
- ["“Why was I charged $1.23?”", "Marketplace order with items of $20 or more.", "Explain the fee: once per checkout at $20+. Not charged under $20."],
+ ["“Was I charged a Marketplace platform fee?”", "Buyer asks about a fee on a Marketplace order.", "There is none. Marketplace orders show items, shipping, sales tax and the card processing fee only."],
  ["“Why is my live fee different each time?”", "2% capped at $5 on the first 5 purchases in a stream.", "Explain the rule; the 6th purchase onward has no platform fee."],
  ["“My commission is more than 5%.”", "Seller passed $500 in sales this week.", "Explain 5% up to $500 and 8% above, resetting Monday 12:00 am Eastern."],
  ["“Why didn't I get the 3% rate?”", "Seller was not enrolled in the introductory offer.", "The offer is not automatic. Staff enroll eligible sellers in Fraud & Security → Promotions; pass the request to an admin."],

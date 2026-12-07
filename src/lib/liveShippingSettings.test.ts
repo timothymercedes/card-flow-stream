@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromLastShow, normalizeLiveShipping, presetFromMethod, resolveLiveShipping } from "./liveShippingSettings";
+import { fromLastShow, normalizeLiveShipping, presetFromMethod, recommendedLiveShipCents, resolveLiveShipping } from "./liveShippingSettings";
 import { loadLiveShipping, saveLiveShipping } from "./liveShippingSettings.server";
 
 const saved = { preset: "bubble" as const, method: "Bubble Mailer (tracked)", priceCents: 450, weightOz: 4 };
@@ -26,6 +26,24 @@ describe("persistent Live shipping settings", () => {
     expect(normalizeLiveShipping({ ...saved, method: "  " })).toBeNull();
     expect(normalizeLiveShipping({ ...saved, weightOz: 0 })).toBeNull();
     expect(normalizeLiveShipping({ ...saved, priceCents: 0 })).toMatchObject({ priceCents: 0 });
+  });
+});
+
+describe("Live shipping price suggestion", () => {
+  it("changes when the package changes", () => {
+    expect(recommendedLiveShipCents("stamp", 1)).toBe(78);
+    expect(recommendedLiveShipCents("pwe", 1)).toBe(99);
+    expect(recommendedLiveShipCents("bubble", 4)).toBe(475);
+    expect(recommendedLiveShipCents("small_box", 10)).toBe(685);
+  });
+  it("changes when the weight changes", () => {
+    expect(recommendedLiveShipCents("bubble", 8)).toBe(615);
+    expect(recommendedLiveShipCents("small_box", 32)).toBe(1375);
+    expect(recommendedLiveShipCents("pwe", 3)).toBe(157);
+  });
+  it("gives no suggestion for an unusable weight", () => {
+    expect(recommendedLiveShipCents("bubble", 0)).toBeNull();
+    expect(recommendedLiveShipCents("bubble", Number.NaN)).toBeNull();
   });
 });
 
@@ -70,7 +88,7 @@ describe("loading and saving", () => {
   });
   it("saving writes only the caller's row and only shows that are still open; orders are never written", async () => {
     const { db, calls } = fakeDb({});
-    expect(await saveLiveShipping(db, "seller-1", saved, { applyToOpenShows: true })).toEqual({ ok: true, openShowsUpdated: true });
+    expect(await saveLiveShipping(db, "seller-1", saved, { applyToOpenShows: true })).toEqual({ ok: true, openShowsUpdated: true, openShows: 0 });
     expect(calls[0]).toMatchObject({ table: "live_shipping_settings", op: "upsert", payload: { seller_id: "seller-1", price_cents: 450 } });
     expect(calls[1]).toMatchObject({ table: "live_streams", op: "update", payload: { shipping_price: 4.5, shipping_method: "Bubble Mailer (tracked)" } });
     expect(calls[1]!.filters).toEqual([["eq", "seller_id", "seller-1"], ["is", "ended_at", null], ["neq", "status", "ended"]]);

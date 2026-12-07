@@ -821,8 +821,21 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] $1.23 Marketplace buyer fee removed in Preview (owner decision Dec 7); Buyer Terms and Important Notice text updated.
 - [x] Checked with two temporary test members at 1440, 1280, 1024, 390 and 412 px: 21 social checks per size, Reel publish/play/share/delete at 1440 and 390, 13 pages walked at four sizes.
 - [ ] Not checked: real Edge/Safari/Firefox, real phones, the installed apps, a third account watching a follower's repost, opening the device's text and email apps, a real checkout after the fee removal.
-- [ ] Handbook document (scripts/handbook) still describes the $1.23 fee; regenerate when the owner wants the document updated.
-- [ ] Waiting on owner decision: should the feed composer accept videos directly (today videos are posted as Reels)?
-- [ ] Not started, next: Seller Hub Live shipping recalculation; cart "item sold" live alert.
+- [x] Handbook v1.2 regenerated without the $1.23 fee (Files: PullBid_Live_Master_Handbook_v1_2.pdf).
+- [x] Owner decided: the feed composer accepts regular videos; Reels stay separate. Built (see next section).
+- [x] Seller Hub Live shipping recalculation and cart "item sold" alert built (see next section).
 - [ ] Not started, needs owner review first (payment logic or live database change): accepted-offer total ($2.00 became $11.25); item marked sold only after payment plus 30-minute relist of unpaid accepted offers (database function + a check every 5 minutes); staff personal passcodes with Owner-approved reset (database addition, security work).
-- [ ] Waiting on owner decision: image-free test listings conflict with the 2-10 real photos rule; who may create them and where may they appear?
+- [x] Owner decided: no image-free public listings; 2-10 real photos stay required. A test-only method, if ever needed, must be isolated from real buyers (not built).
+
+## Dec 7 2026 (later) — five approved Preview changes (not published, no live database or payment-setting changes)
+- [x] Seller Hub Live shipping: price follows the package and weight, the seller's own price is kept, saving reports whether an open show took it; the Live room now accepts a Seller Hub change instead of writing its old price back.
+- [x] Cart: sold items stay with a red SOLD badge, leave the items/shipping/total, block checkout until removed; rechecked on live updates, on return to the page and every 20 seconds; the payment step refuses a sold item on the server too.
+- [x] Accepted offer total: cause of $2.00 -> $11.25 was a card stored under the display name "Pokémon" being shipped as a one-pound package ($9.25); card games are now recognised by name or key ($0.80). Item part locked to the offer; payment page lists Items / Shipping / Sales tax / Card processing fee and the lines must add up to the charge. No Marketplace platform fee.
+- [x] Feed composer: Add video (MP4, MOV, WebM up to 20 MB) posts a regular video; shown on feed, profile, post page, shared-post card and staff archive; never a Reel.
+- [x] Handbook v1.2 without the $1.23 fee.
+- [x] Also fixed: Post button did nothing if tapped before the account finished loading; floating Help/Messages buttons covered cart totals on phones.
+- [x] Checks: full suite 2,023 passed, 9 skipped; build OK; screen checks at 1440/1280/1024/412/390 (Chrome engine) and 1440/390 (Firefox engine).
+- [ ] Not checked: a real test-mode checkout (owner chose to skip), so the itemized payment page has not been seen on screen or accepted by the payment provider; Safari engine (the beta screen could not be passed in the test browser); real phones and installed apps; device text/email apps; Live room taking a Seller Hub change during an open show; pressing Save in the Seller Hub card; H.264 MP4 playback in the test browser.
+- [ ] 17 small test files (test-pattern photos and clips) remain in storage: 15 from this session's temporary test member, 2 from the earlier session. Their posts are deleted. Removing them needs the owner's approval (a live storage change).
+- [ ] Finding, needs owner decision: members cannot remove their own files in the pictures storage area (no read rule), so the app's "remove unfinished upload" step does nothing there; fixing it is a live storage-rule change.
+- [ ] Next, review documents only (nothing applied): (6) sold-only-after-payment + 30-minute relist: exact SQL, payment-confirmation changes, scheduled check, expiry and race protections; (7) staff personal passcodes with Owner-approved recovery: schema, hashing, lockout, authorization, reset, audit log.

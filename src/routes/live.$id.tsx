@@ -705,7 +705,7 @@ function LiveDetail() {
 
   // When the seller changes shipping on purpose, remember it for every later sale and show.
   useEffect(() => {
-    if (!isSeller || !liveShipReady || !shipPresetManualRef.current) return;
+    if (!isSeller || !liveShipReady || !shipPresetManualRef.current || adoptingShipRef.current) return;
     const weightOz = editWeightUnit === "lbs" ? (Number(editWeight) || 0) * 16 : Number(editWeight) || 0;
     const s = normalizeLiveShipping({ preset: editShipPreset, method: editShipMethod, priceCents: Math.round((Number(editShipPrice) || 0) * 100), weightOz });
     if (!s || liveShippingKey(s) === liveShipSavedKeyRef.current) return;
@@ -717,6 +717,36 @@ function LiveDetail() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSeller, liveShipReady, liveShipTouched, editShipPreset, editShipMethod, editShipPrice, editWeight, editWeightUnit]);
+
+  // Shipping changed for this open show from the Seller Hub (another tab or device): the room takes the new
+  // shipping instead of writing its older copy back over it.
+  const roomShipWriteRef = useRef<string | null>(null);
+  const seenStreamShipRef = useRef<string | null>(null);
+  const adoptingShipRef = useRef(false);
+  useEffect(() => {
+    if (!isSeller || !stream || !liveShipReady) return;
+    const key = `${Number((stream as any).shipping_price || 0)}|${(stream as any).shipping_method || ""}`;
+    const prev = seenStreamShipRef.current;
+    seenStreamShipRef.current = key;
+    if (prev === null || prev === key || key === roomShipWriteRef.current) return;
+    if (key === `${Number(editShipPrice) || 0}|${editShipMethod || ""}`) return;
+    adoptingShipRef.current = true;
+    setEditShipPrice(String(Number((stream as any).shipping_price || 0)));
+    setEditShipMethod((stream as any).shipping_method || "");
+    loadLiveShipping()
+      .then((r) => {
+        const s = r.settings;
+        if (!s || r.source !== "saved" || `${s.priceCents / 100}|${s.method}` !== key) return;
+        shipPresetManualRef.current = true;
+        setEditShipPreset(s.preset);
+        setEditWeight(String(s.weightOz));
+        setEditWeightUnit("oz");
+        liveShipSavedKeyRef.current = liveShippingKey(s);
+      })
+      .catch(() => {})
+      .finally(() => { adoptingShipRef.current = false; setLiveShipTouched((n) => n + 1); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(stream as any)?.shipping_price, (stream as any)?.shipping_method, isSeller, liveShipReady]);
 
   // 🆕 Auto-persist host's shipping price/method to live_streams whenever the
   // preset or weight changes — so buyers/viewers see the updated price in
@@ -730,6 +760,7 @@ function LiveDetail() {
       method === ((stream as any).shipping_method || "")
     ) return;
     const t = setTimeout(() => {
+      roomShipWriteRef.current = `${price}|${method}`;
       supabase
         .from("live_streams")
         .update({ shipping_price: price, shipping_method: method })

@@ -1,6 +1,7 @@
 // Persistent Live auction shipping settings. Pure and client-safe.
 // A Live seller sets shipping once; it is reused for every later sale and show until they change it.
 import { SHIPPING_PRESETS, type ShippingPresetKey } from "./shippingPresets";
+import { estimateParcelCents } from "./shippingRules";
 
 export const LIVE_SHIP_PRESETS: ShippingPresetKey[] = ["stamp", "pwe", "bubble", "small_box"];
 export const LIVE_SHIP_MAX_PRICE_CENTS = 50000;
@@ -46,3 +47,15 @@ export function resolveLiveShipping(saved: LiveShippingSettings | null, lastShow
 }
 
 export const liveShippingKey = (s: LiveShippingSettings) => `${s.preset}|${s.method}|${s.priceCents}|${s.weightOz}`;
+
+/**
+ * The suggested Live shipping price for a package and weight. Envelopes start at their set price and add the
+ * letter-mail step for each extra ounce; tracked mailers and boxes use the parcel estimate for their weight.
+ * It is only a suggestion: the seller always decides the price buyers pay.
+ */
+export function recommendedLiveShipCents(preset: ShippingPresetKey, weightOz: number): number | null {
+  if (!Number.isFinite(weightOz) || weightOz <= 0 || weightOz > LIVE_SHIP_MAX_WEIGHT_OZ) return null;
+  const p = SHIPPING_PRESETS[preset];
+  if (p.flatRate) return Math.round((p.flatPriceUsd ?? 0) * 100) + 29 * Math.max(0, Math.ceil(weightOz) - 1);
+  return estimateParcelCents(weightOz);
+}

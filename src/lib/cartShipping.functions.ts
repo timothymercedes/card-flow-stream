@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Apply combined, rule-based shipping to the caller's unpaid cart orders, per seller. */
+/** Apply combined, rule-based shipping to the caller's unpaid cart orders, per seller, and report which items have sold. */
 export const syncCartShipping = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -10,10 +10,17 @@ export const syncCartShipping = createServerFn({ method: "POST" })
     const { data } = await supabaseAdmin.from("orders")
       .select("id,amount,shipping_amount,quantity,listing_id,stream_id,created_at,ship_country,title,seller_id")
       .eq("buyer_id", context.userId).eq("payment_status", "awaiting_payment").limit(200);
+    // Items someone else has bought stay in the cart (marked sold) but never count toward shipping or the total.
+    const { findSoldOrderIds } = await import("./cartAvailability.server");
+    const rows = (data ?? []).map((o) => ({ ...o, buyer_id: context.userId }));
+    let soldOrderIds: string[] = [];
+    let availabilityKnown = true;
+    try { soldOrderIds = await findSoldOrderIds(supabaseAdmin, rows); } catch (e) { availabilityKnown = false; console.error("cart availability check failed", e); }
+    const sold = new Set(soldOrderIds);
     const bySeller = new Map<string, any[]>();
-    for (const o of data ?? []) { if (o.seller_id) bySeller.set(o.seller_id, [...(bySeller.get(o.seller_id) ?? []), o]); }
+    for (const o of rows) { if (o.seller_id && !sold.has(o.id)) bySeller.set(o.seller_id, [...(bySeller.get(o.seller_id) ?? []), o]); }
     for (const group of bySeller.values()) {
       try { await applyCombinedShipping(supabaseAdmin, group); } catch (e) { console.error("cart shipping sync failed", e); }
     }
-    return { ok: true };
+    return { ok: true, soldOrderIds, availabilityKnown };
   });

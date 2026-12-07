@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isFeedVideoUrl } from "@/lib/feedVideo";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,7 +52,8 @@ export function SharedPostCardView({ card, source, postId, compact = false }: { 
         <span className={`mt-0.5 block text-sm [overflow-wrap:anywhere] ${compact ? "line-clamp-2" : "line-clamp-4"}`}>{shareExcerpt(card.caption, compact ? 120 : 280) || (card.imageUrl || first ? "Shared a post" : "")}</span>
         <span className="mt-1 block text-[11px] text-muted-foreground">{new Date(card.createdAt).toLocaleDateString()} · Open post</span>
       </span>
-      {card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+      {card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span>
+        : card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
         : first?.kind === "image" ? <MediaThumb id={first.id} viewer={user?.id} />
         : first?.kind === "video" ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span> : null}
     </Link>

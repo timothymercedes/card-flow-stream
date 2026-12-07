@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode, resolveCardShip } from "./shippingRules";
+import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode, resolveCardShip, isCardCategory } from "./shippingRules";
 
 const card = (valueCents: number, quantity = 1) => ({ kind: "single_card" as const, quantity, valueCents });
 
@@ -97,5 +97,9 @@ describe("shipping rules", () => {
   it("older listings: a typed price means the seller's own price", () => {
     expect(resolveShipMode(undefined, 500)).toBe("flat");
     expect(resolveShipMode(undefined, 0)).toBe("carrier");
+  });
+  it("recognises card games by display name as well as by key", () => {
+    for (const c of ["pokemon", "Pokémon", "POKEMON", "One Piece", "one_piece", "Yu-Gi-Oh!", "Magic: The Gathering", "Disney Lorcana", "Sports"]) expect(isCardCategory(c)).toBe(true);
+    for (const c of ["", null, "funko", "electronics", "Home & Garden"]) expect(isCardCategory(c)).toBe(false);
   });
 });

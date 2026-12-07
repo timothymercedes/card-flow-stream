@@ -234,6 +234,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
       if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
     }
+    // An item someone else has already bought can never be paid for again.
+    {
+      const { findSoldOrderIds } = await import("./cartAvailability.server");
+      const { CART_SOLD_MESSAGE } = await import("./cartAvailability");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      if ((await findSoldOrderIds(supabaseAdmin, orderRows as any[])).length > 0) throw new Error(CART_SOLD_MESSAGE);
+    }
     // Shipping rules: one combined, rule-based shipping charge per seller package.
     {
       const { applyCombinedShipping } = await import("./shippingEnforce.server");
@@ -426,6 +433,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const buyerChargeTotal = fees.buyerTotal + totalShippingCents + totalTaxCents + insuranceCents;
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;
 
+    // The itemized charge: its lines must add up to exactly what is charged, or the payment does not start.
+    const { itemizedCharge } = await import("./checkoutBreakdown");
+    const breakdown = itemizedCharge({
+      itemsCents: fees.subtotalCents, shippingCents: totalShippingCents, taxCents: totalTaxCents, insuranceCents,
+      platformFeeCents: fees.platformFee, intlFeeCents: fees.intlFee, processingFeeCents: Number((fees as any).buyerProcessingFee ?? 0),
+    }, buyerChargeTotal);
+
     // Idempotency key bound to (buyer, sorted order ids, amount) — safe to retry.
     const idemKey = `pi:${userId}:${[...orderIds].sort().join(",")}:${buyerChargeTotal}`;
 
@@ -445,7 +459,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const session = await stripe.checkout.sessions.create({
       ui_mode: "embedded_page", mode: "payment", customer: customer.id,
       return_url: data.returnUrl,
-      line_items: [{ price_data: { currency: "usd", product_data: { name: orderRows.map(o => o.title).join(", ").slice(0, 250) }, unit_amount: buyerChargeTotal }, quantity: 1 }],
+      // One line per part of the charge, so the payment page shows the same breakdown as the order.
+      line_items: breakdown.filter((l) => l.cents > 0).map((l) => ({ price_data: { currency: "usd", product_data: { name: l.key === "items" ? (orderRows.map(o => o.title).join(", ").slice(0, 250) || l.label) : l.label }, unit_amount: l.cents }, quantity: 1 })),
       payment_intent_data: {
         description: orderRows.map(o => o.title).join(", ").slice(0, 250),
         ...(data.environment === "live" ? { application_fee_amount: applicationFeeWithTax, transfer_data: { destination: (sellerAcct as any).stripe_account_id } } : {}),
@@ -475,7 +490,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       },
       },
       metadata: { userId, buyer_id: userId, order_ids: orderIds.join(","), verification_only: String(data.environment === "sandbox") },
-    }, { idempotencyKey: `checkout:${data.environment}:${idemKey}` });
+    }, { idempotencyKey: `checkout:v2:${data.environment}:${idemKey}` });
     const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
     // Stamp the PI + computed commission/payout on every order in this group
@@ -573,6 +588,9 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       clientSecret: session.client_secret,
       sessionId: session.id,
       test: data.environment === "sandbox",
+      breakdown,
+      shippingCents: totalShippingCents,
+      insuranceCents,
       ...fees,
       taxCents: totalTaxCents,
       taxableSubtotalCents: totalTaxableCents,

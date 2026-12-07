@@ -5,6 +5,7 @@ import { preparePersonalMedia, removePersonalMedia } from "./personalProfileCand
 import { savePersonalLook } from "./personalCustomization.functions";
 import { publishStory } from "./storyPublish.functions";
 import { publishFeedPhoto } from "./feedPhoto.functions";
+import { publishFeedVideo } from "./feedVideo.functions";
 import { FEED_PHOTO_BUCKET } from "./feedPhoto";
 import { compressStoryImage, solidStoryImage, withTimeout } from "./storyUpload";
 import { storyBackground, type StoryOverlay } from "./stories";
@@ -156,6 +157,36 @@ export function registerUploadHandlers() {
     async cleanup(task) { if (!task.steps["tried"]) await supabase.storage.from(FEED_PHOTO_BUCKET).remove([payloadOf<FeedPayload>(task).path]); },
   });
 
+  // A regular video post in the Community Feed (not a Reel): stored first, then checked and posted by the server.
+  uploads.registerHandler("feed-video", {
+    async run(ctx) {
+      const p = payloadOf<FeedPayload>(ctx.task);
+      await ctx.step("stored", async () => {
+        ctx.setStatus("uploading", 0);
+        await uploadObject({ bucket: FEED_PHOTO_BUCKET, path: p.path, blob: need(ctx.files["video"]), contentType: p.contentType, signal: ctx.signal, onProgress: (f) => ctx.setProgress(f * 0.85) });
+        return true;
+      });
+      const triedBefore = ctx.task.steps["tried"] !== undefined;
+      const result = await ctx.step("published", async () => {
+        ctx.setStatus("saving", 0.9);
+        if (triedBefore) {
+          const url = supabase.storage.from(FEED_PHOTO_BUCKET).getPublicUrl(p.path).data.publicUrl;
+          const { data: already } = await supabase.from("posts").select("id").eq("user_id", ctx.task.userId).eq("image_url", url).maybeSingle();
+          if (already) return { ok: true, status: "approved", reason: "" };
+        }
+        await ctx.step("tried", async () => true);
+        const frame = ctx.files["poster"];
+        const poster = frame ? await blobToDataUrl(frame).catch(() => null) : null;
+        const res = await publishFeedVideo({ data: { path: p.path, caption: p.caption, allowComments: p.allowComments, poster: poster && poster.length <= 400_000 && poster.startsWith("data:image/jpeg;base64,") ? poster : null } });
+        return res.ok ? { ok: true, status: String(res.status), reason: "" } : { ok: false, status: "refused", reason: String(res.reason) };
+      });
+      if (!result.ok) throw fatal(`Video not posted: ${result.reason}`);
+      window.dispatchEvent(new Event("community-posts-changed"));
+      return result.status === "pending" ? "Your video is uploaded. Others will see it once it is reviewed." : "Your video has been posted.";
+    },
+    async cleanup(task) { if (!task.steps["tried"]) await supabase.storage.from(FEED_PHOTO_BUCKET).remove([payloadOf<FeedPayload>(task).path]); },
+  });
+
   // A Reel: the video is stored first, then the Reel is published. Its draft stays on this device until that succeeds.
   uploads.registerHandler("reel", {
     async run(ctx) {
@@ -232,6 +263,11 @@ export function queueStory(o: { userId: string; parts: Array<{ file: File | null
 export function queueFeedPhoto(o: { userId: string; photo: File; path: string; caption: string; allowComments: boolean }) {
   return uploads.enqueue({ userId: o.userId, kind: "feed-photo", label: "Feed post", fileName: o.photo.name, files: { photo: o.photo },
     payload: { path: o.path, caption: o.caption, allowComments: o.allowComments, contentType: o.photo.type }, dedupeKey: `feed:${o.userId}:${o.photo.name}:${o.photo.size}:${o.caption}` });
+}
+
+export function queueFeedVideo(o: { userId: string; video: File; poster: Blob | null; path: string; caption: string; allowComments: boolean }) {
+  return uploads.enqueue({ userId: o.userId, kind: "feed-video", label: "Feed video", fileName: o.video.name, files: o.poster ? { video: o.video, poster: o.poster } : { video: o.video },
+    payload: { path: o.path, caption: o.caption, allowComments: o.allowComments, contentType: (o.video.type.split(";")[0] ?? "").trim() }, dedupeKey: `feed-video:${o.userId}:${o.video.name}:${o.video.size}:${o.caption}` });
 }
 
 export const reelUploadKey = (draftId: string) => `reel:${draftId}`;

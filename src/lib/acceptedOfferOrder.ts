@@ -16,3 +16,17 @@ export function validateAcceptedOffer(c: AcceptedOfferCheck): { ok: true; amount
   const shipping = Math.max(0, Math.round(Number(c.listing.shipping_price || 0) * 100) / 100);
   return { ok: true, amount, shipping };
 }
+
+/**
+ * What the unpaid order stores for an accepted offer. The item part is always the accepted offer and
+ * shipping is added exactly once: `amount` is item + shipping, so item = amount - shipping_amount.
+ */
+export function offerOrderAmounts(offerAmount: number, shipping: number): { amount: number; shipping_amount: number } {
+  const itemCents = Math.round(offerAmount * 100), shipCents = Math.max(0, Math.round(shipping * 100));
+  return { amount: (itemCents + shipCents) / 100, shipping_amount: shipCents / 100 };
+}
+
+/** The item part of an order row in cents (its total minus its shipping). */
+export function orderItemCents(order: { amount: number | string; shipping_amount?: number | string | null }): number {
+  return Math.max(0, Math.round(Number(order.amount) * 100) - Math.round(Number(order.shipping_amount || 0) * 100));
+}

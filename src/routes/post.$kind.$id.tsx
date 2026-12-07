@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { FeedVideoItem } from "@/components/FeedPhotoItem";
+import { isFeedVideoUrl } from "@/lib/feedVideo";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -78,7 +80,7 @@ function PostPage() {
                   <div className="flex justify-end gap-2"><Button variant="outline" className="min-h-11" disabled={saving} onClick={() => setDraft(null)}>Cancel</Button><Button className="min-h-11" disabled={saving} onClick={() => void saveCaption()}>{saving ? "Saving…" : "Save changes"}</Button></div>
                 </div>
               ) : card.caption && <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{card.caption}</p>}
-              {card.imageUrl && <img src={card.imageUrl} alt={`Photo posted by @${card.authorUsername}`} className="mt-3 max-h-[70dvh] w-full rounded-lg object-contain" />}
+              {card.imageUrl && (isFeedVideoUrl(card.imageUrl) ? <FeedVideoItem src={card.imageUrl} caption={`Video posted by @${card.authorUsername}`} /> : <img src={card.imageUrl} alt={`Photo posted by @${card.authorUsername}`} className="mt-3 max-h-[70dvh] w-full rounded-lg object-contain" />)}
               {card.media.length > 0 && <div className={`mt-3 grid gap-2 overflow-hidden rounded-lg ${card.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{card.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user.id} />)}</div>}
               <SocialEngagement source={card.source} postId={card.postId} allowComments={card.allowComments} defaultOpen />
             </article>

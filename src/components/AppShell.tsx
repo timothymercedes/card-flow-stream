@@ -79,6 +79,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   usePresenceHeartbeat(user?.id);
   const onMessages = loc.pathname.startsWith("/messages");
   const onReels = loc.pathname === "/reels";
+  // The cart's totals sit at the right edge; the floating buttons would cover the amounts on phones.
+  const onCart = loc.pathname === "/cart";
   const tutorial = useTutorialMode();
   const { t } = useTranslation();
   const inbox = useInbox(user?.id, "dm-shell", !tutorial);
@@ -457,8 +459,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
 
       {/* ========== Global widgets ========== */}
       {/* Reels fill the screen and keep their buttons bottom-right, so the floating help and message buttons stay off that page. */}
-      {!tutorial && !onReels && <HelpBubble />}
-      {!tutorial && user && !onMessages && !onReels && <MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} />}
+      {!tutorial && !onReels && !onCart && <HelpBubble />}
+      {!tutorial && user && !onMessages && !onReels && !onCart && <MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} />}
       {!tutorial && <NotifyPrompt />}
       {!tutorial && <ReturnToLiveBadge />}
       {!tutorial && <FeedbackWidget />}
