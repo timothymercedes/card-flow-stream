@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStaffHours } from "@/hooks/useStaffHours";
 import { getMyTimesheet, getOwnerShiftDetail, getOwnerTimesheets, requestTimeCorrection } from "@/lib/staffTimesheet.functions";
-import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, correctionProblem, dayRange, easternDateTime, easternDayLabel, easternInstant, easternTime, easternWeekStart, formatDuration, formatHM, monthFirstDay, monthLabel, monthLastDay, monthWeeks, rangeTotals, shiftMonth, shiftTotals, sumDays, weekDays, type Correction, type DayRow, type Person, type Shift } from "@/lib/staffTimesheet";
+import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, correctionProblem, dayRange, easternDateTime, easternDayLabel, easternInstant, easternTime, easternWeekStart, formatDuration, formatHM, isTestRecord, TEST_RECORD_NOTE, monthFirstDay, monthLabel, monthLastDay, monthWeeks, rangeTotals, shiftMonth, shiftTotals, sumDays, weekDays, type Correction, type DayRow, type Person, type Shift } from "@/lib/staffTimesheet";
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 import { CorrectionHistoryRow } from "./TimeCorrectionCards";
 import { LifetimeHoursCard } from "./LifetimeHoursCard";
@@ -114,9 +114,10 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
   const weekOutside = monday < baseFrom, monthOutside = shiftMonth(month, -11) < baseFrom.slice(0, 7);
   const weekQ = useStaffHours(scope, monday, shiftCalendarDay(monday, 6), weekOutside);
   const monthQ = useStaffHours(scope, monthFirstDay(shiftMonth(month, -11)), monthLastDay(month), monthOutside);
-  const mineOnly = (rows: DayRow[] | undefined) => (rows ?? []).filter((r) => r.staff_id === person.id);
-  const baseRows = useMemo(() => mineOnly(base.data?.rows), [base.data, person.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const weekRows = weekOutside ? mineOnly(weekQ.data?.rows) : baseRows, monthRows = monthOutside ? mineOnly(monthQ.data?.rows) : baseRows;
+  const testRecord = isTestRecord(person.id);
+  const mineOnly = (d: { rows: DayRow[]; testRows: DayRow[] } | undefined) => ((testRecord ? d?.testRows : d?.rows) ?? []).filter((r) => r.staff_id === person.id);
+  const baseRows = useMemo(() => mineOnly(base.data), [base.data, person.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekRows = weekOutside ? mineOnly(weekQ.data) : baseRows, monthRows = monthOutside ? mineOnly(monthQ.data) : baseRows;
   const weekLoading = weekOutside ? weekQ.isPending : base.isPending, monthLoading = monthOutside ? monthQ.isPending : base.isPending;
 
   const [from, setFrom] = useState(thisMonday), [to, setTo] = useState(today);
@@ -152,6 +153,7 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {testRecord && <p role="status" data-testid="test-record-banner" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-sm"><strong>Test record.</strong> {TEST_RECORD_NOTE}</p>}
       <section aria-label="Personal overview" data-testid="personal-overview" className="pb-hero space-y-4 p-4 sm:p-5">
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0 space-y-2">

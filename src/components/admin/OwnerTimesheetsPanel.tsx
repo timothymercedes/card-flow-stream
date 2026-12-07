@@ -11,7 +11,7 @@ import { decideTimeCorrection, getOwnerTimesheets, getTimeReviewers, setTimeRevi
 import { CorrectionDecision, CorrectionHistoryRow, staffName as who } from "./TimeCorrectionCards";
 import { PersonalTimeDashboard } from "./PersonalTimeDashboard";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, clockStateLabel, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
-import { STAFF_ROLES, dayRange, easternDateTime, easternDayLabel, easternWeekStart, formatHM, monthFirstDay, monthLabel, monthLastDay, personLabel, shiftMonth, sumDays, weekDays, type Person } from "@/lib/staffTimesheet";
+import { STAFF_ROLES, dayRange, easternDateTime, easternDayLabel, easternWeekStart, formatHM, isTestRecord, TEST_RECORD_NOTE, monthFirstDay, monthLabel, monthLastDay, personLabel, shiftMonth, sumDays, weekDays, type Person } from "@/lib/staffTimesheet";
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 
 /** Owner only: who may decide the Owner's own correction requests. Appointments are kept after they end. */
@@ -79,7 +79,7 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
   const rows = hours.data?.rows ?? [];
   const team = useMemo(() => {
     const open = new Map((hours.data?.open ?? []).map((o) => [o.staff_id, o]));
-    return (hours.data?.people ?? []).map((p) => { const o = open.get(p.id); return { person: p, state: (o ? o.on_break ? "break" : "in" : "out") as ClockState, since: o?.since ?? null }; })
+    return (hours.data?.people ?? []).filter((p) => !isTestRecord(p.id)).map((p) => { const o = open.get(p.id); return { person: p, state: (o ? o.on_break ? "break" : "in" : "out") as ClockState, since: o?.since ?? null }; })
       .sort((a, b) => roleRank(a.person.role) - roleRank(b.person.role) || personLabel(a.person).localeCompare(personLabel(b.person)));
   }, [hours.data]);
 
@@ -109,7 +109,8 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
     </section>
   );
 
-  const chosen = team.find((t) => t.person.id === viewing);
+  const testRows = hours.data.testRows, tests = hours.data.people.filter((p) => isTestRecord(p.id));
+  const chosen = team.find((t) => t.person.id === viewing) ?? tests.filter((p) => p.id === viewing).map((p) => ({ person: p, state: "out" as ClockState, since: null }))[0];
   if (chosen) return (
     <div className="space-y-4">
       <Button variant="outline" className="min-h-11" onClick={() => setViewing(null)}><ArrowLeft className="h-4 w-4" />Back to team timesheets</Button>
@@ -181,6 +182,19 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
           )}
           <p className="mt-3 text-xs text-muted-foreground">Only you can see this. Hours are clocked time minus breaks, in Eastern Time. An account is always matched by its permanent account, so a changed username keeps the same records.</p>
         </section>
+
+      {tests.length > 0 && (
+        <section data-testid="test-records" className="pb-panel min-w-0 p-4 sm:p-5">
+          {panelHead(FileCheck2, "Test records — not counted", "Kept permanently, apart from your team")}
+          <p className="mt-2 text-sm text-muted-foreground">{TEST_RECORD_NOTE} The hours below are not part of any figure above or of anyone's lifetime hours.</p>
+          <ul className="mt-2 divide-y divide-border">{tests.map((p) => { const s = sumDays(testRows, baseFrom, today, p.id); return (
+            <li key={p.id} data-testid="test-record-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
+              <div className="min-w-0"><p className="truncate text-sm font-bold">{personLabel(p)}</p><p className="text-xs text-muted-foreground">{s.shifts} test shift{s.shifts === 1 ? "" : "s"} · {formatHM(s.working)} recorded, not counted</p></div>
+              <Button variant="outline" className="min-h-11" onClick={() => setViewing(p.id)}><Eye className="h-4 w-4" />View record</Button>
+            </li>
+          ); })}</ul>
+        </section>
+      )}
 
       <div className="grid gap-4 sm:gap-5 xl:grid-cols-2 xl:items-start">
         <section data-testid="needs-review" className="pb-panel min-w-0 p-4 sm:p-5">

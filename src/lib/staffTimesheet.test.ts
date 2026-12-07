@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { correctionDelta, dailyRows, formatHM, monthWeeks, personLabel, shiftMonth, sumDays, ACTIVITY_DISCLAIMER, activityLine, correctionDecider, rangeTotals, activitySummary, correctionProblem, easternInstant, easternWeekStart, formatDuration, MONITORING_NOTICE, shiftTotals, weekTotals, type Shift } from "./staffTimesheet";
+import { isTestRecord, splitTestShifts, correctionDelta, dailyRows, formatHM, monthWeeks, personLabel, shiftMonth, sumDays, ACTIVITY_DISCLAIMER, activityLine, correctionDecider, rangeTotals, activitySummary, correctionProblem, easternInstant, easternWeekStart, formatDuration, MONITORING_NOTICE, shiftTotals, weekTotals, type Shift } from "./staffTimesheet";
 
 const shift = (o: Partial<Shift>): Shift => ({ id: "s", staff_id: "u", staff_role: "admin", clock_in: "2026-12-07T14:00:00Z", clock_out: "2026-12-07T22:00:00Z", recorded_clock_in: "2026-12-07T14:00:00Z", recorded_clock_out: "2026-12-07T22:00:00Z",
   corrected: false, from_correction: false, breaks: [], interaction_minutes: 0, no_interaction_minutes: 0, pending_correction: false, ...o });
@@ -56,6 +56,15 @@ describe("staff timesheets", () => {
   });
   it("formats durations plainly", () => {
     expect([formatDuration(0), formatDuration(1790), formatDuration(3600), formatDuration(27000)]).toEqual(["0 min", "30 min", "1 h", "7 h 30 min"]);
+  });
+  it("keeps the two verification test records out of every employee and company total, and labels them", () => {
+    const TEST = "6b844d7a-7b5d-46ec-931d-5dd0b46b843e", OTHER = "5a83549c-d5e2-48b1-985c-a1d22e7608cb", REAL = "cebe3c3a-e2ec-4e1f-810d-da8b011da8f6";
+    expect([isTestRecord(TEST), isTestRecord(OTHER), isTestRecord(REAL)]).toEqual([true, true, false]);
+    const { real, test } = splitTestShifts([shift({ id: "a", staff_id: TEST }), shift({ id: "b", staff_id: OTHER }), shift({ id: "c", staff_id: REAL, clock_out: "2026-12-07T16:00:00Z" })]);
+    expect(sumDays(dailyRows(real, "2026-12-01", "2026-12-31", NOW), "2026-12-01", "2026-12-31")).toMatchObject({ working: 2 * 3600, shifts: 1 });
+    expect(sumDays(dailyRows(test, "2026-12-01", "2026-12-31", NOW), "2026-12-01", "2026-12-31")).toMatchObject({ working: 16 * 3600, shifts: 2 });
+    expect(personLabel({ id: TEST, username: null, name: null })).toBe("Test record 6b84");
+    expect(personLabel({ id: REAL, username: "timothymercedes", name: null })).toBe("@timothymercedes");
   });
 });
 

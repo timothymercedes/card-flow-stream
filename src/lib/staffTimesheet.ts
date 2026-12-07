@@ -127,6 +127,18 @@ export function correctionProblem(input: { start: string | null; end: string | n
   return null;
 }
 
+/**
+ * The two accounts created on December 6, 2026 only to check the time clock, since removed. Their records are
+ * permanent and stay in the database; they are labelled as test records and never enter an employee or company total.
+ */
+const TEST_RECORD_ACCOUNTS: ReadonlySet<string> = new Set(["6b844d7a-7b5d-46ec-931d-5dd0b46b843e", "5a83549c-d5e2-48b1-985c-a1d22e7608cb"]);
+export const isTestRecord = (staffId: string) => TEST_RECORD_ACCOUNTS.has(staffId);
+export const TEST_RECORD_NOTE = "Created while checking the time clock before launch. Not an employee's working time, and not counted in any total.";
+/** Separates employee shifts from the kept test records, so totals are built from employee shifts only. */
+export function splitTestShifts<T extends { staff_id: string }>(shifts: T[]): { real: T[]; test: T[] } {
+  return { real: shifts.filter((s) => !isTestRecord(s.staff_id)), test: shifts.filter((s) => isTestRecord(s.staff_id)) };
+}
+
 /** A staff account as shown on timesheets: always the signed-in account's id, with its current name, picture and role. */
 export type Person = { id: string; username: string | null; name: string | null; avatar_url: string | null; role: string | null };
 /** Recorded hours of one person on one Eastern calendar day, in seconds. `shifts` counts shifts that started that day. */
@@ -184,8 +196,8 @@ export function correctionDelta(c: Pick<Correction, "original_clock_in" | "origi
   return `${diff < 0 ? "−" : "+"}${formatHM(Math.abs(diff) / 1000)}`;
 }
 /** The name shown for an account: its display name, else its @username, else a short reference for a removed account. Never a full account id. */
-export const personLabel = (p: { username?: string | null; name?: string | null; id: string }) => p.name?.trim() || (p.username ? `@${p.username}` : `Former staff ${p.id.slice(0, 4)}`);
-export const personHandle = (p: { username?: string | null; id: string }) => p.username ? `@${p.username}` : `Removed account · ref ${p.id.slice(0, 4)}`;
+export const personLabel = (p: { username?: string | null; name?: string | null; id: string }) => isTestRecord(p.id) ? `Test record ${p.id.slice(0, 4)}` : p.name?.trim() || (p.username ? `@${p.username}` : `Former staff ${p.id.slice(0, 4)}`);
+export const personHandle = (p: { username?: string | null; id: string }) => isTestRecord(p.id) ? "Verification test · not an employee" : p.username ? `@${p.username}` : `Removed account · ref ${p.id.slice(0, 4)}`;
 
 /**
  * The first Eastern day any clock record can exist on: the time clock was added to the database in December 2026,
