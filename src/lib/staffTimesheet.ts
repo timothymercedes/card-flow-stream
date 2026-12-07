@@ -30,13 +30,15 @@ export type ShiftBreak = { started_at: string; ended_at: string | null };
 export type Shift = {
   id: string; staff_id: string; staff_role: string; clock_in: string; clock_out: string | null;
   recorded_clock_in: string; recorded_clock_out: string | null; corrected: boolean; from_correction: boolean;
-  breaks: ShiftBreak[]; interaction_minutes: number; no_interaction_minutes: number; pending_correction: boolean; username?: string | null;
+  breaks: ShiftBreak[]; interaction_minutes: number; no_interaction_minutes: number; pending_correction: boolean; username?: string | null; name?: string | null; avatar_url?: string | null;
   /** Staff actions the server wrote to the admin action history during the shift. Absent until the reviewer step is in the database. */
   recorded_actions?: number;
 };
-export type Correction = { id: string; shift_id: string | null; staff_id: string; original_clock_in: string | null; original_clock_out: string | null; requested_clock_in: string; requested_clock_out: string; reason: string; status: "pending" | "approved" | "rejected"; decided_at: string | null; decision_note: string | null; created_at: string; username?: string | null };
+export type Correction = { id: string; shift_id: string | null; staff_id: string; original_clock_in: string | null; original_clock_out: string | null; requested_clock_in: string; requested_clock_out: string; reason: string; status: "pending" | "approved" | "rejected"; decided_at: string | null; decision_note: string | null; created_at: string; username?: string | null; name?: string | null; avatar_url?: string | null;
+  /** Owner view only: who decided it. A person's own list never carries this; there the rule names the decider. */
+  decided_by?: string | null; decider_username?: string | null };
 export type TimeStatus = { installed: false } | { installed: true; is_staff: boolean; role?: string; is_owner?: boolean; acknowledged?: boolean; policy_version?: number; shift?: { id: string; clock_in: string; break_started_at: string | null } | null; now?: string; is_reviewer?: boolean; has_reviewer?: boolean | null }
-export type Reviewer = { id: string; staff_id: string; appointed_at: string; ended_at: string | null; active: boolean; username?: string | null };;
+export type Reviewer = { id: string; staff_id: string; appointed_at: string; ended_at: string | null; active: boolean; username?: string | null; name?: string | null; avatar_url?: string | null };
 export type Totals = { clocked: number; breaks: number; working: number };
 
 const ms = (iso: string) => new Date(iso).getTime();
@@ -124,3 +126,63 @@ export function correctionProblem(input: { start: string | null; end: string | n
   if (input.reason.trim().length < 10) return "Explain the correction in a sentence.";
   return null;
 }
+
+/** A staff account as shown on timesheets: always the signed-in account's id, with its current name, picture and role. */
+export type Person = { id: string; username: string | null; name: string | null; avatar_url: string | null; role: string | null };
+/** Recorded hours of one person on one Eastern calendar day, in seconds. `shifts` counts shifts that started that day. */
+export type DayRow = { day: string; staff_id: string; clocked: number; breaks: number; working: number; shifts: number };
+export type DaySum = Totals & { shifts: number };
+export const STAFF_ROLES = ["owner", "admin", "moderator", "support"] as const;
+
+/** Splits shifts into one row per person and Eastern day inside [fromDay, toDay]. A shift past midnight is divided between both days. */
+export function dailyRows(shifts: Shift[], fromDay: string, toDay: string, now: number): DayRow[] {
+  const midnights = new Map<string, number>();
+  const start = (day: string) => { let v = midnights.get(day); if (v == null) { v = ms(easternMidnight(day)); midnights.set(day, v); } return v; };
+  const rows = new Map<string, DayRow>();
+  for (const s of shifts) {
+    const first = easternDate(new Date(s.clock_in)), last = easternDate(new Date(s.clock_out ? ms(s.clock_out) : Math.max(now, ms(s.clock_in))));
+    for (let day = first < fromDay ? fromDay : first, i = 0; day <= last && day <= toDay && i < 3; day = shiftCalendarDay(day, 1), i++) {
+      const t = shiftTotals(s, now, start(day), start(shiftCalendarDay(day, 1)));
+      const key = `${s.staff_id}|${day}`, row = rows.get(key) ?? { day, staff_id: s.staff_id, clocked: 0, breaks: 0, working: 0, shifts: 0 };
+      row.clocked += t.clocked; row.breaks += t.breaks; row.working += t.working; if (day === first) row.shifts += 1;
+      if (row.clocked > 0 || row.shifts > 0) rows.set(key, row);
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
+/** Adds up day rows for an inclusive range of days, for one person or (no id) everyone in the rows. */
+export function sumDays(rows: DayRow[], fromDay: string, toDay: string, staffId?: string): DaySum {
+  const sum: DaySum = { clocked: 0, breaks: 0, working: 0, shifts: 0 };
+  for (const r of rows) if (r.day >= fromDay && r.day <= toDay && (!staffId || r.staff_id === staffId)) { sum.clocked += r.clocked; sum.breaks += r.breaks; sum.working += r.working; sum.shifts += r.shifts; }
+  return sum;
+}
+/** "2026-12" plus n months. */
+export function shiftMonth(month: string, n: number): string {
+  const d = new Date(`${month}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7);
+}
+export const monthFirstDay = (month: string) => `${month}-01`;
+export const monthLastDay = (month: string) => shiftCalendarDay(monthFirstDay(shiftMonth(month, 1)), -1);
+export const monthLabel = (month: string, long = false) => new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: long ? "long" : "short", ...(long ? { year: "numeric" as const } : {}) });
+/** The Monday-to-Sunday weeks that touch a month, each cut to the days inside the month. */
+export function monthWeeks(month: string): { from: string; to: string }[] {
+  const first = monthFirstDay(month), last = monthLastDay(month), weeks: { from: string; to: string }[] = [];
+  for (let monday = easternWeekStart(new Date(`${first}T17:00:00Z`)); monday <= last; monday = shiftCalendarDay(monday, 7)) {
+    const sunday = shiftCalendarDay(monday, 6); weeks.push({ from: monday < first ? first : monday, to: sunday > last ? last : sunday });
+  }
+  return weeks;
+}
+/** "6h 20m": the compact figure used on dashboard cards and charts. */
+export function formatHM(seconds: number): string {
+  const m = Math.max(0, Math.round(seconds / 60));
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+/** How much longer or shorter a correction would make the shift, or the whole length for a shift that was never clocked. */
+export function correctionDelta(c: Pick<Correction, "original_clock_in" | "original_clock_out" | "requested_clock_in" | "requested_clock_out">): string {
+  const asked = ms(c.requested_clock_out) - ms(c.requested_clock_in);
+  if (!c.original_clock_in || !c.original_clock_out) return formatHM(asked / 1000);
+  const diff = asked - (ms(c.original_clock_out) - ms(c.original_clock_in));
+  return `${diff < 0 ? "−" : "+"}${formatHM(Math.abs(diff) / 1000)}`;
+}
+/** The name shown for an account: its display name, else its @username, else a short reference for a removed account. Never a full account id. */
+export const personLabel = (p: { username?: string | null; name?: string | null; id: string }) => p.name?.trim() || (p.username ? `@${p.username}` : `Former staff ${p.id.slice(0, 4)}`);
+export const personHandle = (p: { username?: string | null; id: string }) => p.username ? `@${p.username}` : `Removed account · ref ${p.id.slice(0, 4)}`;

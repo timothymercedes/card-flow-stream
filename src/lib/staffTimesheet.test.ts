@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, rangeTotals, activitySummary, correctionProblem, easternInstant, easternWeekStart, formatDuration, MONITORING_NOTICE, shiftTotals, weekTotals, type Shift } from "./staffTimesheet";
+import { correctionDelta, dailyRows, formatHM, monthWeeks, personLabel, shiftMonth, sumDays, ACTIVITY_DISCLAIMER, activityLine, correctionDecider, rangeTotals, activitySummary, correctionProblem, easternInstant, easternWeekStart, formatDuration, MONITORING_NOTICE, shiftTotals, weekTotals, type Shift } from "./staffTimesheet";
 
 const shift = (o: Partial<Shift>): Shift => ({ id: "s", staff_id: "u", staff_role: "admin", clock_in: "2026-12-07T14:00:00Z", clock_out: "2026-12-07T22:00:00Z", recorded_clock_in: "2026-12-07T14:00:00Z", recorded_clock_out: "2026-12-07T22:00:00Z",
   corrected: false, from_correction: false, breaks: [], interaction_minutes: 0, no_interaction_minutes: 0, pending_correction: false, ...o });
@@ -91,5 +91,49 @@ describe("browser-reported interaction is never proof of work", () => {
     const overnight = shift({ clock_in: "2026-12-08T03:00:00Z", clock_out: "2026-12-08T07:00:00Z" }); // 10 PM to 2 AM Eastern
     expect(rangeTotals([overnight], "2026-12-07", "2026-12-07", 0).working).toBe(2 * 3600);
     expect(rangeTotals([overnight], "2026-12-07", "2026-12-08", 0).working).toBe(4 * 3600);
+  });
+});
+
+describe("staff time dashboard figures", () => {
+  it("splits a shift that crosses Eastern midnight between both days and counts it once", () => {
+    // 9 PM to 3 AM Eastern, with a 30 minute break after midnight.
+    const rows = dailyRows([shift({ clock_in: "2026-12-08T02:00:00Z", clock_out: "2026-12-08T08:00:00Z", breaks: [{ started_at: "2026-12-08T06:00:00Z", ended_at: "2026-12-08T06:30:00Z" }] })], "2026-12-01", "2026-12-31", NOW);
+    expect(rows).toEqual([
+      { day: "2026-12-07", staff_id: "u", clocked: 3 * 3600, breaks: 0, working: 3 * 3600, shifts: 1 },
+      { day: "2026-12-08", staff_id: "u", clocked: 3 * 3600, breaks: 1800, working: 3 * 3600 - 1800, shifts: 0 },
+    ]);
+    expect(sumDays(rows, "2026-12-01", "2026-12-31")).toEqual({ clocked: 6 * 3600, breaks: 1800, working: 6 * 3600 - 1800, shifts: 1 });
+  });
+  it("keeps each person's hours apart and shows nothing where nothing was recorded", () => {
+    const rows = dailyRows([shift({}), shift({ id: "t", staff_id: "v", clock_in: "2026-12-07T15:00:00Z", clock_out: "2026-12-07T17:00:00Z" })], "2026-12-01", "2026-12-31", NOW);
+    expect(sumDays(rows, "2026-12-07", "2026-12-07", "u").working).toBe(8 * 3600);
+    expect(sumDays(rows, "2026-12-07", "2026-12-07", "v").working).toBe(2 * 3600);
+    expect(sumDays(rows, "2026-12-07", "2026-12-07").working).toBe(10 * 3600);
+    expect(sumDays(rows, "2026-12-08", "2026-12-08")).toEqual({ clocked: 0, breaks: 0, working: 0, shifts: 0 });
+    expect(dailyRows([], "2026-12-01", "2026-12-31", NOW)).toEqual([]);
+  });
+  it("counts only the part of a shift inside the report dates", () => {
+    const rows = dailyRows([shift({ clock_in: "2026-12-01T02:00:00Z", clock_out: "2026-12-01T08:00:00Z" })], "2026-12-01", "2026-12-31", NOW);
+    expect(rows).toEqual([{ day: "2026-12-01", staff_id: "u", clocked: 3 * 3600, breaks: 0, working: 3 * 3600, shifts: 0 }]);
+  });
+  it("covers a month with Monday-to-Sunday weeks cut to the month", () => {
+    const weeks = monthWeeks("2026-12");
+    expect(weeks[0]).toEqual({ from: "2026-12-01", to: "2026-12-06" });
+    expect(weeks[weeks.length - 1]).toEqual({ from: "2026-12-28", to: "2026-12-31" });
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+  });
+  it("formats hours and correction differences", () => {
+    expect(formatHM(6 * 3600 + 20 * 60)).toBe("6h 20m");
+    expect(formatHM(0)).toBe("0h 00m");
+    const base = { original_clock_in: "2026-12-07T14:00:00Z", original_clock_out: "2026-12-07T22:00:00Z", requested_clock_in: "2026-12-07T14:00:00Z" };
+    expect(correctionDelta({ ...base, requested_clock_out: "2026-12-07T22:30:00Z" })).toBe("+0h 30m");
+    expect(correctionDelta({ ...base, requested_clock_out: "2026-12-07T21:00:00Z" })).toBe("−1h 00m");
+    expect(correctionDelta({ ...base, original_clock_in: null, original_clock_out: null, requested_clock_out: "2026-12-07T16:00:00Z" })).toBe("2h 00m");
+  });
+  it("never shows a full account id in place of a name", () => {
+    const id = "123e4567-e89b-12d3-a456-426614174000";
+    expect(personLabel({ id, username: "alex", name: "Alex Rivera" })).toBe("Alex Rivera");
+    expect(personLabel({ id, username: "alex", name: null })).toBe("@alex");
+    expect(personLabel({ id, username: null, name: null })).not.toContain(id);
   });
 });

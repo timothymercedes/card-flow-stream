@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { timeRpc, withUsernames } from "./staffTimesheet.server";
-import type { Correction, Reviewer, Shift, TimeStatus } from "./staffTimesheet";
+import { loadProfiles, monthChunks, timeRpc, withDeciders, withUsernames } from "./staffTimesheet.server";
+import { dailyRows, dayRange, STAFF_ROLES, type Correction, type DayRow, type Person, type Reviewer, type Shift, type TimeStatus } from "./staffTimesheet";
 
 const range = z.object({ from: z.string().datetime(), to: z.string().datetime() }).strict();
 
@@ -55,7 +55,7 @@ export const getOwnerTimesheets = createServerFn({ method: "POST" }).middleware(
       timeRpc<Shift[]>(context.supabase, "owner_time_shifts", { _from: data.from, _to: data.to }),
       timeRpc<Correction[]>(context.supabase, "owner_time_corrections", { _status: null }),
     ]);
-    const corrections = await withUsernames(context.supabase, all.data ?? []);
+    const corrections = await withDeciders(context.supabase, await withUsernames(context.supabase, all.data ?? []));
     return { installed: shifts.installed, error: shifts.error ?? all.error, viewerId: context.userId,
       shifts: await withUsernames(context.supabase, shifts.data ?? []), corrections, pending: corrections.filter((c) => c.status === "pending") };
   });
@@ -105,4 +105,37 @@ export const getOwnerShiftDetail = createServerFn({ method: "POST" }).middleware
   .handler(async ({ data, context }) => {
     const res = await timeRpc<ShiftDetail>(context.supabase, "owner_time_shift_detail", { _shift: data.id });
     return { error: res.error, detail: res.data };
+  });
+
+export type HoursDaily = { installed: boolean; error: string | null; truncated: boolean; now: string; viewerId: string; rows: DayRow[]; people: Person[];
+  /** Team view only: who is clocked in right now. */ open: { staff_id: string; since: string; on_break: boolean }[]; rosterIncomplete: boolean };
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/**
+ * Recorded hours per person and Eastern day. "mine" reads only the caller's own shifts; "team" is refused by the
+ * database for anyone but the Owner, and only after that check passes are staff names and roles looked up.
+ */
+export const getHoursDaily = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ scope: z.enum(["mine", "team"]), from: day, to: day }).strict().refine((v) => v.from <= v.to && Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`) <= 400 * 86_400_000).parse(input))
+  .handler(async ({ data, context }): Promise<HoursDaily> => {
+    const team = data.scope === "team", fn = team ? "owner_time_shifts" : "staff_time_my_shifts", limit = team ? 2000 : 400;
+    const now = Date.now(), base = { truncated: false, now: new Date(now).toISOString(), viewerId: context.userId, rows: [], people: [], open: [], rosterIncomplete: false };
+    const parts = await Promise.all(monthChunks(data.from, data.to).map((c) => { const r = dayRange(c.from, c.to); return timeRpc<Shift[]>(context.supabase, fn, { _from: r.from, _to: r.to }); }));
+    if (parts.some((p) => !p.installed)) return { ...base, installed: false, error: null };
+    const failed = parts.find((p) => p.error);
+    if (failed) return { ...base, installed: true, error: failed.error };
+    const shifts = [...new Map(parts.flatMap((p) => p.data ?? []).map((s) => [s.id, s])).values()];
+    const result: HoursDaily = { ...base, installed: true, error: null, truncated: parts.some((p) => (p.data?.length ?? 0) >= limit), rows: dailyRows(shifts, data.from, data.to, now) };
+    const roles = new Map<string, string>();
+    if (team) {
+      // Reached only when the database accepted the caller as the Owner above.
+      const current = await timeRpc<Shift[]>(context.supabase, fn, { _from: result.now, _to: new Date(now + 1000).toISOString() });
+      result.open = (current.data ?? []).filter((s) => !s.clock_out).map((s) => ({ staff_id: s.staff_id, since: s.clock_in, on_break: s.breaks.some((b) => !b.ended_at) }));
+      const roster = await context.supabase.from("user_roles").select("user_id, role").in("role", [...STAFF_ROLES]);
+      result.rosterIncomplete = !!roster.error;
+      for (const r of roster.data ?? []) { const have = roles.get(r.user_id); if (!have || STAFF_ROLES.indexOf(r.role as typeof STAFF_ROLES[number]) < STAFF_ROLES.indexOf(have as typeof STAFF_ROLES[number])) roles.set(r.user_id, r.role); }
+    }
+    const ids = team ? [...new Set([...roles.keys(), ...result.rows.map((r) => r.staff_id), ...result.open.map((o) => o.staff_id)])] : [context.userId];
+    const profiles = await loadProfiles(context.supabase, ids);
+    result.people = ids.map((id) => { const p = profiles.get(id); return { id, username: p?.username ?? null, name: p?.full_name ?? null, avatar_url: p?.avatar_url ?? null, role: roles.get(id) ?? null }; });
+    return result;
   });

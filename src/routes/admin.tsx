@@ -92,6 +92,7 @@ function Admin() {
   const [rolesLoaded, setRolesLoaded] = useState(false);
   const [tab, setTab] = useState<AdminTab>(ADMIN_TABS.includes(search.tab as AdminTab) ? search.tab as AdminTab : "reports");
   const [openSupport, setOpenSupport] = useState(0);
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
   const [pendingVerifications, setPendingVerifications] = useState(0);
   const [disputes, setDisputes] = useState<any[]>([]);
   const [suspensions, setSuspensions] = useState<any[]>([]);
@@ -591,7 +592,7 @@ function Admin() {
             { key: "tutorials", label: "Tutorials", count: counts.tutorials, icon: Video, admin: true },
             { key: "audit", label: "Audit Log", icon: FileText, admin: true },
             { key: "beta", label: "Beta Invites", count: counts.beta, icon: Sparkles, admin: true },
-            ...(isOwner ? [{ key: "timesheets" as const, label: "Timesheets", icon: Clock, admin: true }] : []),
+            ...(isOwner ? [{ key: "timesheets" as const, label: "Time Tracking", icon: Clock, admin: true }] : []),
             ...(isOwner ? [{ key: "revenue" as const, label: "Revenue", icon: Crown, admin: true }] : []),
             { key: "seller_badges" as const, label: "Seller Badges", icon: ShieldCheck, admin: true },
             ...(isOwner ? [{ key: "private_access" as const, label: "Private Access Log", icon: ShieldCheck, admin: true }] : []),
@@ -995,7 +996,7 @@ function Admin() {
                     </div>
                   </div>
                   <button onClick={() => setActivityFor(r)} className="ml-auto mr-2 shrink-0 rounded-lg bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary">View activity →</button>
-                  {isOwner && <button onClick={() => setTab("timesheets")} className="mr-2 inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[10px] font-bold text-foreground"><Clock className="h-3 w-3" /> Timesheet</button>}
+                  {isOwner && <button onClick={() => { setSheetFor(r.user_id); setTab("timesheets"); }} className="mr-2 inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[10px] font-bold text-foreground"><Clock className="h-3 w-3" /> Timesheet</button>}
                   {r.role !== "owner" && (isOwner || r.role !== "admin") && (
                     <button onClick={() => removeRole(r.user_id, r.role)}
                       className="rounded-lg bg-destructive/20 p-1.5 text-destructive" title="Remove role">
@@ -1022,7 +1023,10 @@ function Admin() {
           </div>
         )}
 
-        {tab === "timesheets" && isOwner && <OwnerTimesheetsPanel />}
+        {tab === "timesheets" && isOwner && <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-black">Staff Time Tracking</h2><Link to="/admin/timesheet" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground"><Clock className="h-4 w-4" />My timesheet and clock</Link></div>
+          <OwnerTimesheetsPanel key={sheetFor ?? "team"} {...(sheetFor ? { initialStaff: sheetFor } : {})} />
+        </div>}
         {tab === "tutorials" && isAdmin && <TutorialsAdmin />}
         {tab === "audit" && isAdmin && <AuditLogsAdmin />}
         {tab === "beta" && isAdmin && <BetaInvitesAdmin />}

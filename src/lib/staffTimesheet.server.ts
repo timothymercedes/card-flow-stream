@@ -16,10 +16,32 @@ export async function timeRpc<T>(db: unknown, fn: string, args?: Record<string, 
   if (error) return { installed: true, data: null, error: (KNOWN.find((m) => (error.message ?? "").includes(m)) ?? "This could not be completed. Nothing was changed") + "." };
   return { installed: true, data: data as T, error: null };
 }
-export async function withUsernames<T extends { staff_id: string; username?: string | null }>(db: unknown, rows: T[]): Promise<T[]> {
-  const ids = [...new Set(rows.map((r) => r.staff_id))];
-  if (!ids.length) return rows;
-  const names = await (db as { from(t: string): { select(c: string): { in(c: string, v: string[]): PromiseLike<{ data: { id: string; username: string | null }[] | null }> } } }).from("profiles").select("id,username").in("id", ids);
-  const by = new Map((names.data ?? []).map((p) => [p.id, p.username]));
-  return rows.map((r) => ({ ...r, username: by.get(r.staff_id) ?? null }));
+type ProfileRow = { id: string; username: string | null; full_name: string | null; avatar_url: string | null };
+type ProfileDb = { from(t: string): { select(c: string): { in(c: string, v: string[]): PromiseLike<{ data: ProfileRow[] | null }> } } };
+/** Current name and picture for account ids. The id stays the identity; a username is only ever a label. */
+export async function loadProfiles(db: unknown, ids: string[]): Promise<Map<string, ProfileRow>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return new Map();
+  const res = await (db as ProfileDb).from("profiles").select("id,username,full_name,avatar_url").in("id", unique);
+  return new Map((res.data ?? []).map((p) => [p.id, p]));
+}
+export async function withUsernames<T extends { staff_id: string; username?: string | null; name?: string | null; avatar_url?: string | null }>(db: unknown, rows: T[]): Promise<T[]> {
+  const by = await loadProfiles(db, rows.map((r) => r.staff_id));
+  return rows.map((r) => { const p = by.get(r.staff_id); return { ...r, username: p?.username ?? null, name: p?.full_name ?? null, avatar_url: p?.avatar_url ?? null }; });
+}
+/** Owner view: the username of whoever decided each correction. */
+export async function withDeciders<T extends { decided_by?: string | null; decider_username?: string | null }>(db: unknown, rows: T[]): Promise<T[]> {
+  const by = await loadProfiles(db, rows.flatMap((r) => r.decided_by ? [r.decided_by] : []));
+  return rows.map((r) => ({ ...r, decider_username: r.decided_by ? by.get(r.decided_by)?.username ?? null : null }));
+}
+/** Calendar-month pieces of an inclusive day range, so one long report never runs into a single read's row limit. */
+export function monthChunks(fromDay: string, toDay: string): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (let from = fromDay; from <= toDay;) {
+    const next = new Date(`${from.slice(0, 7)}-01T12:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
+    const first = next.toISOString().slice(0, 10), end = new Date(`${first}T12:00:00Z`); end.setUTCDate(end.getUTCDate() - 1);
+    const last = end.toISOString().slice(0, 10);
+    out.push({ from, to: last < toDay ? last : toDay }); from = first;
+  }
+  return out;
 }
