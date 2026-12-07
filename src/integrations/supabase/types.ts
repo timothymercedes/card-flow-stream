@@ -15565,6 +15565,10 @@ export type Database = {
         Args: { _from: string; _to: string }
         Returns: Json[]
       }
+      staff_time_notify: {
+        Args: { _body: string; _user: string }
+        Returns: undefined
+      }
       staff_time_owner: { Args: Record<PropertyKey, never>; Returns: string }
       staff_time_policy_version: {
         Args: Record<PropertyKey, never>
