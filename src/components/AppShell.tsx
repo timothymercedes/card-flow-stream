@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
+import { profileTabActive, profileTabTarget } from "@/lib/profileTab";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
@@ -123,8 +124,12 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const isActive = (to: string) =>
     loc.pathname === to || (to !== "/" && loc.pathname.startsWith(to));
 
-  // Mobile bottom tabs: keep to 5 essentials + More
+  // Mobile bottom tabs: the essentials, then Profile, then More
   const mobileTabs = PRIMARY.filter((t) => t.mobile);
+  const profileTab = profileTabTarget(!!user, profile?.username);
+  const onOwnProfile = profileTabActive(loc.pathname, !!user, profile?.username);
+  const profileTabClass = `flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${onOwnProfile ? "text-primary" : "text-muted-foreground"}`;
+  const profileTabInner = <><UserCircle className="h-5 w-5" aria-hidden="true" /><span className="max-w-full truncate">{t("nav.profile", "Profile")}</span></>;
 
   // Desktop nav: all primary + seller hub when applicable
   const DESKTOP_VISIBLE = ["/", "/live", "/market", "/shop", "/bazaar", "/vault"];
@@ -464,7 +469,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       >
         <div
           className="mx-auto grid w-full max-w-2xl"
-          style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 2}, minmax(0, 1fr))` }}
         >
           {mobileTabs.map((tab) => {
             const active = isActive(tab.to);
@@ -484,6 +489,13 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               </Link>
             );
           })}
+          {profileTab.kind === "profile" ? (
+            <Link to="/@{$username}" params={{ username: profileTab.username }} data-profile-tab aria-label={t("nav.profile", "Profile")} aria-current={onOwnProfile ? "page" : undefined} className={profileTabClass}>{profileTabInner}</Link>
+          ) : profileTab.kind === "setup" ? (
+            <Link to="/profile" data-profile-tab aria-label={t("nav.profile", "Profile")} aria-current={onOwnProfile ? "page" : undefined} className={profileTabClass}>{profileTabInner}</Link>
+          ) : (
+            <Link to="/auth" search={{ returnTo: "/profile" }} data-profile-tab aria-label={t("nav.profile", "Profile")} className={profileTabClass}>{profileTabInner}</Link>
+          )}
           <Button
             variant="ghost"
             type="button"
