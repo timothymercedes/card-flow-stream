@@ -137,3 +137,28 @@ describe("staff time dashboard figures", () => {
     expect(personLabel({ id, username: null, name: null })).not.toContain(id);
   });
 });
+
+import { lifetimeSummary } from "./staffTimesheet";
+describe("lifetimeSummary", () => {
+  const shift = (id: string, role: string, a: string, b: string, breaks: { started_at: string; ended_at: string | null }[] = []) =>
+    ({ id, staff_id: "u", staff_role: role, clock_in: a, clock_out: b, recorded_clock_in: a, recorded_clock_out: b, corrected: false, from_correction: false, breaks, interaction_minutes: 0, no_interaction_minutes: 0, pending_correction: false });
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  it("is zero with no earliest record when nothing was clocked", () => {
+    const l = lifetimeSummary([], [{ role: "owner", assigned_at: "2026-05-04T23:32:22Z" }], now);
+    expect(l.total.working).toBe(0); expect(l.earliest).toBeNull(); expect(l.byRole).toEqual([]); expect(l.sinceRole).toEqual({ role: "owner", assigned_at: "2026-05-04T23:32:22Z", working: 0 });
+  });
+  it("adds clocked time minus breaks, groups by role at clock-in and counts only time after the top role was assigned", () => {
+    const shifts = [
+      shift("1", "admin", "2026-12-08T14:00:00Z", "2026-12-08T18:00:00Z", [{ started_at: "2026-12-08T16:00:00Z", ended_at: "2026-12-08T16:30:00Z" }]),
+      shift("2", "owner", "2026-12-10T14:00:00Z", "2026-12-10T16:00:00Z"),
+    ];
+    const l = lifetimeSummary(shifts, [{ role: "admin", assigned_at: "2026-12-01T00:00:00Z" }, { role: "owner", assigned_at: "2026-12-09T00:00:00Z" }], now);
+    expect(l.total.working).toBe(5.5 * 3600); expect(l.shifts).toBe(2); expect(l.earliest).toBe("2026-12-08T14:00:00Z");
+    expect(l.byRole).toEqual([{ role: "owner", working: 7200, shifts: 1 }, { role: "admin", working: 3.5 * 3600, shifts: 1 }]);
+    expect(l.sinceRole).toEqual({ role: "owner", assigned_at: "2026-12-09T00:00:00Z", working: 7200 });
+  });
+  it("splits a shift that straddles the role assignment", () => {
+    const l = lifetimeSummary([shift("1", "admin", "2026-12-08T10:00:00Z", "2026-12-08T14:00:00Z")], [{ role: "owner", assigned_at: "2026-12-08T12:00:00Z" }], now);
+    expect(l.sinceRole?.working).toBe(7200); expect(l.total.working).toBe(4 * 3600);
+  });
+});

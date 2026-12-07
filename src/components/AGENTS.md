@@ -30,3 +30,4 @@
 - The app header scrolls with the page (never sticky); --app-header-h tracks only the part still on screen, so sticky sidebars and the category sheet follow it.
 - Story rings come from StoryRing (one segment per story); in the viewer taps stay inside one creator and vertical swipes or Up/Down change creator.
 - Staff Time Tracking: company-wide hours render only through OwnerTimesheetsPanel and one account's dashboard only through PersonalTimeDashboard (own records, or the Owner opening a team member); both add up day rows from getHoursDaily, so every screen shows the same server-checked figures and empty periods show an empty state, never sample numbers.
+- Staff lifetime hours come only from getLifetimeHours (recorded shifts since the time clock existed, grouped by staff_role kept on each shift); audit-history action counts are shown beside them as account use, never converted to hours, so no time is estimated.

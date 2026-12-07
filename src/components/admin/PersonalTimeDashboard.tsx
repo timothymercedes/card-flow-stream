@@ -10,6 +10,7 @@ import { getMyTimesheet, getOwnerShiftDetail, getOwnerTimesheets, requestTimeCor
 import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, correctionProblem, dayRange, easternDateTime, easternDayLabel, easternInstant, easternTime, easternWeekStart, formatDuration, formatHM, monthFirstDay, monthLabel, monthLastDay, monthWeeks, rangeTotals, shiftMonth, shiftTotals, sumDays, weekDays, type Correction, type DayRow, type Person, type Shift } from "@/lib/staffTimesheet";
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 import { CorrectionHistoryRow } from "./TimeCorrectionCards";
+import { LifetimeHoursCard } from "./LifetimeHoursCard";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
 
 const pad = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" });
@@ -178,6 +179,8 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
         {base.data?.truncated && <p role="status" className="text-xs font-semibold text-warning">There are more shifts in this period than one report can read, so these totals may be short. Choose a shorter range in the shift history for exact figures.</p>}
         <p className="text-xs text-muted-foreground">Hours are clocked time minus breaks, from the recorded clock only. All times are Eastern Time.</p>
       </section>
+
+      <LifetimeHoursCard staffId={scope === "team" ? person.id : null} you={you} weekWorking={base.data && !failed ? sumDays(baseRows, thisMonday, today).working : null} monthWorking={base.data && !failed ? monthSum.working : null} />
 
       <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
         <Section id="daily-hours" icon={BarChart3} title="Daily hours — last 7 days" sub={<>{easternDayLabel(monday)} to {easternDayLabel(shiftCalendarDay(monday, 6))} · week total <strong className="text-foreground">{formatHM(weekSum.working)}</strong></>}

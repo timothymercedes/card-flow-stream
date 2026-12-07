@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { loadProfiles, monthChunks, timeRpc, withDeciders, withUsernames } from "./staffTimesheet.server";
-import { dailyRows, dayRange, STAFF_ROLES, type Correction, type DayRow, type Person, type Reviewer, type Shift, type TimeStatus } from "./staffTimesheet";
+import { loadProfiles, monthChunks, priorAccountActivity, timeRpc, withDeciders, withUsernames } from "./staffTimesheet.server";
+import { easternDate } from "./easternReporting";
+import { dailyRows, dayRange, lifetimeSummary, STAFF_ROLES, TIME_TRACKING_FIRST_DAY, type Correction, type Lifetime, type RoleAssignment, type DayRow, type Person, type Reviewer, type Shift, type TimeStatus } from "./staffTimesheet";
 
 const range = z.object({ from: z.string().datetime(), to: z.string().datetime() }).strict();
 
@@ -138,4 +139,29 @@ export const getHoursDaily = createServerFn({ method: "POST" }).middleware([requ
     const profiles = await loadProfiles(context.supabase, ids);
     result.people = ids.map((id) => { const p = profiles.get(id); return { id, username: p?.username ?? null, name: p?.full_name ?? null, avatar_url: p?.avatar_url ?? null, role: roles.get(id) ?? null }; });
     return result;
+  });
+
+export type LifetimeHours = { installed: boolean; error: string | null; truncated: boolean; lifetime: Lifetime | null; assignments: RoleAssignment[]; rolesUnavailable: boolean;
+  /** Audit-history actions by this account, all time: evidence the account was used, never hours. Null when it could not be read. */
+  prior: { actions: number; first: string | null; last: string | null } | null; trackingStarted: string };
+/**
+ * Every recorded shift for one account since the time clock existed, added up for the lifetime report. With no
+ * staffId it is the caller's own record; another account's record is read through the Owner-only database read,
+ * which refuses everyone else before anything else is looked up.
+ */
+export const getLifetimeHours = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ staffId: z.string().uuid().optional() }).strict().parse(input))
+  .handler(async ({ data, context }): Promise<LifetimeHours> => {
+    const target = data.staffId ?? context.userId, team = target !== context.userId, fn = team ? "owner_time_shifts" : "staff_time_my_shifts", limit = team ? 2000 : 400;
+    const now = Date.now(), base = { truncated: false, lifetime: null, assignments: [], rolesUnavailable: false, prior: null, trackingStarted: TIME_TRACKING_FIRST_DAY };
+    const parts = await Promise.all(monthChunks(TIME_TRACKING_FIRST_DAY, easternDate(new Date(now))).map((c) => { const r = dayRange(c.from, c.to); return timeRpc<Shift[]>(context.supabase, fn, { _from: r.from, _to: r.to }); }));
+    if (parts.some((p) => !p.installed)) return { ...base, installed: false, error: null };
+    const failed = parts.find((p) => p.error);
+    if (failed) return { ...base, installed: true, error: failed.error };
+    // Reached only when the database accepted the caller as this account or as the Owner.
+    const shifts = [...new Map(parts.flatMap((p) => p.data ?? []).filter((s) => s.staff_id === target).map((s) => [s.id, s])).values()];
+    const roles = await context.supabase.from("user_roles").select("role, created_at").eq("user_id", target).in("role", [...STAFF_ROLES]);
+    const assignments = (roles.data ?? []).map((r) => ({ role: r.role as string, assigned_at: r.created_at as string }));
+    return { installed: true, error: null, truncated: parts.some((p) => (p.data?.length ?? 0) >= limit), lifetime: lifetimeSummary(shifts, assignments, now), assignments,
+      rolesUnavailable: !!roles.error, prior: await priorAccountActivity(target), trackingStarted: TIME_TRACKING_FIRST_DAY };
   });

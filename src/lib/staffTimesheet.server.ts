@@ -45,3 +45,27 @@ export function monthChunks(fromDay: string, toDay: string): { from: string; to:
   }
   return out;
 }
+
+/**
+ * Account actions already kept in the audit history (audit_logs and admin_action_log) for one account: how many and
+ * the first and last date. They show the account was used, never how long anyone worked. Call only after the
+ * caller is verified as that account or as the Owner; the privileged read returns counts and dates only.
+ */
+export async function priorAccountActivity(staffId: string): Promise<{ actions: number; first: string | null; last: string | null } | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const db = supabaseAdmin as unknown as { from(t: string): { select(c: string, o?: { count: "exact"; head?: boolean }): { eq(c: string, v: string): { order(c: string, o: { ascending: boolean }): { limit(n: number): PromiseLike<{ data: { created_at: string }[] | null; error: unknown }> } } & PromiseLike<{ count: number | null; error: unknown }> } } };
+  const one = async (table: string, col: string) => {
+    const [count, first, last] = await Promise.all([
+      db.from(table).select("id", { count: "exact", head: true }).eq(col, staffId),
+      db.from(table).select("created_at").eq(col, staffId).order("created_at", { ascending: true }).limit(1),
+      db.from(table).select("created_at").eq(col, staffId).order("created_at", { ascending: false }).limit(1),
+    ]);
+    if (count.error || first.error || last.error) return null;
+    return { actions: count.count ?? 0, first: first.data?.[0]?.created_at ?? null, last: last.data?.[0]?.created_at ?? null };
+  };
+  const parts = await Promise.all([one("audit_logs", "actor_id"), one("admin_action_log", "admin_id")]);
+  if (parts.some((p) => !p)) return null;
+  const ok = parts as { actions: number; first: string | null; last: string | null }[];
+  const dates = (k: "first" | "last") => ok.map((p) => p[k]).filter((d): d is string => !!d).sort();
+  return { actions: ok.reduce((n, p) => n + p.actions, 0), first: dates("first")[0] ?? null, last: dates("last").at(-1) ?? null };
+}

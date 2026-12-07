@@ -186,3 +186,33 @@ export function correctionDelta(c: Pick<Correction, "original_clock_in" | "origi
 /** The name shown for an account: its display name, else its @username, else a short reference for a removed account. Never a full account id. */
 export const personLabel = (p: { username?: string | null; name?: string | null; id: string }) => p.name?.trim() || (p.username ? `@${p.username}` : `Former staff ${p.id.slice(0, 4)}`);
 export const personHandle = (p: { username?: string | null; id: string }) => p.username ? `@${p.username}` : `Removed account · ref ${p.id.slice(0, 4)}`;
+
+/**
+ * The first Eastern day any clock record can exist on: the time clock was added to the database in December 2026,
+ * so no shift, before or after a role change, predates it. Lifetime reports read from here to today.
+ */
+export const TIME_TRACKING_FIRST_DAY = "2026-12-01";
+export type RoleAssignment = { role: string; assigned_at: string };
+export type Lifetime = {
+  total: Totals; shifts: number; earliest: string | null;
+  /** Hours grouped by the role the person held when they clocked in (kept on every shift). */
+  byRole: { role: string; working: number; shifts: number }[];
+  /** Hours worked since the person's highest current staff role was assigned. */
+  sinceRole: { role: string; assigned_at: string; working: number } | null;
+};
+/** Lifetime figures from recorded shifts only. Nothing is estimated: no shifts means zero hours and no earliest record. */
+export function lifetimeSummary(shifts: Shift[], assignments: RoleAssignment[], now: number): Lifetime {
+  const total: Totals = { clocked: 0, breaks: 0, working: 0 }, byRole = new Map<string, { role: string; working: number; shifts: number }>();
+  let earliest: string | null = null;
+  for (const s of shifts) {
+    const t = shiftTotals(s, now);
+    total.clocked += t.clocked; total.breaks += t.breaks; total.working += t.working;
+    const r = byRole.get(s.staff_role) ?? { role: s.staff_role, working: 0, shifts: 0 };
+    r.working += t.working; r.shifts += 1; byRole.set(s.staff_role, r);
+    if (!earliest || ms(s.clock_in) < ms(earliest)) earliest = s.clock_in;
+  }
+  const rank = (role: string) => { const i = STAFF_ROLES.indexOf(role as typeof STAFF_ROLES[number]); return i < 0 ? STAFF_ROLES.length : i; };
+  const top = [...assignments].filter((a) => rank(a.role) < STAFF_ROLES.length).sort((a, b) => rank(a.role) - rank(b.role) || ms(a.assigned_at) - ms(b.assigned_at))[0];
+  const sinceRole = top ? { role: top.role, assigned_at: top.assigned_at, working: shifts.reduce((sum, s) => sum + shiftTotals(s, now, ms(top.assigned_at)).working, 0) } : null;
+  return { total, shifts: shifts.length, earliest, byRole: [...byRole.values()].sort((a, b) => rank(a.role) - rank(b.role)), sinceRole };
+}
