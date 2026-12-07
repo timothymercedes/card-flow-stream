@@ -7,7 +7,7 @@ const reels = [
 ];
 describe("Reel topics", () => {
   it("files a reel under every named topic its hashtags match", () => {
-    expect(reelCategoryKeys("New pull! #collection #funny").sort()).toEqual(["collections", "comedy"]);
+    expect(reelCategoryKeys("New pull! #collection #funny").sort()).toEqual(["comedy", "grading-collecting"]);
   });
   it("files a reel with no named topic under Other and never forces a commercial topic", () => {
     expect(reelCategoryKeys("No tags at all")).toEqual(["other"]);

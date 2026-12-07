@@ -18,7 +18,11 @@ export async function loadFeedProfilePostsFor(db: Admin, viewerId: string | null
   if (shared.error || own.error) throw new Error('Profile posts unavailable.');
   const byId = new Map<string, RawFeedProfilePost>();
   for (const p of [...(shared.data ?? []), ...(own.data ?? [])] as RawFeedProfilePost[]) byId.set(p.id, p);
-  const posts = [...byId.values()];
+  return projectProfilePostsFor(db, viewerId, [...byId.values()]);
+}
+
+/** Applies the profile page's audience, follow, close-friend and block rules to already-selected posts. */
+export async function projectProfilePostsFor(db: Admin, viewerId: string | null, posts: RawFeedProfilePost[]): Promise<FeedProfilePost[]> {
   if (!posts.length) return [];
   const authors = [...new Set(posts.map(p => p.user_id))];
   const others = authors.filter(a => a !== viewerId);
@@ -46,4 +50,25 @@ export async function loadFeedProfilePostsFor(db: Admin, viewerId: string | null
     follows: column(follows.data, 'followee_id'),
     closeFriends: column(friends.data, 'owner_id'),
   });
+}
+
+export const REEL_PAGE_MEDIA = 60;
+/**
+ * One page of posts that carry a video, newest first, for Reels. It adds no audience rule of its own:
+ * "Only me" posts of other people are never read, and everything else goes through the same projection as the feed.
+ */
+export async function loadReelPostsFor(db: Admin, viewerId: string | null, before: string | null): Promise<{ posts: FeedProfilePost[]; nextBefore: string | null }> {
+  let videos = db.from('personal_social_media').select('post_id,created_at').eq('kind', 'video').eq('slot', 'post').not('post_id', 'is', null).order('created_at', { ascending: false }).limit(REEL_PAGE_MEDIA);
+  if (before) videos = videos.lt('created_at', before);
+  const media = await videos;
+  if (media.error) throw new Error('Reels unavailable.');
+  const rows = (media.data ?? []) as { post_id: string; created_at: string }[];
+  const ids = [...new Set(rows.map(r => r.post_id))];
+  if (!ids.length) return { posts: [], nextBefore: null };
+  const found = await db.from('personal_social_posts').select(FIELDS).in('id', ids);
+  if (found.error) throw new Error('Reels unavailable.');
+  const audiences = viewerId ? ['public', 'followers', 'friends'] : ['public'];
+  const allowed = ((found.data ?? []) as RawFeedProfilePost[]).filter(p => p.user_id === viewerId || audiences.includes(p.audience));
+  const posts = (await projectProfilePostsFor(db, viewerId, allowed)).filter(p => p.media.some(m => m.kind === 'video'));
+  return { posts, nextBefore: rows.length === REEL_PAGE_MEDIA ? rows[rows.length - 1]?.created_at ?? null : null };
 }
