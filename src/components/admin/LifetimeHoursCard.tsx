@@ -1,6 +1,6 @@
 import { Award } from "lucide-react";
 import { useLifetimeHours } from "@/hooks/useStaffHours";
-import { easternDateTime, formatHM } from "@/lib/staffTimesheet";
+import { activeSeconds, easternDateTime, formatHM, idlePercent } from "@/lib/staffTimesheet";
 import { RoleBadge } from "./TimeDashboardParts";
 
 const roleName = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
@@ -31,6 +31,7 @@ export function LifetimeHoursCard({ staffId, you, weekWorking, monthWorking }: {
             <div className="rounded-xl bg-muted/60 p-3"><dt className="text-xs text-muted-foreground">This week</dt><dd className="text-lg font-black tabular-nums">{weekWorking == null ? "—" : formatHM(weekWorking)}</dd></div>
             <div className="rounded-xl bg-muted/60 p-3"><dt className="text-xs text-muted-foreground">This month</dt><dd className="text-lg font-black tabular-nums">{monthWorking == null ? "—" : formatHM(monthWorking)}</dd></div>
           </dl>
+          {life.idle.monitored > 0 && <p data-testid="lifetime-idle" className="mt-3 rounded-xl bg-muted/60 p-3 text-sm">Since idle tracking began: confirmed idle <strong className="tabular-nums">{formatHM(life.idle.idle)}</strong> ({idlePercent(life.idle)}% of monitored shift time) · away / unverified <strong className="tabular-nums">{formatHM(life.idle.away)}</strong> · calculated active <strong className="tabular-nums text-primary">{formatHM(activeSeconds(life.idle))}</strong>. <span className="text-muted-foreground">None of this is taken off the verified hours above.</span></p>}
           <div className="mt-3">
             <p className="text-xs font-bold">Hours by role held at clock-in</p>
             {life.byRole.length ? <ul className="mt-1 flex flex-wrap gap-2">{life.byRole.map((r) => <li key={r.role} className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm"><RoleBadge role={r.role} /><span className="font-bold tabular-nums">{formatHM(r.working)}</span><span className="text-xs text-muted-foreground">{r.shifts} {r.shifts === 1 ? "shift" : "shifts"}</span></li>)}</ul>

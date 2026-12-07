@@ -11,6 +11,7 @@ import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, correctionProblem
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 import { CorrectionHistoryRow } from "./TimeCorrectionCards";
 import { LifetimeHoursCard } from "./LifetimeHoursCard";
+import { IdleReport, ShiftIdle } from "./IdleTimeParts";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
 
 const pad = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" });
@@ -184,6 +185,8 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
 
       <LifetimeHoursCard staffId={scope === "team" ? person.id : null} you={you} weekWorking={base.data && !failed ? sumDays(baseRows, thisMonday, today).working : null} monthWorking={base.data && !failed ? monthSum.working : null} />
 
+      <IdleReport rows={baseRows} staffId={scope === "team" ? person.id : null} today={today} thisMonday={thisMonday} thisMonth={thisMonth} baseFrom={baseFrom} />
+
       <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
         <Section id="daily-hours" icon={BarChart3} title="Daily hours — last 7 days" sub={<>{easternDayLabel(monday)} to {easternDayLabel(shiftCalendarDay(monday, 6))} · week total <strong className="text-foreground">{formatHM(weekSum.working)}</strong></>}
           action={<Stepper label="week" onPrev={() => { setMonday(shiftCalendarDay(monday, -7)); setWeekPick(null); }} onNext={() => { setMonday(shiftCalendarDay(monday, 7)); setWeekPick(null); }} nextDisabled={monday >= thisMonday} />}>
@@ -249,6 +252,7 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
                     {!!sh.breaks.length && <p className="text-xs"><Coffee className="mr-1 inline h-3.5 w-3.5 text-muted-foreground" />{sh.breaks.map((b) => `${easternTime(b.started_at)} – ${b.ended_at ? easternTime(b.ended_at) : "now"}`).join(", ")}</p>}
                     {(sh.corrected || sh.from_correction) && <p className="text-xs font-semibold text-primary">{sh.from_correction ? "Added by an approved correction (never clocked)." : `Corrected. First recorded as ${easternDateTime(sh.recorded_clock_in)} – ${sh.recorded_clock_out ? easternTime(sh.recorded_clock_out) : ""}; that record is kept.`}</p>}
                     {sh.pending_correction && <p className="text-xs font-semibold text-warning">A correction is waiting for {decider}.</p>}
+                    <ShiftIdle shift={sh} now={now} />
                     <p className="text-xs text-muted-foreground">{activityLine(sh, now)}</p>
                   </div>
                   {canCorrect && sh.clock_out && !sh.pending_correction && <Button variant="outline" className="min-h-11 shrink-0" onClick={() => setEditing(editing === sh.id ? null : sh.id)}><Pencil className="h-4 w-4" />Correct</Button>}

@@ -2,7 +2,8 @@
 // only from the clock. Detected interaction is shown beside them and is never subtracted from anything.
 import { easternDate, easternMidnight, shiftCalendarDay } from "./easternReporting";
 
-export const TIMESHEET_POLICY_VERSION = 1;
+/** The newest notice this code can show. Which one is shown and acknowledged is always the version the database reports. */
+export const TIMESHEET_POLICY_VERSION = 2;
 /** Shown to every staff member, who must acknowledge it before the first clock-in. */
 export const MONITORING_NOTICE = {
   recorded: [
@@ -33,11 +34,21 @@ export type Shift = {
   breaks: ShiftBreak[]; interaction_minutes: number; no_interaction_minutes: number; pending_correction: boolean; username?: string | null; name?: string | null; avatar_url?: string | null;
   /** Staff actions the server wrote to the admin action history during the shift. Absent until the reviewer step is in the database. */
   recorded_actions?: number;
+  /** False for a shift that began before idle collection existed or was added by a correction. Absent until idle tracking is in the database. */
+  idle_monitored?: boolean;
+  idle_periods?: IdlePeriod[];
 };
+/**
+ * One recorded stretch with no interaction in the staff area ("idle") or with the staff area in the background
+ * ("away", unverified). An incomplete period never has an end: its page stopped reporting, so it is flagged and not counted.
+ */
+export type IdlePeriod = { id: string; kind: "idle" | "away"; started_at: string; ended_at: string | null; last_confirmed_at: string; status: "open" | "complete" | "incomplete"; end_reason: string | null; flag_reason: string | null; threshold_seconds?: number };
+/** Seconds. `monitored` is the recorded shift time (clocked minus breaks) of shifts idle tracking covered; `flagged` counts periods needing review. */
+export type IdleSum = { idle: number; away: number; monitored: number; flagged: number };
 export type Correction = { id: string; shift_id: string | null; staff_id: string; original_clock_in: string | null; original_clock_out: string | null; requested_clock_in: string; requested_clock_out: string; reason: string; status: "pending" | "approved" | "rejected"; decided_at: string | null; decision_note: string | null; created_at: string; username?: string | null; name?: string | null; avatar_url?: string | null;
   /** Owner view only: who decided it. A person's own list never carries this; there the rule names the decider. */
   decided_by?: string | null; decider_username?: string | null };
-export type TimeStatus = { installed: false } | { installed: true; is_staff: boolean; role?: string; is_owner?: boolean; acknowledged?: boolean; policy_version?: number; shift?: { id: string; clock_in: string; break_started_at: string | null } | null; now?: string; is_reviewer?: boolean; has_reviewer?: boolean | null }
+export type TimeStatus = { installed: false } | { installed: true; is_staff: boolean; role?: string; is_owner?: boolean; acknowledged?: boolean; policy_version?: number; /** Present only once idle tracking is in the database. */ idle_threshold_seconds?: number; shift?: { id: string; clock_in: string; break_started_at: string | null } | null; now?: string; is_reviewer?: boolean; has_reviewer?: boolean | null }
 export type Reviewer = { id: string; staff_id: string; appointed_at: string; ended_at: string | null; active: boolean; username?: string | null; name?: string | null; avatar_url?: string | null };
 export type Totals = { clocked: number; breaks: number; working: number };
 
@@ -52,6 +63,44 @@ export function shiftTotals(shift: Shift, now: number, from = -Infinity, to = In
   const breaks = shift.breaks.reduce((sum, b) => { const b0 = Math.max(ms(b.started_at), start), b1 = Math.min(b.ended_at ? ms(b.ended_at) : now, end); return sum + (b1 > b0 ? overlap(b0, b1, from, to) : 0); }, 0);
   return { clocked: Math.round(clocked / 1000), breaks: Math.round(breaks / 1000), working: Math.round((clocked - breaks) / 1000) };
 }
+
+/**
+ * Idle and away time of a shift inside [from, to), kept apart from each other and from the recorded hours, which this
+ * never changes. Only completed periods (and the confirmed part of one in progress) are counted; a period with no
+ * recorded end is flagged instead. A stretch is counted once even if two records overlap, never inside a break, and
+ * idle can never exceed the recorded shift time; any such disagreement in the records is flagged, not guessed at.
+ */
+export function shiftIdle(shift: Shift, now: number, from = -Infinity, to = Infinity): IdleSum {
+  if (!shift.idle_monitored || !shift.idle_periods) return { idle: 0, away: 0, monitored: 0, flagged: 0 };
+  const start = ms(shift.clock_in), end = shift.clock_out ? ms(shift.clock_out) : Math.max(now, start);
+  const monitored = shiftTotals(shift, now, from, to).working;
+  const breaks = shift.breaks.map((b) => [Math.max(ms(b.started_at), start), Math.min(b.ended_at ? ms(b.ended_at) : now, end)] as const).filter(([a, b]) => b > a);
+  const within = (t: number) => t >= from && t < to;
+  let idle = 0, away = 0, flagged = 0, cursor = -Infinity;
+  for (const p of [...shift.idle_periods].sort((a, b) => ms(a.started_at) - ms(b.started_at))) {
+    const p0 = ms(p.started_at);
+    if (p.status === "incomplete") { if (within(p0)) flagged += 1; continue; }
+    const rawEnd = ms(p.ended_at ?? p.last_confirmed_at);
+    let a = Math.max(p0, start), problem = !(rawEnd >= p0);
+    const b = Math.min(rawEnd, end);
+    if (a < cursor) { problem = true; a = cursor; }
+    if (b > a) {
+      cursor = b;
+      let span = overlap(a, b, from, to);
+      for (const [b0, b1] of breaks) { const inside = overlap(Math.max(a, b0), Math.min(b, b1), from, to); if (Math.min(b, b1) > Math.max(a, b0)) problem = true; span -= inside; }
+      if (p.kind === "idle") idle += Math.max(0, span); else away += Math.max(0, span);
+    }
+    if (problem && within(p0)) flagged += 1;
+  }
+  let idleSeconds = Math.round(idle / 1000);
+  if (idleSeconds > monitored + 1) flagged += 1;
+  idleSeconds = Math.min(idleSeconds, monitored);
+  return { idle: idleSeconds, away: Math.round(away / 1000), monitored, flagged };
+}
+/** Calculated active time: recorded shift time minus confirmed idle time, never below zero. Away time is not part of it. */
+export const activeSeconds = (s: { idle: number; monitored: number }) => Math.max(0, s.monitored - s.idle);
+/** Idle as a share of recorded shift time, or null where nothing was monitored. */
+export const idlePercent = (s: { idle: number; monitored: number }) => s.monitored > 0 ? Math.min(100, Math.round((s.idle / s.monitored) * 1000) / 10) : null;
 
 /** Monday of the Eastern Time week containing `date`, as YYYY-MM-DD. */
 export function easternWeekStart(date: Date): string {
@@ -142,8 +191,8 @@ export function splitTestShifts<T extends { staff_id: string }>(shifts: T[]): { 
 /** A staff account as shown on timesheets: always the signed-in account's id, with its current name, picture and role. */
 export type Person = { id: string; username: string | null; name: string | null; avatar_url: string | null; role: string | null };
 /** Recorded hours of one person on one Eastern calendar day, in seconds. `shifts` counts shifts that started that day. */
-export type DayRow = { day: string; staff_id: string; clocked: number; breaks: number; working: number; shifts: number };
-export type DaySum = Totals & { shifts: number };
+export type DayRow = { day: string; staff_id: string; clocked: number; breaks: number; working: number; shifts: number } & IdleSum;
+export type DaySum = Totals & { shifts: number } & IdleSum;
 export const STAFF_ROLES = ["owner", "admin", "moderator", "support"] as const;
 
 /** Splits shifts into one row per person and Eastern day inside [fromDay, toDay]. A shift past midnight is divided between both days. */
@@ -155,7 +204,9 @@ export function dailyRows(shifts: Shift[], fromDay: string, toDay: string, now: 
     const first = easternDate(new Date(s.clock_in)), last = easternDate(new Date(s.clock_out ? ms(s.clock_out) : Math.max(now, ms(s.clock_in))));
     for (let day = first < fromDay ? fromDay : first, i = 0; day <= last && day <= toDay && i < 3; day = shiftCalendarDay(day, 1), i++) {
       const t = shiftTotals(s, now, start(day), start(shiftCalendarDay(day, 1)));
-      const key = `${s.staff_id}|${day}`, row = rows.get(key) ?? { day, staff_id: s.staff_id, clocked: 0, breaks: 0, working: 0, shifts: 0 };
+      const key = `${s.staff_id}|${day}`, row = rows.get(key) ?? { day, staff_id: s.staff_id, clocked: 0, breaks: 0, working: 0, shifts: 0, idle: 0, away: 0, monitored: 0, flagged: 0 };
+      const i = shiftIdle(s, now, start(day), start(shiftCalendarDay(day, 1)));
+      row.idle += i.idle; row.away += i.away; row.monitored += i.monitored; row.flagged += i.flagged;
       row.clocked += t.clocked; row.breaks += t.breaks; row.working += t.working; if (day === first) row.shifts += 1;
       if (row.clocked > 0 || row.shifts > 0) rows.set(key, row);
     }
@@ -164,8 +215,8 @@ export function dailyRows(shifts: Shift[], fromDay: string, toDay: string, now: 
 }
 /** Adds up day rows for an inclusive range of days, for one person or (no id) everyone in the rows. */
 export function sumDays(rows: DayRow[], fromDay: string, toDay: string, staffId?: string): DaySum {
-  const sum: DaySum = { clocked: 0, breaks: 0, working: 0, shifts: 0 };
-  for (const r of rows) if (r.day >= fromDay && r.day <= toDay && (!staffId || r.staff_id === staffId)) { sum.clocked += r.clocked; sum.breaks += r.breaks; sum.working += r.working; sum.shifts += r.shifts; }
+  const sum: DaySum = { clocked: 0, breaks: 0, working: 0, shifts: 0, idle: 0, away: 0, monitored: 0, flagged: 0 };
+  for (const r of rows) if (r.day >= fromDay && r.day <= toDay && (!staffId || r.staff_id === staffId)) { sum.clocked += r.clocked; sum.breaks += r.breaks; sum.working += r.working; sum.shifts += r.shifts; sum.idle += r.idle; sum.away += r.away; sum.monitored += r.monitored; sum.flagged += r.flagged; }
   return sum;
 }
 /** "2026-12" plus n months. */
@@ -207,6 +258,8 @@ export const TIME_TRACKING_FIRST_DAY = "2026-12-01";
 export type RoleAssignment = { role: string; assigned_at: string };
 export type Lifetime = {
   total: Totals; shifts: number; earliest: string | null;
+  /** Idle and away time since idle tracking began; never taken off `total`. */
+  idle: IdleSum;
   /** Hours grouped by the role the person held when they clocked in (kept on every shift). */
   byRole: { role: string; working: number; shifts: number }[];
   /** Hours worked since the person's highest current staff role was assigned. */
@@ -216,8 +269,10 @@ export type Lifetime = {
 export function lifetimeSummary(shifts: Shift[], assignments: RoleAssignment[], now: number): Lifetime {
   const total: Totals = { clocked: 0, breaks: 0, working: 0 }, byRole = new Map<string, { role: string; working: number; shifts: number }>();
   let earliest: string | null = null;
+  const idle: IdleSum = { idle: 0, away: 0, monitored: 0, flagged: 0 };
   for (const s of shifts) {
-    const t = shiftTotals(s, now);
+    const t = shiftTotals(s, now), i = shiftIdle(s, now);
+    idle.idle += i.idle; idle.away += i.away; idle.monitored += i.monitored; idle.flagged += i.flagged;
     total.clocked += t.clocked; total.breaks += t.breaks; total.working += t.working;
     const r = byRole.get(s.staff_role) ?? { role: s.staff_role, working: 0, shifts: 0 };
     r.working += t.working; r.shifts += 1; byRole.set(s.staff_role, r);
@@ -226,5 +281,5 @@ export function lifetimeSummary(shifts: Shift[], assignments: RoleAssignment[], 
   const rank = (role: string) => { const i = STAFF_ROLES.indexOf(role as typeof STAFF_ROLES[number]); return i < 0 ? STAFF_ROLES.length : i; };
   const top = [...assignments].filter((a) => rank(a.role) < STAFF_ROLES.length).sort((a, b) => rank(a.role) - rank(b.role) || ms(a.assigned_at) - ms(b.assigned_at))[0];
   const sinceRole = top ? { role: top.role, assigned_at: top.assigned_at, working: shifts.reduce((sum, s) => sum + shiftTotals(s, now, ms(top.assigned_at)).working, 0) } : null;
-  return { total, shifts: shifts.length, earliest, byRole: [...byRole.values()].sort((a, b) => rank(a.role) - rank(b.role)), sinceRole };
+  return { total, shifts: shifts.length, earliest, idle, byRole: [...byRole.values()].sort((a, b) => rank(a.role) - rank(b.role)), sinceRole };
 }

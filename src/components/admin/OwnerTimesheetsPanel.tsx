@@ -10,6 +10,7 @@ import { useStaffHours } from "@/hooks/useStaffHours";
 import { decideTimeCorrection, getOwnerTimesheets, getTimeReviewers, setTimeReviewer } from "@/lib/staffTimesheet.functions";
 import { CorrectionDecision, CorrectionHistoryRow, staffName as who } from "./TimeCorrectionCards";
 import { PersonalTimeDashboard } from "./PersonalTimeDashboard";
+import { TeamIdleReport } from "./IdleTimeParts";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, clockStateLabel, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
 import { STAFF_ROLES, dayRange, easternDateTime, easternDayLabel, easternWeekStart, formatHM, isTestRecord, TEST_RECORD_NOTE, monthFirstDay, monthLabel, monthLastDay, personLabel, shiftMonth, sumDays, weekDays, type Person } from "@/lib/staffTimesheet";
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
@@ -152,6 +153,8 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
           {trend.every((p) => p.value === 0) && emptyNote("No hours have been recorded in the last twelve months.")}
         </section>
       </div>
+
+        <TeamIdleReport rows={rows} team={team.map((t) => t.person)} viewerId={viewerId} today={today} thisMonday={thisMonday} thisMonth={thisMonth} baseFrom={baseFrom} onOpen={setViewing} />
 
         <section data-testid="team-timesheets" className="pb-panel min-w-0 p-4 sm:p-5">
           <div className="mb-3">{panelHead(Users, "Team timesheets", "Every account with a staff role, from your existing role system")}</div>

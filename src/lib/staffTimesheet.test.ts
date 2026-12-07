@@ -107,23 +107,23 @@ describe("staff time dashboard figures", () => {
   it("splits a shift that crosses Eastern midnight between both days and counts it once", () => {
     // 9 PM to 3 AM Eastern, with a 30 minute break after midnight.
     const rows = dailyRows([shift({ clock_in: "2026-12-08T02:00:00Z", clock_out: "2026-12-08T08:00:00Z", breaks: [{ started_at: "2026-12-08T06:00:00Z", ended_at: "2026-12-08T06:30:00Z" }] })], "2026-12-01", "2026-12-31", NOW);
-    expect(rows).toEqual([
+    expect(rows).toMatchObject([
       { day: "2026-12-07", staff_id: "u", clocked: 3 * 3600, breaks: 0, working: 3 * 3600, shifts: 1 },
       { day: "2026-12-08", staff_id: "u", clocked: 3 * 3600, breaks: 1800, working: 3 * 3600 - 1800, shifts: 0 },
     ]);
-    expect(sumDays(rows, "2026-12-01", "2026-12-31")).toEqual({ clocked: 6 * 3600, breaks: 1800, working: 6 * 3600 - 1800, shifts: 1 });
+    expect(sumDays(rows, "2026-12-01", "2026-12-31")).toMatchObject({ clocked: 6 * 3600, breaks: 1800, working: 6 * 3600 - 1800, shifts: 1 });
   });
   it("keeps each person's hours apart and shows nothing where nothing was recorded", () => {
     const rows = dailyRows([shift({}), shift({ id: "t", staff_id: "v", clock_in: "2026-12-07T15:00:00Z", clock_out: "2026-12-07T17:00:00Z" })], "2026-12-01", "2026-12-31", NOW);
     expect(sumDays(rows, "2026-12-07", "2026-12-07", "u").working).toBe(8 * 3600);
     expect(sumDays(rows, "2026-12-07", "2026-12-07", "v").working).toBe(2 * 3600);
     expect(sumDays(rows, "2026-12-07", "2026-12-07").working).toBe(10 * 3600);
-    expect(sumDays(rows, "2026-12-08", "2026-12-08")).toEqual({ clocked: 0, breaks: 0, working: 0, shifts: 0 });
+    expect(sumDays(rows, "2026-12-08", "2026-12-08")).toMatchObject({ clocked: 0, breaks: 0, working: 0, shifts: 0 });
     expect(dailyRows([], "2026-12-01", "2026-12-31", NOW)).toEqual([]);
   });
   it("counts only the part of a shift inside the report dates", () => {
     const rows = dailyRows([shift({ clock_in: "2026-12-01T02:00:00Z", clock_out: "2026-12-01T08:00:00Z" })], "2026-12-01", "2026-12-31", NOW);
-    expect(rows).toEqual([{ day: "2026-12-01", staff_id: "u", clocked: 3 * 3600, breaks: 0, working: 3 * 3600, shifts: 0 }]);
+    expect(rows).toMatchObject([{ day: "2026-12-01", staff_id: "u", clocked: 3 * 3600, breaks: 0, working: 3 * 3600, shifts: 0 }]);
   });
   it("covers a month with Monday-to-Sunday weeks cut to the month", () => {
     const weeks = monthWeeks("2026-12");

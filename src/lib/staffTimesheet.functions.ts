@@ -31,6 +31,23 @@ export const reportStaffActivity = createServerFn({ method: "POST" }).middleware
     return { installed: res.installed, recorded: res.data === true };
   });
 
+/** Idle and away periods reported by the staff area. The database decides whether anything is recorded and stamps its own clock. */
+export const reportIdle = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ op: z.enum(["begin", "confirm", "end"]), kind: z.enum(["idle", "away"]).optional(), session: z.string().uuid(), secondsAgo: z.number().int().min(0).max(31_536_000).optional() }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const res = data.op === "confirm" ? await timeRpc<unknown>(context.supabase, "staff_idle_confirm", { _session: data.session })
+      : data.op === "begin" ? await timeRpc<unknown>(context.supabase, "staff_idle_begin", { _kind: data.kind ?? "idle", _session: data.session, _seconds_ago: data.secondsAgo ?? 0 })
+      : await timeRpc<unknown>(context.supabase, "staff_idle_end", { _session: data.session, _seconds_ago: data.secondsAgo ?? 0 });
+    return { installed: res.installed, ok: res.installed && !res.error };
+  });
+/** Owner only (checked in the database): the inactivity threshold for periods that begin from now on. */
+export const setIdleThreshold = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ seconds: z.number().int().min(60).max(3600) }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const res = await timeRpc<unknown>(context.supabase, "owner_time_set_idle_threshold", { _seconds: data.seconds });
+    return { ok: res.installed && !res.error, error: res.installed ? res.error : "Idle tracking is not switched on yet." };
+  });
+
 export const getMyTimesheet = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input) => range.parse(input))
   .handler(async ({ data, context }) => {

@@ -18,6 +18,13 @@
 
 # Current work
 
+## Idle time tracking (Dec 7, 13:30 UTC) — preview only, database step NOT applied
+- [x] Idle rules, calculations, updated notice (version 2), idle detection in the staff area, personal and Owner idle reports
+- [x] Database candidate release-candidates/staff-timesheets-v4-idle: isolated rehearsal 310/310; app tests 1,980 passed
+- [x] Read-only Preview check as Owner (desktop + phone): idle shown as "not switched on", nothing recorded
+- [ ] Waiting on owner approval: apply database step 4 (everyone re-acknowledges the updated notice afterwards)
+- [ ] After approval: first real idle period checked on a real shift; multi-tab and phone-sleep behaviour on real devices
+
 ## Platform-wide redesign (Dec 6, 19:30 UTC) — preview only, not published
 - [x] Shared design kit (panels, page headers, cards, chips, 2/3/4/5 product grid)
 - [x] Community Feed three-column layout, story cards, Discover drawer on phones
