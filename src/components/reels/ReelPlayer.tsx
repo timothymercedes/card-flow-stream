@@ -12,7 +12,7 @@ export type PlayerReel = Reel & { reason?: FeedReason; matched?: string[] };
 const WINDOW = 6;
 
 /** Loads the video through the same permission check as the feed, only when the reel is close to the screen. */
-function useReelVideo(mediaId: string, viewer: string | undefined, near: boolean) {
+export function useReelVideo(mediaId: string, viewer: string | undefined, near: boolean) {
   const [state, setState] = useState<{ url?: string; failed?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

@@ -103,6 +103,7 @@ import { Route as MessagesUserIdRouteImport } from './routes/messages.$userId'
 import { Route as PreviewPersonalProfileRouteImport } from './routes/preview.personal-profile'
 import { Route as PreviewPersonalProfileCandidateRouteImport } from './routes/preview.personal-profile-candidate'
 import { Route as PreviewVaultPrivacyRouteImport } from './routes/preview.vault-privacy'
+import { Route as ReelsNewRouteImport } from './routes/reels_.new'
 import { Route as SellBulkRouteImport } from './routes/sell_.bulk'
 import { Route as SellerUsernameRouteImport } from './routes/seller.$username'
 import { Route as SellerInsightsRouteImport } from './routes/seller.insights'
@@ -632,6 +633,11 @@ const PreviewVaultPrivacyRoute = PreviewVaultPrivacyRouteImport.update({
   path: '/preview/vault-privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReelsNewRoute = ReelsNewRouteImport.update({
+  id: '/reels_/new',
+  path: '/reels/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SellBulkRoute = SellBulkRouteImport.update({
   id: '/sell_/bulk',
   path: '/sell/bulk',
@@ -999,6 +1005,7 @@ export interface FileRoutesByFullPath {
   '/preview/personal-profile': typeof PreviewPersonalProfileRoute
   '/preview/personal-profile-candidate': typeof PreviewPersonalProfileCandidateRoute
   '/preview/vault-privacy': typeof PreviewVaultPrivacyRoute
+  '/reels/new': typeof ReelsNewRoute
   '/sell/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
   '/seller/insights': typeof SellerInsightsRoute
@@ -1145,6 +1152,7 @@ export interface FileRoutesByTo {
   '/preview/personal-profile': typeof PreviewPersonalProfileRoute
   '/preview/personal-profile-candidate': typeof PreviewPersonalProfileCandidateRoute
   '/preview/vault-privacy': typeof PreviewVaultPrivacyRoute
+  '/reels/new': typeof ReelsNewRoute
   '/sell/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
   '/seller/insights': typeof SellerInsightsRoute
@@ -1294,6 +1302,7 @@ export interface FileRoutesById {
   '/preview/personal-profile': typeof PreviewPersonalProfileRoute
   '/preview/personal-profile-candidate': typeof PreviewPersonalProfileCandidateRoute
   '/preview/vault-privacy': typeof PreviewVaultPrivacyRoute
+  '/reels_/new': typeof ReelsNewRoute
   '/sell_/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
   '/seller/insights': typeof SellerInsightsRoute
@@ -1444,6 +1453,7 @@ export interface FileRouteTypes {
     | '/preview/personal-profile'
     | '/preview/personal-profile-candidate'
     | '/preview/vault-privacy'
+    | '/reels/new'
     | '/sell/bulk'
     | '/seller/$username'
     | '/seller/insights'
@@ -1590,6 +1600,7 @@ export interface FileRouteTypes {
     | '/preview/personal-profile'
     | '/preview/personal-profile-candidate'
     | '/preview/vault-privacy'
+    | '/reels/new'
     | '/sell/bulk'
     | '/seller/$username'
     | '/seller/insights'
@@ -1738,6 +1749,7 @@ export interface FileRouteTypes {
     | '/preview/personal-profile'
     | '/preview/personal-profile-candidate'
     | '/preview/vault-privacy'
+    | '/reels_/new'
     | '/sell_/bulk'
     | '/seller/$username'
     | '/seller/insights'
@@ -1867,6 +1879,7 @@ export interface RootRouteChildren {
   PreviewPersonalProfileRoute: typeof PreviewPersonalProfileRoute
   PreviewPersonalProfileCandidateRoute: typeof PreviewPersonalProfileCandidateRoute
   PreviewVaultPrivacyRoute: typeof PreviewVaultPrivacyRoute
+  ReelsNewRoute: typeof ReelsNewRoute
   SellBulkRoute: typeof SellBulkRoute
   SellerUsernameRoute: typeof SellerUsernameRoute
   SellerInsightsRoute: typeof SellerInsightsRoute
@@ -2580,6 +2593,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PreviewVaultPrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reels_/new': {
+      id: '/reels_/new'
+      path: '/reels/new'
+      fullPath: '/reels/new'
+      preLoaderRoute: typeof ReelsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sell_/bulk': {
       id: '/sell_/bulk'
       path: '/sell/bulk'
@@ -3115,6 +3135,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreviewPersonalProfileRoute: PreviewPersonalProfileRoute,
   PreviewPersonalProfileCandidateRoute: PreviewPersonalProfileCandidateRoute,
   PreviewVaultPrivacyRoute: PreviewVaultPrivacyRoute,
+  ReelsNewRoute: ReelsNewRoute,
   SellBulkRoute: SellBulkRoute,
   SellerUsernameRoute: SellerUsernameRoute,
   SellerInsightsRoute: SellerInsightsRoute,

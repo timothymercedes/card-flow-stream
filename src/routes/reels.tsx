@@ -126,8 +126,8 @@ function ReelsPage() {
   const loadMore = query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} onClick={more} className="mx-auto mt-3 block min-h-11 rounded-full bg-muted px-5 text-sm font-bold">{query.isFetchingNextPage ? "Loading…" : "Load more reels"}</button> : null;
 
   const addReel = profile?.username
-    ? <Link to="/@{$username}" params={{ username: profile.username }} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-black text-primary-foreground"><Video className="h-4 w-4" />Add Reel</Link>
-    : <Link to="/auth" search={{ returnTo: "/reels" }} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">Sign in to post</Link>;
+    ? <Link to="/reels/new" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-black text-primary-foreground"><Video className="h-4 w-4" />Add Reel</Link>
+    : <Link to="/auth" search={{ returnTo: "/reels/new" }} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">Sign in to post</Link>;
   const signIn = <Link to="/auth" search={{ returnTo: "/reels" }} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-black text-primary-foreground">Sign in</Link>;
   const chip = (on: boolean) => `min-h-11 shrink-0 rounded-full px-4 text-xs font-bold ${on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`;
 

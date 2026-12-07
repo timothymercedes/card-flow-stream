@@ -56,6 +56,7 @@ export function backFallback(href: string): string {
   if (path.startsWith('/checkout/')) return '/orders';
   if (path.startsWith('/support/') || path.startsWith('/tutorials/') || path.startsWith('/legal/')) return '/support';
   if (path.startsWith('/settings') || path.startsWith('/preview/')) return '/profile';
+  if (path.startsWith('/reels/')) return '/reels';
   if (path.startsWith('/@') || ['/stories','/reels','/communities','/messages'].includes(path)) return '/feed';
   if (['/orders','/disputes','/appeals','/store','/support','/tutorials'].includes(path)) return '/profile';
   if (['/vault','/wishlist','/collection','/quests','/arena','/rewards','/bookmarks','/favorites','/saved-searches'].includes(path)) return '/discover';
