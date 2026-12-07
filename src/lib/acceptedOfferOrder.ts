@@ -30,3 +30,24 @@ export function offerOrderAmounts(offerAmount: number, shipping: number): { amou
 export function orderItemCents(order: { amount: number | string; shipping_amount?: number | string | null }): number {
   return Math.max(0, Math.round(Number(order.amount) * 100) - Math.round(Number(order.shipping_amount || 0) * 100));
 }
+
+export type AcceptedOfferCartInfo = { offerCents: number; listPriceCents: number | null };
+
+/**
+ * What the cart shows for an accepted offer: the offer is the price; the listing's own price is
+ * kept only as a reference, and only when it differs. It is never part of what is charged.
+ */
+export function acceptedOfferCartInfo(offerAmount: number | string, listing: { price?: number | string | null; buy_now_price?: number | string | null }): AcceptedOfferCartInfo {
+  const offerCents = Math.round(Number(offerAmount) * 100);
+  const list = Number(listing.buy_now_price) > 0 ? Number(listing.buy_now_price) : Number(listing.price ?? 0);
+  const listCents = Math.round((Number.isFinite(list) ? list : 0) * 100);
+  return { offerCents, listPriceCents: listCents > 0 && listCents !== offerCents ? listCents : null };
+}
+
+/** What the cart is told about the buyer's accepted offers. */
+export type CartAcceptedOffers = {
+  /** Unpaid cart orders that are accepted offers, by order id. */
+  byOrderId: Record<string, AcceptedOfferCartInfo>;
+  /** Accepted offers that cannot enter the cart until the buyer saves a shipping address. */
+  needAddress: Array<AcceptedOfferCartInfo & { listingId: string; title: string; imageUrl: string | null }>;
+};

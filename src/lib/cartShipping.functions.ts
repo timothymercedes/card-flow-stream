@@ -1,12 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Apply combined, rule-based shipping to the caller's unpaid cart orders, per seller, and report which items have sold. */
+/** Apply combined, rule-based shipping to the caller's unpaid cart orders, per seller, add accepted offers at the offer price, and report which items have sold. */
 export const syncCartShipping = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { applyCombinedShipping } = await import("./shippingEnforce.server");
+    // Accepted offers go into the cart at the offer price as soon as the seller accepts.
+    const { loadCartAcceptedOffers } = await import("./acceptedOfferCheckout.server");
+    let acceptedOffers: Awaited<ReturnType<typeof loadCartAcceptedOffers>> = { byOrderId: {}, needAddress: [] };
+    try { acceptedOffers = await loadCartAcceptedOffers(supabaseAdmin, context.userId); } catch (e) { console.error("accepted offer cart sync failed", e); }
     const { data } = await supabaseAdmin.from("orders")
       .select("id,amount,shipping_amount,quantity,listing_id,stream_id,created_at,ship_country,title,seller_id")
       .eq("buyer_id", context.userId).eq("payment_status", "awaiting_payment").limit(200);
@@ -22,5 +26,5 @@ export const syncCartShipping = createServerFn({ method: "POST" })
     for (const group of bySeller.values()) {
       try { await applyCombinedShipping(supabaseAdmin, group); } catch (e) { console.error("cart shipping sync failed", e); }
     }
-    return { ok: true, soldOrderIds, availabilityKnown };
+    return { ok: true, soldOrderIds, availabilityKnown, acceptedOffers };
   });

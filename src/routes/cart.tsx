@@ -24,6 +24,7 @@ import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { useServerFn } from "@tanstack/react-start";
 import { syncCartShipping } from "@/lib/cartShipping.functions";
 import { CART_SOLD_MESSAGE, payableCartTotals } from "@/lib/cartAvailability";
+import { orderItemCents, type CartAcceptedOffers } from "@/lib/acceptedOfferOrder";
 import { useRealtimeChannel } from "@/lib/realtime";
 
 export const Route = createFileRoute("/cart")({ component: Cart, head: () => ({ meta: [
@@ -48,12 +49,14 @@ function Cart() {
   const [discounts, setDiscounts] = useState<Record<string, { code: string; original_amount: number; discount_amount: number }>>({});
 
   const [soldIds, setSoldIds] = useState<Set<string>>(new Set());
+  const [offers, setOffers] = useState<CartAcceptedOffers>({ byOrderId: {}, needAddress: [] });
   const soldSeen = useRef<Set<string>>(new Set());
   const syncShipping = useServerFn(syncCartShipping);
   async function load() {
     if (!user) return;
     // Combine shipping per seller and apply card/package rules before showing totals.
     const synced = await syncShipping().catch(() => null);
+    if (synced?.acceptedOffers) setOffers(synced.acceptedOffers);
     if (synced?.availabilityKnown) {
       const next = new Set(synced.soldOrderIds);
       // Tell the buyer once when an item they were about to pay for has just been bought by someone else.
@@ -213,7 +216,7 @@ function Cart() {
 
 
 
-        {Object.keys(groups).length === 0 && (
+        {Object.keys(groups).length === 0 && offers.needAddress.length === 0 && (
           <div className="rounded-xl bg-card p-8 text-center">
             <Package className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">No items waiting to pay.</p>
@@ -221,7 +224,7 @@ function Cart() {
           </div>
         )}
 
-        {Object.keys(groups).length > 0 && !addressOk && (
+        {(Object.keys(groups).length > 0 || offers.needAddress.length > 0) && !addressOk && (
           <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
@@ -238,7 +241,7 @@ function Cart() {
             </div>
             {showAddressForm && (
               <div className="mt-3">
-                <ShippingAddressForm onSaved={(a) => { setBuyerAddress(a); setShowAddressForm(false); }} compact />
+                <ShippingAddressForm onSaved={(a) => { setBuyerAddress(a); setShowAddressForm(false); void load(); }} compact />
               </div>
             )}
           </div>
@@ -253,6 +256,18 @@ function Cart() {
             <Link to="/settings" className="shrink-0 font-bold text-primary">Change</Link>
           </div>
         )}
+
+        {offers.needAddress.map((w) => (
+          <div key={w.listingId} data-testid="cart-offer-needs-address" className="pb-panel mb-3 flex items-center gap-2 p-3">
+            {w.imageUrl && <img src={w.imageUrl} alt={w.title} className="h-12 w-12 shrink-0 rounded object-cover" />}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold">{w.title}</p>
+              <p className="mt-0.5 inline-block rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary">Accepted Offer</p>
+              <p className="text-[11px] text-muted-foreground"><span className="font-bold text-foreground">${(w.offerCents / 100).toFixed(2)}</span>{w.listPriceCents != null && <> · was listed at <span className="line-through">${(w.listPriceCents / 100).toFixed(2)}</span></>}</p>
+            </div>
+            <button onClick={() => setShowAddressForm(true)} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground">Add address to pay</button>
+          </div>
+        ))}
 
         {orders.some((o) => soldIds.has(o.id)) && (
           <div role="alert" data-testid="cart-sold-alert" className="mb-3 flex items-start gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs">
@@ -272,11 +287,25 @@ function Cart() {
             const total = due.totalCents / 100;
             const sellerCountry = sellerCountries[sellerId] || "US";
             const isIntl = sellerCountry !== buyerCountry;
+            const subtotalCents = due.totalCents;
+            const merchCents = items.reduce((a, o) => a + Math.max(0, Math.round(Number(o.amount || 0) * 100) - Math.round(Number(o.shipping_amount || 0) * 100)), 0);
+            const isLiveGroup = items.some((o) => !!o.stream_id);
+            // Live fees depend on the buyer's payment count in the show; the exact amount is shown at payment.
+            const platformFeeCents = isLiveGroup ? 0 : marketplaceBuyerPlatformFeeCents(merchCents);
+            const intlFeeCents = isIntl ? Math.round(subtotalCents * INTL_PROCESSING_FEE_RATE) : 0;
+            const taxCents = items.reduce((sum, order) => {
+              const shippingCents = Math.round(Number(order.shipping_amount || 0) * 100);
+              const itemCents = Math.max(0, Math.round(Number(order.amount || 0) * 100) - shippingCents);
+              return sum + calculateOrderTaxCents(itemCents, shippingCents, buyerAddress?.address_country, buyerAddress?.address_state);
+            }, 0);
+            const taxRatePct = (salesTaxRate(buyerAddress?.address_country, buyerAddress?.address_state) * 100).toFixed(2);
+            const estTotalCents = subtotalCents + platformFeeCents + intlFeeCents + taxCents;
+            const dueNow = (items.length > 0 ? estTotalCents : 0) / 100;
             return (
               <div key={sellerId} className="pb-panel p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-xs font-bold">{allItems.length} item{allItems.length === 1 ? "" : "s"} from this seller{hasSold ? ` · ${due.soldCount} sold` : ""}</p>
-                  <p className="text-base font-extrabold text-primary">${total.toFixed(2)}</p>
+                  <p data-testid="cart-seller-total" className="text-base font-extrabold text-primary">${dueNow.toFixed(2)}</p>
                 </div>
                 {isIntl && (
                   <div className="mb-2">
@@ -285,11 +314,12 @@ function Cart() {
                   </div>
                 )}
                 <div className="space-y-2">
-                  {allItems.map((o) => { const isSold = soldIds.has(o.id); return (
+                  {allItems.map((o) => { const isSold = soldIds.has(o.id); const offer = offers.byOrderId[o.id]; return (
                     <div key={o.id} data-testid={isSold ? "cart-item-sold" : "cart-item"} className={`flex items-center gap-2 rounded-lg p-2 ${isSold ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-muted/40"}`}>
                       {o.item_image_url && <img src={o.item_image_url} alt={o.title} className={`h-12 w-12 shrink-0 rounded object-cover ${isSold ? "opacity-50 grayscale" : ""}`} />}
                       <div className="min-w-0 flex-1">
                         <p className={`truncate text-xs font-semibold ${isSold ? "text-muted-foreground line-through" : ""}`}>{o.title}</p>
+                        {offer && !isSold && <p data-testid="cart-accepted-offer" className="mt-0.5 inline-block rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary">Accepted Offer</p>}
                         {isSold && <p className="mt-0.5 inline-block rounded bg-destructive px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-destructive-foreground">Sold</p>}
                         <p className={`text-[11px] text-muted-foreground ${isSold ? "line-through" : ""}`}>
                           {(o.quantity ?? 1) > 1 && <span>Qty {o.quantity} · </span>}
@@ -297,12 +327,15 @@ function Cart() {
                             <span className="line-through">${Number(discounts[o.id].original_amount).toFixed(2)}</span>{" "}
                             <span className="font-bold text-foreground">${Number(o.amount).toFixed(2)}</span>{" "}
                             <span className="rounded bg-primary/15 px-1 font-bold text-primary">−${Number(discounts[o.id].discount_amount).toFixed(2)} {discounts[o.id].code}</span>
+                          </> : offer ? <>
+                            <span data-testid="cart-offer-price" className="font-bold text-foreground">${(orderItemCents(o) / 100).toFixed(2)}</span>
+                            {offer.listPriceCents != null && <span data-testid="cart-offer-list-price"> · was listed at <span className="line-through">${(offer.listPriceCents / 100).toFixed(2)}</span></span>}
                           </> : <>${Number(o.amount).toFixed(2)}</>}
                         </p>
                       </div>
-                      <button onClick={() => removeItem(o.id)} className={isSold ? "min-h-9 shrink-0 rounded-lg bg-destructive px-3 text-[11px] font-bold text-destructive-foreground" : "rounded-full p-1.5 hover:bg-muted"} aria-label={isSold ? `Remove sold item ${o.title}` : "Remove"}>
+                      {offer && !isSold ? <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">Held for you</span> : <button onClick={() => removeItem(o.id)} className={isSold ? "min-h-9 shrink-0 rounded-lg bg-destructive px-3 text-[11px] font-bold text-destructive-foreground" : "rounded-full p-1.5 hover:bg-muted"} aria-label={isSold ? `Remove sold item ${o.title}` : "Remove"}>
                         {isSold ? "Remove" : <X className="h-3.5 w-3.5" />}
-                      </button>
+                      </button>}
                     </div>
                   ); })}
                 </div>
@@ -327,19 +360,6 @@ function Cart() {
                   );
                 })()}
                 {items.length > 0 && (() => {
-                  const subtotalCents = due.totalCents;
-                  const merchCents = items.reduce((a, o) => a + Math.max(0, Math.round(Number(o.amount || 0) * 100) - Math.round(Number(o.shipping_amount || 0) * 100)), 0);
-                  const isLiveGroup = items.some((o) => !!o.stream_id);
-                  // Live fees depend on the buyer's payment count in the show; the exact amount is shown at payment.
-                  const platformFeeCents = isLiveGroup ? 0 : marketplaceBuyerPlatformFeeCents(merchCents);
-                  const intlFeeCents = isIntl ? Math.round(subtotalCents * INTL_PROCESSING_FEE_RATE) : 0;
-                  const taxCents = items.reduce((sum, order) => {
-                    const shippingCents = Math.round(Number(order.shipping_amount || 0) * 100);
-                    const itemCents = Math.max(0, Math.round(Number(order.amount || 0) * 100) - shippingCents);
-                    return sum + calculateOrderTaxCents(itemCents, shippingCents, buyerAddress?.address_country, buyerAddress?.address_state);
-                  }, 0);
-                  const taxRatePct = (salesTaxRate(buyerAddress?.address_country, buyerAddress?.address_state) * 100).toFixed(2);
-                  const estTotalCents = subtotalCents + platformFeeCents + intlFeeCents + taxCents;
                   return (
                     <div className="mt-3 space-y-1 rounded-lg bg-muted/40 px-3 py-2 text-[11px]">
                       <div className="flex items-center justify-between text-muted-foreground">
@@ -382,7 +402,7 @@ function Cart() {
                   className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
                 >
                   <CreditCard className="h-4 w-4" />
-                  {hasSold ? "Remove sold items to check out" : addressOk ? `Checkout $${total.toFixed(2)}` : "Add shipping address to check out"}
+                  {hasSold ? "Remove sold items to check out" : addressOk ? `Checkout $${dueNow.toFixed(2)}` : "Add shipping address to check out"}
                 </button>
 
               </div>
