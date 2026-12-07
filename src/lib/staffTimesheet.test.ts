@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activitySummary, correctionProblem, easternInstant, easternWeekStart, formatDuration, MONITORING_NOTICE, shiftTotals, weekTotals, type Shift } from "./staffTimesheet";
+import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, rangeTotals, activitySummary, correctionProblem, easternInstant, easternWeekStart, formatDuration, MONITORING_NOTICE, shiftTotals, weekTotals, type Shift } from "./staffTimesheet";
 
 const shift = (o: Partial<Shift>): Shift => ({ id: "s", staff_id: "u", staff_role: "admin", clock_in: "2026-12-07T14:00:00Z", clock_out: "2026-12-07T22:00:00Z", recorded_clock_in: "2026-12-07T14:00:00Z", recorded_clock_out: "2026-12-07T22:00:00Z",
   corrected: false, from_correction: false, breaks: [], interaction_minutes: 0, no_interaction_minutes: 0, pending_correction: false, ...o });
@@ -56,5 +56,40 @@ describe("staff timesheets", () => {
   });
   it("formats durations plainly", () => {
     expect([formatDuration(0), formatDuration(1790), formatDuration(3600), formatDuration(27000)]).toEqual(["0 min", "30 min", "1 h", "7 h 30 min"]);
+  });
+});
+
+describe("everyone keeps time under the same rules, the Owner included", () => {
+  it("never lets the person who asked decide their own correction", () => {
+    expect(correctionDecider(true)).toBe("the independent reviewer");
+    expect(correctionDecider(false)).toBe("the Owner");
+  });
+  it("tells staff who can see their records, and that the Owner's corrections go to a reviewer", () => {
+    expect(MONITORING_NOTICE.access.join(" ")).toMatch(/No other staff member, Admin, Moderator or Support/);
+    expect(MONITORING_NOTICE.access.join(" ")).toMatch(/Owner cannot approve their own corrections/);
+    expect(MONITORING_NOTICE.never.join(" ")).toMatch(/keys you press/);
+    expect(MONITORING_NOTICE.never.join(" ")).toMatch(/Payment details/);
+    expect(MONITORING_NOTICE.never.join(" ")).toMatch(/Screenshots/);
+  });
+});
+describe("browser-reported interaction is never proof of work", () => {
+  const worked = shift({ interaction_minutes: 0, no_interaction_minutes: 480 }), claimed = shift({ interaction_minutes: 480, no_interaction_minutes: 0 });
+  it("gives the same hours whatever the browser reported", () => {
+    const now = Date.parse("2026-12-08T00:00:00Z");
+    expect(shiftTotals(worked, now)).toEqual(shiftTotals(claimed, now));
+    expect(rangeTotals([worked], "2026-12-07", "2026-12-07", now).working).toBe(8 * 3600);
+    expect(rangeTotals([claimed], "2026-12-07", "2026-12-07", now).working).toBe(8 * 3600);
+  });
+  it("labels the signal as unverified and shows the server's own count beside it", () => {
+    const line = activityLine(shift({ interaction_minutes: 480, recorded_actions: 0 }), Date.parse("2026-12-08T00:00:00Z"));
+    expect(line).toMatch(/^Browser-reported, not verified/);
+    expect(line).toMatch(/Server-recorded staff actions: 0\./);
+    expect(ACTIVITY_DISCLAIMER).toMatch(/not proof of work/);
+    expect(MONITORING_NOTICE.meaning).toMatch(/not proof that work was or was not done/);
+  });
+  it("counts only the part of a shift inside the chosen dates", () => {
+    const overnight = shift({ clock_in: "2026-12-08T03:00:00Z", clock_out: "2026-12-08T07:00:00Z" }); // 10 PM to 2 AM Eastern
+    expect(rangeTotals([overnight], "2026-12-07", "2026-12-07", 0).working).toBe(2 * 3600);
+    expect(rangeTotals([overnight], "2026-12-07", "2026-12-08", 0).working).toBe(4 * 3600);
   });
 });

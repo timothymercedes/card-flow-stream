@@ -5,7 +5,8 @@ type Rpc = { rpc(fn: string, args?: Record<string, unknown>): PromiseLike<{ data
 const KNOWN = ["Sign in required", "Staff access required", "Owner access required", "Acknowledge the monitoring notice before clocking in", "Read the current monitoring notice first", "You are already clocked in",
   "You are not clocked in", "Clock in before starting a break", "You are already on a break", "You are not on a break", "Explain the correction in a sentence", "The end must be after the start",
   "A correction cannot be in the future", "A shift cannot be longer than 24 hours", "That shift is not yours", "Clock out before asking for a correction", "A correction for this shift is already waiting",
-  "Correction not found", "This correction was already decided", "Say why the correction is rejected", "The corrected times overlap another shift", "Shift not found"];
+  "Correction not found", "This correction was already decided", "Say why the correction is rejected", "The corrected times overlap another shift", "Shift not found",
+  "You cannot decide your own correction", "Reviewer access required", "Only the Owner decides staff corrections", "An Owner cannot review Owner corrections", "The reviewer must be an Admin", "Staff member not found"];
 export type TimeCall<T> = { installed: boolean; data: T | null; error: string | null };
 
 export async function timeRpc<T>(db: unknown, fn: string, args?: Record<string, unknown>): Promise<TimeCall<T>> {

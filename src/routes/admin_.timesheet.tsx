@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { TIME_STATUS_KEY } from "@/components/admin/StaffActivityReporter";
-import { getMyTimesheet, getTimesheetStatus, requestTimeCorrection, timesheetAction } from "@/lib/staffTimesheet.functions";
-import { ACTIVITY_LABELS, MONITORING_NOTICE, TIMESHEET_POLICY_VERSION, activitySummary, correctionProblem, easternDateTime, easternDayLabel, easternInstant, easternTime, easternWeekStart, formatDuration, shiftTotals, weekRange, weekTotals, type Shift } from "@/lib/staffTimesheet";
+import { decideOwnerCorrection, getMyTimesheet, getReviewQueue, getTimesheetStatus, requestTimeCorrection, timesheetAction } from "@/lib/staffTimesheet.functions";
+import { CorrectionDecision, CorrectionHistoryRow } from "@/components/admin/TimeCorrectionCards";
+import { ACTIVITY_DISCLAIMER, MONITORING_NOTICE, TIMESHEET_POLICY_VERSION, activityLine, correctionDecider, correctionProblem, easternDateTime, easternDayLabel, easternInstant, easternTime, easternWeekStart, formatDuration, shiftTotals, weekRange, weekTotals, type Shift } from "@/lib/staffTimesheet";
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 
 export const Route = createFileRoute("/admin_/timesheet")({
@@ -23,15 +24,16 @@ export function MonitoringNotice() {
     <div className="space-y-3 text-sm">
       <div><p className="font-bold">What is recorded while you are clocked in</p><ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">{MONITORING_NOTICE.recorded.map((t) => <li key={t}>{t}</li>)}</ul></div>
       <div><p className="font-bold">What is never recorded</p><ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">{MONITORING_NOTICE.never.map((t) => <li key={t}>{t}</li>)}</ul></div>
+      <div><p className="font-bold">Who can see it</p><ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">{MONITORING_NOTICE.access.map((t) => <li key={t}>{t}</li>)}</ul></div>
       <p className="text-muted-foreground">{MONITORING_NOTICE.meaning}</p>
-      <p className="text-muted-foreground">Only you and the Owner can see your timesheet. Times are shown in Eastern Time.</p>
+      <p className="text-muted-foreground">Records are permanent: recorded times, corrections and decisions cannot be edited or deleted. Times are shown in Eastern Time.</p>
     </div>
   );
 }
 const useNow = (ms: number) => { const [now, setNow] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]); return now; };
 const pad = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" });
 
-function CorrectionForm({ shift, onDone }: { shift: Shift | null; onDone: () => void }) {
+function CorrectionForm({ shift, decider, onDone }: { shift: Shift | null; decider: string; onDone: () => void }) {
   const send = useServerFn(requestTimeCorrection);
   const [day, setDay] = useState(shift ? easternDate(new Date(shift.clock_in)) : easternDate(new Date()));
   const [start, setStart] = useState(shift ? pad(shift.clock_in) : "09:00");
@@ -46,7 +48,7 @@ function CorrectionForm({ shift, onDone }: { shift: Shift | null; onDone: () => 
     setBusy(true); setError(null);
     try {
       const res = await send({ data: { shiftId: shift?.id ?? null, start: s, end: e, reason: reason.trim() } });
-      if (res.ok) { toast.success("Sent to the Owner for a decision. Your recorded times stay as they are until then."); onDone(); } else setError(res.error ?? "The request could not be sent.");
+      if (res.ok) { toast.success(`Sent to ${decider} for a decision. Your recorded times are kept either way.`); onDone(); } else setError(res.error ?? "The request could not be sent.");
     } catch { setError("The request could not be sent. Check your connection and try again."); } finally { setBusy(false); }
   };
   return (
@@ -59,8 +61,25 @@ function CorrectionForm({ shift, onDone }: { shift: Shift | null; onDone: () => 
       </div>
       <label className="block text-xs font-semibold">Why is this needed?<Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="For example: forgot to clock out when I left" className="mt-1 min-h-11" /></label>
       {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
-      <div className="flex gap-2"><Button className="min-h-11" disabled={busy} onClick={() => void submit()}>Send to the Owner</Button><Button variant="ghost" className="min-h-11" onClick={onDone}>Cancel</Button></div>
+      <div className="flex gap-2"><Button className="min-h-11" disabled={busy} onClick={() => void submit()}>Send for a decision</Button><Button variant="ghost" className="min-h-11" onClick={onDone}>Cancel</Button></div>
     </div>
+  );
+}
+
+/** Shown only to an Admin the Owner appointed: the Owner's own correction requests, and nothing else. */
+function ReviewQueue() {
+  const load = useServerFn(getReviewQueue), decide = useServerFn(decideOwnerCorrection);
+  const q = useQuery({ queryKey: ["time-review-queue"], queryFn: () => load(), staleTime: 0, gcTime: 0, retry: false });
+  if (q.isPending) return null;
+  if (q.isError || q.data.error) return <p role="alert" className="text-sm text-destructive">{q.data?.error ?? "The review list could not be loaded."}</p>;
+  const waiting = q.data.corrections.filter((c) => c.status === "pending"), decided = q.data.corrections.filter((c) => c.status !== "pending");
+  return (
+    <section data-testid="review-queue" className="rounded-xl border bg-card p-4">
+      <h2 className="font-bold">Owner corrections for your independent review <span className="text-muted-foreground">({waiting.length})</span></h2>
+      <p className="mt-1 text-xs text-muted-foreground">The Owner cannot decide their own corrections, so you do. You see only these requests, not the Owner's timesheet. Approving never erases the times first recorded.</p>
+      {waiting.length ? <ul className="divide-y divide-border">{waiting.map((c) => <CorrectionDecision key={c.id} c={c} decide={decide} onDone={() => void q.refetch()} />)}</ul> : <p className="mt-2 text-sm text-muted-foreground">Nothing waiting.</p>}
+      {!!decided.length && <ul className="mt-2 divide-y divide-border border-t border-border">{decided.map((c) => <CorrectionHistoryRow key={c.id} c={c} />)}</ul>}
+    </section>
   );
 }
 
@@ -107,6 +126,7 @@ function TimesheetPage() {
     const shifts = sheet.data?.shifts ?? [];
     const totals = weekTotals(shifts, monday, now);
     const thisWeek = monday === easternWeekStart(new Date());
+    const decider = correctionDecider(!!s.is_owner);
     return (
       <div className="space-y-5">
         <section data-testid="clock-card" className="rounded-xl border bg-card p-4">
@@ -135,36 +155,42 @@ function TimesheetPage() {
               <tbody>{totals.days.map((d) => <tr key={d.day} className="border-t border-border"><td className="py-2">{easternDayLabel(d.day)}</td><td>{d.totals.clocked ? formatDuration(d.totals.clocked) : "—"}</td><td>{d.totals.breaks ? formatDuration(d.totals.breaks) : "—"}</td><td className="font-bold">{d.totals.clocked ? formatDuration(d.totals.working) : "—"}</td></tr>)}</tbody>
               <tfoot><tr className="border-t-2 border-border font-black"><td className="py-2">Week</td><td>{formatDuration(totals.week.clocked)}</td><td>{formatDuration(totals.week.breaks)}</td><td>{formatDuration(totals.week.working)}</td></tr></tfoot>
             </table></div>
-            <p className="mt-2 text-xs text-muted-foreground">Hours are clocked time minus your breaks. Minutes without interaction are never taken off.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Hours are clocked time minus your breaks, nothing else. {ACTIVITY_DISCLAIMER}</p>
             <ul className="mt-4 space-y-3">
-              {shifts.map((sh) => { const t = shiftTotals(sh, now), a = activitySummary(sh, now); return (
+              {shifts.map((sh) => { const t = shiftTotals(sh, now); return (
                 <li key={sh.id} data-testid="shift-row" className="rounded-lg border border-border p-3">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-bold">{easternDateTime(sh.clock_in)} – {sh.clock_out ? easternTime(sh.clock_out) : "now"} <span className="font-semibold text-muted-foreground">· {formatDuration(t.working)}{t.breaks ? ` (+ ${formatDuration(t.breaks)} break)` : ""}</span></p>
                       {(sh.corrected || sh.from_correction) && <p className="text-xs font-semibold text-primary">{sh.from_correction ? "Added by an approved correction" : `Corrected. First recorded as ${easternDateTime(sh.recorded_clock_in)} – ${sh.recorded_clock_out ? easternTime(sh.recorded_clock_out) : ""}`}</p>}
-                      {sh.pending_correction && <p className="text-xs font-semibold text-muted-foreground">A correction is waiting for the Owner.</p>}
-                      <p className="mt-1 text-xs text-muted-foreground">{ACTIVITY_LABELS.interaction}: {a.interaction} min · {ACTIVITY_LABELS.noInteraction}: {a.noInteraction} min · {ACTIVITY_LABELS.unreported}: {a.unreported} min</p>
+                      {sh.pending_correction && <p className="text-xs font-semibold text-muted-foreground">A correction is waiting for {decider}.</p>}
+                      {!!sh.breaks.length && <p className="mt-1 text-xs">Breaks: {sh.breaks.map((b) => `${easternTime(b.started_at)} – ${b.ended_at ? easternTime(b.ended_at) : "now"}`).join(", ")}</p>}
+                      <p className="mt-1 text-xs text-muted-foreground">{activityLine(sh, now)}</p>
                     </div>
                     {sh.clock_out && !sh.pending_correction && <Button variant="outline" className="min-h-11 shrink-0" onClick={() => setEditing(editing === sh.id ? null : sh.id)}><Pencil className="h-4 w-4" />Correct</Button>}
                   </div>
-                  {editing === sh.id && <CorrectionForm shift={sh} onDone={() => { setEditing(null); void sheet.refetch(); }} />}
+                  {editing === sh.id && <CorrectionForm shift={sh} decider={decider} onDone={() => { setEditing(null); void sheet.refetch(); }} />}
                 </li>
               ); })}
               {!shifts.length && <li className="text-sm text-muted-foreground">No shifts this week.</li>}
             </ul>
             <Button variant="outline" className="mt-3 min-h-11" onClick={() => setEditing(editing === "new" ? null : "new")}>Add a shift I couldn't clock</Button>
-            {editing === "new" && <CorrectionForm shift={null} onDone={() => { setEditing(null); void sheet.refetch(); }} />}
+            {editing === "new" && <CorrectionForm shift={null} decider={decider} onDone={() => { setEditing(null); void sheet.refetch(); }} />}
           </>}
         </section>
 
-        {!!sheet.data?.corrections.length && (
-          <section className="rounded-xl border bg-card p-4"><h2 className="font-bold">My correction requests</h2>
-            <ul className="mt-2 divide-y divide-border">{sheet.data.corrections.map((c) => (
-              <li key={c.id} data-testid="correction-row" className="py-2 text-sm"><p><span className="font-bold capitalize">{c.status === "pending" ? "Waiting for the Owner" : c.status}</span> · {easternDateTime(c.requested_clock_in)} – {easternTime(c.requested_clock_out)}</p><p className="text-xs text-muted-foreground">Your reason: {c.reason}{c.decision_note ? ` · Owner's note: ${c.decision_note}` : ""}</p></li>
-            ))}</ul>
+        <section data-testid="my-corrections" className="rounded-xl border bg-card p-4"><h2 className="font-bold">My correction history</h2>
+          {sheet.data?.corrections.length ? <ul className="mt-1 divide-y divide-border">{sheet.data.corrections.map((c) => <CorrectionHistoryRow key={c.id} c={c} showName={false} />)}</ul> : <p className="mt-1 text-sm text-muted-foreground">You have not asked for any corrections.</p>}
+          <p className="mt-2 text-xs text-muted-foreground">Pending requests wait for {decider}. Nobody decides their own request.</p>
+        </section>
+        {s.is_owner && (
+          <section data-testid="owner-links" className="rounded-xl border bg-card p-4 text-sm">
+            {s.has_reviewer === false && <p role="status" className="mb-2 font-semibold">No independent reviewer is appointed, so corrections to your own hours will wait until you appoint one.</p>}
+            {s.has_reviewer == null && <p role="status" className="mb-2 font-semibold">Independent review of your own corrections is not switched on yet; it waits for a database addition you have not approved. Requests you send stay pending.</p>}
+            <Link to="/admin/owner/timesheets" className="font-bold text-primary">Open the company timesheet and reviewer settings</Link>
           </section>
         )}
+        {s.is_reviewer && <ReviewQueue />}
         <details className="rounded-xl border bg-card p-4"><summary className="min-h-11 cursor-pointer font-bold leading-[2.75rem]">What is and is not recorded</summary><div className="mt-2"><MonitoringNotice /></div></details>
       </div>
     );

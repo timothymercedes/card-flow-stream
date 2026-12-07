@@ -6,17 +6,24 @@ export const TIMESHEET_POLICY_VERSION = 1;
 /** Shown to every staff member, who must acknowledge it before the first clock-in. */
 export const MONITORING_NOTICE = {
   recorded: [
-    "When you clock in, clock out, and start or end a break.",
-    "For each minute you are clocked in with the staff area open: whether anything was clicked, tapped or typed in the staff area during that minute. Only yes or no.",
-    "The staff actions you take, which the admin action history already keeps (for example resolving a report).",
+    "When you clock in, clock out, and start or end a break. These times make up your hours.",
+    "For each minute you are clocked in with the staff area open: whether your browser reported any click, tap or typing in the staff area during that minute. Only yes or no.",
+    "The staff actions you take, which the server already keeps in the admin action history (for example resolving a report).",
+    "Any correction you ask for, who decided it and when. The times first recorded are always kept beside the corrected ones.",
   ],
   never: [
     "What you type, which keys you press, or the contents of forms, messages or passwords.",
+    "Payment details or other sensitive personal content.",
     "Screenshots, your camera or your microphone.",
     "Other websites, apps or browser tabs.",
     "Anything at all while you are on a break or after you clock out.",
   ],
-  meaning: "A minute without interaction is shown as \"No interaction detected\". It is information for the Owner, not a judgment, and it never reduces your clocked hours. When the staff area is in the background, your phone is asleep or the connection drops, nothing is reported for that time and it is not counted as inactivity.",
+  access: [
+    "You see your own timesheet. No other staff member, Admin, Moderator or Support account can see it.",
+    "The Owner sees every staff member's timesheet, and keeps time under the same rules.",
+    "The Owner cannot approve their own corrections. An Admin the Owner appoints as independent reviewer decides those, and sees only the Owner's correction requests, never anyone's timesheet.",
+  ],
+  meaning: "The yes-or-no interaction signal is sent by your own browser. It is not verified, it is not proof that work was or was not done, and it never adds to or reduces your hours: your hours are clocked time minus breaks. When the staff area is in the background, your phone is asleep or the connection drops, nothing is reported for that time and it is not counted as inactivity.",
 } as const;
 
 export type ShiftBreak = { started_at: string; ended_at: string | null };
@@ -24,9 +31,12 @@ export type Shift = {
   id: string; staff_id: string; staff_role: string; clock_in: string; clock_out: string | null;
   recorded_clock_in: string; recorded_clock_out: string | null; corrected: boolean; from_correction: boolean;
   breaks: ShiftBreak[]; interaction_minutes: number; no_interaction_minutes: number; pending_correction: boolean; username?: string | null;
+  /** Staff actions the server wrote to the admin action history during the shift. Absent until the reviewer step is in the database. */
+  recorded_actions?: number;
 };
 export type Correction = { id: string; shift_id: string | null; staff_id: string; original_clock_in: string | null; original_clock_out: string | null; requested_clock_in: string; requested_clock_out: string; reason: string; status: "pending" | "approved" | "rejected"; decided_at: string | null; decision_note: string | null; created_at: string; username?: string | null };
-export type TimeStatus = { installed: false } | { installed: true; is_staff: boolean; role?: string; is_owner?: boolean; acknowledged?: boolean; policy_version?: number; shift?: { id: string; clock_in: string; break_started_at: string | null } | null; now?: string };
+export type TimeStatus = { installed: false } | { installed: true; is_staff: boolean; role?: string; is_owner?: boolean; acknowledged?: boolean; policy_version?: number; shift?: { id: string; clock_in: string; break_started_at: string | null } | null; now?: string; is_reviewer?: boolean; has_reviewer?: boolean | null }
+export type Reviewer = { id: string; staff_id: string; appointed_at: string; ended_at: string | null; active: boolean; username?: string | null };;
 export type Totals = { clocked: number; breaks: number; working: number };
 
 const ms = (iso: string) => new Date(iso).getTime();
@@ -65,7 +75,23 @@ export function activitySummary(shift: Shift, now: number) {
   const workingMinutes = Math.round(shiftTotals(shift, now).working / 60);
   return { interaction: shift.interaction_minutes, noInteraction: shift.no_interaction_minutes, unreported: Math.max(0, workingMinutes - shift.interaction_minutes - shift.no_interaction_minutes) };
 }
-export const ACTIVITY_LABELS = { interaction: "Interaction detected", noInteraction: "No interaction detected", unreported: "Staff area in background, asleep or offline" } as const;
+export const ACTIVITY_LABELS = { interaction: "Interaction reported", noInteraction: "No interaction reported", unreported: "Nothing reported (background, asleep or offline)" } as const;
+/** Shown wherever the minute counts appear, so they are never read as hours worked. */
+export const ACTIVITY_DISCLAIMER = "Interaction minutes are reported by the staff member's own browser. They are not verified and not proof of work, and they never change the hours.";
+/** One line for a shift: the unverified browser signal, clearly labelled, then what the server itself recorded. */
+export function activityLine(shift: Shift, now: number): string {
+  const a = activitySummary(shift, now);
+  const server = shift.recorded_actions == null ? "" : ` Server-recorded staff actions: ${shift.recorded_actions}.`;
+  return `Browser-reported, not verified: ${ACTIVITY_LABELS.interaction.toLowerCase()} ${a.interaction} min · ${ACTIVITY_LABELS.noInteraction.toLowerCase()} ${a.noInteraction} min · ${ACTIVITY_LABELS.unreported.toLowerCase()} ${a.unreported} min.${server}`;
+}
+/** Totals for an inclusive range of Eastern calendar days; shifts crossing the edges count only the part inside. */
+export function rangeTotals(shifts: Shift[], fromDay: string, toDay: string, now: number): Totals {
+  const from = ms(easternMidnight(fromDay)), to = ms(easternMidnight(shiftCalendarDay(toDay, 1)));
+  return shifts.reduce<Totals>((t, s) => { const x = shiftTotals(s, now, from, to); return { clocked: t.clocked + x.clocked, breaks: t.breaks + x.breaks, working: t.working + x.working }; }, { clocked: 0, breaks: 0, working: 0 });
+}
+export const dayRange = (fromDay: string, toDay: string) => ({ from: easternMidnight(fromDay), to: easternMidnight(shiftCalendarDay(toDay, 1)) });
+/** Who decides a correction: never the person who asked. The Owner's own requests go to the independent reviewer. */
+export const correctionDecider = (requesterIsOwner: boolean) => requesterIsOwner ? "the independent reviewer" : "the Owner";
 
 export function formatDuration(seconds: number): string {
   const m = Math.round(seconds / 60);

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { timeRpc, withUsernames } from "./staffTimesheet.server";
-import type { Correction, Shift, TimeStatus } from "./staffTimesheet";
+import type { Correction, Reviewer, Shift, TimeStatus } from "./staffTimesheet";
 
 const range = z.object({ from: z.string().datetime(), to: z.string().datetime() }).strict();
 
@@ -47,16 +47,49 @@ export const requestTimeCorrection = createServerFn({ method: "POST" }).middlewa
     return { ok: res.installed && !res.error, error: res.error };
   });
 
-/** Owner only (checked in the database): every staff member's shifts and the corrections waiting for a decision. */
+/** Owner only (checked in the database): every staff member's shifts in the range and every correction request, decided or not. */
 export const getOwnerTimesheets = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input) => range.parse(input))
   .handler(async ({ data, context }) => {
-    const [shifts, pending] = await Promise.all([
+    const [shifts, all] = await Promise.all([
       timeRpc<Shift[]>(context.supabase, "owner_time_shifts", { _from: data.from, _to: data.to }),
-      timeRpc<Correction[]>(context.supabase, "owner_time_corrections", { _status: "pending" }),
+      timeRpc<Correction[]>(context.supabase, "owner_time_corrections", { _status: null }),
     ]);
-    return { installed: shifts.installed, error: shifts.error ?? pending.error,
-      shifts: await withUsernames(context.supabase, shifts.data ?? []), pending: await withUsernames(context.supabase, pending.data ?? []) };
+    const corrections = await withUsernames(context.supabase, all.data ?? []);
+    return { installed: shifts.installed, error: shifts.error ?? all.error, viewerId: context.userId,
+      shifts: await withUsernames(context.supabase, shifts.data ?? []), corrections, pending: corrections.filter((c) => c.status === "pending") };
+  });
+
+/** The independent reviewer's list: the Owner's correction requests only. `available` is false until the reviewer step is in the database. */
+export const getReviewQueue = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const res = await timeRpc<Correction[]>(context.supabase, "staff_time_review_queue");
+    return { available: res.installed, error: res.error, corrections: await withUsernames(context.supabase, res.data ?? []) };
+  });
+export const decideOwnerCorrection = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid(), approve: z.boolean(), note: z.string().trim().max(500) }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const res = await timeRpc<unknown>(context.supabase, "staff_time_review_decide", { _correction: data.id, _approve: data.approve, _note: data.note });
+    return { ok: res.installed && !res.error, error: res.installed ? res.error : "Independent review is not switched on yet." };
+  });
+
+/** Owner only: who may decide the Owner's own corrections, past appointments included. */
+export const getTimeReviewers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const res = await timeRpc<Reviewer[]>(context.supabase, "owner_time_reviewers");
+    return { available: res.installed, error: res.error, reviewers: await withUsernames(context.supabase, res.data ?? []) };
+  });
+export const setTimeReviewer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ username: z.string().trim().regex(/^@?[A-Za-z0-9_.-]{2,40}$/).optional(), userId: z.string().uuid().optional(), active: z.boolean() }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    let id = data.userId ?? null;
+    if (!id && data.username) {
+      const found = await context.supabase.from("profiles").select("id").eq("username", data.username.replace(/^@/, "")).maybeSingle();
+      id = found.data?.id ?? null;
+    }
+    if (!id) return { ok: false, error: "No account has that username." };
+    const res = await timeRpc<unknown>(context.supabase, "owner_time_set_reviewer", { _user: id, _active: data.active });
+    return { ok: res.installed && !res.error, error: res.installed ? res.error : "Independent review is not switched on yet." };
   });
 
 export const decideTimeCorrection = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
