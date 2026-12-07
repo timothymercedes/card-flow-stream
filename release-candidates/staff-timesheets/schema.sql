@@ -1,4 +1,4 @@
--- CANDIDATE ONLY. Not applied anywhere. Staff timesheets: clock in/out, breaks, corrections, and a
+-- Staff timesheets (applied to the live database Dec 7 2026 with the Owner's approval): clock in/out, breaks, corrections, and a
 -- per-minute record of whether the staff area saw any interaction while clocked in.
 -- Adds five new tables and their functions; changes no existing table, policy, function or grant.
 -- Clocked time and detected interaction are stored separately and nothing here ever subtracts one from the other.
@@ -144,6 +144,7 @@ END $$;
 CREATE FUNCTION public.staff_clock_in() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE uid uuid := public.staff_time_me(); s public.staff_shifts;
 BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('staff_time:' || uid::text, 0));
   IF NOT EXISTS (SELECT 1 FROM public.staff_time_policy_acks a WHERE a.user_id = uid AND a.policy_version = public.staff_time_policy_version()) THEN RAISE EXCEPTION 'Acknowledge the monitoring notice before clocking in'; END IF;
   IF EXISTS (SELECT 1 FROM public.staff_shifts WHERE staff_id = uid AND clock_out IS NULL) THEN RAISE EXCEPTION 'You are already clocked in'; END IF;
   INSERT INTO public.staff_shifts(staff_id, staff_role) VALUES (uid, public.staff_time_role(uid)) RETURNING * INTO s;
@@ -248,6 +249,8 @@ DECLARE uid uuid := public.staff_time_owner(); c public.staff_time_corrections; 
 BEGIN
   SELECT * INTO c FROM public.staff_time_corrections WHERE id = _correction FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Correction not found'; END IF;
+  -- One decision or clock-in per staff member at a time, so two at once cannot both pass the overlap check.
+  PERFORM pg_advisory_xact_lock(hashtextextended('staff_time:' || c.staff_id::text, 0));
   IF c.status <> 'pending' THEN RAISE EXCEPTION 'This correction was already decided'; END IF;
   IF c.staff_id = uid THEN RAISE EXCEPTION 'You cannot decide your own correction'; END IF;
   IF NOT coalesce(_approve, false) AND length(btrim(coalesce(_note, ''))) < 5 THEN RAISE EXCEPTION 'Say why the correction is rejected'; END IF;
