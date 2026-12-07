@@ -1,4 +1,4 @@
-// Idle time for staff timesheets: the notice that discloses it, and the rules the staff area follows to decide
+// Idle time for staff timesheets: the notice that discloses it, and the rules the timesheet page follows to decide
 // when an idle or away period begins and ends. Nothing here changes recorded hours.
 import { MONITORING_NOTICE, TIMESHEET_POLICY_VERSION } from "./staffTimesheet";
 
@@ -15,8 +15,8 @@ export function monitoringNoticeV2(thresholdSeconds: number = DEFAULT_IDLE_THRES
     version: 2,
     recorded: [
       MONITORING_NOTICE.recorded[0],
-      `Idle time. While you are clocked in, not on a break, and the staff area is open on your screen, your browser notices whether there is any mouse movement, click, key press, scrolling or touch in the staff area. It notices only that something happened, never what. After ${t} in a row with none of these, an idle period begins at that ${t} mark, and it ends at the moment you next interact. The first ${t} are not counted as idle.`,
-      `Away / unverified time. When the staff area is in the background (another tab or app, a minimised window or a locked screen) for more than ${t}, an away period begins at that mark and ends when you come back. This is kept apart from idle time: we cannot see what you do elsewhere and do not assume you stopped working.`,
+      `Idle time. While you are clocked in, not on a break, and the timesheet page is open on your screen, your browser notices whether there is any mouse movement, click, key press, scrolling or touch in the timesheet page. It notices only that something happened, never what. After ${t} in a row with none of these, an idle period begins at that ${t} mark, and it ends at the moment you next interact. The first ${t} are not counted as idle.`,
+      `Away / unverified time. When the timesheet page is in the background (another tab or app, a minimised window or a locked screen) for more than ${t}, an away period begins at that mark and ends when you come back. This is kept apart from idle time: we cannot see what you do elsewhere and do not assume you stopped working.`,
       "If your browser is closed, loses its connection or stops reporting while an idle or away period is open, that period is flagged as incomplete for review. An end time is never filled in for it and it is not counted.",
       MONITORING_NOTICE.recorded[1], MONITORING_NOTICE.recorded[2], MONITORING_NOTICE.recorded[3],
     ],
@@ -45,7 +45,7 @@ export function monitoringNotice(version: number | undefined, thresholdSeconds?:
 // ---- when a period begins and ends -------------------------------------------------------------------
 /** active: on screen, counting down. idle: an idle period is open. hidden: in the background, counting down. away: an away period is open. */
 export type IdlePhase = "active" | "idle" | "hidden" | "away";
-/** `since` is the last interaction (active), or when the staff area went to the background (hidden). */
+/** `since` is the last interaction (active), or when the timesheet page went to the background (hidden). */
 export type IdleState = { phase: IdlePhase; since: number };
 export type IdleEvent = { type: "activity" | "hidden" | "visible" | "tick"; at: number };
 export type IdleCommand = { op: "begin"; kind: "idle" | "away"; at: number } | { op: "end"; at: number };

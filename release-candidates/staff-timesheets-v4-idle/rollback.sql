@@ -45,7 +45,7 @@ BEGIN
     -- Told to the Owner only: whether anyone can currently decide their own corrections.
     'has_reviewer', CASE WHEN r = 'owner' THEN EXISTS (SELECT 1 FROM public.staff_time_reviewers v WHERE v.ended_at IS NULL AND public.staff_time_is_reviewer(v.reviewer_id)) END);
 END $$;
-DROP FUNCTION public.staff_idle_begin(text, uuid, integer), public.staff_idle_confirm(uuid), public.staff_idle_end(uuid, integer), public.owner_time_set_idle_threshold(integer), public.staff_time_idle_close(uuid, text);
+DROP FUNCTION public.staff_idle_begin(text, uuid, integer, timestamptz), public.staff_idle_confirm(uuid), public.staff_idle_end(uuid, integer, timestamptz), public.owner_time_set_idle_threshold(integer), public.staff_time_idle_close(uuid, text);
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.staff_shift_idle_periods) THEN
     RAISE NOTICE 'Idle periods exist: the two idle tables and their guards are kept.';

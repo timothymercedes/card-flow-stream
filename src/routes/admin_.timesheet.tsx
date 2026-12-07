@@ -112,7 +112,7 @@ function TimesheetPage() {
             <button type="button" className="pb-chip" aria-pressed={view === "team"} onClick={() => setView("team")}><Users className="h-4 w-4" />Team timesheets</button>
           </div>
         )}
-        {s.is_owner && view === "team" ? <OwnerTimesheetsPanel /> : !s.acknowledged ? notice : <>
+        {s.is_owner && view === "team" ? <OwnerTimesheetsPanel /> : !s.acknowledged ? <>{notice}{shift && clock}</> : <>
           <PersonalTimeDashboard scope="mine" person={person} you={false} state={state} since={onBreak ? shift?.break_started_at ?? null : shift?.clock_in ?? null} ownerPerson={!!s.is_owner} now={now} clock={clock} canCorrect
             extra={<>
               {s.is_owner && s.has_reviewer === false && <p role="status" className="pb-panel p-4 text-sm font-semibold">No independent reviewer is appointed, so corrections to your own hours will wait until you appoint one under Team timesheets.</p>}

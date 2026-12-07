@@ -13,7 +13,7 @@ CREATE TABLE public.staff_time_idle_settings (
   set_at timestamptz NOT NULL DEFAULT now()
 );
 -- One row per period with no interaction in the staff area ('idle') or with the staff area in the background
--- ('away', unverified). Times are the server's clock. A period whose end was never reported keeps ended_at empty
+-- ('away', unverified). Page event timestamps are validated against the server clock; legacy reports use server time. A period whose end was never reported keeps ended_at empty
 -- and is flagged; an end time is never filled in afterwards.
 CREATE TABLE public.staff_shift_idle_periods (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -52,7 +52,7 @@ BEGIN
   IF TG_OP IN ('DELETE', 'TRUNCATE') THEN RAISE EXCEPTION 'Timesheet records cannot be removed'; END IF;
   IF TG_TABLE_NAME = 'staff_time_idle_settings' THEN RAISE EXCEPTION 'A recorded setting cannot be changed'; END IF;
   IF TG_OP = 'INSERT' THEN
-    IF NOT EXISTS (SELECT 1 FROM public.staff_shifts s WHERE s.id = NEW.shift_id AND s.staff_id = NEW.staff_id AND s.clock_in <= NEW.started_at) THEN RAISE EXCEPTION 'An idle period must lie inside its own shift'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.staff_shifts s WHERE s.id = NEW.shift_id AND s.staff_id = NEW.staff_id AND s.clock_in <= NEW.started_at AND s.clock_out IS NULL) THEN RAISE EXCEPTION 'An idle period must lie inside its own shift'; END IF;
     IF NEW.started_at > now() + interval '5 seconds' OR NEW.ended_at IS NOT NULL OR NEW.flagged_at IS NOT NULL THEN RAISE EXCEPTION 'An idle period starts open and never in the future'; END IF;
     IF EXISTS (SELECT 1 FROM public.staff_shift_idle_periods o WHERE o.shift_id = NEW.shift_id AND coalesce(o.ended_at, o.last_confirmed_at) > NEW.started_at) THEN RAISE EXCEPTION 'Idle periods cannot overlap'; END IF;
     IF EXISTS (SELECT 1 FROM public.staff_shift_breaks b WHERE b.shift_id = NEW.shift_id AND coalesce(b.ended_at, 'infinity') > NEW.started_at) THEN RAISE EXCEPTION 'An idle period cannot overlap a break'; END IF;
@@ -91,7 +91,9 @@ CREATE OR REPLACE FUNCTION public.staff_time_policy_version() RETURNS integer LA
 -- ---- reported by the staff area ---------------------------------------------------------------------
 -- A period begins. _seconds_ago lets a report that was delayed land on the moment the threshold was reached; it is
 -- limited to five minutes and can never reach back before the shift, a break or an earlier period.
-CREATE FUNCTION public.staff_idle_begin(_kind text, _session uuid, _seconds_ago integer DEFAULT 0) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+-- _event_at preserves the actual browser event moment, including milliseconds; the server checks its reporting window.
+-- This is a browser-reported event, not independent proof of inactivity or work.
+CREATE FUNCTION public.staff_idle_begin(_kind text, _session uuid, _seconds_ago integer DEFAULT 0, _event_at timestamptz DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE uid uuid := auth.uid(); s public.staff_shifts; o public.staff_shift_idle_periods; n public.staff_shift_idle_periods; start_at timestamptz; floor_at timestamptz;
 BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
@@ -102,13 +104,14 @@ BEGIN
   IF NOT FOUND THEN RETURN jsonb_build_object('recorded', false, 'reason', 'not_clocked_in'); END IF;
   IF EXISTS (SELECT 1 FROM public.staff_shift_breaks WHERE shift_id = s.id AND ended_at IS NULL) THEN RETURN jsonb_build_object('recorded', false, 'reason', 'on_break'); END IF;
   IF NOT EXISTS (SELECT 1 FROM public.staff_time_policy_acks a WHERE a.user_id = uid AND a.policy_version = public.staff_time_policy_version()) THEN RETURN jsonb_build_object('recorded', false, 'reason', 'not_acknowledged'); END IF;
-  start_at := now() - make_interval(secs => least(greatest(coalesce(_seconds_ago, 0), 0), 300));
+  IF _event_at IS NOT NULL AND (_event_at > now() + interval '5 seconds' OR _event_at < now() - interval '5 minutes') THEN RAISE EXCEPTION 'Idle event timestamp is outside the accepted reporting window'; END IF;
+  start_at := coalesce(_event_at, now() - make_interval(secs => least(greatest(coalesce(_seconds_ago, 0), 0), 300)));
   SELECT * INTO o FROM public.staff_shift_idle_periods WHERE shift_id = s.id AND ended_at IS NULL AND flagged_at IS NULL FOR UPDATE;
   IF FOUND THEN
-    IF o.client_session = _session AND o.kind = _kind THEN
+    IF o.client_session = _session AND o.kind = _kind AND o.last_confirmed_at >= now() - public.staff_time_idle_stale() THEN
       UPDATE public.staff_shift_idle_periods SET last_confirmed_at = now() WHERE id = o.id;
       RETURN jsonb_build_object('recorded', true, 'id', o.id, 'kind', o.kind, 'started_at', o.started_at, 'already_open', true);
-    ELSIF o.client_session = _session THEN
+    ELSIF o.client_session = _session AND o.last_confirmed_at >= now() - public.staff_time_idle_stale() THEN
       start_at := greatest(start_at, o.started_at);
       UPDATE public.staff_shift_idle_periods SET ended_at = start_at, end_reason = 'switched', last_confirmed_at = greatest(last_confirmed_at, start_at) WHERE id = o.id;
     ELSE
@@ -116,7 +119,7 @@ BEGIN
       UPDATE public.staff_shift_idle_periods SET flagged_at = now(), flag_reason = 'session_lost' WHERE id = o.id;
     END IF;
   END IF;
-  SELECT greatest(s.clock_in, (SELECT max(b.ended_at) FROM public.staff_shift_breaks b WHERE b.shift_id = s.id),
+  SELECT greatest(s.clock_in, (SELECT min(set_at) FROM public.staff_time_idle_settings), (SELECT acknowledged_at FROM public.staff_time_policy_acks WHERE user_id = uid AND policy_version = public.staff_time_policy_version()), (SELECT max(b.ended_at) FROM public.staff_shift_breaks b WHERE b.shift_id = s.id),
                   (SELECT max(coalesce(p.ended_at, p.last_confirmed_at)) FROM public.staff_shift_idle_periods p WHERE p.shift_id = s.id)) INTO floor_at;
   start_at := least(now(), greatest(start_at, floor_at));
   INSERT INTO public.staff_shift_idle_periods(shift_id, staff_id, kind, started_at, last_confirmed_at, threshold_seconds, client_session)
@@ -126,18 +129,22 @@ END $$;
 
 -- The page that began a period says, about once a minute, that it is still open and the period is still going.
 CREATE FUNCTION public.staff_idle_confirm(_session uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE uid uuid := auth.uid(); done boolean;
+DECLARE uid uuid := auth.uid(); done boolean; sid uuid;
 BEGIN
-  IF uid IS NULL OR _session IS NULL THEN RETURN false; END IF;
-  UPDATE public.staff_shift_idle_periods SET last_confirmed_at = now() WHERE staff_id = uid AND client_session = _session AND ended_at IS NULL AND flagged_at IS NULL
-     AND EXISTS (SELECT 1 FROM public.staff_shifts s WHERE s.id = shift_id AND s.clock_out IS NULL);
+  IF uid IS NULL OR _session IS NULL OR public.staff_time_role(uid) IS NULL THEN RETURN false; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('staff_time:' || uid::text, 0));
+  SELECT id INTO sid FROM public.staff_shifts WHERE staff_id = uid AND clock_out IS NULL;
+  IF sid IS NULL OR EXISTS (SELECT 1 FROM public.staff_shift_breaks WHERE shift_id = sid AND ended_at IS NULL) THEN RETURN false; END IF;
+  UPDATE public.staff_shift_idle_periods SET flagged_at = now(), flag_reason = 'no_signal'
+    WHERE shift_id = sid AND ended_at IS NULL AND flagged_at IS NULL AND last_confirmed_at < now() - public.staff_time_idle_stale();
+  UPDATE public.staff_shift_idle_periods SET last_confirmed_at = now() WHERE shift_id = sid AND staff_id = uid AND client_session = _session AND ended_at IS NULL AND flagged_at IS NULL;
   done := FOUND;
   RETURN done;
 END $$;
 
 -- A period ends when its own page reports interaction or coming back to the foreground. Any other page cannot
 -- know when it ended, so its report flags the period instead. _seconds_ago can only make the period shorter.
-CREATE FUNCTION public.staff_idle_end(_session uuid, _seconds_ago integer DEFAULT 0) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+CREATE FUNCTION public.staff_idle_end(_session uuid, _seconds_ago integer DEFAULT 0, _event_at timestamptz DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE uid uuid := auth.uid(); o public.staff_shift_idle_periods; end_at timestamptz;
 BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
@@ -145,11 +152,12 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('staff_time:' || uid::text, 0));
   SELECT p.* INTO o FROM public.staff_shift_idle_periods p WHERE p.staff_id = uid AND p.ended_at IS NULL AND p.flagged_at IS NULL FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('ended', false, 'flagged', false); END IF;
-  IF o.client_session <> _session THEN
+  IF o.client_session <> _session OR o.last_confirmed_at < now() - public.staff_time_idle_stale() THEN
     UPDATE public.staff_shift_idle_periods SET flagged_at = now(), flag_reason = 'session_lost' WHERE id = o.id;
     RETURN jsonb_build_object('ended', false, 'flagged', true, 'id', o.id);
   END IF;
-  end_at := greatest(o.started_at, now() - make_interval(secs => greatest(coalesce(_seconds_ago, 0), 0)));
+  IF _event_at IS NOT NULL AND (_event_at < o.started_at OR _event_at > now() + interval '5 seconds') THEN RAISE EXCEPTION 'Idle end timestamp is outside its recorded interval'; END IF;
+  end_at := greatest(o.started_at, coalesce(_event_at, now() - make_interval(secs => greatest(coalesce(_seconds_ago, 0), 0))));
   UPDATE public.staff_shift_idle_periods SET ended_at = end_at, end_reason = CASE WHEN o.kind = 'idle' THEN 'resumed' ELSE 'returned' END, last_confirmed_at = greatest(last_confirmed_at, end_at) WHERE id = o.id;
   RETURN jsonb_build_object('ended', true, 'flagged', false, 'id', o.id, 'kind', o.kind, 'started_at', o.started_at, 'ended_at', end_at);
 END $$;
@@ -160,6 +168,7 @@ CREATE OR REPLACE FUNCTION public.staff_clock_out() RETURNS jsonb LANGUAGE plpgs
 DECLARE uid uuid := auth.uid(); s public.staff_shifts;
 BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('staff_time:' || uid::text, 0));
   SELECT * INTO s FROM public.staff_shifts WHERE staff_id = uid AND clock_out IS NULL FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'You are not clocked in'; END IF;
   PERFORM public.staff_time_idle_close(s.id, 'clock_out');
@@ -171,6 +180,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.staff_break_start() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE uid uuid := public.staff_time_me(); sid uuid; b public.staff_shift_breaks;
 BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('staff_time:' || uid::text, 0));
   SELECT id INTO sid FROM public.staff_shifts WHERE staff_id = uid AND clock_out IS NULL FOR UPDATE;
   IF sid IS NULL THEN RAISE EXCEPTION 'Clock in before starting a break'; END IF;
   IF EXISTS (SELECT 1 FROM public.staff_shift_breaks WHERE shift_id = sid AND ended_at IS NULL) THEN RAISE EXCEPTION 'You are already on a break'; END IF;
@@ -226,5 +236,5 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION public.staff_time_idle_guard(), public.staff_time_idle_threshold(), public.staff_time_idle_stale(), public.staff_time_idle_close(uuid, text),
-  public.staff_idle_begin(text, uuid, integer), public.staff_idle_confirm(uuid), public.staff_idle_end(uuid, integer), public.owner_time_set_idle_threshold(integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.staff_idle_begin(text, uuid, integer), public.staff_idle_confirm(uuid), public.staff_idle_end(uuid, integer), public.owner_time_set_idle_threshold(integer) TO authenticated, service_role;
+  public.staff_idle_begin(text, uuid, integer, timestamptz), public.staff_idle_confirm(uuid), public.staff_idle_end(uuid, integer, timestamptz), public.owner_time_set_idle_threshold(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.staff_idle_begin(text, uuid, integer, timestamptz), public.staff_idle_confirm(uuid), public.staff_idle_end(uuid, integer, timestamptz), public.owner_time_set_idle_threshold(integer) TO authenticated, service_role;

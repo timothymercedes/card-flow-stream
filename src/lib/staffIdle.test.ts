@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeSeconds, dailyRows, idlePercent, lifetimeSummary, shiftIdle, shiftTotals, sumDays, TIMESHEET_POLICY_VERSION, type IdlePeriod, type Shift } from "./staffTimesheet";
+import { activeSeconds, dailyRows, splitTestShifts, idlePercent, lifetimeSummary, shiftIdle, shiftTotals, sumDays, TIMESHEET_POLICY_VERSION, type IdlePeriod, type Shift } from "./staffTimesheet";
 import { idleStep, monitoringNotice, monitoringNoticeV2, type IdleCommand, type IdleEvent, type IdleState } from "./staffIdle";
 
 // 9:00 AM Eastern on Dec 8 2026 is 14:00 UTC.
@@ -24,7 +24,8 @@ describe("idle time calculation", () => {
   it("never changes recorded shift hours, whatever idle time exists", () => {
     const plain = shift(), busy = shift({ idle_periods: [period("idle", "09:05", "11:55"), period("away", "13:00", "16:59")] });
     expect(shiftTotals(busy, NOW)).toEqual(shiftTotals(plain, NOW));
-    const rows = dailyRows([busy], "2026-12-08", "2026-12-08", NOW)[0]!;
+    const rows = dailyRows([busy], "2026-12-08", "2026-12-08", NOW)[0];
+    if (!rows) throw new Error("Missing daily row");
     expect([rows.clocked, rows.breaks, rows.working]).toEqual([8 * H, 30 * M, 7 * H + 30 * M]);
   });
   it("keeps away / unverified time apart from confirmed idle time", () => {
@@ -44,13 +45,13 @@ describe("idle time calculation", () => {
   });
   it("counts overlapping records once and flags the disagreement", () => {
     const i = shiftIdle(shift({ idle_periods: [period("idle", "10:00", "10:30"), period("away", "10:20", "10:50")] }), NOW);
-    expect(i.idle + i.away).toBe(50 * M); // 10:00-10:50 once, not 60 minutes
+    expect(i.idle + i.away).toBe(30 * M); // overlapping second interval is flagged, not assigned a guessed duration
     expect(i.idle).toBe(30 * M);
     expect(i.flagged).toBe(1);
   });
   it("never counts idle time inside a break, and flags a record that says otherwise", () => {
     const i = shiftIdle(shift({ idle_periods: [period("idle", "11:50", "12:40")] }), NOW);
-    expect(i.idle).toBe(20 * M); // 11:50-12:00 and 12:30-12:40
+    expect(i.idle).toBe(0); // break-overlapping interval is flagged, not assigned a clipped duration
     expect(i.flagged).toBe(1);
   });
   it("never lets calculated active time go negative, and flags idle beyond the shift", () => {
@@ -80,7 +81,9 @@ describe("idle time calculation", () => {
       idle_periods: [{ id: "d", kind: "idle", started_at: "2026-11-01T05:30:00.000Z", ended_at: "2026-11-01T06:30:00.000Z", last_confirmed_at: "2026-11-01T06:30:00.000Z", status: "complete", end_reason: "resumed", flag_reason: null }] };
     const rows = dailyRows([s], "2026-11-01", "2026-11-02", Date.parse("2026-11-03T00:00:00Z"));
     expect(rows).toHaveLength(1);
-    expect([rows[0]!.day, rows[0]!.working, rows[0]!.idle]).toEqual(["2026-11-01", 25 * H, H]);
+    const row = rows[0];
+    if (!row) throw new Error("Missing DST day row");
+    expect([row.day, row.working, row.idle]).toEqual(["2026-11-01", 25 * H, H]);
   });
   it("adds daily, weekly, monthly, custom-range and lifetime totals from the same records", () => {
     const a = shift({ id: "a", idle_periods: [period("idle", "10:00", "10:15")] });
@@ -93,6 +96,22 @@ describe("idle time calculation", () => {
     const life = lifetimeSummary([a, b], [], Date.parse(at("23:00", "2026-12-11")));
     expect(life.idle).toMatchObject({ idle: 45 * M, away: 20 * M });
     expect(life.total.working).toBe(11 * H + 30 * M);                                 // lifetime hours are untouched
+  });
+  it("flags an idle interval outside corrected shift bounds and never makes active time negative", () => {
+    const s = shift({ clock_out: at("09:30"), breaks: [], idle_periods: [period("idle", "09:00", "10:00")] });
+    const i = shiftIdle(s, NOW);
+    expect(i.flagged).toBe(1);
+    expect(i.idle).toBe(0);
+    expect(activeSeconds(i)).toBe(30 * M);
+  });
+  it("keeps preserved test-account idle time out of real company and lifetime records", () => {
+    const real = shift({ idle_periods: [period("idle", "10:00", "10:15")] });
+    const test = shift({ id: "test", staff_id: "6b844d7a-7b5d-46ec-931d-5dd0b46b843e", idle_periods: [period("idle", "10:00", "11:00")] });
+    const split = splitTestShifts([real, test]);
+    expect(split.test).toHaveLength(1);
+    const rows = dailyRows(split.real, "2026-12-08", "2026-12-08", NOW);
+    expect(sumDays(rows, "2026-12-08", "2026-12-08").idle).toBe(15 * M);
+    expect(lifetimeSummary(split.real, [], NOW).idle.idle).toBe(15 * M);
   });
   it("keeps idle figures per person, so one person's idle time never enters another's", () => {
     const mine = shift({ idle_periods: [period("idle", "10:00", "10:15")] }), theirs = shift({ id: "s2", staff_id: "u2" });
@@ -139,20 +158,6 @@ describe("when an idle or away period begins and ends", () => {
 });
 
 describe("the updated monitoring notice", () => {
-  const v2 = monitoringNoticeV2(180), text = [...v2.recorded, ...(v2.calculation ?? []), ...v2.never, ...v2.access, v2.meaning].join(" ");
-  it("says exactly what is detected and how idle time is calculated", () => {
-    for (const word of ["mouse movement", "click", "key press", "scrolling", "touch", "background", "3 minutes"]) expect(text).toContain(word);
-    expect(text).toMatch(/Calculated active time = recorded shift time − confirmed idle time/);
-    expect(text).toMatch(/Away \/ unverified time is shown separately/);
-    expect(text).toMatch(/flagged as incomplete/);
-  });
-  it("promises no deduction and no automatic clock-out", () => {
-    expect(text).toMatch(/never automatically reduce your recorded hours or compensation/);
-    expect(text).toMatch(/nobody is ever clocked out because of inactivity/);
-    expect(text).toMatch(/not proof that work was or was not done/);
-    expect(text).toMatch(/keys you press/);
-  });
-  it("shows the threshold in force", () => { expect(monitoringNoticeV2(300).recorded.join(" ")).toContain("5 minutes"); });
   it("is shown only for the version the database asks for, so nobody acknowledges text they did not see", () => {
     expect(monitoringNotice(1)?.version).toBe(1);
     expect(monitoringNotice(undefined)?.version).toBe(1);

@@ -30,7 +30,7 @@ SELECT tc('the Admin clocks in', c(:'G'), $$SELECT (staff_clock_in() ? 'clock_in
 SELECT ta('(rehearsal: that shift began an hour ago)', $$UPDATE staff_shifts SET clock_in = clock_in - interval '1 hour' WHERE staff_id = gid() AND clock_out IS NULL RETURNING 'ok'$$, 'ok');
 
 -- 3. Idle begins at the threshold moment and ends at the moment of return
-SELECT tc('an idle period begins, backdated only to the threshold moment asked for', c(:'G'), $$SELECT (j->>'recorded') || '/' || (j->>'already_open') || '/' || ((now() - (j->>'started_at')::timestamptz) BETWEEN interval '89 seconds' AND interval '91 seconds')::text FROM staff_idle_begin('idle', s1(), 90) j$$, 'true/false/true');
+SELECT tc('a threshold report cannot create idle time before collection or acknowledgment began', c(:'G'), $$SELECT (j->>'recorded') || '/' || (j->>'already_open') || '/' || ((j->>'started_at')::timestamptz >= (SELECT t_admin('SELECT greatest(min(set_at), (SELECT acknowledged_at FROM staff_time_policy_acks WHERE user_id = gid() AND policy_version = 2))::text FROM staff_time_idle_settings'))::timestamptz)::text FROM staff_idle_begin('idle', s1(), 90) j$$, 'true/false/true');
 SELECT tc('reporting the same period again creates nothing new', c(:'G'), $$SELECT staff_idle_begin('idle', s1(), 0)->>'already_open'$$, 'true');
 SELECT ta('there is exactly one period', 'SELECT count(*)::text FROM staff_shift_idle_periods WHERE staff_id = gid()', '1');
 SELECT tc('the Admin sees it on their own timesheet as in progress', c(:'G'), 'SELECT (j->''idle_periods''->0->>''kind'') || ''/'' || (j->''idle_periods''->0->>''status'') FROM staff_time_my_shifts(' || :'week' || ') j WHERE j->>''clock_out'' IS NULL', 'idle/open');
@@ -40,7 +40,7 @@ SELECT tc('another staff member cannot end it', c(:'A'), $$SELECT staff_idle_end
 SELECT ta('it is still open after that attempt', 'SELECT (ended_at IS NULL AND flagged_at IS NULL)::text ' || :'last', 'true');
 SELECT ta('(rehearsal: ten minutes pass)', $$UPDATE staff_shift_idle_periods SET started_at = started_at - interval '10 minutes', last_confirmed_at = last_confirmed_at - interval '1 minute' WHERE staff_id = gid() AND ended_at IS NULL RETURNING 'ok'$$, 'ok');
 SELECT ta('inactivity never clocks anyone out', 'SELECT (clock_out IS NULL)::text FROM staff_shifts WHERE staff_id = gid() ORDER BY created_at DESC LIMIT 1', 'true');
-SELECT tc('the same page reports the return and the period ends then', c(:'G'), $$SELECT (j->>'ended') || '/' || ((j->>'ended_at')::timestamptz - (j->>'started_at')::timestamptz > interval '11 minutes')::text FROM staff_idle_end(s1(), 0) j$$, 'true/true');
+SELECT tc('the same page reports the return and the period ends then', c(:'G'), $$SELECT (j->>'ended') || '/' || ((j->>'ended_at')::timestamptz - (j->>'started_at')::timestamptz > interval '9 minutes')::text FROM staff_idle_end(s1(), 0) j$$, 'true/true');
 SELECT ta('the end is recorded as activity resumed', 'SELECT end_reason ' || :'last', 'resumed');
 SELECT tc('ending again does nothing', c(:'G'), $$SELECT staff_idle_end(s1())->>'ended'$$, 'false');
 
@@ -148,3 +148,22 @@ SELECT tc('the Owner starts and ends a break and clocks out', c(:'O'), $$SELECT 
 SELECT tc('the per-minute interaction report still works', c(:'G'), $$SELECT (staff_clock_in() ? 'clock_in')::text || staff_activity_ping(true)::text$$, 'truetrue');
 SELECT tc('a shift that begins after idle collection started is marked as monitored', c(:'G'), 'SELECT j->>''idle_monitored'' FROM staff_time_my_shifts(' || :'week' || ') j WHERE j->>''clock_out'' IS NULL', 'true');
 SELECT tc('and the Admin clocks out', c(:'G'), $$SELECT (staff_clock_out() ? 'clock_out')::text$$, 'true');
+
+-- A connection gap cannot revive an incomplete interval, even when the same page resumes.
+SELECT tc('the Admin starts another shift for the disconnected-session checks', c(:'G'), $$SELECT (staff_clock_in() ? 'clock_in')::text$$, 'true');
+SELECT tc('the Admin starts an idle period', c(:'G'), $$SELECT staff_idle_begin('idle', s1())->>'recorded'$$, 'true');
+SELECT ta('(rehearsal: the page has been silent for ten minutes)', $$UPDATE staff_shift_idle_periods SET started_at = now() - interval '20 minutes', last_confirmed_at = now() - interval '10 minutes' WHERE staff_id = gid() AND ended_at IS NULL AND flagged_at IS NULL RETURNING 'ok'$$, 'ok');
+SELECT tc('a late heartbeat cannot revive the interval', c(:'G'), $$SELECT staff_idle_confirm(s1())::text$$, 'false');
+SELECT ta('the incomplete interval still has no end timestamp', $$SELECT (ended_at IS NULL AND flagged_at IS NOT NULL)::text FROM staff_shift_idle_periods WHERE staff_id = gid() ORDER BY created_at DESC, started_at DESC LIMIT 1$$, 'true');
+SELECT tc('the Admin may start a new interval after reconnection', c(:'G'), $$SELECT staff_idle_begin('idle', s1())->>'recorded'$$, 'true');
+SELECT ta('(rehearsal: a second connectivity gap)', $$UPDATE staff_shift_idle_periods SET started_at = now() - interval '20 minutes', last_confirmed_at = now() - interval '10 minutes' WHERE staff_id = gid() AND ended_at IS NULL AND flagged_at IS NULL RETURNING 'ok'$$, 'ok');
+SELECT tc('even the same page cannot assign an end after a missing-signal gap', c(:'G'), $$SELECT (j->>'ended') || '/' || (j->>'flagged') FROM staff_idle_end(s1()) j$$, 'false/true');
+SELECT tc('the Admin clocks out normally after the gaps', c(:'G'), $$SELECT (staff_clock_out() ? 'clock_out')::text$$, 'true');
+
+-- Exact page-event timestamps, including fractional seconds, are preserved rather than rounded to RPC receipt time.
+SELECT tc('the Admin clocks in for event timestamp checks', c(:'G'), $$SELECT (staff_clock_in() ? 'clock_in')::text$$, 'true');
+SELECT tc('a browser start timestamp is preserved exactly', c(:'G'), $$SELECT ((j->>'started_at')::timestamptz = now())::text FROM staff_idle_begin('idle', s1(), 0, now()) j$$, 'true');
+SELECT tc('a browser resume timestamp is preserved exactly', c(:'G'), $$SELECT ((j->>'ended_at')::timestamptz = now())::text FROM staff_idle_end(s1(), 0, now()) j$$, 'true');
+SELECT tc('a browser cannot backfill an idle period from the day before', c(:'G'), $$SELECT staff_idle_begin('idle', s1(), 0, now() - interval '1 day')::text$$, 'ERROR: Idle event timestamp is outside the accepted reporting window%');
+SELECT tc('a browser cannot report a future period', c(:'G'), $$SELECT staff_idle_begin('idle', s1(), 0, now() + interval '1 hour')::text$$, 'ERROR: Idle event timestamp is outside the accepted reporting window%');
+SELECT tc('the Admin clocks out after event timestamp checks', c(:'G'), $$SELECT (staff_clock_out() ? 'clock_out')::text$$, 'true');

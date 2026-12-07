@@ -59,7 +59,7 @@ for pair in $LIVE; do f=${pair%%=*}; h=${pair##*=}; got=$($P -At -c "select md5(
 BEFORE=$($P -At -c "$(fp "$NEWF" "$NEWT" "$NEWG")"); FULL_BEFORE=$($P -At -c "$(fp none none none)"); ROWS_BEFORE=$($P -At -c "$ROWS")
 $P -v ON_ERROR_STOP=1 -f schema.sql
 AFTER=$($P -At -c "$(fp "$NEWF" "$NEWT" "$NEWG")"); ROWS_AFTER=$($P -At -c "$ROWS")
-$P -c "insert into public.t_results(name, ok) values ('apart from the two new tables, seven new functions and five replaced ones, nothing in the database changed -> $BEFORE / $AFTER', '$BEFORE' = '$AFTER' and length('$BEFORE') = 32)"
+$P -c "insert into public.t_results(name, ok) values ('apart from the two new tables, eight new functions and five replaced ones, nothing in the database changed -> $BEFORE / $AFTER', '$BEFORE' = '$AFTER' and length('$BEFORE') = 32)"
 $P -c "insert into public.t_results(name, ok) values ('every existing acknowledgment, shift, break, activity minute, correction and reviewer row is unchanged -> $ROWS_BEFORE / $ROWS_AFTER', '$ROWS_BEFORE' = '$ROWS_AFTER')"
 $P -c "insert into public.t_results(name, ok) select 'no idle period exists after applying: nothing historical is created -> ' || count(*), count(*) = 0 from public.staff_shift_idle_periods"
 # Before any idle period exists, a rollback returns the database exactly to step 3; then step 4 applies again.

@@ -73,7 +73,7 @@ export function shiftTotals(shift: Shift, now: number, from = -Infinity, to = In
 export function shiftIdle(shift: Shift, now: number, from = -Infinity, to = Infinity): IdleSum {
   if (!shift.idle_monitored || !shift.idle_periods) return { idle: 0, away: 0, monitored: 0, flagged: 0 };
   const start = ms(shift.clock_in), end = shift.clock_out ? ms(shift.clock_out) : Math.max(now, start);
-  const monitored = shiftTotals(shift, now, from, to).working;
+  const monitored = Math.max(0, shiftTotals(shift, now, from, to).working);
   const breaks = shift.breaks.map((b) => [Math.max(ms(b.started_at), start), Math.min(b.ended_at ? ms(b.ended_at) : now, end)] as const).filter(([a, b]) => b > a);
   const within = (t: number) => t >= from && t < to;
   let idle = 0, away = 0, flagged = 0, cursor = -Infinity;
@@ -81,14 +81,15 @@ export function shiftIdle(shift: Shift, now: number, from = -Infinity, to = Infi
     const p0 = ms(p.started_at);
     if (p.status === "incomplete") { if (within(p0)) flagged += 1; continue; }
     const rawEnd = ms(p.ended_at ?? p.last_confirmed_at);
-    let a = Math.max(p0, start), problem = !(rawEnd >= p0);
+    let a = Math.max(p0, start), problem = !(rawEnd >= p0) || p0 < start || rawEnd > end;
     const b = Math.min(rawEnd, end);
     if (a < cursor) { problem = true; a = cursor; }
     if (b > a) {
       cursor = b;
       let span = overlap(a, b, from, to);
       for (const [b0, b1] of breaks) { const inside = overlap(Math.max(a, b0), Math.min(b, b1), from, to); if (Math.min(b, b1) > Math.max(a, b0)) problem = true; span -= inside; }
-      if (p.kind === "idle") idle += Math.max(0, span); else away += Math.max(0, span);
+      // A conflicting interval has no trustworthy duration: flag it rather than manufacture a clipped duration.
+      if (!problem) { if (p.kind === "idle") idle += Math.max(0, span); else away += Math.max(0, span); }
     }
     if (problem && within(p0)) flagged += 1;
   }

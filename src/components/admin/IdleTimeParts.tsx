@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { useLifetimeHours } from "@/hooks/useStaffHours";
-import { getTimesheetStatus, setIdleThreshold } from "@/lib/staffTimesheet.functions";
+import { getCompanyIdleLifetime, getTimesheetStatus, setIdleThreshold } from "@/lib/staffTimesheet.functions";
 import { activeSeconds, easternDayLabel, easternTime, formatDuration, formatHM, idlePercent, monthFirstDay, monthLabel, shiftIdle, shiftTotals, sumDays, TIME_TRACKING_FIRST_DAY, type DayRow, type DaySum, type IdlePeriod, type Person, type Shift } from "@/lib/staffTimesheet";
 import { IDLE_EXPLAINER, IDLE_LABELS, IDLE_NOT_MONITORED, IDLE_THRESHOLD_CHOICES, monitoringNoticeV2, thresholdLabel, type Notice } from "@/lib/staffIdle";
 import { PersonCell, RoleBadge } from "./TimeDashboardParts";
@@ -100,7 +100,7 @@ export function IdleReport({ rows, staffId, today, thisMonday, thisMonth, baseFr
   const sum: DaySum | null = p.period === "all" ? (l ? { ...l.total, shifts: l.shifts, ...l.idle } : null) : p.range ? sumDays(rows, p.range.from, p.range.to) : null;
   return (
     <section aria-label="Idle and active time" data-testid="idle-report" className="pb-panel min-w-0 p-4 sm:p-5">
-      {head("Idle and active time", setting.threshold ? <>An idle period begins after {thresholdLabel(setting.threshold)} with no interaction in the staff area · Eastern Time</> : "Shown beside recorded hours, never taken off them")}
+      {head("Idle and active time", setting.threshold ? <>An idle period begins after {thresholdLabel(setting.threshold)} with no interaction on the timesheet page · Eastern Time</> : "Shown beside recorded hours, never taken off them")}
       {!setting.loaded ? <p role="status" className="text-sm text-muted-foreground">Loading…</p> : setting.threshold == null ? offNote : <div className="space-y-3">
         {p.picker("Idle report")}
         {p.period === "all" && life.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading…</p> : sum ? <>
@@ -138,6 +138,9 @@ export function ShiftIdle({ shift, now }: { shift: Shift; now: number }) {
 /** Owner only: the company's idle summary and a comparison of every staff member for one period, plus the threshold. */
 export function TeamIdleReport({ rows, team, viewerId, today, thisMonday, thisMonth, baseFrom, onOpen }: { rows: DayRow[]; team: Person[]; viewerId: string; today: string; thisMonday: string; thisMonth: string; baseFrom: string; onOpen: (id: string) => void }) {
   const setting = useIdleSetting(), p = usePeriod(today, thisMonday, thisMonth, baseFrom), qc = useQueryClient(), { user } = useAuth();
+  const loadLifetime = useServerFn(getCompanyIdleLifetime);
+  const companyLifetime = useQuery({ queryKey: ["staff-idle-lifetime", user?.id], enabled: p.period === "all" && setting.threshold != null, queryFn: () => loadLifetime(), staleTime: 30_000, retry: false });
+  const reportingRows = p.period === "all" ? companyLifetime.data?.rows ?? [] : rows;
   const save = useServerFn(setIdleThreshold);
   const [choice, setChoice] = useState<number | null>(null), [busy, setBusy] = useState(false);
   const change = async () => {
@@ -145,16 +148,18 @@ export function TeamIdleReport({ rows, team, viewerId, today, thisMonday, thisMo
     try { const res = await save({ data: { seconds: choice } }); if (res.ok) { toast.success(`Idle periods now begin after ${thresholdLabel(choice)}. Earlier periods keep the threshold they began under.`); setChoice(null); await qc.invalidateQueries({ queryKey: TIME_STATUS_KEY(user?.id) }); } else toast.error(res.error ?? "That could not be saved. Nothing was changed."); }
     catch { toast.error("That could not be saved. Nothing was changed."); } finally { setBusy(false); }
   };
-  const per = p.range ? team.map((person) => ({ person, sum: sumDays(rows, p.range!.from, p.range!.to, person.id) })) : [];
+  const chosenRange = p.period === "all" ? { from: TIME_TRACKING_FIRST_DAY, to: today } : p.range;
+  const per = chosenRange ? team.map((person) => ({ person, sum: sumDays(reportingRows, chosenRange.from, chosenRange.to, person.id) })) : [];
   const cell = (v: ReactNode, strong = false) => <td className={`whitespace-nowrap p-2 text-right tabular-nums ${strong ? "font-black" : "font-semibold"}`}>{v}</td>;
   return (
     <section aria-label="Team idle report" data-testid="team-idle" className="pb-panel min-w-0 p-4 sm:p-5">
-      {head("Team idle and active time", setting.threshold ? <>An idle period begins after {thresholdLabel(setting.threshold)} with no interaction in the staff area · only you can see this</> : "Shown beside recorded hours, never taken off them")}
+      {head("Team idle and active time", setting.threshold ? <>An idle period begins after {thresholdLabel(setting.threshold)} with no interaction on the timesheet page · only you can see this</> : "Shown beside recorded hours, never taken off them")}
       {!setting.loaded ? <p role="status" className="text-sm text-muted-foreground">Loading…</p> : setting.threshold == null ? offNote : <div className="space-y-3">
         {p.picker("Team idle report")}
-        {p.range && <>
-          <p className="text-xs font-semibold text-muted-foreground">{p.period === "all" ? `Everything recorded from ${easternDayLabel(p.range.from)}` : p.label} · company total</p>
-          <IdleFigures sum={sumDays(rows, p.range.from, p.range.to)} testId="team-idle-figures" />
+        {p.period === "all" && companyLifetime.isPending ? <p role="status" className="text-sm">Loading lifetime records…</p> : p.period === "all" && (companyLifetime.isError || companyLifetime.data?.error) ? <p role="alert" className="text-sm text-destructive">Lifetime records could not be loaded.</p> : chosenRange && <>
+          <p className="text-xs font-semibold text-muted-foreground">{p.period === "all" ? `Everything recorded from ${easternDayLabel(chosenRange.from)}` : p.label} · company total</p>
+          {p.period === "all" && companyLifetime.data?.truncated && <p role="status" className="text-xs text-warning">Some months exceed the read limit. This lifetime report is incomplete; use shorter date ranges for review.</p>}
+          <IdleFigures sum={sumDays(reportingRows, chosenRange.from, chosenRange.to)} testId="team-idle-figures" />
           <div className="relative overflow-x-auto"><table className="w-full min-w-[56rem] text-left text-xs">
             <caption className="sr-only">Idle and active time by staff member</caption>
             <thead className="text-muted-foreground"><tr><th scope="col" className="min-w-[12rem] p-2">Staff member</th><th scope="col" className="p-2">Role</th>{["Shift time", "Breaks", "Confirmed idle", "Away / unverified", "Calculated active", "Idle share", "Flagged"].map((h) => <th key={h} scope="col" className="p-2 text-right">{h}</th>)}<th scope="col" className="sr-only">Open</th></tr></thead>

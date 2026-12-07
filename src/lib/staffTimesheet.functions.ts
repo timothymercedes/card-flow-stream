@@ -33,11 +33,11 @@ export const reportStaffActivity = createServerFn({ method: "POST" }).middleware
 
 /** Idle and away periods reported by the staff area. The database decides whether anything is recorded and stamps its own clock. */
 export const reportIdle = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ op: z.enum(["begin", "confirm", "end"]), kind: z.enum(["idle", "away"]).optional(), session: z.string().uuid(), secondsAgo: z.number().int().min(0).max(31_536_000).optional() }).strict().parse(input))
+  .inputValidator((input) => z.object({ op: z.enum(["begin", "confirm", "end"]), kind: z.enum(["idle", "away"]).optional(), session: z.string().uuid(), secondsAgo: z.number().int().min(0).max(31_536_000).optional(), eventAt: z.string().datetime().optional() }).strict().parse(input))
   .handler(async ({ data, context }) => {
     const res = data.op === "confirm" ? await timeRpc<unknown>(context.supabase, "staff_idle_confirm", { _session: data.session })
-      : data.op === "begin" ? await timeRpc<unknown>(context.supabase, "staff_idle_begin", { _kind: data.kind ?? "idle", _session: data.session, _seconds_ago: data.secondsAgo ?? 0 })
-      : await timeRpc<unknown>(context.supabase, "staff_idle_end", { _session: data.session, _seconds_ago: data.secondsAgo ?? 0 });
+      : data.op === "begin" ? await timeRpc<unknown>(context.supabase, "staff_idle_begin", { _kind: data.kind ?? "idle", _session: data.session, _seconds_ago: data.secondsAgo ?? 0, _event_at: data.eventAt ?? null })
+      : await timeRpc<unknown>(context.supabase, "staff_idle_end", { _session: data.session, _seconds_ago: data.secondsAgo ?? 0, _event_at: data.eventAt ?? null });
     return { installed: res.installed, ok: res.installed && !res.error };
   });
 /** Owner only (checked in the database): the inactivity threshold for periods that begin from now on. */
@@ -177,9 +177,27 @@ export const getLifetimeHours = createServerFn({ method: "POST" }).middleware([r
     const failed = parts.find((p) => p.error);
     if (failed) return { ...base, installed: true, error: failed.error };
     // Reached only when the database accepted the caller as this account or as the Owner.
-    const shifts = [...new Map(parts.flatMap((p) => p.data ?? []).filter((s) => s.staff_id === target).map((s) => [s.id, s])).values()];
+    const shifts = [...new Map(parts.flatMap((p) => p.data ?? []).filter((s) => s.staff_id === target && !isTestRecord(s.staff_id)).map((s) => [s.id, s])).values()];
     const roles = await context.supabase.from("user_roles").select("role, created_at").eq("user_id", target).in("role", [...STAFF_ROLES]);
     const assignments = (roles.data ?? []).map((r) => ({ role: r.role as string, assigned_at: r.created_at as string }));
     return { installed: true, error: null, truncated: parts.some((p) => (p.data?.length ?? 0) >= limit), lifetime: lifetimeSummary(shifts, assignments, now), assignments,
       rolesUnavailable: !!roles.error, prior: await priorAccountActivity(target), trackingStarted: TIME_TRACKING_FIRST_DAY };
+  });
+
+/** Owner-only lifetime idle reporting, independent of the dashboard's bounded chart window. No test shift enters these rows. */
+export const getCompanyIdleLifetime = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const now = Date.now(), today = easternDate(new Date(now));
+    const authorized = await timeRpc<Shift[]>(context.supabase, "owner_time_shifts", { _from: new Date(now).toISOString(), _to: new Date(now + 1).toISOString() });
+    if (!authorized.installed || authorized.error) return { rows: [] as DayRow[], error: authorized.error ?? "Timesheets are not available.", truncated: false };
+    const shifts = new Map<string, Shift>();
+    let truncated = false;
+    for (const chunk of monthChunks(TIME_TRACKING_FIRST_DAY, today)) {
+      const range = dayRange(chunk.from, chunk.to);
+      const part = await timeRpc<Shift[]>(context.supabase, "owner_time_shifts", { _from: range.from, _to: range.to });
+      if (part.error || !part.installed) return { rows: [] as DayRow[], error: part.error ?? "Lifetime records could not be loaded.", truncated: false };
+      if ((part.data?.length ?? 0) >= 2000) truncated = true;
+      for (const shift of part.data ?? []) if (!isTestRecord(shift.staff_id)) shifts.set(shift.id, shift);
+    }
+    return { rows: dailyRows([...shifts.values()], TIME_TRACKING_FIRST_DAY, today, now), error: null, truncated };
   });

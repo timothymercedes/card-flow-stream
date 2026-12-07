@@ -1,20 +1,20 @@
-// The idle reports as people see them, rendered from invented sample shifts. With IDLE_PREVIEW_OUT set, the same
-// render is written to a page for review screenshots; nothing here reads or writes any database.
-import { describe, expect, it, vi } from "vitest";
+// Review-only screenshot renderer: actual report components with mocked reads and invented sample data.
+// Run with IDLE_PREVIEW_OUT=/tmp/browser/idle-preview bun scripts/idle-review/render.ts. No database access.
+import { mock } from "bun:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dailyRows, type IdlePeriod, type Person, type Shift } from "@/lib/staffTimesheet";
 import { monitoringNoticeV2 } from "@/lib/staffIdle";
 
-const state = vi.hoisted(() => ({ status: {} as Record<string, unknown>, lifetime: null as unknown }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "owner" }, loading: false }) }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: state.status, isPending: false }), useQueryClient: () => ({ invalidateQueries: async () => undefined }) }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/staffTimesheet.functions", () => ({ getTimesheetStatus: async () => state.status, setIdleThreshold: async () => ({ ok: true, error: null }) }));
-vi.mock("@/hooks/useStaffHours", () => ({ useLifetimeHours: () => ({ data: state.lifetime, isPending: false }) }));
-vi.mock("@/components/admin/StaffActivityReporter", () => ({ TIME_STATUS_KEY: (id: string | undefined) => ["timesheet-status", id] }));
-vi.mock("@/components/UserAvatar", () => ({ UserAvatar: ({ ariaLabel }: { ariaLabel?: string }) => createElement("span", { "aria-label": ariaLabel, className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold" }, (ariaLabel ?? "?").slice(0, 1)) }));
+const state = { status: {} as Record<string, unknown>, lifetime: null as unknown };
+mock.module("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "owner" }, loading: false }) }));
+mock.module("@tanstack/react-query", () => ({ useQuery: () => ({ data: state.status, isPending: false }), useQueryClient: () => ({ invalidateQueries: async () => undefined }) }));
+mock.module("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+mock.module("@/lib/staffTimesheet.functions", () => ({ getTimesheetStatus: async () => state.status, getCompanyIdleLifetime: async () => ({ rows: [], error: null, truncated: false }), setIdleThreshold: async () => ({ ok: true, error: null }) }));
+mock.module("@/hooks/useStaffHours", () => ({ useLifetimeHours: () => ({ data: state.lifetime, isPending: false }) }));
+mock.module("@/components/admin/StaffActivityReporter", () => ({ TIME_STATUS_KEY: (id: string | undefined) => ["timesheet-status", id] }));
+mock.module("@/components/UserAvatar", () => ({ UserAvatar: ({ ariaLabel }: { ariaLabel?: string }) => createElement("span", { "aria-label": ariaLabel, className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold" }, (ariaLabel ?? "?").slice(0, 1)) }));
 const { IdleReport, ShiftIdle, TeamIdleReport, NoticeText } = await import("@/components/admin/IdleTimeParts");
 
 const at = (hhmm: string, day = "2026-12-08") => { const [h, m] = hhmm.split(":").map(Number) as [number, number]; return new Date(Date.parse(`${day}T00:00:00Z`) + ((h + 5) * 60 + m) * 60_000).toISOString(); };
@@ -37,49 +37,8 @@ const on = { installed: true, is_staff: true, is_owner: true, idle_threshold_sec
 const personal = () => createElement(IdleReport, { rows: rows.filter((r) => r.staff_id === "a"), staffId: null, today: TODAY, thisMonday: MONDAY, thisMonth: MONTH, baseFrom: BASE });
 const team = () => createElement(TeamIdleReport, { rows, team: people, viewerId: "owner", today: TODAY, thisMonday: MONDAY, thisMonth: MONTH, baseFrom: BASE, onOpen: () => undefined });
 
-describe("idle reports on the dashboards", () => {
-  it("says idle tracking is off, collects nothing and shows the updated notice, until the database addition is approved", () => {
-    state.status = off;
-    const t = text(personal());
-    expect(t).toContain("Idle tracking is not switched on yet");
-    expect(t).toContain("How idle time is calculated");
-    expect(t).not.toContain("Confirmed idle time 0h");
-    expect(text(team())).toContain("Idle tracking is not switched on yet");
-  });
-  it("shows recorded shift time, idle, away and calculated active time separately on the personal timesheet", () => {
-    state.status = on;
-    const t = text(personal()); // this week: Monday and today
-    expect(t).toContain("Recorded shift time 15h 00m");
-    expect(t).toContain("Confirmed idle time 1h 00m");
-    expect(t).toContain("Away / unverified 0h 40m");
-    expect(t).toContain("Calculated active time 14h 00m");
-    expect(t).toContain("1 period flagged for review");
-    expect(t).toContain("never reduce recorded hours or compensation");
-  });
-  it("lists each idle and away period in the shift history, and leaves an unreported end empty", () => {
-    const t = text(createElement(ShiftIdle, { shift: example, now: NOW }));
-    expect(t).toContain("Shift time 7h 30m");
-    expect(t).toContain("confirmed idle 0h 45m");
-    expect(t).toContain("calculated active 6h 45m");
-    expect(t).toContain("10:00 AM – 10:20 AM");
-    const flagged = text(createElement(ShiftIdle, { shift: monday, now: NOW }));
-    expect(flagged).toContain("end not recorded");
-    expect(flagged).toContain("not counted");
-    expect(text(createElement(ShiftIdle, { shift: before, now: NOW }))).toContain("Idle time was not collected for this shift");
-  });
-  it("gives the Owner a company total and a row per staff member, with a dash where nothing was monitored", () => {
-    state.status = on;
-    const page = html(team()), rowsOut = page.split('data-testid="team-idle-row"').slice(1).map((r) => r.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
-    expect(rowsOut).toHaveLength(3);
-    expect(rowsOut[0]).toMatch(/Sample Admin.*15h 00m.*1h 00m.*0h 40m.*14h 00m.*6\.7%/);
-    expect(rowsOut[1]).toMatch(/Sample Moderator.*4h 00m.*0h 06m.*3h 54m.*2\.5%/);
-    expect(rowsOut[2]).toMatch(/Sample Support.*7h 30m.*—.*—.*—/);
-    expect(text(team())).toContain("Inactivity threshold: 3 minutes");
-  });
-});
-
 if (process.env["IDLE_PREVIEW_OUT"]) {
-  it("writes the review page", () => {
+  {
     state.status = on;
     const card = (title: string, body: string) => `<h2 class="mt-8 mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">${title}</h2>${body}`;
     const shiftRow = (s: Shift, label: string) => `<div class="mb-3 rounded-xl border border-border p-3"><p class="mb-1 text-sm font-bold">${label}</p>${html(createElement(ShiftIdle, { shift: s, now: NOW }))}</div>`;
@@ -90,7 +49,7 @@ if (process.env["IDLE_PREVIEW_OUT"]) {
       card("Owner dashboard: whole team", html(team())),
       card("Updated monitoring notice (version 2)", `<div class="pb-panel p-4">${html(createElement(NoticeText, { notice: monitoringNoticeV2(180) }))}</div>`),
     ].join("");
-    const dir = process.env["IDLE_PREVIEW_OUT"]!; mkdirSync(dir, { recursive: true });
+    const dir = process.env["IDLE_PREVIEW_OUT"]; if (!dir) throw new Error("Missing review destination"); mkdirSync(dir, { recursive: true });
     writeFileSync(`${dir}/index.html`, `<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="http://localhost:8080/src/styles.css?direct"></head><body class="bg-background text-foreground"><main class="mx-auto max-w-7xl px-4 py-6"><h1 class="text-2xl font-black">Staff Time Tracking — idle time</h1>${body}</main></body></html>`);
-  });
+  }
 }

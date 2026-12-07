@@ -19,11 +19,12 @@
 # Current work
 
 ## Idle time tracking (Dec 7, 13:30 UTC) — preview only, database step NOT applied
-- [x] Idle rules, calculations, updated notice (version 2), idle detection in the staff area, personal and Owner idle reports
-- [x] Database candidate release-candidates/staff-timesheets-v4-idle: isolated rehearsal 310/310; app tests 1,980 passed
-- [x] Read-only Preview check as Owner (desktop + phone): idle shown as "not switched on", nothing recorded
+- [x] Idle rules, calculations, updated notice (version 2), idle detection on timesheet pages, personal and Owner idle reports
+- [x] Database candidate release-candidates/staff-timesheets-v4-idle: isolated rehearsal 325/325; app tests 1,975 passed
+- [x] Preview render checks before Owner clock-in plus isolated desktop/phone screenshots; later live checks stopped on detecting an active Owner shift (existing reporter may write interaction minutes)
 - [ ] Waiting on owner approval: apply database step 4 (everyone re-acknowledges the updated notice afterwards)
-- [ ] After approval: first real idle period checked on a real shift; multi-tab and phone-sleep behaviour on real devices
+- [ ] Hosted isolated browser-to-server-to-database idle flow, multi-tab/offline/phone-sleep tests: blocked on a separately isolated backend; no real-employee test records allowed
+- [ ] After separate release approval: first actual idle period read back from a real working shift
 
 ## Platform-wide redesign (Dec 6, 19:30 UTC) — preview only, not published
 - [x] Shared design kit (panels, page headers, cards, chips, 2/3/4/5 product grid)
