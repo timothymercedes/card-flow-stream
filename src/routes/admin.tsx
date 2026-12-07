@@ -1,3 +1,4 @@
+import { StaffCodeGate } from "@/components/security/StaffCodeGate";
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { isDisputeClosedForParties, isMissingRpc, planLifecycleTransition } from "@/lib/disputeWorkflow";
 import { z } from "zod";
@@ -452,7 +453,7 @@ function Admin() {
   );
 
   return (
-    <AppShell>
+    <AppShell><StaffCodeGate>
       <div className="mx-auto max-w-7xl px-4 py-4 space-y-4">
         <div className="rounded-3xl bg-gradient-to-br from-primary/25 via-accent/40 to-card p-5 shadow-[var(--shadow-card)] ring-1 ring-border">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-2">
@@ -1025,7 +1026,7 @@ function Admin() {
         {tab === "mod_audit" && isAdmin && <AdminAuditLog />}
         {tab === "mod_content" && isAdmin && <AdminRetainedContent />}
       </div>
-    </AppShell>
+    </StaffCodeGate></AppShell>
   );
 }
 

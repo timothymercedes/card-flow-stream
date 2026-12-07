@@ -12,6 +12,7 @@ import { csvCell } from '@/lib/staffMonitoring';
 import { ShieldCheck, Download, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ShieldCheck as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
+import { StaffCodeOwnerPanel } from '@/components/admin/StaffCodeOwnerPanel';
 
 export const Route = createFileRoute('/admin_/owner/staff-activity')({
   head: () => ({ meta: [{ title: 'Owner Staff Activity & Audit History — PullBid Live' }, { name: 'description', content: 'Private owner-authorized staff access history on PullBid Live.' }, { property: 'og:title', content: 'Owner Control Center — PullBid Live' }, { property: 'og:description', content: 'Restricted staff activity and audit history.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'robots', content: 'noindex,nofollow' }] }),
@@ -52,6 +53,7 @@ function OwnerStaffActivity() {
       <h2 className="text-lg font-semibold">Private page access history</h2>
       {!rows.length ? <p className="text-muted-foreground">No access records in this date range.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-border"><th className="p-3">Staff</th><th className="p-3">Role</th><th className="p-3">Section</th><th className="p-3">Eastern Time</th></tr></thead><tbody>{rows.map(r => <tr key={r.id} className="border-b border-border"><td className="p-3">{r.staff_username ?? r.staff_id}</td><td className="p-3">{r.staff_role}</td><td className="max-w-64 break-words p-3">{r.page}</td><td className="p-3">{new Date(r.created_at).toLocaleString('en-US', { timeZone: 'America/New_York' })}</td></tr>)}</tbody></table></div>}
       <div className="flex items-center gap-3"><Button variant="outline" size="icon" aria-label="Previous history page" disabled={page === 0} onClick={() => setPage(p => p - 1)}><ChevronLeft /></Button><span>Page {page + 1}</span><Button variant="outline" size="icon" aria-label="Next history page" disabled={rows.length < 25} onClick={() => setPage(p => p + 1)}><ChevronRight /></Button></div>
+      <StaffCodeOwnerPanel />
     </>}
   </section></AppShell>;
 }
