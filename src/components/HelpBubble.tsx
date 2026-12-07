@@ -68,7 +68,8 @@ export function HelpBubble() {
   const isSeller = !!profile?.is_seller;
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user ? { id: data.user.id } : null));
+    // The id comes from the session already on this device; no extra request on every page.
+    supabase.auth.getSession().then(({ data }) => setMe(data.session?.user ? { id: data.session.user.id } : null));
   }, []);
 
   // Auto-fire welcome tour once per user — buyer or seller, never both.

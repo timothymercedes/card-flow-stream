@@ -1,0 +1,366 @@
+[
+ {
+  "route": "/",
+  "heading_ms": 355,
+  "content_ready_ms": 382,
+  "lcp_ms": 440,
+  "quiet_ms": 3909,
+  "data_requests": 69,
+  "duplicate_requests": 16,
+  "dups": [
+   "POST http://localhost:8080/_serverFn/01325a9c6832ac7b7e3753b6c3ebe161eda3a4acb1891652a84ac1db30b8d417 ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/vault_cards?select=*%2Cprofiles%3Auser_id%28id%2Cusername",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/vault_cards?select=id%2Cname%2Cimage_url%2Cmarket_price%2",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/posts?select=id%2Cuser_id%2Cusername%2Ccaption%2Cimage_ur",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=allow_collab_requests%2Cauction_revea",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=allow_collab_requests%2Cauction_revea",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=id&status=eq.live&is_demo=eq.false&i",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre"
+  ],
+  "first_visit": {
+   "heading_ms": 572,
+   "content_ready_ms": 598,
+   "quiet_ms": 4205,
+   "data_requests": 71
+  }
+ },
+ {
+  "route": "/@timothymercedes",
+  "heading_ms": 1198,
+  "content_ready_ms": 1800,
+  "lcp_ms": 1932,
+  "quiet_ms": 2424,
+  "data_requests": 51,
+  "duplicate_requests": 11,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/touch_presence {}",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/orders?select=id&buyer_id=eq.cebe3c3a-e2ec-4e1f-810d-da8",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/account_holds?select=id%2Cbalance_owed_cents%2Creason%2Cs",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=id%2Ctitle%2Cstatus&seller_id=eq.cebe",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/stream_collab_invites?select=id%2Cstream_id%2Chost_userna",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 "
+  ],
+  "first_visit": {
+   "heading_ms": 1323,
+   "content_ready_ms": 1885,
+   "quiet_ms": 3743,
+   "data_requests": 51
+  }
+ },
+ {
+  "route": "/feed",
+  "heading_ms": 282,
+  "content_ready_ms": 1671,
+  "lcp_ms": 1100,
+  "quiet_ms": 23936,
+  "data_requests": 97,
+  "duplicate_requests": 52,
+  "dups": [
+   "POST http://localhost:8080/_serverFn/01325a9c6832ac7b7e3753b6c3ebe161eda3a4acb1891652a84ac1db30b8d417 ",
+   "GET http://localhost:8080/_serverFn/129476437898a831d110e6f773125fb10921f777f52946f0bd50bac0ed984b58 ",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/touch_presence {}",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/orders?select=id&buyer_id=eq.cebe3c3a-e2ec-4e1f-810d-da8",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/has_role {\"_user_id\":\"cebe3c3a-e2ec-4e1f-810d-da8b01",
+   "GET http://localhost:8080/api/public/beta-status ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/posts?select=id%2Cuser_id%2Cusername%2Ccaption%2Cimage_ur",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/ai_hype_posts?select=*&order=created_at.desc&limit=20 "
+  ],
+  "first_visit": {
+   "heading_ms": 592,
+   "content_ready_ms": 1834,
+   "quiet_ms": 4248,
+   "data_requests": 48
+  }
+ },
+ {
+  "route": "/reels",
+  "heading_ms": 266,
+  "content_ready_ms": 1710,
+  "lcp_ms": 224,
+  "quiet_ms": 1657,
+  "data_requests": 34,
+  "duplicate_requests": 5,
+  "dups": [
+   "POST http://localhost:8080/_serverFn/01325a9c6832ac7b7e3753b6c3ebe161eda3a4acb1891652a84ac1db30b8d417 ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 409,
+   "content_ready_ms": 1868,
+   "quiet_ms": 1818,
+   "data_requests": 34
+  }
+ },
+ {
+  "route": "/market",
+  "heading_ms": 305,
+  "content_ready_ms": 1355,
+  "lcp_ms": 1392,
+  "quiet_ms": 2155,
+  "data_requests": 39,
+  "duplicate_requests": 6,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_listing_boosts {\"_department\":\"all\"}",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_boost_feed_percent {}",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 436,
+   "content_ready_ms": 1576,
+   "quiet_ms": 2357,
+   "data_requests": 39
+  }
+ },
+ {
+  "route": "/discover",
+  "heading_ms": 270,
+  "content_ready_ms": 290,
+  "lcp_ms": 228,
+  "quiet_ms": 1625,
+  "data_requests": 38,
+  "duplicate_requests": 6,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/follows?select=follower_id&follower_id=eq.cebe3c3a-e2ec-4",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/follows?select=follower_id&follower_id=eq.cebe3c3a-e2ec-4"
+  ],
+  "first_visit": {
+   "heading_ms": 447,
+   "content_ready_ms": 469,
+   "quiet_ms": 1911,
+   "data_requests": 38
+  }
+ },
+ {
+  "route": "/live",
+  "heading_ms": 286,
+  "content_ready_ms": 306,
+  "lcp_ms": 268,
+  "quiet_ms": 1775,
+  "data_requests": 36,
+  "duplicate_requests": 4,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 524,
+   "content_ready_ms": 544,
+   "quiet_ms": 1967,
+   "data_requests": 36
+  }
+ },
+ {
+  "route": "/bazaar",
+  "heading_ms": 283,
+  "content_ready_ms": 303,
+  "lcp_ms": 7148,
+  "quiet_ms": 14190,
+  "data_requests": 56,
+  "duplicate_requests": 4,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 371,
+   "content_ready_ms": 392,
+   "quiet_ms": 14337,
+   "data_requests": 56
+  }
+ },
+ {
+  "route": "/shop",
+  "heading_ms": 263,
+  "content_ready_ms": 284,
+  "lcp_ms": 232,
+  "quiet_ms": 1713,
+  "data_requests": 34,
+  "duplicate_requests": 4,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 347,
+   "content_ready_ms": 367,
+   "quiet_ms": 1827,
+   "data_requests": 34
+  }
+ },
+ {
+  "route": "/store/timothymercedes",
+  "heading_ms": 264,
+  "content_ready_ms": 1836,
+  "lcp_ms": 1908,
+  "quiet_ms": 2358,
+  "data_requests": 60,
+  "duplicate_requests": 19,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/touch_presence {}",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/orders?select=id&buyer_id=eq.cebe3c3a-e2ec-4e1f-810d-da8",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_profile_by_username {\"_username\":\"timothymerc",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/account_holds?select=id%2Cbalance_owed_cents%2Creason%2Cs",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=id%2Ctitle%2Cstatus&seller_id=eq.cebe",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/stream_collab_invites?select=id%2Cstream_id%2Chost_userna",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open "
+  ],
+  "first_visit": {
+   "heading_ms": 590,
+   "content_ready_ms": 1991,
+   "quiet_ms": 2682,
+   "data_requests": 60
+  }
+ },
+ {
+  "route": "/profile",
+  "heading_ms": 285,
+  "content_ready_ms": 1293,
+  "lcp_ms": 1728,
+  "quiet_ms": 1791,
+  "data_requests": 56,
+  "duplicate_requests": 11,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=*&id=eq.cebe3c3a-e2ec-4e1f-810d-da8b011da",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=id%2Ctitle&seller_id=eq.cebe3c3a-e2ec",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/get_seller_badges {\"_seller_id\":\"cebe3c3a-e2ec-4e1f-",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/get_seller_response_badges {\"_seller_id\":\"cebe3c3a-e"
+  ],
+  "first_visit": {
+   "heading_ms": 433,
+   "content_ready_ms": 1458,
+   "quiet_ms": 2133,
+   "data_requests": 56
+  }
+ },
+ {
+  "route": "/vault",
+  "heading_ms": 252,
+  "content_ready_ms": 1595,
+  "lcp_ms": 1964,
+  "quiet_ms": 1938,
+  "data_requests": 42,
+  "duplicate_requests": 6,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/tutorials?select=*&is_published=eq.true&route_path=eq.%2F",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/vault_value_snapshots?select=snapshot_date%2Ctotal_value%",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 1249,
+   "content_ready_ms": 2569,
+   "quiet_ms": 3744,
+   "data_requests": 43
+  }
+ },
+ {
+  "route": "/seller",
+  "heading_ms": null,
+  "content_ready_ms": null,
+  "lcp_ms": 192,
+  "quiet_ms": 7282,
+  "data_requests": 9,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": null,
+   "content_ready_ms": null,
+   "quiet_ms": 7253,
+   "data_requests": 9
+  }
+ },
+ {
+  "route": "/messages",
+  "heading_ms": 265,
+  "content_ready_ms": 877,
+  "lcp_ms": 1700,
+  "quiet_ms": 1840,
+  "data_requests": 33,
+  "duplicate_requests": 4,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 404,
+   "content_ready_ms": 982,
+   "quiet_ms": 2367,
+   "data_requests": 33
+  }
+ },
+ {
+  "route": "/orders",
+  "heading_ms": 263,
+  "content_ready_ms": 828,
+  "lcp_ms": 1652,
+  "quiet_ms": 2531,
+  "data_requests": 47,
+  "duplicate_requests": 10,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/tutorials?select=*&is_published=eq.true&route_path=eq.%2F",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/queue_offers?select=id%2Camount%2Ccounter_amount%2Cstatus",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/queue_offers?select=id%2Camount%2Ccounter_amount%2Cstatus",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=username%2Cavatar_url%2Cshop_name&id=eq.c"
+  ],
+  "first_visit": {
+   "heading_ms": 561,
+   "content_ready_ms": 1181,
+   "quiet_ms": 4253,
+   "data_requests": 47
+  }
+ },
+ {
+  "route": "/collection",
+  "heading_ms": 257,
+  "content_ready_ms": 277,
+  "lcp_ms": 856,
+  "quiet_ms": 3157,
+  "data_requests": 42,
+  "duplicate_requests": 6,
+  "dups": [
+   "GET http://localhost:8080/_serverFn/4c113976e32f825c8646b4dc3b01d9c941c894111eba8bcf460fbe8911af1711 ",
+   "POST http://localhost:8080/_serverFn/579d87785fa2ad1e31a2ca9c266c064258417d54f96a17138116a6251c81a099 ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 471,
+   "content_ready_ms": 491,
+   "quiet_ms": 3444,
+   "data_requests": 42
+  }
+ }
+]

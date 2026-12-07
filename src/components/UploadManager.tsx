@@ -70,7 +70,7 @@ export function UploadManager() {
   if (!tasks.length) return null;
   const active = tasks.filter((t) => isActive(t.status)), failed = tasks.filter((t) => t.status === "failed");
   const overall = active.length ? Math.round((active.reduce((sum, t) => sum + t.progress, 0) / active.length) * 100) : 100;
-  const summary = active.length ? `Uploading ${active.length} · ${overall}%` : failed.length ? `${failed.length} upload${failed.length > 1 ? "s" : ""} need attention` : "Uploads finished";
+  const summary = active.length ? `Uploading ${active.length} · ${overall}%` : failed.length ? `${failed.length} upload${failed.length > 1 ? "s" : ""} need${failed.length > 1 ? "" : "s"} attention` : "Uploads finished";
 
   return (
     <div className="fixed right-3 z-[210] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4" data-upload-manager>

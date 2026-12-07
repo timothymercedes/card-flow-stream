@@ -726,7 +726,7 @@ function SellerHub() {
                 const saleLabel = display.kind === "offer" ? "Make Offer" : l.is_auction ? `Auction · ${display.label}` : `Buy Now · ${display.label}`;
                 return (
                   <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="flex items-start gap-3 pb-panel p-3">
-                    {l.image_url && <img src={l.image_url} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />}
+                    {l.image_url && <img loading="lazy" decoding="async" src={l.image_url} alt={l.title} className="h-16 w-16 rounded-lg object-cover" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold">{l.title}</p>
                       <p className="text-[11px] text-muted-foreground">
@@ -766,7 +766,7 @@ function SellerHub() {
                 return (
                   <div key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
-                      {o.item_image_url && <img src={o.item_image_url} alt={o.title} className="h-16 w-16 rounded-lg object-cover" />}
+                      {o.item_image_url && <img loading="lazy" decoding="async" src={o.item_image_url} alt={o.title} className="h-16 w-16 rounded-lg object-cover" />}
                       <div className="min-w-0 flex-1">
                         {o.order_number && (
                           <span className="mb-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary" title="Order number">
@@ -1025,7 +1025,7 @@ function SellerHub() {
                 {filteredStreams.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No streams</p>}
                 {filteredStreams.map((s) => (
                   <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="flex items-start gap-3 pb-panel p-3">
-                    {s.thumbnail_url && <img src={s.thumbnail_url} alt={s.title} className="h-16 w-20 rounded-lg object-cover" />}
+                    {s.thumbnail_url && <img loading="lazy" decoding="async" src={s.thumbnail_url} alt={s.title} className="h-16 w-20 rounded-lg object-cover" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold">{s.title}</p>
                       <p className="text-[11px] capitalize text-muted-foreground">{s.stream_type} · {s.status}</p>

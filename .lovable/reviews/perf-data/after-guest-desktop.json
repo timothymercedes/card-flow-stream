@@ -1,0 +1,169 @@
+[
+ {
+  "route": "/",
+  "heading_ms": 429,
+  "content_ready_ms": 483,
+  "lcp_ms": 528,
+  "quiet_ms": 3028,
+  "data_requests": 15,
+  "duplicate_requests": 1,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_profiles_by_ids {\"_ids\":[\"cebe3c3a-e2ec-4e1f-"
+  ],
+  "first_visit": {
+   "heading_ms": 427,
+   "content_ready_ms": 457,
+   "quiet_ms": 3397,
+   "data_requests": 15
+  }
+ },
+ {
+  "route": "/@timothymercedes",
+  "heading_ms": 2254,
+  "content_ready_ms": 2274,
+  "lcp_ms": 2600,
+  "quiet_ms": 2572,
+  "data_requests": 7,
+  "duplicate_requests": 1,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/story_highlights?select=id%2Ctitle%2Ccover_story_id%2Cpos"
+  ],
+  "first_visit": {
+   "heading_ms": 1852,
+   "content_ready_ms": 1873,
+   "quiet_ms": 2851,
+   "data_requests": 7
+  }
+ },
+ {
+  "route": "/feed",
+  "heading_ms": 300,
+  "content_ready_ms": 1436,
+  "lcp_ms": 1352,
+  "quiet_ms": 3363,
+  "data_requests": 9,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 424,
+   "content_ready_ms": 1383,
+   "quiet_ms": 2907,
+   "data_requests": 9
+  }
+ },
+ {
+  "route": "/reels",
+  "heading_ms": 268,
+  "content_ready_ms": 1046,
+  "lcp_ms": 220,
+  "quiet_ms": 999,
+  "data_requests": 1,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 333,
+   "content_ready_ms": 1153,
+   "quiet_ms": 1107,
+   "data_requests": 1
+  }
+ },
+ {
+  "route": "/market",
+  "heading_ms": 310,
+  "content_ready_ms": 1381,
+  "lcp_ms": 1436,
+  "quiet_ms": 1391,
+  "data_requests": 6,
+  "duplicate_requests": 2,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_listing_boosts {\"_department\":\"all\"}",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_boost_feed_percent {}"
+  ],
+  "first_visit": {
+   "heading_ms": 351,
+   "content_ready_ms": 1359,
+   "quiet_ms": 1367,
+   "data_requests": 6
+  }
+ },
+ {
+  "route": "/discover",
+  "heading_ms": 272,
+  "content_ready_ms": 297,
+  "lcp_ms": 220,
+  "quiet_ms": 1134,
+  "data_requests": 2,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 260,
+   "content_ready_ms": 280,
+   "quiet_ms": 1066,
+   "data_requests": 2
+  }
+ },
+ {
+  "route": "/live",
+  "heading_ms": 299,
+  "content_ready_ms": 318,
+  "lcp_ms": 284,
+  "quiet_ms": 1176,
+  "data_requests": 3,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 296,
+   "content_ready_ms": 317,
+   "quiet_ms": 1201,
+   "data_requests": 3
+  }
+ },
+ {
+  "route": "/bazaar",
+  "heading_ms": 265,
+  "content_ready_ms": 288,
+  "lcp_ms": 2848,
+  "quiet_ms": 5844,
+  "data_requests": 23,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 266,
+   "content_ready_ms": 286,
+   "quiet_ms": 5880,
+   "data_requests": 23
+  }
+ },
+ {
+  "route": "/shop",
+  "heading_ms": 247,
+  "content_ready_ms": 268,
+  "lcp_ms": 220,
+  "quiet_ms": 956,
+  "data_requests": 1,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 264,
+   "content_ready_ms": 285,
+   "quiet_ms": 995,
+   "data_requests": 1
+  }
+ },
+ {
+  "route": "/store/timothymercedes",
+  "heading_ms": 241,
+  "content_ready_ms": 1577,
+  "lcp_ms": 1636,
+  "quiet_ms": 1584,
+  "data_requests": 10,
+  "duplicate_requests": 0,
+  "dups": [],
+  "first_visit": {
+   "heading_ms": 265,
+   "content_ready_ms": 1343,
+   "quiet_ms": 1350,
+   "data_requests": 10
+  }
+ }
+]

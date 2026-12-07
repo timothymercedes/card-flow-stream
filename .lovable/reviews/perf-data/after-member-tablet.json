@@ -1,0 +1,98 @@
+[
+ {
+  "route": "/",
+  "heading_ms": 346,
+  "content_ready_ms": 371,
+  "lcp_ms": 344,
+  "quiet_ms": 3833,
+  "data_requests": 69,
+  "duplicate_requests": 16,
+  "dups": [
+   "POST http://localhost:8080/_serverFn/01325a9c6832ac7b7e3753b6c3ebe161eda3a4acb1891652a84ac1db30b8d417 ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/vault_cards?select=*%2Cprofiles%3Auser_id%28id%2Cusername",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/vault_cards?select=id%2Cname%2Cimage_url%2Cmarket_price%2",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/posts?select=id%2Cuser_id%2Cusername%2Ccaption%2Cimage_ur",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=allow_collab_requests%2Cauction_revea",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=allow_collab_requests%2Cauction_revea",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=id&status=eq.live&is_demo=eq.false&i",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre"
+  ],
+  "first_visit": {
+   "heading_ms": 451,
+   "content_ready_ms": 481,
+   "quiet_ms": 4109,
+   "data_requests": 71
+  }
+ },
+ {
+  "route": "/@timothymercedes",
+  "heading_ms": 1208,
+  "content_ready_ms": 1946,
+  "lcp_ms": 2148,
+  "quiet_ms": 2820,
+  "data_requests": 51,
+  "duplicate_requests": 11,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/touch_presence {}",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/orders?select=id&buyer_id=eq.cebe3c3a-e2ec-4e1f-810d-da8",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/account_holds?select=id%2Cbalance_owed_cents%2Creason%2Cs",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/live_streams?select=id%2Ctitle%2Cstatus&seller_id=eq.cebe",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/stream_collab_invites?select=id%2Cstream_id%2Chost_userna",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 "
+  ],
+  "first_visit": {
+   "heading_ms": 1239,
+   "content_ready_ms": 1839,
+   "quiet_ms": 2444,
+   "data_requests": 51
+  }
+ },
+ {
+  "route": "/feed",
+  "heading_ms": 288,
+  "content_ready_ms": 1725,
+  "lcp_ms": 1472,
+  "quiet_ms": 4147,
+  "data_requests": 48,
+  "duplicate_requests": 6,
+  "dups": [
+   "POST http://localhost:8080/_serverFn/01325a9c6832ac7b7e3753b6c3ebe161eda3a4acb1891652a84ac1db30b8d417 ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/posts?select=id%2Cuser_id%2Cusername%2Ccaption%2Cimage_ur",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 301,
+   "content_ready_ms": 1727,
+   "quiet_ms": 3959,
+   "data_requests": 48
+  }
+ },
+ {
+  "route": "/market",
+  "heading_ms": 352,
+  "content_ready_ms": 1485,
+  "lcp_ms": 1524,
+  "quiet_ms": 2259,
+  "data_requests": 39,
+  "duplicate_requests": 6,
+  "dups": [
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_listing_boosts {\"_department\":\"all\"}",
+   "POST https://yklpitgmqyclscnsswte.supabase.co/rest/v1/rpc/public_boost_feed_percent {}",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 275,
+   "content_ready_ms": 1369,
+   "quiet_ms": 2184,
+   "data_requests": 39
+  }
+ }
+]

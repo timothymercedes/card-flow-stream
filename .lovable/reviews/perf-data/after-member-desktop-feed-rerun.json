@@ -1,0 +1,46 @@
+[
+ {
+  "route": "/feed",
+  "heading_ms": 305,
+  "content_ready_ms": 1762,
+  "lcp_ms": 1660,
+  "quiet_ms": 4030,
+  "data_requests": 48,
+  "duplicate_requests": 6,
+  "dups": [
+   "POST http://localhost:8080/_serverFn/01325a9c6832ac7b7e3753b6c3ebe161eda3a4acb1891652a84ac1db30b8d417 ",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/posts?select=id%2Cuser_id%2Cusername%2Ccaption%2Cimage_ur",
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 403,
+   "content_ready_ms": 2375,
+   "quiet_ms": 4122,
+   "data_requests": 50
+  }
+ },
+ {
+  "route": "/bazaar",
+  "heading_ms": 432,
+  "content_ready_ms": 457,
+  "lcp_ms": 7536,
+  "quiet_ms": 14763,
+  "data_requests": 56,
+  "duplicate_requests": 4,
+  "dups": [
+   "GET https://yklpitgmqyclscnsswte.supabase.co/rest/v1/notifications?select=id%2Ctype%2Cbody%2Clink%2Cread%2Ccre",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/user_reports?select=id&status=eq.open ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/disputes?select=id&status=in.%28open%2Cinvestigating%29 ",
+   "HEAD https://yklpitgmqyclscnsswte.supabase.co/rest/v1/profiles?select=id&verification_status=in.%28pending%2Cr"
+  ],
+  "first_visit": {
+   "heading_ms": 288,
+   "content_ready_ms": 309,
+   "quiet_ms": 14280,
+   "data_requests": 56
+  }
+ }
+]

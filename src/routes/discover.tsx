@@ -224,7 +224,7 @@ function DiscoverPage() {
                     className="flex items-center gap-2 pb-panel p-2 ring-1 ring-border hover:ring-primary/60"
                   >
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
-                      {h.thumbnail_url && <img src={h.thumbnail_url} alt="" className="h-full w-full object-cover" />}
+                      {h.thumbnail_url && <img loading="lazy" decoding="async" src={h.thumbnail_url} alt="" className="h-full w-full object-cover" />}
                       <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] font-bold uppercase text-white">
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> Live
                       </span>
@@ -292,7 +292,7 @@ function DiscoverPage() {
                 <li key={l.id}>
                   <Link to="/market/$id" params={{ id: l.id }} className="block overflow-hidden rounded-xl bg-card ring-1 ring-border">
                     <div className="aspect-square bg-muted">
-                      {l.image_url && <img src={l.image_url} alt={l.title} className="h-full w-full object-cover" />}
+                      {l.image_url && <img loading="lazy" decoding="async" src={l.image_url} alt={l.title} className="h-full w-full object-cover" />}
                     </div>
                     <div className="p-2">
                       <p className="line-clamp-2 text-xs font-semibold">{l.title}</p>
@@ -336,7 +336,7 @@ function UserRow({ u, onOpen, subtitle }: { u: UserRow; onOpen: (username: strin
     <li className="flex items-center gap-3 pb-panel p-2.5 ring-1 ring-border">
       <button onClick={() => onOpen(u.username)} className="flex flex-1 items-center gap-3 text-left">
         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
-          {u.avatar_url ? <img src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold text-muted-foreground">{u.username.slice(0,1).toUpperCase()}</div>}
+          {u.avatar_url ? <img loading="lazy" decoding="async" src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold text-muted-foreground">{u.username.slice(0,1).toUpperCase()}</div>}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">

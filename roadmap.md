@@ -752,3 +752,17 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Shared keyed in-app history, section fallbacks, existing router scroll restoration, nonduplicate 44px Back controls; 48 pages checked with no runtime errors
 - [x] Android Back shares router history; desktop/phone/tablet, refresh, Back/Forward and simulated Android event verified; 34 affected tests passed
 - [ ] Physical Android Back and iOS edge-swipe verification — installed devices/builds unavailable; page-local filters not already stored in URLs remain outside shared history restoration
+
+## Background uploads and loading speed (Dec 6–7) — preview only, not published
+- [x] One upload manager at the app root: progress, status, retry, cancel, completion and failure notices, files kept on the device (IndexedDB) and continued after a reload; resumable transfer for files over 6 MB
+- [x] Runs fully in the background: profile picture, cover photo, Story, Community Feed photo post
+- [x] Uses the same queue (progress, retries, cancel) while its form stays open: product photos, storefront logo/banner, PB Bazaar store and product pictures, profile post media, message attachments and voice messages, review photos, dispute and insurance evidence, Settings avatar
+- [x] Checked in the browser on desktop, phone and tablet sizes with a temporary test member: page change during upload, lost connection, reload mid-upload, cancel, failure with Retry
+- [x] Speed: one account read per page instead of several, shared first inbox load, profile header first, homepage/store sections loaded together, pictures and videos fetched only near the screen, downloads stopped on leaving, next Story photo fetched ahead
+- [ ] Not exercised end to end: publishing a real Story or Feed photo (would put test content in front of real members); files over 6 MB on the resumable path; installed iOS / Android apps
+- [ ] Listing, message and storefront forms still create their record on the page — leaving that page before the upload ends loses the association; making them full background tasks is the next step
+- [ ] Native background transfer for the installed apps (needs a native plugin and new app builds)
+- [ ] Push notification on completion when the app is closed (needs server-side processing; today: in-app notice, plus a system notification if already allowed and the tab is hidden)
+- [ ] Reels uploads: video posting stays off until the rating/monitoring database change is approved
+- [ ] Page-by-page lists still loaded whole (Vault, Seller Hub orders/listings, public store listings, inbox): paging them changes what those screens show and needs its own pass
+- [ ] Server-made thumbnails and video transcoding: need storage/processing changes that require approval
