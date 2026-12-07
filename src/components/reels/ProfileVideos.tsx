@@ -5,7 +5,7 @@ import { useNearViewport } from "@/hooks/useNearViewport";
 import { ReelPlayer, useReelVideo } from "./ReelPlayer";
 import type { Reel } from "@/lib/reels";
 
-export type ProfileVideo = { mediaId: string; postId: string; caption: string; createdAt: string; allowComments: boolean; audience?: string | undefined };
+export type ProfileVideo = { mediaId: string; postId: string; caption: string; createdAt: string; allowComments: boolean; audience?: string | undefined; rating?: 'pg13' | 'r' | null };
 /** Only the first few tiles download a preview frame; the rest wait until the member opens them. */
 const PREVIEWS = 6;
 
@@ -35,7 +35,7 @@ export function ProfileVideos({ videos, userId, username, viewer, mine, header =
   labels?: Record<string, string>; onEdit?: (postId: string) => void; onDelete?: (postId: string) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const reels: Reel[] = useMemo(() => videos.map((v) => ({ id: v.mediaId, mediaId: v.mediaId, postId: v.postId, userId, username, caption: v.caption, createdAt: v.createdAt, mine, allowComments: v.allowComments })), [videos, userId, username, mine]);
+  const reels: Reel[] = useMemo(() => videos.map((v) => ({ id: v.mediaId, mediaId: v.mediaId, postId: v.postId, userId, username, caption: v.caption, createdAt: v.createdAt, mine, allowComments: v.allowComments, rating: v.rating ?? null })), [videos, userId, username, mine]);
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };

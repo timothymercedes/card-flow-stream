@@ -3,10 +3,10 @@ import { projectForTier, resolveViewerTier } from './personalProfileAudience';
 /** Profile posts shown in the Community Feed. Pure: the server passes relationship
  * facts it read itself, and the same audience rules as the profile page decide. */
 export const FEED_PROFILE_POST_LIMIT = 50;
-export type FeedProfileMedia = { id: string; kind: string };
+export type FeedProfileMedia = { id: string; kind: string; /** Videos only: the rating chosen at publishing, null when none was recorded. */ rating?: 'pg13' | 'r' | null };
 export type FeedProfilePost = { id: string; user_id: string; username: string; caption: string; audience: string; allow_comments: boolean; created_at: string; mine: boolean; media: FeedProfileMedia[] };
 export type RawFeedProfilePost = { id: string; user_id: string; caption: string | null; audience: string; allow_comments: boolean | null; created_at: string; collectible_id: string | null };
-export type RawFeedProfileMedia = { id: string; post_id: string | null; slot: string; kind: string; photo_visibility: unknown };
+export type RawFeedProfileMedia = { id: string; post_id: string | null; slot: string; kind: string; photo_visibility: unknown; rating?: 'pg13' | 'r' | null };
 
 export function projectFeedProfilePosts(input: {
   viewerId: string | null;
@@ -35,7 +35,7 @@ export function projectFeedProfilePosts(input: {
     const seen = projectForTier(tier, identityAudience, { posts, media: input.media.filter(m => !!m.post_id && ids.has(m.post_id)), comments: [], reactions: [] });
     for (const p of seen.posts) out.push({
       id: p.id, user_id: ownerId, username, caption: p.caption ?? '', audience: p.audience, allow_comments: p.allow_comments !== false, created_at: p.created_at, mine: tier === 'owner',
-      media: seen.media.filter(m => m.post_id === p.id).map(m => ({ id: m.id, kind: m.kind })),
+      media: seen.media.filter(m => m.post_id === p.id).map(m => (m.kind === 'video' ? { id: m.id, kind: m.kind, rating: m.rating ?? null } : { id: m.id, kind: m.kind })),
     });
   }
   return out.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, FEED_PROFILE_POST_LIMIT);

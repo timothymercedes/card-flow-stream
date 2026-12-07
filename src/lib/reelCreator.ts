@@ -5,14 +5,16 @@ import { candidateAudience } from "./personalProfileCandidate";
 import { REEL_CATEGORY_LIST, categoryHashtag } from "./reelCategories";
 
 export const REEL_MAX_BYTES = 20 * 1024 * 1024;
-export const REEL_FILE_TYPES = { "video/mp4": "mp4", "video/webm": "webm" } as const;
+export const REEL_FILE_TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as const;
+export const REEL_EXTENSIONS = ["mp4", "webm", "mov"] as const;
+export type ReelExtension = (typeof REEL_EXTENSIONS)[number];
 export const REEL_MAX_CATEGORIES = 3;
 export const REEL_MAX_HASHTAGS = 10;
 export const REEL_CAPTION_MAX = 2000;
 
 export const REEL_RATINGS = [
   { key: "pg13", label: "PG-13", title: "Clean content", rules: "No profanity or bad language, no sexual content, no nudity. Suitable for all members." },
-  { key: "r", label: "R", title: "Mature language and themes", rules: "Strong language, adult conversation and mature topics are allowed. Shown to adults only. Nudity, pornography and explicit sexual content are never allowed." },
+  { key: "r", label: "R", title: "Mature language and themes", rules: "Strong language, adult conversation and mature topics are allowed. Shown only to members verified as 18+. Nudity, pornography and explicit sexual content are never allowed." },
 ] as const;
 export type ReelRating = (typeof REEL_RATINGS)[number]["key"];
 
@@ -28,13 +30,43 @@ export const reelDraft = z.object({
 }).strict();
 export type ReelDraft = z.infer<typeof reelDraft>;
 /** What the server receives to start a Reel. `draft_id` makes a repeated request return the same draft. */
-export const reelBeginInput = reelDraft.extend({ draft_id: z.string().uuid(), extension: z.enum(["mp4", "webm"]) }).strict();
+export const reelBeginInput = reelDraft.extend({ draft_id: z.string().uuid(), extension: z.enum(REEL_EXTENSIONS) }).strict();
 export type ReelBeginInput = z.infer<typeof reelBeginInput>;
+/** Publishing sends the same details again plus one small preview frame for the automatic content check. */
+export const reelFinishInput = reelBeginInput.extend({ poster: z.string().max(400_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).nullable() }).strict();
+export type ReelFinishInput = z.infer<typeof reelFinishInput>;
+
+/**
+ * Where a Reel's video is stored. The server builds this itself, and the rating is part of the name, so the
+ * rating chosen at publishing stays with the video and cannot be edited afterwards.
+ */
+export const reelObjectPath = (userId: string, r: { draft_id: string; rating: ReelRating; extension: ReelExtension }) => `${userId}/reel-${r.rating}-${r.draft_id}.${r.extension}`;
+export function reelRatingFromPath(path: string | null | undefined): ReelRating | null {
+  const m = /\/reel-(pg13|r)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:mp4|webm|mov)$/.exec(path ?? "");
+  return m ? (m[1] as ReelRating) : null;
+}
+/** PG-13 follows the audience the creator chose. R, and any video without a rating, is for its creator and verified adults (18+) only. */
+export const canWatchRating = (rating: ReelRating | null | undefined, viewer: { owner: boolean; adult: boolean }) => rating === "pg13" || viewer.owner || viewer.adult;
+
+/** The first bytes of a stored file must be a real video of the kind its name says. */
+export function looksLikeVideo(head: Uint8Array, extension: ReelExtension): boolean {
+  const at = (i: number, text: string) => [...text].every((c, k) => head[i + k] === c.charCodeAt(0));
+  if (extension === "webm") return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  if (at(4, "ftyp")) return true;
+  return extension === "mov" && ["moov", "mdat", "wide", "free", "skip"].some((box) => at(4, box));
+}
+
+const AUDIENCE_ORDER = ["only_me", "friends", "followers", "public"] as const;
+/** A Reel is never shown more widely than its creator's profile: the narrower of the two applies. */
+export function effectiveReelAudience(reel: string, profile: string): (typeof AUDIENCE_ORDER)[number] {
+  const a = AUDIENCE_ORDER.indexOf(reel as never), b = AUDIENCE_ORDER.indexOf(profile as never);
+  return AUDIENCE_ORDER[Math.max(0, Math.min(a < 0 ? 0 : a, b < 0 ? 0 : b))] ?? "only_me";
+}
 
 export function reelFileProblem(file: { type: string; size: number } | null | undefined): string | null {
   if (!file) return "Choose or record a video first.";
   const type = (file.type.split(";")[0] ?? "").trim();
-  if (!(type in REEL_FILE_TYPES)) return "This video format isn't supported. Choose an MP4 or WebM video.";
+  if (!(type in REEL_FILE_TYPES)) return "This video format isn't supported. Choose an MP4, MOV or WebM video.";
   if (file.size > REEL_MAX_BYTES) return `This video is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 20 MB, so pick a shorter clip.`;
   if (file.size === 0) return "This video file is empty. Choose another one.";
   return null;

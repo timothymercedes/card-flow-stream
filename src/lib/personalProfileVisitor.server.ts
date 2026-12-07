@@ -4,6 +4,8 @@ import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pa
 import { visitorGateDecision, RELEASE_ENV } from './personalProfileRelease';
 import { effectivePhotoVisibility } from './personalPhotoPrivacy';
 import { loadCommunityPostsFor, type CommunityProfilePost } from './communityProfilePosts.server';
+import { canWatchRating, reelRatingFromPath } from './reelCreator';
+import { isVerifiedAdult } from './feedProfilePosts.server';
 /** Server-only gate: default OFF; when ON every request still passes the full audience checks. */
 export function assertIsolatedPersonalProfile(request: Request) {
   const d = visitorGateDecision({ releaseFlag: process.env[RELEASE_ENV], backendUrl: process.env['SUPABASE_URL'], requestUrl: request.url });
@@ -112,7 +114,11 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   if (mediaRes.error || commentsRes.error || reactionsRes.error) throw new Error('Profile unavailable.');
   // Allow-list media fields immediately (object paths never leave this function) and
   // resolve per-photo privacy whether or not the photo column has been migrated.
-  const mediaRows = ((mediaRes.data ?? []) as any[]).map(m => ({ id: m.id as string, post_id: (m.post_id ?? null) as string | null, kind: m.kind as string, slot: m.slot as string, created_at: m.created_at as string, photo_visibility: effectivePhotoVisibility(m) }));
+  const rawMedia = (mediaRes.data ?? []) as any[];
+  // R-rated and unrated videos are listed only for their creator and verified adults (18+).
+  const gatedVideo = (m: any) => m.kind === 'video' && reelRatingFromPath(m.object_path) !== 'pg13';
+  const adultViewer = tier !== 'owner' && rawMedia.some(gatedVideo) ? await isVerifiedAdult(db, viewerId) : true;
+  const mediaRows = rawMedia.filter(m => tier === 'owner' || adultViewer || !gatedVideo(m)).map(m => ({ id: m.id as string, post_id: (m.post_id ?? null) as string | null, kind: m.kind as string, slot: m.slot as string, created_at: m.created_at as string, photo_visibility: effectivePhotoVisibility(m) }));
   const projected = projectForTier(tier, identity.audience, { posts, media: mediaRows, comments: commentsRes.data ?? [], reactions: reactionsRes.data ?? [] });
   // Collectibles: names only, only for cards the owner made public. Never images.
   const cardIds = [...new Set(projected.posts.map(p => p.collectible_id).filter((v): v is string => !!v))];
@@ -147,6 +153,11 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   if (!m.data.post_id) return (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.data.slot) ? m.data : null;
   const post = await db.from('personal_social_posts').select('audience,user_id').eq('id', m.data.post_id).maybeSingle();
   if (post.error || !post.data || post.data.user_id !== m.data.user_id || m.data.slot !== 'post' || !canSeePhoto(tier, m.data.photo_visibility, post.data.audience)) return null;
+  // R-rated and unrated videos play only for their creator and verified adults (18+).
+  if (m.data.kind === 'video' && tier !== 'owner') {
+    const rating = reelRatingFromPath(m.data.object_path);
+    if (rating !== 'pg13' && !canWatchRating(rating, { owner: false, adult: await isVerifiedAdult(db, viewerId) })) return null;
+  }
   return m.data;
 }
 

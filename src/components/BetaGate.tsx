@@ -8,18 +8,23 @@ export const BETA_MODE_ENABLED =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_BETA_MODE === "true") ||
   false;
 
-async function checkBetaAccess(): Promise<boolean> {
+/** The server's answer, or null when it could not be reached at all (offline, dropped connection). */
+async function checkBetaAccess(): Promise<boolean | null> {
   try {
     // The sign-in token lets the server recognise staff; the server decides, this screen never reads a role.
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     const r = await fetch("/api/public/beta-status", { credentials: "include", cache: "no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    const j = await r.json().catch(() => ({}));
-    return !!j?.ok;
+    // Only the server's own yes or no counts as an answer; an offline page or an error is "could not reach".
+    const j = r.ok ? await r.json().catch(() => null) : null;
+    return typeof j?.ok === "boolean" ? j.ok : null;
   } catch {
-    return false;
+    return null;
   }
 }
+// The account the server last let through in this tab. A lost connection must not throw that member out of
+// the page they are working on (it wiped their screen); only the server saying no, or another account, does.
+let grantedFor: string | null = null;
 
 /**
  * Beta gate — shown only in beta mode for authenticated users without a beta cookie.
@@ -39,9 +44,15 @@ export function BetaGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!BETA_MODE_ENABLED || !user) return;
     let live = true;
-    setChecked(false);
-    setHasCookie(false); // never carry one account's access over to the next
-    void checkBetaAccess().then((ok) => { if (live) { setHasCookie(ok); setChecked(true); } });
+    const known = grantedFor === user.id; // never carry one account's access over to the next
+    setChecked(known);
+    setHasCookie(known);
+    void checkBetaAccess().then((ok) => {
+      if (!live) return;
+      if (ok === null && known) return;
+      grantedFor = ok ? user.id : null;
+      setHasCookie(ok === true); setChecked(true);
+    });
     return () => { live = false; };
   }, [user?.id]);
 
@@ -77,7 +88,9 @@ export function BetaGate({ children }: { children: ReactNode }) {
         setSubmitting(false);
         return;
       }
-      setHasCookie(await checkBetaAccess());
+      const ok = (await checkBetaAccess()) === true;
+      grantedFor = ok && user ? user.id : null;
+      setHasCookie(ok);
       setSubmitting(false);
     } catch {
       setError("Network error — try again.");

@@ -1,7 +1,7 @@
 import type { FeedProfilePost } from "./feedProfilePosts";
 import { REEL_CATEGORY_LIST, TAG_TO_CATEGORY, reelCategoryLabel } from "./reelCategories";
 
-export type Reel = { id: string; mediaId: string; postId: string; userId: string; username: string; caption: string; createdAt: string; mine: boolean; allowComments: boolean };
+export type Reel = { id: string; mediaId: string; postId: string; userId: string; username: string; caption: string; createdAt: string; mine: boolean; allowComments: boolean; rating?: 'pg13' | 'r' | null };
 
 /**
  * Reels are the videos inside profile posts the viewer is already allowed to see in the
@@ -10,7 +10,7 @@ export type Reel = { id: string; mediaId: string; postId: string; userId: string
 export function reelsFromPosts(posts: FeedProfilePost[]): Reel[] {
   return posts.flatMap((p) => p.media.filter((m) => m.kind === "video").map((m) => ({
     id: `${p.id}:${m.id}`, mediaId: m.id, postId: p.id, userId: p.user_id, username: p.username, caption: p.caption,
-    createdAt: p.created_at, mine: p.mine, allowComments: p.allow_comments,
+    createdAt: p.created_at, mine: p.mine, allowComments: p.allow_comments, rating: m.rating ?? null,
   }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 }
 

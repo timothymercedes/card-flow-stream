@@ -88,6 +88,9 @@ function ReelsPage() {
     getNextPageParam: (last) => last.nextBefore,
   });
   const all = useMemo(() => mergeReelPages((query.data?.pages ?? []).map((p) => reelsFromPosts(p.posts))), [query.data]);
+  // A Reel the member just published or deleted shows up (or goes away) without a reload.
+  const refetchReels = query.refetch;
+  useEffect(() => { const changed = () => void refetchReels(); window.addEventListener("pb:reels-changed", changed); return () => window.removeEventListener("pb:reels-changed", changed); }, [refetchReels]);
   const following = useQuery({ queryKey: ["feed-following", user?.id], enabled: !!user, staleTime: 60_000, queryFn: async () => {
     const result = await supabase.from("follows").select("followee_id").eq("follower_id", user?.id ?? "").limit(1000);
     if (result.error) throw new Error("Following list unavailable.");

@@ -750,7 +750,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Story ring segments; tap / swipe / arrow / keyboard navigation
 - [x] Reel topics from hashtags
 - [ ] Archive folders for removed comments, reels, messages, profile pictures and covers; export and permanent erasure — need your database approval
-- [ ] Reels: PG-13 / R rating, automatic video monitoring, Admin flag queue, deactivate / reactivate, age limits — need your database approval; video posting stays off until then
+- [ ] Reels: Admin flag queue, deactivate / reactivate and rating-change history — need your database approval (rating, 18+ limit and immediate publishing are built)
 - [ ] Reels editor (trim, filters, text, audio), saves and collections, creator analytics — need your database approval
 - [ ] Free-form cover height and overlay stored as settings (today: three heights, shade baked into the picture)
 - [ ] Check on tablet and installed iOS / Android apps
@@ -771,7 +771,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Listing, message and storefront forms still create their record on the page — leaving that page before the upload ends loses the association; making them full background tasks is the next step
 - [ ] Native background transfer for the installed apps (needs a native plugin and new app builds)
 - [ ] Push notification on completion when the app is closed (needs server-side processing; today: in-app notice, plus a system notification if already allowed and the tab is hidden)
-- [ ] Reels uploads: video posting stays off until the rating/monitoring database change is approved
+- [x] Reels uploads: publishing is open (Dec 7 2026 owner policy), see the Reels section at the end
 - [ ] Page-by-page lists still loaded whole (Vault, Seller Hub orders/listings, public store listings, inbox): paging them changes what those screens show and needs its own pass
 - [ ] Server-made thumbnails and video transcoding: need storage/processing changes that require approval
 
@@ -784,7 +784,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] 6 Timesheet screens and isolated candidate: 8 focused tests, 96 isolated checks. Tracking NOT activated.
 - [ ] SECURITY BLOCKER: personal codes currently gate the portal screen only, not every staff operation. Complete audited server/database enforcement and authoritative role/suspension checks before any activation; preserve Owner recovery.
 - [ ] Timesheet release blockers: concurrency/overlap locking, reporting abuse/acknowledgment checks, background classification, retained export/backups and hosted isolated end-to-end validation.
-- [ ] Reels release blockers: rating persistence, automatic monitoring/Admin decisions and age restrictions; no real publishing until approved.
+- [x] Reels publishing opened Dec 7 2026 (owner policy: no approval step). Rating is kept with the video and R is adults-only; Admin flag queue and rating-change history still need a database addition.
 - [ ] Hosted isolated end-to-end tests for persistent reposts, staff codes and timesheets; browser simulations and local SQL rehearsals are not release verification.
 - [ ] Installed iOS/Android camera, gesture and background-transfer tests require devices/builds.
 - [x] Consolidated evidence: docs/six-deliverables-preview-report.md; full suite 1,929 passed, 9 skipped; focused 61 passed; nothing published or deployed.
@@ -797,3 +797,15 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Still locked by earlier safety decisions (need Owner approval): attaching, replacing or removing photos and videos on profile posts; profile post edit history.
 - [ ] A change is lost if the member leaves in the same instant they tap Save (before the request is sent); the button shows "Saving…" until confirmed.
 - Staff timekeeping: correction approval/rejection fails on live (notification type refused); fix prepared in release-candidates/staff-timesheets-v3, waits on Owner approval. After applying: approve the pending test correction as Owner in the UI and confirm.
+
+## Dec 7 2026 — Reels publishing and automatic drafts (Preview only, not published)
+- [x] Removed the closed switch; members publish immediately, no approval step (owner policy, saved to memory).
+- [x] Publishing engine: video stored first, then checked (size, real video, picture check on a preview frame), then posted once; cancel and delete clean up.
+- [x] PG-13 / R rating kept with the video; R and unrated videos only for the creator and verified adults, everywhere videos are shown.
+- [x] MOV (phone recordings) accepted alongside MP4 and WebM.
+- [x] Automatic drafts on the device (video, thumbnail, caption, hashtags, categories, rating, audience, comments, step) with Saving / Saved / Save failed; My Drafts with resume, preview, publish, delete with confirmation, last saved time.
+- [x] Beta screen no longer throws a member off their page when the connection drops.
+- [x] Tests: 40 focused checks, full suite; live check with a temporary test member (one private Reel published, then deleted).
+- [ ] Needs your approval: raise the 20 MB video limit (a storage setting), Admin flag queue and rating-change history (database addition), publishing the site.
+- [ ] Not checked: two real accounts watching each other's Reels (R-rated 18+ limit on screen), real phones (camera recording, iPhone MOV playback in other browsers), installed iOS / Android apps.
+- [ ] Limits: drafts stay on the device they were made on; the automatic content check looks at one preview frame, not the whole video; no trimming or server-made thumbnails.

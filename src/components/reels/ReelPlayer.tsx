@@ -71,6 +71,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, view
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-background/90 via-background/40 to-transparent p-4 pr-20 pt-16">
           <div className="pointer-events-auto flex items-center gap-2">
             <Link to="/@{$username}" params={{ username: reel.username }} className="min-w-0 truncate text-sm font-black hover:underline">@{reel.username}</Link>
+            {reel.rating === "r" && <span title="Rated R: mature language and themes, shown to verified adults" className="shrink-0 rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] font-black backdrop-blur">R</span>}
             {!reel.mine && <FollowButton userId={reel.userId} />}
             {reel.mine && <Link to="/post/$kind/$id" params={{ kind: "profile", id: reel.postId }} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-background/70 px-3 text-xs font-bold backdrop-blur hover:underline">Edit caption</Link>}
           </div>

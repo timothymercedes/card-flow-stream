@@ -12,7 +12,9 @@ import { fatal, type Json, type UploadContext, type UploadTask } from "./uploadM
 import { uploadObject } from "./uploadTransport";
 import { uploads } from "./uploads";
 import { beginReelPublish, cancelReelPublish, finishReelPublish } from "./reelPublish.functions";
-import type { ReelBeginInput, ReelDraft } from "./reelCreator";
+import type { ReelBeginInput, ReelDraft, ReelExtension } from "./reelCreator";
+import { reelDrafts } from "./reelDrafts";
+import { blobToDataUrl } from "./reelPoster";
 
 type Look = { profile_layout: "classic" | "centered" | "compact"; profile_cover_position: number };
 type ImagePayload = { path?: string; slot: string; replaceIds: string[]; look?: Look | null };
@@ -154,33 +156,36 @@ export function registerUploadHandlers() {
     async cleanup(task) { if (!task.steps["tried"]) await supabase.storage.from(FEED_PHOTO_BUCKET).remove([payloadOf<FeedPayload>(task).path]); },
   });
 
-  // A Reel: private draft first, then the video, and only then is it shown to its audience.
+  // A Reel: the video is stored first, then the Reel is published. Its draft stays on this device until that succeeds.
   uploads.registerHandler("reel", {
     async run(ctx) {
       const p = payloadOf<ReelPayload>(ctx.task);
-      const draft = await ctx.step("begun", async () => {
+      const begun = await ctx.step("begun", async () => {
         ctx.setStatus("preparing", 0);
         const res = await beginReelPublish({ data: p.begin });
         if (!res.ok) throw fatal(res.reason);
-        return { post_id: res.post_id, media_id: res.media_id, object_path: res.object_path };
+        return { object_path: res.object_path };
       });
       await ctx.step("stored", async () => {
         ctx.setStatus("uploading", 0.05);
-        await uploadObject({ bucket: "personal-profile-media", path: draft.object_path, blob: need(ctx.files["video"]), contentType: p.contentType, cacheControl: "0", signal: ctx.signal, onProgress: (f) => ctx.setProgress(0.05 + f * 0.85) });
+        await uploadObject({ bucket: "personal-profile-media", path: begun.object_path, blob: need(ctx.files["video"]), contentType: p.contentType, cacheControl: "0", signal: ctx.signal, onProgress: (f) => ctx.setProgress(0.05 + f * 0.85) });
         return true;
       });
       await ctx.step("published", async () => {
         ctx.setStatus("saving", 0.92);
-        const res = await finishReelPublish({ data: { post_id: draft.post_id } });
-        if (!res.ok) throw fatal(res.reason);
-        return true;
+        const frame = ctx.files["poster"];
+        const poster = frame ? await blobToDataUrl(frame).catch(() => null) : null;
+        const res = await finishReelPublish({ data: { ...p.begin, poster: poster && poster.length <= 400_000 && poster.startsWith("data:image/jpeg;base64,") ? poster : null } });
+        if (!res.ok) throw res.retry ? new Error(res.reason) : fatal(res.reason);
+        return { post_id: res.post_id };
       });
+      // Published for certain: only now is the draft removed from this device.
+      await reelDrafts.remove(ctx.task.userId, p.begin.draft_id).catch(() => {});
       window.dispatchEvent(new Event("pb:reels-changed"));
       return "Your Reel has been published.";
     },
     async cleanup(task) {
-      const draft = task.steps["begun"] as { post_id?: string } | undefined;
-      if (draft?.post_id && !task.steps["published"]) await cancelReelPublish({ data: { post_id: draft.post_id } }).catch(() => {});
+      if (!task.steps["published"]) await cancelReelPublish({ data: { draft_id: payloadOf<ReelPayload>(task).begin.draft_id } }).catch(() => {});
     },
   });
 
@@ -229,10 +234,14 @@ export function queueFeedPhoto(o: { userId: string; photo: File; path: string; c
     payload: { path: o.path, caption: o.caption, allowComments: o.allowComments, contentType: o.photo.type }, dedupeKey: `feed:${o.userId}:${o.photo.name}:${o.photo.size}:${o.caption}` });
 }
 
-export function queueReel(o: { userId: string; video: File; draft: ReelDraft; extension: "mp4" | "webm" }) {
-  return uploads.enqueue({ userId: o.userId, kind: "reel", label: "Reel", fileName: o.video.name, files: { video: o.video },
-    payload: { begin: { ...o.draft, draft_id: crypto.randomUUID(), extension: o.extension }, contentType: o.video.type.split(";")[0]!.trim() } as unknown as Json,
-    dedupeKey: `reel:${o.userId}:${o.video.name}:${o.video.size}:${o.draft.caption}` });
+export const reelUploadKey = (draftId: string) => `reel:${draftId}`;
+/** Publishes one draft. Asking again while it is still uploading returns the same upload, never a second one. */
+export function queueReel(o: { userId: string; draftId: string; video: Blob; videoName: string | null; poster: Blob | null; draft: ReelDraft; extension: ReelExtension }) {
+  // An earlier failed try for this same Reel is cleared from the list, so it does not keep asking for attention.
+  for (const t of uploads.getTasks()) if (t.dedupeKey === reelUploadKey(o.draftId) && t.userId === o.userId && t.status === "failed") uploads.dismiss(t.id);
+  return uploads.enqueue({ userId: o.userId, kind: "reel", label: "Reel", fileName: o.videoName, files: o.poster ? { video: o.video, poster: o.poster } : { video: o.video },
+    payload: { begin: { ...o.draft, draft_id: o.draftId, extension: o.extension }, contentType: o.video.type.split(";")[0]!.trim() } as unknown as Json,
+    dedupeKey: reelUploadKey(o.draftId) });
 }
 
 /**

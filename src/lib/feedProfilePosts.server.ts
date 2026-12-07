@@ -1,6 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { effectivePhotoVisibility } from './personalPhotoPrivacy';
 import { projectFeedProfilePosts, type FeedProfilePost, type RawFeedProfilePost } from './feedProfilePosts';
+import { canWatchRating, reelRatingFromPath } from './reelCreator';
+
+/** 18+ comes only from the server-derived verification flag, never from anything the browser says. */
+export async function isVerifiedAdult(db: Admin, viewerId: string | null): Promise<boolean> {
+  if (!viewerId) return false;
+  const r = await db.from('profiles').select('age_verified').eq('id', viewerId).maybeSingle();
+  return !r.error && r.data?.age_verified === true;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Admin = SupabaseClient<any>;
@@ -39,13 +47,19 @@ export async function projectProfilePostsFor(db: Admin, viewerId: string | null,
   ]);
   if (identities.error || usernames.error || media.error || blockedByMe.error || blockedMe.error || follows.error || friends.error) throw new Error('Profile posts unavailable.');
   const column = (rows: unknown, key: string) => ((rows ?? []) as Record<string, string>[]).map(r => r[key]).filter((v): v is string => !!v);
+  // Allow-listed media fields only; storage paths never leave this function. A video's rating is read from its stored name.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = ((media.data ?? []) as any[]).map(m => ({ id: m.id as string, user_id: m.user_id as string, post_id: (m.post_id ?? null) as string | null, slot: m.slot as string, kind: m.kind as string, photo_visibility: effectivePhotoVisibility(m), rating: m.kind === 'video' ? reelRatingFromPath(m.object_path as string) : null }));
+  // R-rated (and unrated) videos: their creator and verified adults only. The whole post is left out for everyone else.
+  const gated = rows.filter(m => m.kind === 'video' && m.rating !== 'pg13' && m.user_id !== viewerId);
+  const adult = gated.length ? await isVerifiedAdult(db, viewerId) : false;
+  const hidden = new Set(gated.filter(m => !canWatchRating(m.rating, { owner: false, adult })).map(m => m.post_id));
+  posts = posts.filter(p => !hidden.has(p.id));
   return projectFeedProfilePosts({
     viewerId, posts,
     identities: (identities.data ?? []) as { user_id: string; audience: string }[],
     usernames: (usernames.data ?? []) as { id: string; username: string | null }[],
-    // Allow-listed media fields only; storage paths never leave this function.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    media: ((media.data ?? []) as any[]).map(m => ({ id: m.id as string, post_id: (m.post_id ?? null) as string | null, slot: m.slot as string, kind: m.kind as string, photo_visibility: effectivePhotoVisibility(m) })),
+    media: rows.map(({ user_id: _owner, ...m }) => m),
     blocked: [...column(blockedByMe.data, 'blocked_id'), ...column(blockedMe.data, 'blocker_id')],
     follows: column(follows.data, 'followee_id'),
     closeFriends: column(friends.data, 'owner_id'),

@@ -45,7 +45,7 @@ function world() {
     personal_social_posts: posts,
     personal_social_media: [
       { id: 'dddddddd-0000-4000-8000-000000000001', user_id: O, post_id: null, slot: 'avatar', kind: 'image', object_path: `${O}/a.jpg` },
-      ...posts.map((p, i) => ({ id: `dddddddd-0000-4000-8000-00000000001${i}`, user_id: O, post_id: p.id, slot: 'post', kind: i === 1 ? 'video' : 'image', object_path: `${O}/${i}.jpg`, photo_visibility: 'inherit' })),
+      ...posts.map((p, i) => ({ id: `dddddddd-0000-4000-8000-00000000001${i}`, user_id: O, post_id: p.id, slot: 'post', kind: i === 1 ? 'video' : 'image', object_path: i === 1 ? `${O}/reel-pg13-dddddddd-0000-4000-8000-00000000001${i}.mp4` : `${O}/${i}.jpg`, photo_visibility: 'inherit' })),
     ],
     personal_social_comments: posts.map((p, i) => ({ id: `eeeeeeee-0000-4000-8000-00000000000${i}`, post_id: p.id, user_id: O, content: `c-${p.audience}` })),
     personal_social_reactions: posts.map(p => ({ post_id: p.id, user_id: F })),
@@ -124,6 +124,21 @@ describe('direct media and interactions', () => {
   it('direct media follows the parent story audience for every role', async () => {
     const expect_: [string | null, boolean[]][] = [[O, [true, true, true, true]], [C, [true, true, true, false]], [F, [true, true, false, false]], [U, [true, false, false, false]], [null, [true, false, false, false]], [B, [false, false, false, false]], [B2, [false, false, false, false]]];
     for (const [viewer, allowed] of expect_) for (let i = 0; i < 4; i++) expect(!!(await authorizeMedia(fakeDb(world()).db, viewer, media(i))), `${viewer} media ${i}`).toBe(allowed[i]);
+  });
+  it('R-rated and unrated videos play only for their creator and verified adults, within the post audience', async () => {
+    for (const path of [`${O}/reel-r-dddddddd-0000-4000-8000-000000000011.mp4`, `${O}/old-video.mp4`]) {
+      const w = world();
+      const m = w['personal_social_media']?.find(r => r['kind'] === 'video');
+      if (!m) throw new Error('Missing test video');
+      m['object_path'] = path;
+      const id = String(m['id']);
+      expect(await authorizeMedia(fakeDb(w).db, O, id), `owner ${path}`).not.toBeNull();
+      expect(await authorizeMedia(fakeDb(w).db, F, id), `follower ${path}`).toBeNull();
+      expect(await authorizeMedia(fakeDb(w).db, null, id), `guest ${path}`).toBeNull();
+      w['profiles']?.push({ id: F, username: 'Follower', age_verified: true }, { id: B, username: 'Blocked', age_verified: true });
+      expect(await authorizeMedia(fakeDb(w).db, F, id), `adult follower ${path}`).not.toBeNull();
+      expect(await authorizeMedia(fakeDb(w).db, B, id), `blocked adult ${path}`).toBeNull();
+    }
   });
   it('public avatar slot is visible to guests but not to blocked users', async () => {
     expect(await authorizeMedia(fakeDb(world()).db, null, 'dddddddd-0000-4000-8000-000000000001')).not.toBeNull();
