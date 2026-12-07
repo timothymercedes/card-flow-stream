@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, Check, ChevronDown, Loader2, RotateCcw, UploadCloud, X } from "lucide-react";
 import { toast } from "sonner";
+import { useLocation } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { uploads, UPLOAD_FINISHED_EVENT } from "@/lib/uploads";
 import { registerUploadHandlers } from "@/lib/uploadTasks";
@@ -58,6 +59,8 @@ export function UploadManager() {
     } else uploads.dismiss(task.id);
   }), []);
 
+  // On phones the Reel buttons sit bottom-right, so on the Reels page the upload status moves to the top-right of the video.
+  const onReels = useLocation({ select: (l) => l.pathname === "/reels" });
   // A file this device could not keep is lost if the page closes, so say so before leaving.
   const fragile = tasks.some((t) => isActive(t.status) && !t.persisted);
   useEffect(() => {
@@ -73,7 +76,7 @@ export function UploadManager() {
   const summary = active.length ? `Uploading ${active.length} · ${overall}%` : failed.length ? `${failed.length} upload${failed.length > 1 ? "s" : ""} need${failed.length > 1 ? "" : "s"} attention` : "Uploads finished";
 
   return (
-    <div className="fixed right-3 z-[210] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4" data-upload-manager>
+    <div className={`fixed right-3 z-[210] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 lg:bottom-4 ${onReels ? "max-lg:top-48" : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"}`} data-upload-manager>
       {open && (
         <section aria-label="Uploads" className="w-[22rem] max-w-full overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           <header className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2">

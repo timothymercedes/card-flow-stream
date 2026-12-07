@@ -78,6 +78,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const { user, profile, signOut } = useAuth();
   usePresenceHeartbeat(user?.id);
   const onMessages = loc.pathname.startsWith("/messages");
+  const onReels = loc.pathname === "/reels";
   const tutorial = useTutorialMode();
   const { t } = useTranslation();
   const inbox = useInbox(user?.id, "dm-shell", !tutorial);
@@ -165,10 +166,13 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {desktopNav.map((tab) => {
               const active = isActive(tab.to);
               const Icon = tab.icon;
+              const label = t(tab.labelKey as string, { defaultValue: (tab.labelKey as string) === "nav.bazaar" ? "Bazaar" : "" }) || t(tab.labelKey as string);
               return (
                 <Link
                   key={tab.to}
                   to={tab.to}
+                  aria-label={label}
+                  title={label}
                   aria-current={active ? "page" : undefined}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-medium transition-colors ${
                     active
@@ -177,7 +181,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
-                  {t(tab.labelKey as string, { defaultValue: (tab.labelKey as string) === "nav.bazaar" ? "Bazaar" : "" }) || t(tab.labelKey as string)}
+                  {/* Icons only until the screen is wide enough for every label; the full name stays as the link's name and tooltip. */}
+                  <span className="hidden xl:inline">{label}</span>
                 </Link>
               );
             })}
@@ -451,8 +456,9 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       </main>
 
       {/* ========== Global widgets ========== */}
-      {!tutorial && <HelpBubble />}
-      {!tutorial && user && !onMessages && <MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} />}
+      {/* Reels fill the screen and keep their buttons bottom-right, so the floating help and message buttons stay off that page. */}
+      {!tutorial && !onReels && <HelpBubble />}
+      {!tutorial && user && !onMessages && !onReels && <MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} />}
       {!tutorial && <NotifyPrompt />}
       {!tutorial && <ReturnToLiveBadge />}
       {!tutorial && <FeedbackWidget />}

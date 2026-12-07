@@ -358,7 +358,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const insuranceCents = orderRows.reduce((sum, order) => sum + (order.insurance_paid_by === "buyer" ? order.insurance_fee_cents : 0), 0);
 
     const liveRows = (orderRows as any[]).filter((o) => !!o.stream_id);
-    // Marketplace fixed-price: $1.23 once per checkout when merchandise >= $20 (PB Store/Bazaar excluded).
+    // Marketplace buyer platform fee comes only from feePolicy (currently none; PB Store/Bazaar excluded).
     const nonLiveListingIds = (orderRows as any[]).filter((o) => !o.stream_id && o.listing_id).map((o) => o.listing_id);
     let allMarketplaceChannel = true;
     if (nonLiveListingIds.length > 0) {

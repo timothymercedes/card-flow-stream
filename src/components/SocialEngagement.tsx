@@ -11,7 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { SOCIAL_REACTIONS, threadComments, type SocialSource, type ReactionSummary, type ReactionKey, type SocialComment } from '@/lib/socialInteractions';
 import { getSocialThread, setSocialReaction, addSocialComment, changeSocialComment } from '@/lib/socialInteractions.functions';
-import { PostShareButton } from '@/components/PostShare';
+import { PostRepostButton, PostShareButton } from '@/components/PostShare';
+import { EmojiPicker, insertAtCursor } from '@/components/EmojiPicker';
 
 function useEngagement(source: SocialSource, postId: string) {
   const { user } = useAuth();
@@ -57,6 +58,12 @@ export function SocialEngagement({ source, postId, allowComments = true, default
   const input = useRef<HTMLTextAreaElement>(null);
   const returnTo = useReturnTo();
   const viewer = useRef(user?.id); viewer.current = user?.id;
+  const addEmoji = (emoji: string) => {
+    const el = input.current;
+    const next = insertAtCursor(text, emoji, el?.selectionStart ?? null, el?.selectionEnd ?? null, 2000);
+    setText(next.text);
+    requestAnimationFrame(() => { const box = input.current; if (!box) return; box.focus(); box.setSelectionRange(next.caret, next.caret); });
+  };
   useEffect(() => { setOpen(defaultOpen); setText(''); setReplyTo(null); setEditing(null); setBusy(false); }, [user?.id, source, postId, defaultOpen]);
   useEffect(() => {
     const match = window.location.hash.match(/^#post-([^&]+)(?:&comment=(.+))?$/);
@@ -80,11 +87,11 @@ export function SocialEngagement({ source, postId, allowComments = true, default
     {(tree.replies.get(c.id) ?? []).map(r => renderComment(r, depth < 3 ? depth + 1 : 0))}
   </div>;
   return <div className="mt-3 min-w-0 border-t border-border pt-2" data-social-post={postId}>
-    <div className="flex flex-wrap items-center gap-2"><ReactionControl rows={reactions} kind="post" targetId={postId} busy={busy} choose={r => choose('post', postId, r)} /><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-label={`Comments: ${comments.length}`} aria-expanded={open}><MessageCircle className="size-4" />{comments.length}{query.data.hasMore ? '+' : ''}</Button>{source !== 'community' && <PostShareButton source={source} postId={postId} />}</div>
+    <div className="flex flex-wrap items-center gap-2"><ReactionControl rows={reactions} kind="post" targetId={postId} busy={busy} choose={r => choose('post', postId, r)} /><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-label={`Comments: ${comments.length}`} aria-expanded={open}><MessageCircle className="size-4" />{comments.length}{query.data.hasMore ? '+' : ''}</Button>{source !== 'community' && <><PostRepostButton source={source} postId={postId} /><PostShareButton source={source} postId={postId} /></>}</div>
     {open && <div className="min-w-0">{tree.roots.map(c => renderComment(c))}{!comments.length && <p className="py-3 text-xs text-muted-foreground">No comments yet.</p>}{query.data.hasMore && <Button size="sm" variant="ghost" disabled={limit >= 2000} onClick={() => setLimit(Math.min(2000, limit + 100))}>More comments</Button>}
       {(allowComments || editing) ? <form className="mt-3 space-y-2" onSubmit={e => { e.preventDefault(); if (!text.trim()) return; const content = text; void run(async () => { if (editing) await change({ data: { source, postId, id: editing, action: 'edit_comment', content } }); else await add({ data: { source, postId, content, parentId: replyTo?.id ?? null } }); if (viewer.current === user.id) { setText(''); setReplyTo(null); setEditing(null); } }); }}>
         {(replyTo || editing) && <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{editing ? 'Editing your comment' : `Replying to @${replyTo?.username}`}</span><Button variant="ghost" type="button" size="icon" className="size-7" aria-label="Cancel reply or edit" onClick={() => { setReplyTo(null); setEditing(null); setText(''); }}><X className="size-3.5" /></Button></div>}
-        <div className="flex items-end gap-2"><Textarea ref={input} aria-label={replyTo ? 'Write a reply' : 'Write a comment'} placeholder={replyTo ? `Reply to @${replyTo.username}…` : 'Write a comment…'} value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={2} className="min-w-0 flex-1" /><Button type="submit" size="icon" aria-label={editing ? 'Save comment' : replyTo ? 'Send reply' : 'Send comment'} title={replyTo ? 'Send reply' : 'Send comment'} disabled={busy || !text.trim()}><Send className="size-4" /></Button></div>
+        <div className="flex items-end gap-2"><Textarea ref={input} aria-label={replyTo ? 'Write a reply' : 'Write a comment'} placeholder={replyTo ? `Reply to @${replyTo.username}…` : 'Write a comment…'} value={text} onChange={e => setText(e.target.value)} maxLength={2000} rows={2} className="min-w-0 flex-1" /><EmojiPicker onPick={addEmoji} disabled={busy} /><Button type="submit" size="icon" aria-label={editing ? 'Save comment' : replyTo ? 'Send reply' : 'Send comment'} title={replyTo ? 'Send reply' : 'Send comment'} disabled={busy || !text.trim()}><Send className="size-4" /></Button></div>
       </form> : <p className="mt-3 text-xs text-muted-foreground">Comments are turned off.</p>}
     </div>}
   </div>;

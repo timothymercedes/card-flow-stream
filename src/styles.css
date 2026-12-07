@@ -1639,3 +1639,15 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
   .personal-profile-theme .personal-page--approved[data-personal-layout=centered] .personal-cover { height: 230px; }
   .personal-profile-theme .personal-page--approved[data-personal-layout=compact] .personal-cover { height: 150px; }
 }
+
+/* Videos inside posts: dark frame and dark browser controls, never taller than the screen or wider than the post. */
+@utility pb-video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(70dvh, 40rem);
+  border-radius: 0.75rem;
+  background: #000;
+  object-fit: contain;
+  color-scheme: dark;
+}

@@ -809,3 +809,20 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Needs your approval: raise the 20 MB video limit (a storage setting), Admin flag queue and rating-change history (database addition), publishing the site.
 - [ ] Not checked: two real accounts watching each other's Reels (R-rated 18+ limit on screen), real phones (camera recording, iPhone MOV playback in other browsers), installed iOS / Android apps.
 - [ ] Limits: drafts stay on the device they were made on; the automatic content check looks at one preview frame, not the whole video; no trimming or server-made thumbnails.
+
+## Dec 7 2026 — Social fixes on desktop and phone (Preview only, not published)
+- [x] Reactions save and stay (live function replaced with approval; rehearsal 42/42). Comment replies and reactions alert the author.
+- [x] Reposts switched on (approved database addition, rehearsal 23/23): own Repost button, profile + feed display, credit to the author, undo.
+- [x] Share menu: Copy Link, Text Message, Email, Send in Message, device share. Repost is no longer inside it.
+- [x] Emoji picker in comment and reply boxes (desktop and phone).
+- [x] Reels: floating Help and Messages buttons and (on phones) the upload status no longer cover Mute, Comments or Share.
+- [x] Post videos use a dark, rounded player that fits narrow screens.
+- [x] Found and fixed: photo posts failed to save; reposts did not show (name lookup); top-bar links slid under buttons at 1024-1279 px; alerts prompt covered the search box.
+- [x] $1.23 Marketplace buyer fee removed in Preview (owner decision Dec 7); Buyer Terms and Important Notice text updated.
+- [x] Checked with two temporary test members at 1440, 1280, 1024, 390 and 412 px: 21 social checks per size, Reel publish/play/share/delete at 1440 and 390, 13 pages walked at four sizes.
+- [ ] Not checked: real Edge/Safari/Firefox, real phones, the installed apps, a third account watching a follower's repost, opening the device's text and email apps, a real checkout after the fee removal.
+- [ ] Handbook document (scripts/handbook) still describes the $1.23 fee; regenerate when the owner wants the document updated.
+- [ ] Waiting on owner decision: should the feed composer accept videos directly (today videos are posted as Reels)?
+- [ ] Not started, next: Seller Hub Live shipping recalculation; cart "item sold" live alert.
+- [ ] Not started, needs owner review first (payment logic or live database change): accepted-offer total ($2.00 became $11.25); item marked sold only after payment plus 30-minute relist of unpaid accepted offers (database function + a check every 5 minutes); staff personal passcodes with Owner-approved reset (database addition, security work).
+- [ ] Waiting on owner decision: image-free test listings conflict with the 2-10 real photos rule; who may create them and where may they appear?

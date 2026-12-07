@@ -7,8 +7,8 @@ export const COMMISSION_BASE_RATE = 0.05;
 export const COMMISSION_UPPER_RATE = 0.08;
 export const VIP_THRESHOLD_CENTS = 650_000; // $6,500
 export const LIVE_BUYER_PAID_TRANSACTIONS = 5;
-/** Marketplace fixed-price: flat buyer platform fee once per checkout at/above the merchandise threshold. */
-export const MARKETPLACE_BUYER_FEE_CENTS = 123; // $1.23
+/** Marketplace buyer platform fee: none. The owner removed the earlier flat checkout fee on Dec 7 2026 and it must not return. */
+export const MARKETPLACE_BUYER_FEE_CENTS = 0;
 export const MARKETPLACE_BUYER_FEE_MIN_SUBTOTAL_CENTS = 2_000; // $20.00 (merchandise only)
 /** Live: 2% buyer platform fee, capped $5 per transaction, on the buyer's first 5 paid transactions per stream. */
 export const LIVE_PLATFORM_FEE_RATE = 0.02;

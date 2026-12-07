@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Loader2, MessageCircle, Pause, Play, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { FollowButton } from "@/components/FollowButton";
 import { SocialEngagement } from "@/components/SocialEngagement";
-import { PostShareSheet } from "@/components/PostShare";
+import { PostRepostButton, PostShareSheet } from "@/components/PostShare";
 import { supabase } from "@/integrations/supabase/client";
 import { captionParts, type FeedReason, type Reel } from "@/lib/reels";
 import { reelCategoryLabel } from "@/lib/reelCategories";
@@ -81,6 +81,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, view
           {media.url && <button type="button" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused((p) => !p)} className={rail}>{paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}</button>}
           <button type="button" aria-label={muted ? "Turn sound on" : "Mute"} onClick={onMute} className={rail}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>
           <button type="button" aria-label="Likes and comments" onClick={onComments} className={rail}><MessageCircle className="h-5 w-5" /></button>
+          {!reel.mine && viewer && <PostRepostButton rail source="personal" postId={reel.postId} enabled={near} className={rail} />}
           <button type="button" aria-label="Share" onClick={onShare} className={rail}><Share2 className="h-5 w-5" /></button>
         </div>
         <div className="absolute inset-x-0 bottom-0 h-1 bg-foreground/15" aria-hidden="true"><div className="h-full bg-primary" style={{ width: `${Math.round(progress * 100)}%` }} /></div>

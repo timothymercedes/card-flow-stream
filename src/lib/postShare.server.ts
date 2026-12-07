@@ -90,7 +90,8 @@ export async function listReposts(caller: Caller, db: Admin, viewer: string, sco
   if (rows.error) throw new Error("Reposts could not load. Please retry.");
   const list = (rows.data ?? []) as { id: string; user_id: string; source: ShareSource; post_id: string; created_at: string }[];
   if (!list.length) return { enabled: true, items: [] };
-  const names = await db.rpc("public_profiles_by_ids", { _ids: [...new Set(list.map((r) => r.user_id))] });
+  // Names are read as the signed-in member: the lookup only names non-seller members to signed-in callers.
+  const names = await caller.rpc("public_profiles_by_ids", { _ids: [...new Set(list.map((r) => r.user_id))] });
   const nameOf = new Map(((names.data ?? []) as { id: string; username: string | null }[]).map((p) => [p.id, p.username]));
   const items: RepostEntry[] = [];
   for (const r of list) {

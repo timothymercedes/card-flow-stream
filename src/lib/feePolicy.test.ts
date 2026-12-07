@@ -21,17 +21,17 @@ describe("seller commission policy", () => {
 });
 
 describe("buyer processing policy", () => {
-  it("Marketplace $1.23 fee only when merchandise subtotal is $20.00 or more", () => {
+  it("Marketplace charges no $1.23 buyer platform fee at any order size", () => {
     expect(marketplaceBuyerPlatformFeeCents(1_999)).toBe(0);
-    expect(marketplaceBuyerPlatformFeeCents(2_000)).toBe(123);
-    expect(marketplaceBuyerPlatformFeeCents(50_000)).toBe(123); // flat, once per checkout
+    expect(marketplaceBuyerPlatformFeeCents(2_000)).toBe(0);
+    expect(marketplaceBuyerPlatformFeeCents(50_000)).toBe(0);
   });
-  it("Marketplace fee is buyer-paid, not taken from the seller; buyer covers processing", () => {
+  it("Marketplace buyer pays no platform fee and covers processing; nothing extra is taken from the seller", () => {
     const f = calculateFees(10_000, { platformFeeCentsOverride: marketplaceBuyerPlatformFeeCents(10_000), sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: 500 });
-    expect(f.platformFee).toBe(123);
+    expect(f.platformFee).toBe(0);
     expect(f.sellerProcessingFee).toBe(0);
     expect(f.sellerNet).toBe(9_500);
-    expect(f.buyerTotal).toBe(Math.ceil((10_123 + 30) / (1 - 0.029)));
+    expect(f.buyerTotal).toBe(Math.ceil((10_000 + 30) / (1 - 0.029)));
   });
   it("Live 2% platform fee capped at $5 on transactions 1-5, $0 from 6", () => {
     expect(livePlatformFeeCents(1, 10_000)).toBe(200);

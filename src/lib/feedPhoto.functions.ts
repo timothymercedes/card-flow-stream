@@ -33,9 +33,12 @@ export const publishFeedPhoto = createServerFn({ method: "POST" })
     const { data: profile } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
     if (!profile?.username) throw new Error("Set up your profile before posting.");
     const row = { user_id: userId, username: profile.username, caption: data.caption, image_url: bucket.getPublicUrl(data.path).data.publicUrl, allow_comments: data.allowComments };
+    // The post id is made here and the insert asks for nothing back: a member's insert that reads the new row
+    // back is refused, because the feed's read rule cannot see a row that is still being written.
+    const id = crypto.randomUUID();
     const saved = verdict.status === "approved"
-      ? await supabase.from("posts").insert(row).select("id").single()
-      : await supabaseAdmin.from("posts").insert({ ...row, moderation_status: "pending" }).select("id").single();
-    if (saved.error || !saved.data) { await bucket.remove([data.path]); throw new Error("Couldn't post your photo. Please try again."); }
-    return { ok: true as const, id: saved.data.id, status: verdict.status };
+      ? await supabase.from("posts").insert({ id, ...row })
+      : await supabaseAdmin.from("posts").insert({ id, ...row, moderation_status: "pending" });
+    if (saved.error) { console.error("feed photo post failed", saved.error.code, saved.error.message); await bucket.remove([data.path]); throw new Error("Couldn't post your photo. Please try again."); }
+    return { ok: true as const, id, status: verdict.status };
   });

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ImageIcon, Loader2, MessageCircle, Repeat2, RotateCcw, Search, Send, Share2, X, ArrowLeft, Play } from "lucide-react";
+import { Check, Copy, ImageIcon, Loader2, Mail, MessageCircle, MessageSquareText, Repeat2, RotateCcw, Search, Send, Share2, X, ArrowLeft, Play } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -69,6 +69,58 @@ export function MessagePostCard({ content }: { content: string }) {
   return <SharedPostCardView card={query.data?.card} source={target.source} postId={target.postId} compact />;
 }
 
+type ShareData = { card: SharedPostCard; state: import("@/lib/postShare").ShareState };
+/** Repost is its own action: one tap shows the post on your profile and to your followers, credited to its author. */
+export function useRepost(source: ShareSource, postId: string, enabled = true) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const load = useServerFn(getSharedPost), save = useServerFn(setPostRepost);
+  const key = shareKey(user?.id, source, postId);
+  const query = useQuery({ queryKey: key, queryFn: () => load({ data: { source, postId } }), enabled: !!user && enabled, staleTime: 15_000, retry: false });
+  const [busy, setBusy] = useState(false);
+  const card = query.data?.card, state = query.data?.state;
+  const available = !!user && !!state?.repostEnabled && !!card?.available && !card.mine;
+  async function toggle() {
+    if (!available || !state || busy) return;
+    const on = !state.reposted;
+    setBusy(true);
+    client.setQueryData(key, (old: ShareData | undefined) => old ? { ...old, state: applyRepostChoice(old.state, on) } : old);
+    try {
+      const next = await save({ data: { source, postId, on } });
+      client.setQueryData(key, (old: ShareData | undefined) => old ? { ...old, state: next } : old);
+      void client.invalidateQueries({ queryKey: ["post-reposts"] });
+      toast.success(on ? "Reposted to your profile" : "Repost removed");
+    } catch (e) {
+      client.setQueryData(key, (old: ShareData | undefined) => old ? { ...old, state } : old);
+      toast.error(e instanceof Error ? e.message : "The repost could not be saved.");
+    } finally { setBusy(false); }
+  }
+  return { available, reposted: !!state?.reposted, count: state?.repostCount ?? null, busy, toggle };
+}
+
+export function PostRepostButton({ source, postId, className = "", rail = false, enabled = true }: { source: ShareSource; postId: string; className?: string; rail?: boolean; enabled?: boolean }) {
+  // The repost state is read only once the post is close to the screen, so a long feed does not ask for every post at once.
+  const holder = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = holder.current;
+    if (!el || seen) return;
+    if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setSeen(true); }, { rootMargin: "400px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  const r = useRepost(source, postId, enabled && seen);
+  const label = r.reposted ? "Undo repost" : "Repost";
+  return (
+    <span ref={holder} className="inline-flex min-h-px min-w-px items-center">
+      {!r.available ? null
+        : rail ? <button type="button" data-testid="repost-button" aria-label={label} aria-pressed={r.reposted} title={label} disabled={r.busy} onClick={(e) => { e.stopPropagation(); void r.toggle(); }} className={`${className} ${r.reposted ? "text-primary" : ""}`}><Repeat2 className="h-5 w-5" />{r.count ? <span className="tabular-nums">{r.count}</span> : null}</button>
+        : <Button type="button" size="sm" variant="ghost" data-testid="repost-button" aria-label={label} aria-pressed={r.reposted} title={label} disabled={r.busy} className={`h-8 min-w-11 gap-1 px-2 ${r.reposted ? "text-primary" : ""} ${className}`} onClick={(e) => { e.stopPropagation(); void r.toggle(); }}><Repeat2 className="size-4" />{r.reposted ? "Reposted" : "Repost"}{r.count ? <span className="text-xs tabular-nums">{r.count}</span> : null}</Button>}
+    </span>
+  );
+}
+
 export function PostShareButton({ source, postId, className = "" }: { source: ShareSource; postId: string; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -83,13 +135,15 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
   const { user, profile } = useAuth();
   const returnTo = useReturnTo();
   const client = useQueryClient();
-  const load = useServerFn(getSharedPost), repost = useServerFn(setPostRepost), count = useServerFn(recordPostShare), notifyDm = useServerFn(notifyDirectMessageFn);
+  const load = useServerFn(getSharedPost), count = useServerFn(recordPostShare), notifyDm = useServerFn(notifyDirectMessageFn);
   const key = shareKey(user?.id, source, postId);
   const query = useQuery({ queryKey: key, queryFn: () => load({ data: { source, postId } }), enabled: !!user, staleTime: 15_000, retry: false });
   const [view, setView] = useState<"menu" | "message">("menu");
-  const [busy, setBusy] = useState(false);
   const url = postShareUrl(source, postId, typeof window === "undefined" ? undefined : window.location.origin);
-  const card = query.data?.card, state = query.data?.state;
+  const card = query.data?.card;
+  const shareText = card?.available ? `Post by @${card.authorUsername} on PullBid Live` : "A post on PullBid Live";
+  const smsHref = `sms:?&body=${encodeURIComponent(`${shareText} ${url}`)}`;
+  const mailHref = `mailto:?subject=${encodeURIComponent(shareText)}&body=${encodeURIComponent(`${shareText}\n${url}`)}`;
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   useEffect(() => {
@@ -110,22 +164,6 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
     try { await navigator.share({ title: card?.available ? `Post by @${card.authorUsername} on PullBid Live` : "A post on PullBid Live", url }); counted("external"); }
     catch (e) { if ((e as Error)?.name !== "AbortError") void copy(); }
   }
-  async function toggleRepost() {
-    if (!state?.repostEnabled || busy) return;
-    const on = !state.reposted;
-    setBusy(true);
-    client.setQueryData(key, (old: typeof query.data) => old ? { ...old, state: applyRepostChoice(old.state, on) } : old);
-    try {
-      const next = await repost({ data: { source, postId, on } });
-      client.setQueryData(key, (old: typeof query.data) => old ? { ...old, state: next } : old);
-      void client.invalidateQueries({ queryKey: ["post-reposts"] });
-      toast.success(on ? "Reposted to your profile" : "Repost removed");
-    } catch (e) {
-      client.setQueryData(key, (old: typeof query.data) => old ? { ...old, state } : old);
-      toast.error(e instanceof Error ? e.message : "The repost could not be saved.");
-    } finally { setBusy(false); }
-  }
-
   const row = "grid min-h-12 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted disabled:opacity-50";
   return (
     <div role="dialog" aria-modal="true" aria-label="Share post" data-testid="post-share-sheet" onClick={onClose} className="fixed inset-0 z-[210] flex items-end justify-center bg-background/70 backdrop-blur-sm sm:items-center">
@@ -139,13 +177,6 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
           {user && <div className="mb-2"><SharedPostCardView card={query.isError ? { available: false } : card} source={source} postId={postId} compact /></div>}
           {view === "menu" ? (
             <div className="space-y-1">
-              {user && state?.repostEnabled && card?.available && (
-                <button type="button" className={row} disabled={busy} aria-pressed={state.reposted} onClick={() => void toggleRepost()}>
-                  {state.reposted ? <RotateCcw className="h-5 w-5 text-primary" /> : <Repeat2 className="h-5 w-5 text-primary" />}
-                  <span className="min-w-0"><span className="block">{state.reposted ? "Undo repost" : "Repost"}</span><span className="block truncate text-xs font-normal text-muted-foreground">{state.reposted ? "You reposted this. Tap to remove it from your profile." : "Show this post on your profile, credited to its author."}</span></span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{state.repostCount ?? ""}</span>
-                </button>
-              )}
               {user && card?.available && (
                 <button type="button" className={row} onClick={() => setView("message")}>
                   <MessageCircle className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Send in Message</span><span className="block truncate text-xs font-normal text-muted-foreground">Send it to members as a post card.</span></span><span />
@@ -153,7 +184,9 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
               )}
               {(!user || card?.available) && <>
                 <button type="button" className={row} onClick={() => void copy()}><Copy className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Copy Link</span><span className="block truncate text-xs font-normal text-muted-foreground">{url}</span></span><span /></button>
-                <button type="button" className={row} onClick={() => void external()}><Share2 className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Share Externally</span><span className="block truncate text-xs font-normal text-muted-foreground">{canNativeShare ? "Open this device's share menu." : "This device has no share menu, so the link is copied."}</span></span><span /></button>
+                <a className={row} href={smsHref} data-testid="share-sms" onClick={() => counted("external")}><MessageSquareText className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Text Message</span><span className="block truncate text-xs font-normal text-muted-foreground">Send the link by text (SMS).</span></span><span /></a>
+                <a className={row} href={mailHref} data-testid="share-email" onClick={() => counted("external")}><Mail className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Email</span><span className="block truncate text-xs font-normal text-muted-foreground">Send the link by email.</span></span><span /></a>
+                {canNativeShare && <button type="button" className={row} onClick={() => void external()}><Share2 className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">More Options</span><span className="block truncate text-xs font-normal text-muted-foreground">Open this device's share menu.</span></span><span /></button>}
               </>}
               {!user && <Button asChild variant="outline" className="mt-2 w-full"><Link to="/auth" search={{ returnTo }}>Sign in to repost or send in a message</Link></Button>}
             </div>

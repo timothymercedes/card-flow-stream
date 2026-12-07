@@ -35,7 +35,7 @@ function Buyer() {
 
       <h2>Fees & Sales Tax</h2>
       <ul>
-        <li><strong>Marketplace:</strong> a fixed <strong>$1.23 platform fee</strong> is charged once per checkout when the items total <strong>$20.00 or more</strong>. Shipping and tax do not count toward the $20. No platform fee applies under $20.</li>
+        <li><strong>Marketplace:</strong> buyers pay <strong>no platform fee</strong> on Marketplace purchases, whatever the order total.</li>
         <li><strong>Live shows:</strong> a <strong>2% platform fee</strong> on the items, capped at <strong>$5.00 per transaction</strong>, applies to your first 5 paid transactions in a stream. From your 6th transaction in that stream there is no platform fee and the seller absorbs card processing.</li>
         <li>Card processing fees charged by our payment provider are added at checkout where the buyer pays them.</li>
         <li>Applicable US sales tax is calculated and collected by PullBid Live at checkout, on items and shipping.</li>

@@ -8436,6 +8436,62 @@ export type Database = {
           },
         ]
       }
+      post_reposts: {
+        Row: {
+          created_at: string
+          id: string
+          post_id: string
+          source: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          post_id: string
+          source: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          post_id?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      post_share_events: {
+        Row: {
+          channel: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          post_id: string
+          source: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          post_id: string
+          source: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          post_id?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       posts: {
         Row: {
           allow_comments: boolean

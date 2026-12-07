@@ -981,6 +981,27 @@
       "when": 1796617155504,
       "tag": "0139_staff_timesheets_notice_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796662319277,
+      "tag": "0140_post_sharing_reposts",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796662479453,
+      "tag": "0141_social_reaction_notice_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796663086040,
+      "tag": "0142_post_sharing_no_browser_grants",
+      "breakpoints": true
     }
   ]
 }

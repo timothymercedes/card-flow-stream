@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { calculateFees } from "./stripe.server";
 import { marketplacePlatformFeeCents } from "./marketplaceFeeRates";
 
-describe("Marketplace fixed-price $1.23 buyer platform fee", () => {
+describe("Marketplace buyer platform fee is removed: no $1.23 at any order size", () => {
   it("$19.99 merchandise has no platform fee", () => expect(calculateFees(1999).platformFee).toBe(0));
-  it("$20.00 merchandise has exactly $1.23", () => expect(calculateFees(2000).platformFee).toBe(123));
-  it("$50.00 merchandise has exactly $1.23", () => expect(calculateFees(5000).platformFee).toBe(123));
-  it("multiple items totaling $20 get one $1.23 fee", () => {
+  it("$20.00 merchandise has no platform fee", () => expect(calculateFees(2000).platformFee).toBe(0));
+  it("$50.00 merchandise has no platform fee", () => expect(calculateFees(5000).platformFee).toBe(0));
+  it("multiple items totaling $20 get no platform fee", () => {
     const subtotal = [700, 800, 500].reduce((a, b) => a + b, 0);
-    expect(calculateFees(subtotal).platformFee).toBe(123);
+    expect(calculateFees(subtotal).platformFee).toBe(0);
   });
   it("shipping and tax never lift $19.99 merchandise over the threshold", () => {
     expect(marketplacePlatformFeeCents(1999)).toBe(0);
@@ -17,7 +17,7 @@ describe("Marketplace fixed-price $1.23 buyer platform fee", () => {
   it("processing fee stays separate from the platform fee", () => {
     const f = calculateFees(2000);
     expect(f.buyerProcessingFee).toBeGreaterThan(0);
-    expect(f.buyerTotal).toBe(2000 + 123 + f.buyerProcessingFee);
+    expect(f.buyerTotal).toBe(2000 + f.buyerProcessingFee);
     const g = calculateFees(1999);
     expect(g.buyerTotal).toBe(1999 + g.buyerProcessingFee);
   });
@@ -32,18 +32,18 @@ describe("Marketplace buyer processing fee (2.9% + $0.30, grossed up on the full
     expect([f.platformFee, f.buyerProcessingFee, f.buyerTotal]).toEqual([0, 91, 2090]);
     recovers(f.buyerTotal, f.buyerProcessingFee);
   });
-  it("$20 merchandise includes the $1.23 fee in the processing base", () => {
+  it("$20 merchandise: no platform fee, processing on the items only", () => {
     const f = calculateFees(2000);
-    expect([f.platformFee, f.buyerProcessingFee, f.buyerTotal]).toEqual([123, 95, 2218]);
+    expect([f.platformFee, f.buyerProcessingFee, f.buyerTotal]).toEqual([0, 91, 2091]);
     recovers(f.buyerTotal, f.buyerProcessingFee);
   });
   it("$50 merchandise", () => {
     const f = calculateFees(5000);
-    expect([f.platformFee, f.buyerProcessingFee, f.buyerTotal]).toEqual([123, 184, 5307]);
+    expect([f.platformFee, f.buyerProcessingFee, f.buyerTotal]).toEqual([0, 181, 5181]);
   });
-  it("multiple items totaling $20 get one platform fee and one processing fee", () => {
+  it("multiple items totaling $20 get no platform fee and one processing fee", () => {
     const f = calculateFees(700 + 800 + 500);
-    expect([f.platformFee, f.buyerProcessingFee]).toEqual([123, 95]);
+    expect([f.platformFee, f.buyerProcessingFee]).toEqual([0, 91]);
   });
   it("$19.99 + $5 shipping + $1.60 tax: $0 platform fee, processing on $26.59", () => {
     const f = calculateFees(1999, { extraChargeCents: 500 + 160 });

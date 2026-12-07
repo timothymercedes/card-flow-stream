@@ -222,7 +222,7 @@ export async function notifyPostActivity(actorId: string, ownerId: string | null
   const text = `@${me?.username || "Someone"} ${event === "comment" ? "commented on" : event === "repost" ? "reposted" : "reacted to"} your post`;
   if (batched) return;
   // A repost has no database-made bell alert, so it gets one here; it follows the member's "Reactions" choices.
-  if (event === "repost") { await deliver(ownerId, "reaction", { type: "repost", link, body: text, title: "PullBid Live", pushBody: text, emailHeadline: text }, { batched: false }); return; }
+  if (event === "repost") { await deliver(ownerId, "reaction", { type: "system", link, body: text, title: "PullBid Live", pushBody: text, emailHeadline: text }, { batched: false }); return; }
   await deliver(ownerId, event, { type: event === "comment" ? "comment" : "like", link, body: text, title: "PullBid Live", pushBody: text, emailHeadline: text }, { skipBell: true, batched: false });
 }
 

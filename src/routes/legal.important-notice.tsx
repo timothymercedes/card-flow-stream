@@ -34,7 +34,7 @@ function ImportantNotice() {
 
       <h2>2. Platform & Payment Processing Fees</h2>
       <ul>
-        <li><strong>Marketplace:</strong> buyers pay a fixed <strong>$1.23 platform fee</strong> once per checkout when the items in that checkout total <strong>$20.00 or more</strong>. Shipping and tax do not count toward the $20. No platform fee applies under $20.</li>
+        <li><strong>Marketplace:</strong> buyers pay <strong>no platform fee</strong> on Marketplace purchases, whatever the order total.</li>
         <li><strong>Live shows:</strong> buyers pay a <strong>2% platform fee</strong> on the items, capped at <strong>$5.00 per transaction</strong>, on their first 5 paid transactions in a stream. No platform fee applies from the 6th transaction in that stream.</li>
         <li>Card processing fees (about 2.9% + $0.30) are charged by our payment provider on top of any platform fee. On Marketplace the buyer pays them. In a live stream the buyer pays them on transactions 1–5 and the seller absorbs them from the 6th.</li>
         <li><strong>Seller commission:</strong> 5% on the first $500 a seller sells in a week and 8% on sales above $500. The week starts Monday at 12:00 am Eastern Time.</li>
