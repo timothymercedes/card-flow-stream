@@ -14,7 +14,7 @@ import { shiftCalendarDay } from "@/lib/easternReporting";
 
 export const Route = createFileRoute("/admin_/owner/timesheets")({
   component: OwnerTimesheets,
-  head: () => ({ meta: [{ title: "Staff timesheets — PullBid Live" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Staff timesheets — PullBid Live" }, { name: "description", content: "Owner-only staff timesheets and correction review on PullBid Live." }, { property: "og:title", content: "Staff timesheets — PullBid Live" }, { property: "og:description", content: "Private owner review of staff time records." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
 });
 const who = (r: { username?: string | null; staff_id: string }) => `@${r.username ?? r.staff_id.slice(0, 8)}`;
 
@@ -66,7 +66,7 @@ function OwnerTimesheets() {
   const people = useMemo(() => {
     const by = new Map<string, Shift[]>();
     for (const s of q.data?.shifts ?? []) by.set(s.staff_id, [...(by.get(s.staff_id) ?? []), s]);
-    return [...by.entries()].map(([id, shifts]) => ({ id, shifts, name: who(shifts[0]!), role: shifts[0]!.staff_role, week: weekTotals(shifts, monday, now).week }));
+    return [...by.entries()].flatMap(([id, shifts]) => { const first = shifts[0]; return first ? [{ id, shifts, name: who(first), role: first.staff_role, week: weekTotals(shifts, monday, now).week }] : []; });
   }, [q.data, monday, now]);
 
   return <AppShell><section className="mx-auto max-w-5xl space-y-5 px-4 py-6">

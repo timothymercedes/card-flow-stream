@@ -12,10 +12,11 @@ import { REEL_CATEGORY_GROUPS, reelCategoryLabel } from "@/lib/reelCategories";
 import { captionParts } from "@/lib/reels";
 import { queueReel } from "@/lib/uploadTasks";
 import { uploads } from "@/lib/uploads";
+import { createReelDraftSession } from "@/lib/reelDraftSession";
 
 export const Route = createFileRoute("/reels_/new")({
   component: NewReelPage,
-  head: () => ({ meta: [{ title: "Add Reel — PullBid Live" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Add Reel — PullBid Live" }, { name: "description", content: "Prepare and preview your PullBid Live Reel with audience and content-rating choices." }, { property: "og:title", content: "Add Reel — PullBid Live" }, { property: "og:description", content: "Prepare and preview a Reel on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
 });
 
 const AUDIENCES = [
@@ -28,7 +29,7 @@ type Audience = (typeof AUDIENCES)[number]["key"];
 type Draft = { file: File | null; caption: string; tags: string; categories: string[]; rating: ReelRating | null; audience: Audience; comments: boolean; step: number };
 const EMPTY: Draft = { file: null, caption: "", tags: "", categories: [], rating: null, audience: "public", comments: true, step: 0 };
 // The draft stays while the app is open, so leaving this screen or a failed upload never loses the work.
-let kept: Draft = EMPTY;
+const draftSession = createReelDraftSession<Draft>();
 const STEPS = ["Video", "Details", "Preview"] as const;
 const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
@@ -36,8 +37,16 @@ function NewReelPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const status = useQuery({ queryKey: ["reel-publishing"], queryFn: useServerFn(getReelPublishing), staleTime: 60_000 });
-  const [draft, setDraft] = useState<Draft>(kept);
-  const set = (patch: Partial<Draft>) => setDraft((d) => { kept = { ...d, ...patch }; return kept; });
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  useEffect(() => {
+    if (loading) return;
+    setDraft(draftSession.read(user?.id ?? null) ?? EMPTY);
+  }, [loading, user?.id]);
+  const set = (patch: Partial<Draft>) => setDraft((d) => {
+    const next = { ...d, ...patch };
+    if (user) draftSession.save(user.id, next);
+    return next;
+  });
   const [url, setUrl] = useState<string | null>(null);
   const [seconds, setSeconds] = useState<number | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -76,7 +85,7 @@ function NewReelPage() {
     setSending(true);
     const id = queueReel({ userId: user.id, video: draft.file, draft: parsed.data, extension });
     // The draft is cleared only once the Reel is really published; a failure keeps it here for another try.
-    void uploads.whenDone(id).then(() => { kept = EMPTY; }).catch(() => {});
+    void uploads.whenDone(id).then(() => { draftSession.clear(user.id); }).catch(() => {});
     toast("Your Reel is uploading. You can keep browsing.");
     void navigate({ to: "/reels" });
   }

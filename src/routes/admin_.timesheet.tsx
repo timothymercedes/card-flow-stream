@@ -15,7 +15,7 @@ import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 
 export const Route = createFileRoute("/admin_/timesheet")({
   component: TimesheetPage,
-  head: () => ({ meta: [{ title: "My timesheet — PullBid Live" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My timesheet — PullBid Live" }, { name: "description", content: "Your private staff shifts, breaks and correction requests on PullBid Live." }, { property: "og:title", content: "My timesheet — PullBid Live" }, { property: "og:description", content: "Private staff time records and correction requests." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
 });
 
 export function MonitoringNotice() {
@@ -111,7 +111,7 @@ function TimesheetPage() {
       <div className="space-y-5">
         <section data-testid="clock-card" className="rounded-xl border bg-card p-4">
           <p className="text-xs font-bold uppercase text-muted-foreground">Right now</p>
-          <p className="mt-1 text-xl font-black">{!shift ? "Clocked out" : onBreak ? `On a break since ${easternTime(shift.break_started_at!)}` : `Clocked in since ${easternTime(shift.clock_in)}`}</p>
+          <p className="mt-1 text-xl font-black">{!shift ? "Clocked out" : onBreak ? `On a break since ${easternTime(shift.break_started_at ?? shift.clock_in)}` : `Clocked in since ${easternTime(shift.clock_in)}`}</p>
           {shift && <p className="text-sm text-muted-foreground">{formatDuration(Math.max(0, (now - new Date(shift.clock_in).getTime()) / 1000))} since clocking in</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {!shift && <Button className="min-h-11" disabled={busy} onClick={() => void run("clock_in", "You are clocked in.")}><LogIn className="h-4 w-4" />Clock in</Button>}

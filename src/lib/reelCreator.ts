@@ -33,13 +33,13 @@ export type ReelBeginInput = z.infer<typeof reelBeginInput>;
 
 export function reelFileProblem(file: { type: string; size: number } | null | undefined): string | null {
   if (!file) return "Choose or record a video first.";
-  const type = file.type.split(";")[0]!.trim();
+  const type = (file.type.split(";")[0] ?? "").trim();
   if (!(type in REEL_FILE_TYPES)) return "This video format isn't supported. Choose an MP4 or WebM video.";
   if (file.size > REEL_MAX_BYTES) return `This video is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 20 MB, so pick a shorter clip.`;
   if (file.size === 0) return "This video file is empty. Choose another one.";
   return null;
 }
-export const reelExtension = (type: string) => REEL_FILE_TYPES[type.split(";")[0]!.trim() as keyof typeof REEL_FILE_TYPES] ?? null;
+export const reelExtension = (type: string) => REEL_FILE_TYPES[(type.split(";")[0] ?? "").trim() as keyof typeof REEL_FILE_TYPES] ?? null;
 
 /** "#Pokemon, pulls  #pulls" -> ["pokemon", "pulls"]: lower-case, no repeats, at most ten. */
 export function parseHashtags(text: string): string[] {

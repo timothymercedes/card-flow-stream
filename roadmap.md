@@ -766,3 +766,17 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Reels uploads: video posting stays off until the rating/monitoring database change is approved
 - [ ] Page-by-page lists still loaded whole (Vault, Seller Hub orders/listings, public store listings, inbox): paging them changes what those screens show and needs its own pass
 - [ ] Server-made thumbnails and video transcoding: need storage/processing changes that require approval
+
+## Six-deliverable preview implementation (Dec 7, 2026)
+- [x] 1 Mobile Profile navigation: owner-profile target, signed-out return, desktop unchanged; 3 focused tests.
+- [x] 2 Sharing interface, privacy-checked post cards/detail, message/link/device sharing; 13 focused tests. Repost/count persistence candidate: 23 isolated checks, not activated.
+- [x] 3 Reels discovery tabs, extensible categories, device-private interests, bounded media/paged loading; 22 focused tests.
+- [x] 4 Dedicated Add Reel screen and profile video grid/player. Ratings required in drafts; publishing remains server-closed. 8 creator + 2 viewer-draft isolation tests.
+- [x] 5 Personal-code screens and isolated candidate: 5 focused tests, 117 isolated checks. Candidate NOT applied.
+- [x] 6 Timesheet screens and isolated candidate: 8 focused tests, 96 isolated checks. Tracking NOT activated.
+- [ ] SECURITY BLOCKER: personal codes currently gate the portal screen only, not every staff operation. Complete audited server/database enforcement and authoritative role/suspension checks before any activation; preserve Owner recovery.
+- [ ] Timesheet release blockers: concurrency/overlap locking, reporting abuse/acknowledgment checks, background classification, retained export/backups and hosted isolated end-to-end validation.
+- [ ] Reels release blockers: rating persistence, automatic monitoring/Admin decisions and age restrictions; no real publishing until approved.
+- [ ] Hosted isolated end-to-end tests for persistent reposts, staff codes and timesheets; browser simulations and local SQL rehearsals are not release verification.
+- [ ] Installed iOS/Android camera, gesture and background-transfer tests require devices/builds.
+- [x] Consolidated evidence: docs/six-deliverables-preview-report.md; full suite 1,929 passed, 9 skipped; focused 61 passed; nothing published or deployed.
