@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { recordViewed } from "@/hooks/useActivityHistory";
 import { fetchMutualFollowIds } from "@/lib/inbox";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -189,6 +190,7 @@ function StoreContent() {
     if (!isApprovedPublicStore(prof)) { setSeller(null); return; }
     if (prof.username !== username) { await nav({to:'/seller/$username',params:{username:prof.username},replace:true}); return; }
     setSeller(prof);
+    recordViewed(user?.id, { kind: "store", id: String(prof.username), title: String(prof.shop_name || prof.username), image: null });
     void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) setStoreLogo(l.store_logo_url); }).catch(() => {});
     // Statistics and the live-show lookup depend only on the seller, so they load with everything else.
     const [l, o, r, fr, fg, sc, bc, vc, statsRes, liveRes] = await Promise.all([

@@ -406,6 +406,7 @@ export const getMissingCardFinder = createServerFn({ method: "GET" })
           .select("id, title, image_url, price, buy_now_price, current_bid, starting_bid, is_auction, auction_status, auction_ends_at, expires_at, tcg_number, seller_id")
           .eq("tcg_set", setName)
           .eq("is_demo", false)
+          .is("closed_at", null)
           .gt("expires_at", nowIso)
           .limit(400),
         // Read shows as the caller so database audience rules apply; private
@@ -646,6 +647,7 @@ export const getCollectionDashboard = createServerFn({ method: "GET" })
           .select("tcg_set, tcg_number")
           .in("tcg_set", slice)
           .eq("is_demo", false)
+          .is("closed_at", null)
           .gt("expires_at", nowIso)
           .limit(2000);
         if (listingError) throw new Error("Availability is unavailable.");

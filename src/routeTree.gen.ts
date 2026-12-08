@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AtChar123usernameChar125RouteImport } from './routes/@{$username}'
+import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminControlRouteImport } from './routes/admin-control'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
@@ -176,6 +177,11 @@ const AtChar123usernameChar125Route =
     path: '/@{$username}',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ActivityRoute = ActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -968,6 +974,7 @@ const LovableEmailTransactionalPreviewRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/@{$username}': typeof AtChar123usernameChar125Route
+  '/activity': typeof ActivityRoute
   '/admin': typeof AdminRouteWithChildren
   '/admin-control': typeof AdminControlRoute
   '/admin-login': typeof AdminLoginRoute
@@ -1125,6 +1132,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/@{$username}': typeof AtChar123usernameChar125Route
+  '/activity': typeof ActivityRoute
   '/admin': typeof AdminRouteWithChildren
   '/admin-control': typeof AdminControlRoute
   '/admin-login': typeof AdminLoginRoute
@@ -1281,6 +1289,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/@{$username}': typeof AtChar123usernameChar125Route
+  '/activity': typeof ActivityRoute
   '/admin': typeof AdminRouteWithChildren
   '/admin-control': typeof AdminControlRoute
   '/admin-login': typeof AdminLoginRoute
@@ -1440,6 +1449,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/@{$username}'
+    | '/activity'
     | '/admin'
     | '/admin-control'
     | '/admin-login'
@@ -1597,6 +1607,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/@{$username}'
+    | '/activity'
     | '/admin'
     | '/admin-control'
     | '/admin-login'
@@ -1752,6 +1763,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/@{$username}'
+    | '/activity'
     | '/admin'
     | '/admin-control'
     | '/admin-login'
@@ -1910,6 +1922,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AtChar123usernameChar125Route: typeof AtChar123usernameChar125Route
+  ActivityRoute: typeof ActivityRoute
   AdminRoute: typeof AdminRouteWithChildren
   AdminControlRoute: typeof AdminControlRoute
   AdminLoginRoute: typeof AdminLoginRoute
@@ -2051,6 +2064,13 @@ declare module '@tanstack/react-router' {
       path: '/@{$username}'
       fullPath: '/@{$username}'
       preLoaderRoute: typeof AtChar123usernameChar125RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activity': {
+      id: '/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof ActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -3230,6 +3250,7 @@ const ShowsIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AtChar123usernameChar125Route: AtChar123usernameChar125Route,
+  ActivityRoute: ActivityRoute,
   AdminRoute: AdminRouteWithChildren,
   AdminControlRoute: AdminControlRoute,
   AdminLoginRoute: AdminLoginRoute,

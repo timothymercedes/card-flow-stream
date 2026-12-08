@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as engine from "./reelPublish.server";
 import { beginReel, cancelReel, deleteReel, finishReel, identityUsername, type ReelPorts } from "./reelPublish.server";
-import { reelFinishInput, reelObjectPath, type ReelFinishInput } from "./reelCreator";
+import { reelFinishInput, reelObjectPath, reelPosterPath, type ReelFinishInput } from "./reelCreator";
 
 const USER = "11111111-1111-4111-8111-111111111111", ID = "7f1f2c0e-6c1e-4d9b-9a53-0d3d9d2b8a11";
 const MP4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
@@ -22,6 +22,7 @@ function world(over: Partial<ReelPorts> = {}) {
     async deletePost(id) { posts.delete(id); media.delete(id); log.push("post-deleted"); return true; },
     async removeObjects(paths) { for (const p of paths) if (files.delete(p)) log.push(`file-removed:${p}`); return true; },
     async checkPoster() { return { refused: null }; },
+    async storePoster(path) { files.set(path, { size: 1000, head: new Uint8Array([0xff, 0xd8]) }); log.push(`poster:${path}`); return true; },
     ...over,
   };
   return { ports, posts, media, files, log, upload: (i: ReelFinishInput, file = { size: 5_000_000, head: MP4 }) => files.set(reelObjectPath(USER, i), file) };
@@ -109,5 +110,28 @@ describe("Publishing a Reel", () => {
     expect(identityUsername("Al", USER, 0)).toBe("al_11111111");
     expect(identityUsername("TheOnePieceShop", USER, 1)).toBe("theonepieceshop_11111111");
     expect(identityUsername(null, USER, 0)).toMatch(/^[a-z0-9_.]{3,40}$/);
+  });
+  it("stores the checked preview picture beside the video, and a refused picture is never stored", async () => {
+    const POSTER = "data:image/jpeg;base64,/9j/4AAQ";
+    const w = world(); w.upload(input());
+    expect((await finishReel(w.ports, USER, input({ poster: POSTER }))).ok).toBe(true);
+    const picture = reelPosterPath(reelObjectPath(USER, input()));
+    expect(picture).toMatch(/\.poster\.jpg$/);
+    expect(w.files.has(picture!)).toBe(true);
+    const refusedWorld = world({ async checkPoster() { return { refused: "nudity is not allowed" }; } }); refusedWorld.upload(input());
+    await finishReel(refusedWorld.ports, USER, input({ poster: POSTER }));
+    expect(refusedWorld.files.size).toBe(0);
+  });
+  it("a Reel still publishes when its picture cannot be saved, and deleting a Reel removes the picture too", async () => {
+    const POSTER = "data:image/jpeg;base64,/9j/4AAQ";
+    const failing = world({ async storePoster() { throw new Error("storage down"); } }); failing.upload(input());
+    expect((await finishReel(failing.ports, USER, input({ poster: POSTER }))).ok).toBe(true);
+    const w = world(); w.upload(input()); await finishReel(w.ports, USER, input({ poster: POSTER }));
+    expect((await deleteReel(w.ports, ID)).ok).toBe(true);
+    expect(w.files.size).toBe(0);
+  });
+  it("a picture path is only ever derived from a real Reel video path", () => {
+    expect(reelPosterPath(`${USER}/avatar.jpg`)).toBeNull();
+    expect(reelPosterPath(reelPosterPath(reelObjectPath(USER, input())))).toBeNull();
   });
 });

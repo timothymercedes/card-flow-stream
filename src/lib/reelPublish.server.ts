@@ -3,7 +3,7 @@
 // is required, the stored file must be a real video within the size limit, and the automatic picture check
 // used for Stories and Feed photos is applied to the Reel's preview frame.
 // The Reel becomes a post only after its video is stored, so a half-finished upload is never a Reel.
-import { REEL_EXTENSIONS, REEL_MAX_BYTES, REEL_RATINGS, composeReelCaption, looksLikeVideo, reelObjectPath, type ReelBeginInput, type ReelFinishInput } from "./reelCreator";
+import { REEL_EXTENSIONS, REEL_MAX_BYTES, REEL_RATINGS, composeReelCaption, looksLikeVideo, reelObjectPath, reelPosterPath, type ReelBeginInput, type ReelFinishInput } from "./reelCreator";
 
 export const REEL_BUCKET = "personal-profile-media";
 export type ReelPorts = {
@@ -19,6 +19,8 @@ export type ReelPorts = {
   removeObjects(paths: string[]): Promise<boolean>;
   /** The automatic picture check; a reason means the frame breaks the content rules. */
   checkPoster(image: string): Promise<{ refused: string | null }>;
+  /** Keeps the checked preview picture beside the video, so showing a Reel never depends on a device playing its format. */
+  storePoster(path: string, image: string): Promise<boolean>;
 };
 export type ReelBeginResult = { ok: true; object_path: string } | { ok: false; reason: string };
 /** `retry` is true when trying the same step again can succeed (a dropped connection, a busy database). */
@@ -52,6 +54,9 @@ export async function finishReel(ports: ReelPorts, userId: string, input: ReelFi
   if (!media) media = await ports.insertMedia({ post_id: id, object_path: path });
   if (!media) { if (!existing) await ports.deletePost(id); return refuse("Your Reel could not be saved. Please try again.", true); }
   if (media.object_path !== path) return refuse("This Reel was already published. Start a new Reel to post again.");
+  // Stored only after the picture passed the content check above. A failed save never stops the Reel: it then shows its stand-in picture.
+  const posterPath = reelPosterPath(path);
+  if (!existing && input.poster && posterPath) await ports.storePoster(posterPath, input.poster).catch(() => false);
   if ((existing?.audience ?? "only_me") !== input.audience && (!existing || existing.audience === "only_me")) {
     if (!(await ports.setAudience(id, input.audience))) return refuse("Your Reel was saved but could not be shared yet. Please try again.", true);
   }
@@ -61,7 +66,8 @@ export async function finishReel(ports: ReelPorts, userId: string, input: ReelFi
 /** A cancelled upload leaves nothing behind. A Reel that is already published is never touched here. */
 export async function cancelReel(ports: ReelPorts, userId: string, draftId: string): Promise<ReelStepResult> {
   if (await ports.findPost(draftId)) return { ok: true };
-  const paths = REEL_RATINGS.flatMap((r) => REEL_EXTENSIONS.map((extension) => reelObjectPath(userId, { draft_id: draftId, rating: r.key, extension })));
+  const videos = REEL_RATINGS.flatMap((r) => REEL_EXTENSIONS.map((extension) => reelObjectPath(userId, { draft_id: draftId, rating: r.key, extension })));
+  const paths = [...videos, ...new Set(videos.map(reelPosterPath).filter((p): p is string => !!p))];
   return (await ports.removeObjects(paths)) ? { ok: true } : { ok: false, reason: "The unfinished upload could not be removed." };
 }
 
@@ -69,7 +75,8 @@ export async function cancelReel(ports: ReelPorts, userId: string, draftId: stri
 export async function deleteReel(ports: ReelPorts, postId: string): Promise<ReelStepResult> {
   const media = await ports.findMedia(postId);
   if (!media) return { ok: false, reason: "This Reel was not found." };
-  if (!(await ports.removeObjects([media.object_path]))) return { ok: false, reason: "The video could not be removed. Please try again." };
+  const poster = reelPosterPath(media.object_path);
+  if (!(await ports.removeObjects(poster ? [media.object_path, poster] : [media.object_path]))) return { ok: false, reason: "The video could not be removed. Please try again." };
   return (await ports.deletePost(postId)) ? { ok: true } : { ok: false, reason: "The Reel could not be removed. Please try again." };
 }
 

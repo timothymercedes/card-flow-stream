@@ -14,3 +14,4 @@
 - Browser guards decide by current_user (anon/authenticated are refused, definer functions and the service role pass); never by client-settable settings, so existing reviewed functions keep working unchanged.
 - Browser-created offers last only 1, 2, 6, 12 or 24 hours and the database stamps the expiry; no candidate may add another length, because the owner fixed these five.
 - master-platform/rollback.sql is rehearsal-only and refuses to run when records exist; the production undo is recovery.sql, which only revokes entry points and disables triggers (reversed by recovery-undo.sql) and is proven by row fingerprints, because customer activity and money records must never be deleted.
+- A rehearsal that tests offer or bid refusals recreates the live triggers in its own setup.sql (the structure snapshot carries triggers for orders only) and expects the exact refusal message, because a loose "any error" expectation passed on unrelated failures.

@@ -22,7 +22,7 @@ export function myProfilePath(signedIn: boolean, username: string | null | undef
 
 /**
  * The More menu, grouped. Seller Hub and seller tools appear only for approved sellers. Entries whose
- * pages are not built yet (Your Activity) are added with those requirements, never as dead links.
+ * pages are not built yet are added with those requirements, never as dead links.
  */
 export function moreMenuGroups(who: { signedIn: boolean; username: string | null | undefined; isSeller: boolean }): NavGroup[] {
   const seller = who.isSeller;
@@ -53,6 +53,7 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
         { key: "analytics", label: "Analytics", to: "/seller/shipping-analytics" },
         { key: "wallet", label: "Sales & Wallet", to: "/payouts" },
       ] : []),
+      { key: "activity", label: "Your Activity", to: "/activity" },
       { key: "offers", label: "Bids & Offers", to: "/offers" },
       { key: "rewards", label: "Rewards & Achievements", to: "/rewards" },
       { key: "quests", label: "Quests & Referrals", to: "/quests" },

@@ -2,6 +2,8 @@ import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, re
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
+import { availabilityNotice } from "@/lib/listingAvailability";
+import { recordViewed } from "@/hooks/useActivityHistory";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -155,6 +157,7 @@ function ListingDetail() {
       ]);
       if (version !== loadVersion.current) return;
       setListing(l);
+      if (l?.id && l.title) recordViewed(user?.id, { kind: "product", id: String(l.id), title: String(l.title), image: typeof l.image_url === "string" ? l.image_url : null });
       setReadState('ready');
       setSeller((sRows && sRows[0]) || null);
       setBids(bs || []);
@@ -392,7 +395,7 @@ function ListingDetail() {
         )}
         {closed && (
           <p className="mt-3 rounded-lg bg-muted p-2 text-center text-xs font-semibold">
-            Sold{listing.closed_by === "offer" ? " via accepted offer" : listing.closed_by === "trade" ? " via trade" : listing.closed_by === "auction" ? " at auction" : ""} — no longer available.
+            {availabilityNotice(listing, profile?.id) ?? "This listing is no longer available."}
           </p>
         )}
         {closed && listing.closed_by === "offer" && profile && listing.closed_winner_id === profile.id && (

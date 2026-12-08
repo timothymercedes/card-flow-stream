@@ -55,7 +55,7 @@ export const UNAVAILABLE = { unavailable: true as const, restricted: false, staf
 async function profileExtras(db: Admin, userId: string) {
   const [p, listings, fers, fing, ident] = await Promise.all([
     db.from('profiles').select('avatar_url,is_seller,shop_name,created_at,profile_cover_position,profile_layout').eq('id', userId).maybeSingle(),
-    db.from('listings').select('id', { count: 'exact', head: true }).eq('seller_id', userId).eq('status', 'active'),
+    db.from('listings').select('id', { count: 'exact', head: true }).eq('seller_id', userId).eq('visibility', 'public').eq('auction_status', 'active'),
     db.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', userId),
     db.from('follows').select('followee_id', { count: 'exact', head: true }).eq('follower_id', userId),
     db.from('personal_social_identities').select('user_id').eq('user_id', userId).maybeSingle(),

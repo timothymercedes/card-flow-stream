@@ -33,16 +33,27 @@ function ReelThumb({ mediaId, viewer, username, caption }: { mediaId: string; vi
   const holder = useRef<HTMLDivElement>(null);
   const near = useNearViewport(holder, "300px");
   const [url, setUrl] = useState<string | null>(null);
+  const [picture, setPicture] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "shown" | "fallback">("loading");
   useEffect(() => {
     if (!near) return;
-    setState("loading"); setUrl(null);
+    setState("loading"); setUrl(null); setPicture(null);
     let blob: string | null = null; let cancelled = false; const controller = new AbortController();
     void (async () => {
       try {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
-        const res = await fetch(`/api/personal-media/${mediaId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: controller.signal });
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        // The stored picture comes first: it shows on every device, whatever video formats that device can play.
+        const stored = await fetch(`/api/personal-media/${mediaId}?poster=1`, { headers, cache: "no-store", signal: controller.signal }).catch(() => null);
+        if (stored?.ok) {
+          const image = await stored.blob();
+          if (cancelled) return;
+          blob = URL.createObjectURL(image); setPicture(blob); return;
+        }
+        if (cancelled) return;
+        // Reels published before pictures were stored: try the video's own first frame, else the stand-in picture.
+        const res = await fetch(`/api/personal-media/${mediaId}`, { headers, cache: "no-store", signal: controller.signal });
         if (!res.ok) throw new Error("unavailable");
         const bytes = await res.blob();
         if (cancelled) return;
@@ -54,6 +65,10 @@ function ReelThumb({ mediaId, viewer, username, caption }: { mediaId: string; vi
   return (
     <div ref={holder} className="absolute inset-0" data-reel-thumb={state}>
       {state !== "shown" && <ReelPoster username={username} caption={caption} loading={state === "loading"} />}
+      {picture && state !== "fallback" && (
+        <img src={picture} alt="" data-testid="reel-stored-picture" onLoad={() => setState("shown")} onError={() => setState("fallback")}
+          className={`pointer-events-none h-full w-full object-cover ${state === "shown" ? "" : "invisible"}`} />
+      )}
       {url && state !== "fallback" && (
         <video
           src={`${url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true"

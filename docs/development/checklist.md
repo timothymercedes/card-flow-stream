@@ -114,3 +114,37 @@ Isolated verification draft: waiting on the owner's approval card for the Break 
 - [ ] Proceed with Smart Search & Autocomplete (5), Your Activity (16), Universal Saved Center (12), Settings & Privacy (14), and all remaining Phase 1 and Phase 2 requirements. — Smart Search Partially Implemented (Dec 8 22:05); the others Not Started.
 - Continue implementing independent features while isolated testing and production approval packages are pending. Request the official logo at Requirement #20. No routine progress confirmations.
 - No production publication, live database migrations, real customer charges or native application releases without separate approval.
+
+## Owner instructions — Dec 8, 22:10 UTC (verbatim in phase-2-clarifications-3.md)
+
+Status words: Implemented but Untested / Partially Implemented / Tested in isolation / Fully Verified. Nothing below is Fully Verified.
+
+**1. Marketplace listing availability (platform-wide, not Dark Dugtrio alone)**
+- Cause found: a listing closed by an accepted offer, trade or auction keeps its status "active"; closing is recorded separately, and the public search did not look at it. Every such listing was affected, in Marketplace, Global Search, Marketplace Search, Discover, department pages and the rows built on the same search. Seller's My Listings also counted such listings as active.
+- Buying was never possible: existing database rules refuse orders, offers and bids on a closed listing (re-proven in the rehearsal).
+- [x] One shared availability rule (available / sale pending / sold / cancelled / expired / unavailable) — `src/lib/listingAvailability.ts`, tested.
+- Surface by surface:
+  - Marketplace, Global Search, Marketplace Search, Discover, recommendation rows — every result rechecked against fresh availability. Partially Implemented: checked signed in at computer width in Preview (closed listing gone from suggestions and results); permanent database correction Tested in isolation (37/37), awaiting approval.
+  - Department pages — same recheck. Implemented but Untested on screen.
+  - Homepage recommendations, Trending, Marketplace stats, More from this seller, storefront, PB Store — already left closed listings out (confirmed by reading each query); unchanged.
+  - Saved Items — sold items stay as history with a SOLD badge (existing behaviour). Not changed; "sale pending" wording not yet shown there.
+  - Shopping Cart and Checkout — existing sold check and server refusal confirmed by reading; not re-tested on screen this round.
+  - Direct links — item page shows "Sale pending" (held for an accepted offer) or "Sold …", and no Buy Now / offer buttons. Checked in Preview on the real listing, read-only.
+  - Seller Hub (My Listings) — closed listings now under a "Sold" filter with their status, no Edit/Delete/Repost on them. Implemented but Untested on screen.
+  - Vault listings / Collection Books availability — closed listings no longer counted as available. Implemented but Untested on screen.
+- [ ] Not done: "reserved" status on Saved Items; cached-page proof on a second device; native apps.
+- Dark Dugtrio, its order history and financial records: not modified.
+- Also corrected: the personal profile "has a store" check used a field that does not exist, so it never counted listings.
+
+**3. Reel thumbnails**
+- [x] New Reels: the preview picture (already made on the member's device and passed through the content check) is now stored beside the video and served under the same permission check as the video; the homepage shows it first, then tries the video's first frame, then the stand-in picture. Implemented but Untested end to end (publishing a real Reel was not done this round); engine tests pass.
+- [ ] Reels published before today have no stored picture: they still depend on the first frame or the stand-in. A backfill is not built.
+- [ ] Not verified on Safari, Firefox or the native apps.
+
+**4. Account synchronization** — approval package entry 1 now names Home layout, phone bar, computer top bar, More menu order and Pinned Favorites. Device-only storage remains temporary. Not applied.
+
+**Requirement 16 Your Activity — Partially Implemented**
+- [x] Your Activity page under More (Selling & Activity): cart waiting for payment, Reel drafts on this device, recently viewed products (each rechecked for current availability), recently viewed stores, recent searches (Everywhere and Marketplace) with individual removal and Clear, complete history deletion, switch to stop keeping viewing history (also erases it). Private to the member, device only.
+- [ ] Not built: recently viewed eligible Vault items; Post, Listing and Vault entry drafts; video continuation; saved and scheduled shows; cross-device sync (needs a database change); after-close recovery for drafts other than Reels.
+
+**2. Smart Search** — all listed items stay open: genuine trending searches, catalogue-wide typo tolerance, brand suggestions, public Vault discovery, eligible Community content, privacy enforcement; accurate availability is now in place as above.

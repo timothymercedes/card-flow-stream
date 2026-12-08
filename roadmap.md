@@ -937,3 +937,10 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Not checked: Cancel offer pressed by a real signed-in buyer on screen (would release a real offer).
 - [ ] Not built, needs approval (payment/fulfilment change): carrier choice for real payments, and making the seller's label follow the buyer's chosen service.
 
+
+## Dec 8 2026 (22:10 UTC) — listing availability, stored Reel pictures, Your Activity (Preview only; live database unchanged)
+- [x] Cause of closed listings showing as buyable found and corrected platform-wide in the app; database correction rehearsed 37/37 in release-candidates/listing-availability (awaiting approval).
+- [x] New Reels store their preview picture; homepage shows it first.
+- [x] Your Activity page (first part).
+- [ ] Next: Saved Items "sale pending" wording; Reel picture backfill for older Reels; rest of Your Activity (Vault views, Post/Listing/Vault drafts, shows, video continuation); Universal Saved Center; Settings & Privacy Center; Smart Search remainder; Community, Notification Center, messaging, Group Flex Live, Universal Create, personalization; logo request at #20.
+- [ ] Waiting on owner: approval card for Break Wheel inside the isolated draft; approval of entries 1 and 2 in release-candidates/phase-2-platform/APPROVAL_PACKAGE.md.

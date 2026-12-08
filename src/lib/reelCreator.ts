@@ -41,6 +41,10 @@ export type ReelFinishInput = z.infer<typeof reelFinishInput>;
  * rating chosen at publishing stays with the video and cannot be edited afterwards.
  */
 export const reelObjectPath = (userId: string, r: { draft_id: string; rating: ReelRating; extension: ReelExtension }) => `${userId}/reel-${r.rating}-${r.draft_id}.${r.extension}`;
+/** Where a Reel's stored preview picture lives: beside its video, never mistaken for a Reel itself. */
+export function reelPosterPath(videoPath: string | null | undefined): string | null {
+  return reelRatingFromPath(videoPath) ? (videoPath as string).replace(/\.(?:mp4|webm|mov)$/, ".poster.jpg") : null;
+}
 export function reelRatingFromPath(path: string | null | undefined): ReelRating | null {
   const m = /\/reel-(pg13|r)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:mp4|webm|mov)$/.exec(path ?? "");
   return m ? (m[1] as ReelRating) : null;

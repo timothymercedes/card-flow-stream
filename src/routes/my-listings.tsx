@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/PageKit";
+import { AVAILABILITY_LABEL, listingAvailability } from "@/lib/listingAvailability";
 import { Tag as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -35,6 +36,7 @@ type Listing = {
   listing_type: string; is_auction: boolean; accepts_offers: boolean;
   expires_at: string; auction_ends_at: string | null;
   auction_status: string; created_at: string;
+  closed_at?: string | null; closed_by?: string | null; closed_winner_id?: string | null; quantity?: number | null; sold_count?: number | null; visibility?: string | null;
   shipping_price: number | null;
   reserve_price: number | null;
   category: string | null;
@@ -55,7 +57,7 @@ function fmtRemain(iso: string) {
 function MyListings() {
   const { user } = useAuth();
   const [items, setItems] = useState<Listing[]>([]);
-  const [filter, setFilter] = useState<"active" | "expired" | "all">("active");
+  const [filter, setFilter] = useState<"active" | "sold" | "expired" | "all">("active");
   const [editing, setEditing] = useState<Listing | null>(null);
   const [saleTypeConfirm, setSaleTypeConfirm] = useState<null | { toAuction: boolean }>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
@@ -186,15 +188,13 @@ function MyListings() {
   );
 
   const now = Date.now();
-  const filtered = items.filter((l) => {
-    const expired = new Date(l.expires_at).getTime() <= now || l.auction_status === "cancelled";
-    if (filter === "active") return !expired;
-    if (filter === "expired") return expired;
-    return true;
-  });
-  const activeCount = items.filter((l) => !(new Date(l.expires_at).getTime() <= now || l.auction_status === "cancelled")).length;
-  const expiredCount = items.length - activeCount;
-  const counts = { active: activeCount, expired: expiredCount, all: items.length } as const;
+  // One shared rule decides the status, so a listing closed by a sale never counts as active here.
+  const stateOf = (l: Listing) => { const st = listingAvailability(l, now); return st === "available" ? "active" : st === "sold" || st === "reserved" ? "sold" : "expired"; };
+  const filtered = items.filter((l) => filter === "all" || stateOf(l) === filter);
+  const activeCount = items.filter((l) => stateOf(l) === "active").length;
+  const soldCount = items.filter((l) => stateOf(l) === "sold").length;
+  const expiredCount = items.length - activeCount - soldCount;
+  const counts = { active: activeCount, sold: soldCount, expired: expiredCount, all: items.length } as const;
 
   return (
     <AppShell>
@@ -229,7 +229,7 @@ function MyListings() {
         })()}
 
         <div className="sticky top-0 z-20 -mx-4 mb-3 flex gap-1.5 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          {(["active", "expired", "all"] as const).map((f) => (
+          {(["active", "sold", "expired", "all"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)}
               className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${filter === f ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
               {f[0].toUpperCase() + f.slice(1)} <span className="ml-1 opacity-70">{counts[f]}</span>
@@ -247,7 +247,9 @@ function MyListings() {
 
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((l) => {
-            const expired = new Date(l.expires_at).getTime() <= now || l.auction_status === "cancelled";
+            const availability = listingAvailability(l, now);
+            const closedBySale = availability === "sold" || availability === "reserved";
+            const expired = !closedBySale && availability !== "available";
             const display = getListingPriceDisplay(l);
             return (
               <div key={l.id} className="flex gap-3 rounded-xl border border-border/60 bg-card p-3 shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-lg)]">
@@ -281,10 +283,12 @@ function MyListings() {
                   </p>
                   <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
                     <Clock className="h-3 w-3" />
-                    {expired ? "Expired" : fmtRemain(l.is_auction && l.auction_ends_at ? l.auction_ends_at : l.expires_at)}
+                    {closedBySale ? AVAILABILITY_LABEL[availability] : expired ? "Expired" : fmtRemain(l.is_auction && l.auction_ends_at ? l.auction_ends_at : l.expires_at)}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {expired ? (
+                    {closedBySale ? (
+                      <Link to="/store" className="flex items-center gap-1 rounded-full bg-card/60 px-2.5 py-1 text-[10px] font-bold ring-1 ring-border/60 transition hover:bg-card">Offers &amp; Sales</Link>
+                    ) : expired ? (
                       <button onClick={() => repost(l)} className="flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground transition active:scale-[0.98]">
                         <RefreshCw className="h-3 w-3" /> Repost
                       </button>
@@ -293,9 +297,9 @@ function MyListings() {
                         <Pencil className="h-3 w-3" /> Edit
                       </button>
                     )}
-                    <button onClick={() => remove(l.id)} className="flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold text-destructive transition hover:bg-destructive/25">
+                    {!closedBySale && <button onClick={() => remove(l.id)} className="flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold text-destructive transition hover:bg-destructive/25">
                       <Trash2 className="h-3 w-3" /> Delete
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { departmentStreamsMatch, shoppingDepartment, subcategoryFilters } from './categoryShoppingConfig';
 import type { ProductDetails } from './marketplaceDepartments';
+import { AVAILABILITY_COLUMNS, keepBuyable, type AvailabilityListing } from './listingAvailability';
 
 export type ShoppingListing = {
   id: string; title: string; description: string | null; image_url: string | null; seller_id: string;
@@ -34,9 +35,19 @@ export function catalogRequest(department: string, search: ShoppingSearch, limit
     _page: Math.max(1, Math.min(10000, Math.floor(search.page ?? 1))), _limit: limit };
 }
 
+// Every catalogue read is rechecked against fresh availability, so a closed or sold-out listing never shows as buyable.
+async function buyableCatalog(department: string, search: ShoppingSearch, limit = 40): Promise<Catalog> {
+  const result = await publicRead<Catalog>('rpc/search_marketplace', catalogRequest(department, search, limit));
+  if (!result.items.length) return result;
+  const ids = result.items.map(l => `"${l.id}"`).join(',');
+  const states = await publicRead<AvailabilityListing[]>(`listings?select=${AVAILABILITY_COLUMNS}&id=in.(${ids})`);
+  const items = keepBuyable(result.items, states);
+  return { items, total: Math.max(items.length, result.total - (result.items.length - items.length)) };
+}
+
 export const categoryCatalogOptions = (department: string, search: ShoppingSearch) => queryOptions({
   queryKey: ['category-catalog', department, search],
-  queryFn: () => publicRead<Catalog>('rpc/search_marketplace', catalogRequest(department, search)),
+  queryFn: () => buyableCatalog(department, search),
   staleTime: 15_000,
 });
 
@@ -44,8 +55,8 @@ export const categoryOverviewOptions = (department: string) => queryOptions({
   queryKey: ['category-overview', department],
   queryFn: async () => {
     const [recent, trending, shows] = await Promise.all([
-      publicRead<Catalog>('rpc/search_marketplace', catalogRequest(department, { sort: 'newest' }, 12)),
-      publicRead<Catalog>('rpc/search_marketplace', catalogRequest(department, { filters: { kind: 'trending' } }, 12)),
+      buyableCatalog(department, { sort: 'newest' }, 12),
+      buyableCatalog(department, { filters: { kind: 'trending' } }, 12),
       publicRead<PublicShow[]>(PUBLIC_CATEGORY_SHOWS_PATH),
     ]);
     return { recent, trending, shows: shows.filter(s => departmentStreamsMatch(department, s.category)) };

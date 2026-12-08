@@ -68,6 +68,14 @@ async function ports(db: Db, userId: string): Promise<ReelPorts> {
       const r = await db.storage.from(REEL_BUCKET).remove(paths);
       return !r.error;
     },
+    async storePoster(path, image) {
+      // Server-built name inside this member's own folder; the picture has already passed the content check.
+      if (!path.startsWith(`${userId}/`)) return false;
+      const bytes = Uint8Array.from(atob(image.slice(image.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const saved = await supabaseAdmin.storage.from(REEL_BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+      return !saved.error;
+    },
     async checkPoster(image) {
       const verdict = await retryFeedModeration(async () => {
         const res = await db.functions.invoke("moderate-image", { body: { image_url: image } });
