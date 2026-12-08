@@ -43,10 +43,10 @@ Not Started; In Progress; Partially Implemented; Implemented but Untested; Teste
 ## Phase 2 — all original requirements retained
 |#|Requirement|Status|
 |---|---|---|
-|1|Entire existing homepage display to Marketplace|Not Started|
-|2|Navigation / grouped More menu|Not Started|
-|3|Default homepage, exact default order: Community, Trending, Live Now, Reels, Recently Sold, Recommended For You; members reorder/hide; Trending covers all eligible merchandise and divisions (not only cards); no other standalone sections; Customize Home shortcut|Not Started|
-|4|Account-synced Appearance & Layout|Not Started|
+|1|Entire existing homepage display to Marketplace|Implemented but Untested — whole hero (wordmark, headline, text, both merchandise graphics, search, five shortcuts, Watch Live / Browse Market / Sign Up, six divisions, Explore PullBid Live, ten tiles, slogan, Live Now / collector / listing figures, streak) now replaces the Marketplace introduction, search bar and category strips in Preview; filters, department choice, saved searches, saved items, How It Works, selling and listings kept below it. Opened signed in on desktop and phone widths. Remaining: Smart Search and Autocomplete in the hero search (requirement 5), native iOS/Android check, owner review|
+|2|Navigation / grouped More menu|Partially Implemented — phone bottom bar is Home, Live, Market, Community, Chat, More with unread chat count; Vault and Profile moved into More; More grouped (Personal Access, Collect & Trade, Shopping, Selling & Activity, Community, Account & Support); floating chat button removed on phones; floating help button moved into More on phones; profile picture stays in the top header. Remaining: Pinned Favorites (requirement 4), Your Activity (requirement 16), a dedicated Buyer & Seller Protection page (currently opens the Important Notice), Bids & Offers currently opens Orders, native apps|
+|3|Default homepage, exact default order: Community, Trending, Live Now, Reels, Recently Sold, Recommended For You; members reorder/hide; Trending covers all eligible merchandise and divisions (not only cards); no other standalone sections; Customize Home shortcut|Partially Implemented — Home shows exactly Community, Trending, Live Now, Reels, Recently Sold, Recommended For You in that default order, View All on each, empty sections collapse, lower sections load on scroll, Customize Home shortcut, signed-out visitors get a compact branded introduction plus Explore PullBid Live. Members can reorder/hide on Appearance & Layout (saved on the device only). Remaining: account-level saving across devices (needs database approval), Vault/trade/upcoming-show activity inside Community (requirement 6), richer recommendations (requirement 11), Reel preview pictures|
+|4|Account-synced Appearance & Layout|Partially Implemented — Appearance & Layout page exists with Home section order, visibility and Restore Default Layout (device only). Remaining: navigation shortcut choices, desktop layout, More menu organization, Pinned Favorites, account sync (needs database approval)|
 |5|Distinct global/Marketplace smart search|Not Started|
 |6|Privacy-revocable automatic Community activity|Not Started|
 |7|Notification Center: All, Unread, Social, Orders, Live, Offers, Trades, Account; Vault activity notices; real-time unread counts, direct links, grouping, mark one/all read, clear eligible, push/email/in-app preferences, Quiet hours and Do Not Disturb, Requirement 11 alerts; essential notices always delivered|Not Started|
@@ -74,3 +74,9 @@ Not Started; In Progress; Partially Implemented; Implemented but Untested; Teste
 - [ ] Secure record-preserving feature-disable and recovery evidence
 - [ ] Native branding/build verification (approved artwork required at #20)
 - [ ] Launch readiness and separate production approval packages
+
+## Owner adjustment — Dec 8, 21:14 UTC
+
+Independent Phase 2 features and visual upgrades are now built alongside the remaining Phase 1 work and isolated testing, prerequisites first where a real dependency exists. Priority: hero relocation, Marketplace reorganization, new navigation, Community-first homepage, overall experience. Pending payment tests and isolated database testing do not block unrelated improvements. The 37 requirements, business rules and security protections are unchanged. Feature freeze, security audit, final QA and launch preparation follow when both phases are complete. The official logo is requested at requirement 20. No publication or live database migration without separate approval.
+
+Isolated verification draft: waiting on the owner's approval card for the Break Wheel server-draw step on its own test data (Dec 8, 21:20 UTC).

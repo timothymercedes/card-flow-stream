@@ -12,7 +12,13 @@
     - Draft "Phase 1 buyer and seller workflow verification (isolated)" (drft_01m9bqv9tnepwvnret5wng1ekg) started Dec 8 21:10 UTC from the previously saved version: it has the counteroffer and Vault offer screens but NOT the Vault payment code saved after it. Refresh it once this work is saved, confirm in the drafts list that it uses its own test database, then have workflows B–D rerun.
   - [ ] NEXT in main: cancel-then-repost all-or-nothing database step (candidate + rehearsal), bulk Vault offer save rehearsal, Vault hearts notices, Live Smart Checkout payment connection, address validation, seller-paid fee reconciliation, Vault restore staff screen, Admin filters/exports, Recently Sold screens.
   - [ ] Then: Vault hearts notices, Live Smart Checkout, address validation, seller-paid fee reconciliation, cancel-then-repost dialogs, Vault restore staff screen, Admin filters/exports, Recently Sold/Trending screens.
-- [ ] Stage 3: implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
+- [ ] Stage 3 (now in parallel with Stage 2, owner adjustment Dec 8 21:14 UTC): implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
+  - [x] #1 Hero moved to the Marketplace with its search, six divisions, Explore PullBid Live, figures and streak (smart search waits for #5).
+  - [x] #2 Phone bar Home/Live/Market/Community/Chat/More, grouped More menu, phone chat and help buttons no longer float (Pinned Favorites, Your Activity, Protection page pending).
+  - [x] #3 Home: six default sections, collapse when empty, View All, Customize Home; signed-out introduction (account sync pending database approval).
+  - [x] #4 first part: Appearance & Layout page with Home order/visibility/Restore Default (device only).
+  - [ ] NEXT Phase 2: #5 Smart Search and Autocomplete in the hero and header search; #4 navigation shortcut choices; account-sync candidate (isolated, needs approval); #6 activity posts; #7 Notification Center.
+  - [ ] Isolated draft is waiting on the owner's approval card for the Break Wheel step on its own test data.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
 - Production publication, shared database changes, real payments and store releases require separate Owner approval.
 - Earlier snapshots below are historical; resolved decisions are superseded by the authoritative work orders and master checklist.

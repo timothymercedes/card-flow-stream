@@ -38,6 +38,7 @@ import { FollowSuggestion } from '@/components/FollowSuggestion';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { listCommunities } from '@/lib/communities.functions';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
+import { HomeVaultDiscovery } from '@/components/HomeVaultDiscovery';
 
 export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
@@ -596,6 +597,9 @@ function Feed() {
         {/* Right: discovery panels (inside the Discover drawer on smaller screens) */}
         <aside aria-label="Discover" className="hidden min-w-0 xl:block">{discovery}</aside>
       </div>
+
+      {/* Public Vault activity lives with the community now that Home is limited to six sections. */}
+      <HomeVaultDiscovery viewerId={user?.id ?? null} />
 
       {historyFor && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setHistoryFor(null)}>

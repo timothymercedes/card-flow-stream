@@ -29,7 +29,8 @@
     "settings": "Einstellungen",
     "sell": "Verkaufen",
     "shop": "Shop",
-    "flexLive": "Flex Live"
+    "flexLive": "Flex Live",
+    "community": "Community"
   },
   "home": {
     "tagline_live_now": "{{count}} live",

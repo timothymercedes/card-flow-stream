@@ -18,7 +18,7 @@
 - Seller name/picture in badges, rails and host cards comes from fetchSellerBasics (src/lib/sellerBasics.ts): members read profiles, signed-out visitors the public projection, because profiles/vault_cards refuse visitors and a refused read must never blank a page or show an outage.
 - BetaGate returns one stable wrapper for every pass-through state and covers the page while the server check runs; unmounting the page there restarted it and wiped half-typed input.
 - Homepage hero logo is the standalone wordmark (src/assets/hero/wordmark.webp); the top bar uses the transparent full logo from src/lib/brand.ts, because the owner wants the collage only in the header.
-- Homepage hero (HomeHero) is built from real links: five pills, Watch Live/Sign Up and ten tiles whose destinations live in src/lib/homeHeroLinks.ts and are tested against existing departments; the top bar hides its Sign Up on the homepage only, so there is one registration button and no invented route.
+- The premium hero (HomeHero) lives only on the Marketplace, where it drives that page's own search and replaces its old introduction; Home shows a compact HomeIntro to signed-out visitors instead, because the owner does not want the large hero on two pages. Destinations live in src/lib/homeHeroLinks.ts and navConfig.ts and must be existing pages.
 - Homepage sections use HomeSection/HomeNote and the home-band/home-card utilities (src/components/HomeSection.tsx); the homepage alone passes AppShell fullBleed so bands span the screen while content stays in one centred container, and other pages keep their width.
 - Page surfaces come from the design kit (src/components/PageKit.tsx plus the pb-panel/pb-hero/pb-card/pb-chip/pb-product-grid utilities in src/styles.css); each page composes its own layout from them, so pages differ in structure but share one look. Unknown figures render as a dash, never zero.
 - Profile owner analytics (ProfileOwnerAnalytics) render only inside the owner's own editor and read only the caller's own follower rows and posts; the visitor profile must never mount it.
@@ -40,3 +40,6 @@
 - Anything that shows a feed post's image_url checks isFeedVideoUrl first and renders FeedVideoItem (or a Play tile) for videos; photo-only controls (PhotoHeart, Photos tabs, enlarge) skip videos.
 - The Live room takes shipping changed elsewhere for its open show (Seller Hub) into its own editor instead of writing its older copy back; its own writes are told apart by roomShipWriteRef.
 - On /cart the floating Help and Messages buttons are not mounted, because they covered the amounts on phones.
+- Home renders only the sections in src/lib/homeLayout.ts, in the member's saved order; each section reports when it is empty through onEmpty and the page collapses it, so sections are never added to Home outside that list.
+- Phone bottom tabs and the grouped More menu come from src/lib/navConfig.ts (tested); AppShell only adds icons, badges and the staff section, so the menu and tests cannot drift apart.
+- On phones the floating chat and help buttons are not shown (chat is a bottom tab, help opens from More via openHelp), because they covered page controls.

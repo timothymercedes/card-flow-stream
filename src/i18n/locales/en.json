@@ -30,7 +30,8 @@
     "settings": "Settings",
     "sell": "Sell",
     "shop": "PB Store",
-    "flexLive": "Flex Live"
+    "flexLive": "Flex Live",
+    "community": "Community"
   },
   "home": {
     "tagline_live_now": "{{count}} live now",

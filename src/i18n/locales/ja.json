@@ -29,7 +29,8 @@
     "settings": "設定",
     "sell": "出品",
     "shop": "ストア",
-    "flexLive": "Flex Live"
+    "flexLive": "Flex Live",
+    "community": "コミュニティ"
   },
   "home": {
     "tagline_live_now": "{{count}} 件配信中",

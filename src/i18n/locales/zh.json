@@ -29,7 +29,8 @@
     "settings": "设置",
     "sell": "出售",
     "shop": "商店",
-    "flexLive": "Flex Live"
+    "flexLive": "Flex Live",
+    "community": "社区"
   },
   "home": {
     "tagline_live_now": "{{count}} 个直播中",

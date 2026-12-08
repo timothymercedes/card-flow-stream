@@ -11,14 +11,21 @@ export const HOME_CARD_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-col
  * One homepage section: a full-width band with a divider on top, a centred container and an aligned
  * heading row (icon, title, subtitle, See all). Bands alternate charcoal shades on their own.
  */
-export function HomeSection({ title, subtitle, to, show = true, icon: Icon, accent = 'primary', action, dataTour, children }: {
+export function HomeSection({ title, subtitle, to, show = true, icon: Icon, accent = 'primary', action, dataTour, id, collapsed = false, shade, seeAllLabel = 'See all', children }: {
   title: string; subtitle?: string; to?: string; show?: boolean; icon?: IconType;
   accent?: 'primary' | 'highlight' | 'live'; action?: ReactNode; dataTour?: string; children: ReactNode;
+  /** Anchor for in-page links. */
+  id?: string;
+  /** An empty section stays mounted (so it can come back when content arrives) but takes no space. */
+  collapsed?: boolean;
+  /** Set by pages that hide or reorder bands, so the two shades still alternate among the bands on screen. */
+  shade?: boolean;
+  seeAllLabel?: string;
 }) {
   const chip = accent === 'highlight' ? 'bg-highlight/10 text-highlight ring-highlight/25'
     : accent === 'live' ? 'bg-live/10 text-live ring-live/25' : 'bg-primary/10 text-primary ring-primary/25';
   return (
-    <section className="home-band" data-tour={dataTour}>
+    <section id={id} className={`home-band scroll-mt-4 ${collapsed ? 'hidden' : ''}`} data-tour={dataTour} style={shade === undefined ? undefined : { background: shade ? 'var(--surface-1)' : 'var(--background)' }}>
       <div className="mx-auto w-full max-w-7xl px-4 py-7 lg:px-6 lg:py-9">
         {show && (
           <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 pb-4">
@@ -31,7 +38,7 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
             </div>
             {action ?? (to && (
               <Link to={to} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">
-                See all <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                {seeAllLabel} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             ))}
           </div>

@@ -15,10 +15,12 @@ function Picture({ src, alt }: { src: string | null; alt: string }) {
 }
 
 /** Trending across every division, from genuine engagement only. */
-export function HomeTrending({ limit = 5 }: { limit?: number }) {
+export function HomeTrending({ limit = 5, onEmpty, onShown }: { limit?: number; onEmpty?: (empty: boolean) => void; onShown?: (ids: string[]) => void }) {
   const load = useServerFn(getTrendingProducts);
   const [data, setData] = useState<{ ok: boolean; items: TrendingProduct[] } | null>(null);
   useEffect(() => { let live = true; load().then((r) => { if (live) setData(r); }, () => { if (live) setData({ ok: false, items: [] }); }); return () => { live = false; }; }, [load]);
+  const shownIds = (data?.items ?? []).slice(0, limit).flatMap((p) => (p.href.to === "/market/$id" && p.href.params["id"] ? [p.href.params["id"]] : [])).join(",");
+  useEffect(() => { if (data) { onEmpty?.(data.ok && data.items.length === 0); onShown?.(shownIds ? shownIds.split(",") : []); } }, [data, shownIds, onEmpty, onShown]);
   if (!data) return <HomeNote icon={Flame}>Loading trending products…</HomeNote>;
   if (!data.ok) return <HomeNote role="alert" tone="error">Trending products couldn’t load.</HomeNote>;
   if (!data.items.length) return <HomeNote icon={Flame}>Nothing is trending yet. Products appear here when members bid, make offers, save or buy them.</HomeNote>;
@@ -39,7 +41,7 @@ export function HomeTrending({ limit = 5 }: { limit?: number }) {
 }
 
 /** Recently Sold across every division: paid, verified sales, shown at the price actually paid. Display only. */
-export function HomeRecentlySold({ limit = 5 }: { limit?: number }) {
+export function HomeRecentlySold({ limit = 5, onEmpty }: { limit?: number; onEmpty?: (empty: boolean) => void }) {
   const load = useServerFn(getRecentlySold);
   const [channel, setChannel] = useState<"all" | TrendSource>("all");
   const [category, setCategory] = useState("all");
@@ -49,6 +51,9 @@ export function HomeRecentlySold({ limit = 5 }: { limit?: number }) {
     load({ data: { limit: 24, ...(channel === "all" ? {} : { channel }) } }).then((r) => { if (live) setData(r); }, () => { if (live) setData({ available: false, items: [] }); });
     return () => { live = false; };
   }, [load, channel]);
+  // Only a finished read of every channel with nothing to show counts as empty; a filter that matches nothing keeps the section open.
+  const nothingSold = !!data && channel === "all" && (!data.available || data.items.length === 0);
+  useEffect(() => { if (data && channel === "all") onEmpty?.(nothingSold); }, [data, channel, nothingSold, onEmpty]);
   if (data && !data.available) return <HomeNote icon={ShoppingBag}>Verified completed sales are currently unavailable.</HomeNote>;
   const categories = [...new Set((data?.items ?? []).map((i) => i.category).filter((c): c is string => !!c))].slice(0, 10);
   const shown = (data?.items ?? []).filter((i) => category === "all" || i.category === category).slice(0, limit);

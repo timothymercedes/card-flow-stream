@@ -44,6 +44,10 @@ const CATEGORY_LABELS: Record<TicketCategory, string> = {
 
 type Mode = "menu" | "chat" | "escalate" | "tickets" | "ticket" | "videos";
 
+const OPEN_HELP_EVENT = "pb:open-help";
+/** Opens the help assistant from anywhere, such as the More menu. */
+export function openHelp() { window.dispatchEvent(new Event(OPEN_HELP_EVENT)); }
+
 export function HelpBubble() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("menu");
@@ -212,13 +216,16 @@ export function HelpBubble() {
     { cat: "report_stream", label: "Report a Stream", icon: AlertTriangle, tone: "bg-red-600/15 text-red-300 border-red-500/30" },
   ];
 
+  // Phones open help from the More menu (the floating button would cover page controls there).
+  useEffect(() => { const show = () => { setOpen(true); setMode("menu"); }; window.addEventListener(OPEN_HELP_EVENT, show); return () => window.removeEventListener(OPEN_HELP_EVENT, show); }, []);
+
   return (
     <>
       {!open && (
         <button
           onClick={() => { setOpen(true); setMode("menu"); }}
           aria-label="Help"
-          className="fixed bottom-24 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-2 ring-primary/30 transition hover:scale-105"
+          className="fixed bottom-24 right-4 z-40 hidden h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl ring-2 ring-primary/30 transition hover:scale-105 lg:flex"
         >
           <MessageCircleQuestion className="h-6 w-6" />
         </button>

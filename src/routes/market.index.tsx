@@ -1,5 +1,7 @@
-import { PageTitle } from "@/components/PageKit";
-import { Store as HeroIcon } from "lucide-react";
+import { HomeHero } from "@/components/HomeHero";
+import { HeroStats } from "@/components/HeroStats";
+import { ExplorePullBid } from "@/components/ExplorePullBid";
+import { useAuth } from "@/hooks/useAuth";
 import { Link } from "@tanstack/react-router";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +15,6 @@ import { WatchTutorial } from "@/components/WatchTutorial";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { MarketQuickView } from "@/components/MarketQuickView";
 import { MarketListingCard } from "@/components/MarketListingCard";
-import { DepartmentNavigation } from "@/components/DepartmentNavigation";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
@@ -44,6 +45,7 @@ type ListingFilter = "all" | "auction" | "buy_now" | "make_offer" | "for_trade" 
 // Shuffle seed rotates every 5 minutes (see @/lib/shuffle).
 
 function Market() {
+  const { user } = useAuth();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const search = Route.useSearch();
@@ -206,46 +208,39 @@ function Market() {
   ].slice(0, !loading && !searchError && page === 1 && feed.length > 0 ? Math.max(0, 4 - feed.length) : 0);
 
   return (
-    <AppShell>
-      <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <header className="pb-hero mb-4 grid items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
-          <div className="min-w-0">
-            <PageTitle icon={HeroIcon} tone="primary" title={<>Marketplace</>} subtitle={<>Vehicles, electronics, tools, fashion, collectibles and more from PullBid Live sellers.</>} />
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden sm:block"><WatchTutorial routePath="/market" label="How it works" /></div>
-            <Button asChild size="sm"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
-          </div>
-        </header>
-
-        {/* Sticky search, filters and departments */}
-        <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                aria-label="Search marketplace" placeholder="Search products, brands, stores…"
-                className="w-full rounded-full bg-input/60 py-2 pl-9 pr-3 text-sm shadow-[var(--shadow-xs)] outline-hidden ring-1 ring-border/60 focus-visible:ring-2 focus-visible:ring-ring/40"
-              />
-            </div>
+    <AppShell fullBleed>
+      {/* The premium hero replaces the old Marketplace introduction, search bar and category strips. */}
+      <HomeHero signedIn={!!user} market={{ query: q, onQuery: setQ, listingsId: "market-listings", exploreId: "explore-pullbid" }} extras={<HeroStats />} />
+      <div id="market-listings" className="mx-auto w-full max-w-7xl scroll-mt-4 px-4 py-4 lg:px-6">
+        {/* Sticky filters, department, saved searches, saved items, How It Works and selling */}
+        <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70 lg:-mx-6 lg:px-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="min-w-0 flex-1 basis-40 sm:flex-none sm:basis-56">
+              <span className="sr-only">Department</span>
+              <select aria-label="Marketplace department" value={department} onChange={(e) => update({ department: e.target.value, category: 'all', filters: retainCommonFilters(filters) })}
+                className="h-9 w-full rounded-full bg-input/60 px-3 text-sm font-semibold text-foreground ring-1 ring-border/60 outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40">
+                <option value="all">All departments</option>
+                {SHOPPING_DEPARTMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            </label>
             <Button variant="outline" size="sm" className="shrink-0 rounded-full" onClick={() => setFilterOpen(true)}>
               <SlidersHorizontal className="h-4 w-4" />
-              <span className="hidden sm:inline">Filters</span>
+              <span>Filters</span>
               {activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{activeFilters}</span>}
             </Button>
-            <div className="hidden shrink-0 sm:block"><SaveSearchButton query={q} department={department} maxPrice={filters.max_price} /></div>
+            <div className="shrink-0"><SaveSearchButton query={q} department={department} maxPrice={filters.max_price} /></div>
+            <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
+              <Link to="/saved-searches" aria-label="Saved searches"><Search className="h-4 w-4" /><span className="hidden md:inline">Saved searches</span></Link>
+            </Button>
             <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
               <Link to="/favorites" aria-label="Saved items"><Heart className="h-4 w-4" /><span className="hidden md:inline">Saved</span></Link>
             </Button>
-          </div>
-          <div role="tablist" aria-label="Marketplace departments" className="mt-2 flex gap-1 overflow-x-auto pb-1">
-            {[{ value: 'all', label: 'All' }, ...SHOPPING_DEPARTMENTS].map(d => <Button key={d.value} role="tab" aria-selected={department === d.value} size="sm" variant={department === d.value ? 'default' : 'ghost'} className="shrink-0 rounded-full text-xs" onClick={() => update({ department: d.value, category: 'all', filters: retainCommonFilters(filters) })}>{d.label}</Button>)}
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <WatchTutorial routePath="/market" label="How it works" />
+              <Button asChild size="sm"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
+            </div>
           </div>
         </div>
-
-        {!narrowed && page === 1 && <div className="-mx-4 mb-5"><DepartmentNavigation /></div>}
 
         {/* Results heading */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -336,6 +331,8 @@ function Market() {
           </div>
         )}
       </div>
+
+      <ExplorePullBid id="explore-pullbid" />
 
       <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-sm">

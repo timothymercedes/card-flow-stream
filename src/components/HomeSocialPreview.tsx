@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
@@ -14,13 +15,16 @@ import { RefreshCw } from 'lucide-react';
 import { HomeNote } from './HomeSection';
 import { TimeAgo } from './PageKit';
 
-export function HomeSocialPreview() {
+export function HomeSocialPreview({ onEmpty }: { onEmpty?: (empty: boolean) => void } = {}) {
   const { user } = useAuth();
   const feed = useCommunityFeed(user?.id);
   const loadProfiles = useServerFn(loadFeedProfilePosts);
   const profiles = useQuery({ queryKey: ['feed-profile-posts', user?.id ?? 'guest'], queryFn: () => loadProfiles(), staleTime: 30_000, refetchInterval: 60_000 });
   const items = [...feed.posts.map(post => ({ kind: 'feed' as const, post })), ...(profiles.data?.posts ?? []).map(post => ({kind:'personal' as const,post}))]
     .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,6);
+  const settled = !feed.isPending && !feed.isError && !profiles.isPending;
+  const none = settled && items.length === 0;
+  useEffect(() => { if (settled) onEmpty?.(none); }, [settled, none, onEmpty]);
   return <>
     <div className="mb-3 flex justify-end"><Button variant="ghost" size="sm" aria-label="Refresh homepage community posts" disabled={feed.isFetching} onClick={() => { void feed.refetch(); void profiles.refetch(); }}><RefreshCw />Refresh</Button></div>
     {feed.isPending ? <HomeNote role="status">Loading community posts…</HomeNote> : feed.isError ? <HomeNote role="alert" tone="error">Community posts couldn't load.</HomeNote> : !items.length ? <HomeNote>No community posts yet.</HomeNote> :

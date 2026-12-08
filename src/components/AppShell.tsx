@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
-import { profileTabActive, profileTabTarget } from "@/lib/profileTab";
+import { BOTTOM_TABS, moreMenuGroups } from "@/lib/navConfig";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
@@ -25,7 +25,7 @@ import {
 
 import { AdminAlertBanner } from "@/components/AdminAlertBanner";
 import { AccountHoldBanner } from "@/components/AccountHoldBanner";
-import { HelpBubble } from "@/components/HelpBubble";
+import { HelpBubble, openHelp } from "@/components/HelpBubble";
 import { MessagesBubble } from "@/components/MessagesBubble";
 import { useInbox } from "@/hooks/useInbox";
 import { ReturnToLiveBadge } from "@/components/ReturnToLiveBadge";
@@ -53,10 +53,12 @@ const PRIMARY = [
   { to: "/market", labelKey: "nav.market", icon: Store, mobile: true },
   { to: "/shop", labelKey: "nav.shop", icon: ShoppingBag, mobile: false },
   { to: "/bazaar", labelKey: "nav.bazaar", icon: ShoppingBag, mobile: false },
-  { to: "/vault", labelKey: "nav.vault", icon: Lock, mobile: true },
-  { to: "/feed", labelKey: "nav.feed", icon: Newspaper, mobile: false },
-  { to: "/messages", labelKey: "nav.chat", icon: MessageCircle, mobile: false },
+  { to: "/vault", labelKey: "nav.vault", icon: Lock, mobile: false },
+  { to: "/feed", labelKey: "nav.community", icon: Users, mobile: true },
+  { to: "/messages", labelKey: "nav.chat", icon: MessageCircle, mobile: true },
 ] as const;
+
+const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "Bazaar", "nav.community": "Community" };
 
 export function AppShell({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) {
   const headerRef = useRef<HTMLElement>(null);
@@ -127,15 +129,11 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const isActive = (to: string) =>
     loc.pathname === to || (to !== "/" && loc.pathname.startsWith(to));
 
-  // Mobile bottom tabs: the essentials, then Profile, then More
-  const mobileTabs = PRIMARY.filter((t) => t.mobile);
-  const profileTab = profileTabTarget(!!user, profile?.username);
-  const onOwnProfile = profileTabActive(loc.pathname, !!user, profile?.username);
-  const profileTabClass = `flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${onOwnProfile ? "text-primary" : "text-muted-foreground"}`;
-  const profileTabInner = <><UserCircle className="h-5 w-5" aria-hidden="true" /><span className="max-w-full truncate">{t("nav.profile", "Profile")}</span></>;
+  // Phone bottom tabs: Home, Live, Market, Community, Chat, then More. Vault and Profile live in More.
+  const mobileTabs = BOTTOM_TABS.flatMap((tab) => { const found = PRIMARY.find((p) => p.to === tab.to); return found ? [found] : []; });
 
   // Desktop nav: all primary + seller hub when applicable
-  const DESKTOP_VISIBLE = ["/", "/live", "/market", "/shop", "/bazaar", "/vault"];
+  const DESKTOP_VISIBLE = ["/", "/live", "/market", "/feed", "/shop", "/bazaar"];
   // The homepage hero carries the one Sign Up button, so the top bar keeps only Sign In there.
   const onHome = loc.pathname === "/";
   const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to));
@@ -168,7 +166,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {desktopNav.map((tab) => {
               const active = isActive(tab.to);
               const Icon = tab.icon;
-              const label = t(tab.labelKey as string, { defaultValue: (tab.labelKey as string) === "nav.bazaar" ? "Bazaar" : "" }) || t(tab.labelKey as string);
+              const label = t(tab.labelKey as string, { defaultValue: NAV_FALLBACK[tab.labelKey] ?? "" }) || t(tab.labelKey as string);
               return (
                 <Link
                   key={tab.to}
@@ -362,12 +360,15 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
               <SheetContent side="right" className="w-[90vw] max-w-sm overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
                 <SheetHeader>
-                  <SheetTitle>{t("nav.explore", "Explore")}</SheetTitle>
+                  <SheetTitle>{t("nav.more", "More")}</SheetTitle>
                 </SheetHeader>
                 <PlatformSheet
                   onNavigate={() => setMoreOpen(false)}
                   isSeller={isSeller}
                   isStaff={isStaff}
+                  signedIn={!!user}
+                  username={profile?.username ?? null}
+                  cartCount={cartCount}
                 />
               </SheetContent>
             </Sheet>
@@ -460,7 +461,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       {/* ========== Global widgets ========== */}
       {/* Reels fill the screen and keep their buttons bottom-right, so the floating help and message buttons stay off that page. */}
       {!tutorial && !onReels && !onCart && <HelpBubble />}
-      {!tutorial && user && !onMessages && !onReels && !onCart && <MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} />}
+      {/* Phones reach chat from the bottom bar, so the floating chat button is for wide screens only. */}
+      {!tutorial && user && !onMessages && !onReels && !onCart && <div className="hidden lg:block"><MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} /></div>}
       {!tutorial && <NotifyPrompt />}
       {!tutorial && <ReturnToLiveBadge />}
       {!tutorial && <FeedbackWidget />}
@@ -477,7 +479,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       >
         <div
           className="mx-auto grid w-full max-w-2xl"
-          style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 2}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))` }}
         >
           {mobileTabs.map((tab) => {
             const active = isActive(tab.to);
@@ -486,24 +488,20 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               <Link
                 key={tab.to}
                 to={tab.to}
-                aria-label={t(tab.labelKey as string, { defaultValue: (tab.labelKey as string) === "nav.bazaar" ? "Bazaar" : "" }) || t(tab.labelKey as string)}
+                aria-label={t(tab.labelKey as string, { defaultValue: NAV_FALLBACK[tab.labelKey] ?? "" }) || t(tab.labelKey as string)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${
+                className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                {t(tab.labelKey as string, { defaultValue: (tab.labelKey as string) === "nav.bazaar" ? "Bazaar" : "" }) || t(tab.labelKey as string)}
+                <span className="relative">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {tab.to === "/messages" && inbox.unread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{inbox.unread > 99 ? "99+" : inbox.unread}<span className="sr-only"> unread messages</span></span>}
+                </span>
+                {t(tab.labelKey as string, { defaultValue: NAV_FALLBACK[tab.labelKey] ?? "" }) || t(tab.labelKey as string)}
               </Link>
             );
           })}
-          {profileTab.kind === "profile" ? (
-            <Link to="/@{$username}" params={{ username: profileTab.username }} data-profile-tab aria-label={t("nav.profile", "Profile")} aria-current={onOwnProfile ? "page" : undefined} className={profileTabClass}>{profileTabInner}</Link>
-          ) : profileTab.kind === "setup" ? (
-            <Link to="/profile" data-profile-tab aria-label={t("nav.profile", "Profile")} aria-current={onOwnProfile ? "page" : undefined} className={profileTabClass}>{profileTabInner}</Link>
-          ) : (
-            <Link to="/auth" search={{ returnTo: "/profile" }} data-profile-tab aria-label={t("nav.profile", "Profile")} className={profileTabClass}>{profileTabInner}</Link>
-          )}
           <Button
             variant="ghost"
             type="button"
@@ -646,60 +644,40 @@ function AccountSheet({
   );
 }
 
-/* ----------- Platform sheet (bottom "More" tab) ----------- */
+/* ----------- More menu (bottom "More" tab): grouped destinations from src/lib/navConfig.ts ----------- */
+const MORE_ICONS: Record<string, any> = {
+  profile: UserCircle, vault: Lock, trade: ArrowLeftRight, collection: BookOpen, wishlist: Heart,
+  store: Package, bazaar: ShoppingBag, cart: ShoppingBag, orders: Package, saved: Heart,
+  "seller-hub": BarChart3, "my-store": Store, "future-shows": CalendarDays, "live-tools": Video, analytics: TrendingUp, wallet: Wallet,
+  offers: Gift, rewards: Trophy, quests: Gift,
+  feed: Users, reels: Clapperboard, communities: Newspaper, flex: Sparkles, arena: Swords,
+  settings: Settings, appearance: Menu, protection: ShieldCheck, support: MessageCircleHeart,
+};
+
 function PlatformSheet({
   onNavigate,
   isSeller,
   isStaff = false,
+  signedIn,
+  username,
+  cartCount,
 }: {
   onNavigate: () => void;
   isSeller: boolean;
   isStaff?: boolean;
+  signedIn: boolean;
+  username: string | null;
+  cartCount: number;
 }) {
-  const { t } = useTranslation();
-
+  const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : undefined);
   const sections: MenuSection[] = [
+    ...moreMenuGroups({ signedIn, username, isSeller }).map((g) => ({
+      title: g.title,
+      items: g.items.map((i) => { const b = badge(i.key); return { to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label, ...(b ? { badge: b } : {}) }; }),
+    })),
     ...(isStaff ? [ADMIN_SECTION] : []),
-    ...(isSeller
-      ? [{
-          title: t("nav.seller", "Seller"),
-          items: [
-            { to: "/store", icon: Package, label: t("nav.sellerHub", "Seller Hub") },
-            { to: "/my-listings", icon: Store, label: t("nav.myStore", "My Store") },
-            { to: "/shows", icon: CalendarDays, label: t("nav.futureShows", "My Future Shows") },
-            { to: "/obs-hub", icon: Video, label: t("nav.liveTools", "Live Tools") },
-            { to: "/seller/shipping-analytics", icon: BarChart3, label: t("nav.analytics", "Analytics") },
-          ],
-        } as MenuSection]
-      : []),
-    {
-      title: t("nav.tools", "Tools"),
-      items: [
-        { to: "/communities", icon: Users, label: t("nav.communities", "Communities") },
-        { to: "/trades", icon: ArrowLeftRight, label: t("nav.tradeCenter", "Trade Center") },
-        { to: "/collection", icon: BookOpen, label: t("nav.collectionBooks", "Collection Books") },
-        { to: "/rewards", icon: Trophy, label: t("nav.rewardsCenter", "Rewards Center") },
-        { to: "/favorites", icon: Heart, label: "Saved Items" },
-        { to: "/wishlist", icon: Heart, label: t("nav.wishlist", "Wishlist") },
-        { to: "/arena", icon: Swords, label: t("nav.arena", "PullBid Arena") },
-        { to: "/vault", icon: Lock, label: t("nav.vaultTools", "Vault Tools") },
-        { to: "/showoff", icon: Sparkles, label: t("nav.creator", "Creator Features") },
-        { to: "/quests", icon: Gift, label: t("nav.referrals", "Referrals & Rewards") },
-        { to: "/settings", icon: Crown, label: t("nav.memberships", "Memberships") },
-      ],
-    },
-    {
-      title: t("nav.explore", "Explore"),
-      items: [
-        { to: "/bazaar", icon: ShoppingBag, label: t("nav.bazaar", "PB Bazaar") },
-        { to: "/live", icon: Radio, label: t("nav.live", "Live") },
-        { to: "/feed", icon: Newspaper, label: t("nav.feed", "Feed") },
-        { to: "/reels", icon: Clapperboard, label: t("nav.reels", "Reels") },
-        { to: "/messages", icon: MessageCircle, label: t("nav.chat", "Messages") },
-      ],
-    },
   ];
-
+  // The help assistant and guided tours open from here on phones, where the floating help button is not shown.
+  sections.find((x) => x.title === "Account & Support")?.items.push({ onClick: () => { onNavigate(); openHelp(); }, icon: MessageCircleHeart, label: "Help assistant & guided tours" });
   return <SheetMenu sections={sections} onNavigate={onNavigate} />;
 }
-

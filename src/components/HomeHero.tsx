@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Gavel, Play, Radio, ShoppingCart, Tag, UserPlus, Search } from "lucide-react";
+import { Compass, Gavel, Lock, Package, Play, Radio, ShoppingBag, ShoppingCart, Store, Tag, UserPlus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SellMenu } from "@/components/SellMenu";
@@ -53,14 +53,23 @@ function Tile({ tile }: { tile: HeroTile }) {
   return <Link to="/market" className={TILE}><TileBody tile={tile} /></Link>;
 }
 
+/** When the hero sits on the Marketplace it drives that page's own search and scrolls to parts of it. */
+export type HeroMarket = { query: string; onQuery: (q: string) => void; listingsId: string; exploreId: string };
+
+const toSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+
 /**
- * Homepage hero: standalone wordmark, headline, five shortcut pills, Watch Live / Sign Up and
+ * The premium black-and-gold hero: standalone wordmark, headline, search, five shortcut pills,
+ * Watch Live / Browse Market / Sign Up, the six division destinations, Explore PullBid Live and
  * ten category tiles. Every control is a real link or button to an existing page.
  */
-export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: ReactNode }) {
+export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extras?: ReactNode; market?: HeroMarket }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState('');
+  const [ownQuery, setOwnQuery] = useState('');
+  const query = market ? market.query : ownQuery;
+  const setQuery = market ? market.onQuery : setOwnQuery;
   const navigate = useNavigate();
+  const division = "hero-pill min-w-0 justify-center";
   const part2 = t("home.headline_part_2");
   const cut = part2.lastIndexOf(" ");
   const pillIcon = "h-4 w-4 shrink-0 text-gold";
@@ -82,8 +91,8 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
           </h1>
           <p className="mt-2 max-w-xl text-sm text-foreground/85 lg:text-base">{t("home.subheadline")}</p>
 
-          <form className="mt-4 flex w-full max-w-lg items-center gap-2" onSubmit={e => { e.preventDefault(); void navigate({ to: '/market', search: { q: query.trim() } }); }}>
-            <Input aria-label="Search products and collectibles" value={query} onChange={e => setQuery(e.target.value)} maxLength={200} placeholder="Search products and collectibles" />
+          <form className="mt-4 flex w-full max-w-lg items-center gap-2" onSubmit={e => { e.preventDefault(); if (market) toSection(market.listingsId); else void navigate({ to: '/market', search: { q: query.trim() } }); }}>
+            <Input aria-label="Search products and collectibles" value={query} onChange={e => setQuery(e.target.value)} maxLength={200} placeholder="Search products, brands, stores…" />
             <Button type="submit" size="icon" aria-label="Search marketplace"><Search /></Button>
           </form>
           <nav aria-label={t("home.hero_nav", "Shop, sell and bid")} className="mt-4 flex flex-wrap justify-center gap-2">
@@ -111,13 +120,33 @@ export function HomeHero({ signedIn, extras }: { signedIn: boolean; extras?: Rea
               <Play className="h-5 w-5 fill-current" aria-hidden="true" />{t("home.cta_watch_live")}
             </Link>
             {signedIn ? (
-              <Link to="/market" className="hero-cta-dark flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">{t("home.cta_browse_market")}</Link>
+              market
+                ? <button type="button" onClick={() => toSection(market.listingsId)} className="hero-cta-dark flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">{t("home.cta_browse_market")}</button>
+                : <Link to="/market" className="hero-cta-dark flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">{t("home.cta_browse_market")}</Link>
             ) : (
               <Link to="/auth" search={{ mode: "signup" }} className="hero-cta-dark flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-base font-black">
                 <UserPlus className="h-5 w-5" aria-hidden="true" />{t("home.cta_sign_up")}
               </Link>
             )}
           </div>
+
+          <nav aria-label="PullBid Live divisions" className="mt-4 grid w-full max-w-lg grid-cols-3 gap-2 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center">
+            <Link to="/live" className={division}><Radio className="h-4 w-4 shrink-0 text-live" aria-hidden="true" />{t("nav.live", "Live")}</Link>
+            {market
+              ? <button type="button" onClick={() => toSection(market.listingsId)} className={division}><Store className={pillIcon} aria-hidden="true" />{t("nav.market", "Market")}</button>
+              : <Link to="/market" className={division}><Store className={pillIcon} aria-hidden="true" />{t("nav.market", "Market")}</Link>}
+            <Link to="/shop" className={division}><Package className={pillIcon} aria-hidden="true" />PB Store</Link>
+            <Link to="/bazaar" className={division}><ShoppingBag className={pillIcon} aria-hidden="true" />PB Bazaar</Link>
+            <Link to="/vault" className={division}><Lock className={pillIcon} aria-hidden="true" />{t("nav.vault", "Vault")}</Link>
+            <SellMenu renderTrigger={(open) => (
+              <button type="button" onClick={open} className={division}><Tag className={pillIcon} aria-hidden="true" />{t("nav.sell")}</button>
+            )} />
+          </nav>
+          {market && (
+            <button type="button" onClick={() => toSection(market.exploreId)} className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-gold underline-offset-4 hover:underline">
+              <Compass className="h-4 w-4" aria-hidden="true" />{t("home.explore_title", "Explore PullBid Live")}
+            </button>
+          )}
         </div>
 
         <img src={displayRight} alt="" width={640} height={800} loading="lazy"

@@ -16,6 +16,7 @@ import { Route as AdminControlRouteImport } from './routes/admin-control'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AppealsRouteImport } from './routes/appeals'
+import { Route as AppearanceRouteImport } from './routes/appearance'
 import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as ArenaRouteImport } from './routes/arena'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -195,6 +196,11 @@ const AppRoute = AppRouteImport.update({
 const AppealsRoute = AppealsRouteImport.update({
   id: '/appeals',
   path: '/appeals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppearanceRoute = AppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchiveRoute = ArchiveRouteImport.update({
@@ -949,6 +955,7 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/app': typeof AppRoute
   '/appeals': typeof AppealsRoute
+  '/appearance': typeof AppearanceRoute
   '/archive': typeof ArchiveRoute
   '/arena': typeof ArenaRoute
   '/auth': typeof AuthRoute
@@ -1102,6 +1109,7 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/app': typeof AppRoute
   '/appeals': typeof AppealsRoute
+  '/appearance': typeof AppearanceRoute
   '/archive': typeof ArchiveRoute
   '/arena': typeof ArenaRoute
   '/auth': typeof AuthRoute
@@ -1254,6 +1262,7 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/app': typeof AppRoute
   '/appeals': typeof AppealsRoute
+  '/appearance': typeof AppearanceRoute
   '/archive': typeof ArchiveRoute
   '/arena': typeof ArenaRoute
   '/auth': typeof AuthRoute
@@ -1409,6 +1418,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app'
     | '/appeals'
+    | '/appearance'
     | '/archive'
     | '/arena'
     | '/auth'
@@ -1562,6 +1572,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app'
     | '/appeals'
+    | '/appearance'
     | '/archive'
     | '/arena'
     | '/auth'
@@ -1713,6 +1724,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/app'
     | '/appeals'
+    | '/appearance'
     | '/archive'
     | '/arena'
     | '/auth'
@@ -1867,6 +1879,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AppRoute: typeof AppRoute
   AppealsRoute: typeof AppealsRoute
+  AppearanceRoute: typeof AppearanceRoute
   ArchiveRoute: typeof ArchiveRoute
   ArenaRoute: typeof ArenaRoute
   AuthRoute: typeof AuthRoute
@@ -2034,6 +2047,13 @@ declare module '@tanstack/react-router' {
       path: '/appeals'
       fullPath: '/appeals'
       preLoaderRoute: typeof AppealsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/appearance': {
+      id: '/appearance'
+      path: '/appearance'
+      fullPath: '/appearance'
+      preLoaderRoute: typeof AppearanceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archive': {
@@ -3155,6 +3175,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AppRoute: AppRoute,
   AppealsRoute: AppealsRoute,
+  AppearanceRoute: AppearanceRoute,
   ArchiveRoute: ArchiveRoute,
   ArenaRoute: ArenaRoute,
   AuthRoute: AuthRoute,
