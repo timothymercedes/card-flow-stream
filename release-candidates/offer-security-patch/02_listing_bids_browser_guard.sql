@@ -1,5 +1,5 @@
 -- REVIEW CANDIDATE ONLY. Not a migration; never applied automatically and never imported by application code.
--- EMERGENCY SECURITY PATCH, part 2 of 2: Marketplace auction bids. Found while reviewing permissions similar to
+-- EMERGENCY SECURITY PATCH, part 2 of 5: Marketplace auction bids. Found while reviewing permissions similar to
 -- the offer gap; independent of part 1 and can be approved or declined separately.
 --
 -- What is open on the live site today (read-only check, Dec 8 2026): "Auth users bid" lets any signed-in

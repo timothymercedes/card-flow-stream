@@ -61,3 +61,25 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION public.release_accepted_offer(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.release_accepted_offer(uuid, uuid, text, text) TO service_role;
+
+-- Live row rules on giveaways, tips, insurance claims and the audit log, read (read-only) on Dec 8 2026.
+ALTER TABLE public.giveaways ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Giveaways visible unless blocked" ON public.giveaways FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Host creates giveaway" ON public.giveaways FOR INSERT TO public WITH CHECK (auth.uid() = seller_id AND EXISTS (SELECT 1 FROM public.live_streams ls WHERE ls.id = giveaways.stream_id AND ls.seller_id = auth.uid()));
+CREATE POLICY "Host updates giveaway" ON public.giveaways FOR UPDATE TO public USING (auth.uid() = seller_id);
+ALTER TABLE public.giveaway_entries ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Entrant or host views entries" ON public.giveaway_entries FOR SELECT TO authenticated USING (auth.uid() = user_id OR EXISTS (SELECT 1 FROM public.giveaways g WHERE g.id = giveaway_entries.giveaway_id AND g.seller_id = auth.uid()));
+CREATE POLICY "Viewer self-enters open giveaway" ON public.giveaway_entries FOR INSERT TO public WITH CHECK (auth.uid() = user_id AND EXISTS (SELECT 1 FROM public.giveaways g WHERE g.id = giveaway_entries.giveaway_id AND g.status = 'open' AND auth.uid() <> g.seller_id AND g.eligibility = 'anyone'));
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users insert own audit entries" ON public.audit_log FOR INSERT TO authenticated WITH CHECK (auth.uid() = actor_id);
+CREATE POLICY "Users view own audit" ON public.audit_log FOR SELECT TO public USING (auth.uid() = actor_id);
+ALTER TABLE public.stream_tips ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Buyers create own tips" ON public.stream_tips FOR INSERT TO public WITH CHECK (auth.uid() = buyer_id AND amount >= 2);
+CREATE POLICY "Buyers update own tips" ON public.stream_tips FOR UPDATE TO public USING (auth.uid() = buyer_id);
+CREATE POLICY "Tips viewable by participants and admins" ON public.stream_tips FOR SELECT TO authenticated USING (auth.uid() = buyer_id OR auth.uid() = seller_id);
+ALTER TABLE public.insurance_claims ENABLE ROW LEVEL SECURITY;
+CREATE POLICY claims_claimant_update_draft ON public.insurance_claims FOR UPDATE TO authenticated USING (claimant_user_id = auth.uid() AND status IN ('draft','submitted')) WITH CHECK (claimant_user_id = auth.uid());
+CREATE POLICY claims_seller_insert ON public.insurance_claims FOR INSERT TO authenticated WITH CHECK (claimant_user_id = auth.uid() AND EXISTS (SELECT 1 FROM public.orders o WHERE o.id = insurance_claims.order_id AND o.seller_id = auth.uid()));
+CREATE POLICY claims_seller_select ON public.insurance_claims FOR SELECT TO authenticated USING (claimant_user_id = auth.uid());
+DROP TRIGGER IF EXISTS trg_claim_status_sync ON public.insurance_claims;
+CREATE TRIGGER trg_claim_status_sync AFTER INSERT OR UPDATE OF status ON public.insurance_claims FOR EACH ROW EXECUTE FUNCTION public.sync_order_insurance_status();

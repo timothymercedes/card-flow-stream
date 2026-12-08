@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rehearses the standalone offer and bid security patch on a throwaway local Postgres built from the
+# Rehearses the standalone five-part security patch (offers, bids, giveaways, tips, insurance claims) on a throwaway local Postgres built from the
 # structure-only snapshot of the live database (real columns and functions, no live rows). The shared database
 # is never contacted: all managed connection settings are removed and the server listens on a socket only.
 set -euo pipefail
@@ -38,6 +38,9 @@ $P -v ON_ERROR_STOP=1 -f seed.sql >/dev/null
 $M -f scenarios-before.sql >/dev/null
 $P -v ON_ERROR_STOP=1 -f 01_offers_browser_guard.sql
 $P -v ON_ERROR_STOP=1 -f 02_listing_bids_browser_guard.sql
+$P -v ON_ERROR_STOP=1 -f 03_giveaways_server_draw.sql
+$P -v ON_ERROR_STOP=1 -f 04_stream_tips_browser_guard.sql
+$P -v ON_ERROR_STOP=1 -f 05_insurance_claims_browser_guard.sql
 $M -f scenarios-after.sql >/dev/null
 . ./races.sh
 $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null

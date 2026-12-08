@@ -1,5 +1,5 @@
 -- REVIEW CANDIDATE ONLY. Not a migration; never applied automatically and never imported by application code.
--- EMERGENCY SECURITY PATCH, part 1 of 2: Marketplace listing offers. Standalone: adds no column, table, status
+-- EMERGENCY SECURITY PATCH, part 1 of 5: Marketplace listing offers. Standalone: adds no column, table, status
 -- or feature, changes no row, and does not depend on (or switch on) any counteroffer work.
 --
 -- What is open on the live site today (read-only check, Dec 8 2026):
@@ -13,13 +13,17 @@
 --
 -- After this, from a browser (the signed-in or signed-out database roles only):
 --   creating  — always starts pending, timestamped by the database, addressed to the listing's real seller,
---               never on one's own listing, and expiring within 48 hours (screens offer 1-24 hours).
+--               never on one's own listing, and lasting exactly 1, 2, 6, 12 or 24 hours — the lengths buyers
+--               choose today. The database stamps the expiry from its own clock (the nearest of those five
+--               to what the screen sent, so a phone with a slightly wrong clock is not turned away); anything
+--               longer than 24 hours, already expired, or with no chosen length is refused. The older
+--               48-hour column default is left as it is but can no longer be reached from a browser.
 --   changing  — the one remaining action is declining a pending offer (what the Decline buttons do today).
 -- Accepting, releasing and expiring keep working unchanged: they run inside accept_listing_offer,
 -- release_accepted_offer and listing_close_followups, which execute as the database owner, and the trusted
 -- server role is not restricted.
 CREATE OR REPLACE FUNCTION public.offers_browser_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
-DECLARE _seller uuid;
+DECLARE _seller uuid; _secs numeric; _h int;
 BEGIN
   IF current_user NOT IN ('anon', 'authenticated') THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN
@@ -34,9 +38,12 @@ BEGIN
       RAISE EXCEPTION 'You cannot make an offer on your own listing' USING ERRCODE = '42501';
     END IF;
     NEW.created_at := now();
-    IF NEW.expires_at IS NULL OR NEW.expires_at <= now() OR NEW.expires_at > now() + interval '48 hours' THEN
-      RAISE EXCEPTION 'An offer must expire within 48 hours' USING ERRCODE = '42501';
+    _secs := extract(epoch FROM (NEW.expires_at - now()));
+    IF _secs IS NULL OR _secs <= 0 OR _secs > 24 * 3600 + 1800 THEN
+      RAISE EXCEPTION 'An offer must expire in 1, 2, 6, 12 or 24 hours' USING ERRCODE = '42501';
     END IF;
+    SELECT h INTO _h FROM unnest(ARRAY[1, 2, 6, 12, 24]) AS h ORDER BY abs(_secs - h * 3600), h LIMIT 1;
+    NEW.expires_at := now() + make_interval(hours => _h);
     RETURN NEW;
   END IF;
   IF (to_jsonb(NEW) - 'status') IS DISTINCT FROM (to_jsonb(OLD) - 'status')
