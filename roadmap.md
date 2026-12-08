@@ -9,6 +9,8 @@
   - [x] Vault offer negotiation screens (make, answer, counter, withdraw; item and whole collection).
   - [x] Vault offer payment code: server-created order at the agreed amount, cart entry, checkout check, buyer cancel, timed release (untested end to end).
   - [ ] Isolated environment (draft with its own test database): apply candidates there, run buyer and seller workflows signed in, report defects back. Never accept that draft into the project.
+    - Draft "Phase 1 buyer and seller workflow verification (isolated)" (drft_01m9bqv9tnepwvnret5wng1ekg) started Dec 8 21:10 UTC from the previously saved version: it has the counteroffer and Vault offer screens but NOT the Vault payment code saved after it. Refresh it once this work is saved, confirm in the drafts list that it uses its own test database, then have workflows B–D rerun.
+  - [ ] NEXT in main: cancel-then-repost all-or-nothing database step (candidate + rehearsal), bulk Vault offer save rehearsal, Vault hearts notices, Live Smart Checkout payment connection, address validation, seller-paid fee reconciliation, Vault restore staff screen, Admin filters/exports, Recently Sold screens.
   - [ ] Then: Vault hearts notices, Live Smart Checkout, address validation, seller-paid fee reconciliation, cancel-then-repost dialogs, Vault restore staff screen, Admin filters/exports, Recently Sold/Trending screens.
 - [ ] Stage 3: implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
