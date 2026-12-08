@@ -168,4 +168,4 @@
 - Protection Reserve reads and writes go only through the Owner-checked protectionReserve.functions.ts and the database's own Owner-only functions; a missing database object shows "not switched on", never a balance.
 - A member's own Vault values are read only through readOwnVault (src/lib/ownVault.ts), which uses the owner-only database function and falls back to direct rows only while that function is not installed; saves ask for the id back, never the whole record, because the privacy lock refuses money columns to every browser.
 - Seller cancel-unpaid and repost run only when the server setting SELLER_CANCEL_REPOST_RELEASED is exactly "true"; they change real orders and listings in separate steps, so they stay closed until the all-or-nothing database step is approved.
-
+- Trade screens build the other member's cards and trade item reads only from tradePrivacy.ts (no valuation columns, no value comparison or fairness output); only the caller's own cards carry a value, because trades are negotiated without the other side's figures.

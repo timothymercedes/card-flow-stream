@@ -29,10 +29,6 @@ export const Route = createFileRoute("/trades/discover")({
   component: DiscoverPage,
 });
 
-function money(v: number) {
-  return `$${v.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-}
-
 type Opp = Awaited<ReturnType<typeof getTradeDiscovery>>["opportunities"][number];
 
 function DiscoverPage() {

@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { readOwnVault } from "@/lib/ownVault";
+import { TRADE_ITEM_COLUMNS, TRADE_PARTNER_CARD_COLUMNS, ownTradeCard, partnerTradeCard } from "@/lib/tradePrivacy";
 import { z } from "zod";
 
 export const OPEN_TRADE_STATUSES = ["pending", "accepted", "shipped", "delivered"] as const;
@@ -33,11 +34,12 @@ export const getTradeBuilderData = createServerFn({ method: "GET" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const cols = "id, name, image_url, market_price, estimated_value, accept_trades, trade_plus_cash, collection_only, status, visibility";
+    // Own cards carry the caller's private valuation; the other member's cards never do (tradePrivacy.ts).
+    const cols = `${TRADE_PARTNER_CARD_COLUMNS}, market_price, estimated_value`;
     const [{ data: mine }, { data: theirs }, { data: prof }] = await Promise.all([
       readOwnVault<any[]>(context.supabase, (src) => src.select(cols)
         .eq("user_id", userId).neq("status", "sold").eq("collection_only", false).limit(500)),
-      context.supabase.from("vault_cards").select(cols)
+      context.supabase.from("vault_cards").select(TRADE_PARTNER_CARD_COLUMNS)
         .eq("user_id", data.toUser).neq("status", "sold").eq("collection_only", false)
         .or("accept_trades.eq.true,trade_plus_cash.eq.true").limit(500),
       supabaseAdmin.from("profiles").select("id, username, avatar_url").eq("id", data.toUser).single(),
@@ -53,14 +55,10 @@ export const getTradeBuilderData = createServerFn({ method: "GET" })
     const { data: locks, error: lockError } = ids.length ? await supabaseAdmin.from("trade_card_locks").select("vault_card_id,trade_id").in("vault_card_id", ids) : { data: [], error: null };
     if (lockError) throw new Error("Could not verify card availability");
     const locked = new Set((locks ?? []).filter((l: any) => l.trade_id !== data.excludeTradeId).map((l: any) => l.vault_card_id));
-    const map = (r: any) => ({
-      id: r.id, name: r.name, image_url: r.image_url ?? null,
-      value: Number(r.market_price ?? r.estimated_value ?? 0),
-    });
     return {
       counterpart: { id: data.toUser, username: prof?.username ?? "user", avatar_url: prof?.avatar_url ?? null },
-      myCards: (mine ?? []).filter((r: any) => !locked.has(r.id)).map(map),
-      theirCards: theirVisible.filter((r: any) => !locked.has(r.id)).map(map),
+      myCards: (mine ?? []).filter((r: any) => !locked.has(r.id)).map(ownTradeCard),
+      theirCards: theirVisible.filter((r: any) => !locked.has(r.id)).map(partnerTradeCard),
     };
   });
 
@@ -113,7 +111,7 @@ export const listMyTrades = createServerFn({ method: "GET" })
 
     const [{ data: items }, { data: profiles }, { data: myRatings }] = await Promise.all([
       tradeIds.length
-        ? context.supabase.from("trade_items").select("*").in("trade_id", tradeIds)
+        ? context.supabase.from("trade_items").select(TRADE_ITEM_COLUMNS).in("trade_id", tradeIds)
         : Promise.resolve({ data: [] as any[] }),
       userIds.length
         ? supabaseAdmin.from("profiles").select("id, username, avatar_url").in("id", userIds)
@@ -273,7 +271,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     const { computeCollectionBooks } = await import("@/lib/collection.functions");
 
     const tcols =
-      "id, user_id, name, image_url, market_price, estimated_value, card_identity_id, tcg_set, tcg_number";
+      "id, user_id, name, image_url, card_identity_id, tcg_set, tcg_number"; // no valuations: matches are by card, never by worth
 
     // 1) What the user WANTS — from their wishlist.
     const { data: wl, error: wishlistError } = await db
@@ -326,7 +324,6 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
         vaultCardId: c.id,
         name: c.name,
         image: c.image_url ?? null,
-        value: Number(c.market_price ?? c.estimated_value ?? 0),
         reason,
       });
     };
@@ -423,8 +420,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
             vaultCardId: c.id,
             name: c.name,
             image: c.image_url ?? null,
-            value: Number(c.market_price ?? c.estimated_value ?? 0),
-          });
+              });
         });
       });
     }

@@ -278,7 +278,8 @@ function TradeCard({ t, actions }: { t: Trade; actions: React.ReactNode }) {
 }
 
 // ---------- Trade Builder ----------
-type BCard = { id: string; name: string; image_url: string | null; value: number };
+// Only the member's own cards carry a value; the other member's cards never do (tradePrivacy.ts).
+type BCard = { id: string; name: string; image_url: string | null; condition: string | null; grade: string | null; set: string | null; number: string | null; value?: number };
 
 function TradeBuilder({ toUser, initialCard, counterTradeId, onClose, onDone }: { toUser: string; initialCard?: string; counterTradeId?: string; onClose: () => void; onDone: () => void }) {
   const { user } = useAuth();
@@ -330,6 +331,7 @@ function TradeBuilder({ toUser, initialCard, counterTradeId, onClose, onDone }: 
         {q.error && <p role="alert" className="text-destructive">{q.error.message}</p>}
         {q.data && (
           <div className="space-y-4">
+            <p className="rounded-lg bg-muted/40 p-2 text-xs text-muted-foreground">Values shown on your own cards are private to you. The other member never sees them, and you do not see theirs — review each item and decide for yourself.</p>
             <CardPicker title="Your cards to offer" cards={q.data.myCards} picked={myPick} onToggle={(id) => toggle(myPick, setMyPick, id)} />
             <CardPicker title={`${cp?.username ?? "Their"}'s tradeable cards`} cards={q.data.theirCards} picked={theirPick} onToggle={(id) => toggle(theirPick, setTheirPick, id)} empty="This collector has no cards marked for trade." />
 
@@ -384,7 +386,10 @@ function CardPicker({ title, cards, picked, onToggle, empty }: {
                   <div className="flex aspect-[3/4] w-full items-center justify-center bg-muted text-xs">{c.name}</div>
                 )}
                 {on && <div className="absolute right-1 top-1 rounded-full bg-primary p-0.5 text-primary-foreground"><CheckCircle2 className="h-3.5 w-3.5" /></div>}
-                <div className="truncate p-1 text-[10px]">{c.name} {c.value ? `· ${money(c.value)}` : ""}</div>
+                <div className="p-1 text-[10px]">
+                  <div className="truncate">{c.name} {c.value ? `· ${money(c.value)}` : ""}</div>
+                  {(c.grade ?? c.condition ?? c.set) && <div className="truncate text-muted-foreground">{[c.grade ?? c.condition, c.set, c.number ? `#${c.number}` : null].filter(Boolean).join(" · ")}</div>}
+                </div>
               </button>
             );
           })}

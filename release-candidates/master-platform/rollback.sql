@@ -1,5 +1,8 @@
 -- Undoes every candidate in reverse order. Records in the new tables are removed with them, so export first
 -- if any exist. Existing tables keep all their rows; only the columns these candidates added are removed.
+-- 11 (restores the read rights recorded Dec 8 2026)
+REVOKE SELECT (id, trade_id, owner_side, owner_id, vault_card_id, card_name, card_image_url, created_at) ON public.trade_items FROM authenticated;
+GRANT SELECT ON public.trade_items TO anon, authenticated;
 -- 10 (the history of offers made while this was applied is removed with it; export first if any exists)
 DROP TRIGGER IF EXISTS zz_offer_history ON public.offers;
 DROP TRIGGER IF EXISTS zz_offer_history ON public.vault_offers;

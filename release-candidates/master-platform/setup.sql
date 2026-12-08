@@ -71,3 +71,9 @@ REVOKE ALL ON FUNCTION public.release_accepted_offer(uuid, uuid, text, text) FRO
 GRANT EXECUTE ON FUNCTION public.release_accepted_offer(uuid, uuid, text, text) TO service_role;
 CREATE POLICY "Users add own vault" ON public.vault_cards FOR INSERT TO public WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users delete own vault" ON public.vault_cards FOR DELETE TO public USING (auth.uid() = user_id);
+-- Live trade item rules (read-only copy, Dec 8 2026) so the trade value privacy candidate is rehearsed against them.
+ALTER TABLE public.trade_items ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Trade item participants view" ON public.trade_items FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.trades t WHERE t.id = trade_items.trade_id AND (t.from_user = auth.uid() OR t.to_user = auth.uid())));
+CREATE POLICY trade_items_staff_read ON public.trade_items FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
+CREATE POLICY "Workflow writes only INSERT" ON public.trade_items AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (false);
+CREATE POLICY "Trade item participants insert" ON public.trade_items FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM public.trades t WHERE t.id = trade_items.trade_id AND (t.from_user = auth.uid() OR t.to_user = auth.uid())));
