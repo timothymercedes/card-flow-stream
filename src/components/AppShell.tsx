@@ -13,7 +13,7 @@ import { HeaderSearch } from "@/components/HeaderSearch";
 import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
 import { moreMenuGroups } from "@/lib/navConfig";
-import { bottomTabs, pinnedItems, type NavLayout } from "@/lib/navLayout";
+import { bottomTabs, DESKTOP_LINK_TO, orderGroups, pinnedItems, type NavLayout } from "@/lib/navLayout";
 import { useNavLayout } from "@/hooks/useNavLayout";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -141,10 +141,11 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   });
 
   // Desktop nav: all primary + seller hub when applicable
-  const DESKTOP_VISIBLE = ["/", "/live", "/market", "/feed", "/shop", "/bazaar"];
+  // Home always leads; the links after it are the member's own choice and order (Appearance & Layout). A link left out moves into More.
+  const DESKTOP_VISIBLE: string[] = ["/", ...navLayout.desktop.map((k) => DESKTOP_LINK_TO[k])];
   // The homepage hero carries the one Sign Up button, so the top bar keeps only Sign In there.
   const onHome = loc.pathname === "/";
-  const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to));
+  const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to)).sort((a, b) => DESKTOP_VISIBLE.indexOf(a.to) - DESKTOP_VISIBLE.indexOf(b.to));
   const desktopMore = [
     ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to)),
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
@@ -683,7 +684,7 @@ function PlatformSheet({
   navLayout: NavLayout;
 }) {
   const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : undefined);
-  const groups = moreMenuGroups({ signedIn, username, isSeller });
+  const groups = orderGroups(moreMenuGroups({ signedIn, username, isSeller }), navLayout.groups);
   const pins = pinnedItems(navLayout, groups);
   const sections: MenuSection[] = [
     ...(pins.length ? [{ title: "Pinned", items: pins.map((i) => ({ to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label })) }] : []),

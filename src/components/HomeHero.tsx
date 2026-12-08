@@ -1,4 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { SmartSuggestions } from "@/components/SmartSuggestions";
+import { useRecentSearches } from "@/hooks/useSmartSearch";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Compass, Gavel, Lock, Package, Play, Radio, ShoppingBag, ShoppingCart, Store, Tag, UserPlus, Search } from "lucide-react";
@@ -69,6 +71,15 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
   const query = market ? market.query : ownQuery;
   const setQuery = market ? market.onQuery : setOwnQuery;
   const navigate = useNavigate();
+  const [suggest, setSuggest] = useState(false);
+  const marketHistory = useRecentSearches("market");
+  const runSearch = (term: string) => {
+    const words = term.trim();
+    setSuggest(false);
+    if (words) marketHistory.remember(words);
+    if (market) { market.onQuery(words); toSection(market.listingsId); }
+    else void navigate({ to: '/market', search: { q: words } });
+  };
   const division = "hero-pill min-w-0 justify-center";
   const part2 = t("home.headline_part_2");
   const cut = part2.lastIndexOf(" ");
@@ -91,8 +102,12 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
           </h1>
           <p className="mt-2 max-w-xl text-sm text-foreground/85 lg:text-base">{t("home.subheadline")}</p>
 
-          <form className="mt-4 flex w-full max-w-lg items-center gap-2" onSubmit={e => { e.preventDefault(); if (market) toSection(market.listingsId); else void navigate({ to: '/market', search: { q: query.trim() } }); }}>
-            <Input aria-label="Search products and collectibles" value={query} onChange={e => setQuery(e.target.value)} maxLength={200} placeholder="Search products, brands, stores…" />
+          {/* Marketplace Search: listings, categories, brands and sellers. */}
+          <form role="search" className="relative z-20 mt-4 flex w-full max-w-lg items-center gap-2" onSubmit={e => { e.preventDefault(); runSearch(query); }}>
+            <div className="relative min-w-0 flex-1">
+              <Input aria-label="Search products and collectibles" autoComplete="off" value={query} onChange={e => { setQuery(e.target.value); setSuggest(true); }} onFocus={() => setSuggest(true)} onBlur={() => window.setTimeout(() => setSuggest(false), 150)} onKeyDown={e => { if (e.key === 'Escape') setSuggest(false); }} maxLength={200} placeholder="Search products, brands, stores…" />
+              <SmartSuggestions scope="market" term={query} open={suggest} onPick={runSearch} onDone={() => setSuggest(false)} />
+            </div>
             <Button type="submit" size="icon" aria-label="Search marketplace"><Search /></Button>
           </form>
           <nav aria-label={t("home.hero_nav", "Shop, sell and bid")} className="mt-4 flex flex-wrap justify-center gap-2">

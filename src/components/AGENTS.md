@@ -49,3 +49,8 @@
 - Layout choices (Home sections, shortcuts, pins) are read through useHomeLayout/useNavLayout; the account copy in src/lib/accountLayout.ts is used only when VITE_ACCOUNT_LAYOUT_SYNC is "true", because its table is an unapplied candidate and the app must not query a table that does not exist.
 - Home Reel previews show the video only after a real frame was decoded (reelFrameUsable); otherwise ReelPoster stays, so an unsupported format never leaves a blank tile.
 - /protection states only protections in force; an approved policy that is not switched on goes in docs/development/protection-policy-register.md first, so members are never promised a safeguard that is not running.
+- Search suggestions come only from SmartSuggestions/useSmartSearch with a scope ("global" in HeaderSearch, "market" in the Marketplace hero); both scopes share the rules in src/lib/smartSearch.ts and read only through the public Marketplace search, the privacy-filtered people search and viewer-readable live shows, so a new box never needs its own visibility logic.
+- Spelling correction replaces a word only with one found on current listings or department names (correctQuery), and only after the typed words found nothing; a query is never changed by a guess.
+- Bids & Offers lists Marketplace auctions (MyBids) and Live Auctions (MyLiveBids) separately with their own labels; live rounds list only the round running now because a finished round becomes an order.
+- The computer top bar and More group order come from the same navLayout as the phone shortcuts; a top-bar link switched off falls into the top bar's More list, so no destination can be lost.
+

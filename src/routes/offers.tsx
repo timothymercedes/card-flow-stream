@@ -6,7 +6,7 @@ import { PageTitle } from "@/components/PageKit";
 import { useAuth } from "@/hooks/useAuth";
 import { MyListingOffers } from "@/components/MyListingOffers";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
-import { MyBids } from "@/components/MyBids";
+import { MyBids, MyLiveBids } from "@/components/MyBids";
 
 export const Route = createFileRoute("/offers")({
   component: BidsAndOffers,
@@ -39,7 +39,10 @@ function BidsAndOffers() {
           <>
             <section aria-labelledby="your-bids" className="space-y-3">
               <h2 id="your-bids" className="flex items-center gap-2 text-base font-bold"><Gavel className="h-4 w-4 text-primary" /> Your bids</h2>
+              <h3 className="text-sm font-bold">Marketplace auctions</h3>
               <MyBids userId={user.id} />
+              <h3 className="text-sm font-bold">Live Auctions</h3>
+              <MyLiveBids userId={user.id} />
             </section>
             <section aria-labelledby="offers-sent" className="space-y-3">
               <h2 id="offers-sent" className="text-base font-bold">Offers you sent</h2>

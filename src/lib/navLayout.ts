@@ -17,20 +17,67 @@ export const SHORTCUT_SLOTS = 4;
 export const MAX_PINS = 8;
 export const DEFAULT_SHORTCUTS: readonly NavShortcutKey[] = ["live", "market", "community", "chat"];
 
-export type NavLayout = { shortcuts: NavShortcutKey[]; pins: string[] };
-export const DEFAULT_NAV_LAYOUT: NavLayout = { shortcuts: [...DEFAULT_SHORTCUTS], pins: [] };
+// Desktop top bar: Home always comes first and the More menu always follows; the member chooses and orders the links between.
+// A link switched off here is not lost — it moves into the top bar's More menu.
+export const DESKTOP_LINK_KEYS = ["live", "market", "store", "bazaar", "community", "vault", "chat"] as const;
+export type DesktopLinkKey = (typeof DESKTOP_LINK_KEYS)[number];
+export const DESKTOP_LINK_TO: Record<DesktopLinkKey, string> = { live: "/live", market: "/market", store: "/shop", bazaar: "/bazaar", community: "/feed", vault: "/vault", chat: "/messages" };
+export const DESKTOP_LINK_LABEL: Record<DesktopLinkKey, string> = { live: "Live", market: "Market", store: "PB Store", bazaar: "PB Bazaar", community: "Community", vault: "Vault", chat: "Chat" };
+export const DEFAULT_DESKTOP_LINKS: readonly DesktopLinkKey[] = ["live", "market", "store", "bazaar", "community"];
+export const MAX_DESKTOP_LINKS = 6;
+
+// More menu: the approved groups, in the member's order. No group can be removed.
+export const MORE_GROUP_KEYS = ["personal", "collect", "shopping", "selling", "community", "account"] as const;
+export type MoreGroupKey = (typeof MORE_GROUP_KEYS)[number];
+
+export type NavLayout = { shortcuts: NavShortcutKey[]; pins: string[]; desktop: DesktopLinkKey[]; groups: MoreGroupKey[] };
+export const DEFAULT_NAV_LAYOUT: NavLayout = { shortcuts: [...DEFAULT_SHORTCUTS], pins: [], desktop: [...DEFAULT_DESKTOP_LINKS], groups: [...MORE_GROUP_KEYS] };
 
 const isShortcut = (v: unknown): v is NavShortcutKey => typeof v === "string" && (NAV_SHORTCUT_KEYS as readonly string[]).includes(v);
 
 /** Cleans a saved choice: always exactly four different valid shortcuts (gaps filled from the default order) and a short list of pins. */
 export function normalizeNavLayout(saved: unknown): NavLayout {
-  const raw = (saved && typeof saved === "object" ? saved : {}) as { shortcuts?: unknown; pins?: unknown };
+  const raw = (saved && typeof saved === "object" ? saved : {}) as { shortcuts?: unknown; pins?: unknown; desktop?: unknown; groups?: unknown };
   const shortcuts: NavShortcutKey[] = [];
   for (const k of Array.isArray(raw.shortcuts) ? raw.shortcuts : []) if (isShortcut(k) && !shortcuts.includes(k) && shortcuts.length < SHORTCUT_SLOTS) shortcuts.push(k);
   for (const k of [...DEFAULT_SHORTCUTS, ...NAV_SHORTCUT_KEYS]) if (shortcuts.length < SHORTCUT_SLOTS && !shortcuts.includes(k)) shortcuts.push(k);
   const pins: string[] = [];
   for (const k of Array.isArray(raw.pins) ? raw.pins : []) if (typeof k === "string" && k.length <= 40 && !pins.includes(k) && pins.length < MAX_PINS) pins.push(k);
-  return { shortcuts, pins };
+  // A saved desktop list is kept as chosen (even empty: Home and More still remain); with none saved the default applies.
+  let desktop: DesktopLinkKey[] = [...DEFAULT_DESKTOP_LINKS];
+  if (Array.isArray(raw.desktop)) {
+    desktop = [];
+    for (const k of raw.desktop) if (typeof k === "string" && (DESKTOP_LINK_KEYS as readonly string[]).includes(k) && !desktop.includes(k as DesktopLinkKey) && desktop.length < MAX_DESKTOP_LINKS) desktop.push(k as DesktopLinkKey);
+  }
+  const groups: MoreGroupKey[] = [];
+  for (const k of Array.isArray(raw.groups) ? raw.groups : []) if (typeof k === "string" && (MORE_GROUP_KEYS as readonly string[]).includes(k) && !groups.includes(k as MoreGroupKey)) groups.push(k as MoreGroupKey);
+  for (const k of MORE_GROUP_KEYS) if (!groups.includes(k)) groups.push(k);
+  return { shortcuts, pins, desktop, groups };
+}
+
+/** Moves one entry of a list up (-1) or down (+1); the ends stay where they are. */
+export function moveInList<T>(list: readonly T[], item: T, step: -1 | 1): T[] {
+  const from = list.indexOf(item), to = from + step;
+  const out = [...list];
+  const a = out[from], b = out[to];
+  if (from < 0 || to < 0 || to >= out.length || a === undefined || b === undefined) return out;
+  out[from] = b; out[to] = a;
+  return out;
+}
+
+/** Shows or hides a desktop link. A seventh link is refused so the top bar never overflows. */
+export function setDesktopLink(layout: NavLayout, key: DesktopLinkKey, show: boolean): { layout: NavLayout; full: boolean } {
+  const without = layout.desktop.filter((k) => k !== key);
+  if (!show) return { layout: { ...layout, desktop: without }, full: false };
+  if (layout.desktop.includes(key)) return { layout, full: false };
+  if (without.length >= MAX_DESKTOP_LINKS) return { layout, full: true };
+  return { layout: { ...layout, desktop: [...without, key] }, full: false };
+}
+
+/** The More menu groups in the member's order; a group the member's list does not name keeps its default place at the end. */
+export function orderGroups<T extends { key: string }>(groups: T[], order: readonly string[]): T[] {
+  const rank = (g: T) => { const i = order.indexOf(g.key); return i < 0 ? order.length : i; };
+  return groups.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i).map((x) => x.g);
 }
 
 /** Puts a shortcut in a slot. Choosing one that is already on the bar swaps the two, so the bar never shows a shortcut twice. */

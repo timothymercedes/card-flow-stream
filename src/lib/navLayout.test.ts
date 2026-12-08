@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { moreMenuGroups } from "./navConfig";
-import { DEFAULT_NAV_LAYOUT, MAX_PINS, bottomTabs, normalizeNavLayout, pinnedItems, setShortcut, togglePin } from "./navLayout";
+import { DEFAULT_NAV_LAYOUT, MAX_DESKTOP_LINKS, MAX_PINS, bottomTabs, moveInList, normalizeNavLayout, orderGroups, pinnedItems, setDesktopLink, setShortcut, togglePin } from "./navLayout";
 
 const who = { signedIn: true, username: "alice" };
 
@@ -33,5 +33,27 @@ describe("member-chosen navigation", () => {
     const l = normalizeNavLayout({ pins: ["vault", "seller-hub", "gone"] });
     expect(pinnedItems(l, moreMenuGroups({ ...who, isSeller: false })).map((i) => i.label)).toEqual(["My Vault"]);
     expect(pinnedItems(l, moreMenuGroups({ ...who, isSeller: true })).map((i) => i.label)).toEqual(["My Vault", "Seller Hub"]);
+  });
+  it("keeps the current desktop links by default and lets a member hide, show and reorder them", () => {
+    expect(DEFAULT_NAV_LAYOUT.desktop).toEqual(["live", "market", "store", "bazaar", "community"]);
+    const hidden = setDesktopLink(DEFAULT_NAV_LAYOUT, "bazaar", false).layout;
+    expect(hidden.desktop).toEqual(["live", "market", "store", "community"]);
+    expect(setDesktopLink(hidden, "vault", true).layout.desktop).toEqual(["live", "market", "store", "community", "vault"]);
+    expect(moveInList(hidden.desktop, "community", -1)).toEqual(["live", "market", "community", "store"]);
+    expect(moveInList(hidden.desktop, "live", -1)).toEqual(hidden.desktop);
+  });
+  it("never lets the desktop bar grow past its limit, and keeps an emptied bar empty", () => {
+    let l = DEFAULT_NAV_LAYOUT;
+    l = setDesktopLink(l, "vault", true).layout;
+    expect(l.desktop).toHaveLength(MAX_DESKTOP_LINKS);
+    expect(setDesktopLink(l, "chat", true).full).toBe(true);
+    expect(normalizeNavLayout({ desktop: [] }).desktop).toEqual([]);
+    expect(normalizeNavLayout({ desktop: ["admin", "live", "live"] }).desktop).toEqual(["live"]);
+  });
+  it("reorders More groups without ever dropping one", () => {
+    const l = normalizeNavLayout({ groups: ["shopping", "nonsense", "account"] });
+    expect(l.groups).toEqual(["shopping", "account", "personal", "collect", "selling", "community"]);
+    const titles = orderGroups(moreMenuGroups({ ...who, isSeller: false }), l.groups).map((g) => g.title);
+    expect(titles).toEqual(["Shopping", "Account & Support", "Personal Access", "Collect & Trade", "Selling & Activity", "Community"]);
   });
 });

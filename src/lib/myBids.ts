@@ -56,3 +56,23 @@ export function myBidEntries(bids: MyBidRow[], listings: BidListing[], userId: s
   const end = (e: MyBidEntry) => (e.listing?.auction_ends_at ? new Date(e.listing.auction_ends_at).getTime() : Number.MAX_SAFE_INTEGER);
   return out.sort((a, b) => (a.open !== b.open ? (a.open ? -1 : 1) : a.open ? end(a) - end(b) : b.lastBidAt.localeCompare(a.lastBidAt)));
 }
+
+// ---- Live Auction bids (inside a live show). Kept apart from Marketplace auctions: a live round lasts seconds or
+// minutes, so only bids in the round that is running right now are "open"; a finished round becomes an order if won.
+export type LiveBidRow = { stream_id: string; amount: number; round_number: number | null; created_at: string };
+export type LiveBidShow = { id: string; title: string; is_active: boolean; round_number: number; current_bid: number | null; current_bidder_id: string | null; current_item: string | null; item_image_url: string | null; ends_at: string | null };
+export type LiveBidEntry = { streamId: string; show: LiveBidShow; myBid: number; lastBidAt: string; state: "highest" | "outbid" };
+
+/** One entry per live show for the round running now: the member's own highest bid in that round, and whether it leads. */
+export function liveBidEntries(bids: LiveBidRow[], shows: LiveBidShow[], userId: string): LiveBidEntry[] {
+  const out: LiveBidEntry[] = [];
+  for (const show of shows) {
+    if (!show.is_active) continue;
+    const mine = bids.filter((b) => b.stream_id === show.id && b.round_number === show.round_number);
+    if (mine.length === 0) continue;
+    const myBid = Math.max(...mine.map((b) => Number(b.amount)));
+    const lastBidAt = mine.reduce((latest, b) => (b.created_at > latest ? b.created_at : latest), "");
+    out.push({ streamId: show.id, show, myBid, lastBidAt, state: show.current_bidder_id === userId ? "highest" : "outbid" });
+  }
+  return out.sort((a, b) => b.lastBidAt.localeCompare(a.lastBidAt));
+}
