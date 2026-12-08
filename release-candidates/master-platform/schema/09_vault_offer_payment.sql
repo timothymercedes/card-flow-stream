@@ -83,7 +83,11 @@ BEGIN
     IF o.paid_at IS NOT NULL THEN RETURN NULL; END IF;                         -- a repeated notice changes nothing
     IF o.status <> 'accepted' OR EXISTS (SELECT 1 FROM public.vault_offer_items i JOIN public.vault_cards v ON v.id = i.card_id
           WHERE i.offer_id = o.id AND (v.reserved_offer_id IS DISTINCT FROM o.id OR coalesce(v.is_sold, false))) THEN
-      RAISE EXCEPTION 'Vault offer % is no longer held; this payment must be reviewed, not recorded as a sale', o.id;
+      -- The hold ended before this payment arrived. The payment is not refused and nothing is sold: it is
+      -- recorded for refund recovery (08b) so the buyer is never left charged without a documented resolution.
+      PERFORM public.record_payment_recovery('unknown', coalesce(NEW.stripe_payment_intent_id, 'order:' || NEW.id::text), 'hold_lost', NEW.buyer_id,
+        round(NEW.amount * 100)::bigint, NEW.seller_id, NEW.id, NULL, o.id, NULL, jsonb_build_object('offer_status', o.status));
+      RETURN NULL;
     END IF;
     UPDATE public.vault_cards v SET is_sold = true, status = 'sold', sold_at = now(), accept_offers = false WHERE v.reserved_offer_id = o.id;
     UPDATE public.vault_offers SET paid_at = now(), updated_at = now() WHERE id = o.id;

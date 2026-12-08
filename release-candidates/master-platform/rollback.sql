@@ -1,5 +1,15 @@
 -- Undoes every candidate in reverse order. Records in the new tables are removed with them, so export first
 -- if any exist. Existing tables keep all their rows; only the columns these candidates added are removed.
+-- 13
+DROP TRIGGER IF EXISTS zzz_vault_restore_open_cases ON public.orders;
+DROP FUNCTION IF EXISTS public.resolve_vault_restore(uuid, text, text), public.vault_restore_open_cases(), public.vault_restore_apply(uuid, uuid);
+DROP TABLE IF EXISTS public.vault_restore_cases;
+DROP FUNCTION IF EXISTS public.vault_restore_block_change();
+-- 12
+DROP TRIGGER IF EXISTS zz_listing_bid_closes_offers ON public.listing_bids;
+DROP TRIGGER IF EXISTS trg_offers_refuse_on_bid_auction ON public.offers;
+DROP TRIGGER IF EXISTS zz_listing_auction_bid_lock ON public.listings;
+DROP FUNCTION IF EXISTS public.listing_bid_closes_offers(), public.offers_refuse_on_bid_auction(), public.listing_auction_bid_lock(), public.listing_has_live_bid(uuid);
 -- 11 (restores the read rights recorded Dec 8 2026)
 REVOKE SELECT (id, trade_id, owner_side, owner_id, vault_card_id, card_name, card_image_url, created_at) ON public.trade_items FROM authenticated;
 GRANT SELECT ON public.trade_items TO anon, authenticated;
@@ -103,3 +113,9 @@ DROP TABLE IF EXISTS public.vault_heart_notices, public.vault_card_hearts;
 -- 01: back to the state read on Dec 8 2026 (visitors and members may read every column; row rules still apply)
 DROP FUNCTION IF EXISTS public.my_vault_cards();
 GRANT SELECT ON public.vault_cards TO anon, authenticated;
+-- 08b (after 09 is gone: its payment outcome function is the only caller)
+DROP FUNCTION IF EXISTS public.advance_payment_recovery(uuid, text, text, bigint, text),
+  public.record_payment_recovery(text, text, text, uuid, bigint, uuid, uuid, uuid, uuid, uuid, jsonb), public.payment_recovery_notify(uuid, text);
+DROP TABLE IF EXISTS public.payment_recovery_events, public.payment_recovery_cases;
+DROP FUNCTION IF EXISTS public.payment_recovery_block_change();
+

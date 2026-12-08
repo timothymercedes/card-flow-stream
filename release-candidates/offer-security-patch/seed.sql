@@ -1,0 +1,23 @@
+-- Invented people and listings only.
+SET session_replication_role = replica;
+INSERT INTO auth.users(id) VALUES ('00000000-0000-0000-0000-000000000005'), ('00000000-0000-0000-0000-000000000006'), ('00000000-0000-0000-0000-000000000008');
+INSERT INTO public.profiles(id, username, is_demo) VALUES ('00000000-0000-0000-0000-000000000005','sally',false), ('00000000-0000-0000-0000-000000000006','buyerx',false), ('00000000-0000-0000-0000-000000000008','stranger',false);
+INSERT INTO public.notification_preferences(user_id) VALUES ('00000000-0000-0000-0000-000000000005'), ('00000000-0000-0000-0000-000000000006'), ('00000000-0000-0000-0000-000000000008');
+INSERT INTO public.listings(id, seller_id, title, channel, visibility, is_demo, price, quantity, accepts_offers, is_auction, listing_type, auction_status, starting_bid, current_bid, auction_ends_at) VALUES
+ ('00000000-0000-0000-0000-000000000a01','00000000-0000-0000-0000-000000000005','before: offers','marketplace','public',false,100,1,true,false,'buy_now','active',NULL,NULL,NULL),
+ ('00000000-0000-0000-0000-000000000a02','00000000-0000-0000-0000-000000000005','before: auction','marketplace','public',false,100,1,true,true,'auction','active',10,10,now() + interval '1 day'),
+ ('00000000-0000-0000-0000-000000000b01','00000000-0000-0000-0000-000000000005','after: offers','marketplace','public',false,100,1,true,false,'buy_now','active',NULL,NULL,NULL),
+ ('00000000-0000-0000-0000-000000000b02','00000000-0000-0000-0000-000000000005','after: auction','marketplace','public',false,100,1,true,true,'auction','active',10,10,now() + interval '1 day'),
+ ('00000000-0000-0000-0000-000000000b03','00000000-0000-0000-0000-000000000005','after: accept flow','marketplace','public',false,100,1,true,false,'buy_now','active',NULL,NULL,NULL),
+ ('00000000-0000-0000-0000-000000000b04','00000000-0000-0000-0000-000000000005','after: bulk decline','marketplace','public',false,100,1,true,false,'buy_now','active',NULL,NULL,NULL),
+ ('00000000-0000-0000-0000-000000000b05','00000000-0000-0000-0000-000000000005','after: buy now','marketplace','public',false,100,1,true,true,'auction','active',10,10,now() + interval '1 day');
+INSERT INTO public.offers(id, listing_id, buyer_id, buyer_username, seller_id, amount, status, expires_at) VALUES
+ ('00000000-0000-0000-0000-00000000a101','00000000-0000-0000-0000-000000000a01','00000000-0000-0000-0000-000000000006','buyerx','00000000-0000-0000-0000-000000000005',40,'pending',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b101','00000000-0000-0000-0000-000000000b01','00000000-0000-0000-0000-000000000006','buyerx','00000000-0000-0000-0000-000000000005',40,'pending',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b102','00000000-0000-0000-0000-000000000b01','00000000-0000-0000-0000-000000000008','stranger','00000000-0000-0000-0000-000000000005',45,'rejected',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b103','00000000-0000-0000-0000-000000000b03','00000000-0000-0000-0000-000000000006','buyerx','00000000-0000-0000-0000-000000000005',60,'pending',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b104','00000000-0000-0000-0000-000000000b03','00000000-0000-0000-0000-000000000008','stranger','00000000-0000-0000-0000-000000000005',55,'pending',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b105','00000000-0000-0000-0000-000000000b04','00000000-0000-0000-0000-000000000006','buyerx','00000000-0000-0000-0000-000000000005',30,'pending',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b106','00000000-0000-0000-0000-000000000b04','00000000-0000-0000-0000-000000000008','stranger','00000000-0000-0000-0000-000000000005',31,'pending',now() + interval '6 hours'),
+ ('00000000-0000-0000-0000-00000000b107','00000000-0000-0000-0000-000000000b01','00000000-0000-0000-0000-000000000006','buyerx','00000000-0000-0000-0000-000000000005',41,'pending',now() - interval '1 hour');
+SET session_replication_role = origin;

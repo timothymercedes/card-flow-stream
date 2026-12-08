@@ -77,3 +77,9 @@ CREATE POLICY "Trade item participants view" ON public.trade_items FOR SELECT TO
 CREATE POLICY trade_items_staff_read ON public.trade_items FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
 CREATE POLICY "Workflow writes only INSERT" ON public.trade_items AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (false);
 CREATE POLICY "Trade item participants insert" ON public.trade_items FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM public.trades t WHERE t.id = trade_items.trade_id AND (t.from_user = auth.uid() OR t.to_user = auth.uid())));
+-- Live trade-lock closing of a listing (function is in the snapshot; the trigger is not).
+DO $d$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.trade_card_locks'::regclass AND tgfoid = 'public.listing_close_on_trade_lock()'::regprocedure) THEN
+    CREATE TRIGGER trg_listing_close_on_trade_lock AFTER INSERT ON public.trade_card_locks FOR EACH ROW EXECUTE FUNCTION public.listing_close_on_trade_lock();
+  END IF;
+END $d$;

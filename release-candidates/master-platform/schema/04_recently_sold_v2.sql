@@ -33,6 +33,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND NOT o.is_giveaway
       AND (o.listing_id IS NOT NULL OR o.stream_id IS NOT NULL OR o.vault_offer_id IS NOT NULL)
       -- a sale agreed inside a Vault is shown only when every item in it is one any visitor may see
+      -- and only when the sale really completed (a payment that arrived after its hold ended is being refunded, not sold)
+      AND (o.vault_offer_id IS NULL OR EXISTS (SELECT 1 FROM public.vault_offers vo WHERE vo.id = o.vault_offer_id AND vo.paid_at IS NOT NULL))
       AND (o.vault_offer_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.vault_offer_items vi JOIN public.vault_cards vc ON vc.id = vi.card_id
              WHERE vi.offer_id = o.vault_offer_id AND NOT public.vault_card_visible_to(vc.user_id, vc.visibility, NULL)))
       AND (o.listing_id IS NULL OR (l.id IS NOT NULL AND NOT l.is_demo AND l.visibility = 'public' AND l.channel IN ('marketplace', 'pb_store')))

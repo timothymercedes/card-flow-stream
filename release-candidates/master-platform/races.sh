@@ -56,3 +56,10 @@ sleep 0.4
 ( $M -c "$(J service_role '') INSERT INTO public.listings(seller_id, title, channel, visibility, price, vault_card_id) VALUES ('$VE', 'same item', 'marketplace', 'public', 10, '00000000-0000-0000-0000-000000000306'); INSERT INTO public.race_out VALUES ('listed'); COMMIT;" >/dev/null 2>&1 ) &
 wait
 RUN "race: a Vault offer is accepted while the same item is being listed, the item is sold one way only" service_role "" "SELECT string_agg(v, ',' ORDER BY v) || '|' || (SELECT count(*) FROM public.listings WHERE vault_card_id = '00000000-0000-0000-0000-000000000306') FROM public.race_out" "offer:accepted|0"
+# Auction protection: an offer being accepted at the same moment as the first bid. Exactly one may win.
+J5="set request.jwt.claims = '{\"role\":\"authenticated\",\"sub\":\"00000000-0000-0000-0000-000000000005\"}'; set role authenticated;"
+JF="set request.jwt.claims = '{\"role\":\"authenticated\",\"sub\":\"00000000-0000-0000-0000-00000000000f\"}'; set role authenticated;"
+( $M -c "$J5 select public.accept_listing_offer('00000000-0000-0000-0000-000000003256');" >/dev/null 2>&1 ) &
+( $M -c "$JF select public.place_listing_bid('00000000-0000-0000-0000-000000000255', 12);" >/dev/null 2>&1 ) &
+wait
+$M -c "SELECT public.t('R.10 an offer accepted at the same moment as the first bid: the item goes one way only, never both', 'service_role', NULL, \$q\$SELECT ((closed_by = 'offer')::int + (EXISTS (SELECT 1 FROM public.listing_bids b WHERE b.listing_id = l.id))::int)::text FROM public.listings l WHERE l.id = '00000000-0000-0000-0000-000000000255'\$q\$, '1');" >/dev/null
