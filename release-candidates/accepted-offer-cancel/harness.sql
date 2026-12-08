@@ -25,13 +25,13 @@ CREATE TABLE results (n serial, name text, ok boolean); CREATE TABLE results2 (v
 CREATE FUNCTION t(_name text, _ok boolean) RETURNS void LANGUAGE sql AS $$ INSERT INTO results(name, ok) VALUES (_name, COALESCE(_ok,false)) $$;
 CREATE FUNCTION fails(_sql text) RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN EXECUTE _sql; RETURN false; EXCEPTION WHEN OTHERS THEN RETURN true; END $$;
 CREATE TABLE c (name text, listing uuid, offer uuid, ord uuid, buyer uuid, seller uuid, other uuid);
--- One case: an $11.25 listing whose $2.00 offer was accepted, with its unpaid order in the buyer's cart.
+-- One case: a $94.33 listing whose $2.00 offer was accepted, with its unpaid order in the buyer's cart.
 CREATE FUNCTION reset_case(_name text, _with_order boolean DEFAULT true, _intent text DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE l uuid; o uuid; r uuid; b uuid := gen_random_uuid(); s uuid := gen_random_uuid();
 BEGIN
   DELETE FROM c; DELETE FROM notifications; DELETE FROM orders; DELETE FROM results2;
   INSERT INTO listings(seller_id,title,description,price,image_url,product_details,closed_at,closed_by,closed_winner_id)
-    VALUES (s,'Dark Dugtrio','Near mint',11.25,'https://x/1.jpg','{"photos":["a","b"]}',now(),'offer',b) RETURNING id INTO l;
+    VALUES (s,'Dark Dugtrio','Near mint',94.33,'https://x/1.jpg','{"photos":["a","b"]}',now(),'offer',b) RETURNING id INTO l;
   INSERT INTO offers(listing_id,buyer_id,seller_id,amount,status) VALUES (l,b,s,2.00,'accepted') RETURNING id INTO o;
   IF _with_order THEN INSERT INTO orders(listing_id,buyer_id,seller_id,amount,shipping_amount,stripe_payment_intent_id) VALUES (l,b,s,2.80,0.80,_intent) RETURNING id INTO r; END IF;
   INSERT INTO c VALUES (_name,l,o,r,b,s,gen_random_uuid());

@@ -241,6 +241,12 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       if ((await findSoldOrderIds(supabaseAdmin, orderRows as any[])).length > 0) throw new Error(CART_SOLD_MESSAGE);
     }
+    // Accepted offers: the item is charged at the offer, never the listing price, and only inside its payment time.
+    {
+      const { assertOfferOrdersPayable } = await import("./acceptedOfferCheckout.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await assertOfferOrdersPayable(supabaseAdmin, userId, orderRows as any[]);
+    }
     // Shipping rules: one combined, rule-based shipping charge per seller package.
     {
       const { applyCombinedShipping } = await import("./shippingEnforce.server");
@@ -434,7 +440,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;
 
     // The itemized charge: its lines must add up to exactly what is charged, or the payment does not start.
-    const { itemizedCharge } = await import("./checkoutBreakdown");
+    const { itemizedCharge, stripeLineItems } = await import("./checkoutBreakdown");
     const breakdown = itemizedCharge({
       itemsCents: fees.subtotalCents, shippingCents: totalShippingCents, taxCents: totalTaxCents, insuranceCents,
       platformFeeCents: fees.platformFee, intlFeeCents: fees.intlFee, processingFeeCents: Number((fees as any).buyerProcessingFee ?? 0),
@@ -460,7 +466,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       ui_mode: "embedded_page", mode: "payment", customer: customer.id,
       return_url: data.returnUrl,
       // One line per part of the charge, so the payment page shows the same breakdown as the order.
-      line_items: breakdown.filter((l) => l.cents > 0).map((l) => ({ price_data: { currency: "usd", product_data: { name: l.key === "items" ? (orderRows.map(o => o.title).join(", ").slice(0, 250) || l.label) : l.label }, unit_amount: l.cents }, quantity: 1 })),
+      line_items: stripeLineItems(breakdown, orderRows.map(o => o.title).join(", ")),
       payment_intent_data: {
         description: orderRows.map(o => o.title).join(", ").slice(0, 250),
         ...(data.environment === "live" ? { application_fee_amount: applicationFeeWithTax, transfer_data: { destination: (sellerAcct as any).stripe_account_id } } : {}),

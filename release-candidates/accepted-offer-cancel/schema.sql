@@ -1,4 +1,5 @@
--- Accepted-offer release: lets the buyer cancel an accepted Marketplace offer before paying.
+-- Accepted-offer release: lets the buyer cancel an accepted Marketplace offer before paying, and lets the
+-- timed check release one that stayed unpaid for 30 minutes.
 -- NOT APPLIED. Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
 -- No table, column, row, access rule, fee, commission, tax or shipping rule is changed.
 
@@ -8,7 +9,7 @@ ALTER TABLE public.offers ADD CONSTRAINT offers_status_check_v2
 ALTER TABLE public.offers DROP CONSTRAINT offers_status_check;
 
 -- 2. Release an accepted offer and put the listing back on the Marketplace, in one transaction.
---    _buyer_id      : the verified signed-in buyer (server passes it; NULL only for the future 30-minute expiry job)
+--    _buyer_id      : the verified signed-in buyer (server passes it; NULL only for the timed 30-minute release)
 --    _reason        : 'buyer_cancelled' or 'expired'
 --    _expected_intent: the Stripe payment the server has just confirmed cancelled (or NULL when none was started).
 --                     If the order now carries a different payment, a checkout began meanwhile and nothing is released.
@@ -27,6 +28,10 @@ BEGIN
   IF _o.status <> 'accepted' THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_accepted'); END IF;
   IF _l.closed_at IS NULL OR _l.closed_by IS DISTINCT FROM 'offer' OR _l.closed_winner_id IS DISTINCT FROM _o.buyer_id THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'not_reserved');
+  END IF;
+  -- The timed release is refused inside the database too until the full 30 minutes have passed since the offer was accepted.
+  IF _reason = 'expired' AND _l.closed_at > now() - interval '30 minutes' THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'not_due');
   END IF;
   -- Every order this buyer has for the listing is locked and inspected before anything changes.
   FOR _ord IN SELECT id, payment_status, stripe_payment_intent_id FROM public.orders

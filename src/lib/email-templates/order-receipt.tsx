@@ -4,7 +4,7 @@ import type { TemplateEntry } from './registry'
 
 const SITE_URL = 'https://pullbidlive.com'
 
-interface Line { orderNumber: string; title: string; amount: string }
+interface Line { orderNumber: string; title: string; amount: string; parts?: Array<{ label: string; amount: string }> }
 interface Props { username?: string; lines?: Line[]; total?: string; division?: string; ordersPath?: string; evidenceNote?: boolean }
 
 const OrderReceipt = ({ username, lines = [], total, division = 'Marketplace', ordersPath = '/orders', evidenceNote = false }: Props) => (
@@ -20,7 +20,7 @@ const OrderReceipt = ({ username, lines = [], total, division = 'Marketplace', o
         </Section>
         <Section style={card}>
           {lines.map((l) => (
-            <Text key={l.orderNumber + l.title} style={row}><strong style={mono}>{l.orderNumber}</strong><br />{l.title} — {l.amount}</Text>
+            <Text key={l.orderNumber + l.title} style={row}><strong style={mono}>{l.orderNumber}</strong><br />{l.title} — {l.amount}{(l.parts ?? []).map((p) => <React.Fragment key={p.label}><br /><span style={part}>{p.label}: {p.amount}</span></React.Fragment>)}</Text>
           ))}
           {total && <><Hr style={hr} /><Text style={totalStyle}>Total paid: {total}</Text></>}
         </Section>
@@ -38,7 +38,7 @@ export const template = {
   component: OrderReceipt,
   subject: (d: Record<string, any>) => `Payment confirmed${d?.lines?.[0]?.orderNumber ? ` — ${d.lines[0].orderNumber}` : ''}`,
   displayName: 'Payment receipt',
-  previewData: { username: 'collector', division: 'Marketplace', total: '$42.50', lines: [{ orderNumber: 'PB-20261130-4821', title: 'Charizard Holo PSA 9', amount: '$42.50' }] },
+  previewData: { username: 'collector', division: 'Marketplace', total: '$42.50', lines: [{ orderNumber: 'PB-20261130-4821', title: 'Charizard Holo PSA 9', amount: '$42.50', parts: [{ label: 'Item', amount: '$35.00' }, { label: 'Shipping', amount: '$4.75' }, { label: 'Sales tax', amount: '$1.20' }, { label: 'Card processing fee', amount: '$1.55' }] }] },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif' }
@@ -49,6 +49,7 @@ const h1 = { color: '#ffffff', fontSize: '24px', fontWeight: 800 as const, margi
 const heroText = { color: '#d1e7df', fontSize: '15px', lineHeight: '1.5', margin: 0 }
 const card = { border: '1px solid #e5e7eb', borderRadius: '12px', padding: '8px 20px', backgroundColor: '#fafafa' }
 const row = { fontSize: '14px', color: '#374151', lineHeight: '1.5', margin: '12px 0' }
+const part = { color: '#6b7280', fontSize: '13px' }
 const mono = { fontFamily: 'monospace', color: '#059669' }
 const totalStyle = { fontSize: '16px', fontWeight: 700 as const, color: '#111827', margin: '8px 0' }
 const button = { backgroundColor: '#10b981', color: '#ffffff', borderRadius: '999px', padding: '12px 28px', fontWeight: 700 as const, fontSize: '15px', textDecoration: 'none' }

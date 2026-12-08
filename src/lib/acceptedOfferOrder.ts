@@ -31,7 +31,16 @@ export function orderItemCents(order: { amount: number | string; shipping_amount
   return Math.max(0, Math.round(Number(order.amount) * 100) - Math.round(Number(order.shipping_amount || 0) * 100));
 }
 
-export type AcceptedOfferCartInfo = { offerCents: number; listPriceCents: number | null };
+export type AcceptedOfferCartInfo = {
+  offerCents: number; listPriceCents: number | null;
+  /** Set by the server for cart items: which listing the offer is on, and when it must be paid by (null = no time limit). */
+  listingId?: string; payBy?: string | null;
+};
+
+/** An accepted-offer order may never be charged more than the offer for the item itself. */
+export function offerOrderWithinOffer(order: { amount: number | string; shipping_amount?: number | string | null }, offerAmount: number | string): boolean {
+  return orderItemCents(order) <= Math.round(Number(offerAmount) * 100);
+}
 
 /**
  * What the cart shows for an accepted offer: the offer is the price; the listing's own price is

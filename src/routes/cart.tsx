@@ -23,6 +23,7 @@ import { INTL_PROCESSING_FEE_RATE } from "@/lib/marketplaceFeeRates";
 import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { useServerFn } from "@tanstack/react-start";
 import { syncCartShipping } from "@/lib/cartShipping.functions";
+import { cancelAcceptedOffer } from "@/lib/acceptedOfferCheckout.functions";
 import { CART_SOLD_MESSAGE, payableCartTotals } from "@/lib/cartAvailability";
 import { orderItemCents, type CartAcceptedOffers } from "@/lib/acceptedOfferOrder";
 import { useRealtimeChannel } from "@/lib/realtime";
@@ -52,6 +53,17 @@ function Cart() {
   const [offers, setOffers] = useState<CartAcceptedOffers>({ byOrderId: {}, needAddress: [] });
   const soldSeen = useRef<Set<string>>(new Set());
   const syncShipping = useServerFn(syncCartShipping);
+  const cancelOffer = useServerFn(cancelAcceptedOffer);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  async function cancelAccepted(listingId: string, title: string) {
+    if (!window.confirm(`Cancel your accepted offer on "${title}"? You will not be charged and the item goes back on sale.`)) return;
+    setCancelling(listingId);
+    try {
+      const r = await cancelOffer({ data: { listingId } });
+      if (r.ok) { toast.success(r.message); setCheckoutSeller(null); } else toast.error(r.message);
+    } catch { toast.error("The offer could not be cancelled. Nothing was changed; please try again."); }
+    finally { setCancelling(null); void load(); }
+  }
   async function load() {
     if (!user) return;
     // Combine shipping per seller and apply card/package rules before showing totals.
@@ -330,10 +342,13 @@ function Cart() {
                           </> : offer ? <>
                             <span data-testid="cart-offer-price" className="font-bold text-foreground">${(orderItemCents(o) / 100).toFixed(2)}</span>
                             {offer.listPriceCents != null && <span data-testid="cart-offer-list-price"> · was listed at <span className="line-through">${(offer.listPriceCents / 100).toFixed(2)}</span></span>}
+                            {offer.payBy && <span data-testid="cart-offer-pay-by" className="block font-semibold text-amber-600 dark:text-amber-400">Pay by {new Date(offer.payBy).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} or this offer is released</span>}
                           </> : <>${Number(o.amount).toFixed(2)}</>}
                         </p>
                       </div>
-                      {offer && !isSold ? <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">Held for you</span> : <button onClick={() => removeItem(o.id)} className={isSold ? "min-h-9 shrink-0 rounded-lg bg-destructive px-3 text-[11px] font-bold text-destructive-foreground" : "rounded-full p-1.5 hover:bg-muted"} aria-label={isSold ? `Remove sold item ${o.title}` : "Remove"}>
+                      {offer && !isSold ? (offer.listingId
+                        ? <button data-testid="cart-cancel-offer" disabled={cancelling === offer.listingId} onClick={() => cancelAccepted(offer.listingId as string, o.title ?? "this item")} className="min-h-9 shrink-0 rounded-lg border border-border px-3 text-[11px] font-bold text-foreground hover:bg-muted disabled:opacity-60">{cancelling === offer.listingId ? "Cancelling…" : "Cancel offer"}</button>
+                        : <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">Held for you</span>) : <button onClick={() => removeItem(o.id)} className={isSold ? "min-h-9 shrink-0 rounded-lg bg-destructive px-3 text-[11px] font-bold text-destructive-foreground" : "rounded-full p-1.5 hover:bg-muted"} aria-label={isSold ? `Remove sold item ${o.title}` : "Remove"}>
                         {isSold ? "Remove" : <X className="h-3.5 w-3.5" />}
                       </button>}
                     </div>

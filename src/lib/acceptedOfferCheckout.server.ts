@@ -1,9 +1,13 @@
 // Server-only: the unpaid order behind an accepted Marketplace offer, and what the cart shows for it.
-import { acceptedOfferCartInfo, offerOrderAmounts, orderItemCents, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
+import { acceptedOfferCartInfo, offerOrderAmounts, offerOrderWithinOffer, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
+import { offerPastDeadline, offerPayDeadline } from "./acceptedOfferRelease";
+
+export const OFFER_EXPIRED_MESSAGE = "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.";
+const expirySetting = () => process.env["ACCEPTED_OFFER_EXPIRY_FROM"];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
-const LISTING_COLUMNS = "id,seller_id,channel,closed_by,closed_winner_id,shipping_price,title,image_url,price,buy_now_price";
+const LISTING_COLUMNS = "id,seller_id,channel,closed_by,closed_winner_id,closed_at,shipping_price,title,image_url,price,buy_now_price";
 
 async function syncSellerShipping(admin: Db, userId: string, sellerId: string) {
   try {
@@ -28,13 +32,15 @@ export async function ensureAcceptedOfferOrder(admin: Db, userId: string, listin
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   const check = validateAcceptedOffer({ offer, listing, callerId: userId });
   if (!check.ok) return { error: check.reason };
+  // Once the 30-minute payment time has run out the offer can no longer be paid; the timed release puts the item back on sale.
+  if (offerPastDeadline(listing.closed_at, expirySetting(), Date.now())) return { error: OFFER_EXPIRED_MESSAGE };
 
   const { data: existing } = await admin.from("orders")
     .select("id,payment_status,amount,shipping_amount").eq("listing_id", listingId).eq("buyer_id", userId)
     .in("payment_status", ["awaiting_payment", "paid"]).limit(1).maybeSingle();
   if (existing) {
     // The item part of an unpaid offer order is always exactly the accepted offer, never the listing price.
-    if (existing.payment_status === "awaiting_payment" && orderItemCents(existing) !== Math.round(check.amount * 100)) {
+    if (existing.payment_status === "awaiting_payment" && !offerOrderWithinOffer(existing, check.amount)) {
       const fixed = offerOrderAmounts(check.amount, Number(existing.shipping_amount || 0));
       await admin.from("orders").update(fixed).eq("id", existing.id).eq("payment_status", "awaiting_payment");
     }
@@ -86,18 +92,40 @@ export async function loadCartAcceptedOffers(admin: Db, userId: string): Promise
   for (const l of listings) {
     const offer = (offers ?? []).find((o: { listing_id: string }) => o.listing_id === l.id);
     if (!offer) continue;
-    const info = acceptedOfferCartInfo(offer.amount, l);
+    const info = { ...acceptedOfferCartInfo(offer.amount, l), listingId: l.id as string, payBy: offerPayDeadline(l.closed_at, expirySetting())?.toISOString() ?? null };
     const mine = (orders ?? []).filter((o: { listing_id: string }) => o.listing_id === l.id);
     let unpaid = mine.find((o: { payment_status: string }) => o.payment_status === "awaiting_payment");
     if (!unpaid && mine.length === 0) {
       const made = await ensureAcceptedOfferOrder(admin, userId, l.id, { onlyWhenNew: true });
       if ("orderId" in made && !made.alreadyPaid) unpaid = { id: made.orderId };
       else if ("needsAddress" in made && made.needsAddress) out.needAddress.push({ ...info, listingId: l.id, title: l.title ?? "Item", imageUrl: l.image_url ?? null });
-    } else if (unpaid && orderItemCents(unpaid) !== info.offerCents) {
+    } else if (unpaid && !offerOrderWithinOffer(unpaid, offer.amount)) {
       const fixed = offerOrderAmounts(info.offerCents / 100, Number(unpaid.shipping_amount || 0));
       await admin.from("orders").update(fixed).eq("id", unpaid.id).eq("payment_status", "awaiting_payment");
     }
     if (unpaid) out.byOrderId[unpaid.id as string] = info;
   }
   return out;
+}
+
+/**
+ * Last check before a payment starts: an order that belongs to an accepted offer is charged the offer for the
+ * item, never the listing price, and cannot be paid once its 30-minute payment time has run out.
+ */
+export async function assertOfferOrdersPayable(admin: Db, userId: string, orders: Array<{ id: string; listing_id?: string | null; stream_id?: string | null; amount: number | string; shipping_amount?: number | string | null }>, nowMs = Date.now()): Promise<void> {
+  const ids = [...new Set(orders.filter((o) => o.listing_id && !o.stream_id).map((o) => o.listing_id as string))];
+  if (!ids.length) return;
+  const { data: listings, error } = await admin.from("listings").select("id,closed_at").in("id", ids).eq("closed_by", "offer").eq("closed_winner_id", userId);
+  if (error) throw new Error("Your accepted offer could not be checked. Nothing was charged; please try again.");
+  if (!listings?.length) return;
+  const { data: offers, error: offerError } = await admin.from("offers").select("listing_id,amount").in("listing_id", listings.map((l: { id: string }) => l.id)).eq("buyer_id", userId).eq("status", "accepted");
+  if (offerError) throw new Error("Your accepted offer could not be checked. Nothing was charged; please try again.");
+  for (const l of listings as Array<{ id: string; closed_at: string | null }>) {
+    const offer = (offers ?? []).find((o: { listing_id: string }) => o.listing_id === l.id);
+    if (!offer) continue;
+    if (offerPastDeadline(l.closed_at, expirySetting(), nowMs)) throw new Error(OFFER_EXPIRED_MESSAGE);
+    for (const o of orders.filter((x) => x.listing_id === l.id)) {
+      if (!offerOrderWithinOffer(o, offer.amount)) throw new Error("This item's price does not match your accepted offer. Nothing was charged; reopen your cart and try again.");
+    }
+  }
 }

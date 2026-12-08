@@ -839,3 +839,17 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] 17 small test files (test-pattern photos and clips) remain in storage: 15 from this session's temporary test member, 2 from the earlier session. Their posts are deleted. Removing them needs the owner's approval (a live storage change).
 - [ ] Finding, needs owner decision: members cannot remove their own files in the pictures storage area (no read rule), so the app's "remove unfinished upload" step does nothing there; fixing it is a live storage-rule change.
 - [ ] Next, review documents only (nothing applied): (6) sold-only-after-payment + 30-minute relist: exact SQL, payment-confirmation changes, scheduled check, expiry and race protections; (7) staff personal passcodes with Owner-approved recovery: schema, hashing, lockout, authorization, reset, audit log.
+
+## Dec 8 2026 — accepted-offer checkout completed in Preview (not published; no live database, payment-setting or real-order change)
+- [x] Payment page lines, order record and receipt all use the accepted offer; verified with a real test-mode payment ($2.00 offer on a $94.33 listing: $2.00 + $0.80 + $0.11 tax + $0.40 processing = $3.31 charged and receipted).
+- [x] Server refuses to start a payment that would charge an accepted-offer item above the offer.
+- [x] Receipts list item, shipping, tax and processing fee from the order record (before: one combined amount without tax and fee).
+- [x] Cancel offer button in the cart and the server cancel flow (closes open payment pages first). Waits on the database change below.
+- [x] 30-minute unpaid release inside the existing 5-minute check, off until switched on; never applies to offers accepted earlier.
+- [x] Carrier and service choice before payment (test checkout): real carrier rates confirmed in isolation.
+- [x] Isolated checks: database rehearsal 49/49, payment 18/18, carrier choices 10/10, full suite 2,050 passed / 9 skipped, build OK.
+- [ ] Waiting for owner approval: apply release-candidates/accepted-offer-cancel/schema.sql (one rule widened on offers, one new server-only function); set ACCEPTED_OFFER_EXPIRY_FROM; publish.
+- [ ] Waiting for owner decision: correct real order PB-001069 (shipping $9.25 -> $0.80, order $11.25 -> $2.80); remove agreement records left by deleted test accounts (36 rows from 9 test accounts on Dec 7).
+- [ ] Not built, needs approval (payment/fulfilment change): carrier choice for real payments, and making the seller's label follow the buyer's chosen service.
+- [ ] Not checked on screen: Cancel offer button, pay-by time and delivery choices as a signed-in buyer (would need a test buyer, listing and offer in the live database).
+

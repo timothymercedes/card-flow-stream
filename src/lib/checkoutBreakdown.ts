@@ -41,3 +41,11 @@ export function itemizedCharge(parts: ChargeParts, expectedTotalCents: number): 
   if (chargeTotalCents(lines) !== Math.round(expectedTotalCents)) throw new Error("This order's total could not be itemized. Nothing was charged; please try again.");
   return lines;
 }
+
+/** The payment page's lines: one per charged part, named after the items for the item line. The same lines the buyer is shown. */
+export function stripeLineItems(lines: ChargeLine[], itemsName: string) {
+  return lines.filter((l) => l.cents > 0).map((l) => ({
+    price_data: { currency: "usd", product_data: { name: l.key === "items" ? (itemsName.slice(0, 250) || l.label) : l.label }, unit_amount: l.cents },
+    quantity: 1,
+  }));
+}

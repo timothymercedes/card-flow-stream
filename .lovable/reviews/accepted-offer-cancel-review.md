@@ -1,54 +1,41 @@
-# Cancel an accepted offer — change for your approval
+# Accepted offers: cancel and 30-minute release — change for your approval
 
-**Status: not applied.** Nothing below has touched your live database or payments. Rehearsed on a throwaway copy: **35 of 35 checks passed**.
-
-## What the buyer gets
-A **Cancel offer** button on the accepted-offer item in the cart. Cancelling:
-- marks the offer **Cancelled**
-- removes the unpaid cart item, so nothing can be charged
-- puts the listing back on the Marketplace at its **original price**, with the same description and photos
-- never marks the listing Sold
-- sends one notice to the buyer and one to the seller
+**Status: not applied.** Rehearsed on a throwaway database: **49 of 49 checks passed**. The full test report is in docs/accepted-offer-checkout-report.md.
 
 ## What changes in the live database
-1. **Offers may end as "cancelled" or "expired"** (today only pending, accepted, rejected are allowed). No existing offer changes.
-2. **One new function, `release_accepted_offer`.** Only the server can run it; visitors and signed-in browsers cannot.
+1. Offers may end as "cancelled" or "expired" (today: pending, accepted, rejected). No existing offer changes.
+2. One new function, `release_accepted_offer`, runnable only by the server.
 
 No table, column, existing record, access rule, fee, commission, tax or shipping rule changes.
 
-## Safeguards built into the function
-- Only the buyer who made the offer can cancel it; the seller or another member is refused.
-- It locks the listing first, the same order used when an offer is accepted and when a payment settles, so cancel and payment wait for each other rather than collide.
-- **A paid order can never be cancelled this way**; the listing stays sold.
-- If a checkout has been started, the cancel is refused unless the server has just confirmed with Stripe that this exact payment was cancelled.
-- A listing that has since gone to someone else is never reopened.
-- Two cancels at the same moment: exactly one takes effect, with one notice each.
+## Safeguards
+- Only the buyer can cancel; the seller or another member is refused.
+- The timed release is refused before the full 30 minutes, inside the database as well as in the app.
+- The listing is locked first, the same order used when an offer is accepted and when a payment settles.
+- A paid order is never released; a recorded payment the server has not confirmed closed blocks the release.
+- A listing that has gone to someone else is never reopened.
+- Two releases at the same moment: exactly one takes effect, one notice each.
 - Only the three "closed" markers on the listing are cleared; price, description and photos are untouched.
-- A failed notice can never undo the cancel.
+- A failed notice can never undo the release.
 
-## Payment logic (app code, added only after you approve)
-When the buyer taps Cancel offer, the server:
-1. confirms who is signed in and that the offer is theirs
-2. if a payment was started for the order, asks Stripe to cancel it; if Stripe says it is already paid or processing, the cancel stops and the buyer is told
-3. runs the function above
-4. reloads the cart
-
-No charge, refund, fee or payout is created.
-
-## Not included here
-- **The 30-minute expiry.** The function already supports an "expired" release, but the timed job that would call it is part of the sold-after-payment review you have not approved yet. Until then an unpaid accepted offer stays held for the buyer.
-- **Buyer choice of carrier and service at checkout.** Not started.
-- Offers from other buyers that were declined when the seller accepted stay declined; those buyers can offer again.
-
-## Known limit
-In Preview (test payments) the order does not record the test payment, so step 2 cannot cancel a test checkout that is already open. It applies to real payments only.
-
-## Exact database statements
+## Exact statements
 
 ```sql
+-- Accepted-offer release: lets the buyer cancel an accepted Marketplace offer before paying, and lets the
+-- timed check release one that stayed unpaid for 30 minutes.
+-- NOT APPLIED. Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
+-- No table, column, row, access rule, fee, commission, tax or shipping rule is changed.
+
+-- 1. Two new offer outcomes. The new rule is added before the old one is removed, so offers are never unchecked.
 ALTER TABLE public.offers ADD CONSTRAINT offers_status_check_v2
   CHECK (status = ANY (ARRAY['pending','accepted','rejected','cancelled','expired']));
 ALTER TABLE public.offers DROP CONSTRAINT offers_status_check;
+
+-- 2. Release an accepted offer and put the listing back on the Marketplace, in one transaction.
+--    _buyer_id      : the verified signed-in buyer (server passes it; NULL only for the timed 30-minute release)
+--    _reason        : 'buyer_cancelled' or 'expired'
+--    _expected_intent: the Stripe payment the server has just confirmed cancelled (or NULL when none was started).
+--                     If the order now carries a different payment, a checkout began meanwhile and nothing is released.
 CREATE OR REPLACE FUNCTION public.release_accepted_offer(_offer_id uuid, _buyer_id uuid, _reason text, _expected_intent text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $fn$
 DECLARE _o public.offers%ROWTYPE; _l public.listings%ROWTYPE; _ord record; _removed int := 0;
@@ -64,6 +51,10 @@ BEGIN
   IF _o.status <> 'accepted' THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_accepted'); END IF;
   IF _l.closed_at IS NULL OR _l.closed_by IS DISTINCT FROM 'offer' OR _l.closed_winner_id IS DISTINCT FROM _o.buyer_id THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'not_reserved');
+  END IF;
+  -- The timed release is refused inside the database too until the full 30 minutes have passed since the offer was accepted.
+  IF _reason = 'expired' AND _l.closed_at > now() - interval '30 minutes' THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'not_due');
   END IF;
   -- Every order this buyer has for the listing is locked and inspected before anything changes.
   FOR _ord IN SELECT id, payment_status, stripe_payment_intent_id FROM public.orders
@@ -98,4 +89,17 @@ REVOKE ALL ON FUNCTION public.release_accepted_offer(uuid, uuid, text, text) FRO
 GRANT EXECUTE ON FUNCTION public.release_accepted_offer(uuid, uuid, text, text) TO service_role;
 ```
 
-Undo script: `release-candidates/accepted-offer-cancel/rollback.sql` (removes the function; keeps the wider rule if any offer already uses it).
+## Undo
+
+```sql
+-- Undo: remove the function; restore the old rule only when no offer uses the new outcomes.
+DROP FUNCTION IF EXISTS public.release_accepted_offer(uuid, uuid, text, text);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM public.offers WHERE status IN ('cancelled','expired')) THEN
+    RAISE NOTICE 'Offers already use cancelled/expired; the wider rule is kept so their history stays valid.';
+  ELSE
+    ALTER TABLE public.offers ADD CONSTRAINT offers_status_check CHECK (status = ANY (ARRAY['pending','accepted','rejected']));
+    ALTER TABLE public.offers DROP CONSTRAINT offers_status_check_v2;
+  END IF;
+END $$;
+```

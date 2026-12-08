@@ -15,7 +15,14 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
         if (unauthorized) return unauthorized;
         try {
           const result = await expireOffersInternal();
-          return Response.json({ ok: true, ...result });
+          // Marketplace accepted offers left unpaid for 30 minutes go back on sale. A problem here never stops the check above.
+          let acceptedOffers: unknown = { enabled: false };
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { expireDueAcceptedOffers } = await import("@/lib/acceptedOfferRelease.server");
+            acceptedOffers = await expireDueAcceptedOffers(supabaseAdmin);
+          } catch (e) { console.error("accepted-offer expiry failed", e); acceptedOffers = { error: true }; }
+          return Response.json({ ok: true, ...result, acceptedOffers });
         } catch (e: any) {
           console.error("expire-offers cron failed", e);
           return new Response(`error: ${e?.message || "unknown"}`, { status: 500 });
