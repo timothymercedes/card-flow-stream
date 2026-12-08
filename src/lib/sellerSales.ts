@@ -1,0 +1,162 @@
+/**
+ * Seller Hub "Offers & Sales" rules (pure, client-safe).
+ * One place decides which tab a record belongs to and which actions a seller may take, so the screen,
+ * the server and the notices agree. Cancelling an unpaid sale and reposting the item are two separate
+ * seller actions: cancelling never puts the item back on sale by itself.
+ */
+import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
+
+export const SALES_TABS = [
+  { key: "incoming", label: "Incoming Offers" },
+  { key: "accepted", label: "Accepted Offers" },
+  { key: "awaiting_payment", label: "Awaiting Payment" },
+  { key: "completed", label: "Completed Sales" },
+  { key: "declined", label: "Declined Offers" },
+  { key: "cancelled", label: "Cancelled Orders" },
+  { key: "expired", label: "Expired Offers" },
+  { key: "repost", label: "Eligible Items to Repost" },
+] as const;
+export type SalesTab = (typeof SALES_TABS)[number]["key"];
+
+/** The payment window a seller must wait out before cancelling an unpaid sale. */
+export const UNPAID_CANCEL_WINDOW_MINUTES = OFFER_PAY_WINDOW_MINUTES;
+/** At most one reminder per unpaid sale inside one payment window. */
+export const REMINDER_GAP_MINUTES = OFFER_PAY_WINDOW_MINUTES;
+/** A reminder is pointless in the last minutes of the window or before the buyer has had a moment to pay. */
+export const REMINDER_EARLIEST_MINUTES = 5;
+
+export type OfferLike = { id: string; listing_id: string; buyer_id: string; amount: number | string; status: string; created_at: string; expires_at?: string | null; buyer_username?: string | null };
+export type OrderLike = { id: string; listing_id: string | null; buyer_id: string | null; amount: number | string; shipping_amount?: number | string | null; status: string | null; payment_status: string | null; created_at: string; paid_at?: string | null; title?: string | null; item_image_url?: string | null; stream_id?: string | null; idempotency_key?: string | null };
+export type ListingLike = { id: string; title?: string | null; image_url?: string | null; price?: number | string | null; buy_now_price?: number | string | null; closed_at?: string | null; closed_by?: string | null; closed_winner_id?: string | null; expires_at?: string | null; product_details?: unknown };
+
+const cents = (v: unknown) => { const n = Math.round(Number(v ?? 0) * 100); return Number.isFinite(n) ? Math.max(0, n) : 0; };
+const ms = (v: string | null | undefined) => { const n = v ? Date.parse(v) : NaN; return Number.isFinite(n) ? n : null; };
+
+export function offerTab(o: OfferLike, nowMs: number): SalesTab | null {
+  switch (o.status) {
+    case "pending": { const exp = ms(o.expires_at); return exp !== null && exp <= nowMs ? "expired" : "incoming"; }
+    case "accepted": return "accepted";
+    case "rejected": return "declined";
+    case "expired": return "expired";
+    case "cancelled": return "cancelled";
+    default: return null;
+  }
+}
+
+export function orderTab(o: OrderLike): SalesTab | null {
+  if (o.payment_status === "paid") return "completed";
+  if (o.payment_status === "awaiting_payment" && o.status !== "cancelled") return "awaiting_payment";
+  if (o.status === "cancelled" || o.payment_status === "cancelled") return "cancelled";
+  return null;
+}
+
+/** True when this unpaid order came from an accepted offer (its id is the offer's id). */
+export const isOfferOrder = (o: Pick<OrderLike, "id" | "idempotency_key">, offerIds: ReadonlySet<string>) =>
+  offerIds.has(o.id) || String(o.idempotency_key ?? "").startsWith("offer:");
+
+/** When the buyer's time to pay began: acceptance for an offer, the order itself for Buy Now. */
+export function payWindowStart(order: OrderLike, listing: ListingLike | null, fromOffer: boolean): number | null {
+  if (fromOffer && listing?.closed_by === "offer" && listing.closed_winner_id === order.buyer_id) return ms(listing.closed_at);
+  return ms(order.created_at);
+}
+export function payBy(order: OrderLike, listing: ListingLike | null, fromOffer: boolean): Date | null {
+  const start = payWindowStart(order, listing, fromOffer);
+  return start === null ? null : new Date(start + UNPAID_CANCEL_WINDOW_MINUTES * 60_000);
+}
+
+export type CancelCheck = { ok: true } | { ok: false; reason: "not_yours" | "not_unpaid" | "live_order" | "window_open" | "unknown_start"; message: string };
+
+/** May the seller cancel this unpaid sale now? Paid orders always go through refunds instead. */
+export function canCancelUnpaid(order: OrderLike, listing: ListingLike | null, fromOffer: boolean, sellerId: string, orderSellerId: string | null, nowMs: number): CancelCheck {
+  if (!orderSellerId || orderSellerId !== sellerId) return { ok: false, reason: "not_yours", message: "This sale belongs to another seller." };
+  if (order.payment_status !== "awaiting_payment" || order.status === "cancelled") return { ok: false, reason: "not_unpaid", message: "Only unpaid sales can be cancelled here. Paid orders follow the refund and cancellation policy." };
+  if (order.stream_id) return { ok: false, reason: "live_order", message: "Live show sales are handled from the show's payment log." };
+  const by = payBy(order, listing, fromOffer);
+  if (by === null) return { ok: false, reason: "unknown_start", message: "The payment window for this sale could not be read. Nothing was changed." };
+  if (nowMs < by.getTime()) return { ok: false, reason: "window_open", message: `The buyer still has until ${by.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} to pay.` };
+  return { ok: true };
+}
+
+export type ReminderCheck = { ok: true } | { ok: false; message: string };
+export function canRemind(order: OrderLike, listing: ListingLike | null, fromOffer: boolean, lastReminderAt: string | null, nowMs: number): ReminderCheck {
+  if (order.payment_status !== "awaiting_payment" || order.status === "cancelled") return { ok: false, message: "This sale is not waiting for payment." };
+  const start = payWindowStart(order, listing, fromOffer);
+  if (start !== null && nowMs - start < REMINDER_EARLIEST_MINUTES * 60_000) return { ok: false, message: "The buyer was just notified. You can send a reminder in a few minutes." };
+  const last = ms(lastReminderAt);
+  if (last !== null && nowMs - last < REMINDER_GAP_MINUTES * 60_000) return { ok: false, message: "A reminder was already sent for this payment window." };
+  return { ok: true };
+}
+
+/** The note a cancelled sale leaves on its listing so it waits for the seller to repost it. */
+export type RepostNote = { eligible: true; cancelled_at: string; restore_expires_at: string | null; source: "offer" | "buy_now" };
+export function repostNote(listing: ListingLike): RepostNote | null {
+  const pd = listing.product_details as { repost?: Partial<RepostNote> } | null | undefined;
+  const r = pd?.repost;
+  return r && r.eligible === true && typeof r.cancelled_at === "string" ? { eligible: true, cancelled_at: r.cancelled_at, restore_expires_at: typeof r.restore_expires_at === "string" ? r.restore_expires_at : null, source: r.source === "offer" ? "offer" : "buy_now" } : null;
+}
+
+export type RepostCheck = { ok: true; expiresAt: string } | { ok: false; message: string };
+/** Reposting restores the same listing (price, photos, description, condition, shipping, selling methods untouched). */
+export function canRepost(listing: ListingLike & { seller_id?: string | null }, sellerId: string, activeOrders: number, nowMs: number): RepostCheck {
+  if (listing.seller_id !== sellerId) return { ok: false, message: "This item belongs to another seller." };
+  const note = repostNote(listing);
+  if (!note) return { ok: false, message: "This item is not waiting to be reposted." };
+  if (listing.closed_at) return { ok: false, message: "This item is still held by a sale. Cancel that unpaid sale first." };
+  if (activeOrders > 0) return { ok: false, message: "This item still has a sale in progress, so it cannot be reposted yet." };
+  const kept = ms(note.restore_expires_at);
+  const thirtyDays = nowMs + 30 * 86_400_000;
+  return { ok: true, expiresAt: new Date(kept !== null && kept > thirtyDays ? kept : thirtyDays).toISOString() };
+}
+
+export type SalesRow = {
+  key: string; tab: SalesTab; listingId: string | null; offerId: string | null; orderId: string | null;
+  title: string; imageUrl: string | null; buyerName: string | null;
+  listedCents: number | null; offeredCents: number | null; acceptedCents: number | null; paidItemCents: number | null;
+  paymentStatus: string | null; createdAt: string; acceptedAt: string | null; payBy: string | null; paidAt: string | null; offerExpiresAt: string | null;
+  canAccept: boolean; canDecline: boolean; canRemind: boolean; canCancel: boolean; cancelNote: string | null; canRepost: boolean;
+};
+
+export function buildSalesRows(input: { sellerId: string; offers: OfferLike[]; orders: (OrderLike & { seller_id?: string | null })[]; listings: (ListingLike & { seller_id?: string | null })[]; buyerNames: Record<string, string>; lastReminders: Record<string, string>; nowMs: number }): SalesRow[] {
+  const { sellerId, nowMs } = input;
+  const listings = new Map(input.listings.map((l) => [l.id, l]));
+  const offerIds = new Set(input.offers.map((o) => o.id));
+  const listed = (l: ListingLike | null | undefined) => { const c = cents(l?.buy_now_price) || cents(l?.price); return c > 0 ? c : null; };
+  const rows: SalesRow[] = [];
+  const base = { listedCents: null, offeredCents: null, acceptedCents: null, paidItemCents: null, paymentStatus: null, acceptedAt: null, payBy: null, paidAt: null, offerExpiresAt: null, canAccept: false, canDecline: false, canRemind: false, canCancel: false, cancelNote: null, canRepost: false } as const;
+  for (const o of input.offers) {
+    const tab = offerTab(o, nowMs); if (!tab) continue;
+    const l = listings.get(o.listing_id) ?? null;
+    const order = input.orders.find((r) => r.id === o.id) ?? null;
+    const accepted = o.status === "accepted";
+    rows.push({ ...base, key: `offer:${o.id}`, tab, listingId: o.listing_id, offerId: o.id, orderId: order?.id ?? null,
+      title: l?.title ?? order?.title ?? "Item", imageUrl: l?.image_url ?? order?.item_image_url ?? null, buyerName: input.buyerNames[o.buyer_id] ?? o.buyer_username ?? null,
+      listedCents: listed(l), offeredCents: cents(o.amount), acceptedCents: accepted ? cents(o.amount) : null,
+      paymentStatus: accepted ? (order?.payment_status ?? "awaiting_payment") : null, createdAt: o.created_at,
+      acceptedAt: accepted && l?.closed_by === "offer" ? l.closed_at ?? null : null, offerExpiresAt: o.expires_at ?? null, paidAt: order?.paid_at ?? null,
+      canAccept: tab === "incoming" && !l?.closed_at, canDecline: tab === "incoming" });
+  }
+  for (const o of input.orders) {
+    const tab = orderTab(o); if (!tab || !o.listing_id || o.stream_id) continue;
+    const l = listings.get(o.listing_id) ?? null;
+    const fromOffer = isOfferOrder(o, offerIds);
+    const itemCents = Math.max(0, cents(o.amount) - cents(o.shipping_amount));
+    const cancel = tab === "awaiting_payment" ? canCancelUnpaid(o, l, fromOffer, sellerId, o.seller_id ?? null, nowMs) : null;
+    const by = tab === "awaiting_payment" ? payBy(o, l, fromOffer) : null;
+    rows.push({ ...base, key: `order:${o.id}`, tab, listingId: o.listing_id, offerId: fromOffer ? o.id : null, orderId: o.id,
+      title: o.title ?? l?.title ?? "Item", imageUrl: o.item_image_url ?? l?.image_url ?? null, buyerName: o.buyer_id ? input.buyerNames[o.buyer_id] ?? null : null,
+      listedCents: listed(l), acceptedCents: fromOffer ? itemCents : null, paidItemCents: tab === "completed" ? itemCents : null, offeredCents: fromOffer ? itemCents : null,
+      paymentStatus: o.payment_status, createdAt: o.created_at, acceptedAt: fromOffer ? l?.closed_at ?? null : null, payBy: by ? by.toISOString() : null, paidAt: o.paid_at ?? null,
+      canRemind: tab === "awaiting_payment" && canRemind(o, l, fromOffer, input.lastReminders[o.id] ?? null, nowMs).ok,
+      canCancel: cancel?.ok === true, cancelNote: cancel && !cancel.ok ? cancel.message : null });
+  }
+  for (const l of input.listings) {
+    const note = repostNote(l); if (!note) continue;
+    const active = input.orders.filter((o) => o.listing_id === l.id && (o.payment_status === "awaiting_payment" || o.payment_status === "paid") && o.status !== "cancelled").length;
+    rows.push({ ...base, key: `listing:${l.id}`, tab: "repost", listingId: l.id, offerId: null, orderId: null, title: l.title ?? "Item", imageUrl: l.image_url ?? null, buyerName: null,
+      listedCents: listed(l), createdAt: note.cancelled_at, canRepost: canRepost(l, sellerId, active, nowMs).ok });
+  }
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export const tabCounts = (rows: SalesRow[]): Record<SalesTab, number> =>
+  Object.fromEntries(SALES_TABS.map((t) => [t.key, rows.filter((r) => r.tab === t.key).length])) as Record<SalesTab, number>;

@@ -1,3 +1,4 @@
+import { FEE_RULES_RELEASE_SETTING, LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, marketplaceProcessingMode } from "./processingPolicy";
 import { createServerFn } from "@tanstack/react-start";
 import { tipAmountProblem } from "@/lib/tipAmount";
 import { getRequest } from "@tanstack/react-start/server";
@@ -392,6 +393,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const nextCommission = (orderId: string) => commissionByOrder.get(orderId) ?? 0;
     const fees = isLiveCheckout
       ? await (async () => {
+          const liveReleased = feeRulesReleased(process.env[LIVE_FEE_RULES_RELEASE_SETTING]);
           // One checkout = one payment transaction per stream.
           const txIndex = new Map<string, number>();
           for (const streamId of Array.from(new Set(liveRows.map((o) => String(o.stream_id))))) {
@@ -403,12 +405,14 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
           for (const [streamId, idx] of txIndex) {
             const rows = sortedLive.filter((o) => String(o.stream_id) === streamId);
             const weights = rows.map(itemCentsOf);
-            const shares = apportionCents(livePlatformFeeCents(idx, weights.reduce((a, b) => a + b, 0)), weights);
+            const shares = apportionCents(liveReleased ? 0 : livePlatformFeeCents(idx, weights.reduce((a, b) => a + b, 0)), weights);
             rows.forEach((o, i) => liveFeeByOrder.set(o.id, shares[i]));
           }
           const parts = sortedLive.map((o) => {
             const feeIndex = txIndex.get(String(o.stream_id)) || 1;
-            const mode = liveProcessingMode(feeIndex);
+            // Released rule: this page cannot see the buyer's card type before payment, so the seller pays
+            // processing here rather than charging a buyer fee that may not be allowed.
+            const mode = liveReleased ? "seller_absorbed" as const : liveProcessingMode(feeIndex);
             const itemCents = Math.max(0, Math.round(Number(o.amount) * 100) - Math.round(Number(o.shipping_amount || 0) * 100));
             return {
               orderId: o.id,
@@ -434,7 +438,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             buyerTotal: sum("buyerTotal"), liveParts: parts,
           };
         })()
-      : calculateFees(subtotalCents, { isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE, commissionCentsOverride: Array.from(commissionByOrder.values()).reduce((a, b) => a + b, 0), platformFeeCentsOverride: marketplaceFeeCents, sellerAbsorbedFeeCentsOverride: 0, extraChargeCents: totalShippingCents + totalTaxCents + insuranceCents });
+      : calculateFees(subtotalCents, { isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE, commissionCentsOverride: Array.from(commissionByOrder.values()).reduce((a, b) => a + b, 0), platformFeeCentsOverride: marketplaceFeeCents, sellerAbsorbedFeeCentsOverride: 0, feeSplitMode: marketplaceProcessingMode(data.environment, process.env[FEE_RULES_RELEASE_SETTING]), extraChargeCents: totalShippingCents + totalTaxCents + insuranceCents });
 
     const buyerChargeTotal = fees.buyerTotal + totalShippingCents + totalTaxCents + insuranceCents;
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;

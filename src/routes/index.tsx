@@ -1,3 +1,4 @@
+import { HomeVaultDiscovery } from "@/components/HomeVaultDiscovery";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -65,9 +66,7 @@ function Home() {
   const [showOffAll, setShowOffAll] = useState<any[]>([]);
   const [listingReadFailed, setListingReadFailed] = useState(false);
   const [listingsAll, setListingsAll] = useState<any[]>([]);
-  const [vaultAll, setVaultAll] = useState<any[]>([]);
   const [stats, setStats] = useState<{live:number|null;collectors:number|null;listings:number|null}>({ live: null, collectors: null, listings: null });
-  const [vaultReadFailed,setVaultReadFailed] = useState(false);
   const [liveReadState, setLiveReadState] = useState<'pending' | 'ready' | 'error'>('pending');
   const [flexReadState, setFlexReadState] = useState<'pending' | 'ready' | 'error'>('pending');
   const bucket = useShuffleBucket();
@@ -77,7 +76,6 @@ function Home() {
   const showOffStreams = useMemo(() => shuffleBy(showOffAll, bucket + 1).slice(0, 6), [showOffAll, bucket]);
   const listings = useMemo(() => prioritizeInterestListings(shuffleBy(listingsAll, bucket + 2), interests).slice(0, 20), [listingsAll, bucket, interests.join(',')]);
   const trending = useMemo(() => listingsAll.filter(l => l.is_auction && Number(l.current_bid) > Number(l.starting_bid ?? 0)).sort((a,b) => Number(b.current_bid) - Number(a.current_bid)).slice(0, 5), [listingsAll]);
-  const vault = useMemo(() => shuffleBy(vaultAll, bucket + 4).slice(0, 10), [vaultAll, bucket]);
   const tradeCards = useMemo(() => shuffleBy(tradeAll, bucket + 5).slice(0, 20), [tradeAll, bucket]);
 
   const liveStreams = useMemo(() => [...new Map([...streams, ...showOffStreams].map(s => [s.id,s])).values()], [streams,showOffStreams]);
@@ -124,14 +122,9 @@ function Home() {
         setListingsAll((lData || []).filter(isPublicListingVisible).filter(notDemo));
       })();
 
-      // Vault showcases and the member count are readable by signed-in members only.
+      // Public Vault items are shown by the Vault Discovery section through a visitor-safe server read.
       if (user) supabase.from("vault_cards")
-        .select("*, profiles:user_id(id, username)")
-        .eq("visibility", "public").eq("is_demo", false)
-        .order("created_at", { ascending: false }).limit(60)
-        .then(({ data,error }) => {if (!cancelled) {setVaultAll((data || []).filter(notDemo));setVaultReadFailed(!!error);}});
-      if (user) supabase.from("vault_cards")
-        .select("id, name, image_url, market_price, estimated_value, profiles:user_id(id, username)")
+        .select("id, name, image_url, profiles:user_id(id, username)")
         .eq("visibility", "public").eq("is_demo", false).eq("accept_trades", true)
         .order("created_at", { ascending: false }).limit(40)
         .then(({ data }) => { if (!cancelled) setTradeAll((data || []).filter(notDemo)); });
@@ -303,7 +296,6 @@ function Home() {
                     <div className="p-3">
                       <p className="line-clamp-1 text-sm font-semibold">{v.name}</p>
                       {v.profiles?.username && <p className="line-clamp-1 text-xs text-muted-foreground">@{v.profiles.username}</p>}
-                      {Number(v.market_price || v.estimated_value) > 0 && <p className="mt-1 text-sm font-bold text-primary">≈ ${Number(v.market_price || v.estimated_value).toFixed(2)}</p>}
                     </div>
                   </Link>
                 ))}
@@ -312,21 +304,7 @@ function Home() {
           </HomeSection>
         )}
 
-        {hubTab === "all" && vault.length > 0 && (
-          <HomeSection title={t("home.section_vault")} to="/discover" icon={Lock}>
-            <div className={HOME_CARD_GRID}>
-              {vault.slice(0, 5).map((v) => (
-                <div key={v.id} className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-                  <div className="aspect-[3/4] overflow-hidden bg-muted"><SafeImg src={v.image_url} alt={v.name} contain /></div>
-                  <div className="p-3">
-                    <p className="line-clamp-1 text-sm font-semibold">{v.name}</p>
-                    {v.profiles?.username && <Link to="/@{$username}" params={{ username: v.profiles.username }} className="line-clamp-1 text-xs font-semibold text-primary hover:underline">@{v.profiles.username}</Link>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </HomeSection>
-        )}
+        {hubTab === "all" && <HomeVaultDiscovery viewerId={user?.id ?? null} />}
 
       <DivisionGrid />
       <footer className="border-t border-border px-4 py-8 text-center text-[11px] text-muted-foreground">

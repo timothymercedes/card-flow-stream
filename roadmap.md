@@ -18,6 +18,30 @@
 
 # Current work
 
+## Master Platform Improvement — 17 items (Dec 8, 16:15 UTC) — preview only, nothing live changed
+Status key: [x] built and tested in isolation, [~] built, needs live database/payment approval to work, [ ] not done
+- [ ] 1 Buyer-chosen shipping service
+- [ ] 2 Buy Now / Offer / Auction in any combination, shared reservation
+- [ ] 3 Clickable products in cart and checkout
+- [ ] 4 Public Vault discovery on homepage
+- [ ] 5 Vault financial privacy in database and server
+- [ ] 6 Individual and whole-Vault offers
+- [ ] 7 Vault tab on profiles
+- [ ] 8 Vault hearts and availability notices
+- [ ] 9 Seller-paid card processing on Marketplace and Vault
+- [ ] 10 Live Smart Checkout
+- [ ] 11 Protection Reserve
+- [ ] 12 Owner-only reserve dashboard
+- [ ] 13 Bulk Vault offer management
+- [ ] 14 Seller Hub Offers & Sales
+- [ ] 15 Unpaid cancel, then repost
+- [ ] 16 Platform-wide Recently Sold
+- [ ] 17 Platform-wide Trending
+- [ ] Policies, agreements and handbook reconciled
+- [ ] Final report
+- Owner decisions: 1–2 cards stay $0.80; Live 2% fee removed with Smart Checkout; Recently Sold shows paid sales at once (refund, dispute and reversal rules)
+
+
 ## Idle time tracking (Dec 7, 13:30 UTC) — preview only, database step NOT applied
 - [x] Idle rules, calculations, updated notice (version 2), idle detection on timesheet pages, personal and Owner idle reports
 - [x] Database candidate release-candidates/staff-timesheets-v4-idle: isolated rehearsal 325/325; app tests 1,975 passed

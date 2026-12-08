@@ -1,5 +1,6 @@
 import { livePlatformFeeCents, liveProcessingMode } from "@/lib/feePolicy";
 import { trustedCommissionRate } from "@/lib/marketplaceCommission";
+import { LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, liveFeeRules } from "@/lib/processingPolicy";
 /**
  * Auction-win auto-charge (Phase 3 + 3.1 stabilization).
  *
@@ -225,8 +226,21 @@ async function performCharge(opts: {
     const { liveTransactionIndex } = await import("@/lib/feePolicy.server");
     feeIndex = await liveTransactionIndex(supabaseAdmin, userId, order.stream_id);
   }
-  const feeSplitMode = order.stream_id && feeIndex != null ? liveProcessingMode(feeIndex) : "buyer";
-  if (order.stream_id && feeIndex != null) platformFeeOverride = livePlatformFeeCents(feeIndex, itemCents);
+  let feeSplitMode: "buyer" | "seller_absorbed" = "buyer";
+  if (order.stream_id && feeIndex != null) {
+    // Earlier rule until the owner releases the Smart Checkout fee rules; then no platform fee on any Live
+    // payment and buyer-paid processing only where the buyer's card and location allow it.
+    const released = feeRulesReleased(process.env[LIVE_FEE_RULES_RELEASE_SETTING]);
+    const funding = released
+      ? await stripe.paymentMethods.retrieve(pm.stripe_payment_method_id).then((m) => m.card?.funding ?? null).catch(() => null)
+      : null;
+    const rules = liveFeeRules(feeIndex, itemCents, {
+      released, card: { funding, buyerCountry, buyerState },
+      legacy: { platformFeeCents: livePlatformFeeCents, mode: liveProcessingMode },
+    });
+    feeSplitMode = rules.mode;
+    platformFeeOverride = rules.platformFeeCents;
+  }
 
   const commissionRate = trustedCommissionRate(order.commission_rate);
   const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");

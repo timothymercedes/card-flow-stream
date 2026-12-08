@@ -27,6 +27,10 @@ import { cancelAcceptedOffer } from "@/lib/acceptedOfferCheckout.functions";
 import { CART_SOLD_MESSAGE, payableCartTotals } from "@/lib/cartAvailability";
 import { orderItemCents, type CartAcceptedOffers } from "@/lib/acceptedOfferOrder";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { CartProductDetails } from "@/components/CartProductDetails";
+
+/** Test checkout already uses the seller-paid card processing rule; real payments switch when the owner releases it. */
+const SELLER_PAYS_PROCESSING = String(import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"] ?? "").startsWith("pk_test_");
 
 export const Route = createFileRoute("/cart")({ component: Cart, head: () => ({ meta: [
   { title: "Your cart — PullBid Live" }, { name: "description", content: "Review and securely pay for your PullBid Live collectible orders." },
@@ -55,6 +59,7 @@ function Cart() {
   const syncShipping = useServerFn(syncCartShipping);
   const cancelOffer = useServerFn(cancelAcceptedOffer);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [inspectId, setInspectId] = useState<string | null>(null);
   async function cancelAccepted(listingId: string, title: string) {
     if (!window.confirm(`Cancel your accepted offer on "${title}"? You will not be charged and the item goes back on sale.`)) return;
     setCancelling(listingId);
@@ -328,9 +333,11 @@ function Cart() {
                 <div className="space-y-2">
                   {allItems.map((o) => { const isSold = soldIds.has(o.id); const offer = offers.byOrderId[o.id]; return (
                     <div key={o.id} data-testid={isSold ? "cart-item-sold" : "cart-item"} className={`flex items-center gap-2 rounded-lg p-2 ${isSold ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-muted/40"}`}>
-                      {o.item_image_url && <img src={o.item_image_url} alt={o.title} className={`h-12 w-12 shrink-0 rounded object-cover ${isSold ? "opacity-50 grayscale" : ""}`} />}
+                      <button type="button" data-testid="cart-item-open" onClick={() => setInspectId(o.id)} aria-label={`View details for ${o.title ?? "this item"}`} className="shrink-0 rounded focus-visible:outline-2 focus-visible:outline-primary">
+                        {o.item_image_url ? <img src={o.item_image_url} alt="" className={`h-12 w-12 rounded object-cover ${isSold ? "opacity-50 grayscale" : ""}`} /> : <span className="grid h-12 w-12 place-items-center rounded bg-muted"><Package className="h-5 w-5 text-muted-foreground" /></span>}
+                      </button>
                       <div className="min-w-0 flex-1">
-                        <p className={`truncate text-xs font-semibold ${isSold ? "text-muted-foreground line-through" : ""}`}>{o.title}</p>
+                        <button type="button" onClick={() => setInspectId(o.id)} className={`block max-w-full truncate text-left text-xs font-semibold underline-offset-2 hover:underline ${isSold ? "text-muted-foreground line-through" : ""}`}>{o.title}</button>
                         {offer && !isSold && <p data-testid="cart-accepted-offer" className="mt-0.5 inline-block rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary">Accepted Offer</p>}
                         {isSold && <p className="mt-0.5 inline-block rounded bg-destructive px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-destructive-foreground">Sold</p>}
                         <p className={`text-[11px] text-muted-foreground ${isSold ? "line-through" : ""}`}>
@@ -406,7 +413,7 @@ function Cart() {
                         <span className="font-bold">${(estTotalCents / 100).toFixed(2)}</span>
                       </div>
                       <p className="pt-0.5 text-[10px] text-muted-foreground/80">
-                        The card processing fee is added at checkout, where every part of the total is listed.
+                        {SELLER_PAYS_PROCESSING && !isLiveGroup ? "No card processing fee is added for buyers on Marketplace and Vault purchases. Every part of the total is listed at checkout." : "The card processing fee is added at checkout, where every part of the total is listed."}
                       </p>
                     </div>
                   );
@@ -424,6 +431,12 @@ function Cart() {
             );
           })}
         </div>
+
+        <CartProductDetails
+          order={inspectId ? orders.find((o) => o.id === inspectId) ?? null : null}
+          acceptedOffer={inspectId ? offers.byOrderId[inspectId] ?? null : null}
+          onClose={() => setInspectId(null)}
+        />
 
         {checkoutSeller && (
           <div
@@ -453,6 +466,17 @@ function Cart() {
                     <IntlWarningBanner buyerCountry={buyerCountry} sellerCountry={sellerCountries[checkoutSeller] || "US"} variant="full" />
                   </div>
                 )}
+                <ul aria-label="Items in this payment" className="mb-3 space-y-1.5">
+                  {checkoutItems.map((o) => (
+                    <li key={o.id}>
+                      <button type="button" data-testid="checkout-item-open" onClick={() => setInspectId(o.id)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/40 p-2 text-left hover:bg-muted">
+                        {o.item_image_url ? <img src={o.item_image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded bg-muted"><Package className="h-4 w-4 text-muted-foreground" /></span>}
+                        <span className="min-w-0"><span className="block truncate text-xs font-semibold">{o.title}</span><span className="block text-[11px] text-muted-foreground">${(orderItemCents(o) / 100).toFixed(2)}{offers.byOrderId[o.id] ? " · accepted offer" : ""}</span></span>
+                        <span className="text-[11px] font-bold text-primary">Details</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
                 <div className="mb-3">
                   <InsuranceOption
                     orderIds={checkoutOrderIds}

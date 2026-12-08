@@ -1,3 +1,5 @@
+import { HandCoins } from "lucide-react";
+import { SellerOffersSales } from "@/components/SellerOffersSales";
 import { PageTitle } from "@/components/PageKit";
 import { LayoutDashboard as HeroIcon } from "lucide-react";
 import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
@@ -46,11 +48,12 @@ export const Route = createFileRoute("/store")({
 
 const COMMISSION = 0.05;
 
-type Section = "listings" | "orders" | "live" | "shipping" | "payouts" | "reviews" | "coupons";
+type Section = "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "reviews" | "coupons";
 
 const SECTIONS: { k: Section; label: string; icon: any }[] = [
   { k: "listings", label: "Listings", icon: ListChecks },
   { k: "orders", label: "Orders", icon: Package },
+  { k: "offers", label: "Offers & Sales", icon: HandCoins },
   { k: "live", label: "Live", icon: Radio },
   { k: "shipping", label: "Shipping", icon: Box },
   { k: "payouts", label: "Payouts", icon: DollarSign },
@@ -1168,6 +1171,7 @@ function SellerHub() {
         )}
 
         {/* REVIEWS */}
+        {section === "offers" && user && <SellerOffersSales sellerId={user.id} />}
         {section === "coupons" && user && <StoreCouponsManager sellerId={user.id} />}
         {section === "reviews" && (
           <>

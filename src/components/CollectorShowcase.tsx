@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-type VaultCard = { id: string; name: string; image_url: string | null; showcase_order: number | null; estimated_value: number | null };
+type VaultCard = { id: string; name: string; image_url: string | null; showcase_order: number | null; estimated_value?: number | null };
 
 /**
  * CollectorShowcase — the "RPG" identity block (Priority 5).
@@ -31,7 +31,7 @@ export function CollectorShowcase({ userId, editable = true }: { userId: string;
   const loadShowcase = useCallback(async () => {
     const { data } = await supabase
       .from("vault_cards")
-      .select("id, name, image_url, showcase_order, estimated_value")
+      .select("id, name, image_url, showcase_order")
       .eq("user_id", userId)
       .not("showcase_order", "is", null)
       .order("showcase_order", { ascending: true });

@@ -199,7 +199,7 @@ function StoreContent() {
       Promise.resolve({ error: null }),
       (supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }),
       (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id }),
-      supabase.from("vault_cards").select("id,user_id,name,image_url,category,tcg_set,tcg_number,tcg_year,condition,estimated_value,visibility,accept_trades,created_at").eq("user_id", prof.id).eq("visibility", "public").order("created_at", { ascending: false }),
+      supabase.from("vault_cards").select("id,user_id,name,image_url,category,tcg_set,tcg_number,tcg_year,condition,visibility,accept_trades,created_at").eq("user_id", prof.id).eq("visibility", "public").order("created_at", { ascending: false }),
       (supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id }),
       supabase.from("live_streams").select("id").eq("seller_id", prof.id).eq("status", "live").order("started_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
