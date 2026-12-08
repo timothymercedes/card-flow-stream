@@ -145,6 +145,10 @@ REVOKE ALL ON FUNCTION public.settle_live_wheel_spin(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.settle_live_wheel_spin(uuid) TO authenticated, service_role;
 
 DROP POLICY IF EXISTS "Viewer triggers allowed spin" ON public.spin_wheels;
+-- The older rule that reset a viewer's edits (trg_spin_wheels_restrict_viewer) belonged to that same path. It
+-- would also undo the database's own spin when a viewer presses SPIN, so it is retired here; the guard below
+-- is stricter for everyone. Its function is left untouched, and undoing this part re-attaches it.
+DROP TRIGGER IF EXISTS trg_spin_wheels_restrict_viewer ON public.spin_wheels;
 
 CREATE OR REPLACE FUNCTION public.spin_wheels_browser_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN

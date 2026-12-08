@@ -32,6 +32,8 @@ DROP FUNCTION IF EXISTS public.spin_wheels_browser_guard();
 DROP FUNCTION IF EXISTS public.settle_live_wheel_spin(uuid);
 DROP FUNCTION IF EXISTS public.spin_live_wheel(uuid);
 DROP FUNCTION IF EXISTS public.wheel_settle_open_draw(uuid);
+DROP TRIGGER IF EXISTS trg_spin_wheels_restrict_viewer ON public.spin_wheels;
+CREATE TRIGGER trg_spin_wheels_restrict_viewer BEFORE UPDATE ON public.spin_wheels FOR EACH ROW EXECUTE FUNCTION public.spin_wheels_restrict_viewer_update();
 DROP POLICY IF EXISTS "Viewer triggers allowed spin" ON public.spin_wheels;
 CREATE POLICY "Viewer triggers allowed spin" ON public.spin_wheels FOR UPDATE TO authenticated
   USING ((auth.uid() IS NOT NULL) AND (viewer_can_spin = true) AND (is_open = true) AND (is_spinning = false))

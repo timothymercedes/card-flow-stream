@@ -37,6 +37,8 @@ END \$f\$;"
 $P -v ON_ERROR_STOP=1 -f setup.sql
 $P -v ON_ERROR_STOP=1 -f seed.sql >/dev/null
 $M -f scenarios-before.sql >/dev/null
+POL="select (select md5(string_agg(tablename || policyname || cmd || roles::text || coalesce(qual,'') || coalesce(with_check,''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'public' and tablename in ('spin_wheels','wheel_slots','wheel_spins','order_cancellations','receipts','orders','giveaways','giveaway_entries','offers','listing_bids','stream_tips','insurance_claims')) || (select md5(string_agg(pg_get_triggerdef(oid), '|' order by tgrelid::regclass::text, tgname)) from pg_trigger where not tgisinternal and tgrelid in ('public.spin_wheels'::regclass,'public.wheel_slots'::regclass,'public.wheel_spins'::regclass,'public.order_cancellations'::regclass,'public.receipts'::regclass,'public.orders'::regclass,'public.giveaways'::regclass,'public.offers'::regclass,'public.listing_bids'::regclass,'public.stream_tips'::regclass,'public.insurance_claims'::regclass))"
+POL_BEFORE=$($P -At -c "$POL")
 $P -v ON_ERROR_STOP=1 -f 01_offers_browser_guard.sql
 $P -v ON_ERROR_STOP=1 -f 02_listing_bids_browser_guard.sql
 $P -v ON_ERROR_STOP=1 -f 03_giveaways_server_draw.sql
@@ -47,8 +49,6 @@ LIVE="orders_guard_client_insert=f68c12ec75fd0cd3811571f3f0defa35 create_giveawa
 hashes() { for pair in $LIVE; do f=${pair%%=*}; h=${pair##*=}; got=$($P -At -c "select md5(pg_get_functiondef(oid)) from pg_proc where proname = '$f' and pronamespace = 'public'::regnamespace")
   $P -c "INSERT INTO public.t_results(name, ok) VALUES ('$1 $f is byte-for-byte the live function -> ' || '$got', '$got' = '$h')" >/dev/null; done; }
 hashes "LIVE.before"
-POL="select md5(string_agg(tablename || policyname || cmd || roles::text || coalesce(qual,'') || coalesce(with_check,''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'public' and tablename in ('spin_wheels','wheel_slots','wheel_spins','order_cancellations','receipts','orders','giveaways','giveaway_entries','offers','listing_bids','stream_tips','insurance_claims')"
-POL_BEFORE=$($P -At -c "$POL")
 $P -v ON_ERROR_STOP=1 -f 06_giveaway_redraws.sql
 $P -v ON_ERROR_STOP=1 -f 07_prize_wheel_server_spin.sql
 $P -v ON_ERROR_STOP=1 -f 08_order_cancellations_browser_guard.sql
@@ -63,7 +63,7 @@ ROWS_BEFORE=$($P -At -c "$ROWS")
 $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null
 ROWS_AFTER=$($P -At -c "$ROWS"); POL_AFTER=$($P -At -c "$POL")
 $P -c "INSERT INTO public.t_results(name, ok) VALUES ('UNDO.rows every record in 13 tables is identical, row for row, before and after the undo', '$ROWS_BEFORE' = '$ROWS_AFTER' AND length('$ROWS_BEFORE') = 32)" >/dev/null
-$P -c "INSERT INTO public.t_results(name, ok) VALUES ('UNDO.rules the row rules on 12 tables are identical to the ones before the patch (the removed wheel rule is back word for word)', '$POL_BEFORE' = '$POL_AFTER' AND length('$POL_BEFORE') = 32)" >/dev/null
+$P -c "INSERT INTO public.t_results(name, ok) VALUES ('UNDO.rules the row rules and triggers on these tables are identical to the ones before the patch (the removed wheel rule and trigger are back word for word)', '$POL_BEFORE' = '$POL_AFTER' AND length('$POL_BEFORE') = 64)" >/dev/null
 hashes "UNDO.after"
 $M -f scenarios-rollback.sql >/dev/null
 $P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,3) || '  ' || name from public.t_results ${ONLY:+where not ok} order by n"
