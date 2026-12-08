@@ -1,3 +1,4 @@
+import { VaultBulkOffers } from "@/components/VaultBulkOffers";
 import { PageTitle } from "@/components/PageKit";
 import { Lock as HeroIcon } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -2118,6 +2119,8 @@ function Vault() {
             </div>
           </div>
         </div>
+
+        <VaultBulkOffers cards={cards} lockedIds={lockedIds} onChanged={() => { void load(); }} />
 
         {/* Cards vs items breakdown + section tabs */}
         <div className="mb-3 grid grid-cols-3 gap-2" role="tablist" aria-label="Vault sections">
