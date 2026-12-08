@@ -1,0 +1,88 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Flame, ShoppingBag } from "lucide-react";
+import { HomeNote } from "@/components/HomeSection";
+import { getRecentlySold, getTrendingProducts, type RecentlySoldItem } from "@/lib/discovery.functions";
+import { TREND_SOURCE_LABEL, type TrendSource, type TrendingProduct } from "@/lib/trending";
+
+const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5";
+const money = (c: number) => `$${(c / 100).toFixed(2)}`;
+const CHANNELS: { key: "all" | TrendSource; label: string }[] = [{ key: "all", label: "All" }, { key: "marketplace", label: "Marketplace" }, { key: "live", label: "Live" }, { key: "pb_store", label: "PB Store" }, { key: "bazaar", label: "PB Bazaar" }, { key: "vault", label: "Vault" }];
+
+function Picture({ src, alt }: { src: string | null; alt: string }) {
+  return <div className="aspect-square overflow-hidden bg-muted">{src ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : null}</div>;
+}
+
+/** Trending across every division, from genuine engagement only. */
+export function HomeTrending({ limit = 5 }: { limit?: number }) {
+  const load = useServerFn(getTrendingProducts);
+  const [data, setData] = useState<{ ok: boolean; items: TrendingProduct[] } | null>(null);
+  useEffect(() => { let live = true; load().then((r) => { if (live) setData(r); }, () => { if (live) setData({ ok: false, items: [] }); }); return () => { live = false; }; }, [load]);
+  if (!data) return <HomeNote icon={Flame}>Loading trending products…</HomeNote>;
+  if (!data.ok) return <HomeNote role="alert" tone="error">Trending products couldn’t load.</HomeNote>;
+  if (!data.items.length) return <HomeNote icon={Flame}>Nothing is trending yet. Products appear here when members bid, make offers, save or buy them.</HomeNote>;
+  return (
+    <div className={GRID} data-testid="home-trending">
+      {data.items.slice(0, limit).map((p) => (
+        <Link key={p.id} to={p.href.to} params={p.href.params as never} className="home-card group flex h-full min-w-0 flex-col overflow-hidden">
+          <Picture src={p.imageUrl} alt={p.title} />
+          <div className="flex flex-1 flex-col gap-1 p-3">
+            <span className="w-fit rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{TREND_SOURCE_LABEL[p.source]}</span>
+            <p className="line-clamp-2 text-sm font-semibold">{p.title}</p>
+            {p.priceCents != null && <p className="mt-auto text-sm font-bold text-primary">{money(p.priceCents)}</p>}
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Recently Sold across every division: paid, verified sales, shown at the price actually paid. Display only. */
+export function HomeRecentlySold({ limit = 5 }: { limit?: number }) {
+  const load = useServerFn(getRecentlySold);
+  const [channel, setChannel] = useState<"all" | TrendSource>("all");
+  const [category, setCategory] = useState("all");
+  const [data, setData] = useState<{ available: boolean; items: RecentlySoldItem[] } | null>(null);
+  useEffect(() => {
+    let live = true; setData(null);
+    load({ data: { limit: 24, ...(channel === "all" ? {} : { channel }) } }).then((r) => { if (live) setData(r); }, () => { if (live) setData({ available: false, items: [] }); });
+    return () => { live = false; };
+  }, [load, channel]);
+  if (data && !data.available) return <HomeNote icon={ShoppingBag}>Verified completed sales are currently unavailable.</HomeNote>;
+  const categories = [...new Set((data?.items ?? []).map((i) => i.category).filter((c): c is string => !!c))].slice(0, 10);
+  const shown = (data?.items ?? []).filter((i) => category === "all" || i.category === category).slice(0, limit);
+  return (
+    <div data-testid="home-recently-sold">
+      <div className="mb-3 flex flex-col gap-2">
+        <div role="group" aria-label="Sales channel" className="no-scrollbar flex gap-2 overflow-x-auto">
+          {CHANNELS.map((c) => <button key={c.key} type="button" aria-pressed={channel === c.key} onClick={() => { setChannel(c.key); setCategory("all"); }} className={`pb-chip shrink-0 ${channel === c.key ? "bg-primary text-primary-foreground" : ""}`}>{c.label}</button>)}
+        </div>
+        {categories.length > 1 && (
+          <div role="group" aria-label="Product category" className="no-scrollbar flex gap-2 overflow-x-auto">
+            <button type="button" aria-pressed={category === "all"} onClick={() => setCategory("all")} className={`pb-chip shrink-0 ${category === "all" ? "bg-primary text-primary-foreground" : ""}`}>All categories</button>
+            {categories.map((c) => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={`pb-chip shrink-0 ${category === c ? "bg-primary text-primary-foreground" : ""}`}>{c}</button>)}
+          </div>
+        )}
+      </div>
+      {!data ? <HomeNote icon={ShoppingBag}>Loading recent sales…</HomeNote>
+        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>No paid sales to show here yet.</HomeNote>
+        : (
+          <div className={GRID}>
+            {shown.map((s) => (
+              <article key={s.ref} className="home-card flex h-full min-w-0 flex-col overflow-hidden">
+                <Picture src={s.imageUrl} alt={s.title} />
+                <div className="flex flex-1 flex-col gap-1 p-3">
+                  <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold">{TREND_SOURCE_LABEL[s.channel as TrendSource] ?? s.channel}</span>
+                  <p className="line-clamp-2 text-sm font-semibold">{s.title}</p>
+                  {s.condition && <p className="text-xs text-muted-foreground">{s.condition}</p>}
+                  <p className="mt-auto text-sm font-bold">Sold for {money(s.priceCents)}</p>
+                  <p className="text-[11px] text-muted-foreground">{new Date(s.soldAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+    </div>
+  );
+}

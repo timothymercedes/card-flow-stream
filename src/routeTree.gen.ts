@@ -121,6 +121,7 @@ import { Route as TradesIndexRouteImport } from './routes/trades.index'
 import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as AdminOwnerProtectionReserveRouteImport } from './routes/admin_.owner.protection-reserve'
 import { Route as AdminOwnerStaffActivityRouteImport } from './routes/admin_.owner.staff-activity'
 import { Route as AdminOwnerTimesheetsRouteImport } from './routes/admin_.owner.timesheets'
 import { Route as ApiMessageMediaIdRouteImport } from './routes/api/message-media.$id'
@@ -725,6 +726,12 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOwnerProtectionReserveRoute =
+  AdminOwnerProtectionReserveRouteImport.update({
+    id: '/admin_/owner/protection-reserve',
+    path: '/admin/owner/protection-reserve',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminOwnerStaffActivityRoute = AdminOwnerStaffActivityRouteImport.update({
   id: '/admin_/owner/staff-activity',
   path: '/admin/owner/staff-activity',
@@ -1041,6 +1048,7 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
@@ -1190,6 +1198,7 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
@@ -1342,6 +1351,7 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin_/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin_/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin_/owner/timesheets': typeof AdminOwnerTimesheetsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
@@ -1495,6 +1505,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
     | '/api/message-media/$id'
@@ -1644,6 +1655,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
     | '/api/message-media/$id'
@@ -1795,6 +1807,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin_/owner/protection-reserve'
     | '/admin_/owner/staff-activity'
     | '/admin_/owner/timesheets'
     | '/api/message-media/$id'
@@ -1921,6 +1934,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  AdminOwnerProtectionReserveRoute: typeof AdminOwnerProtectionReserveRoute
   AdminOwnerStaffActivityRoute: typeof AdminOwnerStaffActivityRoute
   AdminOwnerTimesheetsRoute: typeof AdminOwnerTimesheetsRoute
   ApiMessageMediaIdRoute: typeof ApiMessageMediaIdRoute
@@ -2745,6 +2759,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/owner/protection-reserve': {
+      id: '/admin_/owner/protection-reserve'
+      path: '/admin/owner/protection-reserve'
+      fullPath: '/admin/owner/protection-reserve'
+      preLoaderRoute: typeof AdminOwnerProtectionReserveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/owner/staff-activity': {
       id: '/admin_/owner/staff-activity'
       path: '/admin/owner/staff-activity'
@@ -3193,6 +3214,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  AdminOwnerProtectionReserveRoute: AdminOwnerProtectionReserveRoute,
   AdminOwnerStaffActivityRoute: AdminOwnerStaffActivityRoute,
   AdminOwnerTimesheetsRoute: AdminOwnerTimesheetsRoute,
   ApiMessageMediaIdRoute: ApiMessageMediaIdRoute,

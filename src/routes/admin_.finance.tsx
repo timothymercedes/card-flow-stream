@@ -232,12 +232,15 @@ function OwnerFinanceDashboard() {
             <Crown className="h-5 w-5 text-yellow-500" />
             <h1 className="text-lg font-extrabold sm:text-xl">Owner Finance</h1>
           </div>
-          <button
-            onClick={() => qc.invalidateQueries()}
-            className="flex items-center gap-1 rounded-full bg-muted px-3 py-1.5 text-xs font-bold hover:bg-muted/70"
-          >
-            <RefreshCcw className="h-3 w-3" /> Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <Link to="/admin/owner/protection-reserve" className="rounded-full bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/25">Protection Reserve</Link>
+            <button
+              onClick={() => qc.invalidateQueries()}
+              className="flex items-center gap-1 rounded-full bg-muted px-3 py-1.5 text-xs font-bold hover:bg-muted/70"
+            >
+              <RefreshCcw className="h-3 w-3" /> Refresh
+            </button>
+          </div>
         </div>
 
         {/* Range filter */}

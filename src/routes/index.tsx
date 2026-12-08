@@ -1,3 +1,4 @@
+import { HomeRecentlySold, HomeTrending } from "@/components/HomeDiscoveryRows";
 import { HomeVaultDiscovery } from "@/components/HomeVaultDiscovery";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -75,7 +76,6 @@ function Home() {
   const streams = useMemo(() => shuffleBy(streamsAll, bucket).slice(0, 6), [streamsAll, bucket]);
   const showOffStreams = useMemo(() => shuffleBy(showOffAll, bucket + 1).slice(0, 6), [showOffAll, bucket]);
   const listings = useMemo(() => prioritizeInterestListings(shuffleBy(listingsAll, bucket + 2), interests).slice(0, 20), [listingsAll, bucket, interests.join(',')]);
-  const trending = useMemo(() => listingsAll.filter(l => l.is_auction && Number(l.current_bid) > Number(l.starting_bid ?? 0)).sort((a,b) => Number(b.current_bid) - Number(a.current_bid)).slice(0, 5), [listingsAll]);
   const tradeCards = useMemo(() => shuffleBy(tradeAll, bucket + 5).slice(0, 20), [tradeAll, bucket]);
 
   const liveStreams = useMemo(() => [...new Map([...streams, ...showOffStreams].map(s => [s.id,s])).values()], [streams,showOffStreams]);
@@ -239,11 +239,8 @@ function Home() {
         )}
 
         {(hubTab === "all" || hubTab === "market") && (
-          <HomeSection title="Trending Products" subtitle="Popular items collectors are bidding on right now" to="/market" show={hubTab === "all"} icon={Gavel}>
-            <div className={HOME_CARD_GRID}>
-              {listingReadFailed ? <HomeNote role="alert" tone="error">Marketplace products couldn’t load.</HomeNote> : trending.length === 0 && <HomeNote icon={Gavel}>No products with current bidding activity yet.</HomeNote>}
-              {trending.slice(0, hubTab === "all" ? 5 : 20).map((l) => <ProductCard key={l.id} listing={l} />)}
-            </div>
+          <HomeSection title="Trending Products" subtitle="What members are bidding on, offering on, saving and buying across PullBid Live" to="/market" show={hubTab === "all"} icon={Gavel}>
+            <HomeTrending limit={hubTab === "all" ? 5 : 10} />
           </HomeSection>
         )}
 
@@ -262,8 +259,8 @@ function Home() {
               {listingsAll.slice(0, 10).map(l => <ProductCard key={l.id} listing={l} />)}
             </div>}
           </HomeSection>
-          <HomeSection title="Recently Sold" subtitle="Completed, paid sales only" to="/market" icon={ShoppingBag}>
-            <HomeNote icon={ShoppingBag}>Verified completed sales are currently unavailable.</HomeNote>
+          <HomeSection title="Recently Sold" subtitle="Paid, verified sales at the price actually paid" to="/market" icon={ShoppingBag}>
+            <HomeRecentlySold />
           </HomeSection>
           <HomeSection title="Top Sellers & Featured Stores" subtitle="Approved public stores" to="/bazaar" icon={Users}>
             <HomeFeaturedStores />
