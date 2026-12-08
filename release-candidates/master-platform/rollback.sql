@@ -1,9 +1,25 @@
 -- Undoes every candidate in reverse order. Records in the new tables are removed with them, so export first
 -- if any exist. Existing tables keep all their rows; only the columns these candidates added are removed.
+-- 10 (the history of offers made while this was applied is removed with it; export first if any exists)
+DROP TRIGGER IF EXISTS zz_offer_history ON public.offers;
+DROP TRIGGER IF EXISTS zz_offer_history ON public.vault_offers;
+DROP FUNCTION IF EXISTS public.offer_history_record();
+DROP TABLE IF EXISTS public.offer_history;
+DROP FUNCTION IF EXISTS public.offer_history_block_change();
+-- 09
+DROP TRIGGER IF EXISTS a_vault_held_item_guard ON public.trade_card_locks;
+DROP TRIGGER IF EXISTS a_vault_held_item_guard ON public.auction_queue;
+DROP TRIGGER IF EXISTS a_vault_held_item_guard ON public.listings;
+DROP TRIGGER IF EXISTS a_vault_held_item_guard ON public.vault_cards;
+DROP TRIGGER IF EXISTS zz_vault_offer_order_outcome ON public.orders;
+DROP TRIGGER IF EXISTS a_vault_offer_order_guard ON public.orders;
+DROP FUNCTION IF EXISTS public.vault_held_item_guard(), public.expire_unpaid_vault_offers(integer), public.vault_offer_order_outcome(), public.vault_offer_order_guard(), public.release_vault_offer(uuid, text, uuid, text);
 -- 08
-DROP FUNCTION IF EXISTS public.buyer_answer_listing_counter(uuid, boolean);
+DROP TRIGGER IF EXISTS a_offers_browser_guard ON public.offers;
+DROP FUNCTION IF EXISTS public.offers_browser_guard();
+DROP FUNCTION IF EXISTS public.buyer_answer_listing_counter(uuid, boolean, numeric);
 DROP FUNCTION IF EXISTS public.seller_counter_listing_offer(uuid, numeric);
-UPDATE public.offers SET status = 'pending' WHERE status = 'countered';
+UPDATE public.offers SET status = 'pending' WHERE status = 'countered';   -- a waiting counter goes back to the buyer's own offer
 ALTER TABLE public.offers DROP CONSTRAINT IF EXISTS offers_status_check_v3;
 ALTER TABLE public.offers ADD CONSTRAINT offers_status_check_v2 CHECK (status = ANY (ARRAY['pending', 'accepted', 'rejected', 'cancelled', 'expired']));
 ALTER TABLE public.offers DROP COLUMN IF EXISTS counter_amount, DROP COLUMN IF EXISTS buyer_agreed_at;
@@ -68,11 +84,13 @@ DROP TABLE IF EXISTS public.protection_reserve_ledger, public.protection_reserve
 DROP FUNCTION IF EXISTS public.protection_reserve_block_change();
 -- 04
 DROP FUNCTION IF EXISTS public.get_public_recently_sold_v2(integer, text, text);
--- 03
+-- 03 (orders keep every row; only the link column added here is removed)
+DROP INDEX IF EXISTS public.orders_one_per_vault_offer;
+ALTER TABLE public.orders DROP COLUMN IF EXISTS vault_offer_id;
 DROP TRIGGER IF EXISTS trg_vault_offers_close_on_disable ON public.vault_cards;
 DROP TRIGGER IF EXISTS a_vault_reserved_guard ON public.vault_cards;
-DROP FUNCTION IF EXISTS public.vault_offers_close_on_disable(), public.release_vault_offer(uuid, text), public.respond_vault_offer(uuid, text, bigint),
-  public.create_vault_offer(uuid, uuid, bigint), public.vault_offer_notify(uuid, text, text), public.vault_offer_card_ok(public.vault_cards, uuid, boolean), public.vault_reserved_guard();
+DROP FUNCTION IF EXISTS public.vault_offers_close_on_disable(), public.respond_vault_offer(uuid, text, bigint),
+  public.create_vault_offer(uuid, uuid, bigint, integer), public.vault_offer_notify(uuid, text, text), public.vault_offer_card_ok(public.vault_cards, uuid, boolean), public.vault_reserved_guard();
 DROP TABLE IF EXISTS public.vault_offer_items, public.vault_offers, public.vault_offer_settings;
 ALTER TABLE public.vault_cards DROP COLUMN IF EXISTS reserved_offer_id, DROP COLUMN IF EXISTS whole_offer_excluded;
 -- 02

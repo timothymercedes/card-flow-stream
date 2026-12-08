@@ -3,6 +3,7 @@ import { screenListingFn } from "@/lib/trustSafety.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readOwnVault } from "@/lib/ownVault";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { SellerAgreementGate } from "@/components/SellerAgreementGate";
@@ -44,9 +45,9 @@ function BulkSell() {
 
   useEffect(() => {
     if (!user) return;
-    void supabase.from("vault_cards").select("id,name,category,condition,estimated_value,visibility,accept_trades,trade_plus_cash,tcg_set,tcg_number")
+    void readOwnVault<VaultRow[]>(supabase, (src) => src.select("id,name,category,condition,estimated_value,visibility,accept_trades,trade_plus_cash,tcg_set,tcg_number")
       .eq("user_id", user.id).eq("status", "available").eq("is_sold", false).eq("collection_only", false)
-      .order("created_at", { ascending: false }).limit(500)
+      .order("created_at", { ascending: false }).limit(500))
       .then(({ data, error }) => { if (error) toast.error("Vault could not be loaded"); setVault((data as VaultRow[]) ?? []); });
   }, [user]);
 

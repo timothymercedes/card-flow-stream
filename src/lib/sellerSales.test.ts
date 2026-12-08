@@ -68,3 +68,14 @@ describe("Seller Hub offers and sales", () => {
     expect(tabCounts(rows)).toMatchObject({ accepted: 1, awaiting_payment: 1, declined: 1, completed: 0, repost: 0 });
   });
 });
+
+import { cancelRepostReleased } from "./sellerSales";
+describe("cancel and repost stay closed until released", () => {
+  it("opens only for the exact released setting", () => {
+    expect(cancelRepostReleased(undefined)).toBe(false);
+    expect(cancelRepostReleased("")).toBe(false);
+    expect(cancelRepostReleased("TRUE")).toBe(false);
+    expect(cancelRepostReleased("1")).toBe(false);
+    expect(cancelRepostReleased("true")).toBe(true);
+  });
+});

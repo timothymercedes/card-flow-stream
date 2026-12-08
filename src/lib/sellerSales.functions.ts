@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { CANCEL_REPOST_CLOSED_MESSAGE, cancelRepostReleased } from "./sellerSales";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -33,6 +34,7 @@ export const sellerRemindBuyer = createServerFn({ method: "POST" }).middleware([
 
 /** Step 1: cancel an unpaid sale after its payment window. Never reposts the item. */
 export const sellerCancelUnpaidSale = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(id("orderId")).handler(async ({ data, context }) => {
+  if (!cancelRepostReleased(process.env["SELLER_CANCEL_REPOST_RELEASED"])) return { ok: false, message: CANCEL_REPOST_CLOSED_MESSAGE };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { cancelUnpaidSale } = await import("./sellerSales.server");
   return cancelUnpaidSale(supabaseAdmin, context.userId, data["orderId"]!);
@@ -40,6 +42,7 @@ export const sellerCancelUnpaidSale = createServerFn({ method: "POST" }).middlew
 
 /** Step 2: the seller reposts an item whose unpaid sale was cancelled. */
 export const sellerRepostItem = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(id("listingId")).handler(async ({ data, context }) => {
+  if (!cancelRepostReleased(process.env["SELLER_CANCEL_REPOST_RELEASED"])) return { ok: false, message: CANCEL_REPOST_CLOSED_MESSAGE };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { repostItem } = await import("./sellerSales.server");
   return repostItem(supabaseAdmin, context.userId, data["listingId"]!);

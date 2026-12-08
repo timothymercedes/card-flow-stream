@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { readOwnVault } from "@/lib/ownVault";
 import {
   titleForWins, communityForCategory, deriveCompanionStats, valueTier,
   companionLevel, DIFFICULTY_META, earnedBadgeKeys, PVP_WIN_CREDITS, PVP_WIN_XP, TRAINING_TRAINERS,
@@ -85,11 +86,10 @@ export const syncCompanions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const { data: cards, error } = await supabase
-      .from("vault_cards")
+    const { data: cards, error } = await readOwnVault<any[]>(supabase, (src) => src
       .select("id, name, category, image_url, estimated_value, market_price")
       .eq("user_id", userId)
-      .neq("status", "sold");
+      .neq("status", "sold"));
     if (error) throw new Error(error.message);
 
     const { data: existing } = await supabase

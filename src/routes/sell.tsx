@@ -5,6 +5,7 @@ import { createShow } from "@/lib/liveCreate";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readOwnVault } from "@/lib/ownVault";
 import { useServerFn } from "@tanstack/react-start";
 import { estimatePackage } from "@/lib/packageEstimate.functions";
 import { classifyShipItem, quoteShipping, type CardShipOption } from "@/lib/shippingRules";
@@ -1243,13 +1244,12 @@ function LiveWizard(p: LiveWizardProps) {
   useEffect(() => {
     if (p.step !== 4 || vaultLoaded || !p.hostId) return;
     setVaultLoading(true);
-    supabase
-      .from("vault_cards")
+    void readOwnVault<any[]>(supabase, (src) => src
       .select("id, name, image_url, estimated_value, tcg_set, tcg_number")
       .eq("user_id", p.hostId)
       .eq("status", "available")
       .order("created_at", { ascending: false })
-      .limit(500)
+      .limit(500))
       .then(({ data }) => {
         setVaultCards(((data as any[]) || []) as VaultPick[]);
         setVaultLoaded(true);

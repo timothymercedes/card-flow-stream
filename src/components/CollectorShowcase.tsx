@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readOwnVault } from "@/lib/ownVault";
 import { useProgression } from "@/hooks/useProgression";
 import { progressToNextLevel } from "@/lib/progression";
 import { collectorRank, nextCollectorRank } from "@/lib/collectorRank";
@@ -136,12 +137,11 @@ function ShowcasePicker({ open, onOpenChange, userId, current, onChanged }: {
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    supabase
-      .from("vault_cards")
+    void readOwnVault<VaultCard[]>(supabase, (src) => src
       .select("id, name, image_url, showcase_order, estimated_value")
       .eq("user_id", userId)
       .order("estimated_value", { ascending: false })
-      .limit(200)
+      .limit(200))
       .then(({ data }) => { setCards((data as VaultCard[]) ?? []); setLoading(false); });
   }, [open, userId, current.length]);
 

@@ -18,7 +18,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
            (m.item_cents - least(m.item_cents, m.refund_cents))::bigint AS sold_price_cents,
            date_trunc('hour', o.paid_at) AS sold_at,
            CASE WHEN o.stream_id IS NOT NULL THEN 'live' WHEN l.channel = 'pb_store' THEN 'pb_store'
-                WHEN l.vault_card_id IS NOT NULL THEN 'vault' ELSE 'marketplace' END AS channel,
+                WHEN l.vault_card_id IS NOT NULL OR o.vault_offer_id IS NOT NULL THEN 'vault' ELSE 'marketplace' END AS channel,
            left(nullif(btrim(l.category), ''), 60) AS category,
            left(l.condition::text, 40) AS item_condition
     FROM public.orders o
@@ -31,7 +31,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND o.status <> 'cancelled'
       AND m.item_cents > m.refund_cents                                  -- fully refunded sales are gone
       AND NOT o.is_giveaway
-      AND (o.listing_id IS NOT NULL OR o.stream_id IS NOT NULL)
+      AND (o.listing_id IS NOT NULL OR o.stream_id IS NOT NULL OR o.vault_offer_id IS NOT NULL)
+      -- a sale agreed inside a Vault is shown only when every item in it is one any visitor may see
+      AND (o.vault_offer_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.vault_offer_items vi JOIN public.vault_cards vc ON vc.id = vi.card_id
+             WHERE vi.offer_id = o.vault_offer_id AND NOT public.vault_card_visible_to(vc.user_id, vc.visibility, NULL)))
       AND (o.listing_id IS NULL OR (l.id IS NOT NULL AND NOT l.is_demo AND l.visibility = 'public' AND l.channel IN ('marketplace', 'pb_store')))
       AND (o.stream_id IS NULL OR (s.id IS NOT NULL AND NOT s.is_private AND NOT s.is_demo))
       AND NOT p.is_demo AND NOT public.is_user_suspended(o.seller_id)

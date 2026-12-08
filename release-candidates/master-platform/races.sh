@@ -29,3 +29,30 @@ RUN "the Owner sees one commission entry is missing from the reserve" authentica
 $P -v ON_ERROR_STOP=1 -c "ALTER TABLE public.protection_reserve_ledger DROP CONSTRAINT rehearsal_break"
 RUN "reconciliation adds it exactly once" authenticated 00000000-0000-0000-0000-000000000001 "SELECT public.owner_reserve_reconcile() || '|' || public.owner_reserve_reconcile()" "1|0"
 RUN "an administrator cannot run reconciliation" authenticated 00000000-0000-0000-0000-000000000002 "SELECT public.owner_reserve_reconcile()" "ERROR: forbidden: owner role required"
+# --- Counteroffers and Vault holds under simultaneous requests ---
+VE=00000000-0000-0000-0000-00000000000e
+J() { echo "BEGIN; SELECT set_config('request.jwt.claims', '{\"role\":\"$1\",\"sub\":\"$2\"}', true); SET LOCAL ROLE $1;"; }
+# Buy Now by one buyer and acceptance of a counteroffer by another, on a one-unit listing.
+RUN "race setup: the seller counters at 80" authenticated $S5 "SELECT public.seller_counter_listing_offer('00000000-0000-0000-0000-000000003242', 80)->>'status'" countered
+$P -v ON_ERROR_STOP=1 -c "TRUNCATE public.race_out"
+L=00000000-0000-0000-0000-000000000241
+( $M -c "$(J service_role '') INSERT INTO public.orders(listing_id, buyer_id, seller_id, title, amount, ship_name, ship_address, ship_city, ship_zip, status, payment_status, quantity) VALUES ('$L', '$B8', '$S5', 'buy now', 100, 'n', 'a', 'c', 'z', 'pending', 'awaiting_payment', 1); SELECT pg_sleep(1.2); INSERT INTO public.race_out VALUES ('order'); COMMIT;" >/dev/null 2>&1 ) &
+sleep 0.4
+( $M -c "$(J authenticated $B6) INSERT INTO public.race_out SELECT 'counter:' || coalesce(r->>'status', r->>'reason') FROM (SELECT public.buyer_answer_listing_counter('00000000-0000-0000-0000-000000003242', true, 80) r) x; COMMIT;" >/dev/null 2>&1 ) &
+wait
+RUN "race: Buy Now and a counteroffer acceptance at once, the buyer who was first holds it and the other is told" service_role "" "SELECT string_agg(v, ',' ORDER BY v) || '|' || (SELECT status FROM public.offers WHERE id = '00000000-0000-0000-0000-000000003242') || '|' || (SELECT (closed_at IS NULL)::text FROM public.listings WHERE id = '$L') FROM public.race_out" "counter:being_purchased,order|countered|true"
+# Two buyers accept two counteroffers on the same one-unit listing at the same moment.
+RUN "race setup: the seller counters two buyers on one item" authenticated $S5 "SELECT (public.seller_counter_listing_offer('00000000-0000-0000-0000-000000003244', 80)->>'status') || (public.seller_counter_listing_offer('00000000-0000-0000-0000-000000003245', 75)->>'status')" counteredcountered
+$P -v ON_ERROR_STOP=1 -c "TRUNCATE public.race_out"
+( $M -c "$(J authenticated $B6) INSERT INTO public.race_out SELECT coalesce(r->>'status', r->>'reason') FROM (SELECT public.buyer_answer_listing_counter('00000000-0000-0000-0000-000000003244', true, 80) r) x; COMMIT;" >/dev/null 2>&1 ) &
+( $M -c "$(J authenticated $B8) INSERT INTO public.race_out SELECT coalesce(r->>'status', r->>'reason') FROM (SELECT public.buyer_answer_listing_counter('00000000-0000-0000-0000-000000003245', true, 75) r) x; COMMIT;" >/dev/null 2>&1 ) &
+wait
+RUN "race: two counteroffers accepted at once on one item, exactly one is held and the other buyer is told it is gone" service_role "" "SELECT string_agg(v, ',' ORDER BY v) || '|' || (SELECT count(*) FROM public.offers WHERE listing_id = '00000000-0000-0000-0000-000000000243' AND status = 'accepted') FROM public.race_out" "accepted,listing_closed|1"
+# The owner accepts a Vault offer while the same item is being listed on the Marketplace.
+RUN "race setup: a buyer offers on a Vault item" authenticated $B6 "SELECT public.create_vault_offer('$VE','00000000-0000-0000-0000-000000000306', 2500, 2)->>'ok'" true
+$P -v ON_ERROR_STOP=1 -c "TRUNCATE public.race_out"
+( $M -c "$(J authenticated $VE) INSERT INTO public.race_out SELECT 'offer:' || coalesce(r->>'status', r->>'reason') FROM (SELECT public.respond_vault_offer((SELECT o.id FROM public.vault_offers o JOIN public.vault_offer_items i ON i.offer_id = o.id WHERE i.card_id = '00000000-0000-0000-0000-000000000306' AND o.status = 'pending'), 'accept') r) x; SELECT pg_sleep(1.2); COMMIT;" >/dev/null 2>&1 ) &
+sleep 0.4
+( $M -c "$(J service_role '') INSERT INTO public.listings(seller_id, title, channel, visibility, price, vault_card_id) VALUES ('$VE', 'same item', 'marketplace', 'public', 10, '00000000-0000-0000-0000-000000000306'); INSERT INTO public.race_out VALUES ('listed'); COMMIT;" >/dev/null 2>&1 ) &
+wait
+RUN "race: a Vault offer is accepted while the same item is being listed, the item is sold one way only" service_role "" "SELECT string_agg(v, ',' ORDER BY v) || '|' || (SELECT count(*) FROM public.listings WHERE vault_card_id = '00000000-0000-0000-0000-000000000306') FROM public.race_out" "offer:accepted|0"

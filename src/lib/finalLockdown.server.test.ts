@@ -34,7 +34,9 @@ function client(rls: boolean) {
       then: (resolve: any) => Promise.resolve({ data: rows, error: state.failure ? {} : null }).then(resolve),
     }; return q;
   }, auth: { getUser: async () => ({ data: { user: { id: state.identity } }, error: null }), admin: { getUserById: async () => ({ data: { user: { email: "fixture@example.invalid" } }, error: null }) } },
-    rpc: async (name: string) => ({ data: name === "security_actor_active" ? state.active : name === "security_current_staff" ? (state.rows["user_roles"] ?? []).some((r) => r.user_id === "caller" && ["admin", "owner"].includes(r.role)) : true, error: null }) };
+    // my_vault_cards is not installed in the live database yet, so the owner read falls back to the member's own rows.
+    rpc: (name: string): any => { if (name !== "my_vault_cards") return rpcResult(name); const absent: any = Promise.resolve({ data: null, error: { code: "PGRST202" } }); for (const m of ["select", "eq", "neq", "limit", "order"]) absent[m] = () => absent; return absent; } };
+  async function rpcResult(name: string) { return ({ data: name === "security_actor_active" ? state.active : name === "security_current_staff" ? (state.rows["user_roles"] ?? []).some((r) => r.user_id === "caller" && ["admin", "owner"].includes(r.role)) : true, error: null }); }
 }
 const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2" } } });
 beforeEach(() => {

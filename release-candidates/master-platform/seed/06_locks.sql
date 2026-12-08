@@ -17,3 +17,7 @@ INSERT INTO public.offers(id, listing_id, buyer_id, buyer_username, seller_id, a
  ('00000000-0000-0000-0000-000000003236','00000000-0000-0000-0000-000000000236','00000000-0000-0000-0000-000000000006','b','00000000-0000-0000-0000-000000000005',60,'pending',now() + interval '1 day'),
  ('00000000-0000-0000-0000-000000003237','00000000-0000-0000-0000-000000000236','00000000-0000-0000-0000-000000000008','b','00000000-0000-0000-0000-000000000005',55,'pending',now() + interval '1 day');
 SET session_replication_role = origin;
+-- The buyer chose a 6-hour offer one hour ago.
+SET session_replication_role = replica;
+UPDATE public.offers SET created_at = now() - interval '1 hour', expires_at = now() + interval '5 hours' WHERE id = '00000000-0000-0000-0000-000000003236';
+SET session_replication_role = origin;

@@ -2,8 +2,8 @@
 -- Three separate owner settings: who can see an item (existing), whether an item accepts offers (existing
 -- accept_offers), and whether the owner accepts whole-collection offers (new, off by default). One never
 -- switches on another. Accepting an offer reserves every included item together or not at all.
--- Not in this step: taking payment for an accepted Vault offer (the hand-off to checkout is a later, separately
--- approved step), so nothing here can charge anyone.
+-- Payment for an accepted Vault offer is one ordinary unpaid order (schema/09), so tax, shipping, commission,
+-- receipts and disputes use the existing Marketplace paths. Nothing here charges anyone.
 CREATE TABLE public.vault_offer_settings (
   user_id uuid PRIMARY KEY,
   whole_vault_offers boolean NOT NULL DEFAULT false,
@@ -41,7 +41,10 @@ CREATE TABLE public.vault_offers (
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'countered', 'accepted', 'declined', 'cancelled', 'expired')),
   turn text NOT NULL DEFAULT 'owner' CHECK (turn IN ('owner', 'buyer')),
   expires_at timestamptz NOT NULL,
+  window_hours integer NOT NULL DEFAULT 24 CHECK (window_hours IN (1, 2, 6, 12, 24)),   -- the length the buyer chose; each counter restarts it
   accepted_at timestamptz,
+  payment_due_at timestamptz,                               -- accepted offers: pay by this time or the items are released
+  paid_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (owner_id <> buyer_id));
 CREATE INDEX vault_offers_owner ON public.vault_offers (owner_id, status, created_at DESC);
@@ -67,7 +70,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
      AND c.reserved_offer_id IS NULL AND c.listed_listing_id IS NULL            -- a listed item takes offers on its listing
      AND (NOT _whole OR NOT c.whole_offer_excluded)
      AND public.vault_card_visible_to(c.user_id, c.visibility, _buyer)
-     AND NOT EXISTS (SELECT 1 FROM public.trade_card_locks t WHERE t.vault_card_id = c.id) $$;
+     AND NOT EXISTS (SELECT 1 FROM public.trade_card_locks t WHERE t.vault_card_id = c.id)
+     AND NOT EXISTS (SELECT 1 FROM public.auction_queue q WHERE q.vault_card_id = c.id AND q.status IN ('queued', 'running')) $$;
 REVOKE ALL ON FUNCTION public.vault_offer_card_ok(public.vault_cards, uuid, boolean) FROM PUBLIC, anon, authenticated;
 
 CREATE FUNCTION public.vault_offer_notify(_user uuid, _body text, _link text) RETURNS void
@@ -79,7 +83,7 @@ END $$;
 REVOKE ALL ON FUNCTION public.vault_offer_notify(uuid, text, text) FROM PUBLIC, anon, authenticated;
 
 -- _card_id NULL = an offer for the owner's whole eligible collection.
-CREATE FUNCTION public.create_vault_offer(_owner uuid, _card_id uuid, _amount_cents bigint) RETURNS jsonb
+CREATE FUNCTION public.create_vault_offer(_owner uuid, _card_id uuid, _amount_cents bigint, _hours integer DEFAULT 24) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE me uuid := auth.uid(); c public.vault_cards; ids uuid[]; names text[]; oid uuid; _kind text;
 BEGIN
@@ -87,6 +91,7 @@ BEGIN
   IF me = _owner THEN RETURN jsonb_build_object('ok', false, 'reason', 'own_vault'); END IF;
   IF public.is_user_suspended(me) THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_allowed'); END IF;
   IF _amount_cents IS NULL OR _amount_cents <= 0 OR _amount_cents > 100000000 THEN RETURN jsonb_build_object('ok', false, 'reason', 'bad_amount'); END IF;
+  IF _hours IS NULL OR _hours NOT IN (1, 2, 6, 12, 24) THEN RETURN jsonb_build_object('ok', false, 'reason', 'bad_duration'); END IF;   -- the same choices as Marketplace offers
   IF (SELECT count(*) FROM public.vault_offers o WHERE o.buyer_id = me AND o.status IN ('pending', 'countered') AND o.expires_at > now()) >= 10 THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'too_many');             -- same limit as existing offers: 10 open at a time
   END IF;
@@ -113,15 +118,16 @@ BEGIN
       FROM public.vault_cards v WHERE v.user_id = _owner AND public.vault_offer_card_ok(v, me, true);
     IF ids IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'nothing_eligible'); END IF;
   END IF;
-  INSERT INTO public.vault_offers(owner_id, buyer_id, kind, amount_cents, expires_at) VALUES (_owner, me, _kind, _amount_cents, now() + interval '24 hours') RETURNING id INTO oid;
+  INSERT INTO public.vault_offers(owner_id, buyer_id, kind, amount_cents, expires_at, window_hours) VALUES (_owner, me, _kind, _amount_cents, now() + make_interval(hours => _hours), _hours) RETURNING id INTO oid;
   INSERT INTO public.vault_offer_items(offer_id, card_id, card_name) SELECT oid, x.id, x.name FROM unnest(ids, names) AS x(id, name);
   PERFORM public.vault_offer_notify(_owner, CASE _kind WHEN 'whole' THEN 'New offer for your whole eligible collection (' || array_length(ids, 1) || ' items).' ELSE 'New offer on your Vault item: ' || left(names[1], 80) END, '/vault');
   RETURN jsonb_build_object('ok', true, 'offer_id', oid, 'kind', _kind, 'items', to_jsonb(names));
 END $$;
-REVOKE ALL ON FUNCTION public.create_vault_offer(uuid, uuid, bigint) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_vault_offer(uuid, uuid, bigint) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.create_vault_offer(uuid, uuid, bigint, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_vault_offer(uuid, uuid, bigint, integer) TO authenticated, service_role;
 
--- _action: accept | decline | cancel | counter. Owner and buyer take turns; a counter restarts the 24-hour window.
+-- _action: accept | decline | cancel | counter. Owner and buyer take turns; a counter replaces the amount on the
+-- table, restarts the length the buyer chose and holds nothing. Only an acceptance holds the items.
 CREATE FUNCTION public.respond_vault_offer(_offer_id uuid, _action text, _amount_cents bigint DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE me uuid := auth.uid(); o public.vault_offers; is_owner boolean; bad text[]; final_cents bigint; r record;
@@ -153,12 +159,12 @@ BEGIN
     IF _amount_cents IS NULL OR _amount_cents <= 0 OR _amount_cents > 100000000 THEN RETURN jsonb_build_object('ok', false, 'reason', 'bad_amount'); END IF;
     IF is_owner THEN
       IF _amount_cents <= o.amount_cents THEN RETURN jsonb_build_object('ok', false, 'reason', 'counter_must_be_higher'); END IF;
-      UPDATE public.vault_offers SET counter_cents = _amount_cents, status = 'countered', turn = 'buyer', expires_at = now() + interval '24 hours', updated_at = now() WHERE id = o.id;
-      PERFORM public.vault_offer_notify(o.buyer_id, 'The owner sent a counteroffer on your Vault offer.', '/orders');
+      UPDATE public.vault_offers SET counter_cents = _amount_cents, status = 'countered', turn = 'buyer', expires_at = now() + make_interval(hours => o.window_hours), updated_at = now() WHERE id = o.id;
+      PERFORM public.vault_offer_notify(o.buyer_id, 'The owner sent a counteroffer of $' || to_char(_amount_cents / 100.0, 'FM999999990.00') || ' on your Vault offer. It expires in ' || o.window_hours || CASE WHEN o.window_hours = 1 THEN ' hour.' ELSE ' hours.' END || ' Accepting it holds the items for you and starts your payment window.', '/orders');
     ELSE
       IF _amount_cents <= o.amount_cents OR (o.counter_cents IS NOT NULL AND _amount_cents >= o.counter_cents) THEN RETURN jsonb_build_object('ok', false, 'reason', 'counter_out_of_range'); END IF;
-      UPDATE public.vault_offers SET amount_cents = _amount_cents, counter_cents = NULL, status = 'countered', turn = 'owner', expires_at = now() + interval '24 hours', updated_at = now() WHERE id = o.id;
-      PERFORM public.vault_offer_notify(o.owner_id, 'The buyer answered your counteroffer with a new amount.', '/vault');
+      UPDATE public.vault_offers SET amount_cents = _amount_cents, counter_cents = NULL, status = 'countered', turn = 'owner', expires_at = now() + make_interval(hours => o.window_hours), updated_at = now() WHERE id = o.id;
+      PERFORM public.vault_offer_notify(o.owner_id, 'The buyer answered your counteroffer with a new offer of $' || to_char(_amount_cents / 100.0, 'FM999999990.00') || '. It expires in ' || o.window_hours || CASE WHEN o.window_hours = 1 THEN ' hour.' ELSE ' hours.' END, '/vault');
     END IF;
     RETURN jsonb_build_object('ok', true, 'status', 'countered');
   ELSIF _action = 'accept' THEN
@@ -171,7 +177,7 @@ BEGIN
      WHERE i.offer_id = o.id AND (v.id IS NULL OR v.user_id <> o.owner_id OR NOT public.vault_offer_card_ok(v, o.buyer_id, o.kind = 'whole'));
     IF bad IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'items_changed', 'unavailable', to_jsonb(bad)); END IF;
     UPDATE public.vault_cards v SET reserved_offer_id = o.id WHERE v.id IN (SELECT i.card_id FROM public.vault_offer_items i WHERE i.offer_id = o.id);
-    UPDATE public.vault_offers SET status = 'accepted', amount_cents = final_cents, counter_cents = NULL, accepted_at = now(), updated_at = now() WHERE id = o.id;
+    UPDATE public.vault_offers SET status = 'accepted', amount_cents = final_cents, counter_cents = NULL, accepted_at = now(), payment_due_at = now() + interval '30 minutes', updated_at = now() WHERE id = o.id;
     FOR r IN UPDATE public.vault_offers x SET status = 'declined', updated_at = now()
               WHERE x.id <> o.id AND x.status IN ('pending', 'countered')
                 AND EXISTS (SELECT 1 FROM public.vault_offer_items a JOIN public.vault_offer_items b ON b.card_id = a.card_id WHERE a.offer_id = x.id AND b.offer_id = o.id)
@@ -179,32 +185,15 @@ BEGIN
       PERFORM public.vault_offer_notify(r.buyer_id, 'A Vault item in your offer is no longer available, so your offer was closed.', '/orders');
     END LOOP;
     PERFORM public.vault_offer_notify(CASE WHEN is_owner THEN o.buyer_id ELSE o.owner_id END, 'A Vault offer was accepted. The items are now held.', CASE WHEN is_owner THEN '/orders' ELSE '/vault' END);
-    RETURN jsonb_build_object('ok', true, 'status', 'accepted', 'amount_cents', final_cents);
+    RETURN jsonb_build_object('ok', true, 'status', 'accepted', 'amount_cents', final_cents, 'pay_by', now() + interval '30 minutes');
   END IF;
   RETURN jsonb_build_object('ok', false, 'reason', 'unknown_action');
 END $$;
 REVOKE ALL ON FUNCTION public.respond_vault_offer(uuid, text, bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.respond_vault_offer(uuid, text, bigint) TO authenticated, service_role;
 
--- Server only: gives the held items back when an accepted offer is cancelled or its payment window ends.
-CREATE FUNCTION public.release_vault_offer(_offer_id uuid, _reason text) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE o public.vault_offers; n integer;
-BEGIN
-  IF _reason NOT IN ('cancelled', 'expired') THEN RAISE EXCEPTION 'unknown reason'; END IF;
-  SELECT * INTO o FROM public.vault_offers WHERE id = _offer_id FOR UPDATE;
-  IF NOT FOUND OR o.status <> 'accepted' THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_accepted'); END IF;
-  PERFORM 1 FROM public.vault_cards v WHERE v.reserved_offer_id = o.id ORDER BY v.id FOR UPDATE;
-  IF EXISTS (SELECT 1 FROM public.vault_cards v WHERE v.reserved_offer_id = o.id AND coalesce(v.is_sold, false)) THEN RETURN jsonb_build_object('ok', false, 'reason', 'already_sold'); END IF;
-  UPDATE public.vault_cards v SET reserved_offer_id = NULL WHERE v.reserved_offer_id = o.id;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  UPDATE public.vault_offers SET status = _reason, updated_at = now() WHERE id = o.id;
-  PERFORM public.vault_offer_notify(o.buyer_id, 'Your accepted Vault offer was ' || _reason || ' and you were not charged.', '/orders');
-  PERFORM public.vault_offer_notify(o.owner_id, 'An accepted Vault offer was ' || _reason || '. The items are no longer held.', '/vault');
-  RETURN jsonb_build_object('ok', true, 'released', n);
-END $$;
-REVOKE ALL ON FUNCTION public.release_vault_offer(uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.release_vault_offer(uuid, text) TO service_role;
+-- Releasing a held offer and taking its payment: schema/09_vault_offer_payment.sql.
+
 
 -- Switching offers off for an item (or taking it out of whole-collection offers) closes offers still waiting on it
 -- and tells those buyers. The item, its hearts and who can see it are untouched; accepted offers are untouched.
@@ -225,3 +214,7 @@ END $$;
 REVOKE ALL ON FUNCTION public.vault_offers_close_on_disable() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER trg_vault_offers_close_on_disable AFTER UPDATE OF accept_offers, whole_offer_excluded ON public.vault_cards
   FOR EACH ROW EXECUTE FUNCTION public.vault_offers_close_on_disable();
+
+-- One order per accepted Vault offer; the link is written only by the server (guarded in schema/09).
+ALTER TABLE public.orders ADD COLUMN vault_offer_id uuid REFERENCES public.vault_offers(id);
+CREATE UNIQUE INDEX orders_one_per_vault_offer ON public.orders (vault_offer_id) WHERE vault_offer_id IS NOT NULL;

@@ -4,6 +4,7 @@ import { Camera, X, Sparkles } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { identifyVaultItem, VAULT_ITEM_CATEGORIES, type VaultItemGuess } from "@/lib/vaultItemIdentify.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { readOwnVault } from "@/lib/ownVault";
 import { Button } from "@/components/ui/button";
 
 const CATEGORIES = [...VAULT_ITEM_CATEGORIES] as string[];
@@ -68,11 +69,14 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
       purchase_price: Number(paid) > 0 ? Number(paid) : null,
       accept_trades: intents.includes("trade"), accept_offers: intents.includes("offers"),
       collection_only: intents.includes("keep"), last_valued_at: new Date().toISOString(),
-    } as never).select().single();
+    } as never).select("id").single();
+    if (error) { setBusy(false); return toast.error(error.message); }
+    // The full record, values included, comes back through the owner's own read.
+    const newId = (data as { id: string }).id;
+    const { data: full } = await readOwnVault<any>(supabase, (src) => src.select("*").eq("user_id", userId).eq("id", newId).maybeSingle());
     setBusy(false);
-    if (error) return toast.error(error.message);
     toast.success("Added to your Vault");
-    onSaved(data, intents.includes("sell"));
+    onSaved(full ?? data, intents.includes("sell"));
   }
 
   const input = "w-full rounded-lg bg-input px-3 py-2 text-sm outline-none ring-1 ring-border focus:ring-primary";

@@ -18,29 +18,30 @@
 
 # Current work
 
-## Master Platform Improvement — 17 items (Dec 8, 16:15 UTC) — preview only, nothing live changed
-Status key: [x] built and tested in isolation, [~] built, needs live database/payment approval to work, [ ] not done
-- [ ] 1 Buyer-chosen shipping service — existing chooser kept; address validation and rate-quote data review not done yet
-- [ ] 2 Buy Now / Offer / Auction together, shared reservation — database candidate rehearsed (held items refuse new bids/offers); waits on owner approval to apply
-- [x] 3 Clickable products in cart (photos, condition, seller, shipping, accepted price)
-- [x] 4 Public Vault discovery on homepage (shows only items members made public; none are public today)
-- [ ] 5 Vault financial privacy — app no longer reads values for visitors; database lock-down candidate rehearsed, waits on approval
-- [ ] 6 Individual and whole-Vault offers — database candidate rehearsed; screens wait on it; payment handoff for an accepted Vault offer not built
+## Master Platform Improvement — 17 items (Dec 8, 18:00 UTC) — preview only, nothing live changed
+Status key: [x] built and tested in isolation, [ ] not finished. Full report in Files: PullBid-Live-Master-Platform-Status-2026-12-08.md
+- [ ] 1 Buyer-chosen shipping service — existing chooser kept; address validation and rate-quote data review not done
+- [ ] 2 Buy Now / Offer / Auction together, shared hold — database change rehearsed in every direction; waits on approval
+- [x] 3 Clickable products in cart
+- [x] 4 Public Vault discovery on homepage
+- [ ] 5 Vault financial privacy — database lock rehearsed; owner screens now read through the owner-only path; trade builder and trade discovery still read partners' values directly (owner decision asked); do NOT apply before that is settled
+- [ ] 6 Individual and whole-Vault offers — offer, counter, hold, payment order, expiry, cancel and failure rehearsed; screens and the card-payment connection not built
 - [x] 7 Vault tab on profiles
-- [ ] 8 Vault hearts and availability notices — database candidate rehearsed; buttons wait on approval
-- [ ] 9 Seller-paid card processing — on for test payments only; real payments unchanged; surcharge rules need legal review; actual-fee reconciliation not connected
-- [ ] 10 Live Smart Checkout — decision rules written and tested (22 checks); NOT connected to card payments yet; needs a test-mode payment rehearsal and its own approval
-- [ ] 11 Protection Reserve — database candidate rehearsed (10% of commission, permanent entries, funded vs set-aside); waits on approval
-- [ ] 12 Owner-only reserve dashboard — page built at Owner finance; shows "prepared, not switched on" until 11 is approved
-- [ ] 13 Bulk Vault offer management — screen built; saving not rehearsed on the isolated copy
-- [ ] 14 Seller Hub Offers & Sales — built; reminders/cancel need the isolated rehearsal below
-- [ ] 15 Unpaid cancel, then repost — written but not atomic and not rehearsed; must be redone as one database step before use
-- [ ] 16 Platform-wide Recently Sold — homepage row with channel/category filters built; database list rehearsed, waits on approval (shows "unavailable" until then)
-- [x] 17 Platform-wide Trending — live on the Preview homepage from real bids, offers, saves and paid orders; page views and Vault hearts join later
-- [x] Isolated database rehearsal: release-candidates/master-platform, 186/186 checks incl. simultaneous-request races and full undo
+- [ ] 8 Vault hearts and notices — rehearsed; buttons wait on approval
+- [ ] 9 Seller-paid processing — test payments only; seller-paid orders now must balance to the exact cent; actual Stripe fee reconciliation and legal review of surcharge rules not done
+- [ ] 10 Live Smart Checkout — rules only; not connected to card payments
+- [ ] 11 Protection Reserve — rehearsed; stays off until owner switches it on
+- [ ] 12 Owner-only reserve dashboard — page built; not viewed signed in as Owner
+- [ ] 13 Bulk Vault offer management — screen built; saving not rehearsed
+- [ ] 14 Seller Hub Offers & Sales — built; counteroffer buttons (seller and buyer) and history view not built yet
+- [ ] 15 Unpaid cancel, then repost — buttons now closed by a server setting; the all-or-nothing database step is not written
+- [ ] 16 Platform-wide Recently Sold — rehearsed incl. Vault offer sales and no duplicates; waits on approval
+- [x] 17 Platform-wide Trending
+- [x] Counteroffers (Dec 8, 17:44): database side rehearsed for Marketplace and Vault (same buyer-chosen length restarted, supersedes the offer, notice with price and expiry, no hold until accepted, acceptance holds and starts 30 minutes, permanent history for both sides)
+- [x] Isolated rehearsal: release-candidates/master-platform, ten changes, 300/300 checks incl. nine simultaneous-action checks and full undo
 - [ ] Policies, agreements and handbook reconciled
-- [ ] Final report
-- Owner decisions: 1–2 cards stay $0.80; Live 2% fee removed with Smart Checkout; Recently Sold shows paid sales at once (refund, dispute and reversal rules)
+- Owner decisions: 1–2 cards stay $0.80; Live 2% fee removed with Smart Checkout; Recently Sold shows paid sales at once; counteroffer restarts the buyer's chosen length
+- Waiting on owner: whether trade partners see each other's card market values (asked Dec 8)
 
 
 ## Idle time tracking (Dec 7, 13:30 UTC) — preview only, database step NOT applied

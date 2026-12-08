@@ -160,3 +160,10 @@ export function buildSalesRows(input: { sellerId: string; offers: OfferLike[]; o
 
 export const tabCounts = (rows: SalesRow[]): Record<SalesTab, number> =>
   Object.fromEntries(SALES_TABS.map((t) => [t.key, rows.filter((r) => r.tab === t.key).length])) as Record<SalesTab, number>;
+
+/**
+ * Cancelling an unpaid sale and reposting change real orders and listings. They stay closed until the
+ * all-or-nothing database step is approved and the server setting SELLER_CANCEL_REPOST_RELEASED is exactly "true".
+ */
+export const CANCEL_REPOST_CLOSED_MESSAGE = "Cancelling unpaid sales and reposting are not switched on yet. Nothing was changed.";
+export const cancelRepostReleased = (setting: string | undefined): boolean => setting === "true";

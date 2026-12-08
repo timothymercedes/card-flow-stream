@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readOwnVault } from "@/lib/ownVault";
 import { toast } from "sonner";
 import { Plus, Trash2, Play, ChevronUp, ChevronDown, ListOrdered, RotateCw, Eye, EyeOff, Package, Zap, Pencil, X, Library, Check } from "lucide-react";
 
@@ -188,13 +189,12 @@ export function AuctionQueuePanel({
   async function loadVault() {
     setVaultOpen(true);
     setVaultLoading(true);
-    const { data } = await supabase
-      .from("vault_cards")
+    const { data } = await readOwnVault<any[]>(supabase, (src) => src
       .select(`id, name, estimated_value, tcg_set, tcg_number, ${VAULT_PHOTO_COLUMNS}`)
       .eq("user_id", hostId)
       .eq("status", "available")
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(200));
     setVaultCards((data as any[] as VaultCard[]) || []);
     setVaultLoading(false);
   }

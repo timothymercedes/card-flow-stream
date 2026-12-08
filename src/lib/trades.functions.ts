@@ -3,6 +3,7 @@
 // Ownership is validated server-side; reputation + XP are awarded on completion.
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { readOwnVault } from "@/lib/ownVault";
 import { z } from "zod";
 
 export const OPEN_TRADE_STATUSES = ["pending", "accepted", "shipped", "delivered"] as const;
@@ -34,8 +35,8 @@ export const getTradeBuilderData = createServerFn({ method: "GET" })
 
     const cols = "id, name, image_url, market_price, estimated_value, accept_trades, trade_plus_cash, collection_only, status, visibility";
     const [{ data: mine }, { data: theirs }, { data: prof }] = await Promise.all([
-      context.supabase.from("vault_cards").select(cols)
-        .eq("user_id", userId).neq("status", "sold").eq("collection_only", false).limit(500),
+      readOwnVault<any[]>(context.supabase, (src) => src.select(cols)
+        .eq("user_id", userId).neq("status", "sold").eq("collection_only", false).limit(500)),
       context.supabase.from("vault_cards").select(cols)
         .eq("user_id", data.toUser).neq("status", "sold").eq("collection_only", false)
         .or("accept_trades.eq.true,trade_plus_cash.eq.true").limit(500),
