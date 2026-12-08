@@ -1,6 +1,6 @@
 # Accepted offers: cancel and 30-minute release — change for your approval
 
-**Status: not applied.** Rehearsed on a throwaway database: **49 of 49 checks passed**. The full test report is in docs/accepted-offer-checkout-report.md.
+**Status: applied Dec 8 2026 (12:24 UTC) with owner approval, as migration 0143. The 30-minute rule stays off.** Rehearsed on a throwaway database: **49 of 49 checks passed**. The full test report is in docs/accepted-offer-checkout-report.md.
 
 ## What changes in the live database
 1. Offers may end as "cancelled" or "expired" (today: pending, accepted, rejected). No existing offer changes.
@@ -23,7 +23,7 @@ No table, column, existing record, access rule, fee, commission, tax or shipping
 ```sql
 -- Accepted-offer release: lets the buyer cancel an accepted Marketplace offer before paying, and lets the
 -- timed check release one that stayed unpaid for 30 minutes.
--- NOT APPLIED. Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
+-- APPLIED Dec 8 2026 as drizzle/migrations/0143_accepted_offer_release.sql (owner-approved). Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
 -- No table, column, row, access rule, fee, commission, tax or shipping rule is changed.
 
 -- 1. Two new offer outcomes. The new rule is added before the old one is removed, so offers are never unchecked.

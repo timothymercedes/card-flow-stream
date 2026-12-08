@@ -47,7 +47,7 @@ What the buyer gets: a **Cancel offer** button on the accepted-offer item in the
 
 The listing's own price is never changed by an offer, so it returns at its original price ($94.33 in the example) with the same description and photos, and is never marked Sold.
 
-**Today in Preview the button answers "Cancelling an accepted offer is not switched on yet. Nothing was changed."** That is deliberate: step 3 needs the database change at the end of this report, which I have not applied.
+**Update Dec 8, 12:24 UTC:** the owner approved the database change and it is applied, so the Cancel offer button is now switched on. The button has not been pressed on a real accepted offer.
 
 ## 4 — 30-minute expiry
 
@@ -182,7 +182,7 @@ One rule on offers is widened (adds "cancelled" and "expired") and one new funct
 ```sql
 -- Accepted-offer release: lets the buyer cancel an accepted Marketplace offer before paying, and lets the
 -- timed check release one that stayed unpaid for 30 minutes.
--- NOT APPLIED. Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
+-- APPLIED Dec 8 2026 as drizzle/migrations/0143_accepted_offer_release.sql (owner-approved). Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
 -- No table, column, row, access rule, fee, commission, tax or shipping rule is changed.
 
 -- 1. Two new offer outcomes. The new rule is added before the old one is removed, so offers are never unchecked.

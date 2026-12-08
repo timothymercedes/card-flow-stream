@@ -848,8 +848,9 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] 30-minute unpaid release inside the existing 5-minute check, off until switched on; never applies to offers accepted earlier.
 - [x] Carrier and service choice before payment (test checkout): real carrier rates confirmed in isolation.
 - [x] Isolated checks: database rehearsal 49/49, payment 18/18, carrier choices 10/10, full suite 2,050 passed / 9 skipped, build OK.
-- [ ] Waiting for owner approval: apply release-candidates/accepted-offer-cancel/schema.sql (one rule widened on offers, one new server-only function); set ACCEPTED_OFFER_EXPIRY_FROM; publish.
-- [ ] Waiting for owner decision: correct real order PB-001069 (shipping $9.25 -> $0.80, order $11.25 -> $2.80); remove agreement records left by deleted test accounts (36 rows from 9 test accounts on Dec 7).
+- [x] Owner approved and applied Dec 8 12:24 UTC: migration 0143_accepted_offer_release (offers may be cancelled/expired; server-only release function, browsers refused). Buyer cancel is on.
+- [ ] Waiting for owner approval: set ACCEPTED_OFFER_EXPIRY_FROM to start the 30-minute release (still off); publish.
+- [x] Real order PB-001069: owner chose "Correct it now"; on reading it the order already stored $2.80 with $0.80 shipping (the cart's own correction had run), so no manual change was made. Owner chose to KEEP all agreement records left by deleted test accounts — do not delete.
+- [ ] Not checked: Cancel offer pressed by a real signed-in buyer on screen (would release a real offer).
 - [ ] Not built, needs approval (payment/fulfilment change): carrier choice for real payments, and making the seller's label follow the buyer's chosen service.
-- [ ] Not checked on screen: Cancel offer button, pay-by time and delivery choices as a signed-in buyer (would need a test buyer, listing and offer in the live database).
 

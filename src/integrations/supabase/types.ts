@@ -15352,6 +15352,15 @@ export type Database = {
           result: string
         }[]
       }
+      release_accepted_offer: {
+        Args: {
+          _buyer_id: string
+          _expected_intent?: string
+          _offer_id: string
+          _reason: string
+        }
+        Returns: Json
+      }
       release_commission_allocation: {
         Args: { _order_id: string }
         Returns: undefined

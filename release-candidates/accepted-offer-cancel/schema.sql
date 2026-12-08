@@ -1,6 +1,6 @@
 -- Accepted-offer release: lets the buyer cancel an accepted Marketplace offer before paying, and lets the
 -- timed check release one that stayed unpaid for 30 minutes.
--- NOT APPLIED. Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
+-- APPLIED Dec 8 2026 as drizzle/migrations/0143_accepted_offer_release.sql (owner-approved). Changes: one allowed-value rule on offers (adds 'cancelled' and 'expired'), one new function.
 -- No table, column, row, access rule, fee, commission, tax or shipping rule is changed.
 
 -- 1. Two new offer outcomes. The new rule is added before the old one is removed, so offers are never unchecked.
