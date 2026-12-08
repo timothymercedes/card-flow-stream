@@ -1,3 +1,4 @@
+import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Pin, PinOff } from "lucide-react";
 import { toast } from "sonner";
@@ -78,7 +79,7 @@ function PinnedFavorites() {
                   );
                 })}
               </ul>
-              <p className="mt-3 text-xs text-muted-foreground">Your pins are saved on this device for now. Saving them to your account so they follow you to your other devices is prepared and waiting for approval.</p>
+              <AccountSyncNote what="Your pins are" className="mt-3 text-xs text-muted-foreground" />
             </section>
           </>
         )}

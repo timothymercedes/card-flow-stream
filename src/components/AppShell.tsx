@@ -14,6 +14,7 @@ import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
 import { moreMenuGroups } from "@/lib/navConfig";
 import { bottomTabs, DESKTOP_LINK_TO, orderGroups, pinnedItems, type NavLayout } from "@/lib/navLayout";
+import { useAccountSync } from "@/hooks/useAccountSync";
 import { useNavLayout } from "@/hooks/useNavLayout";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -137,6 +138,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   // Phone bottom tabs: Home, Live, Market, Community, Chat, then More. Vault and Profile live in More.
   // The four shortcuts between Home and More are the member's own choice (Appearance & Layout); Home and More always stay.
   const { layout: navLayout } = useNavLayout(tutorial ? undefined : user?.id);
+  useAccountSync(tutorial ? undefined : user?.id);
   const mobileTabs = bottomTabs(navLayout, { signedIn: !!user, username: (profile as { username?: string | null } | null)?.username }).map((tab) => {
     const known = PRIMARY.find((p) => p.to === tab.to);
     return { to: tab.to, icon: known?.icon ?? SHORTCUT_ICONS[tab.key] ?? Menu, label: known ? (t(known.labelKey as string, { defaultValue: NAV_FALLBACK[known.labelKey] ?? "" }) || t(known.labelKey as string)) : tab.label };

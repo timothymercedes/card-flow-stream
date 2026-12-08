@@ -1,0 +1,4 @@
+-- 500 bookmarks per member and division: the 501st is refused; another division still accepts.
+INSERT INTO public.member_saved_items(user_id, source, item_id) SELECT 'cccccccc-0000-4000-8000-000000000003', 'bazaar', 'p' || g FROM generate_series(1, 500) g;
+SELECT public.t('501st bookmark in one division refused', 'authenticated', 'cccccccc-0000-4000-8000-000000000003', 'with x as (insert into public.member_saved_items values (''cccccccc-0000-4000-8000-000000000003'',''bazaar'',''p501'') returning 1) select count(*) from x', 'ERROR: Saved item limit reached%');
+SELECT public.t('another division still accepts', 'authenticated', 'cccccccc-0000-4000-8000-000000000003', 'with x as (insert into public.member_saved_items values (''cccccccc-0000-4000-8000-000000000003'',''hub'',''p1'') returning 1) select count(*) from x', '1');

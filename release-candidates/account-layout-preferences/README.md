@@ -33,3 +33,5 @@ for rehearsal or for a table that holds no member layouts.
 ## Risks
 - New table only; nothing existing changes.
 - Two devices saving at the same moment: the later save wins.
+
+> SUPERSEDED Dec 8 2026 23:40 UTC by `release-candidates/member-account-sync` (one table for all synced preferences). Do not apply this one.

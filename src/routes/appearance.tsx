@@ -1,3 +1,4 @@
+import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, LayoutGrid, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -147,7 +148,7 @@ function Appearance() {
             </div>
             <Button asChild size="sm" variant="outline"><Link to="/pinned">Manage pins</Link></Button>
           </section>
-          <p className="text-xs text-muted-foreground">Your choices are saved on this device for now. Saving them to your account so they follow you to your other devices is prepared and waiting for approval.</p>
+          <AccountSyncNote what="Your choices are" />
           </div>
         )}
       </div>

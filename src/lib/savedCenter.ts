@@ -34,7 +34,7 @@ export function savedItemKey(kind: "marketplace" | "show" | "search", id: string
 export function createSavedCollection(existing: SavedCollection[], name: string, id: string): SavedCollection[] {
   const clean = name.trim().replace(/\s+/g, " ").slice(0, 40);
   if (!clean) throw new Error("Give your collection a name.");
-  if (existing.length >= MAX_COLLECTIONS) throw new Error(`You can create up to ${MAX_COLLECTIONS} collections on this device.`);
+  if (existing.length >= MAX_COLLECTIONS) throw new Error(`You can create up to ${MAX_COLLECTIONS} collections.`);
   if (existing.some((collection) => collection.name.toLowerCase() === clean.toLowerCase())) {
     throw new Error("You already have a collection with that name.");
   }

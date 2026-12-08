@@ -1,3 +1,4 @@
+import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -136,7 +137,7 @@ function AllSaved({ listingsTotal, showsTotal, searchesTotal, loading, collectio
     { source: "marketplace", count: listingsTotal, text: "Items you hearted, including eligible sold finds." },
     { source: "shows", count: showsTotal, text: "Upcoming shows and their reminder choices." },
     { source: "searches", count: searchesTotal, text: "Saved Marketplace searches and new-listing alerts." },
-    { source: "collections", count: collections.length, text: "Private organization on this device." },
+    { source: "collections", count: collections.length, text: "Private organization only you can see." },
   ];
   return <div className="mt-5 space-y-5">
     <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{available.map((entry) => <button key={entry.source} type="button" onClick={() => onSelect(entry.source)} className="pb-card min-h-36 p-4 text-left transition hover:border-primary/60">
@@ -150,7 +151,7 @@ function AllSaved({ listingsTotal, showsTotal, searchesTotal, loading, collectio
         <p className="text-sm font-semibold">{SAVED_SOURCE_LABEL[source]}</p><p className="mt-1 text-[11px] text-muted-foreground">Saving not available yet</p>
       </button>)}</div>
     </section>
-    <p className="text-xs text-muted-foreground">Marketplace saves, show bookmarks and saved searches sync through your account. Private collections currently stay on this device.</p>
+    <p className="text-xs text-muted-foreground">Marketplace saves, show bookmarks and saved searches are saved to your account.</p><AccountSyncNote what="Your private collections are" />
   </div>;
 }
 
@@ -162,7 +163,7 @@ function QueryState({ pending, failed, retry, children }: { pending: boolean; fa
 
 function CollectionPicker({ itemKey, label, collections, ready, onToggle }: { itemKey: string; label: string; collections: SavedCollection[]; ready: boolean; onToggle: (id: string, key: string) => void }) {
   if (!ready) return null;
-  return <label className="mt-3 block text-[10px] font-semibold text-muted-foreground">Private collection on this device
+  return <label className="mt-3 block text-[10px] font-semibold text-muted-foreground">Private collection
     <select aria-label={`Organize ${label} in a private collection`} value="" disabled={collections.length === 0} onChange={(event) => { if (event.target.value) onToggle(event.target.value, itemKey); event.target.value = ""; }}
       className="mt-1 min-h-9 w-full rounded-lg border border-border bg-input px-2 text-xs text-foreground disabled:opacity-60">
       <option value="">{collections.length === 0 ? "Create a collection first" : "Add to or remove from a collection"}</option>
@@ -263,11 +264,11 @@ function CollectionsPanel({ collections, setCollections, ready, storageError, li
     if (kind === "show") return shows.find((item) => item.show_id === id)?.scheduled_shows?.title ?? "Saved Live show";
     return searches.find((item) => item.id === id)?.query || "Saved Marketplace search";
   }
-  return <section className="mt-5 space-y-4"><div className="pb-panel p-4"><div className="flex items-start gap-3"><FolderHeart className="mt-1 size-5 text-primary" /><div><h2 className="text-lg font-bold">Private custom collections</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Organize saved Marketplace items, shows and searches. Collections are stored only on this device for now; account synchronization is not switched on.</p></div></div>
+  return <section className="mt-5 space-y-4"><div className="pb-panel p-4"><div className="flex items-start gap-3"><FolderHeart className="mt-1 size-5 text-primary" /><div><h2 className="text-lg font-bold">Private custom collections</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Organize saved Marketplace items, shows and searches.</p><AccountSyncNote what="Your collections are" className="mt-1 text-xs text-muted-foreground" /></div></div>
     {storageError && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">This browser couldn’t read or save collections. Check private-browsing or storage settings before relying on them.</p>}
     <form onSubmit={create} className="mt-4 flex flex-col gap-2 sm:flex-row"><label className="min-w-0 flex-1"><span className="sr-only">New collection name</span><input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder="Collection name" className="min-h-11 w-full rounded-lg border border-border bg-input px-3 text-sm" /></label><Button type="submit" disabled={!ready || !name.trim()}><Plus className="mr-1.5 size-4" />Create collection</Button></form>
   </div>
-    {collections.length === 0 ? <div className="rounded-xl border border-dashed border-border p-8 text-center"><FolderHeart className="mx-auto size-8 text-muted-foreground" /><h3 className="mt-3 font-bold">No collections on this device</h3><p className="mt-1 text-sm text-muted-foreground">Create one above, then use the collection selector beneath a saved item.</p></div>
+    {collections.length === 0 ? <div className="rounded-xl border border-dashed border-border p-8 text-center"><FolderHeart className="mx-auto size-8 text-muted-foreground" /><h3 className="mt-3 font-bold">No collections yet</h3><p className="mt-1 text-sm text-muted-foreground">Create one above, then use the collection selector beneath a saved item.</p></div>
       : <div className="space-y-3">{collections.map((collection) => <article key={collection.id} className="pb-panel p-4"><div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">{collection.name}</h3><p className="mt-1 text-xs text-muted-foreground">{collection.itemKeys.length} saved {collection.itemKeys.length === 1 ? "entry" : "entries"}</p></div><Button variant="ghost" size="sm" onClick={() => setCollections((current) => removeSavedCollection(current, collection.id))}><Trash2 className="mr-1.5 size-4" />Remove collection</Button></div>
         {collection.itemKeys.length > 0 && <ul className="mt-3 divide-y divide-border">{collection.itemKeys.map((key) => <li key={key} className="flex items-center gap-3 py-2"><CollectionItemLink itemKey={key} title={titleFor(key)} /><button type="button" onClick={() => onToggle(collection.id, key)} className="shrink-0 text-xs font-semibold text-primary">Remove</button></li>)}</ul>}
       </article>)}</div>}

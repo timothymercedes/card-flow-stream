@@ -1,3 +1,4 @@
+import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -153,7 +154,7 @@ function YourActivity() {
                 <span className="min-w-0"><span className="block text-sm font-semibold">Keep my viewing history</span><span className="block text-xs text-muted-foreground">Switching this off stops recording and erases the items and stores kept here.</span></span>
                 <Switch checked={history.tracking} onCheckedChange={(on) => { save(setTracking(history, on)); toast.success(on ? "Viewing history is on" : "Viewing history is off and erased"); }} aria-label="Keep my viewing history" />
               </label>
-              <p className="mt-3 text-xs text-muted-foreground">For now this history is kept on this device only and is not shared with your other devices.</p>
+              <AccountSyncNote what="Your history and recent searches are" className="mt-3 text-xs text-muted-foreground" />
             </section>
           </>
         )}

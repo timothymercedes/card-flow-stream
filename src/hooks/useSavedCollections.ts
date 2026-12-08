@@ -1,38 +1,38 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { SAVED_COLLECTIONS_CHANGED, savedCollectionsKey } from "@/lib/accountSyncStores";
 import { normalizeSavedCollections, type SavedCollection } from "@/lib/savedCenter";
 
-const storageKey = (userId: string) => `pb.saved-collections.v1.${userId}`;
-
-/** Private collections are an explicit device-only preview until the approved account-sync schema is released. */
+/** Private collections on this device; useAccountSync mirrors them to the member's account when account saving is on. */
 export function useSavedCollections(userId: string | null) {
-  const [collections, setCollections] = useState<SavedCollection[]>([]);
+  const [collections, setState] = useState<SavedCollection[]>([]);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
-    setReady(false);
-    setCollections([]);
-    setStorageError(false);
+    setReady(false); setState([]); setStorageError(false);
     if (!userId) return;
-    try {
-      const raw = window.localStorage.getItem(storageKey(userId));
-      setCollections(raw ? normalizeSavedCollections(JSON.parse(raw)) : []);
-    } catch {
-      setStorageError(true);
-    } finally {
+    const read = () => {
+      try { setState(normalizeSavedCollections(JSON.parse(window.localStorage.getItem(savedCollectionsKey(userId)) ?? "[]"))); }
+      catch { setStorageError(true); }
       setReady(true);
-    }
+    };
+    read();
+    window.addEventListener(SAVED_COLLECTIONS_CHANGED, read);
+    return () => window.removeEventListener(SAVED_COLLECTIONS_CHANGED, read);
   }, [userId]);
 
-  useEffect(() => {
-    if (!userId || !ready) return;
-    try {
-      window.localStorage.setItem(storageKey(userId), JSON.stringify(collections));
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
-  }, [userId, ready, collections]);
+  const setCollections = useCallback((update: SavedCollection[] | ((current: SavedCollection[]) => SavedCollection[])) => {
+    if (!userId) return;
+    setState((current) => {
+      const next = normalizeSavedCollections(typeof update === "function" ? update(current) : update);
+      try {
+        window.localStorage.setItem(savedCollectionsKey(userId), JSON.stringify(next));
+        setStorageError(false);
+        queueMicrotask(() => window.dispatchEvent(new Event(SAVED_COLLECTIONS_CHANGED)));
+      } catch { setStorageError(true); }
+      return next;
+    });
+  }, [userId]);
 
   return { collections, setCollections, ready, storageError };
 }
