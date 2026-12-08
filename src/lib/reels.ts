@@ -124,3 +124,6 @@ export function trendingTopics(reels: Reel[], now: number = Date.now(), limit = 
   return [...stats.entries()].map(([tag, s]) => ({ tag, reels: s.reels, creators: s.creators.size }))
     .sort((a, b) => b.creators - a.creators || b.reels - a.reels || a.tag.localeCompare(b.tag)).slice(0, limit);
 }
+
+/** A Reel picture counts as shown only when the browser decoded a real frame; a video with no picture size is an unsupported format. */
+export const reelFrameUsable = (width: number, height: number) => Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;

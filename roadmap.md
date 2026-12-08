@@ -19,7 +19,9 @@
   - [x] #4 first part: Appearance & Layout page with Home order/visibility/Restore Default (device only).
   - [x] Dec 8 21:33 clarifications saved verbatim; Stories row above Community (gold rings, in Appearance & Layout); Reel previews with their own video picture, deep link to the Reel, author picture and real counts; dedicated /offers and /protection pages.
   - [ ] Outstanding from the clarifications: account-synced layout (needs database approval), navigation customization (phone bar, desktop, More), Pinned Favorites, Your Activity, Universal Saved Center, centralized Settings & Privacy, open-bid list on Bids & Offers, native iOS/Android verification of everything.
-  - [ ] NEXT Phase 2: #5 Smart Search and Autocomplete in the hero and header search; #4 navigation shortcut choices; account-sync candidate (isolated, needs approval); #6 activity posts; #7 Notification Center.
+  - [x] Dec 8 21:55: Reel stand-in picture; open bids on Bids & Offers; Protection page with in-force policies + register; account layout table candidate (25/25 isolated, in release-candidates/phase-2-platform/APPROVAL_PACKAGE.md, NOT applied); phone bar shortcut chooser; Pinned Favorites.
+  - [ ] NEXT Phase 2: #5 Smart Search and Autocomplete (Global vs Marketplace distinct); #4 desktop navigation + More menu organization; #16 Your Activity; #12 Saved Center; #14 Settings & Privacy hub; #6 activity posts; #7 Notification Center; live-show bids in Bids & Offers.
+  - [ ] Waiting on owner: Break Wheel approval card inside the isolated draft; approval to apply the account layout table. In the draft still to verify: homepage sections with eligible test activity, bids list with real test bids, two-device layout sync, Reel picture in real browsers/native.
   - [ ] Isolated draft is waiting on the owner's approval card for the Break Wheel step on its own test data.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
 - Production publication, shared database changes, real payments and store releases require separate Owner approval.

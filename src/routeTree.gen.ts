@@ -34,6 +34,7 @@ import { Route as OffersRouteImport } from './routes/offers'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PayoutsRouteImport } from './routes/payouts'
+import { Route as PinnedRouteImport } from './routes/pinned'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProtectionRouteImport } from './routes/protection'
 import { Route as QuestsRouteImport } from './routes/quests'
@@ -288,6 +289,11 @@ const OrdersRoute = OrdersRouteImport.update({
 const PayoutsRoute = PayoutsRouteImport.update({
   id: '/payouts',
   path: '/payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PinnedRoute = PinnedRouteImport.update({
+  id: '/pinned',
+  path: '/pinned',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -985,6 +991,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
   '/protection': typeof ProtectionRoute
   '/quests': typeof QuestsRoute
@@ -1140,6 +1147,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
   '/protection': typeof ProtectionRoute
   '/quests': typeof QuestsRoute
@@ -1296,6 +1304,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
   '/protection': typeof ProtectionRoute
   '/quests': typeof QuestsRoute
@@ -1454,6 +1463,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pinned'
     | '/profile'
     | '/protection'
     | '/quests'
@@ -1609,6 +1619,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pinned'
     | '/profile'
     | '/protection'
     | '/quests'
@@ -1764,6 +1775,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pinned'
     | '/profile'
     | '/protection'
     | '/quests'
@@ -1921,6 +1933,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PayoutsRoute: typeof PayoutsRoute
+  PinnedRoute: typeof PinnedRoute
   ProfileRoute: typeof ProfileRoute
   ProtectionRoute: typeof ProtectionRoute
   QuestsRoute: typeof QuestsRoute
@@ -2199,6 +2212,13 @@ declare module '@tanstack/react-router' {
       path: '/payouts'
       fullPath: '/payouts'
       preLoaderRoute: typeof PayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pinned': {
+      id: '/pinned'
+      path: '/pinned'
+      fullPath: '/pinned'
+      preLoaderRoute: typeof PinnedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -3233,6 +3253,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   PayoutsRoute: PayoutsRoute,
+  PinnedRoute: PinnedRoute,
   ProfileRoute: ProfileRoute,
   ProtectionRoute: ProtectionRoute,
   QuestsRoute: QuestsRoute,

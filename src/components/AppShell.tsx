@@ -5,13 +5,16 @@ import {
   Menu, ShoppingBag, Settings, MessageCircleHeart, LogOut, ChevronDown,
   Bell, Wallet, TrendingUp, BarChart3, Gift, Video, CalendarDays, Crown, Swords, ShieldCheck,
   ArrowLeftRight, BookOpen, Heart, Users, Trophy, UserCircle, Clapperboard,
+  Pin,
 } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
-import { BOTTOM_TABS, moreMenuGroups } from "@/lib/navConfig";
+import { moreMenuGroups } from "@/lib/navConfig";
+import { bottomTabs, pinnedItems, type NavLayout } from "@/lib/navLayout";
+import { useNavLayout } from "@/hooks/useNavLayout";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
@@ -130,7 +133,12 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
     loc.pathname === to || (to !== "/" && loc.pathname.startsWith(to));
 
   // Phone bottom tabs: Home, Live, Market, Community, Chat, then More. Vault and Profile live in More.
-  const mobileTabs = BOTTOM_TABS.flatMap((tab) => { const found = PRIMARY.find((p) => p.to === tab.to); return found ? [found] : []; });
+  // The four shortcuts between Home and More are the member's own choice (Appearance & Layout); Home and More always stay.
+  const { layout: navLayout } = useNavLayout(tutorial ? undefined : user?.id);
+  const mobileTabs = bottomTabs(navLayout, { signedIn: !!user, username: (profile as { username?: string | null } | null)?.username }).map((tab) => {
+    const known = PRIMARY.find((p) => p.to === tab.to);
+    return { to: tab.to, icon: known?.icon ?? SHORTCUT_ICONS[tab.key] ?? Menu, label: known ? (t(known.labelKey as string, { defaultValue: NAV_FALLBACK[known.labelKey] ?? "" }) || t(known.labelKey as string)) : tab.label };
+  });
 
   // Desktop nav: all primary + seller hub when applicable
   const DESKTOP_VISIBLE = ["/", "/live", "/market", "/feed", "/shop", "/bazaar"];
@@ -363,6 +371,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <SheetTitle>{t("nav.more", "More")}</SheetTitle>
                 </SheetHeader>
                 <PlatformSheet
+                  navLayout={navLayout}
                   onNavigate={() => setMoreOpen(false)}
                   isSeller={isSeller}
                   isStaff={isStaff}
@@ -488,7 +497,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               <Link
                 key={tab.to}
                 to={tab.to}
-                aria-label={t(tab.labelKey as string, { defaultValue: NAV_FALLBACK[tab.labelKey] ?? "" }) || t(tab.labelKey as string)}
+                aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${
                   active ? "text-primary" : "text-muted-foreground"
@@ -498,7 +507,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   {tab.to === "/messages" && inbox.unread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{inbox.unread > 99 ? "99+" : inbox.unread}<span className="sr-only"> unread messages</span></span>}
                 </span>
-                {t(tab.labelKey as string, { defaultValue: NAV_FALLBACK[tab.labelKey] ?? "" }) || t(tab.labelKey as string)}
+                <span className="max-w-full truncate px-0.5">{tab.label}</span>
               </Link>
             );
           })}
@@ -645,8 +654,10 @@ function AccountSheet({
 }
 
 /* ----------- More menu (bottom "More" tab): grouped destinations from src/lib/navConfig.ts ----------- */
+const SHORTCUT_ICONS: Record<string, any> = { vault: Lock, profile: UserCircle, trade: ArrowLeftRight, store: Package, bazaar: ShoppingBag };
+
 const MORE_ICONS: Record<string, any> = {
-  profile: UserCircle, vault: Lock, trade: ArrowLeftRight, collection: BookOpen, wishlist: Heart,
+  pinned: Pin, profile: UserCircle, vault: Lock, trade: ArrowLeftRight, collection: BookOpen, wishlist: Heart,
   store: Package, bazaar: ShoppingBag, cart: ShoppingBag, orders: Package, saved: Heart,
   "seller-hub": BarChart3, "my-store": Store, "future-shows": CalendarDays, "live-tools": Video, analytics: TrendingUp, wallet: Wallet,
   offers: Gift, rewards: Trophy, quests: Gift,
@@ -661,6 +672,7 @@ function PlatformSheet({
   signedIn,
   username,
   cartCount,
+  navLayout,
 }: {
   onNavigate: () => void;
   isSeller: boolean;
@@ -668,10 +680,14 @@ function PlatformSheet({
   signedIn: boolean;
   username: string | null;
   cartCount: number;
+  navLayout: NavLayout;
 }) {
   const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : undefined);
+  const groups = moreMenuGroups({ signedIn, username, isSeller });
+  const pins = pinnedItems(navLayout, groups);
   const sections: MenuSection[] = [
-    ...moreMenuGroups({ signedIn, username, isSeller }).map((g) => ({
+    ...(pins.length ? [{ title: "Pinned", items: pins.map((i) => ({ to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label })) }] : []),
+    ...groups.map((g) => ({
       title: g.title,
       items: g.items.map((i) => { const b = badge(i.key); return { to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label, ...(b ? { badge: b } : {}) }; }),
     })),

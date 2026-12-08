@@ -22,13 +22,14 @@ export function myProfilePath(signedIn: boolean, username: string | null | undef
 
 /**
  * The More menu, grouped. Seller Hub and seller tools appear only for approved sellers. Entries whose
- * pages are not built yet (Pinned Favorites, Your Activity) are added with those requirements, never as dead links.
+ * pages are not built yet (Your Activity) are added with those requirements, never as dead links.
  */
 export function moreMenuGroups(who: { signedIn: boolean; username: string | null | undefined; isSeller: boolean }): NavGroup[] {
   const seller = who.isSeller;
   return [
     { key: "personal", title: "Personal Access", items: [
       { key: "profile", label: "My Profile", to: myProfilePath(who.signedIn, who.username) },
+      { key: "pinned", label: "Pinned Favorites", to: "/pinned" },
     ] },
     { key: "collect", title: "Collect & Trade", items: [
       { key: "vault", label: "My Vault", to: "/vault" },

@@ -8,19 +8,35 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNearViewport } from "@/hooks/useNearViewport";
 import { loadReelPosts } from "@/lib/feedProfilePosts.functions";
 import { getSocialThread } from "@/lib/socialInteractions.functions";
-import { reelsFromPosts, type Reel } from "@/lib/reels";
+import { reelFrameUsable, reelsFromPosts, type Reel } from "@/lib/reels";
 import { HomeNote } from "@/components/HomeSection";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { TimeAgo } from "@/components/PageKit";
 
-/** The Reel's own first frame, fetched through the same per-request permission check as the Reels page; it never plays here. */
-function ReelThumb({ mediaId, viewer }: { mediaId: string; viewer: string | undefined }) {
+/** Shown while the picture loads and whenever this device cannot show the video: the Reel's author and caption on a branded tile, never a blank box. */
+function ReelPoster({ username, caption, loading }: { username: string; caption: string | null; loading: boolean }) {
+  return (
+    <div data-testid="reel-poster" className="absolute inset-0 flex flex-col items-center justify-end gap-1.5 bg-linear-to-b from-highlight/25 via-card to-background p-3 pb-4 text-center">
+      <Clapperboard className={`h-7 w-7 text-highlight ${loading ? "motion-safe:animate-pulse" : ""}`} aria-hidden="true" />
+      <p className="max-w-full truncate text-xs font-bold text-foreground">@{username}</p>
+      {caption && <p className="line-clamp-3 text-[11px] leading-snug text-muted-foreground">{caption}</p>}
+    </div>
+  );
+}
+
+/**
+ * The Reel's own first frame, fetched through the same per-request permission check as the Reels page; it never plays here.
+ * The picture counts as shown only once the browser has really decoded a frame (a video with no picture size is treated as
+ * unsupported), so an unsupported format, a refused read or a slow connection leaves the poster in place instead of a blank tile.
+ */
+function ReelThumb({ mediaId, viewer, username, caption }: { mediaId: string; viewer: string | undefined; username: string; caption: string | null }) {
   const holder = useRef<HTMLDivElement>(null);
   const near = useNearViewport(holder, "300px");
   const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<"loading" | "shown" | "fallback">("loading");
   useEffect(() => {
     if (!near) return;
+    setState("loading"); setUrl(null);
     let blob: string | null = null; let cancelled = false; const controller = new AbortController();
     void (async () => {
       try {
@@ -31,13 +47,22 @@ function ReelThumb({ mediaId, viewer }: { mediaId: string; viewer: string | unde
         const bytes = await res.blob();
         if (cancelled) return;
         blob = URL.createObjectURL(bytes); setUrl(blob);
-      } catch { if (!cancelled) setFailed(true); }
+      } catch { if (!cancelled) setState("fallback"); }
     })();
     return () => { cancelled = true; controller.abort(); if (blob) URL.revokeObjectURL(blob); };
   }, [mediaId, viewer, near]);
   return (
-    <div ref={holder} className="absolute inset-0 bg-linear-to-b from-highlight/20 via-card to-card">
-      {url && !failed && <video src={`${url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" onError={() => setFailed(true)} className="pointer-events-none h-full w-full object-cover" />}
+    <div ref={holder} className="absolute inset-0" data-reel-thumb={state}>
+      {state !== "shown" && <ReelPoster username={username} caption={caption} loading={state === "loading"} />}
+      {url && state !== "fallback" && (
+        <video
+          src={`${url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true"
+          onLoadedMetadata={(e) => setState(reelFrameUsable(e.currentTarget.videoWidth, e.currentTarget.videoHeight) ? "shown" : "fallback")}
+          onLoadedData={(e) => setState(reelFrameUsable(e.currentTarget.videoWidth, e.currentTarget.videoHeight) ? "shown" : "fallback")}
+          onError={() => setState("fallback")}
+          className={`pointer-events-none h-full w-full object-cover ${state === "shown" ? "" : "invisible"}`}
+        />
+      )}
     </div>
   );
 }
@@ -62,7 +87,7 @@ function ReelCard({ reel, viewer }: { reel: Reel; viewer: string | undefined }) 
   return (
     <article className="home-card flex min-w-0 flex-col overflow-hidden">
       <Link to="/reels" search={{ reel: reel.id }} aria-label={`Watch Reel by @${reel.username}${reel.caption ? `: ${reel.caption.slice(0, 80)}` : ""}`} className="group relative block aspect-[9/14] overflow-hidden bg-muted">
-        <ReelThumb mediaId={reel.mediaId} viewer={viewer} />
+        <ReelThumb mediaId={reel.mediaId} viewer={viewer} username={reel.username} caption={reel.caption} />
         <span aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-background/80 via-transparent to-transparent" />
         <span aria-hidden="true" className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-highlight ring-1 ring-highlight/40 motion-safe:transition-transform motion-safe:group-hover:scale-110"><Play className="h-4 w-4 fill-current" /></span>
       </Link>

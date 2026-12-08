@@ -18,3 +18,13 @@ describe("reels", () => {
     expect(captionParts("Big pull #Charizard today a#b")).toEqual([{ text: "Big pull " }, { text: "#Charizard", tag: "charizard" }, { text: " today a#b" }]);
   });
 });
+
+describe("Reel preview picture", () => {
+  it("treats a video with no picture size as unsupported so the stand-in picture stays", async () => {
+    const { reelFrameUsable } = await import("./reels");
+    expect(reelFrameUsable(720, 1280)).toBe(true);
+    expect(reelFrameUsable(0, 0)).toBe(false);
+    expect(reelFrameUsable(720, 0)).toBe(false);
+    expect(reelFrameUsable(Number.NaN, 1280)).toBe(false);
+  });
+});
