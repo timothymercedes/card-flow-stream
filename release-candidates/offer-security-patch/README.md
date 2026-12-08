@@ -1,85 +1,117 @@
-# Emergency security patch — for separate production approval
+# Emergency security package — for separate production approval
 
-Prepared Dec 8 2026. **Not applied.** Nothing on the live site, its database or any real record was changed.
-The patch is independent of the 17-item Master Platform package: it adds no feature, no table and no column,
-and each of its five parts can be approved, applied and undone on its own.
+Prepared Dec 8 2026 (extended the same day with the Owner's five decisions). **Not applied.** Nothing on the
+live site, its database or any real record was changed. The package is independent of the 17-item Master
+Platform package and does not wait for it. Each of its ten parts can be approved, applied and undone on its
+own, except where a dependency is stated.
 
-## What it closes
+## Final list of database changes (in order)
 
-| Part | File | Open on the live site today | After the patch |
+| # | File | Needs | Adds |
 | --- | --- | --- | --- |
-| 1 | `01_offers_browser_guard.sql` | A seller's browser can rewrite any part of a buyer's offer: raise the amount that will be charged, mark it accepted, reopen it, move it to another buyer or listing. | A browser can only decline a pending offer. Amounts and outcomes change only inside the existing acceptance and release steps. |
-| 1 | same file | A buyer's browser can create an offer that is already "accepted", at any amount and date; checkout charges the newest accepted offer. | A new offer always starts pending, is dated by the database, goes to the listing's real seller, never to one's own listing. |
-| 2 | `02_listing_bids_browser_guard.sql` | Any signed-in browser can write a bid record directly (no real bid), ending Buy Now on someone else's auction and sending false "outbid" notices; a seller can bid on their own auction. | Bids are recorded only by the Bid button's existing step. |
-| 3 | `03_giveaways_server_draw.sql` | The giveaway winner is picked in the host's browser. The host can name anyone (even someone who never entered), replace an announced winner, or create a giveaway already "won"; nothing records the earlier result. | The winner is drawn once, by the database, at random among the people who entered (one chance each, name taken from the account). A browser can never write, change or clear a winner or reopen a finished giveaway. Every winner — and any later authorised correction — is written to the permanent audit record with the previous result. |
-| 4 | `04_stream_tips_browser_guard.sql` | A member's browser can record a Live tip as paid, for any amount, with no payment, or mark its own unpaid tip paid. | Tips are written only by the server when a payment starts and marked paid only by the signed payment notice (as every real tip already is). |
-| 5 | `05_insurance_claims_browser_guard.sql` | A seller's browser can set the outcome of its own shipping-insurance claim and rewrite the claimed and reimbursed amounts. The outcome drives the order's payout hold and reimbursement credit. | A claimant can only edit the description/reason while waiting and submit a draft. Outcomes, amounts and reimbursements are set only by staff decisions on the server. |
+| 1 | `01_offers_browser_guard.sql` | — | 1 guard |
+| 2 | `02_listing_bids_browser_guard.sql` | — | 1 guard |
+| 3 | `03_giveaways_server_draw.sql` | app change A | draw step, 1 guard, permanent winner record |
+| 4 | `04_stream_tips_browser_guard.sql` | — | 1 guard |
+| 5 | `05_insurance_claims_browser_guard.sql` | — | 1 guard |
+| 6 | `06_giveaway_redraws.sql` | part 3, app change B | 2 record tables, 5 steps |
+| 7 | `07_prize_wheel_server_spin.sql` | app change C | 1 record table, spin + result steps, 3 guards; retires 1 faulty rule |
+| 8 | `08_order_cancellations_browser_guard.sql` | — | 1 guard |
+| 9 | `09_receipts_browser_guard.sql` | — | 1 guard |
+| 10 | `10_giveaway_prize_orders.sql` | part 3 | 1 register table; adjusts 2 existing functions |
 
-Parts 4 and 5 were found in the wider review you asked for (orders, auctions, trades, refunds, giveaways,
-rewards, seller balances, outcomes). They follow the same pattern and are included as separate parts so you
-can approve or decline them individually.
+Undo for everything: `rollback.sql` (uses `live/restore_giveaway_prize_order_functions.sql`).
 
-## Offer lengths
+## What each part closes
 
-The patch keeps exactly the five lengths buyers choose today: **1, 2, 6, 12 or 24 hours**. The database
-stamps the expiry itself from its own clock. Anything longer than 24 hours, already expired, or with no chosen
-length is refused. No 48-hour policy is introduced: an old 48-hour column default exists in the live database
-today, the patch leaves that column untouched, and it can no longer be reached from a browser.
+| Part | Open on the live site today | After the package |
+| --- | --- | --- |
+| 1 Offers | A seller's browser can rewrite any part of a buyer's offer, including raising the amount charged or marking it accepted. A buyer's browser can create an offer that is already accepted at any amount. | A browser can only decline a waiting offer. New offers start waiting, dated by the database, to the listing's real seller, lasting 1, 2, 6, 12 or 24 hours only. |
+| 2 Bids | Any signed-in browser can write a bid record with no real bid, ending Buy Now on someone else's auction. | Bids are recorded only by the Bid button's existing step. |
+| 3 Giveaway draw | The winner is picked in the host's browser; the host can name anyone, replace an announced winner, or create a giveaway already "won". | One draw, by the database, at random among real entrants. A browser can never write, change or clear a winner. Every winner and every later change is on the permanent record with the previous result. |
+| 4 Tips | A browser can record a Live tip as paid with no payment. | Tips are marked paid only by the signed payment notice. |
+| 5 Insurance claims | A seller's browser can set the outcome and reimbursed amount of its own claim. | Outcomes and amounts are set only by staff decisions on the server. |
+| 6 Giveaway redraws | No controlled way to redraw exists; the only way to change a winner was the browser edit closed by part 3. | A host may ask, with one of six listed reasons and a written explanation. Only the Owner, or an Admin the Owner has authorised, can decide — never for a giveaway they hosted, requested, entered or won. On approval the database draws the replacement at random from the other real entrants (never the host, the original winner or anyone already replaced). |
+| 7 Prize wheel | The landing slot is chosen in the browser. The host can write any slot, record a win for anyone, record it twice, or change odds mid-spin. **Also: since May 11 2026 a faulty rule makes the database refuse every wheel edit, so the wheel cannot be spun at all (last spin on record: May 5).** | The database locks and copies the slots and odds, picks the slot, and records the result once from that copy; the winner is read from the show. The screen only plays the animation. Replays and repeated presses record nothing new. The faulty rule is retired, so the wheel works again. |
+| 8 Cancellation requests | The buyer or seller can rewrite every part of a request: accept their own request, write a staff decision, change the reason or requester, backdate it, erase the other person's messages. | Each person can add their own messages, withdraw their own request, answer the other's, or ask PullBid Live to step in. Accepting is possible only once the order really was cancelled by the existing cancel step. Owner/Admin decisions work as today and carry the deciding account. Finished requests cannot be reopened; times are stamped by the database. |
+| 9 Live sale receipts | A seller's browser can create a receipt for any amount with no sale behind it. | Receipts are written only by auction settlement. The sale record itself (winning amount, shipping, tax, charged total, commission, payout, payment status, buyer, payment references, refund amount) was re-checked: it already refuses every browser change and logs every payment change; that existing rule is unchanged. |
+| 10 Giveaway prize orders | The step that puts the prize in the host's orders has never worked: the general order rule refuses it (0 prize orders for 18 giveaways). | A narrow server-side step creates one no-charge prize order per giveaway after verifying host/winner, that the winner really entered, the show, host-covered shipping, no waiting redraw and no existing prize order. The general order rule gains one exception that only this step can satisfy; ordinary purchases are checked exactly as before. |
 
-## Giveaways: disqualification and redraw
+## Redraw record (part 6)
 
-No screen lets a host redraw or substitute a winner, before or after this patch is applied. A redraw or
-disqualification can only be carried out by PullBid Live through the trusted server, and the audit record
-then keeps the original winner, the replacement and when it happened. The patch does not add a redraw
-screen (that would be a new feature and needs your policy decision on who may authorise one).
+Each request permanently keeps: original winner, reason and explanation, requesting member, deciding staff
+member and in what capacity (Owner / authorised Admin), request and decision times, decision note,
+replacement winner, number of entrants drawn from, any cancelled prize order, and every notice sent (to staff,
+original winner, new winner and host). Nobody — staff and the trusted server included — can delete a request
+or rewrite its original winner, reason or requester. The winner change itself is also written to the audit
+log by part 3. A prize already shipped to the original winner blocks a redraw; an unshipped prize order is
+cancelled (not deleted) and the new winner gets their own.
 
-## Proof (isolated rehearsal)
+## Proof — isolated rehearsal
 
-`bash run.sh` builds a throwaway copy of the live database structure (no live rows, never connects to the
-live database) and runs **133 checks, all passing**:
+`bash run.sh` builds a throwaway copy of the live database structure (real columns, functions and rules; no
+live rows; never connects to the live database) and runs **362 checks, all passing**, as each real role:
+visitor, buyer, seller/host, uninvolved member, Admin, authorised Admin, Owner and the trusted server.
 
-- 14 "before" checks proving each gap is real on today's rules.
-- Offers: 13 seller-side refusals, 10 buyer-side refusals, 10 offer-length checks, 14 normal-workflow checks
-  (Make Offer, Decline, bulk decline, Accept, hold, buyer cancel, timed release, who sees what).
-- Bids: 10 checks (direct writes refused; Bid button, Buy Now, bid history unchanged).
-- Giveaways: 31 checks (winner cannot be written, replaced, renamed or cleared; no reopening; open, join,
-  one entry each, drawing animation, Draw, End, no-entry ending all still work; audit record kept and cannot
-  be edited by a host; an authorised correction keeps the original result).
-- Tips: 6 checks. Insurance claims: 13 checks.
-- Simultaneous actions: editing an offer while it is being accepted; two Draw presses plus a browser edit at
-  the same moment (exactly one winner, recorded once).
-- Undo: 6 checks.
+- 24 "before" checks proving each gap (and the two existing faults) on today's rules.
+- Parts 1–5: 111 checks (unchanged from the first review, plus the prize step now succeeding).
+- Part 6 redraws: 51 checks. Part 10 prize orders: 30 checks. Part 7 wheel: 53 checks.
+  Part 8 cancellation requests: 33 checks. Part 9 receipts and sale record: 23 checks. Package hygiene: 4.
+- Simultaneous actions (8): offer edit vs acceptance; two draws plus a browser edit; three prize-order
+  requests at once (one order); approve + decline + approve of one redraw at once (one decision); three spins
+  at once plus an odds change (one draw, on its recorded odds); two result requests plus a new spin (one
+  result); withdraw vs decline of one cancellation request (one outcome).
+- Existing workflows proved unchanged: Make Offer, Decline, bulk decline, Accept, buyer cancel, timed release,
+  bidding, Buy Now; opening, joining, drawing and ending giveaways; wheel set-up, slots, spin time, viewer
+  spins, Keep/Remove, Reset; filing, messaging, withdrawing, answering, escalating and staff-deciding
+  cancellation requests, the seller's immediate cancel and the scheduled job; ordinary and server-created
+  orders; receipts from settlement.
+- Fingerprints (4): the functions the package touches or relies on are byte-for-byte the live ones before it starts.
+- Undo (21): every guard and step gone; **every record in 13 tables identical row for row before and after
+  the undo**; row rules and triggers identical to before the package; the two adjusted functions and two
+  others byte-for-byte equal to the live ones (fingerprints read from the live database).
 
-## Undo
+Not covered by this rehearsal: clicking through the screens while signed in. The isolated environment is a
+database, not a full copy of the site, so signed-in screen testing still has to be done in Preview after
+approval (Preview shares the live database, where these steps do not exist yet).
 
-`rollback.sql` removes only the guards and the draw function. It deletes nothing and changes no record, so
-it is safe to run at any time, including after real activity: offers, bids, winners, tips, claims and audit
-entries written while the patch was applied all remain.
+## App changes that go with it (in Preview, not published)
 
-## App changes that go with it (Preview only, not published)
+- **A. Giveaway Draw** asks the database to draw (part 3).
+- **B. Redraws**: "Request a redraw" under the winner for the host; Admin → Giveaway Redraws for decisions,
+  history and (Owner only) which Admins may approve (part 6).
+- **C. Prize wheel**: SPIN asks the database for the result and then records it; Reset first records a
+  finished spin nobody recorded (part 7).
 
-- The giveaway Draw button now asks the database to draw. If the patch is not applied yet it detects that
-  and behaves as today, so the app works before and after approval. Part 3 should be applied before or
-  together with publishing; once applied, the published app must include this change or the Draw button
-  will be refused.
-- No other screen needs to change: Make Offer already sends 1, 2, 6, 12 or 24 hours; tips and claims are
-  already written by the server.
+Each detects when its database step is not applied yet and then behaves exactly as today, so the app works
+before and after approval. Cancellation requests, receipts, tips, claims, offers and bids need no app change.
 
-## Found, not changed by this patch
+## Deployment sequence (when approved)
 
-- **Giveaway prize orders (existing fault, not a security gap):** after a draw, the step that adds the free
-  prize to the seller's orders is refused by an existing order rule ("Orders must be created unpaid"). No
-  giveaway has ever been drawn on the live site, so nobody has met it. It needs a small separate fix.
-- **Cancellation requests:** the buyer or seller on an order can edit any part of a cancellation request
-  record (status, reason, message thread). The order itself is cancelled only by the checked server step, so
-  no money moves, but the record can be made to say something untrue. Needs a careful guard because both
-  sides legitimately write to it.
-- **Sale receipts in Live:** a seller's browser can create a receipt record for any amount for a buyer they
-  have sold to before. Display only; no charge is made from it.
-- **Prize wheels:** like giveaways, the wheel result is produced on the host's side. Needs your decision
-  whether wheels must also be drawn by the database.
+1. Publish the app (changes A–C are harmless before the database steps exist).
+2. Apply parts 1, 2, 4, 5, 8, 9 — any order, no dependency.
+3. Apply part 3, then part 10, then part 6.
+4. Apply part 7.
+5. Owner opens Admin → Giveaway Redraws and authorises the Admins who may approve.
+6. Signed-in check in Preview: one giveaway (draw, prize order, redraw request, decision) and one wheel spin
+   on a private test show, using test accounts only.
 
-## Order of application (when approved)
+Applying the database parts before publishing would close the gaps sooner but, until the app is published,
+the old Draw and SPIN buttons would be refused (the wheel is already not working today).
 
-1. Parts 1, 2, 4, 5 in any order — no app change needed.
-2. Part 3 together with publishing the app change above.
+## Data-preserving recovery
+
+`rollback.sql` deletes nothing. It removes guards and entry points, re-attaches the retired wheel rule and
+trigger word for word, and puts back the two adjusted functions exactly as they are today. The four record
+tables (`giveaway_redraw_requests`, `giveaway_redraw_approvers`, `wheel_spin_draws`, `giveaway_prize_orders`)
+and every row in them stay, closed to browsers, with the "cannot be deleted" rule on redraw records left in
+place. Each part has its own block and can be undone alone, newest first. It is safe at any time, including
+after real activity.
+
+## Still open, reported for decision
+
+- **Break wheel**: the show page also has a separate randomiser for breaks (`break_wheel_*` fields on the
+  show). It was not reviewed in this package.
+- **Set-completion reward wheel**: already drawn inside the database, one spin per completed set; unchanged.
+- **Nine isolated payment tests**: they refuse to run unless the backend is a private local copy; this
+  workspace is connected to the shared database, so they were correctly refused and remain skipped.

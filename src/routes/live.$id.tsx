@@ -87,6 +87,7 @@ import {
 } from "@/lib/shippingPresets";
 import { estimateShippingAndImportFees } from "@/lib/shippingEstimate";
 import { SpinWheel, weightedPick, type WheelSlot } from "@/components/SpinWheel";
+import { callDatabaseStep, databaseStepMessage, isMissingDatabaseStep } from "@/lib/databaseStep";
 import { LiveGiveaway } from "@/components/LiveGiveaway";
 import { ViewerGiveawayJoin } from "@/components/ViewerGiveawayJoin";
 import { HostPaymentLog, logPaymentEvent } from "@/components/HostPaymentLog";
@@ -3032,7 +3033,12 @@ function LiveDetail() {
   // 🆕 Reset the wheel — unlocks editing
   async function resetWheel() {
     if (!wheel || !isSeller) return;
-    if (wheel.is_spinning) return toast.error("Wheel is still spinning");
+    if (wheel.is_spinning) {
+      // A spin whose result was never recorded (the screen was closed) is recorded first, then Reset works.
+      const ended = wheel.spin_ends_at ? new Date(wheel.spin_ends_at).getTime() < Date.now() : false;
+      if (ended) await settleServerSpin(wheel.id as string, 3);
+      return toast.error(ended ? "The last spin was just recorded — choose Keep or Remove, then reset" : "Wheel is still spinning");
+    }
     await supabase
       .from("spin_wheels")
       .update({
@@ -3059,7 +3065,26 @@ function LiveDetail() {
     const active = wheelSlots.filter((s) => s.is_active);
     if (active.length < 2) return toast.error("Add at least 2 slots");
 
-    // Pick winning slot using weights — done client-side, persisted server-side.
+    // The landing slot is chosen by the database (spin_live_wheel); this screen only plays the animation that
+    // reveals it. Until that step is approved on the live site the function does not exist there, and only
+    // then is the earlier in-browser spin used.
+    type SpinStart = { ok?: boolean; reason?: string; duration_ms?: number };
+    const spun = await callDatabaseStep<SpinStart>("spin_live_wheel", { _wheel_id: wheel.id });
+    if (!spun.error) {
+      const r = spun.data;
+      if (r?.ok) {
+        setShowWheelOverlay(true);
+        wheelLandedRef.current = null;
+        const wheelId = wheel.id as string;
+        setTimeout(() => void settleServerSpin(wheelId, 0), (r.duration_ms ?? 10000) + 400);
+      } else if (r?.reason === "decision_pending") toast.error("Host must decide on the last winner first");
+      else if (r?.reason === "not_enough_slots") toast.error("Add at least 2 slots");
+      return;
+    }
+    if (!isMissingDatabaseStep(spun.error)) {
+      toast.error(databaseStepMessage(spun.error, "The wheel could not be spun. Please try again."));
+      return;
+    }
     const pick = weightedPick(active);
     if (!pick) return;
     const dur = spinDurationMs(wheel.spin_speed);
@@ -3086,6 +3111,24 @@ function LiveDetail() {
     // Schedule the result write at finish (any client can do it; RLS guards host-only).
     if (isSeller) {
       setTimeout(() => finalizeSpin(pick.id), dur + 150);
+    }
+  }
+
+  // Records the result the database already chose. A repeat call records nothing new.
+  async function settleServerSpin(wheelId: string, attempt: number) {
+    type SpinResult = { ok?: boolean; reason?: string; already_settled?: boolean; slot_label?: string; winner_username?: string };
+    const done = await callDatabaseStep<SpinResult>("settle_live_wheel_spin", { _wheel_id: wheelId });
+    if (done.error) {
+      if (!isMissingDatabaseStep(done.error)) toast.error(databaseStepMessage(done.error, "The wheel result could not be recorded."));
+      return;
+    }
+    const r = done.data;
+    if (r?.ok === false && r.reason === "still_spinning" && attempt < 3) {
+      setTimeout(() => void settleServerSpin(wheelId, attempt + 1), 1000);
+      return;
+    }
+    if (r?.ok && !r.already_settled && isSeller && r.slot_label) {
+      await sendMsg(`🎡 ${r.winner_username || "host"} won "${r.slot_label}" on the wheel!`, true);
     }
   }
 

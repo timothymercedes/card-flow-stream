@@ -493,6 +493,11 @@ function Admin() {
             </Link>
             )}
             {isAdmin && (
+              <Link to="/admin/giveaway-redraws" className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground ring-1 ring-accent/30 active:scale-[0.98]">
+                <Trophy className="h-3.5 w-3.5" /> Giveaway Redraws
+              </Link>
+            )}
+            {isAdmin && (
               <Link to="/admin/collection-wheel" className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground ring-1 ring-accent/30 active:scale-[0.98]">
                 <Trophy className="h-3.5 w-3.5" /> Reward Wheel
               </Link>

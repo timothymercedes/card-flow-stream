@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { isMissingDrawFunction } from "@/lib/giveawayDraw";
+import { GiveawayRedrawRequest } from "@/components/GiveawayRedrawRequest";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Gift, X, Sparkles, Trophy, Truck, Loader2, Check } from "lucide-react";
@@ -428,6 +429,7 @@ export function LiveGiveaway({
                 className="mt-4 w-full rounded-xl bg-white/15 py-2 text-xs font-bold text-white backdrop-blur hover:bg-white/25">
                 Start a new giveaway
               </button>
+              <GiveawayRedrawRequest giveawayId={giveaway.id} />
             </div>
           </>
         )}

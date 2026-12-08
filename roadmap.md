@@ -18,6 +18,13 @@
 
 # Current work
 
+## Emergency security package, extended (Dec 8, 20:00 UTC) — ready for owner approval, NOT applied
+- Ten parts in release-candidates/offer-security-patch (README has the list, proof, release order, recovery). Rehearsal: 362/362.
+- Added on the Owner's decisions: 06 redraws (Owner/authorised Admin only), 07 server-side prize wheel (+ retires faulty wheel rule), 08 cancellation requests, 09 receipts, 10 giveaway prize orders.
+- App (Preview): wheel SPIN/result via database, host redraw request, Admin → Giveaway Redraws.
+- Open: signed-in screen testing after approval; break wheel (host-side pick) not yet covered; nine isolated payment tests need a private backend (draft with its own database).
+- Still open from the 17-item package: counteroffer and Vault offer screens, Vault offer payment, Live Smart Checkout, address validation and buyer-selected shipping, Stripe fee reconciliation, late-payment refund check in Stripe test mode, cancel + separate repost, Vault restore staff screen, Admin exports, Protection Reserve dashboard, Recently Sold/Trending screens, policies and handbook, cross-device testing.
+
 ## Emergency security patch (Dec 8, 19:15 UTC) — ready for owner approval, NOT applied
 - [x] Five independent parts in release-candidates/offer-security-patch: offers, bids, giveaway winners (database draw + permanent record), Live tips, insurance claims
 - [x] Offer lengths fixed to 1, 2, 6, 12 or 24 hours (no 48-hour policy); isolated rehearsal 133/133 incl. undo that deletes nothing
