@@ -56,3 +56,6 @@
 - The Marketplace hero clips its overflow (overflow-clip, not overflow-hidden): its artwork is wider than the screen, and a hidden-overflow box can still be scrolled sideways by focus or scroll-into-view, which slid the whole hero off screen.
 - Home sections come only from src/lib/homeLayout.ts (keys, titles, empty wording); each section stays mounted with its title and shows a HomeNote when empty, and product rows use HOME_ROW, so the page never hides a section or grows multi-row grids.
 - Home Trending Marketplace mixes engagement ranking with existing listing boosts through mixTrending (labelled Promoted, capped places, per-seller cap) and rechecks availability; never add a promotion price or rule in the component.
+- Home sample content (src/lib/homeFixtures.ts) loads only in a development build with ?sample=home, through each row's `sample` prop, with a visible notice and inert cards; never import it elsewhere or use it as fallback data.
+- Home Recommended reads each division with that division's own public rules and orders them only through mixRecommended; a source that fails is left out, never replaced.
+

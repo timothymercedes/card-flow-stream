@@ -13,4 +13,4 @@ Applying any entry also needs the matching app setting and a publication, each l
 ## Not yet prepared (listed so they are not forgotten)
 
 - PB Hub wording in database-produced messages: refusal and notice texts written by live database functions still say "PB Store" (owner rename Dec 8 22:32 UTC). Needs a candidate that changes wording only, with a rehearsal proving the rules themselves are unchanged. No candidate exists yet; nothing applied.
-
+- Recently Added first-published date (owner instruction Dec 8 22:47 UTC): keeps the original date when a seller cancels an unsold listing and reposts the same product within the look-back period; restocks and new products count as new. See docs/development/recently-added-repost-investigation.md. No candidate exists yet; nothing applied.

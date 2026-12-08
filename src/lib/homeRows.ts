@@ -60,3 +60,32 @@ export function sellingMethods(l: { is_auction?: boolean | null; listing_type?: 
   if (l.accepts_offers === true) out.push("Make Offer");
   return out;
 }
+
+export type PublicationRow = { id: string; sellerId: string | null; title: string; imageUrl: string | null; created_at: string; cancelled?: boolean; sold?: boolean };
+const sameProduct = (l: PublicationRow) => `${l.sellerId ?? ""}|${l.title.trim().toLowerCase().replace(/\s+/g, " ")}|${l.imageUrl ?? ""}`;
+
+/**
+ * The date a listing counts as first published, for Recently Added.
+ * A listing that repeats a product the same seller cancelled unsold within the look-back window keeps the
+ * date of that earlier listing, so cancelling and reposting never moves it up. A genuine restock (the
+ * earlier listing sold) and a different product (other title or photo) count as new.
+ * `history` is the seller's own earlier listings; without it the rule can only see what is listed now.
+ */
+export function originalPublication(listing: PublicationRow, history: PublicationRow[], windowDays = 30): string {
+  const key = sameProduct(listing), floor = Date.parse(listing.created_at) - windowDays * 86_400_000;
+  let earliest = listing.created_at;
+  for (const h of history) {
+    if (h.id === listing.id || sameProduct(h) !== key || h.sold === true || h.cancelled !== true) continue;
+    if (Date.parse(h.created_at) < floor || h.created_at >= earliest) continue;
+    earliest = h.created_at;
+  }
+  return earliest;
+}
+
+/** One card per identical product from one seller among the listings on sale now: the earliest one stands for the rest. */
+export function dropActiveDuplicates<T extends PublicationRow>(rows: T[]): T[] {
+  const first = new Map<string, T>();
+  for (const r of rows) { const k = sameProduct(r), had = first.get(k); if (!had || r.created_at < had.created_at) first.set(k, r); }
+  return rows.filter((r) => first.get(sameProduct(r)) === r);
+}
+

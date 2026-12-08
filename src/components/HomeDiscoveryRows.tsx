@@ -42,20 +42,21 @@ export function HomeTrending({ limit = 5, onEmpty, onShown }: { limit?: number; 
 }
 
 /** Recently Sold across every division: paid, verified sales, shown at the price actually paid. Display only. */
-export function HomeRecentlySold({ limit = 10, onEmpty }: { limit?: number; onEmpty?: (empty: boolean) => void }) {
+export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: RecentlySoldItem[] | undefined }) {
   const load = useServerFn(getRecentlySold);
   const [channel, setChannel] = useState<"all" | TrendSource>("all");
   const [category, setCategory] = useState("all");
   const [data, setData] = useState<{ available: boolean; items: RecentlySoldItem[] } | null>(null);
   useEffect(() => {
     let live = true; setData(null);
+    if (sample) { setData({ available: true, items: sample.filter((i) => channel === "all" || i.channel === channel) }); return; }
     load({ data: { limit: 24, ...(channel === "all" ? {} : { channel }) } }).then((r) => { if (live) setData(r); }, () => { if (live) setData({ available: false, items: [] }); });
     return () => { live = false; };
-  }, [load, channel]);
+  }, [load, channel, sample]);
   // Only a finished read of every channel with nothing to show counts as empty; a filter that matches nothing keeps the section open.
   const nothingSold = !!data && channel === "all" && (!data.available || data.items.length === 0);
   useEffect(() => { if (data && channel === "all") onEmpty?.(nothingSold); }, [data, channel, nothingSold, onEmpty]);
-  if (data && !data.available) return <HomeNote icon={ShoppingBag}>Verified completed sales are currently unavailable.</HomeNote>;
+  if (data && !data.available) return <HomeNote icon={ShoppingBag}>Recently Sold is temporarily unavailable. Verified sales will appear here once it is switched on.</HomeNote>;
   const categories = [...new Set((data?.items ?? []).map((i) => i.category).filter((c): c is string => !!c))].slice(0, 10);
   const shown = (data?.items ?? []).filter((i) => category === "all" || i.category === category).slice(0, limit);
   return (

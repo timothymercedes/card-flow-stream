@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mixTrending, recentlyAdded, sellingMethods } from "./homeRows";
+import { dropActiveDuplicates, mixTrending, originalPublication, recentlyAdded, sellingMethods } from "./homeRows";
 
 const l = (id: string, sellerId: string) => ({ id, sellerId });
 
@@ -52,3 +52,26 @@ describe("Marketplace recently added row", () => {
     expect(sellingMethods({ listing_type: "auction" })).toEqual(["Auction"]);
   });
 });
+
+describe("cancel-and-repost protection for Recently Added", () => {
+  const row = (id: string, created_at: string, extra: Partial<{ title: string; imageUrl: string; cancelled: boolean; sold: boolean; sellerId: string }> = {}) =>
+    ({ id, sellerId: "s1", title: "Charizard Holo", imageUrl: "https://x/a.jpg", created_at, ...extra });
+  it("keeps the first publication date when the same product was cancelled unsold and reposted", () => {
+    const repost = row("new", "2026-12-08T10:00:00Z");
+    expect(originalPublication(repost, [row("old", "2026-12-01T10:00:00Z", { cancelled: true }), row("older", "2026-11-25T10:00:00Z", { cancelled: true })])).toBe("2026-11-25T10:00:00Z");
+  });
+  it("treats a genuine restock as new", () => {
+    expect(originalPublication(row("new", "2026-12-08T10:00:00Z"), [row("old", "2026-12-01T10:00:00Z", { sold: true })])).toBe("2026-12-08T10:00:00Z");
+  });
+  it("treats a different product, another seller or an old cancellation as new", () => {
+    const fresh = row("new", "2026-12-08T10:00:00Z");
+    expect(originalPublication(fresh, [row("a", "2026-12-01T10:00:00Z", { cancelled: true, title: "Blastoise Holo" })])).toBe(fresh.created_at);
+    expect(originalPublication(fresh, [row("b", "2026-12-01T10:00:00Z", { cancelled: true, sellerId: "s2" })])).toBe(fresh.created_at);
+    expect(originalPublication(fresh, [row("c", "2026-09-01T10:00:00Z", { cancelled: true })])).toBe(fresh.created_at);
+  });
+  it("shows identical listings from one seller once, as the earliest", () => {
+    const rows = [row("b", "2026-12-08T10:00:00Z"), row("a", "2026-12-02T10:00:00Z"), row("c", "2026-12-08T11:00:00Z", { title: "Other" })];
+    expect(dropActiveDuplicates(rows).map((r) => r.id)).toEqual(["a", "c"]);
+  });
+});
+

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import type { HomeFixtures } from "@/lib/homeFixtures";
 import { useTranslation } from "react-i18next";
 import { CircleDot, Flame, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Store, Tag, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -60,18 +61,38 @@ function Home() {
   const [trendingIds, setTrendingIds] = useState<string[]>([]);
   const onTrendingShown = useCallback((ids: string[]) => setTrendingIds((prev) => (prev.join(",") === ids.join(",") ? prev : ids)), []);
   const sections = visibleHomeSections(layout);
+  // Development builds only: /?sample=home fills the rows with labelled sample content for layout review.
+  // A published build never loads the sample file, and nothing here is saved or shown to anyone else.
+  const [fx, setFx] = useState<HomeFixtures | null>(null);
+  useEffect(() => {
+    if (!import.meta.env.DEV || new URLSearchParams(window.location.search).get("sample") !== "home") return;
+    let live = true;
+    void import("@/lib/homeFixtures").then((m) => { if (live) setFx(m.HOME_FIXTURES); });
+    return () => { live = false; };
+  }, []);
 
   const body = (key: HomeSectionKey) => {
     switch (key) {
-      case "stories": return <StoryRail gold label="Stories" />;
+      case "stories": return fx ? (
+        <div className="no-scrollbar flex gap-3 overflow-x-auto" role="list" aria-label="Sample stories" data-testid="sample-stories">
+          {fx.stories.map((st) => (
+            <div key={st.username} role="listitem" className="flex shrink-0 flex-col items-center gap-1">
+              <span className={`flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 ${st.unread ? "border-gold" : "border-border"}`}>
+                <img src={st.picture} alt="" className="h-[60px] w-[60px] rounded-full object-cover" />
+              </span>
+              <span className={`max-w-[68px] truncate text-[10px] ${st.unread ? "font-bold" : "text-muted-foreground"}`}>{st.username}</span>
+            </div>
+          ))}
+        </div>
+      ) : <StoryRail gold label="Stories" />;
       case "community": return <HomeSocialPreview />;
-      case "trending": return <HomeTrendingMarket onShown={onTrendingShown} />;
-      case "live": return <HomeLiveNow interests={interests} />;
-      case "market": return <HomeMarketNew />;
-      case "hub": return <HomePbHub />;
-      case "sold": return <HomeRecentlySold />;
-      case "recommended": return <HomeRecommended interests={interests} exclude={trendingIds} />;
-      case "vault": return <HomePublicVault />;
+      case "trending": return <HomeTrendingMarket onShown={onTrendingShown} sample={fx?.trending} />;
+      case "live": return <HomeLiveNow interests={interests} sample={fx?.live} />;
+      case "market": return <HomeMarketNew sample={fx?.market} />;
+      case "hub": return <HomePbHub sample={fx?.hub} />;
+      case "sold": return <HomeRecentlySold sample={fx?.sold} />;
+      case "recommended": return <HomeRecommended interests={interests} exclude={fx ? [] : trendingIds} sample={fx?.recommended} />;
+      case "vault": return <HomePublicVault sample={fx?.vault} />;
     }
   };
 
@@ -94,6 +115,12 @@ function Home() {
             )}
           </div>
         ) : <HomeIntro />}
+
+        {fx && (
+          <div className="mx-auto w-full max-w-7xl px-4 pb-3 lg:px-6" data-testid="sample-banner">
+            <p role="note" className="rounded-xl border border-gold/50 bg-gold/10 px-3 py-2 text-xs font-semibold text-gold">Sample content for layout review. Not real activity: nothing here is saved, for sale or visible to anyone else. Remove “?sample=home” from the address to see the real Home.</p>
+          </div>
+        )}
 
         {/* Every section keeps its title and stays on Home; one with nothing to show yet says so in a short note. */}
         {sections.map((key, index) => {

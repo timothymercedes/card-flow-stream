@@ -13,6 +13,9 @@ export const HOME_CARD_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-col
  */
 export const HOME_ROW = 'no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 *:w-40 *:shrink-0 *:snap-start sm:*:w-44 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:pb-0 lg:*:w-auto lg:[&>*:nth-child(n+6)]:hidden';
 
+/** The same single row for wider cards (live previews): four across on computers. */
+export const HOME_ROW_WIDE = 'no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 *:w-60 *:shrink-0 *:snap-start sm:*:w-64 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0 lg:*:w-auto lg:[&>*:nth-child(n+5)]:hidden';
+
 /**
  * One homepage section: a full-width band with a divider on top, a centred container and an aligned
  * heading row (icon, title, subtitle, See all). Bands alternate charcoal shades on their own.

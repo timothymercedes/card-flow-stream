@@ -2,6 +2,22 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useTutorialMode } from "@/lib/tutorialMode";
 import { supabase } from "@/integrations/supabase/client";
+import { brandHeaderLogo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
+
+/**
+ * Shown over the page while the server decides beta access. It stays fully opaque, so nothing of the
+ * app is visible before the answer; it only replaces the blank dark screen with the brand and a clear status.
+ */
+function BetaChecking() {
+  return (
+    <div className="fixed inset-0 z-[400] flex flex-col items-center justify-center gap-5 bg-background px-6 text-center" role="status" aria-live="polite" data-testid="beta-checking">
+      <img src={brandHeaderLogo} alt="PullBid Live" width={BRAND_HEADER_LOGO_SIZE.width} height={BRAND_HEADER_LOGO_SIZE.height} className="h-24 w-auto sm:h-28" />
+      <div className="h-1 w-40 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div className="h-full w-1/2 rounded-full bg-gold motion-safe:animate-pulse" /></div>
+      <p className="text-sm font-semibold text-foreground">Opening PullBid Live…</p>
+      <p className="max-w-xs text-xs text-muted-foreground">Checking your access. This takes a moment.</p>
+    </div>
+  );
+}
 
 
 export const BETA_MODE_ENABLED =
@@ -58,7 +74,7 @@ export function BetaGate({ children }: { children: ReactNode }) {
 
   // One stable shape for every pass-through state, so the page underneath is never torn down and restarted
   // (that wiped half-typed messages). While the server check runs, an opaque cover hides it instead.
-  const through = (cover: boolean) => <>{cover ? <div className="fixed inset-0 z-[400] bg-background" aria-hidden="true" /> : null}{children}</>;
+  const through = (cover: boolean) => <>{cover ? <BetaChecking /> : null}{children}</>;
   if (!BETA_MODE_ENABLED) return through(false);
   if (loading) return through(false);
   // Public marketing — only logged-in app is gated
