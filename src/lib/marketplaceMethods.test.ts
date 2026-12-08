@@ -14,6 +14,18 @@ describe("independent Marketplace methods", () => {
   it("ends Buy Now at the first bid", () => expect(marketplaceMethods(all, 1, now).buyOpen).toBe(false));
   it("does not reopen Buy Now after a bid when the auction expires", () => expect(marketplaceMethods(all, 1, Date.parse("2026-11-24T00:00:00Z")).buyOpen).toBe(false));
   it("uses the authoritative top bidder even when bid history is unavailable", () => expect(marketplaceMethods({ ...all, top_bidder_id: "buyer" }, 0, now).buyOpen).toBe(false));
+  it("locks offers and trades as well as Buy Now once an auction has a bid, and leaves bidding open", () => {
+    const state = marketplaceMethods(all, 1, now);
+    expect([state.buyOpen, state.bidOpen, state.offerOpen, state.tradeOpen, state.bidLocked]).toEqual([false, true, false, false, true]);
+  });
+  it("keeps the lock after the auction clock ends, until the auction is concluded", () => {
+    const state = marketplaceMethods(all, 1, Date.parse("2026-11-24T00:00:00Z"));
+    expect([state.buyOpen, state.offerOpen, state.tradeOpen, state.bidLocked]).toEqual([false, false, false, true]);
+  });
+  it("a bid on record never locks a listing that is not an auction", () => {
+    const state = marketplaceMethods({ ...all, is_auction: false }, 1, now);
+    expect([state.buyOpen, state.offerOpen, state.tradeOpen, state.bidLocked]).toEqual([true, true, true, false]);
+  });
   it("closes every method after a trade", () => {
     const state = marketplaceMethods({ ...all, closed_at: "2026-11-20T00:00:00Z", auction_status: "sold_early" }, 1, now);
     expect([state.buyOpen, state.bidOpen, state.offerOpen, state.tradeOpen]).toEqual([false, false, false, false]);

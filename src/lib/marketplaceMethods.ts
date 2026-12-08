@@ -21,11 +21,14 @@ export function marketplaceMethods(listing: MixedListing, bidCount = 0, now = Da
   const hasBids = bidCount > 0 || !!listing.top_bidder_id;
   const ended = auction && !!listing.auction_ends_at && new Date(listing.auction_ends_at).getTime() <= now;
   const bidOpen = auction && !closed && !ended && (!listing.auction_status || listing.auction_status === "active");
+  // Auction bid protection (owner rule, Dec 8 2026): the first valid bid locks Buy Now, offers and trades until
+  // the auction concludes, so a bidder can never lose the item to another selling method.
+  const bidLocked = auction && hasBids && !closed;
   return {
-    market, auction, buyPrice, closed, hasBids, ended, bidOpen,
-    buyOpen: buyPrice > 0 && !closed && !(auction && hasBids),
-    offerOpen: market && !!listing.accepts_offers && !closed,
-    tradeOpen: market && trades && !!listing.vault_card_id && !closed,
+    market, auction, buyPrice, closed, hasBids, ended, bidOpen, bidLocked,
+    buyOpen: buyPrice > 0 && !closed && !bidLocked,
+    offerOpen: market && !!listing.accepts_offers && !closed && !bidLocked,
+    tradeOpen: market && trades && !!listing.vault_card_id && !closed && !bidLocked,
     labels: [buyPrice > 0 && "Buy Now", auction && "Auction", market && listing.accepts_offers && "Make Offer", market && trades && "Trade"].filter((value): value is string => typeof value === "string"),
   };
 }

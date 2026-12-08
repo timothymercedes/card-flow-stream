@@ -18,6 +18,25 @@
 
 # Current work
 
+## Emergency security patch (Dec 8, 19:15 UTC) — ready for owner approval, NOT applied
+- [x] Five independent parts in release-candidates/offer-security-patch: offers, bids, giveaway winners (database draw + permanent record), Live tips, insurance claims
+- [x] Offer lengths fixed to 1, 2, 6, 12 or 24 hours (no 48-hour policy); isolated rehearsal 133/133 incl. undo that deletes nothing
+- [x] Giveaway Draw button uses the database draw in Preview and falls back only while the patch is not applied
+- [ ] Waiting on owner: approval to apply (part 3 goes together with publishing)
+- [ ] Waiting on owner decisions: who may authorise a giveaway redraw; whether prize wheels must be drawn by the database; guards for cancellation-request records and Live sale receipts
+- [ ] Existing fault (not security): giveaway prize order is refused by an order rule; needs a small database fix with approval
+
+## Production recovery plan (Dec 8, 19:15 UTC) — rehearsed, NOT applied
+- [x] recovery.sql switches each feature off without deleting or changing any record; recovery-undo.sql switches it back on
+- [x] Full destructive undo now refuses to run once records exist (rehearsal only)
+- [x] Rehearsal 436/436: 21 record tables unchanged row for row, in-flight accepted offers still payable, late payments still recorded, live payout check restored byte for byte
+
+## Integrations after rehearsal (Dec 8, 19:15 UTC) — Preview only
+- [x] Late-payment refunds connected to payment notices (one refund per payment, completed only on Stripe confirmation) — switched OFF until owner approves LATE_PAYMENT_RECOVERY_RELEASED and the database step 08b
+- [x] Auction bid protection on the listing page: offers and trades close at the first bid, seller cannot accept an offer on an auction with a bid (database rule 12 still waits on approval)
+- [ ] Refunded Vault item restoration: database rules rehearsed; staff decision screen not built
+- [ ] Late-payment recovery not yet exercised with a real Stripe test payment
+
 ## Master Platform Improvement — 17 items (Dec 8, 18:00 UTC) — preview only, nothing live changed
 Status key: [x] built and tested in isolation, [ ] not finished. Full report in Files: PullBid-Live-Master-Platform-Status-2026-12-08.md
 - [ ] 1 Buyer-chosen shipping service — existing chooser kept; address validation and rate-quote data review not done

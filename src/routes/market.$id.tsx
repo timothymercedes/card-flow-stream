@@ -285,6 +285,9 @@ function ListingDetail() {
 
   async function respondOffer(o: any, status: "accepted" | "rejected") {
     if (status === "accepted") {
+      if (marketplaceMethods(listing, bids.length, Date.now()).bidLocked) {
+        return toast.error("This auction already has a bid, so it can only end through the auction. You can decline the offer.");
+      }
       const { error } = await (supabase.rpc as any)("accept_listing_offer", { _offer_id: o.id });
       if (error) return toast.error(error.message || "Could not accept offer");
       recordPolicyAcceptance({ data: { context: "offer_accept", listingId: id, metadata: { amount: o.amount, buyer_id: o.buyer_id } } }).catch(() => {});
@@ -490,6 +493,9 @@ function ListingDetail() {
 
           {!isSeller && methodState.tradeOpen && (
             <Button asChild variant="secondary" className="w-full"><Link to="/trades" search={{ to: listing.seller_id, card: listing.vault_card_id }}><ArrowLeftRight className="h-4 w-4" /> Propose a trade</Link></Button>
+          )}
+          {!isSeller && methodState.bidLocked && (!!listing.accepts_offers || !!listing.accepts_trades) && (
+            <p className="rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground">Offers and trades closed when bidding started. This item can now only be won in the auction.</p>
           )}
           {!isSeller && methodState.offerOpen && (
             <div className="border-t border-border pt-3">
