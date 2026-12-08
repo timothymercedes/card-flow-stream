@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { groupSettings, searchSettings, SETTINGS_ENTRIES, SETTINGS_GROUPS, visibleSettings } from "./settingsCenter";
+
+const labels = (group: string) => SETTINGS_ENTRIES.filter((e) => e.group === group).map((e) => e.label);
+
+describe("Settings & Privacy Center", () => {
+  it("uses the five approved groups in order", () => {
+    expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual(["Account", "Experience", "Shopping and Selling", "Safety and Support", "Account and Data Management"]);
+  });
+  it("lists every approved Account and Safety entry", () => {
+    expect(labels("account")).toEqual(["Personal information", "Password and authentication", "Account security", "Privacy", "Devices and active sessions", "Remote sign-out", "Unfamiliar login alerts"]);
+    expect(labels("safety")).toEqual(["Blocked accounts", "Muted accounts", "Privacy dashboard", "Buyer & Seller Protection", "Policies and agreements", "Help and Support"]);
+    expect(labels("data")).toEqual(["Personal data requests", "Account deactivation", "Account deletion"]);
+  });
+  it("shows seller settings only to sellers", () => {
+    expect(visibleSettings({ isSeller: false }).some((e) => e.key === "seller")).toBe(false);
+    expect(visibleSettings({ isSeller: true }).some((e) => e.key === "seller")).toBe(true);
+  });
+  it("finds entries by their label or by related words, label matches first", () => {
+    const all = visibleSettings({ isSeller: true });
+    expect(searchSettings(all, "block")[0]?.key).toBe("blocked");
+    expect(searchSettings(all, "español").map((e) => e.key)).toEqual(["language"]);
+    expect(searchSettings(all, "quiet hours").map((e) => e.key)).toEqual(["notifications"]);
+    expect(searchSettings(all, "privacy")[0]?.key).toBe("privacy");
+    expect(searchSettings(all, "zzzz")).toEqual([]);
+    expect(searchSettings(all, "  ")).toHaveLength(all.length);
+  });
+  it("keeps settings that are not built yet marked unavailable instead of linking anywhere", () => {
+    const pending = SETTINGS_ENTRIES.filter((e) => e.target.kind === "unavailable").map((e) => e.key);
+    expect(pending).toEqual(["devices", "remote-signout", "login-alerts", "flex", "muted", "privacy-dashboard", "data-requests", "deactivate"]);
+  });
+  it("leaves out groups with no match", () => {
+    const hit = groupSettings(searchSettings(visibleSettings({ isSeller: false }), "shipping"));
+    expect(hit.map((g) => g.key)).toEqual(["shopping"]);
+  });
+});

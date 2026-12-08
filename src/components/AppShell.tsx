@@ -34,6 +34,8 @@ import { useInbox } from "@/hooks/useInbox";
 import { ReturnToLiveBadge } from "@/components/ReturnToLiveBadge";
 import { FeedbackWidget, openFeedback } from "@/components/FeedbackWidget";
 import { SellMenu } from "@/components/SellMenu";
+import { CreateMenu } from "@/components/CreateMenu";
+import { createHiddenOn } from "@/lib/createMenu";
 import { XPBadge } from "@/components/XPBadge";
 import { DailyLoginRewardModal } from "@/components/DailyLoginRewardModal";
 import { CollabInviteBanner } from "@/components/CollabInviteBanner";
@@ -216,7 +218,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
 
           {/* Right cluster */}
           <div className="flex shrink-0 items-center gap-1">
-            <SellMenu />
+            {user && !tutorial ? (!createHiddenOn(loc.pathname) && <CreateMenu isSeller={isSeller} />) : <SellMenu />}
             {!tutorial && user && isStaff && <AdminAlertBadge />}
             {!tutorial && user && (
               <Link to="/messages" aria-label={inbox.unread > 0 ? `Messages, ${inbox.unread} unread` : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 lg:hidden xl:inline-flex ${onMessages ? "text-primary" : "text-muted-foreground"}`}>

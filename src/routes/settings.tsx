@@ -3,13 +3,16 @@ import { Settings as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, Globe, Accessibility as A11yIcon, Store, Bell, ShieldCheck, CreditCard, User as UserIcon, MapPin, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, Globe, Accessibility as A11yIcon, Store, Bell, ShieldCheck, CreditCard, User as UserIcon, MapPin, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { SUPPORTED_LANGUAGES } from "@/i18n";
 import { writeA11yLocal, readA11yLocal } from "@/components/A11yClassSync";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { groupSettings, searchSettings, visibleSettings, type SettingsEntry } from "@/lib/settingsCenter";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ShippingAddressForm } from "@/components/ShippingAddressForm";
 import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
@@ -18,7 +21,7 @@ import { useTour } from "@/components/MascotGuide";
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
 
-const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests"] as const;
+const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "blocked", "policies"] as const;
 
 export const Route = createFileRoute("/settings")({
   // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
@@ -26,7 +29,7 @@ export const Route = createFileRoute("/settings")({
     const v = s["section"];
     return typeof v === "string" && (SECTION_KEYS as readonly string[]).includes(v) ? { section: v as Section } : {};
   },
-  head: () => ({ meta: [{ title: "Settings — PullBid Live" }, {name:'description',content:'Manage your PullBid Live account, shopping interests and accessibility preferences.'}, {property:'og:title',content:'Account settings — PullBid Live'}, {property:'og:description',content:'Manage your account and discovery preferences.'}, {property:'og:type',content:'website'}, {name:'twitter:card',content:'summary_large_image'}] }),
+  head: () => ({ meta: [{ title: "Settings & Privacy — PullBid Live" }, {name:'description',content:'Search and manage your PullBid Live account, privacy, notifications, shopping, safety and data settings in one place.'}, {property:'og:title',content:'Settings & Privacy — PullBid Live'}, {property:'og:description',content:'Manage your account and discovery preferences.'}, {property:'og:type',content:'website'}, {name:'twitter:card',content:'summary_large_image'}] }),
   component: SettingsPage,
 });
 
@@ -35,8 +38,8 @@ type Section = (typeof SECTION_KEYS)[number];
 function SettingsPage() {
   const { user, profile } = useAuth();
   const { t, i18n } = useTranslation();
-  const opened = Route.useSearch().section;
-  const [section, setSection] = useState<Section>(opened ?? "language");
+  const section = Route.useSearch().section;
+  const [query, setQuery] = useState("");
 
   if (!user) {
     return (
@@ -49,49 +52,154 @@ function SettingsPage() {
     );
   }
 
-  const sections: { key: Section; label: string; icon: any }[] = [
-    { key: "account", label: t("settings.account"), icon: UserIcon },
-    { key: "interests", label: 'Interests', icon: Sparkles },
-    { key: "shipping", label: t("settings.shipping", "Shipping"), icon: MapPin },
-    { key: "language", label: t("settings.language"), icon: Globe },
-    { key: "accessibility", label: t("settings.accessibility"), icon: A11yIcon },
-    { key: "notifications", label: t("settings.notifications"), icon: Bell },
-    { key: "tutorials" as Section, label: t("settings.tutorials", "Tutorials"), icon: Sparkles },
-    { key: "privacy", label: t("settings.privacy"), icon: ShieldCheck },
-    { key: "payment", label: t("settings.payment"), icon: CreditCard },
-    ...(profile?.is_seller ? [{ key: "seller" as Section, label: t("settings.seller"), icon: Store }] : []),
-  ];
+  const isSeller = !!profile?.is_seller;
+  const entries = visibleSettings({ isSeller });
+  const groups = groupSettings(searchSettings(entries, query));
+  const current = section ? entries.find((e) => e.target.kind === "section" && e.target.section === section) : undefined;
 
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-3xl px-4 py-4 space-y-4">
-        <div className="pb-hero mb-4 p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="primary" title={<>{t("settings.title")}</>} /></div>
-
-
-        <div className="flex gap-1 overflow-x-auto pb-1">
-          {sections.map(s => {
-            const Icon = s.icon;
-            return (
-              <button key={s.key} onClick={() => setSection(s.key)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${section === s.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                <Icon className="h-3.5 w-3.5" /> {s.label}
-              </button>
-            );
-          })}
+        <div className="pb-hero p-4 sm:p-5">
+          <PageTitle icon={HeroIcon} tone="primary" title={<>Settings &amp; Privacy</>} subtitle={section ? (current?.label ?? t("settings.title")) : "Everything about your account, in one place."} />
         </div>
+
+        {!section && (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input type="search" aria-label="Search settings" placeholder="Search settings" value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} className="h-11 rounded-full pl-9" />
+            </div>
+            {groups.length === 0 && <div className="pb-panel p-6 text-center text-sm text-muted-foreground">No settings match “{query.trim()}”.</div>}
+            {groups.map((g) => (
+              <section key={g.key} aria-labelledby={`settings-${g.key}`}>
+                <h2 id={`settings-${g.key}`} className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-gold">{g.title}</h2>
+                <ul className="pb-panel divide-y divide-border overflow-hidden">
+                  {g.items.map((e) => <li key={e.key}><EntryRow entry={e} /></li>)}
+                </ul>
+              </section>
+            ))}
+          </>
+        )}
+
+        {section && (
+          <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" /> All settings
+          </Link>
+        )}
 
         {section === "language" && <LanguageSection />}
         {section === "interests" && profile && <DepartmentInterestPicker key={profile.id}/>}
         {section === "accessibility" && <AccessibilitySection />}
-        {section === "seller" && profile?.is_seller && <SellerSection />}
+        {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label="Seller settings open once your seller account is approved" />)}
         {section === "account" && <AccountSection />}
         {section === "shipping" && <ShippingAddressForm />}
         {section === "notifications" && <NotificationSettings />}
-        {section === "privacy" && (user ? <PrivacyIdentitySettings userId={user.id} /> : <ComingSoon label={t("settings.privacy")} />)}
+        {section === "privacy" && <PrivacyIdentitySettings userId={user.id} />}
         {section === "payment" && <PaymentSection />}
         {section === "tutorials" && <TutorialsSection />}
+        {section === "blocked" && <BlockedSection userId={user.id} />}
+        {section === "policies" && <PoliciesSection />}
       </div>
     </AppShell>
+  );
+}
+
+function EntryRow({ entry }: { entry: SettingsEntry }) {
+  const text = (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-semibold">{entry.label}</span>
+      <span className="block truncate text-xs text-muted-foreground">{entry.summary}</span>
+    </span>
+  );
+  const row = "flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left";
+  const target = entry.target;
+  if (target.kind === "unavailable") {
+    return <div aria-disabled="true" className={`${row} opacity-60`}>{text}<span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{target.note}</span></div>;
+  }
+  const arrow = <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  if (target.kind === "section") {
+    return <Link to="/settings" search={{ section: target.section as Section }} className={`${row} hover:bg-muted/60`}>{text}{arrow}</Link>;
+  }
+  return <Link to={target.to as never} className={`${row} hover:bg-muted/60`}>{text}{arrow}</Link>;
+}
+
+type BlockedRow = { id: string; username: string | null; avatar_url: string | null; since: string };
+
+function BlockedSection({ userId }: { userId: string }) {
+  const [rows, setRows] = useState<BlockedRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const { data, error } = await supabase.from("user_blocks").select("blocked_id, created_at").eq("blocker_id", userId).order("created_at", { ascending: false }).limit(200);
+      if (!live) return;
+      if (error) { setFailed(true); return; }
+      const ids = (data ?? []).map((r) => r.blocked_id);
+      const names = ids.length ? await supabase.rpc("public_profiles_by_ids", { _ids: ids }) : { data: [] };
+      if (!live) return;
+      const byId = new Map(((names.data ?? []) as Array<{ id: string; username: string; avatar_url: string | null }>).map((p) => [p.id, p]));
+      setRows((data ?? []).map((r) => ({ id: r.blocked_id, username: byId.get(r.blocked_id)?.username ?? null, avatar_url: byId.get(r.blocked_id)?.avatar_url ?? null, since: r.created_at })));
+    })();
+    return () => { live = false; };
+  }, [userId]);
+
+  async function unblock(id: string) {
+    setBusy(id);
+    const { error } = await supabase.from("user_blocks").delete().eq("blocker_id", userId).eq("blocked_id", id);
+    setBusy(null);
+    if (error) { toast.error("Could not unblock. Please try again."); return; }
+    setRows((r) => (r ?? []).filter((x) => x.id !== id));
+    toast.success("Unblocked");
+  }
+
+  if (failed) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">Your blocked accounts could not be loaded right now.</div>;
+  if (!rows) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">Loading…</div>;
+  if (rows.length === 0) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">You haven’t blocked anyone. You can block a member from their chat or story.</div>;
+  return (
+    <ul className="pb-panel divide-y divide-border">
+      {rows.map((r) => (
+        <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+              {r.avatar_url ? <img src={r.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <UserIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{r.username ? `@${r.username}` : "Member"}</span>
+              <span className="block text-xs text-muted-foreground">Blocked {new Date(r.since).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
+            </span>
+          </div>
+          <Button variant="outline" size="sm" disabled={busy === r.id} onClick={() => void unblock(r.id)}>Unblock</Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const POLICY_LINKS = [
+  { to: "/legal/tos", label: "Terms of Service" },
+  { to: "/legal/privacy", label: "Privacy Policy" },
+  { to: "/legal/community-guidelines", label: "Community Guidelines" },
+  { to: "/legal/important-notice", label: "Important Notice" },
+  { to: "/legal/buyer-terms", label: "Buyer Terms" },
+  { to: "/legal/seller-agreement", label: "Seller Agreement" },
+  { to: "/legal/seller-host-agreement", label: "Seller Host Agreement" },
+  { to: "/legal/account-deletion", label: "Account Deletion Policy" },
+] as const;
+
+function PoliciesSection() {
+  return (
+    <ul className="pb-panel divide-y divide-border overflow-hidden">
+      {POLICY_LINKS.map((l) => (
+        <li key={l.to}>
+          <Link to={l.to} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold hover:bg-muted/60">
+            {l.label}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
