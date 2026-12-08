@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Check, Loader2, Repeat2, X } from "lucide-react";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OfferCountdown } from "@/components/OfferCountdown";
-import { getMyVaultOffers, respondVaultOffer } from "@/lib/vaultOffers.functions";
+import { cancelAcceptedVaultOffer, getMyVaultOffers, prepareVaultOfferOrder, respondVaultOffer } from "@/lib/vaultOffers.functions";
 import { vaultCounterCheck, vaultOfferActions, type VaultOfferAction, type VaultOfferRole, type VaultOfferRow, type VaultOfferState } from "@/lib/vaultOffers";
 
 const money = (c: number | null) => (c == null ? "—" : `$${(c / 100).toFixed(2)}`);
@@ -20,6 +20,8 @@ const CLOSED: Record<Exclude<VaultOfferState, "open">, string> = { accepted: "Ac
  */
 export function VaultOffersPanel({ userId, side }: { userId: string; side: VaultOfferRole }) {
   const load = useServerFn(getMyVaultOffers), respond = useServerFn(respondVaultOffer);
+  const prepare = useServerFn(prepareVaultOfferOrder), cancelAccepted = useServerFn(cancelAcceptedVaultOffer);
+  const navigate = useNavigate();
   const [rows, setRows] = useState<VaultOfferRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -37,6 +39,22 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
     setBusy(r.id);
     try { const res = await respond({ data: { offerId: r.id, action, cents } }); if (res.ok) toast.success(res.message); else toast.error(res.message); return res.ok; }
     catch { toast.error("That did not go through. Nothing was changed."); return false; }
+    finally { setBusy(null); void refresh(); }
+  }
+  async function pay(r: VaultOfferRow) {
+    setBusy(r.id);
+    try {
+      const res = await prepare({ data: { offerId: r.id } });
+      if (!res.ok) { toast.error(res.message); if (res.needsAddress) void navigate({ to: "/settings" }); return; }
+      if (res.alreadyPaid) { toast.message("This offer is already paid."); void refresh(); return; }
+      void navigate({ to: "/cart" });
+    } catch { toast.error("Checkout could not be prepared. Nothing was charged."); }
+    finally { setBusy(null); }
+  }
+  async function cancelHeld(r: VaultOfferRow) {
+    setBusy(r.id);
+    try { const res = await cancelAccepted({ data: { offerId: r.id } }); if (res.ok) toast.success(res.message); else toast.error(res.message); }
+    catch { toast.error("That did not go through. Nothing was changed."); }
     finally { setBusy(null); void refresh(); }
   }
   const counterCheck = counterFor ? vaultCounterCheck(counterFor.role, counterFor.amountCents, counterFor.counterCents, text) : null;
@@ -65,7 +83,13 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
                 {r.state === "accepted" && r.payBy && <div><dt className="text-muted-foreground">{side === "buyer" ? "Pay within" : "Buyer pays within"}</dt><dd className="font-semibold"><OfferCountdown to={r.payBy} onExpire={() => void refresh()} compact /></dd></div>}
               </dl>
               {r.state !== "open" && <p className="mt-1 text-xs font-semibold">{CLOSED[r.state]}</p>}
-              {r.state === "accepted" && <p className="mt-1 text-[11px] text-muted-foreground">{side === "buyer" ? "The items are held for you. Checkout for Vault offers is not switched on yet, so no payment can be taken and nothing will be charged." : "The items are held and cannot be sold, listed or traded elsewhere until the buyer pays or the time runs out."}</p>}
+              {r.state === "accepted" && <p className="mt-1 text-[11px] text-muted-foreground">{side === "buyer" ? "The items are held for you. Shipping and sales tax are added at checkout. If you do not pay in time the offer ends and you are not charged." : "The items are held and cannot be sold, listed or traded elsewhere until the buyer pays or the time runs out."}</p>}
+              {r.state === "accepted" && side === "buyer" && (
+                <div className="mt-2 flex flex-wrap justify-end gap-2">
+                  <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => void cancelHeld(r)}><X className="mr-1 h-3 w-3" />Cancel offer</Button>
+                  <Button size="sm" disabled={busy === r.id} onClick={() => void pay(r)}>{busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <>Pay {money(r.amountCents)} now</>}</Button>
+                </div>
+              )}
               {r.state === "open" && (
                 <div className="mt-2 flex flex-wrap justify-end gap-2">
                   {can.decline && <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => void act(r, "decline")}><X className="mr-1 h-3 w-3" />{r.myTurn ? "Decline" : "Withdraw and decline"}</Button>}

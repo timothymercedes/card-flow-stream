@@ -27,7 +27,7 @@ Not Started; In Progress; Partially Implemented; Implemented but Untested; Teste
 |3|Clickable cart products|Partially Implemented — existing work preserved; final end-to-end QA remains|
 |4|Public Vault discovery|Partially Implemented — existing work preserved; Phase 2 placement changes|
 |5|Vault financial privacy|Tested in Isolation — privacy candidates unapplied; all-merchandise trade parity remains|
-|6|Individual/whole-Vault offers|Partially Implemented — make-offer, answer, counter, withdraw screens for buyer and owner built (Dec 8, 21:00 UTC) on the rehearsed rules; Vault offer checkout (server-created order, cart, payment) is the next task; signed-in action proof needs the private backend|
+|6|Individual/whole-Vault offers|Implemented but Untested — offer, answer, counter, withdraw screens; payment built Dec 8 21:08 UTC (one server-created order at exactly the agreed amount, rule-based shipping, cart entry, checkout check, buyer cancel, timed release); unit-tested with stand-ins and database rules rehearsed, but no real signed-in offer → payment → sold run yet (isolated environment requested Dec 8)|
 |7|Profile Vault tab|Partially Implemented — existing work preserved; final privacy/QA proof remains|
 |8|Vault hearts/notices|Tested in Isolation — UI and release verification remain|
 |9|Seller-paid processing|Partially Implemented — actual provider-fee reconciliation/legal review remain|

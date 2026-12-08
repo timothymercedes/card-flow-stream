@@ -11,6 +11,10 @@ export const syncCartShipping = createServerFn({ method: "POST" })
     const { loadCartAcceptedOffers } = await import("./acceptedOfferCheckout.server");
     let acceptedOffers: Awaited<ReturnType<typeof loadCartAcceptedOffers>> = { byOrderId: {}, needAddress: [] };
     try { acceptedOffers = await loadCartAcceptedOffers(supabaseAdmin, context.userId); } catch (e) { console.error("accepted offer cart sync failed", e); }
+    // Accepted Vault offers go into the cart at the agreed amount; nothing happens while Vault offers are not switched on.
+    const { loadCartVaultOffers } = await import("./vaultOfferCheckout.server");
+    let vaultOffers: Awaited<ReturnType<typeof loadCartVaultOffers>> = { byOrderId: {}, needAddress: [] };
+    try { vaultOffers = await loadCartVaultOffers(supabaseAdmin, context.userId); } catch (e) { console.error("vault offer cart sync failed", e); }
     const { data } = await supabaseAdmin.from("orders")
       .select("id,amount,shipping_amount,quantity,listing_id,stream_id,created_at,ship_country,title,seller_id")
       .eq("buyer_id", context.userId).eq("payment_status", "awaiting_payment").limit(200);
@@ -26,5 +30,5 @@ export const syncCartShipping = createServerFn({ method: "POST" })
     for (const group of bySeller.values()) {
       try { await applyCombinedShipping(supabaseAdmin, group); } catch (e) { console.error("cart shipping sync failed", e); }
     }
-    return { ok: true, soldOrderIds, availabilityKnown, acceptedOffers };
+    return { ok: true, soldOrderIds, availabilityKnown, acceptedOffers, vaultOffers };
   });

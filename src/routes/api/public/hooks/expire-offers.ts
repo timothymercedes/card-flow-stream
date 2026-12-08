@@ -22,7 +22,14 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const { expireDueAcceptedOffers } = await import("@/lib/acceptedOfferRelease.server");
             acceptedOffers = await expireDueAcceptedOffers(supabaseAdmin);
           } catch (e) { console.error("accepted-offer expiry failed", e); acceptedOffers = { error: true }; }
-          return Response.json({ ok: true, ...result, acceptedOffers });
+          // Accepted Vault offers left unpaid give their held items back. Does nothing until Vault offers are switched on.
+          let vaultOffers: unknown = { enabled: false };
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { expireDueVaultOffers } = await import("@/lib/vaultOfferCheckout.server");
+            vaultOffers = await expireDueVaultOffers(supabaseAdmin);
+          } catch (e) { console.error("vault-offer expiry failed", e); vaultOffers = { error: true }; }
+          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers });
         } catch (e: any) {
           console.error("expire-offers cron failed", e);
           return new Response(`error: ${e?.message || "unknown"}`, { status: 500 });

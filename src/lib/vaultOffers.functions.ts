@@ -25,3 +25,23 @@ export const getMyVaultOffers = createServerFn({ method: "POST" }).middleware([r
   const { loadVaultOffers } = await import("./vaultOffers.server");
   return loadVaultOffers(context.supabase, context.userId);
 });
+
+/** The buyer's one unpaid order for an accepted Vault offer; payment then runs through the normal cart checkout. */
+export const prepareVaultOfferOrder = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ offerId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { ensureVaultOfferOrder } = await import("./vaultOfferCheckout.server");
+    const r = await ensureVaultOfferOrder(supabaseAdmin, context.userId, data.offerId);
+    return "error" in r ? { ok: false as const, message: r.error, needsAddress: r.needsAddress === true } : { ok: true as const, alreadyPaid: r.alreadyPaid };
+  });
+
+/** The buyer gives up an accepted Vault offer before paying: the held items are released and nothing is charged. */
+export const cancelAcceptedVaultOffer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ offerId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { releaseVaultOffer, VAULT_RELEASE_MESSAGES } = await import("./vaultOfferCheckout.server");
+    const r = await releaseVaultOffer(supabaseAdmin, { offerId: data.offerId, buyerId: context.userId, reason: "cancelled" });
+    return r.ok ? { ok: true as const, message: "Offer cancelled. You were not charged and the items are no longer held." } : { ok: false as const, message: VAULT_RELEASE_MESSAGES[r.code] };
+  });

@@ -24,6 +24,7 @@ import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { useServerFn } from "@tanstack/react-start";
 import { syncCartShipping } from "@/lib/cartShipping.functions";
 import { cancelAcceptedOffer } from "@/lib/acceptedOfferCheckout.functions";
+import type { CartVaultOffers } from "@/lib/vaultOfferCheckout";
 import { CART_SOLD_MESSAGE, payableCartTotals } from "@/lib/cartAvailability";
 import { orderItemCents, type CartAcceptedOffers } from "@/lib/acceptedOfferOrder";
 import { useRealtimeChannel } from "@/lib/realtime";
@@ -55,6 +56,7 @@ function Cart() {
 
   const [soldIds, setSoldIds] = useState<Set<string>>(new Set());
   const [offers, setOffers] = useState<CartAcceptedOffers>({ byOrderId: {}, needAddress: [] });
+  const [vaultOffers, setVaultOffers] = useState<CartVaultOffers>({ byOrderId: {}, needAddress: [] });
   const soldSeen = useRef<Set<string>>(new Set());
   const syncShipping = useServerFn(syncCartShipping);
   const cancelOffer = useServerFn(cancelAcceptedOffer);
@@ -74,6 +76,7 @@ function Cart() {
     // Combine shipping per seller and apply card/package rules before showing totals.
     const synced = await syncShipping().catch(() => null);
     if (synced?.acceptedOffers) setOffers(synced.acceptedOffers);
+    if (synced?.vaultOffers) setVaultOffers(synced.vaultOffers);
     if (synced?.availabilityKnown) {
       const next = new Set(synced.soldOrderIds);
       // Tell the buyer once when an item they were about to pay for has just been bought by someone else.
@@ -274,6 +277,16 @@ function Cart() {
           </div>
         )}
 
+        {vaultOffers.needAddress.map((w) => (
+          <div key={w.offerId} data-testid="cart-vault-offer-needs-address" className="pb-panel mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold">{w.title}</p>
+              <p className="text-[11px] text-muted-foreground"><span className="font-bold text-foreground">${(w.agreedCents / 100).toFixed(2)}</span>{w.payBy && <> · pay by {new Date(w.payBy).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</>}</p>
+            </div>
+            <button onClick={() => setShowAddressForm(true)} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground">Add address to pay</button>
+          </div>
+        ))}
+
         {offers.needAddress.map((w) => (
           <div key={w.listingId} data-testid="cart-offer-needs-address" className="pb-panel mb-3 flex items-center gap-2 p-3">
             {w.imageUrl && <img src={w.imageUrl} alt={w.title} className="h-12 w-12 shrink-0 rounded object-cover" />}
@@ -339,6 +352,7 @@ function Cart() {
                       <div className="min-w-0 flex-1">
                         <button type="button" onClick={() => setInspectId(o.id)} className={`block max-w-full truncate text-left text-xs font-semibold underline-offset-2 hover:underline ${isSold ? "text-muted-foreground line-through" : ""}`}>{o.title}</button>
                         {offer && !isSold && <p data-testid="cart-accepted-offer" className="mt-0.5 inline-block rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary">Accepted Offer</p>}
+                        {vaultOffers.byOrderId[o.id] && <p data-testid="cart-vault-offer" className="mt-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400"><span className="mr-1 inline-block rounded bg-primary/15 px-1.5 py-0.5 font-black uppercase tracking-wide text-primary">Accepted Vault Offer</span>{vaultOffers.byOrderId[o.id]!.payBy ? `Pay by ${new Date(vaultOffers.byOrderId[o.id]!.payBy!).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} or the items are released` : ""}</p>}
                         {isSold && <p className="mt-0.5 inline-block rounded bg-destructive px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-destructive-foreground">Sold</p>}
                         <p className={`text-[11px] text-muted-foreground ${isSold ? "line-through" : ""}`}>
                           {(o.quantity ?? 1) > 1 && <span>Qty {o.quantity} · </span>}

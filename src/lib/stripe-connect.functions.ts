@@ -247,6 +247,9 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       const { assertOfferOrdersPayable } = await import("./acceptedOfferCheckout.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await assertOfferOrdersPayable(supabaseAdmin, userId, orderRows as any[]);
+      // Accepted Vault offers: exactly the agreed amount, only inside the payment time.
+      const { assertVaultOfferOrdersPayable } = await import("./vaultOfferCheckout.server");
+      await assertVaultOfferOrdersPayable(supabaseAdmin, userId, orderRows as any[]);
     }
     // Shipping rules: one combined, rule-based shipping charge per seller package.
     {

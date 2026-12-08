@@ -21,7 +21,7 @@ export type ReleaseStripe = {
 export type ReleaseResult = { ok: true; listingId: string; checkoutsClosed: number } | { ok: false; code: ReleaseFailure };
 
 /** Payment accounts a checkout for this order could have been opened in. Preview only ever touches test payments. */
-async function defaultStripes(): Promise<ReleaseStripe[]> {
+export async function defaultStripes(): Promise<ReleaseStripe[]> {
   const { createStripeClient } = await import("./stripe.server");
   const out: ReleaseStripe[] = [];
   if (process.env["STRIPE_SANDBOX_API_KEY"]) out.push(createStripeClient("sandbox") as unknown as ReleaseStripe);

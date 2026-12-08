@@ -7,7 +7,8 @@
   - [x] Checklist reconciled with the owner's Dec 8 20:48 corrections (homepage sections, notification categories, Saved, drafts, Rewards repair, Arena scope).
   - [x] Marketplace counteroffer screens (seller Counter, buyer answer, countdowns, history).
   - [x] Vault offer negotiation screens (make, answer, counter, withdraw; item and whole collection).
-  - [ ] NEXT: Vault offer checkout — server-created order for the agreed amount, cart entry, payment, release on timeout.
+  - [x] Vault offer payment code: server-created order at the agreed amount, cart entry, checkout check, buyer cancel, timed release (untested end to end).
+  - [ ] Isolated environment (draft with its own test database): apply candidates there, run buyer and seller workflows signed in, report defects back. Never accept that draft into the project.
   - [ ] Then: Vault hearts notices, Live Smart Checkout, address validation, seller-paid fee reconciliation, cancel-then-repost dialogs, Vault restore staff screen, Admin filters/exports, Recently Sold/Trending screens.
 - [ ] Stage 3: implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
