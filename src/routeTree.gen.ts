@@ -30,6 +30,7 @@ import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as GradingRouteImport } from './routes/grading'
 import { Route as MyListingsRouteImport } from './routes/my-listings'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as ObsHubRouteImport } from './routes/obs-hub'
 import { Route as OffersRouteImport } from './routes/offers'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -271,6 +272,11 @@ const GradingRoute = GradingRouteImport.update({
 const MyListingsRoute = MyListingsRouteImport.update({
   id: '/my-listings',
   path: '/my-listings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ObsHubRoute = ObsHubRouteImport.update({
@@ -999,6 +1005,7 @@ export interface FileRoutesByFullPath {
   '/feed': typeof FeedRoute
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
+  '/notifications': typeof NotificationsRoute
   '/obs-hub': typeof ObsHubRoute
   '/offers': typeof OffersRoute
   '/onboarding': typeof OnboardingRoute
@@ -1157,6 +1164,7 @@ export interface FileRoutesByTo {
   '/feed': typeof FeedRoute
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
+  '/notifications': typeof NotificationsRoute
   '/obs-hub': typeof ObsHubRoute
   '/offers': typeof OffersRoute
   '/onboarding': typeof OnboardingRoute
@@ -1316,6 +1324,7 @@ export interface FileRoutesById {
   '/feed': typeof FeedRoute
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
+  '/notifications': typeof NotificationsRoute
   '/obs-hub': typeof ObsHubRoute
   '/offers': typeof OffersRoute
   '/onboarding': typeof OnboardingRoute
@@ -1477,6 +1486,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/grading'
     | '/my-listings'
+    | '/notifications'
     | '/obs-hub'
     | '/offers'
     | '/onboarding'
@@ -1635,6 +1645,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/grading'
     | '/my-listings'
+    | '/notifications'
     | '/obs-hub'
     | '/offers'
     | '/onboarding'
@@ -1793,6 +1804,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/grading'
     | '/my-listings'
+    | '/notifications'
     | '/obs-hub'
     | '/offers'
     | '/onboarding'
@@ -1953,6 +1965,7 @@ export interface RootRouteChildren {
   FeedRoute: typeof FeedRoute
   GradingRoute: typeof GradingRoute
   MyListingsRoute: typeof MyListingsRoute
+  NotificationsRoute: typeof NotificationsRoute
   ObsHubRoute: typeof ObsHubRoute
   OffersRoute: typeof OffersRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -2210,6 +2223,13 @@ declare module '@tanstack/react-router' {
       path: '/my-listings'
       fullPath: '/my-listings'
       preLoaderRoute: typeof MyListingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/obs-hub': {
@@ -3289,6 +3309,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedRoute: FeedRoute,
   GradingRoute: GradingRoute,
   MyListingsRoute: MyListingsRoute,
+  NotificationsRoute: NotificationsRoute,
   ObsHubRoute: ObsHubRoute,
   OffersRoute: OffersRoute,
   OnboardingRoute: OnboardingRoute,

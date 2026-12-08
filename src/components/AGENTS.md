@@ -58,4 +58,6 @@
 - Home Trending Marketplace mixes engagement ranking with existing listing boosts through mixTrending (labelled Promoted, capped places, per-seller cap) and rechecks availability; never add a promotion price or rule in the component.
 - Home sample content (src/lib/homeFixtures.ts) loads only in a development build with ?sample=home, through each row's `sample` prop, with a visible notice and inert cards; never import it elsewhere or use it as fallback data.
 - Home Recommended reads each division with that division's own public rules and orders them only through mixRecommended; a source that fails is left out, never replaced.
+- The bell and Notification Center share useNotifications plus the pure category/group/clearing rules in notificationCenter.ts; only read nonessential Social/Live notices are offered for clearing, while essential account, security and transaction notices stay available.
+- Saved Center reuses account-backed Marketplace hearts, show bookmarks and saved searches; its custom collections are explicitly device-local and account-keyed until the sync schema is separately approved, and unsupported save types must stay visibly unavailable rather than simulate success.
 

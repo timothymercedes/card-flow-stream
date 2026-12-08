@@ -227,7 +227,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {!tutorial && user && <NotificationBell />}
             {!tutorial && user && <XPBadge />}
             {/* Desktop-only quick actions */}
-            <Button asChild variant="ghost" size="icon" className="hidden md:inline-flex" title="Saved Items"><Link to="/favorites" aria-label="Saved Items"><Heart className="size-4" /></Link></Button>
+            <Button asChild variant="ghost" size="icon" className="hidden md:inline-flex" title="Saved Center"><Link to="/favorites" aria-label="Saved Center"><Heart className="size-4" /></Link></Button>
             <Link to="/cart" aria-label={t("nav.cart", "Cart")} className="relative hidden h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex">
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               {cartCount > 0 && (

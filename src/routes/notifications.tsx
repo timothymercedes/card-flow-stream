@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Bell, BellRing, Check, ChevronDown, ChevronUp, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/AppShell";
+import { NotificationSettings } from "@/components/NotificationSettings";
+import { PageTitle, TimeAgo } from "@/components/PageKit";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import { useNotifications } from "@/hooks/useNotifications";
+import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
+import { filterNotices, groupNotices, isNoticeTab, NOTICE_TABS, noticeCategory, noticeClearable, type NoticeGroup, type NoticeTab } from "@/lib/notificationCenter";
+import { socialNotificationLink } from "@/lib/personalProfileLinks";
+
+export const Route = createFileRoute("/notifications")({
+  validateSearch: (search: Record<string, unknown>): { tab?: NoticeTab } => isNoticeTab(search.tab) ? { tab: search.tab } : {},
+  head: () => ({ meta: [
+    { title: "Notification Center — PullBid Live" },
+    { name: "description", content: "Manage your PullBid Live social, order, Live, offer, trade, Vault and account notices in one place." },
+    { property: "og:title", content: "Notification Center — PullBid Live" },
+    { property: "og:description", content: "Read and organize your PullBid Live activity and account notices." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
+  component: NotificationCenterPage,
+});
+
+function NotificationCenterPage() {
+  const { user, loading: authLoading } = useAuth();
+  const { tab = "all" } = Route.useSearch();
+  const navigate = useNavigate();
+  const personalLinks = usePersonalProfileLinks();
+  const { items, unreadCount, loading, error, reload, markRead, markAllRead, clearNotice } = useNotifications();
+  const [preferences, setPreferences] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const visible = filterNotices(items, tab);
+  const groups = groupNotices(visible);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    try { await action(); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Please try again."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <AppShell>
+      <main className="mx-auto w-full max-w-4xl px-4 py-5 sm:py-7">
+        <header className="pb-hero flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
+          <PageTitle icon={Bell} tone="primary" title="Notification Center" subtitle="Social, shopping, Live and account activity — organized in one place.">
+            <p className="mt-2 text-xs font-semibold text-muted-foreground" aria-live="polite">{unreadCount} unread</p>
+          </PageTitle>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPreferences((value) => !value)} aria-pressed={preferences}>
+              <Settings2 className="mr-1.5 size-4" />{preferences ? "Back to notices" : "Preferences"}
+            </Button>
+            {!preferences && <Button size="sm" disabled={busy || unreadCount === 0} onClick={() => void run(markAllRead)}>
+              <Check className="mr-1.5 size-4" />Mark all read
+            </Button>}
+          </div>
+        </header>
+
+        {!user && !authLoading ? <section className="pb-panel mt-5 p-8 text-center">
+          <BellRing className="mx-auto size-8 text-muted-foreground" />
+          <h2 className="mt-3 text-lg font-bold">Sign in to see your notifications</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Your notices and delivery preferences stay private to your account.</p>
+          <Button asChild className="mt-5"><Link to="/auth" search={{ returnTo: "/notifications" }}>Sign In</Link></Button>
+        </section> : preferences && user ? <div className="mt-5 space-y-4">
+          <section className="pb-panel p-4 text-sm">
+            <h2 className="font-bold">Quiet hours and Do Not Disturb</h2>
+            <p className="mt-1 text-xs text-muted-foreground">The active quiet-hours controls are below. A separate Do Not Disturb switch is not available yet, so no unsupported setting is shown as working.</p>
+          </section>
+          <NotificationSettings />
+          <section className="pb-panel flex flex-wrap items-center justify-between gap-3 p-4">
+            <div><h2 className="text-sm font-bold">Personalized alerts</h2><p className="mt-1 text-xs text-muted-foreground">Choose the departments and interests used for relevant discovery.</p></div>
+            <Button asChild variant="outline" size="sm"><Link to="/settings" search={{ section: "interests" }}>Manage interests</Link></Button>
+          </section>
+        </div> : user ? <>
+          <nav aria-label="Notification categories" className="mt-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+            {NOTICE_TABS.map((entry) => {
+              const count = entry.key === "unread" ? unreadCount : filterNotices(items, entry.key).length;
+              return <button key={entry.key} type="button" aria-pressed={tab === entry.key}
+                onClick={() => void navigate({ to: "/notifications", search: entry.key === "all" ? {} : { tab: entry.key } })}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === entry.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+                {entry.label}<span className={tab === entry.key ? "opacity-80" : "text-foreground/70"}>{count}</span>
+              </button>;
+            })}
+          </nav>
+
+          <section className="mt-3 flex items-start gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-[11px] text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+            <p>Essential security, account and transaction notices stay available. Only read, nonessential Social and Live notices can be cleared.</p>
+          </section>
+
+          <div className="mt-4" aria-live="polite">
+            {loading ? <p role="status" className="pb-panel p-8 text-center text-sm text-muted-foreground">Loading your notifications…</p>
+              : error ? <div role="alert" className="pb-panel p-8 text-center"><p className="text-sm font-semibold">{error}</p><Button variant="outline" className="mt-4" onClick={() => void reload()}>Retry</Button></div>
+                : groups.length === 0 ? <div className="pb-panel p-10 text-center"><Bell className="mx-auto size-8 text-muted-foreground" /><h2 className="mt-3 font-bold">{tab === "unread" ? "You’re all caught up" : `No ${NOTICE_TABS.find((entry) => entry.key === tab)?.label.toLowerCase()} notices`}</h2><p className="mt-1 text-sm text-muted-foreground">New activity will appear here automatically.</p></div>
+                  : <div className="space-y-2">{groups.map((group) => <NoticeCard key={group.key} group={group} personalLinks={personalLinks} disabled={busy}
+                    onRead={(ids) => void run(() => markRead(ids))} onClear={(id) => void run(() => clearNotice(id))} />)}</div>}
+            {items.length === 200 && <p className="mt-4 text-center text-xs text-muted-foreground">Showing your 200 most recent notices. Your unread count includes every notice.</p>}
+          </div>
+        </> : <p role="status" className="pb-panel mt-5 p-8 text-center text-sm text-muted-foreground">Opening your Notification Center…</p>}
+      </main>
+    </AppShell>
+  );
+}
+
+function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
+  group: NoticeGroup;
+  personalLinks: boolean;
+  disabled: boolean;
+  onRead: (ids: string[]) => void;
+  onClear: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const latest = group.latest;
+  const category = noticeCategory(latest);
+  const href = socialNotificationLink(latest.type, latest.link, personalLinks);
+  const hasUnread = group.unreadIds.length > 0;
+  return <article className={`overflow-hidden rounded-xl border bg-card ${hasUnread ? "border-primary/45" : "border-border"}`} data-notification-category={category}>
+    <div className="flex items-start gap-3 p-3 sm:p-4">
+      <span className={`mt-1 size-2 shrink-0 rounded-full ${hasUnread ? "bg-primary" : "bg-transparent"}`} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <span>{NOTICE_TABS.find((entry) => entry.key === category)?.label}</span>
+          <TimeAgo iso={latest.created_at} />
+          {group.entries.length > 1 && <span className="rounded-full bg-muted px-2 py-0.5 text-foreground">{group.entries.length} notices</span>}
+        </div>
+        {href ? <Link to={href as any} onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 block text-sm font-medium leading-snug hover:text-primary">{latest.body}</Link>
+          : <button type="button" onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 block text-left text-sm font-medium leading-snug">{latest.body}</button>}
+        {group.entries.length > 1 && <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" aria-expanded={expanded}>
+          {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}{expanded ? "Hide earlier notices" : `Show ${group.entries.length - 1} earlier`}
+        </button>}
+      </div>
+      <div className="flex shrink-0 flex-col gap-1">
+        {hasUnread && <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onRead(group.unreadIds)} aria-label={group.entries.length > 1 ? "Mark grouped notices as read" : "Mark notification as read"}><Check className="size-4" /><span className="hidden sm:inline">Read</span></Button>}
+        {group.entries.length === 1 && noticeClearable(latest) && <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onClear(latest.id)} aria-label="Clear notification"><Trash2 className="size-4" /></Button>}
+      </div>
+    </div>
+    {expanded && <ol className="border-t border-border bg-muted/20 px-4 py-1">{group.entries.slice(1).map((entry) => <li key={entry.id} className="flex items-start justify-between gap-3 border-b border-border/60 py-3 last:border-0">
+      <div><p className="text-xs leading-snug">{entry.body}</p><TimeAgo iso={entry.created_at} className="mt-1 block text-[10px] text-muted-foreground" /></div>
+      <div className="flex shrink-0 gap-1">
+        {!entry.read && <button type="button" disabled={disabled} onClick={() => onRead([entry.id])} className="rounded-full bg-muted p-2" aria-label="Mark earlier notification as read"><Check className="size-3.5" /></button>}
+        {noticeClearable(entry) && <button type="button" disabled={disabled} onClick={() => onClear(entry.id)} className="rounded-full bg-muted p-2" aria-label="Clear earlier notification"><Trash2 className="size-3.5" /></button>}
+      </div>
+    </li>)}</ol>}
+  </article>;
+}

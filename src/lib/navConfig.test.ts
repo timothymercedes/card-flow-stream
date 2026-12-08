@@ -23,7 +23,7 @@ describe("phone navigation", () => {
     const groups = moreMenuGroups(member);
     expect(groups.map((g) => g.title)).toEqual(["Personal Access", "Collect & Trade", "Shopping", "Selling & Activity", "Community", "Account & Support"]);
     expect(labels(groups, "collect").slice(0, 2)).toEqual(["My Vault", "PB Trade"]);
-    expect(labels(groups, "shopping")).toEqual(["PB Hub", "PB Bazaar", "Cart", "Orders", "Saved"]);
+    expect(labels(groups, "shopping")).toEqual(["PB Hub", "PB Bazaar", "Cart", "Orders", "Saved Center"]);
     expect(labels(groups, "account")).toEqual(["Settings & Privacy", "Appearance & Layout", "Buyer & Seller Protection", "Help & Support"]);
     expect(labels(groups, "selling")).toEqual(expect.arrayContaining(["Bids & Offers", "Rewards & Achievements"]));
     expect(labels(groups, "community")).toEqual(expect.arrayContaining(["Community", "Reels"]));
