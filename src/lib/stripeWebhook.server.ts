@@ -4,6 +4,34 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkOrderPaymentSettled, splitByPaidInventory } from "@/lib/orderSettlement";
 import { getStripe } from "@/lib/stripe.server";
 import { saveConnectSnapshot } from "@/lib/connectStatus";
+import { confirmRecoveryRefund, lateRecoveryReleased, recoverPayment, type RecoveryKind, type RecoveryRefund } from "@/lib/paymentRecovery.server";
+
+/**
+ * Late payment protection: refunds a payment that has no valid order to pay for and keeps a permanent case.
+ * Only reached when LATE_PAYMENT_RECOVERY_RELEASED is "true"; never throws, so the notice is always answered.
+ */
+async function recoverUnplaceablePayment(pi: any, kind: RecoveryKind, detail: Record<string, unknown>): Promise<string> {
+  const toRefund = (r: { id: string; status: string | null; amount: number }): RecoveryRefund => ({ id: r.id, status: r.status, amount: r.amount });
+  try {
+    const out = await recoverPayment(
+      { rpc: (fn, args) => (supabaseAdmin as any).rpc(fn, args) },
+      {
+        createRefund: async (params, idempotencyKey) => toRefund(await getStripe().refunds.create(params as any, { idempotencyKey })),
+        listRefunds: async (paymentIntentId) => (await getStripe().refunds.list({ payment_intent: paymentIntentId, limit: 20 })).data.map(toRefund),
+      },
+      {
+        id: pi.id, amount: Number(pi.amount_received ?? pi.amount ?? 0), livemode: pi.livemode === true,
+        metadata: pi.metadata ?? {}, hasSellerTransfer: !!pi.transfer_data?.destination,
+      },
+      kind, detail,
+    );
+    if (!out.recorded) console.error("payment recovery ran without a stored case (case tables not installed)", pi.id, out.status);
+    return out.status;
+  } catch (e) {
+    console.error("payment recovery failed; payment needs manual review", pi.id, e);
+    return "failed";
+  }
+}
 
 /** Preserve the existing oversell protection for both legacy and atomic fulfillment. */
 async function idsPassingPaidInventory(pi: any, ids: string[]): Promise<string[]> {
@@ -60,6 +88,12 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
           if (ids.length > 0 && !md["kind"] && !md["tip_id"] && !md["promotion_id"] && Number(md["intl_fee_cents"] || 0) === 0) {
             const { data: orders, error: readError } = await supabaseAdmin
               .from("orders").select("id,stream_id").in("id", ids);
+            if (!readError && orders && orders.length !== ids.length && lateRecoveryReleased()) {
+              // The buyer paid for an order that no longer exists (its hold was released): refund, do not just refuse.
+              const found = new Set(orders.map((o) => o.id));
+              const recovery = await recoverUnplaceablePayment(pi, "order_missing", { order_ids: ids, missing_order_ids: ids.filter((i) => !found.has(i)) });
+              return Response.json({ received: true, recovery });
+            }
             if (readError || orders?.length !== ids.length) return new Response("Payment order lookup failed", { status: 500 });
             if (orders.every(order => order.stream_id === null)) {
               // Keep the newer paid-inventory/late-reservation safeguard in
@@ -198,6 +232,12 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                 const verdict = checkOrderPaymentSettled(pi, requestedIds, (candidates ?? []) as any[]);
                 if (!verdict.ok) {
                   console.error("payment_intent.succeeded refused for orders", pi.id, verdict.reason);
+                  if (lateRecoveryReleased()) {
+                    const rows = (candidates ?? []) as Array<{ payment_status: string | null; stripe_payment_intent_id: string | null }>;
+                    const paidElsewhere = rows.length === requestedIds.length && rows.every((o) => o.payment_status === "paid" && !!o.stripe_payment_intent_id && o.stripe_payment_intent_id !== pi.id);
+                    if (verdict.reason === "orders_not_found") await recoverUnplaceablePayment(pi, "order_missing", { order_ids: requestedIds });
+                    else if (paidElsewhere) await recoverUnplaceablePayment(pi, "duplicate_charge", { order_ids: requestedIds });
+                  }
                 } else {
                   ids = verdict.settleIds;
                 }
@@ -347,6 +387,21 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
               const piId = charge.payment_intent as string | undefined;
               const refundedAmt = (charge.amount_refunded ?? 0) / 100;
               const fullyRefunded = !!charge.refunded || refundedAmt >= (charge.amount ?? 0) / 100;
+              if (piId && lateRecoveryReleased()) {
+                // A late-payment refund that was still pending is completed only now, on Stripe's confirmation.
+                try {
+                  await confirmRecoveryRefund(
+                    { rpc: (fn, args) => (supabaseAdmin as any).rpc(fn, args) },
+                    { listRefunds: async (id) => (await getStripe().refunds.list({ payment_intent: id, limit: 20 })).data.map((r) => ({ id: r.id, status: r.status, amount: r.amount })) },
+                    async (id) => {
+                      const { data } = await (supabaseAdmin as any).from("payment_recovery_cases").select("id, amount_cents")
+                        .eq("payment_intent_id", id).eq("environment", "live").eq("status", "refund_requested").maybeSingle();
+                      return data ? { id: String(data.id), amount_cents: Number(data.amount_cents) } : null;
+                    },
+                    piId,
+                  );
+                } catch (e) { console.error("payment recovery confirmation failed", piId, e); }
+              }
               if (piId) {
                 const { data: rows } = await supabaseAdmin
                   .from("orders")

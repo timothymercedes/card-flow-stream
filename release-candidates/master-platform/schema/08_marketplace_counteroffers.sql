@@ -16,7 +16,7 @@ ALTER TABLE public.offers ADD CONSTRAINT offers_status_check_v3 CHECK (status = 
 -- Same guard as release-candidates/offer-security-patch/01 (which may already be applied on its own), widened only
 -- so that a pending OR countered offer can be declined.
 CREATE OR REPLACE FUNCTION public.offers_browser_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
-DECLARE _seller uuid;
+DECLARE _seller uuid; _secs numeric; _h int;
 BEGIN
   IF current_user NOT IN ('anon', 'authenticated') THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN
@@ -25,9 +25,12 @@ BEGIN
     IF _seller IS NULL OR NEW.seller_id IS DISTINCT FROM _seller THEN RAISE EXCEPTION 'An offer must be addressed to the seller of that listing' USING ERRCODE = '42501'; END IF;
     IF NEW.buyer_id = _seller THEN RAISE EXCEPTION 'You cannot make an offer on your own listing' USING ERRCODE = '42501'; END IF;
     NEW.created_at := now();
-    IF NEW.expires_at IS NULL OR NEW.expires_at <= now() OR NEW.expires_at > now() + interval '48 hours' THEN
-      RAISE EXCEPTION 'An offer must expire within 48 hours' USING ERRCODE = '42501';
+    _secs := extract(epoch FROM (NEW.expires_at - now()));   -- exactly the five lengths buyers choose today
+    IF _secs IS NULL OR _secs <= 0 OR _secs > 24 * 3600 + 1800 THEN
+      RAISE EXCEPTION 'An offer must expire in 1, 2, 6, 12 or 24 hours' USING ERRCODE = '42501';
     END IF;
+    SELECT h INTO _h FROM unnest(ARRAY[1, 2, 6, 12, 24]) AS h ORDER BY abs(_secs - h * 3600), h LIMIT 1;
+    NEW.expires_at := now() + make_interval(hours => _h);
     RETURN NEW;
   END IF;
   IF (to_jsonb(NEW) - 'status') IS DISTINCT FROM (to_jsonb(OLD) - 'status')
@@ -53,7 +56,7 @@ BEGIN
   IF l.closed_at IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'listing_closed'); END IF;
   IF public.listing_units_free(o.listing_id) < 1 THEN RETURN jsonb_build_object('ok', false, 'reason', 'being_purchased'); END IF;
   IF _amount IS NULL OR round(_amount, 2) <= o.amount OR _amount > 1000000 THEN RETURN jsonb_build_object('ok', false, 'reason', 'counter_must_be_higher'); END IF;
-  win := least(greatest(o.expires_at - o.created_at, interval '1 hour'), interval '48 hours');   -- the length the buyer chose
+  win := least(greatest(o.expires_at - o.created_at, interval '1 hour'), interval '24 hours');   -- the length the buyer chose
   UPDATE public.offers SET status = 'countered', counter_amount = round(_amount, 2), buyer_agreed_at = NULL, expires_at = now() + win WHERE id = o.id;
   BEGIN PERFORM public.notify_user(_user_id => o.buyer_id, _type => 'offer', _category => 'bids', _body => 'The seller sent a counteroffer of $' || to_char(round(_amount, 2), 'FM999999990.00') || '. It expires in ' || CASE WHEN win >= interval '2 hours' THEN round(extract(epoch FROM win) / 3600)::text || ' hours' WHEN win >= interval '1 hour' THEN '1 hour' ELSE round(extract(epoch FROM win) / 60)::text || ' minutes' END || '. Accepting it holds the item for you and starts your payment window.', _link => '/market/' || o.listing_id::text);
   EXCEPTION WHEN OTHERS THEN NULL; END;

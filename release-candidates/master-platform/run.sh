@@ -39,7 +39,18 @@ for f in schema/*.sql; do $P -v ON_ERROR_STOP=1 -f "$f"; done
 for f in seed/*.sql; do $P -v ON_ERROR_STOP=1 -f "$f" >/dev/null; done
 for f in scenarios/*.sql; do $M -f "$f" >/dev/null; done
 [ -f races.sh ] && . ./races.sh
-if [ -f rollback.sql ]; then $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null; [ -f scenarios-rollback.sql ] && $M -f scenarios-rollback.sql >/dev/null; fi
+# Production recovery: switch off and keep everything, then switch back on.
+$P -v ON_ERROR_STOP=1 -f recovery-fingerprint.sql >/dev/null
+$P -v ON_ERROR_STOP=1 -f recovery.sql >/dev/null
+$P -v ON_ERROR_STOP=1 -f recovery-g-live-payout-check.sql >/dev/null
+$M -f scenarios-recovery.sql >/dev/null
+$P -v ON_ERROR_STOP=1 -f recovery-undo.sql >/dev/null
+$P -v ON_ERROR_STOP=1 -f schema/07_seller_processing_payout.sql >/dev/null
+$M -f scenarios-recovery-undo.sql >/dev/null
+# The destructive full undo must refuse to run while records exist (it is allowed only inside this rehearsal).
+if $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null 2>"$D/guard.err"; then G=false; else grep -q 'Refused: ' "$D/guard.err" && G=true || G=false; fi
+$P -v ON_ERROR_STOP=1 -c "INSERT INTO public.t_results(name, ok) SELECT 'the destructive full undo refuses to run once records exist -> ' || (SELECT count(*) FROM public.offer_history) || ' history entries kept', $G AND (SELECT count(*) FROM public.offer_history) > 0"
+if [ -f rollback.sql ]; then PGOPTIONS='-c pullbid.rehearsal=on' $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null; [ -f scenarios-rollback.sql ] && $M -f scenarios-rollback.sql >/dev/null; fi
 $P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,3) || '  ' || name from public.t_results ${ONLY:+where not ok} order by n"
 $P -At -c "select case when count(*) filter (where not ok) = 0 then 'ALL ' || count(*) || ' CHECKS PASSED' else count(*) filter (where not ok) || ' OF ' || count(*) || ' CHECKS FAILED' end from public.t_results"
 [ "$($P -At -c "select count(*) from public.t_results where not ok")" = 0 ]

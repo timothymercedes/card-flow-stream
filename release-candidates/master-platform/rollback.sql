@@ -1,5 +1,23 @@
--- Undoes every candidate in reverse order. Records in the new tables are removed with them, so export first
--- if any exist. Existing tables keep all their rows; only the columns these candidates added are removed.
+-- REHEARSAL-ONLY FULL UNDO. This file removes the new tables and columns, and with them every record they
+-- hold. It exists to prove, on the throwaway copy, that the candidates can be removed completely BEFORE any
+-- real activity. Once real customers have used these features it must NOT be used: use recovery.sql, which
+-- switches the features off and keeps every record. The check below enforces that: outside the rehearsal
+-- this file stops at once if a single offer, heart, hold, history entry, reserve entry or case exists.
+DO $guard$
+DECLARE _n bigint := 0; _t text; _c bigint;
+BEGIN
+  IF coalesce(current_setting('pullbid.rehearsal', true), '') = 'on' THEN RETURN; END IF;
+  FOREACH _t IN ARRAY ARRAY['vault_card_hearts','vault_heart_notices','vault_offers','vault_offer_items','offer_history',
+    'protection_reserve_ledger','protection_reserve_settings_history','payment_recovery_cases','payment_recovery_events','vault_restore_cases'] LOOP
+    IF to_regclass('public.' || _t) IS NOT NULL THEN EXECUTE format('SELECT count(*) FROM public.%I', _t) INTO _c; _n := _n + _c; END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'offers' AND column_name = 'counter_amount') THEN
+    EXECUTE $q$SELECT count(*) FROM public.offers WHERE counter_amount IS NOT NULL OR status = 'countered'$q$ INTO _c; _n := _n + _c;
+  END IF;
+  IF _n > 0 THEN
+    RAISE EXCEPTION 'Refused: % real record(s) exist. A destructive undo is not allowed once records exist; run recovery.sql instead (it keeps everything).', _n;
+  END IF;
+END $guard$;
 -- 13
 DROP TRIGGER IF EXISTS zzz_vault_restore_open_cases ON public.orders;
 DROP FUNCTION IF EXISTS public.resolve_vault_restore(uuid, text, text), public.vault_restore_open_cases(), public.vault_restore_apply(uuid, uuid);
