@@ -16,12 +16,13 @@ import { HomeLiveNow } from "@/components/HomeLiveNow";
 import { HomeReels } from "@/components/HomeReels";
 import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
+import { StoryRail } from "@/components/StoryRail";
 
 export const Route = createFileRoute("/")({
   component: Home,
   head: () => ({
     meta: [
-      { title: "PullBid Live — Community, Live Shows, Shopping & Collecting" },
+      { title: "PullBid Live — Stories, Community, Live Shows & Shopping" },
       { name: "description", content: "See what the PullBid Live community is posting, what is trending, who is live now, new Reels and recent sales." },
       { property: "og:title", content: "PullBid Live — Community, Live Shows, Shopping & Collecting" },
       { property: "og:description", content: "Community posts, trending products, live shows, Reels and recent sales on PullBid Live." },
@@ -32,7 +33,8 @@ export const Route = createFileRoute("/")({
 });
 
 type SectionInfo = { subtitle: string; to: string; icon: ComponentType<{ className?: string }>; accent?: "primary" | "highlight" | "live" };
-const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
+type BandKey = Exclude<HomeSectionKey, "stories">;
+const SECTION_INFO: Record<BandKey, SectionInfo> = {
   community: { subtitle: "Latest posts and collector talk from members", to: "/feed", icon: Users, accent: "highlight" },
   trending: { subtitle: "What members are bidding on, offering on, saving and buying across PullBid Live", to: "/market", icon: Flame },
   live: { subtitle: "Live Auctions and Flex Live sessions streaming right now", to: "/live", icon: Radio, accent: "live" },
@@ -62,10 +64,11 @@ function Home() {
   const onTrendingShown = useCallback((ids: string[]) => setTrendingIds((prev) => (prev.join(",") === ids.join(",") ? prev : ids)), []);
 
   const sections = visibleHomeSections(layout);
-  const onScreen = sections.filter((k) => !empty[k]);
-  const allEmpty = sections.length > 0 && sections.every((k) => empty[k]);
+  const onScreen = sections.filter((k) => k !== "stories" && !empty[k]);
+  const bands = sections.filter((k) => k !== "stories");
+  const allEmpty = bands.length > 0 && bands.every((k) => empty[k]);
 
-  const body = (key: HomeSectionKey) => {
+  const body = (key: BandKey) => {
     switch (key) {
       case "community": return <HomeSocialPreview onEmpty={onEmpty(key)} />;
       case "trending": return <HomeTrending limit={5} onEmpty={onEmpty(key)} onShown={onTrendingShown} />;
@@ -97,19 +100,25 @@ function Home() {
         ) : <HomeIntro />}
 
         {sections.map((key, index) => {
+          // Stories is a compact row of circles, never a full-sized section.
+          if (key === "stories") return (
+            <div key={key} id="home-stories" className="border-t border-border/60">
+              <div className="mx-auto w-full max-w-7xl px-4 py-3 lg:px-6"><StoryRail gold label="Stories" /></div>
+            </div>
+          );
           const info = SECTION_INFO[key];
           return (
             <HomeSection key={key} id={`home-${key}`} title={HOME_SECTION_LABEL[key]} subtitle={info.subtitle} to={info.to} icon={info.icon} accent={info.accent ?? "primary"}
               seeAllLabel="View All" collapsed={!!empty[key]} shade={onScreen.indexOf(key) % 2 === 1}>
-              <WhenNear eager={index < 2}>{body(key)}</WhenNear>
+              <WhenNear eager={index < 3}>{body(key)}</WhenNear>
             </HomeSection>
           );
         })}
 
-        {(allEmpty || sections.length === 0) && (
+        {(allEmpty || bands.length === 0) && (
           <div className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-6">
             <HomeNote icon={Sparkles}>
-              {sections.length === 0 ? "Every Home section is hidden." : "There is no new activity to show right now."}
+              {bands.length === 0 ? "Every Home section is hidden." : "There is no new activity to show right now."}
               <span className="mt-3 flex flex-wrap justify-center gap-2">
                 <Button asChild size="sm"><Link to="/market">Browse the Marketplace</Link></Button>
                 <Button asChild size="sm" variant="outline"><Link to="/feed">Open Community</Link></Button>

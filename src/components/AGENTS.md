@@ -43,3 +43,5 @@
 - Home renders only the sections in src/lib/homeLayout.ts, in the member's saved order; each section reports when it is empty through onEmpty and the page collapses it, so sections are never added to Home outside that list.
 - Phone bottom tabs and the grouped More menu come from src/lib/navConfig.ts (tested); AppShell only adds icons, badges and the staff section, so the menu and tests cannot drift apart.
 - On phones the floating chat and help buttons are not shown (chat is a bottom tab, help opens from More via openHelp), because they covered page controls.
+- Home Reel cards load the Reel's own video through /api/personal-media only when near the screen and never play it; they open /reels?reel=<id>, which plays that Reel first, because no stored thumbnail exists and a second media path would bypass the audience check.
+- The Home Stories row is StoryRail in its circle form with gold rings; it is a row, never a HomeSection, because the owner wants Stories compact above Community.

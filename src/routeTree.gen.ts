@@ -30,10 +30,12 @@ import { Route as FeedRouteImport } from './routes/feed'
 import { Route as GradingRouteImport } from './routes/grading'
 import { Route as MyListingsRouteImport } from './routes/my-listings'
 import { Route as ObsHubRouteImport } from './routes/obs-hub'
+import { Route as OffersRouteImport } from './routes/offers'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PayoutsRouteImport } from './routes/payouts'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ProtectionRouteImport } from './routes/protection'
 import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as ReelsRouteImport } from './routes/reels'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -268,6 +270,11 @@ const ObsHubRoute = ObsHubRouteImport.update({
   path: '/obs-hub',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OffersRoute = OffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -286,6 +293,11 @@ const PayoutsRoute = PayoutsRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProtectionRoute = ProtectionRouteImport.update({
+  id: '/protection',
+  path: '/protection',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuestsRoute = QuestsRouteImport.update({
@@ -969,10 +981,12 @@ export interface FileRoutesByFullPath {
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
   '/obs-hub': typeof ObsHubRoute
+  '/offers': typeof OffersRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
   '/profile': typeof ProfileRoute
+  '/protection': typeof ProtectionRoute
   '/quests': typeof QuestsRoute
   '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1122,10 +1136,12 @@ export interface FileRoutesByTo {
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
   '/obs-hub': typeof ObsHubRoute
+  '/offers': typeof OffersRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
   '/profile': typeof ProfileRoute
+  '/protection': typeof ProtectionRoute
   '/quests': typeof QuestsRoute
   '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1276,10 +1292,12 @@ export interface FileRoutesById {
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
   '/obs-hub': typeof ObsHubRoute
+  '/offers': typeof OffersRoute
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
   '/profile': typeof ProfileRoute
+  '/protection': typeof ProtectionRoute
   '/quests': typeof QuestsRoute
   '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1432,10 +1450,12 @@ export interface FileRouteTypes {
     | '/grading'
     | '/my-listings'
     | '/obs-hub'
+    | '/offers'
     | '/onboarding'
     | '/orders'
     | '/payouts'
     | '/profile'
+    | '/protection'
     | '/quests'
     | '/reels'
     | '/reset-password'
@@ -1585,10 +1605,12 @@ export interface FileRouteTypes {
     | '/grading'
     | '/my-listings'
     | '/obs-hub'
+    | '/offers'
     | '/onboarding'
     | '/orders'
     | '/payouts'
     | '/profile'
+    | '/protection'
     | '/quests'
     | '/reels'
     | '/reset-password'
@@ -1738,10 +1760,12 @@ export interface FileRouteTypes {
     | '/grading'
     | '/my-listings'
     | '/obs-hub'
+    | '/offers'
     | '/onboarding'
     | '/orders'
     | '/payouts'
     | '/profile'
+    | '/protection'
     | '/quests'
     | '/reels'
     | '/reset-password'
@@ -1893,10 +1917,12 @@ export interface RootRouteChildren {
   GradingRoute: typeof GradingRoute
   MyListingsRoute: typeof MyListingsRoute
   ObsHubRoute: typeof ObsHubRoute
+  OffersRoute: typeof OffersRoute
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PayoutsRoute: typeof PayoutsRoute
   ProfileRoute: typeof ProfileRoute
+  ProtectionRoute: typeof ProtectionRoute
   QuestsRoute: typeof QuestsRoute
   ReelsRoute: typeof ReelsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -2147,6 +2173,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ObsHubRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/offers': {
+      id: '/offers'
+      path: '/offers'
+      fullPath: '/offers'
+      preLoaderRoute: typeof OffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding': {
       id: '/onboarding'
       path: '/onboarding'
@@ -2173,6 +2206,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/protection': {
+      id: '/protection'
+      path: '/protection'
+      fullPath: '/protection'
+      preLoaderRoute: typeof ProtectionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quests': {
@@ -3189,10 +3229,12 @@ const rootRouteChildren: RootRouteChildren = {
   GradingRoute: GradingRoute,
   MyListingsRoute: MyListingsRoute,
   ObsHubRoute: ObsHubRoute,
+  OffersRoute: OffersRoute,
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   PayoutsRoute: PayoutsRoute,
   ProfileRoute: ProfileRoute,
+  ProtectionRoute: ProtectionRoute,
   QuestsRoute: QuestsRoute,
   ReelsRoute: ReelsRoute,
   ResetPasswordRoute: ResetPasswordRoute,

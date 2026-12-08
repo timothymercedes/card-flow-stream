@@ -52,7 +52,7 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
         { key: "analytics", label: "Analytics", to: "/seller/shipping-analytics" },
         { key: "wallet", label: "Sales & Wallet", to: "/payouts" },
       ] : []),
-      { key: "offers", label: "Bids & Offers", to: "/orders" },
+      { key: "offers", label: "Bids & Offers", to: "/offers" },
       { key: "rewards", label: "Rewards & Achievements", to: "/rewards" },
       { key: "quests", label: "Quests & Referrals", to: "/quests" },
     ] },
@@ -66,7 +66,7 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
     { key: "account", title: "Account & Support", items: [
       { key: "settings", label: "Settings & Privacy", to: "/settings" },
       { key: "appearance", label: "Appearance & Layout", to: "/appearance" },
-      { key: "protection", label: "Buyer & Seller Protection", to: "/legal/important-notice" },
+      { key: "protection", label: "Buyer & Seller Protection", to: "/protection" },
       { key: "support", label: "Help & Support", to: "/support" },
     ] },
   ];

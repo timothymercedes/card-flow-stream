@@ -17,6 +17,8 @@
   - [x] #2 Phone bar Home/Live/Market/Community/Chat/More, grouped More menu, phone chat and help buttons no longer float (Pinned Favorites, Your Activity, Protection page pending).
   - [x] #3 Home: six default sections, collapse when empty, View All, Customize Home; signed-out introduction (account sync pending database approval).
   - [x] #4 first part: Appearance & Layout page with Home order/visibility/Restore Default (device only).
+  - [x] Dec 8 21:33 clarifications saved verbatim; Stories row above Community (gold rings, in Appearance & Layout); Reel previews with their own video picture, deep link to the Reel, author picture and real counts; dedicated /offers and /protection pages.
+  - [ ] Outstanding from the clarifications: account-synced layout (needs database approval), navigation customization (phone bar, desktop, More), Pinned Favorites, Your Activity, Universal Saved Center, centralized Settings & Privacy, open-bid list on Bids & Offers, native iOS/Android verification of everything.
   - [ ] NEXT Phase 2: #5 Smart Search and Autocomplete in the hero and header search; #4 navigation shortcut choices; account-sync candidate (isolated, needs approval); #6 activity posts; #7 Notification Center.
   - [ ] Isolated draft is waiting on the owner's approval card for the Break Wheel step on its own test data.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.

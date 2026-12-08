@@ -10,7 +10,7 @@ import { StoryRing } from "@/components/StoryRing";
 import { signStories, groupStories, firstUnreadIndex, loadSeen, type Story } from "@/lib/stories";
 
 /** Horizontal story circles. Pass userId to show only one member's stories (profiles). */
-export function StoryRail({ userId, label, variant = "circles" }: { userId?: string; label?: string; variant?: "circles" | "cards" } = {}) {
+export function StoryRail({ userId, label, variant = "circles", gold = false }: { userId?: string; label?: string; variant?: "circles" | "cards"; /** Gold rings for unviewed stories (Home). */ gold?: boolean } = {}) {
   const { user, profile } = useAuth();
   const { requireAuth } = useAuthGate();
   const [stories, setStories] = useState<Story[]>([]);
@@ -75,13 +75,19 @@ export function StoryRail({ userId, label, variant = "circles" }: { userId?: str
           })}
         </div>
       ) : (
-        <div className="mb-3 flex gap-3 overflow-x-auto pb-2" role="list" aria-label={label || "Stories"}>
+        <div className={`no-scrollbar flex gap-3 overflow-x-auto ${gold ? "" : "mb-3 pb-2"}`} role="list" aria-label={label || "Stories"}>
+          {!user && !userId && (
+            <button onClick={() => requireAuth("post a story")} className="flex flex-shrink-0 flex-col items-center gap-1" aria-label="Add story">
+              <span className={`flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-dashed ${gold ? "border-gold/70" : "border-primary"}`}><Plus className={`h-6 w-6 ${gold ? "text-gold" : "text-primary"}`} /></span>
+              <span className="text-[10px]">Add story</span>
+            </button>
+          )}
           {showAdd && (
             <div className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
               <div className="relative">
                 <button aria-label={myGroup >= 0 ? "View your story" : "Add story"} onClick={() => (myGroup >= 0 ? setOpen({ group: myGroup, index: 0 }) : setCompose(true))}
                   className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full">
-                  {myGroup >= 0 && <StoryRing seen={groups[myGroup]!.stories.map((st) => seen.has(st.id))} />}
+                  {myGroup >= 0 && <StoryRing gold={gold} seen={groups[myGroup]!.stories.map((st) => seen.has(st.id))} />}
                   <span className="block h-[60px] w-[60px] overflow-hidden rounded-full bg-muted">
                     {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{profile?.username?.[0]?.toUpperCase()}</span>}
                   </span>
@@ -98,7 +104,7 @@ export function StoryRail({ userId, label, variant = "circles" }: { userId?: str
               <div key={f.user_id} className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
                 <button aria-label={`${g.unread ? "New stories" : "Stories"} from @${f.username}`} onClick={() => setOpen({ group: gi, index: firstUnreadIndex(g.stories, seen) })}
                   className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full">
-                  <StoryRing seen={g.stories.map((st) => seen.has(st.id))} />
+                  <StoryRing gold={gold} seen={g.stories.map((st) => seen.has(st.id))} />
                   <span className="block h-[60px] w-[60px] overflow-hidden rounded-full bg-muted">
                     {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{f.username[0]?.toUpperCase()}</span>}
                   </span>
@@ -107,12 +113,6 @@ export function StoryRail({ userId, label, variant = "circles" }: { userId?: str
               </div>
             );
           })}
-          {!user && !userId && groups.length === 0 && (
-            <button onClick={() => requireAuth("post a story")} className="flex flex-shrink-0 flex-col items-center gap-1">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-primary"><Plus className="h-6 w-6 text-primary" /></span>
-              <span className="text-[10px]">Add story</span>
-            </button>
-          )}
         </div>
       )}
       {open && <StoryViewer groups={groups.map((g) => g.stories)} start={open} onClose={() => setOpen(null)} onChanged={load} onSeen={(id) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)))} />}

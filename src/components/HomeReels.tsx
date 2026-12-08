@@ -1,17 +1,87 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Play } from "lucide-react";
+import { Clapperboard, Heart, MessageCircle, Play } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useNearViewport } from "@/hooks/useNearViewport";
 import { loadReelPosts } from "@/lib/feedProfilePosts.functions";
-import { reelsFromPosts } from "@/lib/reels";
+import { getSocialThread } from "@/lib/socialInteractions.functions";
+import { reelsFromPosts, type Reel } from "@/lib/reels";
 import { HomeNote } from "@/components/HomeSection";
+import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { TimeAgo } from "@/components/PageKit";
 
+/** The Reel's own first frame, fetched through the same per-request permission check as the Reels page; it never plays here. */
+function ReelThumb({ mediaId, viewer }: { mediaId: string; viewer: string | undefined }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const near = useNearViewport(holder, "300px");
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!near) return;
+    let blob: string | null = null; let cancelled = false; const controller = new AbortController();
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        const res = await fetch(`/api/personal-media/${mediaId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: controller.signal });
+        if (!res.ok) throw new Error("unavailable");
+        const bytes = await res.blob();
+        if (cancelled) return;
+        blob = URL.createObjectURL(bytes); setUrl(blob);
+      } catch { if (!cancelled) setFailed(true); }
+    })();
+    return () => { cancelled = true; controller.abort(); if (blob) URL.revokeObjectURL(blob); };
+  }, [mediaId, viewer, near]);
+  return (
+    <div ref={holder} className="absolute inset-0 bg-linear-to-b from-highlight/20 via-card to-card">
+      {url && !failed && <video src={`${url}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" onError={() => setFailed(true)} className="pointer-events-none h-full w-full object-cover" />}
+    </div>
+  );
+}
+
+/** Real reaction and comment counts for members; visitors who are not signed in cannot read them, so nothing is shown. */
+function ReelCounts({ postId }: { postId: string }) {
+  const { user } = useAuth();
+  const get = useServerFn(getSocialThread);
+  const q = useQuery({ queryKey: ["home-reel-counts", user?.id, postId], enabled: !!user, retry: false, staleTime: 60_000, queryFn: () => get({ data: { source: "personal", postId, limit: 100 } }) });
+  if (!q.data) return null;
+  const reactions = q.data.reactions.filter((r) => r.kind === "post").reduce((n, r) => n + r.count, 0);
+  const comments = `${q.data.comments.length}${q.data.hasMore ? "+" : ""}`;
+  return (
+    <p className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1"><Heart className="h-3.5 w-3.5" aria-hidden="true" />{reactions}<span className="sr-only"> reactions</span></span>
+      <span className="inline-flex items-center gap-1"><MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{comments}<span className="sr-only"> comments</span></span>
+    </p>
+  );
+}
+
+function ReelCard({ reel, viewer }: { reel: Reel; viewer: string | undefined }) {
+  return (
+    <article className="home-card flex min-w-0 flex-col overflow-hidden">
+      <Link to="/reels" search={{ reel: reel.id }} aria-label={`Watch Reel by @${reel.username}${reel.caption ? `: ${reel.caption.slice(0, 80)}` : ""}`} className="group relative block aspect-[9/14] overflow-hidden bg-muted">
+        <ReelThumb mediaId={reel.mediaId} viewer={viewer} />
+        <span aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-background/80 via-transparent to-transparent" />
+        <span aria-hidden="true" className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-highlight ring-1 ring-highlight/40 motion-safe:transition-transform motion-safe:group-hover:scale-110"><Play className="h-4 w-4 fill-current" /></span>
+      </Link>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 p-2.5">
+        <div className="shrink-0"><FeedAuthorAvatar userId={reel.userId} username={reel.username} /></div>
+        <div className="min-w-0">
+          <Link to="/@{$username}" params={{ username: reel.username }} className="block truncate text-xs font-semibold text-primary">@{reel.username}</Link>
+          {reel.caption && <p className="line-clamp-2 text-xs leading-snug">{reel.caption}</p>}
+          <TimeAgo iso={reel.createdAt} className="text-[11px] text-muted-foreground" />
+          <ReelCounts postId={reel.postId} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
 /**
- * Homepage Reels: compact cards for the newest Reels this viewer is allowed to see (the same list the
- * Reels page uses). No video is downloaded here; a card opens the Reels page.
+ * Homepage Reels: the newest Reels this viewer is allowed to see (the same list the Reels page uses),
+ * each with its own video picture, author, caption and real engagement. A card opens that Reel in the Reels viewer.
  */
 export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (empty: boolean) => void }) {
   const { user, loading } = useAuth();
@@ -24,16 +94,7 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">Loading Reels…</HomeNote>;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="home-reels">
-      {reels.map((r) => (
-        <Link key={r.id} to="/reels" className="home-card group flex aspect-[9/14] min-w-0 flex-col justify-between overflow-hidden bg-linear-to-b from-highlight/20 via-card to-card p-3">
-          <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center self-end rounded-full bg-background/70 text-highlight ring-1 ring-highlight/40"><Play className="h-4 w-4 fill-current" /></span>
-          <div className="min-w-0">
-            <p className="line-clamp-3 text-sm font-semibold leading-snug">{r.caption || "Watch this Reel"}</p>
-            <p className="mt-1 truncate text-xs font-semibold text-primary">@{r.username}</p>
-            <TimeAgo iso={r.createdAt} />
-          </div>
-        </Link>
-      ))}
+      {reels.map((r) => <ReelCard key={r.id} reel={r} viewer={user?.id} />)}
     </div>
   );
 }

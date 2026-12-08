@@ -25,7 +25,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 export const Route = createFileRoute("/reels")({
-  validateSearch: zodValidator(z.object({ tab: z.string().optional(), topic: z.string().optional(), q: z.string().optional() })),
+  validateSearch: zodValidator(z.object({ tab: z.string().optional(), topic: z.string().optional(), q: z.string().optional(), reel: z.string().max(120).optional() })),
   component: ReelsPage,
   head: () => ({ meta: [
     { title: "Reels — PullBid Live" },
@@ -116,7 +116,7 @@ function ReelsPage() {
   const seen = useMemo(() => new Set(watched.current), [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const seed = useMemo(() => daySeed(user?.id), [user?.id]);
   const followIds = following.data ?? [];
-  const list: PlayerReel[] = useMemo(() => {
+  const ordered: PlayerReel[] = useMemo(() => {
     if (tab === "foryou") return forYouFeed(all, { interests: applied, following: followIds, seen, seed });
     if (tab === "following") return followingFeed(all, followIds);
     if (tab === "explore") return exploreFeed(all, followIds, seen);
@@ -124,6 +124,11 @@ function ReelsPage() {
     return searchReels(all, q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, tab, topic, q, applied, following.data, seen, seed]);
+  // A Reel opened from elsewhere (Home, a shared link) plays first; the rest of the feed follows in its usual order.
+  const list: PlayerReel[] = useMemo(() => {
+    const wanted = search.reel ? all.find((r) => r.id === search.reel) : undefined;
+    return wanted ? [wanted, ...ordered.filter((r) => r.id !== wanted.id)] : ordered;
+  }, [ordered, all, search.reel]);
   const trending = useMemo(() => trendingTopics(all), [all]);
   const more = () => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); };
   const loadMore = query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} onClick={more} className="mx-auto mt-3 block min-h-11 rounded-full bg-muted px-5 text-sm font-bold">{query.isFetchingNextPage ? "Loading…" : "Load more reels"}</button> : null;

@@ -1,9 +1,11 @@
-// Homepage sections and their approved default order (Phase 2, requirement 3). Members may reorder
+// Homepage sections and their approved default order (Phase 2, requirement 3, with the owner's Dec 8 2026
+// adjustment: Stories is a compact row above Community, not a full-sized section). Members may reorder
 // and hide them; the default list itself must never gain or lose a section without owner approval.
-export const HOME_SECTION_KEYS = ["community", "trending", "live", "reels", "sold", "recommended"] as const;
+export const HOME_SECTION_KEYS = ["stories", "community", "trending", "live", "reels", "sold", "recommended"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
+  stories: "Stories",
   community: "Community",
   trending: "Trending",
   live: "Live Now",
