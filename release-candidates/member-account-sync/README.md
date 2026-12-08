@@ -1,6 +1,6 @@
 # Member account sync (review candidate)
 
-Not applied. The shared live database is unchanged. Replaces `release-candidates/account-layout-preferences`.
+APPLIED to the live database Dec 8 2026 23:48 UTC with the owner's approval (drizzle/migrations/0144, plus 0145 which removed default visitor table permissions on these two tables). Verified in two separate signed-in browsers: pins both ways, PB Bazaar save/list/open/remove. Native apps not tested. Replaces `release-candidates/account-layout-preferences`.
 
 ## What it adds
 - `member_synced_state`: one row per member and kind — Home layout, navigation (phone bar, computer top bar,

@@ -31,7 +31,7 @@
   - [x] Dec 8 22:05: Smart Search suggestions (Global in top bar, Marketplace in hero: products, categories, brands, stores/members, live shows, recent searches, typo correction, ranking); Live Auction bids on Bids & Offers; computer top bar chooser; More menu ordering.
   - [ ] Listing availability: Preview readers now recheck closed/sold states; permanent search-function correction in release-candidates/listing-availability passed 37/37 isolated checks with rollback proof and is in the Phase 2 approval package, NOT applied to the shared database.
   - [ ] NEXT Phase 2: stored Reel thumbnails (owner Dec 8 21:58: generate and store; stand-in is fallback only); #16 Your Activity remainder; #12 Saved Center remaining sources/alerts/sync; #14 Settings & Privacy hub; #5 remainder (trending searches + database typo tolerance need approval; Vault/community content in Global Search; Back keeps filters); #6 activity posts; #7 Notification Center DND/personalized-alert and isolated-action remainder.
-  - [ ] Waiting on owner: Break Wheel approval card inside the isolated draft; approval to apply approval package entry 1 (member account sync). In the draft still to verify: homepage sections with eligible test activity, bids list with real test bids, two-device layout sync, Reel picture in real browsers/native.
+  - [ ] Waiting on owner: Break Wheel approval card inside the isolated draft; In the draft still to verify: homepage sections with eligible test activity, bids list with real test bids, two-device layout sync, Reel picture in real browsers/native.
   - [ ] Isolated draft is waiting on the owner's approval card for the Break Wheel step on its own test data.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
 - Production publication, shared database changes, real payments and store releases require separate Owner approval.
@@ -952,3 +952,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Your Activity page (first part).
 - [ ] Next: Saved Items "sale pending" wording; Reel picture backfill for older Reels; rest of Your Activity (Vault views, Post/Listing/Vault drafts, shows, video continuation); Universal Saved Center; Settings & Privacy Center; Smart Search remainder; Community, Notification Center, messaging, Group Flex Live, Universal Create, personalization; logo request at #20.
 - [ ] Waiting on owner: approval card for Break Wheel inside the isolated draft; approval of entries 1 and 2 in release-candidates/phase-2-platform/APPROVAL_PACKAGE.md.
+
+- Dec 8 23:55 UTC (owner 23:42: finish partial requirements, seven languages, no temporary builds)
+  - [x] Entry 1 applied after the six safeguards; account saving verified in two signed-in browsers (pins, PB Bazaar saves)
+  - [x] Private Save button (PB Bazaar, Community posts, Reels) and Saved Center division lists; Create menu and Save texts in seven languages
+  - [ ] Verify post and Reel saves in a browser; Save for PB Hub, Vault, PB Trade
+  - [ ] Seven languages for Settings & Privacy, Notification Center, Saved Center frame, Your Activity, Pinned, Appearance, Bids & Offers, Protection, Home titles
+  - [ ] Test P1-12 and P1-13; signed-in runs for the 8 awaiting approval; then the 9 unstarted (Group Messaging first)
+  - [ ] Native iOS/Android check of account saving (needed before P2-4 counts as fully verified)

@@ -1,3 +1,4 @@
+import { SaveItemButton } from "@/components/SaveItemButton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Loader2, MessageCircle, Pause, Play, Share2, Volume2, VolumeX, X } from "lucide-react";
@@ -82,6 +83,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, view
           <button type="button" aria-label={muted ? "Turn sound on" : "Mute"} onClick={onMute} className={rail}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>
           <button type="button" aria-label="Likes and comments" onClick={onComments} className={rail}><MessageCircle className="h-5 w-5" /></button>
           {!reel.mine && viewer && <PostRepostButton rail source="personal" postId={reel.postId} enabled={near} className={rail} />}
+          {near && <SaveItemButton rail source="reel" itemId={reel.id} className={rail} />}
           <button type="button" aria-label="Share" onClick={onShare} className={rail}><Share2 className="h-5 w-5" /></button>
         </div>
         <div className="absolute inset-x-0 bottom-0 h-1 bg-foreground/15" aria-hidden="true"><div className="h-full bg-primary" style={{ width: `${Math.round(progress * 100)}%` }} /></div>

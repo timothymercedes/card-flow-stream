@@ -6,6 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Bookmark, CalendarClock, FolderHeart, Heart, ImageIcon, Lock, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { SavedDivision, SavedDivisionCount } from "@/components/SavedDivision";
+import { TAB_SOURCE } from "@/lib/savedItems";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { PageTitle, TimeAgo } from "@/components/PageKit";
@@ -125,7 +127,7 @@ function SavedCenterPage() {
       {tab === "searches" && <SavedSearches query={searches} collections={collections} collectionsReady={collectionsReady} onToggle={toggleCollection} />}
       {tab === "collections" && <CollectionsPanel collections={collections} setCollections={setCollections} ready={collectionsReady} storageError={storageError}
         listings={listings.data?.items ?? []} shows={shows.data?.rows ?? []} searches={searches.data?.rows ?? []} onToggle={toggleCollection} />}
-      {UNSUPPORTED[tab] && <UnsupportedSaved source={tab} />}
+      {UNSUPPORTED[tab] && TAB_SOURCE[tab] && <SavedDivision source={TAB_SOURCE[tab]} label={SAVED_SOURCE_LABEL[tab]} fallback={<UnsupportedSaved source={tab} />} />}
     </> : <p role="status" className="pb-panel mt-5 p-8 text-center text-sm text-muted-foreground">Opening your Saved Center…</p>}
   </main></AppShell>;
 }
@@ -148,7 +150,7 @@ function AllSaved({ listingsTotal, showsTotal, searchesTotal, loading, collectio
     </button>)}</section>
     <section className="pb-panel p-4"><h2 className="text-sm font-bold">More saved content</h2><p className="mt-1 text-xs text-muted-foreground">These source areas are ready for review. Saving is shown only where a real saved record exists.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{(Object.keys(UNSUPPORTED) as SavedSource[]).map((source) => <button key={source} type="button" onClick={() => onSelect(source)} className="rounded-lg border border-border bg-muted/30 p-3 text-left">
-        <p className="text-sm font-semibold">{SAVED_SOURCE_LABEL[source]}</p><p className="mt-1 text-[11px] text-muted-foreground">Saving not available yet</p>
+        <p className="text-sm font-semibold">{SAVED_SOURCE_LABEL[source]}</p><p className="mt-1 text-[11px] text-muted-foreground">{TAB_SOURCE[source] ? <SavedDivisionCount source={TAB_SOURCE[source]} /> : null}</p>
       </button>)}</div>
     </section>
     <p className="text-xs text-muted-foreground">Marketplace saves, show bookmarks and saved searches are saved to your account.</p><AccountSyncNote what="Your private collections are" />

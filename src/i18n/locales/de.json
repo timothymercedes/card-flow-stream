@@ -227,5 +227,54 @@
         "body": "Wiederhole jede Tour über die Hilfe-Schaltfläche. Viel Spaß beim Sammeln!"
       }
     ]
+  },
+  "saved": {
+    "save": "Privat speichern",
+    "remove": "Aus Gespeichertem entfernen",
+    "saveShort": "Speichern",
+    "savedShort": "Gespeichert",
+    "done": "In deinem Merkzentrum gespeichert.",
+    "removed": "Aus deinen gespeicherten Inhalten entfernt.",
+    "full": "Du hast hier das Limit von 500 gespeicherten Einträgen erreicht.",
+    "failed": "Das konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "notYet": "Speichern noch nicht verfügbar",
+    "count_one": "{{count}} gespeichert",
+    "count_other": "{{count}} gespeichert",
+    "loading": "Deine gespeicherten Inhalte werden geladen…",
+    "loadFailed": "Diese gespeicherten Inhalte konnten nicht geladen werden.",
+    "empty": "Hier ist noch nichts gespeichert. Nutze Speichern bei einem Artikel, dann erscheint er hier.",
+    "private": "Nur du siehst, was du speicherst. Speichern ist kein Like und wird anderen nie angezeigt.",
+    "gone": "Nicht mehr verfügbar",
+    "savedWhen": "Gespeichert",
+    "open": "Öffnen",
+    "removeShort": "Entfernen",
+    "item": {
+      "bazaar": "PB-Bazaar-Produkt",
+      "post": "Community-Beitrag",
+      "reel": "Reel",
+      "hub": "PB-Hub-Produkt",
+      "vault": "Vault-Artikel",
+      "trade": "Tauschartikel"
+    }
+  },
+  "create": {
+    "title": "Erstellen",
+    "post": "Beitrag erstellen",
+    "postHint": "Mit der Community teilen",
+    "reel": "Reel erstellen",
+    "reelHint": "Ein kurzes Video posten",
+    "sell": "Artikel verkaufen",
+    "sellHint": "Im Marketplace anbieten",
+    "vault": "Zum Vault hinzufügen",
+    "vaultHint": "Zu deiner Sammlung hinzufügen",
+    "flex": "Flex Live starten",
+    "flexHint": "Zeigen und chatten, ohne Verkauf",
+    "auction": "Live-Auktion starten",
+    "auctionHint": "Live verkaufen und Gebote erhalten",
+    "schedule": "Show planen",
+    "scheduleHint": "Eine kommende Live-Show planen",
+    "group": "Gruppenchat erstellen",
+    "groupHint": "Noch nicht verfügbar",
+    "soon": "Bald"
   }
 }

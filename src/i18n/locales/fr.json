@@ -227,5 +227,54 @@
         "body": "Relancez une visite via le bouton Aide. Bonne collection !"
       }
     ]
+  },
+  "saved": {
+    "save": "Enregistrer en privé",
+    "remove": "Retirer des enregistrements",
+    "saveShort": "Enregistrer",
+    "savedShort": "Enregistré",
+    "done": "Enregistré dans votre Centre d’enregistrements.",
+    "removed": "Retiré de vos enregistrements.",
+    "full": "Vous avez atteint la limite de 500 éléments enregistrés ici.",
+    "failed": "Impossible d’enregistrer. Veuillez réessayer.",
+    "notYet": "Enregistrement pas encore disponible",
+    "count_one": "{{count}} enregistré",
+    "count_other": "{{count}} enregistrés",
+    "loading": "Chargement de vos contenus enregistrés…",
+    "loadFailed": "Ce contenu enregistré n’a pas pu être chargé.",
+    "empty": "Rien d’enregistré ici pour l’instant. Utilisez Enregistrer sur un article et il apparaîtra ici.",
+    "private": "Vous seul voyez ce que vous enregistrez. Ce n’est pas un j’aime et ce n’est jamais montré aux autres.",
+    "gone": "N’est plus disponible",
+    "savedWhen": "Enregistré",
+    "open": "Ouvrir",
+    "removeShort": "Retirer",
+    "item": {
+      "bazaar": "Produit PB Bazaar",
+      "post": "Publication de la communauté",
+      "reel": "Reel",
+      "hub": "Produit PB Hub",
+      "vault": "Article du Vault",
+      "trade": "Article d’échange"
+    }
+  },
+  "create": {
+    "title": "Créer",
+    "post": "Créer une publication",
+    "postHint": "Partagez avec la communauté",
+    "reel": "Créer un Reel",
+    "reelHint": "Publiez une courte vidéo",
+    "sell": "Vendre un article",
+    "sellHint": "Mettez-le sur le Marketplace",
+    "vault": "Ajouter au Vault",
+    "vaultHint": "Ajoutez-le à votre collection",
+    "flex": "Démarrer Flex Live",
+    "flexHint": "Montrez et discutez, sans vente",
+    "auction": "Démarrer une enchère en direct",
+    "auctionHint": "Vendez en direct et recevez des enchères",
+    "schedule": "Programmer un show",
+    "scheduleHint": "Planifiez un prochain show en direct",
+    "group": "Créer une discussion de groupe",
+    "groupHint": "Pas encore disponible",
+    "soon": "Bientôt"
   }
 }

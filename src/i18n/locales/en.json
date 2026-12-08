@@ -132,5 +132,54 @@
       "done": "Got it 🎉",
       "dont_show": "Don't show this again"
     }
+  },
+  "saved": {
+    "save": "Save privately",
+    "remove": "Remove from saved",
+    "saveShort": "Save",
+    "savedShort": "Saved",
+    "done": "Saved to your Saved Center.",
+    "removed": "Removed from your saved items.",
+    "full": "You have reached the limit of 500 saved items here.",
+    "failed": "That couldn’t be saved. Please try again.",
+    "notYet": "Saving not available yet",
+    "count_one": "{{count}} saved",
+    "count_other": "{{count}} saved",
+    "loading": "Loading your saved content…",
+    "loadFailed": "This saved content couldn’t load.",
+    "empty": "Nothing saved here yet. Use Save on an item and it appears here.",
+    "private": "Only you can see what you save. Saving is not a like and is never shown to others.",
+    "gone": "No longer available",
+    "savedWhen": "Saved",
+    "open": "Open",
+    "removeShort": "Remove",
+    "item": {
+      "bazaar": "PB Bazaar product",
+      "post": "Community post",
+      "reel": "Reel",
+      "hub": "PB Hub product",
+      "vault": "Vault item",
+      "trade": "Trade item"
+    }
+  },
+  "create": {
+    "title": "Create",
+    "post": "Create Post",
+    "postHint": "Share with the Community",
+    "reel": "Create Reel",
+    "reelHint": "Post a short video",
+    "sell": "Sell an Item",
+    "sellHint": "List it on the Marketplace",
+    "vault": "Add to Vault",
+    "vaultHint": "Add to your collection",
+    "flex": "Start Flex Live",
+    "flexHint": "Show off and chat, no selling",
+    "auction": "Start Live Auction",
+    "auctionHint": "Sell live and take bids",
+    "schedule": "Schedule a Show",
+    "scheduleHint": "Plan an upcoming live show",
+    "group": "Create Group Chat",
+    "groupHint": "Not available yet",
+    "soon": "Soon"
   }
 }

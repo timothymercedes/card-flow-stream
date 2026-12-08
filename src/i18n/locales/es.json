@@ -227,5 +227,54 @@
         "body": "Repite cualquier tour desde el botón de Ayuda. ¡Feliz colección!"
       }
     ]
+  },
+  "saved": {
+    "save": "Guardar en privado",
+    "remove": "Quitar de guardados",
+    "saveShort": "Guardar",
+    "savedShort": "Guardado",
+    "done": "Guardado en tu Centro de guardados.",
+    "removed": "Quitado de tus guardados.",
+    "full": "Has alcanzado el límite de 500 elementos guardados aquí.",
+    "failed": "No se pudo guardar. Inténtalo de nuevo.",
+    "notYet": "Guardar aún no está disponible",
+    "count_one": "{{count}} guardado",
+    "count_other": "{{count}} guardados",
+    "loading": "Cargando tu contenido guardado…",
+    "loadFailed": "No se pudo cargar este contenido guardado.",
+    "empty": "Aún no hay nada guardado aquí. Usa Guardar en un artículo y aparecerá aquí.",
+    "private": "Solo tú puedes ver lo que guardas. Guardar no es un me gusta y nunca se muestra a otros.",
+    "gone": "Ya no está disponible",
+    "savedWhen": "Guardado",
+    "open": "Abrir",
+    "removeShort": "Quitar",
+    "item": {
+      "bazaar": "Producto de PB Bazaar",
+      "post": "Publicación de la comunidad",
+      "reel": "Reel",
+      "hub": "Producto de PB Hub",
+      "vault": "Artículo del Vault",
+      "trade": "Artículo de intercambio"
+    }
+  },
+  "create": {
+    "title": "Crear",
+    "post": "Crear publicación",
+    "postHint": "Comparte con la comunidad",
+    "reel": "Crear Reel",
+    "reelHint": "Publica un video corto",
+    "sell": "Vender un artículo",
+    "sellHint": "Publícalo en el Marketplace",
+    "vault": "Añadir al Vault",
+    "vaultHint": "Añádelo a tu colección",
+    "flex": "Iniciar Flex Live",
+    "flexHint": "Presume y conversa, sin ventas",
+    "auction": "Iniciar subasta en vivo",
+    "auctionHint": "Vende en vivo y recibe pujas",
+    "schedule": "Programar un show",
+    "scheduleHint": "Planifica un próximo show en vivo",
+    "group": "Crear chat de grupo",
+    "groupHint": "Aún no disponible",
+    "soon": "Pronto"
   }
 }

@@ -6746,6 +6746,53 @@ export type Database = {
           },
         ]
       }
+      member_saved_items: {
+        Row: {
+          created_at: string
+          item_id: string
+          source: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          source: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      member_synced_state: {
+        Row: {
+          created_at: string
+          kind: string
+          payload: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          kind: string
+          payload: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string
+          payload?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       message_evidence: {
         Row: {
           actor_id: string | null

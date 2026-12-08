@@ -238,26 +238,32 @@ Effort left: S = under one work session, M = one to two, L = three or more. "Awa
 | P1-16 | Recently Sold | Database tested in isolation, awaiting approval (recently-sold) | Owner approval; then screen check | S |
 | P1-17 | Trending | Partially implemented | Manipulation testing with real activity | M |
 | P2-1 | Homepage display moved to Marketplace | Functionally implemented in Preview; not verified on native | Native check; owner review | S |
-| P2-2 | Navigation / grouped More | Functionally implemented; account saving of pins and shortcuts tested in isolation, awaiting approval (entry 1) | Owner approval; real bids to verify Bids & Offers; native | M |
+| P2-2 | Navigation / grouped More | Functionally implemented; account saving of pins and shortcuts LIVE (entry 1 applied Dec 8 23:48 UTC) and verified in two signed-in browsers on the website | Real bids to verify Bids & Offers; native | M |
 | P2-3 | Nine-section homepage | Partially implemented | Eligible isolated activity for all rows; Recently Sold approval; first-published date; native | M |
-| P2-4 | Account-synced Appearance & Layout | **Fully developed and tested in isolation, awaiting deployment** (entry 1) | Owner approval; two-device and native check after applying | S |
-| P2-5 | Smart Search (global + Marketplace) | Partially implemented; recent-search account saving awaiting approval (entry 1) | Trending searches table, catalogue-wide typo tolerance (database), Vault and Community results | L |
+| P2-4 | Account-synced Appearance & Layout | **Live on the website and verified in two signed-in browsers** (entry 1 applied Dec 8 23:48 UTC; pin made on one browser appeared on the other and back). Not fully verified: native apps untested, per owner | Native iOS and Android check; a layout-reorder (not only pins) two-device run | S |
+| P2-5 | Smart Search (global + Marketplace) | Partially implemented; recent-search account saving live (entry 1 applied; storage shared with the verified pins path, searches themselves not re-run on two devices) | Trending searches table, catalogue-wide typo tolerance (database), Vault and Community results | L |
 | P2-6 | Privacy-revocable automatic Community activity | Not started | New tables and privacy settings | L |
 | P2-7 | Notification Center | Partially implemented | Do Not Disturb in delivery, Requirement 11 alerts, isolated run of read/clear, native | M |
 | P2-8 | Chat upgrades, groups, licensed GIFs, multimedia | Not started | New tables; a licensed GIF provider (owner decision and key) | L |
 | P2-9 | Group Flex Live / three audiences / consent | Not started | Media and audience rules | L |
 | P2-10 | Universal Create menu | Functionally implemented for 7 of 8 options | Create Group Chat needs P2-8; six languages; native | S after P2-8 |
 | P2-11 | Platform-wide personalization and exclusions | Not started | Excluded-topics setting and table | L |
-| P2-12 | Universal Saved Center | Partially implemented; collections sync and bookmark storage tested in isolation, awaiting approval (entry 1) | Save buttons and lists for six divisions; price/restock/trade/auction alerts (delivery job); native | L |
+| P2-12 | Universal Saved Center | Partially implemented; entry 1 live. Private Save button and Saved Center list for PB Bazaar verified across two signed-in browsers (save, list with name, open, remove). Save buttons for Community posts and Reels are built but NOT seen working in a browser yet | Verify post and Reel saves; Save for PB Hub, Vault and PB Trade (Vault and Trade need a way to open an item from its id); collections two-device run; price/restock/trade/auction alerts (delivery job); native | L |
 | P2-13 | Profile organization and privacy-preserving media | Not started | — | L |
 | P2-14 | Settings & Privacy Center | Partially implemented | Eight unavailable entries (sessions, sign-out everywhere, login alerts, muted accounts, privacy dashboard, data requests, deactivation, Flex preferences); six languages | L |
 | P2-15 | Premium design, performance, mobile/accessibility | Not started as a pass | Follows page completion | L |
-| P2-16 | Your Activity | Partially implemented; history and searches account saving awaiting approval (entry 1) | Post, Listing and Vault drafts; video continuation; saved and scheduled shows; viewed Vault items | M |
+| P2-16 | Your Activity | Partially implemented; history and searches account saving live (entry 1 applied) | Post, Listing and Vault drafts; video continuation; saved and scheduled shows; viewed Vault items | M |
 | P2-17 | Optional onboarding / dismissible banner | Not started | — | M |
 | P2-18 | Rewards functional audit and repair | Not started | Rules documentation first | L |
 | P2-19 | PB Arena retirement | Not started | Dependency review | L |
 | P2-20 | Official branding / native icons | Not started | Owner's logo and artwork (requested when reached) | M |
 
-Totals: fully verified 0; developed and tested in isolation awaiting approval (in whole or for the database part) 9; partially implemented 17; developed but untested 2 (P1-12, P1-13); not started 9.
+Totals (Dec 8 23:55 UTC): fully verified 0 (P2-4 is live and web-verified, native outstanding); developed and tested in isolation awaiting approval (in whole or for the database part) 8; partially implemented 17; developed but untested 2 (P1-12, P1-13); not started 9.
 Seven languages: new Phase 2 wording is English only so far — owed on every Phase 2 page.
 Next in order: Saved Center bookmarks for six divisions (buttons and lists), Settings & Privacy unavailable entries, Do Not Disturb, Your Activity drafts, then Group Messaging.
+
+## Owner instructions — Dec 8, 23:42 UTC (docs/development/phase-2-clarifications-7.md, verbatim there)
+- Entry 1 authorized ONLY, after six safeguards. Confirmed before applying: scope = two new tables, seven own-row policies, one limit function, two triggers; live fingerprints of all existing policies and functions identical before and after; orders 8 / profiles 17 unchanged; owner confirmed a backup under 24 hours old; production undo is recovery.sql (closes the tables, keeps records). Applied as drizzle/migrations/0144; 0145 removed table permissions the database had given signed-out visitors by default on these two tables (row rules already returned them nothing).
+- Finish the 17 partial requirements before adding more unfinished ones; complete the 9 awaiting approval incl. signed-in runs; test P1-12 and P1-13; build all 9 unstarted (Automatic Community activity, Group Messaging, Group Flex Live, Advanced personalization, Member Profile improvements, Platform-wide design and performance, Optional personalization onboarding, Rewards & Achievements repairs, PB Arena retirement, Official logo integration).
+- Seven languages for every new heading, button, setting, description, notification and error. Done so far: Create menu, private Save button and division lists. STILL ENGLISH ONLY: Settings & Privacy Center, Notification Center, Saved Center page frame, Your Activity, Pinned Favorites, Appearance & Layout, Bids & Offers, Protection, Home section titles.
+- No temporary versions that must be rebuilt; approval packages as soon as a change is developed and tested; every other live database change, publication, real charge and store release needs separate approval.

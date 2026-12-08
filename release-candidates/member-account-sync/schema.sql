@@ -1,4 +1,4 @@
--- CANDIDATE — NOT APPLIED. Account synchronization for member preferences and private saves
+-- APPLIED Dec 8 2026 as drizzle/migrations/0144 (this file is the reviewed copy). Account synchronization for member preferences and private saves
 -- (Phase 2 requirements 2, 3, 4, 5, 12, 16). Replaces the earlier account-layout-preferences candidate.
 -- Two new tables only: no existing table, policy, function or record changes.
 

@@ -227,5 +227,54 @@
         "body": "Repita qualquer tour pelo botão Ajuda. Boas coleções!"
       }
     ]
+  },
+  "saved": {
+    "save": "Salvar em privado",
+    "remove": "Remover dos salvos",
+    "saveShort": "Salvar",
+    "savedShort": "Salvo",
+    "done": "Salvo na sua Central de Salvos.",
+    "removed": "Removido dos seus itens salvos.",
+    "full": "Você atingiu o limite de 500 itens salvos aqui.",
+    "failed": "Não foi possível salvar. Tente novamente.",
+    "notYet": "Salvar ainda não está disponível",
+    "count_one": "{{count}} salvo",
+    "count_other": "{{count}} salvos",
+    "loading": "Carregando seu conteúdo salvo…",
+    "loadFailed": "Não foi possível carregar este conteúdo salvo.",
+    "empty": "Nada salvo aqui ainda. Use Salvar em um item e ele aparecerá aqui.",
+    "private": "Só você vê o que salva. Salvar não é uma curtida e nunca é mostrado a outras pessoas.",
+    "gone": "Não está mais disponível",
+    "savedWhen": "Salvo",
+    "open": "Abrir",
+    "removeShort": "Remover",
+    "item": {
+      "bazaar": "Produto do PB Bazaar",
+      "post": "Publicação da comunidade",
+      "reel": "Reel",
+      "hub": "Produto do PB Hub",
+      "vault": "Item do Vault",
+      "trade": "Item de troca"
+    }
+  },
+  "create": {
+    "title": "Criar",
+    "post": "Criar publicação",
+    "postHint": "Compartilhe com a comunidade",
+    "reel": "Criar Reel",
+    "reelHint": "Publique um vídeo curto",
+    "sell": "Vender um item",
+    "sellHint": "Anuncie no Marketplace",
+    "vault": "Adicionar ao Vault",
+    "vaultHint": "Adicione à sua coleção",
+    "flex": "Iniciar Flex Live",
+    "flexHint": "Mostre e converse, sem vendas",
+    "auction": "Iniciar leilão ao vivo",
+    "auctionHint": "Venda ao vivo e receba lances",
+    "schedule": "Agendar um show",
+    "scheduleHint": "Planeje um próximo show ao vivo",
+    "group": "Criar chat em grupo",
+    "groupHint": "Ainda não disponível",
+    "soon": "Em breve"
   }
 }

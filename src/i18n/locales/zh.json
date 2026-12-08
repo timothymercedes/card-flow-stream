@@ -227,5 +227,54 @@
         "body": "可随时通过帮助按钮重新观看导览。收藏愉快!"
       }
     ]
+  },
+  "saved": {
+    "save": "私密保存",
+    "remove": "从已保存中移除",
+    "saveShort": "保存",
+    "savedShort": "已保存",
+    "done": "已保存到你的收藏中心。",
+    "removed": "已从你的保存内容中移除。",
+    "full": "你在此处的保存数量已达 500 个上限。",
+    "failed": "无法保存，请重试。",
+    "notYet": "暂不支持保存",
+    "count_one": "已保存 {{count}} 项",
+    "count_other": "已保存 {{count}} 项",
+    "loading": "正在加载你保存的内容…",
+    "loadFailed": "无法加载这些已保存的内容。",
+    "empty": "这里还没有保存任何内容。在项目上点击“保存”后会显示在这里。",
+    "private": "只有你能看到自己保存的内容。保存不是点赞，也不会向他人显示。",
+    "gone": "已不可用",
+    "savedWhen": "保存于",
+    "open": "打开",
+    "removeShort": "移除",
+    "item": {
+      "bazaar": "PB Bazaar 商品",
+      "post": "社区帖子",
+      "reel": "短视频",
+      "hub": "PB Hub 商品",
+      "vault": "Vault 藏品",
+      "trade": "交换物品"
+    }
+  },
+  "create": {
+    "title": "创建",
+    "post": "发布帖子",
+    "postHint": "分享到社区",
+    "reel": "发布短视频",
+    "reelHint": "发布一段短视频",
+    "sell": "出售物品",
+    "sellHint": "在市场上架",
+    "vault": "添加到 Vault",
+    "vaultHint": "加入你的收藏",
+    "flex": "开始 Flex Live",
+    "flexHint": "展示和聊天，不销售",
+    "auction": "开始直播拍卖",
+    "auctionHint": "直播销售并接受出价",
+    "schedule": "预约直播",
+    "scheduleHint": "安排即将开始的直播",
+    "group": "创建群聊",
+    "groupHint": "暂不可用",
+    "soon": "即将推出"
   }
 }
