@@ -127,8 +127,13 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE me uuid := auth.uid(); o public.vault_offers; is_owner boolean; bad text[]; final_cents bigint; r record;
 BEGIN
   IF me IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'sign_in'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.vault_offers x WHERE x.id = _offer_id AND me IN (x.owner_id, x.buyer_id)) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'not_found');
+  END IF;
+  -- Locks are always taken in the same order (the items first, in a fixed order, then the offer), so two answers
+  -- arriving together wait for each other instead of blocking each other forever.
+  PERFORM 1 FROM public.vault_cards v WHERE v.id IN (SELECT i.card_id FROM public.vault_offer_items i WHERE i.offer_id = _offer_id) ORDER BY v.id FOR UPDATE;
   SELECT * INTO o FROM public.vault_offers WHERE id = _offer_id FOR UPDATE;
-  IF NOT FOUND OR me NOT IN (o.owner_id, o.buyer_id) THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_found'); END IF;
   is_owner := me = o.owner_id;
   IF o.status NOT IN ('pending', 'countered') THEN RETURN jsonb_build_object('ok', false, 'reason', 'closed', 'status', o.status); END IF;
   IF o.expires_at <= now() THEN
@@ -160,8 +165,7 @@ BEGIN
     IF (o.turn = 'owner') <> is_owner THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_your_turn'); END IF;
     IF NOT is_owner AND o.counter_cents IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'nothing_to_accept'); END IF;
     final_cents := CASE WHEN is_owner THEN o.amount_cents ELSE o.counter_cents END;
-    -- Lock every included item in one fixed order, then check them all: all are reserved together or none is.
-    PERFORM 1 FROM public.vault_cards v WHERE v.id IN (SELECT i.card_id FROM public.vault_offer_items i WHERE i.offer_id = o.id) ORDER BY v.id FOR UPDATE;
+    -- Every included item is already locked; check them all: all are reserved together or none is.
     SELECT array_agg(i.card_name ORDER BY i.card_name) INTO bad FROM public.vault_offer_items i
       LEFT JOIN public.vault_cards v ON v.id = i.card_id
      WHERE i.offer_id = o.id AND (v.id IS NULL OR v.user_id <> o.owner_id OR NOT public.vault_offer_card_ok(v, o.buyer_id, o.kind = 'whole'));
