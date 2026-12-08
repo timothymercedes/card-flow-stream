@@ -1,0 +1,1 @@
+- useBreakWheel calls only protected draw/read/settle/dismiss entry points and clears state on viewer/show changes; missing steps fail closed so preview cannot silently choose a financial outcome in the browser.

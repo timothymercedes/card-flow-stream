@@ -2,7 +2,7 @@
 
 Prepared Dec 8 2026 (extended the same day with the Owner's five decisions). **Not applied.** Nothing on the
 live site, its database or any real record was changed. The package is independent of the 17-item Master
-Platform package and does not wait for it. Each of its ten parts can be approved, applied and undone on its
+Platform package and does not wait for it. Each of its eleven parts can be approved, applied and undone on its
 own, except where a dependency is stated.
 
 ## Final list of database changes (in order)
@@ -19,8 +19,9 @@ own, except where a dependency is stated.
 | 8 | `08_order_cancellations_browser_guard.sql` | — | 1 guard |
 | 9 | `09_receipts_browser_guard.sql` | — | 1 guard |
 | 10 | `10_giveaway_prize_orders.sql` | part 3 | 1 register table; adjusts 2 existing functions |
+| 11 | `11_break_wheel_server_draw.sql` | app change D | permanent draw snapshots, protected start/settle/dismiss, audience-checked animation, browser guard |
 
-Undo for everything: `rollback.sql` (uses `live/restore_giveaway_prize_order_functions.sql`).
+Production feature-disable: `recovery.sql`; re-enable: `recovery-undo.sql`. Both preserve guards and all records. `rollback.sql` is now explicitly rehearsal-only and refuses without the rehearsal marker.
 
 ## What each part closes
 
@@ -47,10 +48,23 @@ or rewrite its original winner, reason or requester. The winner change itself is
 log by part 3. A prize already shipped to the original winner blocks a redraw; an unshipped prize order is
 cancelled (not deleted) and the new winner gets their own.
 
+## Part 11 — Break Wheel (Dec 8 extension)
+
+The live read-only review confirmed the host chooses the result in its browser. The existing paid-slot guard
+checks entitlement but does not choose the result or protect the final displayed name. Part 11 selects from
+verified paid slots in the database, snapshots configuration and account-derived names, locks configuration
+while spinning, rechecks paid entitlement before announcement, and records one result/announcement.
+No payment, reward, ownership or inventory writes are added. An empty configured wheel remains an explicitly
+labelled no-reward preview; unpaid reservations never qualify as preview or wins.
+
+Request identifiers make retries idempotent; another start is refused while the display is pending. A resumed
+host can finish the existing draw. Draw snapshots cannot be rewritten, deleted or truncated. The animation
+projection rechecks the existing show audience and exposes no order ids, buyer ids or money fields.
+
 ## Proof — isolated rehearsal
 
 `bash run.sh` builds a throwaway copy of the live database structure (real columns, functions and rules; no
-live rows; never connects to the live database) and runs **362 checks, all passing**, as each real role:
+live rows; never connects to the live database) and runs **400 checks, all passing**, as each real role:
 visitor, buyer, seller/host, uninvolved member, Admin, authorised Admin, Owner and the trusted server.
 
 - 24 "before" checks proving each gap (and the two existing faults) on today's rules.
@@ -67,7 +81,7 @@ visitor, buyer, seller/host, uninvolved member, Admin, authorised Admin, Owner a
   cancellation requests, the seller's immediate cancel and the scheduled job; ordinary and server-created
   orders; receipts from settlement.
 - Fingerprints (4): the functions the package touches or relies on are byte-for-byte the live ones before it starts.
-- Undo (21): every guard and step gone; **every record in 13 tables identical row for row before and after
+- Undo (21): every guard and step gone; **every record in 17 tables identical row for row before and after
   the undo**; row rules and triggers identical to before the package; the two adjusted functions and two
   others byte-for-byte equal to the live ones (fingerprints read from the live database).
 
@@ -83,15 +97,20 @@ approval (Preview shares the live database, where these steps do not exist yet).
 - **C. Prize wheel**: SPIN asks the database for the result and then records it; Reset first records a
   finished spin nobody recorded (part 7).
 
-Each detects when its database step is not applied yet and then behaves exactly as today, so the app works
-before and after approval. Cancellation requests, receipts, tips, claims, offers and bids need no app change.
+- **D. Break Wheel**: protected start, audience-filtered snapshot animation, completion and dismissal;
+  reopens an existing draw after interruption. Unlike earlier controls, it has **no unsafe browser fallback**.
+  Until part 11 is installed, attempting a Break reveal reports it unavailable instead of inventing a result.
+
+Earlier A–C controls retain their documented missing-step compatibility; permission refusals never fall back.
+The secure recovery revokes new entry points, so fallback never applies to recovery refusals.
+Cancellation requests, receipts, tips, claims, offers and bids need no app change.
 
 ## Deployment sequence (when approved)
 
 1. Publish the app (changes A–C are harmless before the database steps exist).
 2. Apply parts 1, 2, 4, 5, 8, 9 — any order, no dependency.
 3. Apply part 3, then part 10, then part 6.
-4. Apply part 7.
+4. Apply parts 7 and 11 with their reviewed app changes.
 5. Owner opens Admin → Giveaway Redraws and authorises the Admins who may approve.
 6. Signed-in check in Preview: one giveaway (draw, prize order, redraw request, decision) and one wheel spin
    on a private test show, using test accounts only.
@@ -101,17 +120,26 @@ the old Draw and SPIN buttons would be refused (the wheel is already not working
 
 ## Data-preserving recovery
 
-`rollback.sql` deletes nothing. It removes guards and entry points, re-attaches the retired wheel rule and
-trigger word for word, and puts back the two adjusted functions exactly as they are today. The four record
-tables (`giveaway_redraw_requests`, `giveaway_redraw_approvers`, `wheel_spin_draws`, `giveaway_prize_orders`)
-and every row in them stay, closed to browsers, with the "cannot be deleted" rule on redraw records left in
-place. Each part has its own block and can be undone alone, newest first. It is safe at any time, including
-after real activity.
+Use `recovery.sql` in production: revoke new draw/redraw/prize-order entry points, retain all security guards,
+allow completion of already-started draws, and keep every record unchanged. `recovery-undo.sql` restores only
+reviewed grants. Four explicit recovery checks prove refused new starts, blocked browser result edits,
+unchanged rows and safe re-enablement. Full reversal now refuses outside an explicitly marked rehearsal;
+it is not a production recovery option because restoring old permissions would reopen known vulnerabilities.
+
+## Latest verification and limitations
+- Eleven-part rehearsal: **400/400 passed**, including two new concurrent Break Wheel scenarios.
+- Read-only live fingerprints: both existing Break guards match the snapshot before and after rehearsal.
+- Application regression suite: **2,141 passed; 9 skipped** (private isolated payment backend required).
+- Current preview compilation: clean.
+- Attempted desktop/phone browser visit used an invented show id absent from the shared database and remained
+  at Loading. **This is not evidence of a working signed-in Break Wheel.** No real show or customer record was changed.
+- Required before release readiness: full authenticated app → isolated database → UI result readback, interruption,
+  multi-device audience and native/browser verification. The local SQL rehearsal is not a hosted isolated app.
+- Security package remains independent and available for separate approval; no deployment is authorised.
 
 ## Still open, reported for decision
 
-- **Break wheel**: the show page also has a separate randomiser for breaks (`break_wheel_*` fields on the
-  show). It was not reviewed in this package.
+- **Break Wheel signed-in integration verification**: requires a private isolated application backend; part 11 is tested in SQL isolation, not released.
 - **Set-completion reward wheel**: already drawn inside the database, one spin per completed set; unchanged.
 - **Nine isolated payment tests**: they refuse to run unless the backend is a private local copy; this
   workspace is connected to the shared database, so they were correctly refused and remain skipped.

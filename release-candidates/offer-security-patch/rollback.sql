@@ -1,3 +1,14 @@
+-- REHEARSAL ONLY. Production uses recovery.sql, never restores known vulnerable browser permissions.
+DO $$ BEGIN IF current_setting('pullbid.rehearsal',true) IS DISTINCT FROM 'on' THEN
+  RAISE EXCEPTION 'Use recovery.sql in production; full reversal is rehearsal-only'; END IF; END $$;
+-- Part 11: retain permanent draws and their immutable-record trigger.
+DROP TRIGGER IF EXISTS a_break_wheel_browser_guard ON public.live_streams;
+DROP FUNCTION IF EXISTS public.break_wheel_browser_guard();
+DROP FUNCTION IF EXISTS public.dismiss_break_wheel(uuid,uuid);
+DROP FUNCTION IF EXISTS public.settle_break_wheel(uuid,uuid);
+DROP FUNCTION IF EXISTS public.spin_break_wheel(uuid,uuid);
+DROP FUNCTION IF EXISTS public.read_break_wheel(uuid);
+
 -- Undoes all ten parts (each block can also be run on its own, newest first). NOTHING IS DELETED.
 -- Parts 1-5 and 8-9 added only guards, so removing them returns those rules to exactly what was recorded on
 -- Dec 8 2026. Parts 6, 7 and 10 also created four record tables (giveaway_redraw_requests,

@@ -1,3 +1,14 @@
+# Active approved roadmap — Dec 8, 20:12 UTC
+- [x] Preserve the complete original Phase 2 work order and final clarifications in docs/development (verbatim).
+- [x] Reconcile the existing 17-item Phase 1 work with the 20-item Phase 2 checklist: docs/development/checklist.md.
+- [x] Stage 1 development: Break Wheel part 11, protected app controls and secure feature-disable added; eleven-part SQL rehearsal 400/400, application tests 2,141 passed / 9 skipped.
+- [ ] Stage 1 final end-to-end readiness: requires a private isolated app/backend for authenticated draw → UI readback; nothing live applied.
+- [ ] Stage 2: finish Phase 1 outstanding workflows and integration evidence (see master checklist).
+- [ ] Stage 3: implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
+- [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
+- Production publication, shared database changes, real payments and store releases require separate Owner approval.
+- Earlier snapshots below are historical; resolved decisions are superseded by the authoritative work orders and master checklist.
+
 # Master to-do list (Nov 21, 2026)
 1. [x] Social Stories: videos + multi-item sequences, stickers/text, full-screen viewer (hold to pause, swipe between people), replies to DM, viewer list — needs database approval
 2. [x] Story Highlights under profile bio (create, name, cover, reorder, delete) — needs database approval

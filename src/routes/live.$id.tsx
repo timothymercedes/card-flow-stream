@@ -144,6 +144,7 @@ import { HostInactivityCheckModal } from "@/components/HostInactivityCheckModal"
 import { LiveActivityFeed } from "@/components/LiveActivityFeed";
 import { LiveMobileHostCard } from "@/components/LiveMobileHostCard";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useBreakWheel } from "@/hooks/useBreakWheel";
 import { previewBuyerFee } from "@/lib/buyerFeePreview.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyLiveShippingSettings, saveMyLiveShippingSettings } from "@/lib/liveShippingSettings.functions";
@@ -472,9 +473,6 @@ function LiveDetail() {
     prebid_enabled: boolean;
     sale_type: string | null;
   }>>([]);
-  // 🆕 Break-reveal wheel animation state
-  const [breakWheelAngle, setBreakWheelAngle] = useState(0);
-  const breakWheelRafRef = useRef<number | null>(null);
 
   // 🆕 Giveaway
   const [showGiveaway, setShowGiveaway] = useState(false);
@@ -635,6 +633,7 @@ function LiveDetail() {
   const isMod = isStaff && stream?.seller_id !== user?.id;
 
   const isSeller = !!user && stream && user.id === stream.seller_id;
+  const breakReveal = useBreakWheel(id, user?.id, !!isSeller, stream?.break_wheel_started_at ?? null, !!stream?.break_wheel_spinning);
   const isStaffRef = useRef(false);
   useEffect(() => { isStaffRef.current = isStaff; }, [isStaff]);
   const showModPanelRef = useRef(false);
@@ -2855,66 +2854,9 @@ function LiveDetail() {
     }, 1500);
   }
 
-  // 🆕 BREAK reveal wheel — picks a random claimed slot, broadcasts to all viewers,
-  // then announces "Character → @user" once it lands.
+  // The protected draw is authoritative; this page never chooses or writes a result.
   async function spinBreakWheel() {
-    if (!isSeller) return;
-    // 🆕 If anyone has claimed: pick from claimed buyers.
-    // If nobody has claimed yet: pick from the configured characters (so host can preview/spin a fun wheel during the live).
-    // Unpaid reservations are not entitlement; re-read paid ownership on the server.
-    const paid = await (supabase.rpc as any)("get_paid_break_slots", { _stream_id: id });
-    if (paid.error || !Array.isArray(paid.data)) return toast.error("Paid break slots could not be verified.");
-    const claimed = (paid.data as typeof breakSlots).filter((s) => s.slot_number != null);
-    if (breakSlots.length > 0 && claimed.length === 0) return toast.error("No paid break slots are ready for reveal.");
-    let winnerSlotNumber: number;
-    let winnerUsername: string;
-    let winnerLabel: string;
-    if (claimed.length > 0) {
-      const w = claimed[Math.floor(Math.random() * claimed.length)];
-      if (!w || w.slot_number == null) return;
-      winnerSlotNumber = w.slot_number;
-      winnerUsername = w.buyer_username;
-      winnerLabel = w.character_label || `${stream.break_slot_prefix || "#"}${w.slot_number}`;
-    } else {
-      const chars: string[] = Array.isArray(stream.break_characters) ? stream.break_characters : [];
-      const total = chars.length || Number(stream.break_slot_count) || 0;
-      if (total < 2) return toast.error("Set up at least 2 characters first");
-      const idx = Math.floor(Math.random() * total);
-      winnerSlotNumber = idx + 1;
-      winnerUsername = "—";
-      winnerLabel = chars[idx] || `${stream.break_slot_prefix || "#"}${idx + 1}`;
-    }
-    const startedAt = new Date();
-    const endsAt = new Date(Date.now() + 6500);
-    const { error: revealError } = await supabase
-      .from("live_streams")
-      .update({
-        break_wheel_spinning: true,
-        break_wheel_started_at: startedAt.toISOString(),
-        break_wheel_ends_at: endsAt.toISOString(),
-        break_wheel_target_slot: winnerSlotNumber,
-        break_wheel_last_winner_username: null,
-        break_wheel_last_winner_label: null,
-      })
-      .eq("id", id);
-    if (revealError) return toast.error("Break reveal could not be authorized.");
-    await sendMsg(`🎡 BREAK REVEAL spinning…`, true);
-    setTimeout(async () => {
-      await supabase
-        .from("live_streams")
-        .update({
-          break_wheel_spinning: false,
-          break_wheel_last_winner_username: winnerUsername,
-          break_wheel_last_winner_label: winnerLabel,
-        })
-        .eq("id", id);
-      await sendMsg(
-        claimed.length > 0
-          ? `🏆 BREAK WIN — ${winnerLabel} goes to @${winnerUsername}!`
-          : `🎡 Test spin landed on ${winnerLabel} (no claims yet)`,
-        true,
-      );
-    }, 6600);
+    await breakReveal.start();
   }
 
   async function setSnipePriceNow() {
@@ -7736,10 +7678,10 @@ function LiveDetail() {
                       Claimed: {breakSlots.length}/{stream.break_slot_count}
                     </p>
                   </div>
-                  <button
+                  <Button
                     onClick={spinBreakWheel}
-                    disabled={stream.break_wheel_spinning}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 via-pink-500 to-purple-500 py-2.5 text-sm font-extrabold text-white shadow-lg disabled:opacity-50"
+                    disabled={breakReveal.busy || (!!breakReveal.draw && !breakReveal.draw.settled_at)}
+                    className="w-full gap-1.5"
                   >
                     <RotateCw className="h-4 w-4" />{" "}
                     {stream.break_wheel_spinning
@@ -7747,7 +7689,7 @@ function LiveDetail() {
                       : breakSlots.length === 0
                         ? "🎡 Test spin (no claims yet)"
                         : "🎡 Spin reveal wheel"}
-                  </button>
+                  </Button>
                   <button
                     onClick={closeBreakClaims}
                     disabled={drawAnim}
@@ -7906,11 +7848,11 @@ function LiveDetail() {
       )}
 
       {/* 🆕 BREAK REVEAL WHEEL — fullscreen, fun, visible to ALL viewers */}
-      {(stream.break_wheel_spinning || stream.break_wheel_last_winner_username) &&
+      {breakReveal.draw &&
         (() => {
-          const claimed = [...breakSlots]
-            .filter((s) => s.slot_number != null)
-            .sort((a, b) => a.slot_number - b.slot_number);
+          const draw = breakReveal.draw;
+          if (!draw) return null;
+          const claimed = draw.slots;
           const palette = [
             "#ec4899",
             "#7c3aed",
@@ -7923,56 +7865,33 @@ function LiveDetail() {
             "#14b8a6",
             "#f97316",
           ];
-          // 🆕 Fall back to configured characters when nobody has claimed yet (lets host preview the wheel).
-          const chars: string[] = Array.isArray(stream.break_characters)
-            ? stream.break_characters
-            : [];
-          const total = Number(stream.break_slot_count) || chars.length || 0;
-          const wheelSlots: WheelSlot[] =
-            claimed.length > 0
-              ? claimed.map((s, i) => ({
-                  id: String(s.slot_number),
-                  label: `${s.character_label || `${stream.break_slot_prefix || "#"}${s.slot_number}`} · @${s.buyer_username}`,
-                  weight: 1,
-                  color: palette[i % palette.length],
-                  is_active: true,
-                }))
-              : Array.from({ length: total }, (_, i) => ({
-                  id: String(i + 1),
-                  label: chars[i] || `${stream.break_slot_prefix || "#"}${i + 1}`,
-                  weight: 1,
-                  color: palette[i % palette.length],
-                  is_active: true,
-                }));
+          const wheelSlots: WheelSlot[] = claimed.map((slot, i) => ({
+            id: String(slot.slot_number),
+            label: draw.preview ? slot.label : `${slot.label} · @${slot.username}`,
+            weight: 1,
+            color: palette[i % palette.length],
+            is_active: true,
+          }));
           if (wheelSlots.length === 0) return null;
-          const targetId =
-            stream.break_wheel_target_slot != null ? String(stream.break_wheel_target_slot) : null;
-          const startedAt = stream.break_wheel_started_at
-            ? new Date(stream.break_wheel_started_at).getTime()
-            : null;
-          const finishAt = stream.break_wheel_ends_at
-            ? new Date(stream.break_wheel_ends_at).getTime()
-            : null;
-          const winnerLabel = stream.break_wheel_last_winner_label;
-          const winnerUser = stream.break_wheel_last_winner_username;
+          const targetId = String(draw.slot_number);
+          const startedAt = Date.parse(draw.started_at);
+          const finishAt = Date.parse(draw.ends_at);
+          const landed = claimed.find((slot) => slot.slot_number === draw.slot_number);
+          const winnerLabel = landed?.label;
+          const winnerUser = landed?.username;
+          const spinning = !draw.settled_at;
           return (
             <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-gradient-to-br from-purple-900/95 via-black/90 to-pink-900/95 p-4 backdrop-blur-sm animate-in fade-in">
-              {isSeller && !stream.break_wheel_spinning && (
-                <button
-                  onClick={async () => {
-                    await supabase
-                      .from("live_streams")
-                      .update({
-                        break_wheel_last_winner_username: null,
-                        break_wheel_last_winner_label: null,
-                        break_wheel_target_slot: null,
-                      })
-                      .eq("id", id);
-                  }}
-                  className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white"
+              {isSeller && !spinning && (
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Close break reveal"
+                  onClick={() => void breakReveal.close()}
+                  className="absolute right-4 top-4"
                 >
                   <X className="h-5 w-5" />
-                </button>
+                </Button>
               )}
               <p className="mb-1 flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-amber-300">
                 <Dice5 className="h-3.5 w-3.5" /> Mystery Break Reveal
@@ -7982,7 +7901,7 @@ function LiveDetail() {
               </p>
               <SpinWheel
                 slots={wheelSlots}
-                spinning={!!stream.break_wheel_spinning}
+                spinning={spinning}
                 targetSlotId={targetId}
                 startedAt={startedAt}
                 finishAt={finishAt}
@@ -7993,16 +7912,19 @@ function LiveDetail() {
                     : 320,
                 )}
               />
-              {!stream.break_wheel_spinning && winnerLabel && winnerUser && (
+              {!spinning && draw.outcome === 'revealed' && winnerLabel && winnerUser && (
                 <div className="mt-6 w-full max-w-sm rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-purple-500 p-4 text-center shadow-2xl ring-2 ring-white/30 animate-in zoom-in">
                   <Trophy className="mx-auto h-8 w-8 text-white" />
                   <p className="mt-1 text-lg font-extrabold tracking-tight text-white">
                     {winnerLabel}
                   </p>
-                  <p className="text-sm font-bold text-white/90">goes to @{winnerUser} 🎉</p>
+                  <p className="text-sm font-bold text-white/90">{draw.preview ? 'Test spin — no paid claims' : `goes to @${winnerUser} 🎉`}</p>
                 </div>
               )}
-              {stream.break_wheel_spinning && (
+              {!spinning && draw.outcome === 'unavailable' && (
+                <p className="mt-4 text-sm text-destructive">This paid slot is no longer eligible. No win was announced.</p>
+              )}
+              {spinning && (
                 <p className="mt-4 animate-pulse text-sm font-bold text-amber-200">🎡 Spinning…</p>
               )}
             </div>

@@ -1,0 +1,43 @@
+SET request.jwt.claims = '{"role":"service_role"}';
+SET ROLE service_role; UPDATE public.live_streams SET status='ended' WHERE seller_id='00000000-0000-0000-0000-000000000005' AND status='live'; UPDATE public.live_streams SET status='live' WHERE id='00000000-0000-0000-0000-00000000ba01'; RESET ROLE;
+SELECT public.t('BW.1 guest cannot spin', 'anon', NULL, $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba01','00000000-0000-0000-0000-00000000bc01')$q$, 'ERROR: permission denied%');
+SELECT public.t('BW.2 buyer cannot pick outcome', 'authenticated', '00000000-0000-0000-0000-000000000006', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba01','00000000-0000-0000-0000-00000000bc01')$q$, 'ERROR: Only the host%');
+SELECT public.t('BW.3 host cannot write winner', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$UPDATE public.live_streams SET break_wheel_last_winner_username='chosen' WHERE id='00000000-0000-0000-0000-00000000ba01' RETURNING id$q$, 'ERROR: Break results%');
+SELECT public.t('BW.4 host starts trusted paid draw', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba01','00000000-0000-0000-0000-00000000bc01')->>'ok'$q$, 'true');
+SELECT public.t('BW.5 only paid slot, trusted name, immutable snapshot', 'service_role', NULL, $q$SELECT slot_number || '|' || winner_username || '|' || jsonb_array_length(slots) FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01'$q$, '1|buyerx|1');
+SELECT public.t('BW.6 duplicate token returns same draw', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba01','00000000-0000-0000-0000-00000000bc01')->>'already_drawn'$q$, 'true');
+SELECT public.t('BW.7 different token cannot redraw active display', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba01',gen_random_uuid())->>'reason'$q$, 'display_pending');
+SELECT public.t('BW.8 cannot settle early', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.settle_break_wheel('00000000-0000-0000-0000-00000000ba01',(SELECT id FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01'))->>'reason'$q$, 'still_spinning');
+SELECT public.t('BW.9 cannot change configured characters midspin', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$UPDATE public.live_streams SET break_characters='["tampered"]' WHERE id='00000000-0000-0000-0000-00000000ba01' RETURNING id$q$, 'ERROR: Break configuration%');
+SELECT public.t('BW.10 cannot rewrite record even as service', 'service_role', NULL, $q$UPDATE public.break_wheel_draws SET slot_number=2 WHERE stream_id='00000000-0000-0000-0000-00000000ba01' RETURNING id$q$, 'ERROR: Break draw snapshots%');
+SELECT public.t('BW.11 cannot delete record even as service', 'service_role', NULL, $q$DELETE FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01' RETURNING id$q$, 'ERROR: Break draw records%');
+SELECT public.t('BW.12 buyer cannot read host snapshots', 'authenticated', '00000000-0000-0000-0000-000000000006', $q$SELECT count(*) FROM public.break_wheel_draws$q$, '0');
+SET ROLE service_role; UPDATE public.live_streams SET status='ended' WHERE seller_id='00000000-0000-0000-0000-000000000005' AND status='live'; UPDATE public.live_streams SET status='live' WHERE id='00000000-0000-0000-0000-00000000ba03'; RESET ROLE;
+SELECT public.t('BW.13 unpaid reservation cannot become a preview', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba03',gen_random_uuid())$q$, 'ERROR: No paid break%');
+SET ROLE service_role; UPDATE public.live_streams SET status='ended' WHERE seller_id='00000000-0000-0000-0000-000000000005' AND status='live'; UPDATE public.live_streams SET status='live' WHERE id='00000000-0000-0000-0000-00000000ba02'; RESET ROLE;
+SELECT public.t('BW.14 empty configured wheel supports explicit preview', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba02',gen_random_uuid())->>'ok'$q$, 'true');
+SELECT public.t('BW.15 preview does not create orders', 'service_role', NULL, $q$SELECT count(*) FROM public.orders WHERE stream_id='00000000-0000-0000-0000-00000000ba02'$q$, '0');
+SET ROLE service_role; UPDATE public.live_streams SET status='ended' WHERE seller_id='00000000-0000-0000-0000-000000000005' AND status='live'; UPDATE public.live_streams SET status='live' WHERE id='00000000-0000-0000-0000-00000000ba05'; RESET ROLE;
+SELECT public.t('BW.16 second paid draw for refund test', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba05',gen_random_uuid())->>'ok'$q$, 'true');
+SET ROLE service_role; UPDATE public.orders SET payment_status='refunded',status='cancelled' WHERE id='00000000-0000-0000-0000-00000000bb05'; RESET ROLE; SELECT pg_sleep(6.6);
+SELECT public.t('BW.18 settle reads snapshotted winner once', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.settle_break_wheel('00000000-0000-0000-0000-00000000ba01',(SELECT id FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01'))->>'outcome'$q$, 'revealed');
+SELECT public.t('BW.19 settlement retry same record', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.settle_break_wheel('00000000-0000-0000-0000-00000000ba01',(SELECT id FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01'))->>'username'$q$, 'buyerx');
+SELECT public.t('BW.20 refunded slot not announced', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.settle_break_wheel('00000000-0000-0000-0000-00000000ba05',(SELECT id FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba05'))->>'outcome'$q$, 'unavailable');
+SELECT public.t('BW.21 host dismisses without deleting history', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.dismiss_break_wheel('00000000-0000-0000-0000-00000000ba01',(SELECT id FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01'))->>'ok'$q$, 'true');
+SELECT public.t('BW.22 retry after dismiss never draws anew', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.spin_break_wheel('00000000-0000-0000-0000-00000000ba01','00000000-0000-0000-0000-00000000bc01')->>'already_drawn'$q$, 'true');
+SELECT public.t('BW.23 exactly one permanent paid draw', 'service_role', NULL, $q$SELECT count(*) FROM public.break_wheel_draws WHERE stream_id='00000000-0000-0000-0000-00000000ba01'$q$, '1');
+
+SET ROLE service_role; UPDATE public.live_streams SET status='ended' WHERE id='00000000-0000-0000-0000-00000000ba05'; RESET ROLE;
+-- Finish only these invented unpaid fixtures before the pre-existing bidding scenarios.
+SET ROLE service_role;
+UPDATE public.orders SET payment_status='cancelled',status='cancelled' WHERE id IN ('00000000-0000-0000-0000-00000000bb02','00000000-0000-0000-0000-00000000bb03');
+RESET ROLE;
+
+SELECT public.t('BW.24 public animation contains no buyer ids/order ids/amounts', 'anon', NULL, $q$SELECT ((public.read_break_wheel('00000000-0000-0000-0000-00000000ba02')->'slots')::text !~ 'buyer_id|order_id|amount')::text$q$, 'true');
+SET ROLE service_role; UPDATE public.live_streams SET is_private=true WHERE id='00000000-0000-0000-0000-00000000ba02'; RESET ROLE;
+SELECT public.t('BW.25 private animation refuses guest direct request', 'anon', NULL, $q$SELECT public.read_break_wheel('00000000-0000-0000-0000-00000000ba02')$q$, 'ERROR: Show audience%');
+SELECT public.t('BW.26 private animation refuses outside member direct request', 'authenticated', '00000000-0000-0000-0000-000000000008', $q$SELECT public.read_break_wheel('00000000-0000-0000-0000-00000000ba02')$q$, 'ERROR: Show audience%');
+SELECT public.t('BW.27 owner retains authorized recovery read', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT public.read_break_wheel('00000000-0000-0000-0000-00000000ba02')->>'preview'$q$, 'true');
+
+SELECT public.t('BW.28 settlement retries produce one announcement', 'service_role', NULL, $q$SELECT count(*) FROM public.chat_messages c JOIN public.break_wheel_draws d ON d.id=c.id WHERE d.stream_id='00000000-0000-0000-0000-00000000ba01'$q$, '1');
+SELECT public.t('BW.29 trusted truncate cannot erase history', 'service_role', NULL, $q$TRUNCATE public.break_wheel_draws$q$, 'ERROR: Break draw records%');

@@ -1,0 +1,1 @@
+- Keep the original master work order and clarification documents verbatim; maintain progress separately in checklist.md so summaries never silently narrow approved scope.
