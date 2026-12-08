@@ -6,10 +6,10 @@ import { toast } from "sonner";
 import { setVaultHeart } from "@/lib/vaultPublic.functions";
 import { canShowOfferButton, vaultCategoryLabel, type PublicVaultItem } from "@/lib/vaultPublic";
 
-type Props = { item: PublicVaultItem; viewerId: string | null; heartsOn: boolean; showOwner?: boolean };
+type Props = { item: PublicVaultItem; viewerId: string | null; heartsOn: boolean; showOwner?: boolean; onOffer?: (item: PublicVaultItem) => void };
 
 /** One Vault item as a visitor sees it: picture, name, condition and category. Never a value, cost or total. */
-export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true }: Props) {
+export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true, onOffer }: Props) {
   const heart = useServerFn(setVaultHeart);
   const [hearts, setHearts] = useState(item.hearts ?? 0);
   const [hearted, setHearted] = useState(item.hearted);
@@ -46,7 +46,9 @@ export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true }: Pr
         {item.askingCents != null && <p className="text-xs"><span className="text-muted-foreground">Asking </span><span className="font-bold">${(item.askingCents / 100).toFixed(2)}</span></p>}
         {canShowOfferButton(item, viewerId) && (item.listingId
           ? <Link to="/market/$id" params={{ id: item.listingId }} className="mt-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><HandCoins className="h-3.5 w-3.5" />Make an offer</Link>
-          : <p className="mt-auto rounded-lg border border-dashed border-border px-2 py-1.5 text-center text-[11px] text-muted-foreground">Open to offers. Offers on unlisted Vault items are not switched on yet.</p>)}
+          : onOffer
+            ? <button type="button" onClick={() => onOffer(item)} className="mt-auto inline-flex min-h-9 items-center justify-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground"><HandCoins className="h-3.5 w-3.5" />Make an offer</button>
+            : <p className="mt-auto rounded-lg border border-dashed border-border px-2 py-1.5 text-center text-[11px] text-muted-foreground">Open to offers. Visit this member's profile to make one.</p>)}
       </div>
     </article>
   );

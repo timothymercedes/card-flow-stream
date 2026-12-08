@@ -2,6 +2,10 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
+## Owner corrections — Dec 8, 20:48 UTC
+A progress summary misstated requirements 3, 7, 12, 16, 18 and 19. The rows below were reconciled line by line against the master document and clarifications, which stay authoritative. Summaries to the owner must quote the documents' own lists, never a shortened interpretation.
+Do not stop between requirements to ask which approved one is next: security package preserved for separate approval, then all remaining Phase 1 (starting with counteroffer workflows and Vault offer checkout), then all 20 Phase 2 automatically, freeze, audit, QA, documentation. Pause only for assets, unresolved material business decisions, significant technical blockers or separate production approvals.
+
 ## Status definitions
 Not Started; In Progress; Partially Implemented; Implemented but Untested; Tested in Isolation; Ready for Production Approval; Deployed and Verified.
 “Tested in Isolation” is not full end-to-end completion. No live release is authorised.
@@ -23,7 +27,7 @@ Not Started; In Progress; Partially Implemented; Implemented but Untested; Teste
 |3|Clickable cart products|Partially Implemented — existing work preserved; final end-to-end QA remains|
 |4|Public Vault discovery|Partially Implemented — existing work preserved; Phase 2 placement changes|
 |5|Vault financial privacy|Tested in Isolation — privacy candidates unapplied; all-merchandise trade parity remains|
-|6|Individual/whole-Vault offers|Partially Implemented — isolated rules; screens/payment integration remain|
+|6|Individual/whole-Vault offers|Partially Implemented — make-offer, answer, counter, withdraw screens for buyer and owner built (Dec 8, 21:00 UTC) on the rehearsed rules; Vault offer checkout (server-created order, cart, payment) is the next task; signed-in action proof needs the private backend|
 |7|Profile Vault tab|Partially Implemented — existing work preserved; final privacy/QA proof remains|
 |8|Vault hearts/notices|Tested in Isolation — UI and release verification remain|
 |9|Seller-paid processing|Partially Implemented — actual provider-fee reconciliation/legal review remain|
@@ -31,7 +35,7 @@ Not Started; In Progress; Partially Implemented; Implemented but Untested; Teste
 |11|Protection Reserve|Tested in Isolation — activation requires separate approval|
 |12|Owner reserve dashboard|Implemented but Untested — owner-authenticated workflow remains|
 |13|Bulk Vault offer controls|Implemented but Untested — saving and privacy tests remain|
-|14|Seller Hub Offers & Sales|Partially Implemented — counters/history and complete workflows remain|
+|14|Seller Hub Offers & Sales|Implemented but Untested — seller Counter, buyer accept/decline at the shown price, countdowns, offer history and item-page notice built (Dec 8, 21:00 UTC); pages verified loading signed-in; the counter step itself is unapplied, so a real counter round-trip needs the private backend|
 |15|Cancel then separately repost|Partially Implemented — atomic rules/workflows remain|
 |16|Recently Sold|Tested in Isolation — release/UI end-to-end verification remain|
 |17|Trending|Partially Implemented — existing work preserved; complete filtering/manipulation testing remains|
@@ -41,23 +45,23 @@ Not Started; In Progress; Partially Implemented; Implemented but Untested; Teste
 |---|---|---|
 |1|Entire existing homepage display to Marketplace|Not Started|
 |2|Navigation / grouped More menu|Not Started|
-|3|Community-first customizable default homepage|Not Started|
+|3|Default homepage, exact default order: Community, Trending, Live Now, Reels, Recently Sold, Recommended For You; members reorder/hide; Trending covers all eligible merchandise and divisions (not only cards); no other standalone sections; Customize Home shortcut|Not Started|
 |4|Account-synced Appearance & Layout|Not Started|
 |5|Distinct global/Marketplace smart search|Not Started|
 |6|Privacy-revocable automatic Community activity|Not Started|
-|7|Centralized Notification Center|Not Started|
+|7|Notification Center: All, Unread, Social, Orders, Live, Offers, Trades, Account; Vault activity notices; real-time unread counts, direct links, grouping, mark one/all read, clear eligible, push/email/in-app preferences, Quiet hours and Do Not Disturb, Requirement 11 alerts; essential notices always delivered|Not Started|
 |8|Existing chat upgrades, groups, licensed GIFs, multimedia|Not Started|
 |9|Group Flex Live / three enforced audiences / consent|Not Started|
 |10|Eight permission-checked universal Create options|Not Started|
 |11|Platform-wide personalization and explicit exclusions|Not Started|
-|12|Private synchronized Saved center|Not Started|
+|12|Universal Saved Center under More: Marketplace, PB Store, PB Bazaar, eligible Vault items, eligible PB Trade items, Community posts, Reels, upcoming live shows, saved searches, private custom collections; optional alerts (price reductions, restocks, trade availability, auction activity); Sold status; privacy controls; bookmarks separate from reactions; cross-device sync|Not Started|
 |13|Profile organization and privacy-preserving media|Not Started|
 |14|Searchable Settings & Privacy center|Not Started|
 |15|Premium design, performance, mobile/accessibility|Not Started|
-|16|Your Activity / private autosaved drafts and recovery|Not Started|
+|16|Your Activity under More: Post, Reel, Listing and Vault entry drafts (no trade-offer drafts); recently viewed products/stores/eligible Vault items; recent searches; active carts; video continuation; saved and scheduled shows; autosave, interrupted-upload and after-close recovery, private storage, cross-device sync, individual/complete history deletion, tracking preferences; revalidate before resuming transactions|Not Started|
 |17|Optional onboarding / permanently dismissed banner|Not Started|
-|18|Existing Rewards audit/repair, unchanged rules/progression|Not Started|
-|19|Complete Arena retirement, preserved historical data|Not Started|
+|18|Rewards functional audit AND repair (not display only): Daily Crate, daily login recognition, XP, levels, lifetime XP, streaks, daily/weekly quests, achievements, badges, titles, frames, themes, leaderboards, seasonal events, reward wheels, distribution, redemption and equipping; document rules first; no changes to probabilities/thresholds/resets; digital non-cash; separate from staff time tracking|Not Started|
+|19|PB Arena retirement after dependency review: navigation, More, public routes, direct links, APIs, backend entry points, search, homepage discovery, recommendations, notifications, automatic activity, active quests, challenges, scheduled jobs, sync tasks, background processes, promotional materials; archive history; keep earned XP/achievements/badges/cosmetics and shared functionality used by Vault, PB Trade and Rewards; no replacement game|Not Started|
 |20|Official branding / native icons and configurations|Not Started — request owner artwork when this stage begins|
 
 ## Final acceptance checklist

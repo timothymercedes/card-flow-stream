@@ -5,6 +5,7 @@ import { Loader2, Lock } from "lucide-react";
 import { getProfileVault } from "@/lib/vaultPublic.functions";
 import { vaultCategories, vaultCategoryKey } from "@/lib/vaultPublic";
 import { VaultItemCard } from "@/components/VaultItemCard";
+import { VaultOfferDialog, type VaultOfferTarget } from "@/components/VaultOfferDialog";
 
 type Loaded = Awaited<ReturnType<typeof getProfileVault>>;
 
@@ -14,9 +15,10 @@ export function ProfileVault({ username, viewerId }: { username: string; viewerI
   const [state, setState] = useState<Loaded | "loading" | "error">("loading");
   const [category, setCategory] = useState("all");
   const [offersOnly, setOffersOnly] = useState(false);
+  const [offerTarget, setOfferTarget] = useState<VaultOfferTarget | null>(null);
   useEffect(() => {
     let live = true;
-    setState("loading"); setCategory("all"); setOffersOnly(false);
+    setState("loading"); setCategory("all"); setOffersOnly(false); setOfferTarget(null);
     load({ data: { username } }).then((r) => { if (live) setState(r); }, () => { if (live) setState("error"); });
     return () => { live = false; };
   }, [username, viewerId, load]);
@@ -47,9 +49,15 @@ export function ProfileVault({ username, viewerId }: { username: string; viewerI
         {categories.map((c) => <button key={c.key} type="button" aria-pressed={category === c.key} onClick={() => setCategory(c.key)} className={`pb-chip shrink-0 ${category === c.key ? "bg-primary text-primary-foreground" : ""}`}>{c.label} <span className="tabular-nums opacity-70">{c.count}</span></button>)}
         <button type="button" aria-pressed={offersOnly} onClick={() => setOffersOnly((v) => !v)} className={`pb-chip shrink-0 ${offersOnly ? "bg-primary text-primary-foreground" : ""}`}>Accepting offers</button>
       </div>
-      {state.wholeVaultOffers === true && !state.mine && <p className="rounded-lg border border-border p-3 text-xs text-muted-foreground">This member is open to offers for their whole eligible collection. Whole-collection offers are not switched on yet.</p>}
+      {state.wholeVaultOffers === true && !state.mine && (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border p-3">
+          <p className="min-w-0 text-xs text-muted-foreground">This member is open to offers for their whole eligible collection.</p>
+          {viewerId && items[0] && <button type="button" onClick={() => setOfferTarget({ ownerId: items[0]!.ownerId, ownerName: username, cardId: null, itemName: null })} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Offer for all</button>}
+        </div>
+      )}
       {shown.length === 0 ? <p className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">No items match these filters.</p>
-        : <div className="pb-product-grid">{shown.map((i) => <VaultItemCard key={i.id} item={i} viewerId={viewerId} heartsOn={state.heartsOn} showOwner={false} />)}</div>}
+        : <div className="pb-product-grid">{shown.map((i) => <VaultItemCard key={i.id} item={i} viewerId={viewerId} heartsOn={state.heartsOn} showOwner={false} onOffer={(it) => setOfferTarget({ ownerId: it.ownerId, ownerName: username, cardId: it.id, itemName: it.name })} />)}</div>}
+      <VaultOfferDialog target={offerTarget} onClose={() => setOfferTarget(null)} />
     </section>
   );
 }

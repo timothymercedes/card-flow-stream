@@ -2,7 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { BellRing, Check, Clock, Loader2, RefreshCw, RotateCcw, X } from "lucide-react";
+import { BellRing, Check, Clock, Loader2, RefreshCw, Repeat2, RotateCcw, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { OfferCountdown } from "@/components/OfferCountdown";
+import { OfferHistory } from "@/components/OfferHistory";
+import { counterCheck } from "@/lib/listingCounter";
+import { sellerCounterOffer } from "@/lib/listingCounter.functions";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { SALES_TABS, tabCounts, type SalesRow, type SalesTab } from "@/lib/sellerSales";
@@ -21,7 +29,10 @@ const EMPTY: Record<SalesTab, string> = {
 export function SellerOffersSales({ sellerId }: { sellerId: string }) {
   const load = useServerFn(getSellerSales);
   const accept = useServerFn(sellerAcceptOffer), decline = useServerFn(sellerDeclineOffer), remind = useServerFn(sellerRemindBuyer);
-  const cancel = useServerFn(sellerCancelUnpaidSale), repost = useServerFn(sellerRepostItem);
+  const cancel = useServerFn(sellerCancelUnpaidSale), repost = useServerFn(sellerRepostItem), counter = useServerFn(sellerCounterOffer);
+  const [counterFor, setCounterFor] = useState<SalesRow | null>(null);
+  const [counterText, setCounterText] = useState("");
+  const counterState = counterFor ? counterCheck(counterFor.offeredCents ?? 0, counterText) : null;
   const [rows, setRows] = useState<SalesRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<SalesTab>("incoming");
@@ -88,7 +99,8 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                       {r.acceptedAt && <div><dt className="text-muted-foreground">Accepted</dt><dd>{when(r.acceptedAt)}</dd></div>}
                       {r.payBy && <div><dt className="text-muted-foreground">Pay by</dt><dd className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400"><Clock className="h-3 w-3" />{when(r.payBy)}</dd></div>}
                       {r.paidAt && <div><dt className="text-muted-foreground">Paid</dt><dd>{when(r.paidAt)}</dd></div>}
-                      {r.tab === "incoming" && r.offerExpiresAt && <div><dt className="text-muted-foreground">Offer ends</dt><dd>{when(r.offerExpiresAt)}</dd></div>}
+                      {r.counterCents != null && <div><dt className="text-muted-foreground">Your counteroffer</dt><dd className="font-bold text-primary">{money(r.counterCents)}</dd></div>}
+                      {r.tab === "incoming" && r.offerExpiresAt && <div><dt className="text-muted-foreground">{r.awaitingBuyer ? "Buyer answers within" : "Answer within"}</dt><dd className="font-semibold"><OfferCountdown to={r.offerExpiresAt} onExpire={() => void refresh()} compact /></dd></div>}
                     </dl>
                   </div>
                 </div>
@@ -97,8 +109,10 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                   <div className="mt-3 flex flex-wrap gap-2">
                     {r.tab === "incoming" && r.offerId && <>
                       <button type="button" disabled={!r.canAccept || busy === r.key} onClick={() => run(r.key, () => accept({ data: { offerId: r.offerId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50"><Check className="h-3.5 w-3.5" />Accept</button>
-                      <button type="button" disabled={busy === r.key} onClick={() => run(r.key, () => decline({ data: { offerId: r.offerId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><X className="h-3.5 w-3.5" />Decline</button>
-                      <button type="button" disabled title="Counteroffers on Marketplace items are prepared and wait for a database approval" className="inline-flex min-h-9 items-center rounded-lg border border-dashed border-border px-3 text-xs font-bold text-muted-foreground">Counter (not switched on yet)</button>
+                      <button type="button" disabled={busy === r.key} onClick={() => run(r.key, () => decline({ data: { offerId: r.offerId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><X className="h-3.5 w-3.5" />{r.awaitingBuyer ? "Withdraw and decline" : "Decline"}</button>
+                      {r.awaitingBuyer
+                        ? <span className="inline-flex min-h-9 items-center rounded-lg bg-muted px-3 text-xs font-semibold text-muted-foreground">Waiting for the buyer's answer</span>
+                        : <button type="button" disabled={!r.canCounter || busy === r.key} onClick={() => { setCounterText(""); setCounterFor(r); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><Repeat2 className="h-3.5 w-3.5" />Counter</button>}
                     </>}
                     {r.tab === "awaiting_payment" && r.orderId && <>
                       <button type="button" disabled={!r.canRemind || busy === r.key} onClick={() => run(r.key, () => remind({ data: { orderId: r.orderId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><BellRing className="h-3.5 w-3.5" />{r.canRemind ? "Send payment reminder" : "Reminder sent or not due"}</button>
@@ -110,6 +124,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                   </div>
                 )}
                 {r.cancelNote && <p className="mt-2 text-[11px] text-muted-foreground">{r.cancelNote}</p>}
+                {r.offerId && <OfferHistory offerId={r.offerId} viewer="seller" />}
                 {r.tab === "repost" && <p className="mt-2 text-[11px] text-muted-foreground">Not on sale. Reposting puts back the same listing with its original price, photos, description, condition, shipping and selling options.</p>}
               </li>
             ))}
@@ -146,6 +161,43 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
           </div>
         </div>
       )}
+      <Dialog open={!!counterFor} onOpenChange={(o) => { if (!o && busy === null) setCounterFor(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base">Send a counteroffer</DialogTitle>
+            <DialogDescription className="truncate">{counterFor?.title}</DialogDescription>
+          </DialogHeader>
+          {counterFor && (
+            <form className="space-y-3" onSubmit={(e) => {
+              e.preventDefault();
+              if (!counterState?.ok) return;
+              const r = counterFor, cents = counterState.cents;
+              void run(r.key, () => counter({ data: { offerId: r.offerId!, cents } })).then(() => setCounterFor(null));
+            }}>
+              <dl className="grid grid-cols-2 gap-2 text-xs">
+                <div><dt className="text-muted-foreground">Buyer's offer</dt><dd className="font-semibold">{money(counterFor.offeredCents)}</dd></div>
+                <div><dt className="text-muted-foreground">Listed price</dt><dd className="font-semibold">{money(counterFor.listedCents)}</dd></div>
+              </dl>
+              <div>
+                <Label htmlFor="seller-counter-price">Your price (USD)</Label>
+                <Input id="seller-counter-price" inputMode="decimal" autoComplete="off" placeholder="0.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} aria-describedby="seller-counter-help" />
+                <p id="seller-counter-help" className={`mt-1 text-[11px] ${counterText && counterState && !counterState.ok ? "text-destructive" : "text-muted-foreground"}`}>
+                  {counterText && counterState && !counterState.ok ? counterState.message : "Must be higher than the buyer's offer."}
+                </p>
+              </div>
+              <ul className="list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
+                <li>The buyer gets the same amount of time to answer that they chose for their offer.</li>
+                <li>If the buyer accepts, the item is held for them right away and they have 30 minutes to pay. You do not need to accept again.</li>
+                <li>Until the buyer answers you can withdraw by declining the offer.</li>
+              </ul>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setCounterFor(null)}>Cancel</Button>
+                <Button type="submit" disabled={!counterState?.ok || busy !== null}>{busy === counterFor.key ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />Sending…</> : "Send counteroffer"}</Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

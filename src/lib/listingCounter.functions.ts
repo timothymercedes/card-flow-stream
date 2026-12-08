@@ -1,0 +1,36 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { COUNTER_MAX_CENTS } from "./listingCounter";
+
+const offer = z.object({ offerId: z.string().uuid() });
+
+/** Seller sends a counteroffer on a Marketplace offer. */
+export const sellerCounterOffer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => offer.extend({ cents: z.number().int().positive().max(COUNTER_MAX_CENTS) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { counterAsSeller } = await import("./listingCounter.server");
+    return counterAsSeller(context.supabase, data.offerId, data.cents);
+  });
+
+/** Buyer accepts (at the exact price they were shown) or declines a seller's counteroffer. */
+export const buyerAnswerCounter = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => offer.extend({ agree: z.boolean(), expectedCents: z.number().int().positive().max(COUNTER_MAX_CENTS).nullable() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { answerCounterAsBuyer } = await import("./listingCounter.server");
+    return answerCounterAsBuyer(context.supabase, data.offerId, data.agree, data.expectedCents);
+  });
+
+/** The signed-in buyer's own Marketplace offers. */
+export const getMyListingOffers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { loadBuyerOffers } = await import("./listingCounter.server");
+  return loadBuyerOffers(context.supabase, context.userId);
+});
+
+/** The negotiation record of one offer, readable only by its buyer and seller. */
+export const getOfferHistory = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => offer.parse(i))
+  .handler(async ({ data, context }) => {
+    const { loadOfferHistory } = await import("./listingCounter.server");
+    return loadOfferHistory(context.supabase, data.offerId);
+  });

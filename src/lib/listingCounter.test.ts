@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { buyerAnswerResult, buyerOfferState, counterCheck, counterWindowHours, sellerCounterResult } from "./listingCounter";
+
+describe("Marketplace counteroffers", () => {
+  it("a counteroffer must be higher than the buyer's offer", () => {
+    expect(counterCheck(4000, "40.00").ok).toBe(false);
+    expect(counterCheck(4000, "39.99").ok).toBe(false);
+    expect(counterCheck(4000, "40.01")).toEqual({ ok: true, cents: 4001 });
+  });
+  it("refuses anything that is not a plain dollars-and-cents price", () => {
+    for (const bad of ["", "abc", "-50", "45.999", "1e3", "45,00"]) expect(counterCheck(100, bad).ok).toBe(false);
+  });
+  it("keeps the response length the buyer chose: 1, 2, 6, 12 or 24 hours, never 48", () => {
+    const at = "2026-12-08T10:00:00Z";
+    expect(counterWindowHours(at, "2026-12-08T11:00:00Z")).toBe(1);
+    expect(counterWindowHours(at, "2026-12-08T16:00:00Z")).toBe(6);
+    expect(counterWindowHours(at, "2026-12-09T10:00:00Z")).toBe(24);
+    expect(counterWindowHours(at, "2026-12-10T10:00:00Z")).toBe(24);
+  });
+  it("only the database's yes counts as a sent counteroffer", () => {
+    expect(sellerCounterResult({ ok: true }).ok).toBe(true);
+    expect(sellerCounterResult(null).ok).toBe(false);
+    expect(sellerCounterResult({ ok: "true" }).ok).toBe(false);
+    expect(sellerCounterResult({ ok: false, reason: "being_purchased" }).message).toMatch(/Another buyer is paying/);
+  });
+  it("a buyer is never told a changed price was accepted", () => {
+    const r = buyerAnswerResult({ ok: false, reason: "amount_changed", counter_amount: 55 }, true);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/not charged/);
+  });
+  it("accepting a counteroffer starts the 30-minute payment window", () => {
+    expect(buyerAnswerResult({ ok: true }, true).message).toMatch(/30 minutes/);
+    expect(buyerAnswerResult({ ok: true }, false).message).toBe("Counteroffer declined.");
+  });
+  it("an open offer past its time shows as expired, and accepted is not paid until the order is", () => {
+    const now = Date.parse("2026-12-08T12:00:00Z");
+    expect(buyerOfferState({ status: "countered", expires_at: "2026-12-08T11:59:00Z" }, false, now)).toBe("expired");
+    expect(buyerOfferState({ status: "countered", expires_at: "2026-12-08T13:00:00Z" }, false, now)).toBe("counter");
+    expect(buyerOfferState({ status: "accepted" }, false, now)).toBe("accepted");
+    expect(buyerOfferState({ status: "accepted" }, true, now)).toBe("paid");
+  });
+});

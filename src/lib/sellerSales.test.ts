@@ -17,6 +17,15 @@ describe("Seller Hub offers and sales", () => {
     expect(offerTab({ ...o, status: "expired" }, now)).toBe("expired");
     expect(offerTab({ ...o, status: "cancelled" }, now)).toBe("cancelled");
   });
+  it("a counteroffer waits with the open offers and the buyer's old price can no longer be accepted", () => {
+    const o = { id: "c1", listing_id: "l1", buyer_id: buyer, amount: 60, counter_amount: 75, status: "countered", created_at: minsAgo(5), expires_at: new Date(now + 3_600_000).toISOString() };
+    const open = { ...listing, closed_at: null, closed_by: null, closed_winner_id: null };
+    const [row] = buildSalesRows({ sellerId: seller, offers: [o], orders: [], listings: [open], buyerNames: {}, lastReminders: {}, nowMs: now });
+    expect(row).toMatchObject({ tab: "incoming", offeredCents: 6000, counterCents: 7500, awaitingBuyer: true, canAccept: false, canCounter: false, canDecline: true });
+    const [pending] = buildSalesRows({ sellerId: seller, offers: [{ ...o, status: "pending", counter_amount: null }], orders: [], listings: [open], buyerNames: {}, lastReminders: {}, nowMs: now });
+    expect(pending).toMatchObject({ canAccept: true, canCounter: true, awaitingBuyer: false, counterCents: null });
+    expect(offerTab({ ...o, expires_at: minsAgo(1) }, now)).toBe("expired");
+  });
   it("an unpaid order is never a completed sale", () => {
     expect(orderTab(order)).toBe("awaiting_payment");
     expect(orderTab({ ...order, payment_status: "paid" })).toBe("completed");

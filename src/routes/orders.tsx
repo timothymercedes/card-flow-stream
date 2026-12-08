@@ -18,6 +18,8 @@ import { WatchTutorial } from "@/components/WatchTutorial";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { MyOffers } from "@/components/MyOffers";
+import { MyListingOffers } from "@/components/MyListingOffers";
+import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { StripeCheckout } from "@/components/StripeCheckout";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
 import { useServerFn } from "@tanstack/react-start";
@@ -177,6 +179,8 @@ function Orders() {
         <div className="mb-4 space-y-4">
           <SellerOffersInbox />
           <MyOffers />
+          {user && <MyListingOffers buyerId={user.id} />}
+          {user && <VaultOffersPanel userId={user.id} side="buyer" />}
         </div>
         <div className="sticky top-0 z-20 -mx-4 mb-3 flex flex-wrap gap-1.5 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
           {([

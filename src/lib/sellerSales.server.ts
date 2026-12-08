@@ -28,7 +28,7 @@ async function lastReminders(admin: Db, orders: Array<{ id: string; buyer_id: st
 export async function loadSellerSales(db: Db, admin: Db, sellerId: string, nowMs = Date.now()): Promise<{ rows: SalesRow[]; failed: boolean }> {
   const since = new Date(nowMs - 120 * 86_400_000).toISOString();
   const [offers, orders, waiting] = await Promise.all([
-    db.from("offers").select("id,listing_id,buyer_id,buyer_username,amount,status,created_at,expires_at").eq("seller_id", sellerId).gte("created_at", since).order("created_at", { ascending: false }).limit(300),
+    db.from("offers").select("*").eq("seller_id", sellerId).gte("created_at", since).order("created_at", { ascending: false }).limit(300),
     db.from("orders").select(ORDER_COLS).eq("seller_id", sellerId).not("listing_id", "is", null).is("stream_id", null).gte("created_at", since).order("created_at", { ascending: false }).limit(300),
     db.from("listings").select(LISTING_COLS).eq("seller_id", sellerId).eq("product_details->repost->>eligible", "true").limit(200),
   ]);
@@ -57,7 +57,7 @@ export async function acceptOfferAsSeller(db: Db, offerId: string): Promise<Resu
 }
 
 export async function declineOfferAsSeller(db: Db, sellerId: string, offerId: string): Promise<Result> {
-  const { data, error } = await db.from("offers").update({ status: "rejected" }).eq("id", offerId).eq("seller_id", sellerId).eq("status", "pending").select("id");
+  const { data, error } = await db.from("offers").update({ status: "rejected" }).eq("id", offerId).eq("seller_id", sellerId).in("status", ["pending", "countered"]).select("id");
   if (error) return { ok: false, message: "The offer could not be declined. Nothing was changed." };
   if (!data?.length) return { ok: false, message: "This offer is no longer waiting for an answer." };
   return { ok: true, message: "Offer declined." };

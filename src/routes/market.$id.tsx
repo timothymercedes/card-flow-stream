@@ -578,6 +578,16 @@ function ListingDetail() {
           );
         })()}
 
+        {!isSeller && !closed && profile && (() => {
+          const c = offers.find((o) => o.buyer_id === profile.id && o.status === "countered" && Number(o.counter_amount) > 0 && Date.parse(o.expires_at) > Date.now());
+          return c ? (
+            <div data-testid="listing-counter-notice" className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
+              <p className="font-semibold">The seller sent you a counteroffer of ${Number(c.counter_amount).toFixed(2)}.</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Your offer was ${Number(c.amount).toFixed(2)}. Accept or decline it before it expires.</p>
+              <Button asChild size="sm" className="mt-2"><Link to="/orders">Answer counteroffer</Link></Button>
+            </div>
+          ) : null;
+        })()}
         {isSeller && offers.length > 0 && (
           <div className="mt-4">
             <h2 className="mb-2 text-sm font-bold">Offers</h2>
@@ -586,7 +596,7 @@ function ListingDetail() {
                 <div key={o.id} className="flex items-center justify-between pb-panel p-3 text-sm">
                   <div>
                     <p className="font-semibold">@{o.buyer_username} — ${Number(o.amount).toFixed(0)}</p>
-                    <p className="text-[10px] capitalize text-muted-foreground">{o.status}</p>
+                    <p className="text-[10px] capitalize text-muted-foreground">{o.status === "countered" && Number(o.counter_amount) > 0 ? `You countered at $${Number(o.counter_amount).toFixed(2)} — waiting for the buyer` : o.status}</p>
                   </div>
                   {o.status === "pending" && !closed && (
                     <div className="flex gap-1">

@@ -4,6 +4,11 @@
 - [x] Stage 1 development: Break Wheel part 11, protected app controls and secure feature-disable added; eleven-part SQL rehearsal 400/400, application tests 2,141 passed / 9 skipped.
 - [ ] Stage 1 final end-to-end readiness: requires a private isolated app/backend for authenticated draw → UI readback; nothing live applied.
 - [ ] Stage 2: finish Phase 1 outstanding workflows and integration evidence (see master checklist).
+  - [x] Checklist reconciled with the owner's Dec 8 20:48 corrections (homepage sections, notification categories, Saved, drafts, Rewards repair, Arena scope).
+  - [x] Marketplace counteroffer screens (seller Counter, buyer answer, countdowns, history).
+  - [x] Vault offer negotiation screens (make, answer, counter, withdraw; item and whole collection).
+  - [ ] NEXT: Vault offer checkout — server-created order for the agreed amount, cart entry, payment, release on timeout.
+  - [ ] Then: Vault hearts notices, Live Smart Checkout, address validation, seller-paid fee reconciliation, cancel-then-repost dialogs, Vault restore staff screen, Admin filters/exports, Recently Sold/Trending screens.
 - [ ] Stage 3: implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
 - Production publication, shared database changes, real payments and store releases require separate Owner approval.

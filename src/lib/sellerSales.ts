@@ -25,7 +25,7 @@ export const REMINDER_GAP_MINUTES = OFFER_PAY_WINDOW_MINUTES;
 /** A reminder is pointless in the last minutes of the window or before the buyer has had a moment to pay. */
 export const REMINDER_EARLIEST_MINUTES = 5;
 
-export type OfferLike = { id: string; listing_id: string; buyer_id: string; amount: number | string; status: string; created_at: string; expires_at?: string | null; buyer_username?: string | null };
+export type OfferLike = { id: string; listing_id: string; buyer_id: string; amount: number | string; status: string; created_at: string; expires_at?: string | null; buyer_username?: string | null; counter_amount?: number | string | null };
 export type OrderLike = { id: string; listing_id: string | null; buyer_id: string | null; amount: number | string; shipping_amount?: number | string | null; status: string | null; payment_status: string | null; created_at: string; paid_at?: string | null; title?: string | null; item_image_url?: string | null; stream_id?: string | null; idempotency_key?: string | null };
 export type ListingLike = { id: string; title?: string | null; image_url?: string | null; price?: number | string | null; buy_now_price?: number | string | null; closed_at?: string | null; closed_by?: string | null; closed_winner_id?: string | null; expires_at?: string | null; product_details?: unknown };
 
@@ -34,7 +34,8 @@ const ms = (v: string | null | undefined) => { const n = v ? Date.parse(v) : NaN
 
 export function offerTab(o: OfferLike, nowMs: number): SalesTab | null {
   switch (o.status) {
-    case "pending": { const exp = ms(o.expires_at); return exp !== null && exp <= nowMs ? "expired" : "incoming"; }
+    // A counteroffer the buyer has not answered stays with the open offers until its time runs out.
+    case "pending": case "countered": { const exp = ms(o.expires_at); return exp !== null && exp <= nowMs ? "expired" : "incoming"; }
     case "accepted": return "accepted";
     case "rejected": return "declined";
     case "expired": return "expired";
@@ -113,6 +114,7 @@ export type SalesRow = {
   title: string; imageUrl: string | null; buyerName: string | null;
   listedCents: number | null; offeredCents: number | null; acceptedCents: number | null; paidItemCents: number | null;
   paymentStatus: string | null; createdAt: string; acceptedAt: string | null; payBy: string | null; paidAt: string | null; offerExpiresAt: string | null;
+  counterCents: number | null; awaitingBuyer: boolean; canCounter: boolean;
   canAccept: boolean; canDecline: boolean; canRemind: boolean; canCancel: boolean; cancelNote: string | null; canRepost: boolean;
 };
 
@@ -122,18 +124,21 @@ export function buildSalesRows(input: { sellerId: string; offers: OfferLike[]; o
   const offerIds = new Set(input.offers.map((o) => o.id));
   const listed = (l: ListingLike | null | undefined) => { const c = cents(l?.buy_now_price) || cents(l?.price); return c > 0 ? c : null; };
   const rows: SalesRow[] = [];
-  const base = { listedCents: null, offeredCents: null, acceptedCents: null, paidItemCents: null, paymentStatus: null, acceptedAt: null, payBy: null, paidAt: null, offerExpiresAt: null, canAccept: false, canDecline: false, canRemind: false, canCancel: false, cancelNote: null, canRepost: false } as const;
+  const base = { listedCents: null, offeredCents: null, acceptedCents: null, paidItemCents: null, paymentStatus: null, acceptedAt: null, payBy: null, paidAt: null, offerExpiresAt: null, counterCents: null, awaitingBuyer: false, canCounter: false, canAccept: false, canDecline: false, canRemind: false, canCancel: false, cancelNote: null, canRepost: false } as const;
   for (const o of input.offers) {
     const tab = offerTab(o, nowMs); if (!tab) continue;
     const l = listings.get(o.listing_id) ?? null;
     const order = input.orders.find((r) => r.id === o.id) ?? null;
     const accepted = o.status === "accepted";
+    const countered = o.status === "countered";
     rows.push({ ...base, key: `offer:${o.id}`, tab, listingId: o.listing_id, offerId: o.id, orderId: order?.id ?? null,
       title: l?.title ?? order?.title ?? "Item", imageUrl: l?.image_url ?? order?.item_image_url ?? null, buyerName: input.buyerNames[o.buyer_id] ?? o.buyer_username ?? null,
       listedCents: listed(l), offeredCents: cents(o.amount), acceptedCents: accepted ? cents(o.amount) : null,
       paymentStatus: accepted ? (order?.payment_status ?? "awaiting_payment") : null, createdAt: o.created_at,
       acceptedAt: accepted && l?.closed_by === "offer" ? l.closed_at ?? null : null, offerExpiresAt: o.expires_at ?? null, paidAt: order?.paid_at ?? null,
-      canAccept: tab === "incoming" && !l?.closed_at, canDecline: tab === "incoming" });
+      counterCents: countered && cents(o.counter_amount) > 0 ? cents(o.counter_amount) : null, awaitingBuyer: tab === "incoming" && countered,
+      // The seller's own counter replaces the buyer's price, so the old price can no longer be accepted.
+      canAccept: tab === "incoming" && !countered && !l?.closed_at, canCounter: tab === "incoming" && !countered && !l?.closed_at, canDecline: tab === "incoming" });
   }
   for (const o of input.orders) {
     const tab = orderTab(o); if (!tab || !o.listing_id || o.stream_id) continue;
