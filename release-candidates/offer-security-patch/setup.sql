@@ -83,3 +83,37 @@ CREATE POLICY claims_seller_insert ON public.insurance_claims FOR INSERT TO auth
 CREATE POLICY claims_seller_select ON public.insurance_claims FOR SELECT TO authenticated USING (claimant_user_id = auth.uid());
 DROP TRIGGER IF EXISTS trg_claim_status_sync ON public.insurance_claims;
 CREATE TRIGGER trg_claim_status_sync AFTER INSERT OR UPDATE OF status ON public.insurance_claims FOR EACH ROW EXECUTE FUNCTION public.sync_order_insurance_status();
+
+-- Live row rules on the prize wheel, cancellation requests, receipts and staff roles, read (read-only) on Dec 8 2026.
+ALTER TABLE public.spin_wheels ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Host creates wheel" ON public.spin_wheels FOR INSERT TO public WITH CHECK (auth.uid() = seller_id AND EXISTS (SELECT 1 FROM public.live_streams ls WHERE ls.id = spin_wheels.stream_id AND ls.seller_id = auth.uid()));
+CREATE POLICY "Host or live viewers view wheel" ON public.spin_wheels FOR SELECT TO authenticated USING (auth.uid() = seller_id OR EXISTS (SELECT 1 FROM public.live_streams ls WHERE ls.id = spin_wheels.stream_id AND ls.status = 'live'));
+CREATE POLICY "Host updates wheel" ON public.spin_wheels FOR UPDATE TO public USING (auth.uid() = seller_id);
+CREATE POLICY "Viewer triggers allowed spin" ON public.spin_wheels FOR UPDATE TO authenticated USING (auth.uid() IS NOT NULL AND viewer_can_spin = true AND is_open = true AND is_spinning = false)
+  WITH CHECK (auth.uid() IS NOT NULL AND viewer_can_spin = true AND is_open = true AND seller_id = (SELECT sw.seller_id FROM public.spin_wheels sw WHERE sw.id = spin_wheels.id));
+DROP TRIGGER IF EXISTS trg_spin_wheels_restrict_viewer ON public.spin_wheels;
+CREATE TRIGGER trg_spin_wheels_restrict_viewer BEFORE UPDATE ON public.spin_wheels FOR EACH ROW EXECUTE FUNCTION public.spin_wheels_restrict_viewer_update();
+ALTER TABLE public.wheel_slots ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Host deletes slots" ON public.wheel_slots FOR DELETE TO public USING (EXISTS (SELECT 1 FROM public.spin_wheels w WHERE w.id = wheel_slots.wheel_id AND w.seller_id = auth.uid()));
+CREATE POLICY "Host inserts slots" ON public.wheel_slots FOR INSERT TO public WITH CHECK (EXISTS (SELECT 1 FROM public.spin_wheels w WHERE w.id = wheel_slots.wheel_id AND w.seller_id = auth.uid()));
+CREATE POLICY "Host updates slots" ON public.wheel_slots FOR UPDATE TO public USING (EXISTS (SELECT 1 FROM public.spin_wheels w WHERE w.id = wheel_slots.wheel_id AND w.seller_id = auth.uid()));
+CREATE POLICY "Wheel slots follow wheel visibility" ON public.wheel_slots FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.spin_wheels w WHERE w.id = wheel_slots.wheel_id));
+ALTER TABLE public.wheel_spins ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Host or participants view spins" ON public.wheel_spins FOR SELECT TO authenticated USING (auth.uid() = triggered_by_id OR auth.uid() = winner_id OR EXISTS (SELECT 1 FROM public.spin_wheels w WHERE w.id = wheel_spins.wheel_id AND w.seller_id = auth.uid()));
+CREATE POLICY "Host records spin" ON public.wheel_spins FOR INSERT TO public WITH CHECK (EXISTS (SELECT 1 FROM public.spin_wheels w WHERE w.id = wheel_spins.wheel_id AND w.seller_id = auth.uid()));
+ALTER TABLE public.order_cancellations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY participants_create_cancellation ON public.order_cancellations FOR INSERT TO public WITH CHECK (auth.uid() = requested_by AND EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_cancellations.order_id AND (o.buyer_id = auth.uid() OR o.seller_id = auth.uid())));
+CREATE POLICY participants_update_cancellation ON public.order_cancellations FOR UPDATE TO public USING (EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_cancellations.order_id AND (o.buyer_id = auth.uid() OR o.seller_id = auth.uid())) OR public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'owner'::public.app_role));
+CREATE POLICY participants_view_cancellations ON public.order_cancellations FOR SELECT TO public USING (EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_cancellations.order_id AND (o.buyer_id = auth.uid() OR o.seller_id = auth.uid())) OR public.has_role(auth.uid(), 'admin'::public.app_role) OR public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'moderator'::public.app_role) OR public.has_role(auth.uid(), 'support'::public.app_role));
+DROP TRIGGER IF EXISTS trg_cancellations_trusted_seller ON public.order_cancellations;
+CREATE TRIGGER trg_cancellations_trusted_seller AFTER INSERT OR UPDATE OF status ON public.order_cancellations FOR EACH ROW EXECUTE FUNCTION public.trg_reevaluate_trusted_seller();
+DROP TRIGGER IF EXISTS trg_update_order_cancellations ON public.order_cancellations;
+CREATE TRIGGER trg_update_order_cancellations BEFORE UPDATE ON public.order_cancellations FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+ALTER TABLE public.receipts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Receipt parties view" ON public.receipts FOR SELECT TO public USING (auth.uid() = buyer_id OR auth.uid() = seller_id);
+CREATE POLICY "Sellers create receipts" ON public.receipts FOR INSERT TO authenticated WITH CHECK (auth.uid() = seller_id AND EXISTS (SELECT 1 FROM public.orders o WHERE o.seller_id = auth.uid() AND o.buyer_id = receipts.buyer_id));
+DO $d$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.notifications'::regclass AND tgfoid = 'public.notifications_validate_insert'::regproc) THEN
+    CREATE TRIGGER trg_notifications_validate BEFORE INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.notifications_validate_insert();
+  END IF;
+END $d$;

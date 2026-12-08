@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rehearses the standalone five-part security patch (offers, bids, giveaways, tips, insurance claims) on a throwaway local Postgres built from the
+# Rehearses the standalone ten-part security patch (offers, bids, giveaway draws, tips, insurance claims, giveaway redraws, prize wheel,
+# cancellation requests, receipts, giveaway prize orders) on a throwaway local Postgres built from the
 # structure-only snapshot of the live database (real columns and functions, no live rows). The shared database
 # is never contacted: all managed connection settings are removed and the server listens on a socket only.
 set -euo pipefail
@@ -41,9 +42,29 @@ $P -v ON_ERROR_STOP=1 -f 02_listing_bids_browser_guard.sql
 $P -v ON_ERROR_STOP=1 -f 03_giveaways_server_draw.sql
 $P -v ON_ERROR_STOP=1 -f 04_stream_tips_browser_guard.sql
 $P -v ON_ERROR_STOP=1 -f 05_insurance_claims_browser_guard.sql
+# The two functions part 10 replaces are, in this rehearsal, byte-for-byte the ones on the live site (fingerprints read from the live database on Dec 8 2026).
+LIVE="orders_guard_client_insert=f68c12ec75fd0cd3811571f3f0defa35 create_giveaway_order=043ad4c504f0dc1037c22a0e8df81c6a spin_wheels_restrict_viewer_update=5c19f41cef2866b110014f81cf4df7e2 notify_user=cf5fbb7b603ac953bcbc4c492b805abe"
+hashes() { for pair in $LIVE; do f=${pair%%=*}; h=${pair##*=}; got=$($P -At -c "select md5(pg_get_functiondef(oid)) from pg_proc where proname = '$f' and pronamespace = 'public'::regnamespace")
+  $P -c "INSERT INTO public.t_results(name, ok) VALUES ('$1 $f is byte-for-byte the live function -> ' || '$got', '$got' = '$h')" >/dev/null; done; }
+hashes "LIVE.before"
+POL="select md5(string_agg(tablename || policyname || cmd || roles::text || coalesce(qual,'') || coalesce(with_check,''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'public' and tablename in ('spin_wheels','wheel_slots','wheel_spins','order_cancellations','receipts','orders','giveaways','giveaway_entries','offers','listing_bids','stream_tips','insurance_claims')"
+POL_BEFORE=$($P -At -c "$POL")
+$P -v ON_ERROR_STOP=1 -f 06_giveaway_redraws.sql
+$P -v ON_ERROR_STOP=1 -f 07_prize_wheel_server_spin.sql
+$P -v ON_ERROR_STOP=1 -f 08_order_cancellations_browser_guard.sql
+$P -v ON_ERROR_STOP=1 -f 09_receipts_browser_guard.sql
+$P -v ON_ERROR_STOP=1 -f 10_giveaway_prize_orders.sql
 $M -f scenarios-after.sql >/dev/null
+$M -f scenarios-after-2.sql >/dev/null
 . ./races.sh
+# Every record written while the patch was on, fingerprinted row by row, must be identical after the undo.
+ROWS="select md5(coalesce(string_agg(x, '|' order by x), '')) from (select 'r' || t::text x from public.giveaway_redraw_requests t union all select 'a' || t::text from public.giveaway_redraw_approvers t union all select 'd' || t::text from public.wheel_spin_draws t union all select 'p' || t::text from public.giveaway_prize_orders t union all select 's' || t::text from public.wheel_spins t union all select 'o' || t::text from public.orders t union all select 'g' || t::text from public.giveaways t union all select 'c' || t::text from public.order_cancellations t union all select 'e' || t::text from public.receipts t union all select 'f' || t::text from public.offers t union all select 'b' || t::text from public.listing_bids t union all select 'l' || t::text from public.audit_log t union all select 'n' || t::text from public.notifications t) q"
+ROWS_BEFORE=$($P -At -c "$ROWS")
 $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null
+ROWS_AFTER=$($P -At -c "$ROWS"); POL_AFTER=$($P -At -c "$POL")
+$P -c "INSERT INTO public.t_results(name, ok) VALUES ('UNDO.rows every record in 13 tables is identical, row for row, before and after the undo', '$ROWS_BEFORE' = '$ROWS_AFTER' AND length('$ROWS_BEFORE') = 32)" >/dev/null
+$P -c "INSERT INTO public.t_results(name, ok) VALUES ('UNDO.rules the row rules on 12 tables are identical to the ones before the patch (the removed wheel rule is back word for word)', '$POL_BEFORE' = '$POL_AFTER' AND length('$POL_BEFORE') = 32)" >/dev/null
+hashes "UNDO.after"
 $M -f scenarios-rollback.sql >/dev/null
 $P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,3) || '  ' || name from public.t_results ${ONLY:+where not ok} order by n"
 $P -At -c "select case when count(*) filter (where not ok) = 0 then 'ALL ' || count(*) || ' CHECKS PASSED' else count(*) filter (where not ok) || ' OF ' || count(*) || ' CHECKS FAILED' end from public.t_results"
