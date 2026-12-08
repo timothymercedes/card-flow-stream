@@ -62,4 +62,4 @@ JF="set request.jwt.claims = '{\"role\":\"authenticated\",\"sub\":\"00000000-000
 ( $M -c "$J5 select public.accept_listing_offer('00000000-0000-0000-0000-000000003256');" >/dev/null 2>&1 ) &
 ( $M -c "$JF select public.place_listing_bid('00000000-0000-0000-0000-000000000255', 12);" >/dev/null 2>&1 ) &
 wait
-$M -c "SELECT public.t('R.10 an offer accepted at the same moment as the first bid: the item goes one way only, never both', 'service_role', NULL, \$q\$SELECT ((closed_by = 'offer')::int + (EXISTS (SELECT 1 FROM public.listing_bids b WHERE b.listing_id = l.id))::int)::text FROM public.listings l WHERE l.id = '00000000-0000-0000-0000-000000000255'\$q\$, '1');" >/dev/null
+$M -c "SELECT public.t('R.10 an offer accepted at the same moment as the first bid: the item goes one way only, never both', 'service_role', NULL, \$q\$SELECT ((closed_by IS NOT DISTINCT FROM 'offer')::int + (EXISTS (SELECT 1 FROM public.listing_bids b WHERE b.listing_id = l.id))::int)::text FROM public.listings l WHERE l.id = '00000000-0000-0000-0000-000000000255'\$q\$, '1');" >/dev/null
