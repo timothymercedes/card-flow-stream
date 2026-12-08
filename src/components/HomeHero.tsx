@@ -85,7 +85,7 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
   const cut = part2.lastIndexOf(" ");
   const pillIcon = "h-4 w-4 shrink-0 text-gold";
   return (
-    <header className="hero-stage relative isolate overflow-hidden border-b border-gold/25">
+    <header className="hero-stage relative isolate overflow-clip border-b border-gold/25">
       <div aria-hidden="true" className="hero-gold-arcs pointer-events-none absolute inset-0 -z-10" />
 
       <div className="relative mx-auto grid w-full max-w-7xl items-end gap-4 px-3 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)] lg:px-6 lg:pt-8">

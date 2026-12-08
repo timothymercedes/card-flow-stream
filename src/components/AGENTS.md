@@ -53,4 +53,5 @@
 - Spelling correction replaces a word only with one found on current listings or department names (correctQuery), and only after the typed words found nothing; a query is never changed by a guess.
 - Bids & Offers lists Marketplace auctions (MyBids) and Live Auctions (MyLiveBids) separately with their own labels; live rounds list only the round running now because a finished round becomes an order.
 - The computer top bar and More group order come from the same navLayout as the phone shortcuts; a top-bar link switched off falls into the top bar's More list, so no destination can be lost.
+- The Marketplace hero clips its overflow (overflow-clip, not overflow-hidden): its artwork is wider than the screen, and a hidden-overflow box can still be scrolled sideways by focus or scroll-into-view, which slid the whole hero off screen.
 
