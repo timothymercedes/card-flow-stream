@@ -166,7 +166,7 @@ def cover(c, doc):
     c.drawString(M, 440, "The multi-category marketplace and live-commerce platform")
     c.drawString(M, 422, "For the platform owner, administrators, moderators and customer support")
     x = M
-    for label in ["Marketplace", "Live", "PB Store / TCG NEGOTIATOR", "PB Bazaar"]:
+    for label in ["Marketplace", "Live", "PB Hub / TCG NEGOTIATOR", "PB Bazaar"]:
         wd = pdfmetrics.stringWidth(label, "DVB", 9) + 22
         c.setStrokeColor(EM); c.setFillColor(colors.HexColor("#13202E")); c.roundRect(x, 368, wd, 24, 12, fill=1, stroke=1)
         c.setFillColor(colors.white); c.setFont("DVB", 9); c.drawString(x + 11, 376, label); x += wd + 8
@@ -202,7 +202,7 @@ t(["Label", "Meaning"], [
  ["{PROPOSED}", "A suggestion in this handbook. It is not a rule until the owner adopts it."],
 ], [26, 74])
 note("PullBid Live is a multi-category business",
-     "PullBid Live sells far more than trading cards. Marketplace and Live cover ten departments, from vehicles and electronics to fashion and tools. Trading-card rules in this handbook apply only where they are marked as such: the Trading Cards & Collectibles department, PB Store / TCG NEGOTIATOR, and the Vault.")
+     "PullBid Live sells far more than trading cards. Marketplace and Live cover ten departments, from vehicles and electronics to fashion and tools. Trading-card rules in this handbook apply only where they are marked as such: the Trading Cards & Collectibles department, PB Hub / TCG NEGOTIATOR, and the Vault.")
 note("Rules that have not met a real order yet",
      "The platform is at an early stage. No order has been paid under the current fee, payout and shipping rules, no dispute has been filed and no appeal has been made. The rules below were read from the app and its stored rules; they have been tested, but not yet exercised by a real customer transaction.", warn=True)
 
@@ -212,7 +212,7 @@ t(["Version", "Date", "What changed"], [
  ["1.1", "December 1, 2026", "Corrections from the Version 1.0 audit merged into their chapters (listed below)."],
 ], [12, 22, 66])
 t(["#", "Correction in Version 1.1", "Where"], [
- ["1", "PullBid Live is presented as a multi-category marketplace and live-commerce platform. Card-only wording was removed from platform-wide sections and kept only for PB Store / TCG NEGOTIATOR, the collectibles department and the Vault.", "Cover, Ch. 1, 3, 4, 5, 9, Glossary"],
+ ["1", "PullBid Live is presented as a multi-category marketplace and live-commerce platform. Card-only wording was removed from platform-wide sections and kept only for PB Hub / TCG NEGOTIATOR, the collectibles department and the Vault.", "Cover, Ch. 1, 3, 4, 5, 9, Glossary"],
  ["2", "Seller payouts: 10% at first, 30% at 50 lifetime deliveries, 70% at 75, 95% at 100. The last 5% stays reserved. No time-based release. Previously marked unverified.", "7.3, 8.7, 17"],
  ["3", "Dispute appeals: the full policy is documented. Buyer and seller may each appeal up to three times; two different administrators, then the owner. Previously marked unverified.", "10.4, SOP 11, 15"],
  ["4", "Introductory 3% seller offer: active, but only for sellers that staff enroll in the Admin portal. Previously marked partial.", "8.1, 12.3, 18"],
@@ -230,7 +230,7 @@ t(["Item", "Count", "Note"], [
  ["Member accounts", "16", "Early-stage platform."],
  ["Staff accounts", "1 owner, 3 admins", "No moderator or support accounts exist yet. Those workspaces are built but {NOT IN USE YET}."],
  ["Marketplace listings (non-demo)", "9", "Across the ten departments."],
- ["PB Store products", "0", "The store is built; no products have been posted. {NOT IN USE YET}"],
+ ["PB Hub products", "0", "The store is built; no products have been posted. {NOT IN USE YET}"],
  ["PB Bazaar products", "4,955 published · 627 draft · 158 paused", "One store: PB Bazaar Direct (active)."],
  ["PB Bazaar orders", "3", "Bazaar checkout is test-payment only."],
  ["Marketplace / Live orders", "7", "Only one has ever been paid (May 2026, before the current rules; later cancelled)."],
@@ -243,21 +243,21 @@ t(["Item", "Count", "Note"], [
 chapter(1, "Platform Overview")
 h2("1.1 What PullBid Live is")
 p("PullBid Live is a mobile-first, multi-category marketplace and live-commerce platform. Members buy and sell almost any kind of merchandise — vehicles, electronics, tools, fashion, home goods, sports gear, gaming, business equipment, music and collectibles — through listings and through live video shows with real-time auctions. The public address is pullbidlive.com.")
-p("Trading cards and collectibles are one department among ten, plus a dedicated company division (PB Store / TCG NEGOTIATOR). They are not the focus of the platform as a whole.")
+p("Trading cards and collectibles are one department among ten, plus a dedicated company division (PB Hub / TCG NEGOTIATOR). They are not the focus of the platform as a whole.")
 h2("1.2 The divisions")
 t(["Division", "What it is", "Who sells", "How people buy", "Status"], [
  ["PullBid Live", "The overall platform: one account, one sign-in, shared safety, payments and shipping across every division.", "—", "—", "{ACTIVE}"],
  ["Marketplace", "Multi-category buyer-and-seller marketplace across ten departments.", "Approved member sellers.", "Buy Now, cart, Make an Offer, timed auctions. A listing may enable several at once.", "{ACTIVE}"],
  ["Live", "Multi-category livestream shopping: real-time auctions, instant-win prices, pre-bids, giveaways and tips. Flex rooms are social rooms with no selling.", "Approved sellers / hosts.", "Live bids and instant-win.", "{ACTIVE}"],
- ["PB Store / TCG NEGOTIATOR", "The dedicated trading-card and TCG collectibles division, run by the company. The app labels it “PB Store”.", "Owner and admins only.", "Fixed price only: Buy Now and cart.", "{NOT IN USE YET}"],
+ ["PB Hub / TCG NEGOTIATOR", "The dedicated trading-card and TCG collectibles division, run by the company. The app labels it “PB Hub”.", "Owner and admins only.", "Fixed price only: Buy Now and cart.", "{NOT IN USE YET}"],
  ["PB Bazaar", "Separate multi-store retail marketplace for a broad range of consumer products sourced from suppliers. One store today: PB Bazaar Direct.", "The company, through suppliers.", "Fixed price only: Buy Now and cart.", "{TEST ONLY} payments"],
  ["Vault", "A member's record of their collectibles, with scanning, values, set tracking and trading.", "—", "Not a store. Items can be offered for trade.", "{ACTIVE}"],
  ["Community", "Feed, posts, stories, follows, messages, communities, quests, rewards and the Arena game.", "—", "—", "{ACTIVE}"],
  ["Seller Hub", "The seller's tools: listing, bulk listing, orders, shipping, payouts, insights, live shows.", "—", "—", "{ACTIVE}"],
 ], [15, 31, 15, 21, 18])
 note("Rule that must never be broken",
-     "Marketplace, PB Store / TCG NEGOTIATOR and PB Bazaar are kept separate. Marketplace means member listings. PB Bazaar means supplier-sourced products. PB Store and PB Bazaar never allow bids, auctions or offers; the app refuses them even if someone tries. Marketplace and Live fees and commissions never apply to PB Store or PB Bazaar.")
-p("The name TCG NEGOTIATOR is the owner's name for the PB Store division. It does not appear on the site today; screens and addresses say “PB Store”.")
+     "Marketplace, PB Hub / TCG NEGOTIATOR and PB Bazaar are kept separate. Marketplace means member listings. PB Bazaar means supplier-sourced products. PB Hub and PB Bazaar never allow bids, auctions or offers; the app refuses them even if someone tries. Marketplace and Live fees and commissions never apply to PB Hub or PB Bazaar.")
+p("The name TCG NEGOTIATOR is the owner's name for the PB Hub division. It does not appear on the site today; screens and addresses say “PB Hub”.")
 h2("1.3 How the business earns money")
 t(["Income", "Rule in the app", "Status"], [
  ["Marketplace buyer fee", "None. Buyers pay no Marketplace platform fee at any order size (removed by the owner on December 7, 2026).", "{ACTIVE}"],
@@ -268,14 +268,14 @@ t(["Income", "Rule in the app", "Status"], [
  ["Stream promotion", "Fixed packages of $1, $5, $10, $25 or $50. What each package buys was not confirmed.", "{UNVERIFIED}"],
  ["International processing", "4% when buyer or seller is outside the USA.", "{ACTIVE}"],
  ["PB Bazaar margin", "Supplier cost plus markup, with a minimum profit per item (Chapter 5).", "{TEST ONLY}"],
- ["PB Store sales", "Direct sales of company stock.", "{NOT IN USE YET}"],
+ ["PB Hub sales", "Direct sales of company stock.", "{NOT IN USE YET}"],
 ], [24, 58, 18])
 h2("1.4 How the divisions work together")
 flow(["Seller lists an item on Marketplace or queues it for a Live show", "Buyer pays at checkout", "Seller ships within 3 business days", "Delivery is confirmed", "Seller's earnings release by payout level"])
 b(["One account works everywhere: the same person can buy, sell, collect and post.",
    "Seller ratings, badges and delivery history follow the seller across Marketplace and Live, whatever they sell.",
    "For collectibles, a Vault item can be turned into a listing, a live-show item or a trade offer without retyping it.",
-   "PB Store / TCG NEGOTIATOR and PB Bazaar have their own products and orders and never mix with member listings."])
+   "PB Hub / TCG NEGOTIATOR and PB Bazaar have their own products and orders and never mix with member listings."])
 
 # ----------------------------------------------------------------------- 2
 chapter(2, "User Accounts & Registration")
@@ -412,9 +412,9 @@ b(["Viewers report a stream, user or message from the ⋯ menu. Reports land in 
    "The published agreements say streams may be AI-moderated and recorded. Real-time AI moderation of live video was not confirmed. {UNVERIFIED}"])
 
 # ----------------------------------------------------------------------- 5
-chapter(5, "PB Store / TCG NEGOTIATOR & PB Bazaar")
+chapter(5, "PB Hub / TCG NEGOTIATOR & PB Bazaar")
 h2("5.1 The difference")
-t(["", "PB Store / TCG NEGOTIATOR", "PB Bazaar", "Marketplace (for comparison)"], [
+t(["", "PB Hub / TCG NEGOTIATOR", "PB Bazaar", "Marketplace (for comparison)"], [
  ["What it sells", "Company-owned trading cards and TCG collectibles: Pokémon, Sports, One Piece, Yu-Gi-Oh!, Magic, Lorcana, sealed product, supplies, other card games.", "A broad range of consumer retail products supplied by CJ Dropshipping and a Shopify catalog.", "Anything a member lists in the ten departments."],
  ["Who posts products", "Owner and admins only.", "Admins import and approve supplier products.", "Approved member sellers."],
  ["Who ships", "The company.", "The supplier, after staff approval.", "The member seller."],
@@ -425,7 +425,7 @@ t(["", "PB Store / TCG NEGOTIATOR", "PB Bazaar", "Marketplace (for comparison)"]
  ["Today", "{NOT IN USE YET} 0 products", "{TEST ONLY} payments", "{ACTIVE}"],
 ], [17, 30, 28, 25])
 h2("5.2 What is allowed in each division")
-t(["Feature", "Marketplace", "PB Store / TCG NEGOTIATOR", "PB Bazaar"], [
+t(["Feature", "Marketplace", "PB Hub / TCG NEGOTIATOR", "PB Bazaar"], [
  ["Buy Now", "Allowed", "Allowed", "Allowed"],
  ["Cart and checkout", "Allowed", "Allowed", "Allowed (own cart)"],
  ["Order history", "Allowed", "Allowed", "Allowed (own orders page)"],
@@ -435,7 +435,7 @@ t(["Feature", "Marketplace", "PB Store / TCG NEGOTIATOR", "PB Bazaar"], [
  ["Member-posted products", "Allowed", "Prohibited", "Prohibited"],
  ["Listing boosts", "Allowed", "Not used", "Not used"],
 ], [28, 20, 28, 24])
-h2("5.3 PB Store / TCG NEGOTIATOR product management")
+h2("5.3 PB Hub / TCG NEGOTIATOR product management")
 b(["Each product needs a name, description, category, condition, price, quantity, shipping price and 2–10 real photos.",
    "Products stay listed for 365 days.",
    "Product edits and deletions are kept in an audit trail.",
@@ -541,7 +541,7 @@ b(["Delivered-order count, fulfillment rate, cancellations and open disputes dri
 
 # ----------------------------------------------------------------------- 8
 chapter(8, "Fees, Commissions & Financial Rules")
-note("Scope", "These rules apply to Marketplace and Live only, in every department. PB Store / TCG NEGOTIATOR and PB Bazaar never use them. No staff member, including the owner, is exempt from fees when buying or selling.")
+note("Scope", "These rules apply to Marketplace and Live only, in every department. PB Hub / TCG NEGOTIATOR and PB Bazaar never use them. No staff member, including the owner, is exempt from fees when buying or selling.")
 h2("8.1 Master fee table")
 t(["Fee", "Paid by", "Amount", "Rule", "Status"], [
  ["Marketplace platform fee", "Buyer", "$0.00", "None. Buyers pay no Marketplace platform fee at any order size, accepted offers included (removed December 7, 2026).", "{ACTIVE}"],
@@ -579,7 +579,7 @@ t(["Purchase", "Platform fee", "Why"], [
  ["Live, $40 win (1st transaction)", "$0.80", "2%."],
  ["Live, $300 win (2nd transaction)", "$5.00", "2% would be $6.00; capped at $5."],
  ["Live, any win (6th transaction in the same stream)", "$0.00", "Fee applies to the first 5 only."],
- ["PB Store or PB Bazaar, any amount", "$0.00", "These divisions have no buyer platform fee."],
+ ["PB Hub or PB Bazaar, any amount", "$0.00", "These divisions have no buyer platform fee."],
 ], [46, 16, 38])
 h2("8.5 Listing boosts")
 t(["Package", "Price", "Length", "Rule"], [
@@ -618,7 +618,7 @@ b(["Sellers choose: buyer pays carrier rate, the app's recommended price, free s
    "The app can estimate a package's size and weight from the listing using AI; the seller decides the final price.",
    "Oversized items: the largest single package is 70 lb and 108 inches (length plus girth). Bigger shipments are split into several packages, each at carrier rate."])
 h2("9.2 Trading card shipping (collectibles only)")
-p("These rules apply only to single raw trading cards sold by members in the Trading Cards & Collectibles department, on Marketplace and in live shows. They do not apply to any other merchandise. PB Store / TCG NEGOTIATOR products carry their own shipping price set by staff.")
+p("These rules apply only to single raw trading cards sold by members in the Trading Cards & Collectibles department, on Marketplace and in live shows. They do not apply to any other merchandise. PB Hub / TCG NEGOTIATOR products carry their own shipping price set by staff.")
 t(["Cards in top loaders", "Envelope weight", "Buyer pays", "Packaging"], [
  ["1–2", "up to 1 oz", "$0.80", "Envelope, no tracking"],
  ["3–4", "up to 2 oz", "$1.09", "Envelope, no tracking"],
@@ -902,7 +902,7 @@ b(["Returns policy. A 3-day return-request policy for Marketplace and Live is be
    "Seller response deadline in disputes.",
    "Time limit for filing a dispute appeal.",
    "Numbered strike or penalty ladder.",
-   "PB Store / TCG NEGOTIATOR and PB Bazaar customer terms (shipping times, returns, cancellations).",
+   "PB Hub / TCG NEGOTIATOR and PB Bazaar customer terms (shipping times, returns, cancellations).",
    "Listing boost terms.",
    "Local pickup safety terms.",
    "Published wording for shipping-shortfall recovery (only when it is switched on).",
@@ -992,7 +992,7 @@ sop("SOP 11 — Reviewing a dispute appeal", "Appeal 1 and 2: an administrator. 
 # ----------------------------------------------------------------------- 17
 chapter(17, "Troubleshooting & Frequently Asked Questions")
 t(["Problem", "How to recognise it", "Correct response"], [
- ["“Is PullBid Live only for trading cards?”", "—", "No. It is a multi-category marketplace with ten departments and live shows. Cards are one department, plus the PB Store / TCG NEGOTIATOR division."],
+ ["“Is PullBid Live only for trading cards?”", "—", "No. It is a multi-category marketplace with ten departments and live shows. Cards are one department, plus the PB Hub / TCG NEGOTIATOR division."],
  ["“I can't bid or check out.”", "Member has not accepted the current agreements, has no saved payment method, or has a buying limit.", "Ask them to accept the agreements and add a payment method. Check Buyer Risk for a limit; if there is one, point them to Appeals."],
  ["“I can't sell or go live.”", "The Stripe identity check is unfinished, the Seller Agreement is not accepted, or verification is pending.", "Tell them which step is open. Check Admin → Verifications."],
  ["“When am I charged?”", "—", "Auction wins are charged when the auction ends. Buy Now is charged at checkout."],
@@ -1037,7 +1037,7 @@ t(["Feature or setting", "What it does", "Where", "Who", "Status", "Depends on /
  ["OBS Hub", "Broadcast software setup", "/obs-hub", "Seller", "{ACTIVE}", "Mid-show switching disabled"],
  ["Flex rooms", "Social rooms, no selling", "/live", "Member", "{ACTIVE}", "Mature gate; private rooms"],
  ["Tips and stream promotion", "Tips (10% fee); fixed promotion packages", "Live room", "Member", "{PARTIAL}", "Promotion effect unconfirmed"],
- ["PB Store / TCG NEGOTIATOR", "Company store for trading cards and TCG collectibles, fixed price", "Home, /shop", "Owner, Admin post; everyone buys", "{NOT IN USE YET}", "0 products"],
+ ["PB Hub / TCG NEGOTIATOR", "Company store for trading cards and TCG collectibles, fixed price", "Home, /shop", "Owner, Admin post; everyone buys", "{NOT IN USE YET}", "0 products"],
  ["PB Bazaar shopping", "Supplier retail products", "/bazaar (products, cart, checkout, orders)", "Everyone to browse", "{TEST ONLY}", "Test payments; manual fulfillment"],
  ["Bazaar store application", "Apply to open a store", "/bazaar/apply, /bazaar/dashboard", "Member", "{NOT IN USE YET}", "No partner stores"],
  ["Vault", "Collection, scan, values", "/vault", "Member", "{ACTIVE}", "Collectibles"],
@@ -1117,7 +1117,7 @@ b(["Returns process. {NOT IMPLEMENTED} A 3-day return-request policy is still be
    "Grading certificate lookup. {NOT CONFIGURED}",
    "Buyer delivery upgrades on real orders. {TEST ONLY} A full paid test with a second buyer account has not been done.",
    "PB Bazaar real payments and automatic supplier ordering. {TEST ONLY}",
-   "PB Store / TCG NEGOTIATOR has no products. {NOT IN USE YET}",
+   "PB Hub / TCG NEGOTIATOR has no products. {NOT IN USE YET}",
    "Shipping-shortfall deduction, shipping-debt record and the $0.80 own-stamp credit. {PREPARED – NOT ACTIVE}",
    "Vault per-card privacy screen and the new profile and store design studios keep some changes on screen only. {PREPARED – NOT ACTIVE}",
    "Marketplace department count: ten in the app; plans mention eleven.",
@@ -1145,7 +1145,7 @@ n(["Confirm the Stripe live/test decision (19.1 #1).",
    "Finalize the returns and carrier-scan policies, then have them built and published together.",
    "Create moderator and support accounts and walk them through Chapter 16.",
    "Run one full practice order, dispute, appeal and envelope order with test accounts.",
-   "Decide on PB Bazaar launch and PB Store / TCG NEGOTIATOR stocking.",
+   "Decide on PB Bazaar launch and PB Hub / TCG NEGOTIATOR stocking.",
    "Connect a grading lookup service or hide the page.",
    "Review this handbook every quarter and after any fee or policy change."])
 
@@ -1175,7 +1175,7 @@ t(["Term", "Meaning"], [
  ["Payout", "Money sent from a seller's PullBid Live balance to their bank."],
  ["Payout level", "Starter, Bronze, Silver or Gold: 10%, 30%, 70% or 95% of each delivered order's earnings can be withdrawn, by lifetime deliveries. 5% stays reserved."],
  ["PB Bazaar", "The separate retail marketplace of supplier-sourced consumer products, fixed price."],
- ["PB Store / TCG NEGOTIATOR", "The company's own trading-card and TCG collectibles store, fixed price. Shown as “PB Store” in the app."],
+ ["PB Hub / TCG NEGOTIATOR", "The company's own trading-card and TCG collectibles store, fixed price. Shown as “PB Hub” in the app."],
  ["PB Trade", "Item-for-item trading between members' Vaults."],
  ["Pre-bid", "A bid placed on a live-show item before it comes up."],
  ["Preview", "The private working copy of the site used for testing."],
@@ -1197,7 +1197,7 @@ t(["Section", "Coverage", "What could not be fully documented"], [
  ["2 Accounts", "Mostly complete", "Beta gate state; phone/selfie enforcement."],
  ["3 Marketplace", "Mostly complete", "Timed-auction extension rule; no returns process exists."],
  ["4 Live", "Mostly complete", "AI moderation of video; stream promotion effect; category coverage of show tags."],
- ["5 PB Store & Bazaar", "Complete", "PB Store has no real use to observe."],
+ ["5 PB Hub & Bazaar", "Complete", "PB Hub has no real use to observe."],
  ["6 Vault", "Mostly complete", "Grading lookup not connected."],
  ["7 Seller Hub", "Complete", "Payout levels confirmed. The reserved 5% has no release step."],
  ["8 Fees", "Mostly complete", "Refund fee handling; promotion packages."],

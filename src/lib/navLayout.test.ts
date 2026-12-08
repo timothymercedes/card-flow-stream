@@ -8,7 +8,7 @@ describe("member-chosen navigation", () => {
   it("keeps Home first and defaults to Live, Market, Community, Chat", () => {
     expect(bottomTabs(DEFAULT_NAV_LAYOUT, who).map((t) => t.label)).toEqual(["Home", "Live", "Market", "Community", "Chat"]);
   });
-  it("lets a member choose Vault, Profile, PB Trade, PB Store or PB Bazaar for the four shortcuts", () => {
+  it("lets a member choose Vault, Profile, PB Trade, PB Hub or PB Bazaar for the four shortcuts", () => {
     const l = normalizeNavLayout({ shortcuts: ["vault", "profile", "trade", "bazaar"] });
     expect(bottomTabs(l, who).map((t) => t.to)).toEqual(["/", "/vault", "/@alice", "/trades", "/bazaar"]);
   });

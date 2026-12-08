@@ -14,9 +14,9 @@ import { PbStoreProductManager } from '@/components/PbStoreProductManager';
 
 export const Route = createFileRoute('/shop')({
   head: () => ({ meta: [
-    { title: 'PB Store — Trading Cards & Collectibles | PullBid Live' },
-    { name: 'description', content: 'PB Store is PullBid Live’s dedicated trading-card and collectibles retail division. Shop fixed-price trading cards and collectibles with Add to Cart or Buy Now.' },
-    { property: 'og:title', content: 'PB Store — Trading Cards & Collectibles' },
+    { title: 'PB Hub — Trading Cards & Collectibles | PullBid Live' },
+    { name: 'description', content: 'PB Hub is PullBid Live’s dedicated trading-card and collectibles retail division. Shop fixed-price trading cards and collectibles with Add to Cart or Buy Now.' },
+    { property: 'og:title', content: 'PB Hub — Trading Cards & Collectibles' },
     { property: 'og:description', content: 'PullBid Live’s own TCG and collectibles store. Fixed-price trading cards and collectibles.' },
     { property: 'og:type', content: 'website' },
     { property: 'og:url', content: 'https://pullbidlive.com/shop' },
@@ -31,7 +31,7 @@ function PBStore() {
       <DepartmentPhoto value="collectibles" className="h-64 w-full object-cover sm:h-80" />
       <div className="absolute inset-x-0 bottom-0 bg-background/95 px-5 py-5 sm:px-8">
         <p className="text-xs font-semibold uppercase text-primary">PullBid Live retail</p>
-        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">PB Store</h1>
+        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">PB Hub</h1>
         <p className="mt-2 text-sm text-muted-foreground">Trading cards, TCG and related collectibles.</p>
       </div>
     </section>
@@ -66,7 +66,7 @@ function StaffAddProduct() {
 
 type StoreProduct = { id: string; title: string; description: string | null; image_url: string | null; buy_now_price: number | null; price: number | null; quantity: number | null; sold_count: number | null };
 
-/** PB Store items: listings in the pb_store channel that are public and not expired (database read rules apply). */
+/** PB Hub items: listings in the pb_store channel that are public and not expired (database read rules apply). */
 function StoreProducts() {
   const q = useQuery({
     queryKey: ['pb-store-products'],
@@ -83,7 +83,7 @@ function StoreProducts() {
   if (q.isPending) return <p className="py-6 text-sm text-muted-foreground" role="status">Loading products…</p>;
   if (q.isError) return <div className="py-6" role="alert"><p className="font-semibold">Products couldn’t load.</p><Button size="sm" variant="outline" className="mt-2" onClick={() => q.refetch()}>Try again</Button></div>;
   const items = q.data.filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0 && (p.quantity ?? 1) > (p.sold_count ?? 0));
-  if (!items.length) return <><PbStoreProductManager /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Store items will appear here as soon as they are published.</p></div></div></>;
+  if (!items.length) return <><PbStoreProductManager /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Hub items will appear here as soon as they are published.</p></div></div></>;
   return (
     <><PbStoreProductManager />
     <div className="mt-5 pb-product-grid">

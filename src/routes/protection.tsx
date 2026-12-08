@@ -46,7 +46,7 @@ const PAYMENTS = [
 const WINNERS = [
   "Auction results and accepted offers are decided by PullBid Live's own systems, never by a buyer's or seller's device.",
   "A listing closes for the first valid winner. Later bids, offers and purchases on it are refused.",
-  "In PB Store and PB Bazaar every item has a fixed price. There are no bids or offers there.",
+  "In PB Hub and PB Bazaar every item has a fixed price. There are no bids or offers there.",
 ];
 const PAYOUTS = [
   "Sellers are paid in steps based on delivered orders: 10% of each order's earnings at the start, 30% from 50 lifetime deliveries, 70% from 75 and 95% from 100. The final 5% stays reserved.",

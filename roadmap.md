@@ -15,7 +15,10 @@
 - [ ] Stage 3 (now in parallel with Stage 2, owner adjustment Dec 8 21:14 UTC): implement all Phase 2 requirements; request approved logo artwork only when reaching #20.
   - [x] #1 Hero moved to the Marketplace with its search, six divisions, Explore PullBid Live, figures and streak (smart search waits for #5).
   - [x] #2 Phone bar Home/Live/Market/Community/Chat/More, grouped More menu, phone chat and help buttons no longer float (Pinned Favorites, Your Activity, Protection page pending).
-  - [x] #3 Home: six default sections, collapse when empty, View All, Customize Home; signed-out introduction (account sync pending database approval).
+  - [x] #3 Home (superseded Dec 8 22:32 UTC): NINE titled sections — Stories, Community, Trending Marketplace, Live Now, Marketplace, PB Hub, Recently Sold, Recommended For You, Public Vault; empty sections stay with a short note; Reels inside Community; View All, Customize Home (account sync pending database approval).
+  - [x] PB Store renamed PB Hub in all wording members and staff see (internal names and /shop address kept; database-produced messages wait for the approval package).
+  - [ ] Owner priority Dec 8 22:32 UTC — pages first: Notification Center tabs, Universal Saved Center, Settings & Privacy Center, Universal Create menu, Group Messaging, then a visual consistency pass over every page; backend integrations and testing after.
+  - [ ] Home rows untested with real content (nothing eligible in Preview); Live Now featured card still large; cancel-and-repost can reappear as newly added.
   - [x] #4 first part: Appearance & Layout page with Home order/visibility/Restore Default (device only).
   - [x] Dec 8 21:33 clarifications saved verbatim; Stories row above Community (gold rings, in Appearance & Layout); Reel previews with their own video picture, deep link to the Reel, author picture and real counts; dedicated /offers and /protection pages.
   - [ ] Outstanding from the clarifications: account-synced layout (needs database approval), navigation customization (phone bar, desktop, More), Pinned Favorites, Your Activity, Universal Saved Center, centralized Settings & Privacy, open-bid list on Bids & Offers, native iOS/Android verification of everything.

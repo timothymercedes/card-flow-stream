@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Gavel, Package, Users } from "lucide-react";
+import { ChevronRight, Gavel, Package, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { SellerBadge } from "@/components/SellerBadge";
 import { HomeNote, HOME_CARD_GRID } from "@/components/HomeSection";
+import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from "@/lib/liveStreamAccess";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
@@ -61,7 +62,7 @@ export function HomeLiveNow({ interests, limit = 6, onEmpty }: { interests: stri
   if (state === "pending") return <HomeNote role="status">Loading live shows…</HomeNote>;
   if (state === "error") return <HomeNote role="alert">Live shows are unavailable. <Button variant="link" onClick={() => setTick((n) => n + 1)}>Retry</Button></HomeNote>;
   const [featured, ...rest] = streams;
-  if (!featured) return null;
+  if (!featured) return <HomeNote icon={Radio}>{HOME_EMPTY_TEXT.live}</HomeNote>;
   const watching = (id: string, word: string) => (viewers.data?.has(id) ? `${viewers.data.get(id)} ${word}` : "Viewer count unavailable");
   return (
     <div data-testid="home-live-now">

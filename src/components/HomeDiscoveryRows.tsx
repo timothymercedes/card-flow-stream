@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Flame, ShoppingBag } from "lucide-react";
-import { HomeNote } from "@/components/HomeSection";
+import { HomeNote, HOME_ROW } from "@/components/HomeSection";
+import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { getRecentlySold, getTrendingProducts, type RecentlySoldItem } from "@/lib/discovery.functions";
 import { TREND_SOURCE_LABEL, type TrendSource, type TrendingProduct } from "@/lib/trending";
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5";
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const CHANNELS: { key: "all" | TrendSource; label: string }[] = [{ key: "all", label: "All" }, { key: "marketplace", label: "Marketplace" }, { key: "live", label: "Live" }, { key: "pb_store", label: "PB Store" }, { key: "bazaar", label: "PB Bazaar" }, { key: "vault", label: "Vault" }];
+const CHANNELS: { key: "all" | TrendSource; label: string }[] = [{ key: "all", label: "All" }, { key: "marketplace", label: "Marketplace" }, { key: "live", label: "Live" }, { key: "pb_store", label: "PB Hub" }, { key: "bazaar", label: "PB Bazaar" }, { key: "vault", label: "Vault" }];
 
 function Picture({ src, alt }: { src: string | null; alt: string }) {
   return <div className="aspect-square overflow-hidden bg-muted">{src ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : null}</div>;
@@ -41,7 +42,7 @@ export function HomeTrending({ limit = 5, onEmpty, onShown }: { limit?: number; 
 }
 
 /** Recently Sold across every division: paid, verified sales, shown at the price actually paid. Display only. */
-export function HomeRecentlySold({ limit = 5, onEmpty }: { limit?: number; onEmpty?: (empty: boolean) => void }) {
+export function HomeRecentlySold({ limit = 10, onEmpty }: { limit?: number; onEmpty?: (empty: boolean) => void }) {
   const load = useServerFn(getRecentlySold);
   const [channel, setChannel] = useState<"all" | TrendSource>("all");
   const [category, setCategory] = useState("all");
@@ -71,9 +72,9 @@ export function HomeRecentlySold({ limit = 5, onEmpty }: { limit?: number; onEmp
         )}
       </div>
       {!data ? <HomeNote icon={ShoppingBag}>Loading recent sales…</HomeNote>
-        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>No paid sales to show here yet.</HomeNote>
+        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>{HOME_EMPTY_TEXT.sold}</HomeNote>
         : (
-          <div className={GRID}>
+          <div className={HOME_ROW}>
             {shown.map((s) => (
               <article key={s.ref} className="home-card flex h-full min-w-0 flex-col overflow-hidden">
                 <Picture src={s.imageUrl} alt={s.title} />

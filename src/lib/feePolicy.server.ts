@@ -11,7 +11,7 @@ export async function sellerPriorWeekSalesCents(admin: any, sellerId: string, no
     .gte("paid_at", since);
   return ((data ?? []) as any[]).reduce((sum, o) => {
     const channel = o.listings?.channel;
-    if (channel && channel !== "marketplace") return sum; // PB Store / Bazaar excluded
+    if (channel && channel !== "marketplace") return sum; // PB Hub / Bazaar excluded
     if (o.refunded_at || ["cancelled", "canceled", "refunded"].includes(String(o.status))) return sum;
     return sum + Math.max(0, Math.round(Number(o.amount || 0) * 100) - Math.round(Number(o.shipping_amount || 0) * 100));
   }, 0);

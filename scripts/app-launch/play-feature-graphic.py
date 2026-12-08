@@ -13,7 +13,7 @@ html=f"""<html><body style="margin:0"><div id="g" style="width:1024px;height:500
 <div style="position:absolute;left:56px;top:70px;width:520px">
 <div style="display:flex;align-items:center;gap:16px"><img src="{logo}" style="width:84px;height:84px;border-radius:18px"><div style="font-size:44px;font-weight:900;letter-spacing:.5px">PULL<span style="color:#10c98f">BID</span> <span style="color:#ff2d3d">LIVE</span></div></div>
 <div style="margin-top:34px;font-size:46px;line-height:1.08;font-weight:900">Live shopping.<br>Real-time auctions.<br><span style="color:#10c98f">Every category.</span></div>
-<div style="margin-top:20px;font-size:20px;color:#b8c2d0">Marketplace · PB Store · PB Bazaar · Community</div>
+<div style="margin-top:20px;font-size:20px;color:#b8c2d0">Marketplace · PB Hub · PB Bazaar · Community</div>
 </div></div></body></html>"""
 async def main():
     async with async_playwright() as p:

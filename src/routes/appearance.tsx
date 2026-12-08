@@ -46,7 +46,7 @@ function Appearance() {
             <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
               <div className="min-w-0">
                 <h2 id="home-sections" className="text-base font-bold">Home sections</h2>
-                <p className="text-xs text-muted-foreground">Move a section up or down, or switch it off. A section with nothing to show stays out of the way by itself.</p>
+                <p className="text-xs text-muted-foreground">Move a section up or down, or switch it off. A section with nothing to show yet stays on Home with a short note.</p>
               </div>
               <Button variant="outline" size="sm" onClick={() => { save(DEFAULT_HOME_LAYOUT); toast.success("Default layout restored"); }}><RotateCcw className="h-4 w-4" /> Restore Default Layout</Button>
             </div>

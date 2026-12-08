@@ -4,8 +4,8 @@ import { pbStoreProductSchema, pbStoreListingRow } from "./pbStore";
 const photo = (n: number) => `https://example.com/p${n}.jpg`;
 const base = { title: "Charizard ex SAR", description: "Pack fresh, sleeved since opening.", category: "pokemon" as const, condition: "NM" as const, price: 49.99, quantity: 2, shippingPrice: 4.5, photos: [photo(1), photo(2)] };
 
-describe("PB Store products", () => {
-  it("become Buy Now-only listings in the PB Store channel", () => {
+describe("PB Hub products", () => {
+  it("become Buy Now-only listings in the PB Hub channel", () => {
     const row = pbStoreListingRow(pbStoreProductSchema.parse(base), "u1");
     expect(row).toMatchObject({ channel: "pb_store", listing_type: "buy_now", is_auction: false, accepts_offers: false, accepts_trades: false, price: 49.99, buy_now_price: 49.99 });
   });

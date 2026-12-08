@@ -28,7 +28,7 @@
     "orders": "Pedidos",
     "settings": "Ajustes",
     "sell": "Vender",
-    "shop": "Tienda",
+    "shop": "PB Hub",
     "flexLive": "Flex Live",
     "community": "Comunidad"
   },
@@ -72,7 +72,7 @@
     "div_market_desc": "Compra y vende coleccionables con otros coleccionistas.",
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Productos cotidianos a precio fijo.",
-    "div_store_name": "PB Store",
+    "div_store_name": "PB Hub",
     "div_store_desc": "Cartas nuevas y productos sellados.",
     "div_social_name": "PB Social",
     "div_social_desc": "Coleccionistas, historias y publicaciones.",
@@ -149,7 +149,7 @@
         "body": "Productos cotidianos a precio fijo. Añadir al carrito o Comprar ya, sin pujas."
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "Cartas nuevas y productos sellados. Solo precio fijo; abre pronto."
       },
       {
@@ -191,7 +191,7 @@
         "body": "Productos a precio fijo de tiendas socias. Añadir al carrito o Comprar ya. Los marcados Pronto aún se están verificando."
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "Dedicada a productos TCG nuevos. Solo precio fijo. Abre pronto."
       },
       {

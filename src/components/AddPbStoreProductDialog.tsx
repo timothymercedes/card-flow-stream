@@ -22,7 +22,7 @@ const CATEGORY_LABELS: Record<(typeof PB_STORE_CATEGORIES)[number], string> = {
 };
 const selectCls = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 
-/** Staff-only form that publishes, or edits, a fixed-price PB Store product (Buy Now / Add to Cart only). */
+/** Staff-only form that publishes, or edits, a fixed-price PB Hub product (Buy Now / Add to Cart only). */
 export function AddPbStoreProductDialog({ open, onOpenChange, editing }: { open: boolean; onOpenChange: (v: boolean) => void; editing?: ManagedPbStoreProduct }) {
   const qc = useQueryClient();
   const create = useServerFn(createPbStoreProduct);
@@ -39,7 +39,7 @@ export function AddPbStoreProductDialog({ open, onOpenChange, editing }: { open:
   const m = useMutation({
     mutationFn: (input: unknown) => editing ? update({ data: { id: editing.id, product: input } as never }) : create({ data: input as never }),
     onSuccess: () => {
-      toast.success(editing ? "Product updated" : "Product is live in PB Store");
+      toast.success(editing ? "Product updated" : "Product is live in PB Hub");
       qc.invalidateQueries({ queryKey: ["pb-store-products"] });
       qc.invalidateQueries({ queryKey: ["pb-store-managed"] });
       qc.invalidateQueries({ queryKey: ["pb-store-history"] });
@@ -60,7 +60,7 @@ export function AddPbStoreProductDialog({ open, onOpenChange, editing }: { open:
     <Dialog open={open} onOpenChange={(v) => { if (!m.isPending) onOpenChange(v); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit PB Store product" : "Add a PB Store product"}</DialogTitle>
+          <DialogTitle>{editing ? "Edit PB Hub product" : "Add a PB Hub product"}</DialogTitle>
           <DialogDescription>Fixed price only — shoppers can Add to Cart or Buy Now. Use 2–10 real photos.{editing ? " Every change is kept in the product history." : ""}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-3">
@@ -82,7 +82,7 @@ export function AddPbStoreProductDialog({ open, onOpenChange, editing }: { open:
             <div><Label htmlFor="pbs-qty">Quantity</Label><Input id="pbs-qty" type="number" min="1" step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></div>
             <div><Label htmlFor="pbs-ship">Shipping ($)</Label><Input id="pbs-ship" type="number" min="0" step="0.01" value={shipping} onChange={(e) => setShipping(e.target.value)} /></div>
           </div>
-          <Button type="submit" className="w-full" disabled={m.isPending}>{m.isPending ? "Saving…" : editing ? "Save changes" : "Publish to PB Store"}</Button>
+          <Button type="submit" className="w-full" disabled={m.isPending}>{m.isPending ? "Saving…" : editing ? "Save changes" : "Publish to PB Hub"}</Button>
         </form>
       </DialogContent>
     </Dialog>

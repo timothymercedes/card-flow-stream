@@ -28,7 +28,7 @@
     "orders": "Bestellungen",
     "settings": "Einstellungen",
     "sell": "Verkaufen",
-    "shop": "Shop",
+    "shop": "PB Hub",
     "flexLive": "Flex Live",
     "community": "Community"
   },
@@ -72,7 +72,7 @@
     "div_market_desc": "Sammlerstücke mit anderen Sammlern kaufen und verkaufen.",
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Alltagswaren zum Festpreis.",
-    "div_store_name": "PB Store",
+    "div_store_name": "PB Hub",
     "div_store_desc": "Neue Sammelkarten und versiegelte Produkte.",
     "div_social_name": "PB Social",
     "div_social_desc": "Sammler, Storys und Community-Beiträge.",
@@ -149,7 +149,7 @@
         "body": "Alltagswaren zum Festpreis. In den Warenkorb oder Sofort-Kaufen – kein Bieten."
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "Neue Sammelkarten und versiegelte Produkte. Nur Festpreise – bald verfügbar."
       },
       {
@@ -191,7 +191,7 @@
         "body": "Festpreis-Waren von Partner-Shops. In den Warenkorb oder Sofort-Kaufen. Mit Bald markierte Artikel werden noch geprüft."
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "Für neue TCG-Produkte. Nur Festpreise. Bald verfügbar."
       },
       {

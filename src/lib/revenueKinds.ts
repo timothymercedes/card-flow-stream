@@ -108,7 +108,7 @@ export function fallbackSalesTaxReport(period: LedgerTaxTotals, allTime: LedgerT
 export const TAX_DIVISION_LABEL: Record<string, string> = {
   marketplace: "Marketplace",
   live: "Live",
-  pb_store: "PB Store",
+  pb_store: "PB Hub",
   pb_bazaar: "PB Bazaar",
   unassigned: "Not linked to an order",
 };

@@ -21,7 +21,7 @@ Keep this in sync with the in-app copy and the marketing site (pullbidlive.com).
 | Account Deletion URL (Play) | https://pullbidlive.com/legal/account-deletion | |
 
 Positioning rule: PullBid Live is a multi-category live-shopping marketplace. Never describe it as
-trading-cards-only. Marketplace (independent sellers, every department), PB Store (trading cards and
+trading-cards-only. Marketplace (independent sellers, every department), PB Hub (trading cards and
 collectibles) and PB Bazaar (supplier retail) are three separate divisions.
 
 ## Apple App Store
@@ -62,7 +62,7 @@ collectibles.
 
 THREE WAYS TO SHOP
 - Marketplace: listings from independent sellers in every department.
-- PB Store: trading cards, sealed products and collectibles at fixed prices.
+- PB Hub: trading cards, sealed products and collectibles at fixed prices.
 - PB Bazaar: everyday merchandise from retail suppliers at fixed prices, with
   cart and checkout.
 

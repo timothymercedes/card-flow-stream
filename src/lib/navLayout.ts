@@ -7,7 +7,7 @@ export const NAV_SHORTCUT_KEYS = ["live", "market", "community", "chat", "vault"
 export type NavShortcutKey = (typeof NAV_SHORTCUT_KEYS)[number];
 
 export const NAV_SHORTCUT_LABEL: Record<NavShortcutKey, string> = {
-  live: "Live", market: "Market", community: "Community", chat: "Chat", vault: "Vault", profile: "Profile", trade: "PB Trade", store: "PB Store", bazaar: "PB Bazaar",
+  live: "Live", market: "Market", community: "Community", chat: "Chat", vault: "Vault", profile: "Profile", trade: "PB Trade", store: "PB Hub", bazaar: "PB Bazaar",
 };
 const SHORTCUT_TO: Record<Exclude<NavShortcutKey, "profile">, string> = {
   live: "/live", market: "/market", community: "/feed", chat: "/messages", vault: "/vault", trade: "/trades", store: "/shop", bazaar: "/bazaar",
@@ -22,7 +22,7 @@ export const DEFAULT_SHORTCUTS: readonly NavShortcutKey[] = ["live", "market", "
 export const DESKTOP_LINK_KEYS = ["live", "market", "store", "bazaar", "community", "vault", "chat"] as const;
 export type DesktopLinkKey = (typeof DESKTOP_LINK_KEYS)[number];
 export const DESKTOP_LINK_TO: Record<DesktopLinkKey, string> = { live: "/live", market: "/market", store: "/shop", bazaar: "/bazaar", community: "/feed", vault: "/vault", chat: "/messages" };
-export const DESKTOP_LINK_LABEL: Record<DesktopLinkKey, string> = { live: "Live", market: "Market", store: "PB Store", bazaar: "PB Bazaar", community: "Community", vault: "Vault", chat: "Chat" };
+export const DESKTOP_LINK_LABEL: Record<DesktopLinkKey, string> = { live: "Live", market: "Market", store: "PB Hub", bazaar: "PB Bazaar", community: "Community", vault: "Vault", chat: "Chat" };
 export const DEFAULT_DESKTOP_LINKS: readonly DesktopLinkKey[] = ["live", "market", "store", "bazaar", "community"];
 export const MAX_DESKTOP_LINKS = 6;
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { validateListingPhotos } from "@/lib/listingPhotos";
 
-/** PB Store sells trading cards and related collectibles at fixed prices only. */
+/** PB Hub sells trading cards and related collectibles at fixed prices only. */
 export const PB_STORE_CATEGORIES = ["pokemon", "sports", "one_piece", "yugioh", "mtg", "lorcana", "sealed", "supplies", "other_tcg"] as const;
 export const PB_STORE_CONDITIONS = ["NM", "LP", "MP", "Damaged"] as const;
 export const PB_STORE_LISTING_DAYS = 365;
@@ -21,7 +21,7 @@ export const pbStoreProductSchema = z.object({
 });
 export type PbStoreProductInput = z.infer<typeof pbStoreProductSchema>;
 
-/** The listing row a PB Store product becomes: Buy Now only — never auctions, offers or trades. */
+/** The listing row a PB Hub product becomes: Buy Now only — never auctions, offers or trades. */
 export function pbStoreListingRow(input: PbStoreProductInput, sellerId: string, now = new Date()) {
   return {
     seller_id: sellerId,
@@ -48,7 +48,7 @@ export function pbStoreListingRow(input: PbStoreProductInput, sellerId: string, 
   };
 }
 
-/** What a staff member sees and edits in PB Store management. */
+/** What a staff member sees and edits in PB Hub management. */
 export type ManagedPbStoreProduct = {
   id: string; title: string; description: string; category: string; condition: string;
   price: number; quantity: number; soldCount: number; shippingPrice: number;
@@ -62,11 +62,11 @@ type ListingBefore = { seller_id: string; channel: string | null; quantity: numb
 const details = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, unknown>) } : {});
 
 /**
- * The exact columns a PB Store change may write. Archiving hides the product from shoppers
+ * The exact columns a PB Hub change may write. Archiving hides the product from shoppers
  * (visibility private) and never deletes it; orders, sold counts, seller and channel are never touched.
  */
 export function pbStorePatch(before: ListingBefore, change: PbStoreChange, userId: string, now = new Date()): Record<string, unknown> {
-  if (before.channel !== "pb_store") throw new Error("That PB Store product wasn't found.");
+  if (before.channel !== "pb_store") throw new Error("That PB Hub product wasn't found.");
   if (before.seller_id !== userId) throw new Error(PB_STORE_OTHER_STAFF);
   const pd = details(before.product_details);
   if (change.kind === "archive") {

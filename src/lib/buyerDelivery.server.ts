@@ -32,7 +32,7 @@ async function deliveryContext(db: Db, buyerId: string, orderIds: string[]) {
   if (error || orders?.length !== orderIds.length) throw new Error("Delivery unavailable for this cart");
   const first = orders[0];
   if (!first || orders.some((o: any) => o.payment_status !== "awaiting_payment" || !o.listing_id || o.stream_id || o.seller_id !== first.seller_id || ["cancelled","canceled","refunded","closed"].includes(o.status))) {
-    throw new Error("Delivery choices are available for unpaid Marketplace and PB Store items only");
+    throw new Error("Delivery choices are available for unpaid Marketplace and PB Hub items only");
   }
   const destination = (o: any) => [o.ship_address,o.ship_city,o.ship_state,o.ship_zip,o.ship_country].map((s) => String(s || "").trim().toUpperCase());
   if (!first.ship_address || !first.ship_city || !first.ship_zip || orders.some((o: any) => hash(destination(o)) !== hash(destination(first)))) throw new Error("Use one complete shipping address per checkout");

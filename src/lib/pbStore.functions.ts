@@ -12,29 +12,29 @@ async function callerCanPost(db: any, userId: string) {
   return results.some(result => !result.error && result.data === true);
 }
 
-/** Whether the signed-in caller may add PB Store products (owner/admin only). */
+/** Whether the signed-in caller may add PB Hub products (owner/admin only). */
 export const canManagePbStore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => ({ allowed: await callerCanPost(context.supabase, context.userId) }));
 
-/** Owner/admin adds a fixed-price PB Store product; the insert runs as the caller so listing rules still apply. */
+/** Owner/admin adds a fixed-price PB Hub product; the insert runs as the caller so listing rules still apply. */
 export const createPbStoreProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => pbStoreProductSchema.parse(d))
   .handler(async ({ context, data }) => {
-    if (!await callerCanPost(context.supabase, context.userId)) throw new Error("Only active admins and owners can add PB Store products.");
+    if (!await callerCanPost(context.supabase, context.userId)) throw new Error("Only active admins and owners can add PB Hub products.");
     const { data: row, error } = await context.supabase.from("listings").insert(pbStoreListingRow(data, context.userId) as never).select("id").single();
     if (error || !row) { console.error("pb store insert failed", error); throw new Error("The product couldn't be saved. Please try again."); }
     return { id: (row as { id: string }).id };
   });
 
 async function staffClients(context: { supabase: any; userId: string }) {
-  if (!await callerCanPost(context.supabase, context.userId)) throw new Error("Only active admins and owners can manage PB Store products.");
+  if (!await callerCanPost(context.supabase, context.userId)) throw new Error("Only active admins and owners can manage PB Hub products.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return { db: context.supabase, admin: supabaseAdmin, userId: context.userId };
 }
 
-/** Every PB Store product, including archived ones, for staff management. */
+/** Every PB Hub product, including archived ones, for staff management. */
 export const listManagedPbStoreProducts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -42,7 +42,7 @@ export const listManagedPbStoreProducts = createServerFn({ method: "POST" })
     return listManagedProducts(await staffClients(context));
   });
 
-/** Edit name, description, price, stock, shipping and the 2–10 photos of a PB Store product. */
+/** Edit name, description, price, stock, shipping and the 2–10 photos of a PB Hub product. */
 export const updatePbStoreProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid(), product: pbStoreProductSchema }).parse(d))
@@ -60,7 +60,7 @@ export const setPbStoreProductArchived = createServerFn({ method: "POST" })
     return applyPbStoreChange(await staffClients(context), data.id, { kind: data.archived ? "archive" : "restore" });
   });
 
-/** Retained change history of one PB Store product (staff only; shoppers never see it). */
+/** Retained change history of one PB Hub product (staff only; shoppers never see it). */
 export const getPbStoreProductHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))

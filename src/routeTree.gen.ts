@@ -125,6 +125,7 @@ import { Route as StoriesArchiveRouteImport } from './routes/stories_.archive'
 import { Route as StudioIdRouteImport } from './routes/studio.$id'
 import { Route as TradesIndexRouteImport } from './routes/trades.index'
 import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
+import { Route as VaultDiscoverRouteImport } from './routes/vault_.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
 import { Route as AdminOwnerProtectionReserveRouteImport } from './routes/admin_.owner.protection-reserve'
@@ -752,6 +753,11 @@ const TradesDiscoverRoute = TradesDiscoverRouteImport.update({
   path: '/discover',
   getParentRoute: () => TradesRoute,
 } as any)
+const VaultDiscoverRoute = VaultDiscoverRouteImport.update({
+  id: '/vault_/discover',
+  path: '/vault/discover',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminBazaarPreviewIdRoute = AdminBazaarPreviewIdRouteImport.update({
   id: '/bazaar-preview/$id',
   path: '/bazaar-preview/$id',
@@ -1080,6 +1086,7 @@ export interface FileRoutesByFullPath {
   '/stories/archive': typeof StoriesArchiveRoute
   '/studio/$id': typeof StudioIdRoute
   '/trades/discover': typeof TradesDiscoverRoute
+  '/vault/discover': typeof VaultDiscoverRoute
   '/bazaar/': typeof BazaarIndexRoute
   '/collection/': typeof CollectionIndexRoute
   '/communities/': typeof CommunitiesIndexRoute
@@ -1236,6 +1243,7 @@ export interface FileRoutesByTo {
   '/stories/archive': typeof StoriesArchiveRoute
   '/studio/$id': typeof StudioIdRoute
   '/trades/discover': typeof TradesDiscoverRoute
+  '/vault/discover': typeof VaultDiscoverRoute
   '/bazaar': typeof BazaarIndexRoute
   '/collection': typeof CollectionIndexRoute
   '/communities': typeof CommunitiesIndexRoute
@@ -1395,6 +1403,7 @@ export interface FileRoutesById {
   '/stories_/archive': typeof StoriesArchiveRoute
   '/studio/$id': typeof StudioIdRoute
   '/trades/discover': typeof TradesDiscoverRoute
+  '/vault_/discover': typeof VaultDiscoverRoute
   '/bazaar/': typeof BazaarIndexRoute
   '/collection/': typeof CollectionIndexRoute
   '/communities/': typeof CommunitiesIndexRoute
@@ -1555,6 +1564,7 @@ export interface FileRouteTypes {
     | '/stories/archive'
     | '/studio/$id'
     | '/trades/discover'
+    | '/vault/discover'
     | '/bazaar/'
     | '/collection/'
     | '/communities/'
@@ -1711,6 +1721,7 @@ export interface FileRouteTypes {
     | '/stories/archive'
     | '/studio/$id'
     | '/trades/discover'
+    | '/vault/discover'
     | '/bazaar'
     | '/collection'
     | '/communities'
@@ -1869,6 +1880,7 @@ export interface FileRouteTypes {
     | '/stories_/archive'
     | '/studio/$id'
     | '/trades/discover'
+    | '/vault_/discover'
     | '/bazaar/'
     | '/collection/'
     | '/communities/'
@@ -2005,6 +2017,7 @@ export interface RootRouteChildren {
   ShowsIdRoute: typeof ShowsIdRouteWithChildren
   StoriesArchiveRoute: typeof StoriesArchiveRoute
   StudioIdRoute: typeof StudioIdRoute
+  VaultDiscoverRoute: typeof VaultDiscoverRoute
   BazaarIndexRoute: typeof BazaarIndexRoute
   CommunitiesIndexRoute: typeof CommunitiesIndexRoute
   LiveIndexRoute: typeof LiveIndexRoute
@@ -2864,6 +2877,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TradesDiscoverRouteImport
       parentRoute: typeof TradesRoute
     }
+    '/vault_/discover': {
+      id: '/vault_/discover'
+      path: '/vault/discover'
+      fullPath: '/vault/discover'
+      preLoaderRoute: typeof VaultDiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/bazaar-preview/$id': {
       id: '/admin/bazaar-preview/$id'
       path: '/bazaar-preview/$id'
@@ -3334,6 +3354,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShowsIdRoute: ShowsIdRouteWithChildren,
   StoriesArchiveRoute: StoriesArchiveRoute,
   StudioIdRoute: StudioIdRoute,
+  VaultDiscoverRoute: VaultDiscoverRoute,
   BazaarIndexRoute: BazaarIndexRoute,
   CommunitiesIndexRoute: CommunitiesIndexRoute,
   LiveIndexRoute: LiveIndexRoute,

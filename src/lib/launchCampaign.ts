@@ -73,7 +73,7 @@ export const LAUNCH_COPY = {
   ],
   divisions: [
     { name: "Marketplace", tag: "Independent sellers · every department", body: "Listings from independent sellers across all departments: automotive, electronics, fashion, tools, home, sports, gaming, collectibles and more." },
-    { name: "PB Store", tag: "Trading cards & collectibles", body: "PullBid Live's own trading-card division: trading cards, sealed products and collectibles at fixed prices." },
+    { name: "PB Hub", tag: "Trading cards & collectibles", body: "PullBid Live's own trading-card division: trading cards, sealed products and collectibles at fixed prices." },
     { name: "PB Bazaar", tag: "Supplier retail", body: "Everyday merchandise sourced from retail suppliers, sold at fixed prices with cart and checkout." },
   ],
   social: {
@@ -88,7 +88,7 @@ export const LAUNCH_COPY = {
     bullets: [
       "Live shopping and real-time auctions with hosts and chat",
       "Marketplace listings from independent sellers across many departments",
-      "PB Store for trading cards and collectibles, and PB Bazaar for everyday retail",
+      "PB Hub for trading cards and collectibles, and PB Bazaar for everyday retail",
       "Your Vault, your follows and your community, with you everywhere",
     ],
     closing: "Until then, everything is open on the web.",
@@ -103,7 +103,7 @@ export const LAUNCH_CHECKLIST: readonly ChecklistGroup[] = [
     "Installed from TestFlight on at least one small and one large iPhone",
     "Sign-in works, including Google and Apple return into the app",
     "Live show plays, chat works and a test bid is accepted on a test show",
-    "Marketplace, PB Store and PB Bazaar browsing, search and cart open correctly",
+    "Marketplace, PB Hub and PB Bazaar browsing, search and cart open correctly",
     "Camera, microphone, photo and notification permission prompts show the correct wording",
     "Account deletion can be started from inside the app",
     "Version and build number match the release notes",
@@ -113,7 +113,7 @@ export const LAUNCH_CHECKLIST: readonly ChecklistGroup[] = [
     "Installed from the Play testing link on at least two Android versions and screen sizes",
     "Sign-in works, including Google return into the app",
     "Live show plays, chat works and a test bid is accepted on a test show",
-    "Marketplace, PB Store and PB Bazaar browsing, search and cart open correctly",
+    "Marketplace, PB Hub and PB Bazaar browsing, search and cart open correctly",
     "Back button, deep links and notification taps open the right screen",
     "Pre-launch report reviewed: no crashes, no blocking accessibility or security warnings",
     "Version name and version code match the release notes",

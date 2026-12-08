@@ -1,6 +1,6 @@
 /**
- * PB Store product changes. The listing update runs as the signed-in staff member, so the
- * database's own PB Store rules (staff-only trigger, row policies) still decide; the history
+ * PB Hub product changes. The listing update runs as the signed-in staff member, so the
+ * database's own PB Hub rules (staff-only trigger, row policies) still decide; the history
  * record is written first by the server, so a change can never exist without its record.
  */
 import { PB_STORE_AUDIT_ACTION, pbStorePatch, type ManagedPbStoreProduct, type PbStoreChange } from "./pbStore";
@@ -31,7 +31,7 @@ export async function listManagedProducts(c: Clients): Promise<ManagedPbStorePro
 
 export async function applyPbStoreChange(c: Clients, id: string, change: PbStoreChange, now = new Date()): Promise<{ id: string }> {
   const { data: before, error } = await c.db.from("listings").select(COLS).eq("id", id).maybeSingle();
-  if (error || !before) throw new Error("That PB Store product wasn't found.");
+  if (error || !before) throw new Error("That PB Hub product wasn't found.");
   const patch = pbStorePatch(before, change, c.userId, now);
   const { id: _id, ...beforeState } = before;
   const entry = {

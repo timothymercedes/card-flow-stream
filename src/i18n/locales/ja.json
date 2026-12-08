@@ -28,7 +28,7 @@
     "orders": "注文",
     "settings": "設定",
     "sell": "出品",
-    "shop": "ストア",
+    "shop": "PB Hub",
     "flexLive": "Flex Live",
     "community": "コミュニティ"
   },
@@ -72,7 +72,7 @@
     "div_market_desc": "コレクター同士でコレクタブルを売買。",
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "日用品を固定価格で。",
-    "div_store_name": "PB Store",
+    "div_store_name": "PB Hub",
     "div_store_desc": "新品カードと未開封商品。",
     "div_social_name": "PB Social",
     "div_social_desc": "コレクター、ストーリー、コミュニティ投稿。",
@@ -149,7 +149,7 @@
         "body": "日用品を固定価格で。カートに追加または今すぐ購入。入札はありません。"
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "新品カードと未開封商品。固定価格のみ、近日オープン。"
       },
       {
@@ -191,7 +191,7 @@
         "body": "提携ストアの固定価格商品。カートに追加または今すぐ購入。「近日公開」の商品は確認中です。"
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "新品TCG商品専門。固定価格のみ。近日オープン。"
       },
       {

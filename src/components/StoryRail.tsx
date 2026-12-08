@@ -113,6 +113,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false }: 
               </div>
             );
           })}
+          {gold && !userId && groups.length === 0 && <p className="self-center pl-1 text-sm text-muted-foreground" data-testid="stories-empty">Share your first Story.</p>}
         </div>
       )}
       {open && <StoryViewer groups={groups.map((g) => g.stories)} start={open} onClose={() => setOpen(null)} onChanged={load} onSeen={(id) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)))} />}

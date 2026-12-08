@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Package, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SellerBadge } from "@/components/SellerBadge";
-import { HomeNote, HOME_CARD_GRID } from "@/components/HomeSection";
+import { HomeNote, HOME_ROW } from "@/components/HomeSection";
+import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { prioritizeInterestListings } from "@/lib/departmentInterests";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
@@ -44,8 +45,9 @@ export function HomeRecommended({ interests, exclude, limit = 10, onEmpty }: { i
   useEffect(() => { if (rows !== null && !failed) onEmpty?.(none); }, [rows, failed, none, onEmpty]);
   if (failed) return <HomeNote role="alert" tone="error">Recommendations couldn’t load.</HomeNote>;
   if (rows === null) return <HomeNote icon={Sparkles} role="status">Loading recommendations…</HomeNote>;
+  if (!shown.length) return <HomeNote icon={Sparkles}>{HOME_EMPTY_TEXT.recommended}</HomeNote>;
   return (
-    <div className={HOME_CARD_GRID} data-testid="home-recommended">
+    <div className={HOME_ROW} data-testid="home-recommended">
       {shown.map((l) => {
         const display = getListingPriceDisplay(l as never, true);
         return (

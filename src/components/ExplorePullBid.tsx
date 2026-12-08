@@ -9,7 +9,7 @@ const DIVISIONS = [
   { key: "live", to: "/live", icon: Radio, name: "Live", desc: "Live shows, hosts and real-time auctions." },
   { key: "market", to: "/market", icon: Gavel, name: "Marketplace", desc: "Buy and sell collectibles with other collectors." },
   { key: "bazaar", to: "/bazaar", icon: ShoppingBag, name: "PB Bazaar", desc: "Everyday merchandise at fixed prices." },
-  { key: "store", to: "/shop", icon: Package, name: "PB Store", desc: "New trading cards and sealed products.", soon: true },
+  { key: "store", to: "/shop", icon: Package, name: "PB Hub", desc: "New trading cards and sealed products.", soon: true },
   { key: "social", to: "/feed", icon: Users, name: "PB Social", desc: "Collectors, stories and community posts." },
   { key: "vault", to: "/vault", icon: Lock, name: "Vault", desc: "Organize your card collection." },
 ] as const;

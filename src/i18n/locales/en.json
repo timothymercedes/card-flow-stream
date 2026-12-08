@@ -29,7 +29,7 @@
     "orders": "Orders",
     "settings": "Settings",
     "sell": "Sell",
-    "shop": "PB Store",
+    "shop": "PB Hub",
     "flexLive": "Flex Live",
     "community": "Community"
   },
@@ -73,7 +73,7 @@
     "div_market_desc": "Buy and sell collectibles with other collectors.",
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Everyday merchandise at fixed prices.",
-    "div_store_name": "PB Store",
+    "div_store_name": "PB Hub",
     "div_store_desc": "New trading cards and sealed products.",
     "div_social_name": "PB Social",
     "div_social_desc": "Collectors, stories and community posts.",

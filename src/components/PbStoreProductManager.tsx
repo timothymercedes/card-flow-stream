@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 const ACTION_LABEL: Record<string, string> = { pb_store_product_edit: 'Edited', pb_store_product_archive: 'Archived', pb_store_product_restore: 'Put back in store' };
 
-/** Owner/admin management of PB Store products: edit, archive (never delete), restore and retained history. */
+/** Owner/admin management of PB Hub products: edit, archive (never delete), restore and retained history. */
 export function PbStoreProductManager() {
   const { user } = useAuth();
   const check = useServerFn(canManagePbStore);
@@ -48,10 +48,10 @@ function ManagerDialog({ userId, onClose }: { userId: string; onClose: () => voi
   return <>
     <Dialog open onOpenChange={(v) => { if (!v && !change.isPending) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>Manage PB Store products</DialogTitle><DialogDescription>Edit details, price, stock and photos, or archive a product. Archived products stay on record with their orders and history; shoppers only see current products.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Manage PB Hub products</DialogTitle><DialogDescription>Edit details, price, stock and photos, or archive a product. Archived products stay on record with their orders and history; shoppers only see current products.</DialogDescription></DialogHeader>
         {products.isLoading && <p className="py-6 text-sm text-muted-foreground" role="status">Loading products…</p>}
         {products.isError && <div className="py-6" role="alert"><p className="text-sm font-semibold">Products couldn’t load.</p><Button size="sm" variant="outline" className="mt-2" onClick={() => products.refetch()}>Try again</Button></div>}
-        {products.data && !products.data.length && <p className="py-6 text-sm text-muted-foreground">No PB Store products yet.</p>}
+        {products.data && !products.data.length && <p className="py-6 text-sm text-muted-foreground">No PB Hub products yet.</p>}
         <div className="divide-y divide-border">{(products.data ?? []).map((p) => (
           <article key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4">
             <div className="min-w-0">

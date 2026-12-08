@@ -68,4 +68,4 @@ export function rankTrending(candidates: TrendCandidate[], w: TrendWeights, nowM
     .slice(0, Math.max(1, Math.min(50, limit)));
 }
 
-export const TREND_SOURCE_LABEL: Record<TrendSource, string> = { marketplace: "Marketplace", pb_store: "PB Store", bazaar: "PB Bazaar", live: "Live", vault: "Vault" };
+export const TREND_SOURCE_LABEL: Record<TrendSource, string> = { marketplace: "Marketplace", pb_store: "PB Hub", bazaar: "PB Bazaar", live: "Live", vault: "Vault" };

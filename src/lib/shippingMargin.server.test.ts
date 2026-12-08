@@ -52,7 +52,7 @@ describe("recording label costs", () => {
     expect(await recordLabelPurchase(db, label)).toMatchObject({ recorded: false });
     expect(db.rpcCalls).toHaveLength(0);
   });
-  it("PB Store / PB Bazaar labels are reported as not tracked", async () => {
+  it("PB Hub / PB Bazaar labels are reported as not tracked", async () => {
     vi.stubEnv("SHIPPO_API_KEY", "shippo_live_x");
     expect(await recordLabelPurchase(fakeDb({ data: "not_tracked" }), label)).toMatchObject({ recorded: false });
   });

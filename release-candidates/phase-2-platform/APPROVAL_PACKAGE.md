@@ -9,3 +9,8 @@ Nothing listed here has been applied to the live database.
 | 2 | Listing availability correction: `search_marketplace` leaves out listings closed by a sale, accepted offer, auction or trade and listings with no stock left | Platform-wide correction (owner instruction Dec 8 22:10 UTC); Phase 2 #5 Smart Search "accurate real-time listing availability" | `release-candidates/listing-availability` | Dec 8 2026: 37/37 checks; rehearsal copies match the live functions by hash; rollback restores the live search byte for byte | Awaiting owner approval. Until applied, the app rechecks every search result itself, so closed items are already left out in Preview. Changes no listing, order or money record |
 
 Applying any entry also needs the matching app setting and a publication, each listed in the candidate's README.
+
+## Not yet prepared (listed so they are not forgotten)
+
+- PB Hub wording in database-produced messages: refusal and notice texts written by live database functions still say "PB Store" (owner rename Dec 8 22:32 UTC). Needs a candidate that changes wording only, with a rehearsal proving the rules themselves are unchanged. No candidate exists yet; nothing applied.
+

@@ -18,7 +18,7 @@ type View = (typeof VIEWS)[number]["key"];
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5";
 
 /** Homepage: public Vault items and collections. Members' own categories, never values or costs. */
-export function HomeVaultDiscovery({ viewerId }: { viewerId: string | null }) {
+export function HomeVaultDiscovery({ viewerId, to = "/vault/discover" }: { viewerId: string | null; /** Where View All leads; the discovery page itself passes none. */ to?: string | undefined }) {
   const load = useServerFn(getVaultDiscovery);
   const [data, setData] = useState<Loaded | null>(null);
   const [view, setView] = useState<View>("recent");
@@ -36,7 +36,7 @@ export function HomeVaultDiscovery({ viewerId }: { viewerId: string | null }) {
   };
 
   return (
-    <HomeSection title="Vault Discovery" subtitle="Public collections and items members chose to share" to="/discover" icon={Gem}>
+    <HomeSection title="Public Vault" subtitle="Public collections and items members chose to share" {...(to ? { to } : {})} seeAllLabel="View All" icon={Gem}>
       <div className="mb-3 flex flex-col gap-2">
         <div role="tablist" aria-label="Vault discovery views" className="no-scrollbar flex gap-2 overflow-x-auto">
           {VIEWS.map((v) => <button key={v.key} role="tab" type="button" aria-selected={view === v.key} onClick={() => setView(v.key)} className={`pb-chip shrink-0 ${view === v.key ? "bg-primary text-primary-foreground" : ""}`}>{v.label}</button>)}

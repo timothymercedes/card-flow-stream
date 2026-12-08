@@ -38,7 +38,7 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
       { key: "wishlist", label: "Wishlist", to: "/wishlist" },
     ] },
     { key: "shopping", title: "Shopping", items: [
-      { key: "store", label: "PB Store", to: "/shop" },
+      { key: "store", label: "PB Hub", to: "/shop" },
       { key: "bazaar", label: "PB Bazaar", to: "/bazaar" },
       { key: "cart", label: "Cart", to: "/cart" },
       { key: "orders", label: "Orders", to: "/orders" },

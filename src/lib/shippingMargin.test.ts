@@ -45,7 +45,7 @@ describe("shipping margin revenue", () => {
     expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled", paymentStatus: "refunded", refundedCents: 2800 })).toMatchObject({ targetCents: 0, underReviewCents: 500 });
     expect(shippingPosition({ ...base, shipped: false, orderStatus: "cancelled", paymentStatus: "refunded", refundedCents: 2800, labelNetCostCents: [0] })).toMatchObject({ targetCents: 0, shortfallCents: 0 });
   });
-  it("PB Store / PB Bazaar orders and orders without an app label are not tracked", () => {
+  it("PB Hub / PB Bazaar orders and orders without an app label are not tracked", () => {
     expect(shippingPosition({ ...base, division: null }).targetCents).toBe(0);
     expect(shippingPosition({ ...base, labelNetCostCents: [] }).targetCents).toBe(0);
   });

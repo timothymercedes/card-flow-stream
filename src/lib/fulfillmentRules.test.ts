@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { allowedMethods, validateListingFulfillment, validateCheckoutMethod, isValidHandoffCode } from "./fulfillmentRules";
 const ok = { verified: true, goodStanding: true };
 describe("fulfillment rules", () => {
-  it("PB Store is shipping only", () => {
+  it("PB Hub is shipping only", () => {
     expect(allowedMethods("pb_store", "both")).toEqual(["shipping"]);
     expect(validateListingFulfillment("pb_store", "pickup", ok, "Miami")).not.toBeNull();
   });

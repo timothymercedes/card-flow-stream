@@ -18,7 +18,7 @@ function context(roles: string[], failed = false) {
 const check = canManagePbStore as unknown as (input: { context: ReturnType<typeof context> }) => Promise<{ allowed: boolean }>;
 const post = createPbStoreProduct as unknown as (input: { context: ReturnType<typeof context>; data: unknown }) => Promise<unknown>;
 
-describe("PB Store posting authority", () => {
+describe("PB Hub posting authority", () => {
   it.each(["admin", "owner"])("allows active %s", async role => {
     const caller = context([role]);
     expect(await check({ context: caller })).toEqual({ allowed: true });

@@ -1,17 +1,33 @@
-// Homepage sections and their approved default order (Phase 2, requirement 3, with the owner's Dec 8 2026
-// adjustment: Stories is a compact row above Community, not a full-sized section). Members may reorder
-// and hide them; the default list itself must never gain or lose a section without owner approval.
-export const HOME_SECTION_KEYS = ["stories", "community", "trending", "live", "reels", "sold", "recommended"] as const;
+// Homepage sections and their approved default order (owner instruction Dec 8 2026, 22:32 UTC, which
+// supersedes the earlier six-section layout): nine sections, each with a visible title. Reels no longer
+// has a Home section of its own (it shows inside Community). Members may reorder and hide sections; the
+// default list itself must never gain or lose a section without owner approval.
+export const HOME_SECTION_KEYS = ["stories", "community", "trending", "live", "market", "hub", "sold", "recommended", "vault"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
   stories: "Stories",
   community: "Community",
-  trending: "Trending",
+  trending: "Trending Marketplace",
   live: "Live Now",
-  reels: "Reels",
+  market: "Marketplace",
+  hub: "PB Hub",
   sold: "Recently Sold",
   recommended: "Recommended For You",
+  vault: "Public Vault",
+};
+
+/** What an empty section says. A section with nothing to show stays on Home with this line; nothing is ever made up to fill it. */
+export const HOME_EMPTY_TEXT: Record<HomeSectionKey, string> = {
+  stories: "Share your first Story.",
+  community: "Connect with the PullBid Live community.",
+  trending: "Discover products gaining attention.",
+  live: "No live shows at the moment.",
+  market: "New listings will appear here.",
+  hub: "New products coming soon.",
+  sold: "Recent sales will appear here.",
+  recommended: "Explore more to discover personalized recommendations.",
+  vault: "Discover collections shared by our community.",
 };
 
 export type HomeLayout = { order: HomeSectionKey[]; hidden: HomeSectionKey[] };
@@ -20,12 +36,20 @@ export const DEFAULT_HOME_LAYOUT: HomeLayout = { order: [...HOME_SECTION_KEYS], 
 
 const isKey = (v: unknown): v is HomeSectionKey => typeof v === "string" && (HOME_SECTION_KEYS as readonly string[]).includes(v);
 
-/** Cleans a saved layout: unknown or repeated sections are dropped and any missing one is put back in its default place. */
+/**
+ * Cleans a saved layout: unknown, retired or repeated sections are dropped, and a section the member's
+ * saved layout does not know yet is placed right after the section that precedes it by default, so an
+ * older saved layout keeps the member's own order and still gains the new sections where they belong.
+ */
 export function normalizeHomeLayout(saved: unknown): HomeLayout {
   const raw = (saved && typeof saved === "object" ? saved : {}) as { order?: unknown; hidden?: unknown };
   const order: HomeSectionKey[] = [];
   for (const k of Array.isArray(raw.order) ? raw.order : []) if (isKey(k) && !order.includes(k)) order.push(k);
-  for (const k of HOME_SECTION_KEYS) if (!order.includes(k)) order.push(k);
+  HOME_SECTION_KEYS.forEach((k, i) => {
+    if (order.includes(k)) return;
+    const before = HOME_SECTION_KEYS.slice(0, i).reverse().find((p) => order.includes(p));
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, k);
+  });
   const hidden: HomeSectionKey[] = [];
   for (const k of Array.isArray(raw.hidden) ? raw.hidden : []) if (isKey(k) && !hidden.includes(k)) hidden.push(k);
   return { order, hidden };

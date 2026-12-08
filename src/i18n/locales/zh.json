@@ -28,7 +28,7 @@
     "orders": "订单",
     "settings": "设置",
     "sell": "出售",
-    "shop": "商店",
+    "shop": "PB Hub",
     "flexLive": "Flex Live",
     "community": "社区"
   },
@@ -72,7 +72,7 @@
     "div_market_desc": "与其他收藏家买卖收藏品。",
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "固定价格的日常商品。",
-    "div_store_name": "PB Store",
+    "div_store_name": "PB Hub",
     "div_store_desc": "全新卡牌和未拆封产品。",
     "div_social_name": "PB Social",
     "div_social_desc": "收藏家、快拍和社区帖子。",
@@ -149,7 +149,7 @@
         "body": "固定价格的日常商品。加入购物车或立即购买,不支持出价。"
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "全新卡牌和未拆封产品。仅固定价格,即将开放。"
       },
       {
@@ -191,7 +191,7 @@
         "body": "合作商店的固定价格商品。加入购物车或立即购买。标记为即将推出的商品仍在核验中。"
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "专注全新 TCG 产品。仅固定价格。即将开放。"
       },
       {

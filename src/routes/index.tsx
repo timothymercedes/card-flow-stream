@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Clapperboard, Flame, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import { CircleDot, Flame, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Store, Tag, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,9 +11,9 @@ import { HOME_SECTION_LABEL, visibleHomeSections, type HomeSectionKey } from "@/
 import { HomeSection, HomeNote } from "@/components/HomeSection";
 import { HomeIntro } from "@/components/HomeIntro";
 import { HomeSocialPreview } from "@/components/HomeSocialPreview";
-import { HomeRecentlySold, HomeTrending } from "@/components/HomeDiscoveryRows";
+import { HomeRecentlySold } from "@/components/HomeDiscoveryRows";
+import { HomeMarketNew, HomePbHub, HomePublicVault, HomeTrendingMarket } from "@/components/HomeRows";
 import { HomeLiveNow } from "@/components/HomeLiveNow";
-import { HomeReels } from "@/components/HomeReels";
 import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
 import { StoryRail } from "@/components/StoryRail";
@@ -23,9 +23,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "PullBid Live — Stories, Community, Live Shows & Shopping" },
-      { name: "description", content: "See what the PullBid Live community is posting, what is trending, who is live now, new Reels and recent sales." },
+      { name: "description", content: "Stories, Community, Trending Marketplace, Live Now, new Marketplace listings, PB Hub, recent sales, recommendations and public Vaults on PullBid Live." },
       { property: "og:title", content: "PullBid Live — Community, Live Shows, Shopping & Collecting" },
-      { property: "og:description", content: "Community posts, trending products, live shows, Reels and recent sales on PullBid Live." },
+      { property: "og:description", content: "Community, live shows, the Marketplace, PB Hub and public Vaults on PullBid Live." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -33,14 +33,16 @@ export const Route = createFileRoute("/")({
 });
 
 type SectionInfo = { subtitle: string; to: string; icon: ComponentType<{ className?: string }>; accent?: "primary" | "highlight" | "live" };
-type BandKey = Exclude<HomeSectionKey, "stories">;
-const SECTION_INFO: Record<BandKey, SectionInfo> = {
-  community: { subtitle: "Latest posts and collector talk from members", to: "/feed", icon: Users, accent: "highlight" },
-  trending: { subtitle: "What members are bidding on, offering on, saving and buying across PullBid Live", to: "/market", icon: Flame },
-  live: { subtitle: "Live Auctions and Flex Live sessions streaming right now", to: "/live", icon: Radio, accent: "live" },
-  reels: { subtitle: "New short videos from members", to: "/reels", icon: Clapperboard, accent: "highlight" },
+const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
+  stories: { subtitle: "", to: "/stories", icon: CircleDot, accent: "highlight" },
+  community: { subtitle: "Posts, videos and Reels from members", to: "/feed", icon: Users, accent: "highlight" },
+  trending: { subtitle: "Promoted and popular Marketplace listings", to: "/market", icon: Flame },
+  live: { subtitle: "Live Auctions and Flex Live streaming right now", to: "/live", icon: Radio, accent: "live" },
+  market: { subtitle: "Recently Added", to: "/market", icon: Tag },
+  hub: { subtitle: "Trading cards and sealed products at fixed prices", to: "/shop", icon: Store, accent: "highlight" },
   sold: { subtitle: "Paid, verified sales at the price actually paid", to: "/market", icon: ShoppingBag },
-  recommended: { subtitle: "Marketplace listings picked from your interests", to: "/market", icon: Sparkles },
+  recommended: { subtitle: "Picked from your interests", to: "/market", icon: Sparkles },
+  vault: { subtitle: "Collections members chose to share", to: "/vault/discover", icon: Gem, accent: "highlight" },
 };
 
 /** Sections below the first two start loading only when the visitor scrolls near them. */
@@ -55,27 +57,21 @@ function Home() {
   const { t } = useTranslation();
   const { layout } = useHomeLayout(user?.id);
   const interests = (profile?.interests as string[] | undefined) ?? [];
-  const [empty, setEmpty] = useState<Partial<Record<HomeSectionKey, boolean>>>({});
   const [trendingIds, setTrendingIds] = useState<string[]>([]);
-  const mark = useCallback((key: HomeSectionKey) => (isEmpty: boolean) => setEmpty((prev) => (prev[key] === isEmpty ? prev : { ...prev, [key]: isEmpty })), []);
-  // One stable callback per section, so a section does not reload because the page re-rendered.
-  const marks = useRef<Partial<Record<HomeSectionKey, (isEmpty: boolean) => void>>>({});
-  const onEmpty = (key: HomeSectionKey) => (marks.current[key] ??= mark(key));
   const onTrendingShown = useCallback((ids: string[]) => setTrendingIds((prev) => (prev.join(",") === ids.join(",") ? prev : ids)), []);
-
   const sections = visibleHomeSections(layout);
-  const onScreen = sections.filter((k) => k !== "stories" && !empty[k]);
-  const bands = sections.filter((k) => k !== "stories");
-  const allEmpty = bands.length > 0 && bands.every((k) => empty[k]);
 
-  const body = (key: BandKey) => {
+  const body = (key: HomeSectionKey) => {
     switch (key) {
-      case "community": return <HomeSocialPreview onEmpty={onEmpty(key)} />;
-      case "trending": return <HomeTrending limit={5} onEmpty={onEmpty(key)} onShown={onTrendingShown} />;
-      case "live": return <HomeLiveNow interests={interests} onEmpty={onEmpty(key)} />;
-      case "reels": return <HomeReels onEmpty={onEmpty(key)} />;
-      case "sold": return <HomeRecentlySold onEmpty={onEmpty(key)} />;
-      case "recommended": return <HomeRecommended interests={interests} exclude={trendingIds} onEmpty={onEmpty(key)} />;
+      case "stories": return <StoryRail gold label="Stories" />;
+      case "community": return <HomeSocialPreview />;
+      case "trending": return <HomeTrendingMarket onShown={onTrendingShown} />;
+      case "live": return <HomeLiveNow interests={interests} />;
+      case "market": return <HomeMarketNew />;
+      case "hub": return <HomePbHub />;
+      case "sold": return <HomeRecentlySold />;
+      case "recommended": return <HomeRecommended interests={interests} exclude={trendingIds} />;
+      case "vault": return <HomePublicVault />;
     }
   };
 
@@ -99,26 +95,21 @@ function Home() {
           </div>
         ) : <HomeIntro />}
 
+        {/* Every section keeps its title and stays on Home; one with nothing to show yet says so in a short note. */}
         {sections.map((key, index) => {
-          // Stories is a compact row of circles, never a full-sized section.
-          if (key === "stories") return (
-            <div key={key} id="home-stories" className="border-t border-border/60">
-              <div className="mx-auto w-full max-w-7xl px-4 py-3 lg:px-6"><StoryRail gold label="Stories" /></div>
-            </div>
-          );
           const info = SECTION_INFO[key];
           return (
-            <HomeSection key={key} id={`home-${key}`} title={HOME_SECTION_LABEL[key]} subtitle={info.subtitle} to={info.to} icon={info.icon} accent={info.accent ?? "primary"}
-              seeAllLabel="View All" collapsed={!!empty[key]} shade={onScreen.indexOf(key) % 2 === 1}>
+            <HomeSection key={key} id={`home-${key}`} title={HOME_SECTION_LABEL[key]} {...(info.subtitle ? { subtitle: info.subtitle } : {})} to={info.to} icon={info.icon} accent={info.accent ?? "primary"}
+              seeAllLabel="View All" compact={key === "stories"} shade={index % 2 === 1}>
               <WhenNear eager={index < 3}>{body(key)}</WhenNear>
             </HomeSection>
           );
         })}
 
-        {(allEmpty || bands.length === 0) && (
+        {sections.length === 0 && (
           <div className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-6">
             <HomeNote icon={Sparkles}>
-              {bands.length === 0 ? "Every Home section is hidden." : "There is no new activity to show right now."}
+              Every Home section is hidden.
               <span className="mt-3 flex flex-wrap justify-center gap-2">
                 <Button asChild size="sm"><Link to="/market">Browse the Marketplace</Link></Button>
                 <Button asChild size="sm" variant="outline"><Link to="/feed">Open Community</Link></Button>

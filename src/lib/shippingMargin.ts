@@ -5,7 +5,7 @@
 // adjustments, refunds and cancelled orders wait for review and are never assigned automatically.
 
 export type ShippingPositionInput = {
-  /** Division of the order; PB Store and PB Bazaar are not tracked. */
+  /** Division of the order; PB Hub and PB Bazaar are not tracked. */
   division: "marketplace" | "live" | null;
   amountCents: number;
   shippingCents: number;

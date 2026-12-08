@@ -12,7 +12,7 @@ describe("accepted offer order", () => {
   it("charges the offer price plus listing shipping", () => expect(validateAcceptedOffer(base)).toEqual({ ok: true, amount: 40, shipping: 5 }));
   it("refuses other users", () => expect(validateAcceptedOffer({ ...base, callerId: "x" }).ok).toBe(false));
   it("refuses unaccepted offers", () => expect(validateAcceptedOffer({ ...base, offer: { ...base.offer, status: "pending" } }).ok).toBe(false));
-  it("excludes PB Store and Bazaar", () => {
+  it("excludes PB Hub and Bazaar", () => {
     expect(validateAcceptedOffer({ ...base, listing: { ...base.listing, channel: "pb_store" } }).ok).toBe(false);
     expect(validateAcceptedOffer({ ...base, listing: { ...base.listing, channel: "bazaar" } }).ok).toBe(false);
   });

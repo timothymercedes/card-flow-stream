@@ -1,6 +1,6 @@
 /**
  * PullBid Live Marketplace + Live fee policy (pure, client-safe).
- * PB Store and PB Bazaar never use these rules.
+ * PB Hub and PB Bazaar never use these rules.
  */
 export const COMMISSION_TIER_CENTS = 50_000; // $500
 export const COMMISSION_BASE_RATE = 0.05;

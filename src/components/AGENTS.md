@@ -8,7 +8,7 @@
 - Profile follower-list rows link both photo and username to /@username as requested; lists reuse existing privacy-filtered RPCs, keyed by viewer and profile, without table-read fallbacks.
 - PersonalPhotoViewer uses only caller-authorized image bytes; homepage personal avatars recheck the existing media endpoint and revoke blobs on viewer/focus changes, so enlargement never creates a raw-storage bypass.
 - Trade posts are Vault cards set accept_trades + public (CreateTradeDialog), so PB Trade/"Open for trade" read one source without a new table.
-- PB Store management (PbStoreProductManager) changes products only through the pbStore server functions: the listing update runs as the signed-in staff member so database PB Store rules still decide, the history record is written first, and archiving hides a product instead of deleting it so orders and records stay intact.
+- PB Hub management (PbStoreProductManager) changes products only through the pbStore server functions: the listing update runs as the signed-in staff member so database PB Hub rules still decide, the history record is written first, and archiving hides a product instead of deleting it so orders and records stay intact.
 - People search: public suggestions use privacy-filtered search_users (guests see stores only); admin pickers use admin-checked searchUsersFn (also full user IDs).
 
 - Owner photo actions reuse existing post adapters; avatar captions and media removal stay visibly unavailable until retained-history approval. Profile source failures are explicit, never zero-post states.
@@ -54,4 +54,5 @@
 - Bids & Offers lists Marketplace auctions (MyBids) and Live Auctions (MyLiveBids) separately with their own labels; live rounds list only the round running now because a finished round becomes an order.
 - The computer top bar and More group order come from the same navLayout as the phone shortcuts; a top-bar link switched off falls into the top bar's More list, so no destination can be lost.
 - The Marketplace hero clips its overflow (overflow-clip, not overflow-hidden): its artwork is wider than the screen, and a hidden-overflow box can still be scrolled sideways by focus or scroll-into-view, which slid the whole hero off screen.
-
+- Home sections come only from src/lib/homeLayout.ts (keys, titles, empty wording); each section stays mounted with its title and shows a HomeNote when empty, and product rows use HOME_ROW, so the page never hides a section or grows multi-row grids.
+- Home Trending Marketplace mixes engagement ranking with existing listing boosts through mixTrending (labelled Promoted, capped places, per-seller cap) and rechecks availability; never add a promotion price or rule in the component.

@@ -40,7 +40,7 @@ function ImportantNotice() {
         <li><strong>Seller commission:</strong> 5% on the first $500 a seller sells in a week and 8% on sales above $500. The week starts Monday at 12:00 am Eastern Time.</li>
         <li><strong>Sales tax:</strong> applicable US sales tax is calculated and collected by PullBid Live at checkout, on items and shipping.</li>
         <li>Tips and shoutouts are subject to a <strong>10% platform fee</strong>.</li>
-        <li>These Marketplace and Live platform fees and seller commissions do not apply to PB Store or PB Bazaar purchases.</li>
+        <li>These Marketplace and Live platform fees and seller commissions do not apply to PB Hub or PB Bazaar purchases.</li>
         <li>Promotion / discoverability boosts are paid directly to the platform and are non-refundable once the boost begins.</li>
       </ul>
 

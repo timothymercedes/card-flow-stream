@@ -79,7 +79,7 @@ const photos = ["https://cdn.example/a.jpg", "https://cdn.example/b.jpg"];
 const input = { title: "Booster Box", description: "Sealed booster box, new.", category: "sealed" as const, condition: "NM" as const, price: 129.99, quantity: 5, shippingPrice: 4, photos };
 const before = { id: "p1", seller_id: "staff-1", channel: "pb_store", quantity: 8, sold_count: 3, visibility: "public", closed_at: null, product_details: { condition: "NM", photos: ["x", "y"], note: "keep" } };
 
-describe("PB Store product management", () => {
+describe("PB Hub product management", () => {
   it("edits only product fields and keeps the price mirrors in step", () => {
     const patch = pbStorePatch(before, { kind: "edit", input }, "staff-1");
     expect(patch).toMatchObject({ title: "Booster Box", price: 129.99, buy_now_price: 129.99, quantity: 5, shipping_price: 4, image_url: photos[0], back_image_url: photos[1] });

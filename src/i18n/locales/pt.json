@@ -28,7 +28,7 @@
     "orders": "Pedidos",
     "settings": "Configurações",
     "sell": "Vender",
-    "shop": "Loja",
+    "shop": "PB Hub",
     "flexLive": "Flex Live",
     "community": "Comunidade"
   },
@@ -72,7 +72,7 @@
     "div_market_desc": "Compre e venda colecionáveis com outros colecionadores.",
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Produtos do dia a dia a preço fixo.",
-    "div_store_name": "PB Store",
+    "div_store_name": "PB Hub",
     "div_store_desc": "Cards novos e produtos lacrados.",
     "div_social_name": "PB Social",
     "div_social_desc": "Colecionadores, stories e posts da comunidade.",
@@ -149,7 +149,7 @@
         "body": "Produtos do dia a dia a preço fixo. Adicionar ao carrinho ou Comprar agora, sem lances."
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "Cards novos e produtos lacrados. Somente preço fixo; abre em breve."
       },
       {
@@ -191,7 +191,7 @@
         "body": "Produtos a preço fixo de lojas parceiras. Adicionar ao carrinho ou Comprar agora. Itens Em breve ainda estão sendo verificados."
       },
       {
-        "title": "PB Store",
+        "title": "PB Hub",
         "body": "Dedicada a produtos TCG novos. Somente preço fixo. Abre em breve."
       },
       {

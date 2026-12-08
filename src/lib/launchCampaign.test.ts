@@ -33,6 +33,6 @@ describe("app launch campaign", () => {
     expect(launchPageVisible("announced", false)).toBe(true);
   });
   it("names the three divisions separately", () => {
-    expect(LAUNCH_COPY.divisions.map((d) => d.name)).toEqual(["Marketplace", "PB Store", "PB Bazaar"]);
+    expect(LAUNCH_COPY.divisions.map((d) => d.name)).toEqual(["Marketplace", "PB Hub", "PB Bazaar"]);
   });
 });

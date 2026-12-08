@@ -20,7 +20,7 @@ export const Route = createFileRoute("/bazaar/")({
   validateSearch: zodValidator(z.object({ dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional(), sort: z.string().optional(), price: z.string().optional(), stock: z.boolean().optional() })),
   head: () => ({ meta: [
     { title: "PB Bazaar — Multi-Store Retail on PullBid Live" },
-    { name: "description", content: "Shop supplier-sourced general merchandise in PB Bazaar, separate from member Marketplace listings and PB Store collectibles." },
+    { name: "description", content: "Shop supplier-sourced general merchandise in PB Bazaar, separate from member Marketplace listings and PB Hub collectibles." },
     { property: "og:title", content: "PB Bazaar — Shop Verified Stores" },
     { property: "og:description", content: "Supplier-sourced general merchandise with its own stores, products and cart on PullBid Live." },
     { property: "og:type", content: "website" },
@@ -70,7 +70,7 @@ function BazaarHome() {
               <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">New · fixed prices</p>
               <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">PB Bazaar</h1>
-              <p className="mt-1 max-w-xl text-sm text-muted-foreground">Supplier-sourced general merchandise — separate from member Marketplace listings and PB Store collectibles.</p>
+              <p className="mt-1 max-w-xl text-sm text-muted-foreground">Supplier-sourced general merchandise — separate from member Marketplace listings and PB Hub collectibles.</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/bazaar/cart"><ShoppingCart />Bazaar cart</Link></Button></div>

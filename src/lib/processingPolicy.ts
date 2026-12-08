@@ -5,7 +5,7 @@
  *    otherwise the seller pays it.
  * These rules replace the earlier ones only where the owner has released them: test payments always use
  * them so they can be reviewed, real payments keep the earlier rules until the release setting is "true".
- * PB Store and PB Bazaar never use this module.
+ * PB Hub and PB Bazaar never use this module.
  */
 export type FeeSplitMode = "buyer" | "seller_absorbed";
 export const FEE_RULES_RELEASE_SETTING = "MARKETPLACE_SELLER_PROCESSING_RELEASED";

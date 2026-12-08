@@ -82,7 +82,7 @@ export function LaunchCreative({ format, campaign }: { format: CreativeFormat; c
         <div style={{ display: "flex", flexDirection: "column", gap: u(story ? 4 : 2.6) }}>
           <div style={eyebrow(story ? 2.5 : 2.1)}><span style={dot(story ? 2.5 : 2.1)} />{copy.sub}</div>
           <div style={{ fontSize: u(story ? 10 : 7.6), fontWeight: 900, lineHeight: 1.03, letterSpacing: "-0.02em" }}>{copy.headline}</div>
-          {story && <div style={{ fontSize: u(3.6), lineHeight: 1.35, ...muted }}>Marketplace · PB Store · PB Bazaar · Flex Live</div>}
+          {story && <div style={{ fontSize: u(3.6), lineHeight: 1.35, ...muted }}>Marketplace · PB Hub · PB Bazaar · Flex Live</div>}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: story ? "1fr 1fr" : "repeat(3, 1fr)", gap: u(story ? 2.4 : 1.8) }}>
           {(story ? [TILES[0], TILES[1], TILES[2], TILES[4]] : TILES.slice(0, 3)).map(([k, l]) => <Tile key={k} k={k} label={l} size={story ? 40 : 28} />)}

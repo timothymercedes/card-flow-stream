@@ -15,7 +15,7 @@ export function allowedMethods(channel: Channel, listingType: FulfillmentType = 
 
 export function validateListingFulfillment(channel: Channel, type: FulfillmentType, seller?: PickupSeller, pickupArea?: string | null): string | null {
   if (type === "shipping") return null;
-  if (channel === "pb_store") return "PB Store ships only. Local pickup isn't available.";
+  if (channel === "pb_store") return "PB Hub ships only. Local pickup isn't available.";
   if (channel === "bazaar") return "PB Bazaar uses partner shipping only.";
   if (!seller?.verified || !seller.goodStanding) return "Only verified sellers in good standing can offer local pickup.";
   const area = (pickupArea ?? "").trim();

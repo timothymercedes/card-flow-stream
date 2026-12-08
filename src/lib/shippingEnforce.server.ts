@@ -25,7 +25,7 @@ async function writeShipping(db: Db, o: OrderLike, newShipCents: number) {
   o.amount = amount; o.shipping_amount = shipping_amount;
 }
 
-/** Marketplace / PB Store checkout: one combined charge per seller package. */
+/** Marketplace / PB Hub checkout: one combined charge per seller package. */
 export async function applyCombinedShipping(db: Db, orders: OrderLike[]): Promise<void> {
   const eligible = orders.filter((o) => o.listing_id && !o.stream_id);
   if (!eligible.length || !eligible.every((o) => domestic(o.ship_country))) return;
