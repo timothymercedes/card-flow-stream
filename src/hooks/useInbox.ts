@@ -19,8 +19,18 @@ export function useInbox(userId: string | undefined, channel: string, enabled = 
   }, [userId, enabled]);
   const reload = useCallback(() => load(false), [load]);
   useEffect(() => { if (on) void load(true); else setInbox(EMPTY); }, [on, load]);
+  // One table per channel: a channel is refused as a whole when any one of its tables does not send live
+  // updates, and that silently stopped new messages from reaching the Chat count.
   useRealtimeChannel({ name: `${channel}-${userId ?? "anon"}`, enabled: on }, (ch) => ch
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "direct_messages" } as any, () => void reload())
+    .on("postgres_changes" as any, { event: "*", schema: "public", table: "direct_messages" } as any, () => void reload()));
+  useRealtimeChannel({ name: `${channel}-requests-${userId ?? "anon"}`, enabled: on }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "message_requests" } as any, () => void reload()));
+  // A message that arrived while this device was asleep or offline shows as soon as the page is looked at again.
+  useEffect(() => {
+    if (!on) return;
+    const wake = () => { if (document.visibilityState === "visible") void reload(); };
+    document.addEventListener("visibilitychange", wake); window.addEventListener("online", wake);
+    return () => { document.removeEventListener("visibilitychange", wake); window.removeEventListener("online", wake); };
+  }, [on, reload]);
   return { ...inbox, reload };
 }

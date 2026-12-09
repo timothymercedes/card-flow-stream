@@ -1,1 +1,2 @@
 - useBreakWheel calls only protected draw/read/settle/dismiss entry points and clears state on viewer/show changes; missing steps fail closed so preview cannot silently choose a financial outcome in the browser.
+- Live updates go through useRealtimeChannel, which opens one connection per table; never rely on several tables sharing one channel, because the service refuses the whole channel when one table does not send live updates and the others then go silent without an error.

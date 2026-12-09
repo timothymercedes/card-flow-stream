@@ -60,6 +60,54 @@ if (typeof window !== "undefined") {
 
 // ---------- Channel hook ----------
 type SetupFn = (ch: RealtimeChannel) => RealtimeChannel;
+type Binding = { type: string; filter: { table?: string } | undefined; args: unknown[] };
+type ChannelPlan = { name: string; wire: (ch: RealtimeChannel) => RealtimeChannel };
+
+/** The table each database-change listener names, in first-seen order; other listeners (broadcast, presence) have none. */
+export function splitBindingsByTable(bindings: readonly { type: string; table: string | undefined }[]): (string | null)[] {
+  const tables: (string | null)[] = [];
+  for (const b of bindings) {
+    const key = b.type === "postgres_changes" && b.table ? b.table : null;
+    if (!tables.includes(key)) tables.push(key);
+  }
+  return tables;
+}
+
+/**
+ * Turns one setup into one channel per table. A setup that does anything other than chain `.on(...)` is
+ * left exactly as written, on its single channel.
+ */
+function planChannels(name: string, setupRef: { current: SetupFn }): ChannelPlan[] {
+  const whole: ChannelPlan[] = [{ name, wire: (ch) => setupRef.current(ch) }];
+  const seen: Binding[] = [];
+  let plain = true;
+  const recorder: unknown = new Proxy({}, {
+    get: (_t, prop) => {
+      if (prop === "on") return (type: string, filter: Binding["filter"], ...rest: unknown[]) => { seen.push({ type, filter, args: [type, filter, ...rest] }); return recorder; };
+      plain = false;
+      return () => recorder;
+    },
+  });
+  try { setupRef.current(recorder as RealtimeChannel); } catch { return whole; }
+  const tables = splitBindingsByTable(seen.map((b) => ({ type: b.type, table: b.filter?.table })));
+  if (!plain || tables.length <= 1) return whole;
+  return tables.map((table, index) => ({
+    // The first keeps the original name, so a channel with one table is exactly what it was.
+    name: index === 0 ? name : `${name}~${table ?? "events"}`,
+    wire: (ch) => {
+      // Replays this table's listeners with the handlers of the latest render.
+      const now: Binding[] = [];
+      const again: unknown = new Proxy({}, { get: (_t, prop) => (prop === "on" ? (type: string, filter: Binding["filter"], ...rest: unknown[]) => { now.push({ type, filter, args: [type, filter, ...rest] }); return again; } : () => again) });
+      setupRef.current(again as RealtimeChannel);
+      let wired = ch;
+      for (const b of now) {
+        const key = b.type === "postgres_changes" && b.filter?.table ? b.filter.table : null;
+        if (key === table) wired = (wired.on as (...a: unknown[]) => RealtimeChannel)(...b.args);
+      }
+      return wired;
+    },
+  }));
+}
 
 type Options = {
   /** Stable channel name. If omitted, must pass `key`. */
@@ -86,75 +134,83 @@ export function useRealtimeChannel(opts: Options, setup: SetupFn) {
     if (!enabled || typeof window === "undefined") return;
 
     let cancelled = false;
-    let attempt = 0;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let channel: RealtimeChannel | null = null;
+    const closers: (() => void)[] = [];
 
-    const connect = () => {
-      if (cancelled) return;
+    // One live connection per table. The service refuses a whole channel when any one of its tables does not
+    // send live updates, which silently silenced the tables beside it; split, each table stands on its own.
+    for (const plan of planChannels(name, setupRef)) {
+      let attempt = 0;
+      let retryTimer: ReturnType<typeof setTimeout> | null = null;
+      let channel: RealtimeChannel | null = null;
 
-      // De-dupe: if a channel with the same name already exists, remove it first
-      try {
-        const existing = supabase.getChannels?.().find((c) => c.topic.endsWith(name));
-        if (existing) supabase.removeChannel(existing);
-      } catch { /* ignore */ }
-
-      const start = performance.now();
-      const ch = supabase.channel(name);
-      const wired = setupRef.current(ch);
-      channel = wired;
-
-      wired.subscribe((status, err) => {
+      const connect = () => {
         if (cancelled) return;
-        if (status === "SUBSCRIBED") {
-          attempt = 0;
-          setStatus("connected");
-          recordMetric({
-            route: `realtime:${name}`,
-            kind: "ws",
-            duration_ms: performance.now() - start,
-            status_code: 200,
-          });
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+
+        // De-dupe: if a channel with the same name already exists, remove it first
+        try {
+          const existing = supabase.getChannels?.().find((c) => c.topic.endsWith(plan.name));
+          if (existing) supabase.removeChannel(existing);
+        } catch { /* ignore */ }
+
+        const start = performance.now();
+        const wired = plan.wire(supabase.channel(plan.name));
+        channel = wired;
+
+        wired.subscribe((status, err) => {
           if (cancelled) return;
-          if (err) {
-            recordError({
-              source: "client",
-              severity: "warning",
-              route: `realtime:${name}`,
-              message: `Realtime ${status}: ${String((err as any)?.message ?? err)}`,
-              metadata: { kind: "ws_disconnect", status },
+          if (status === "SUBSCRIBED") {
+            attempt = 0;
+            setStatus("connected");
+            recordMetric({
+              route: `realtime:${plan.name}`,
+              kind: "ws",
+              duration_ms: performance.now() - start,
+              status_code: 200,
             });
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            if (cancelled) return;
+            if (err) {
+              recordError({
+                source: "client",
+                severity: "warning",
+                route: `realtime:${plan.name}`,
+                message: `Realtime ${status}: ${String((err as any)?.message ?? err)}`,
+                metadata: { kind: "ws_disconnect", status },
+              });
+            }
+            setStatus(navigator.onLine === false ? "disconnected" : "reconnecting");
+            // Exponential backoff: 500ms, 1s, 2s, 4s, ... capped
+            const delay = Math.min(maxBackoffMs, 500 * 2 ** Math.min(attempt, 6))
+              + Math.floor(Math.random() * 250);
+            attempt += 1;
+            retryTimer = setTimeout(() => {
+              try { if (channel) supabase.removeChannel(channel); } catch { /* noop */ }
+              channel = null;
+              connect();
+            }, delay);
           }
-          setStatus(navigator.onLine === false ? "disconnected" : "reconnecting");
-          // Exponential backoff: 500ms, 1s, 2s, 4s, ... capped
-          const delay = Math.min(maxBackoffMs, 500 * 2 ** Math.min(attempt, 6))
-            + Math.floor(Math.random() * 250);
-          attempt += 1;
-          retryTimer = setTimeout(() => {
-            try { if (channel) supabase.removeChannel(channel); } catch { /* noop */ }
-            channel = null;
-            connect();
-          }, delay);
+        });
+
+        activeChannels.set(plan.name, (activeChannels.get(plan.name) ?? 0) + 1);
+      };
+
+      connect();
+      closers.push(() => {
+        if (retryTimer) clearTimeout(retryTimer);
+        const refs = (activeChannels.get(plan.name) ?? 1) - 1;
+        if (refs <= 0) activeChannels.delete(plan.name);
+        else activeChannels.set(plan.name, refs);
+        try {
+          if (channel) supabase.removeChannel(channel);
+        } catch {
+          /* noop */
         }
       });
-
-      activeChannels.set(name, (activeChannels.get(name) ?? 0) + 1);
-    };
-
-    connect();
+    }
 
     return () => {
       cancelled = true;
-      if (retryTimer) clearTimeout(retryTimer);
-      const refs = (activeChannels.get(name) ?? 1) - 1;
-      if (refs <= 0) activeChannels.delete(name);
-      else activeChannels.set(name, refs);
-      try {
-        if (channel) supabase.removeChannel(channel);
-      } catch {
-        /* noop */
-      }
+      closers.forEach((close) => close());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, enabled]);
