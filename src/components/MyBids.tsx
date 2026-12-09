@@ -8,6 +8,7 @@ import { OfferCountdown } from "@/components/OfferCountdown";
 import { TimeAgo } from "@/components/PageKit";
 import { Radio } from "lucide-react";
 import { BID_STATE_LABEL, liveBidEntries, myBidEntries, type BidListing, type BidState, type LiveBidEntry, type LiveBidRow, type LiveBidShow, type MyBidEntry, type MyBidRow } from "@/lib/myBids";
+import { tx } from "@/lib/phase2Text";
 
 const money = (n: number | null | undefined) => (n == null ? "—" : `$${Number(n).toFixed(2)}`);
 const TONE: Record<BidState, string> = {
@@ -47,17 +48,17 @@ function LiveBidRowView({ e }: { e: LiveBidEntry }) {
         {s.item_image_url ? <img src={s.item_image_url} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded bg-muted"><Radio className="h-4 w-4 text-live" aria-hidden="true" /></span>}
         <div className="min-w-0">
           <Link to="/live/$id" params={{ id: s.id }} className="block truncate text-sm font-semibold underline-offset-2 hover:underline">{s.current_item || "Item on now"}</Link>
-          <p className="truncate text-xs text-muted-foreground">In the live show “{s.title}”</p>
+          <p className="truncate text-xs text-muted-foreground">{tx("In the live show “{{title}}”", { title: s.title })}</p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-            <span>Your bid <span className="font-bold text-foreground">{money(e.myBid)}</span></span>
-            <span>Current bid <span className="font-bold text-foreground">{money(s.current_bid)}</span></span>
+            <span>{tx("Your bid")} <span className="font-bold text-foreground">{money(e.myBid)}</span></span>
+            <span>{tx("Current bid")} <span className="font-bold text-foreground">{money(s.current_bid)}</span></span>
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-live/15 px-2 py-0.5 text-[11px] font-bold text-live">Live Auction</span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[e.state]}`}>{BID_STATE_LABEL[e.state]}</span>
+            <span className="rounded-full bg-live/15 px-2 py-0.5 text-[11px] font-bold text-live">{tx("Live Auction")}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[e.state]}`}>{tx(BID_STATE_LABEL[e.state])}</span>
             {s.ends_at && new Date(s.ends_at).getTime() > Date.now() && <OfferCountdown to={s.ends_at} compact />}
           </div>
-          <div className="mt-2"><Button asChild size="sm" variant={e.state === "outbid" ? "default" : "outline"}><Link to="/live/$id" params={{ id: s.id }}>{e.state === "outbid" ? "Go to the show to bid again" : "Open the show"}</Link></Button></div>
+          <div className="mt-2"><Button asChild size="sm" variant={e.state === "outbid" ? "default" : "outline"}><Link to="/live/$id" params={{ id: s.id }}>{e.state === "outbid" ? tx("Go to the show to bid again") : tx("Open the show")}</Link></Button></div>
         </div>
       </div>
     </li>
@@ -67,18 +68,18 @@ function LiveBidRowView({ e }: { e: LiveBidEntry }) {
 /** Bids in live shows, for the rounds running right now. Finished rounds are not listed: a win becomes an order. */
 export function MyLiveBids({ userId }: { userId: string }) {
   const q = useQuery({ queryKey: ["my-live-bids", userId], queryFn: () => loadMyLiveBids(userId), refetchInterval: 10_000, refetchOnWindowFocus: true, retry: 1 });
-  if (q.isError) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">Your live show bids could not be loaded. Please refresh.</p>;
-  if (!q.data) return <p role="status" className="pb-panel p-4 text-sm text-muted-foreground">Loading your live show bids…</p>;
+  if (q.isError) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Your live show bids could not be loaded. Please refresh.")}</p>;
+  if (!q.data) return <p role="status" className="pb-panel p-4 text-sm text-muted-foreground">{tx("Loading your live show bids…")}</p>;
   const entries = liveBidEntries(q.data.bids, q.data.shows, userId);
   return (
     <div className="space-y-2" data-testid="my-live-bids">
       {entries.length === 0
         ? <div className="pb-panel grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
-            <p className="min-w-0 text-sm text-muted-foreground"><Radio className="mr-1 inline h-4 w-4 text-live" aria-hidden="true" />You have no bids in a live round right now.</p>
-            <Button asChild size="sm" variant="outline"><Link to="/live">Watch live shows</Link></Button>
+            <p className="min-w-0 text-sm text-muted-foreground"><Radio className="mr-1 inline h-4 w-4 text-live" aria-hidden="true" />{tx("You have no bids in a live round right now.")}</p>
+            <Button asChild size="sm" variant="outline"><Link to="/live">{tx("Watch live shows")}</Link></Button>
           </div>
         : <ul className="space-y-2">{entries.map((e) => <LiveBidRowView key={e.streamId} e={e} />)}</ul>}
-      <p className="text-xs text-muted-foreground">A live round ends within moments. When you win one, it appears in your cart and Orders.</p>
+      <p className="text-xs text-muted-foreground">{tx("A live round ends within moments. When you win one, it appears in your cart and Orders.")}</p>
     </div>
   );
 }
@@ -92,22 +93,22 @@ function BidRow({ e, onTick }: { e: MyBidEntry; onTick: () => void }) {
         {l?.image_url ? <img src={l.image_url} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="h-12 w-12 rounded bg-muted" />}
         <div className="min-w-0">
           {l ? <Link to="/market/$id" params={{ id: l.id }} className="block truncate text-sm font-semibold underline-offset-2 hover:underline">{l.title}</Link>
-             : <p className="truncate text-sm font-semibold text-muted-foreground">This listing is no longer available</p>}
+             : <p className="truncate text-sm font-semibold text-muted-foreground">{tx("This listing is no longer available")}</p>}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-            <span>Your bid <span className="font-bold text-foreground">{money(e.myBid)}</span></span>
-            {l && <span>{running ? "Current bid" : "Final bid"} <span className="font-bold text-foreground">{money(l.current_bid)}</span></span>}
-            <span>Placed <TimeAgo iso={e.lastBidAt} /></span>
+            <span>{tx("Your bid")} <span className="font-bold text-foreground">{money(e.myBid)}</span></span>
+            {l && <span>{running ? tx("Current bid") : tx("Final bid")} <span className="font-bold text-foreground">{money(l.current_bid)}</span></span>}
+            <span>{tx("Placed")} <TimeAgo iso={e.lastBidAt} /></span>
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-secondary-foreground">Marketplace auction</span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[e.state]}`}>{BID_STATE_LABEL[e.state]}</span>
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold text-secondary-foreground">{tx("Marketplace auction")}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[e.state]}`}>{tx(BID_STATE_LABEL[e.state])}</span>
             {running && l?.auction_ends_at && <OfferCountdown to={l.auction_ends_at} onExpire={onTick} compact />}
           </div>
           {l && (e.state === "outbid" || e.state === "won") && (
             <div className="mt-2">
               {e.state === "outbid"
-                ? <Button asChild size="sm"><Link to="/market/$id" params={{ id: l.id }}>Bid again</Link></Button>
-                : <Button asChild size="sm" variant="outline"><Link to="/orders">See it in Orders</Link></Button>}
+                ? <Button asChild size="sm"><Link to="/market/$id" params={{ id: l.id }}>{tx("Bid again")}</Link></Button>
+                : <Button asChild size="sm" variant="outline"><Link to="/orders">{tx("See it in Orders")}</Link></Button>}
             </div>
           )}
         </div>
@@ -124,8 +125,8 @@ export function MyBids({ userId }: { userId: string }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
   const [showEnded, setShowEnded] = useState(false);
 
-  if (q.isError) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">Your bids could not be loaded. Please refresh.</p>;
-  if (!q.data) return <p role="status" className="pb-panel p-4 text-sm text-muted-foreground">Loading your bids…</p>;
+  if (q.isError) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Your bids could not be loaded. Please refresh.")}</p>;
+  if (!q.data) return <p role="status" className="pb-panel p-4 text-sm text-muted-foreground">{tx("Loading your bids…")}</p>;
   const entries = myBidEntries(q.data.bids, q.data.listings, userId, now);
   const open = entries.filter((e) => e.open), ended = entries.filter((e) => !e.open);
   const tick = () => { setNow(Date.now()); void q.refetch(); };
@@ -134,13 +135,13 @@ export function MyBids({ userId }: { userId: string }) {
     <div className="space-y-3" data-testid="my-bids">
       {open.length === 0 ? (
         <div className="pb-panel grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
-          <p className="min-w-0 text-sm text-muted-foreground"><Gavel className="mr-1 inline h-4 w-4 text-primary" aria-hidden="true" />You have no open Marketplace auction bids.</p>
-          <Button asChild size="sm" variant="outline"><Link to="/market">Browse auctions</Link></Button>
+          <p className="min-w-0 text-sm text-muted-foreground"><Gavel className="mr-1 inline h-4 w-4 text-primary" aria-hidden="true" />{tx("You have no open Marketplace auction bids.")}</p>
+          <Button asChild size="sm" variant="outline"><Link to="/market">{tx("Browse auctions")}</Link></Button>
         </div>
       ) : <ul className="space-y-2">{open.map((e) => <BidRow key={e.listingId} e={e} onTick={tick} />)}</ul>}
       {ended.length > 0 && (
         <div className="space-y-2">
-          <Button type="button" size="sm" variant="ghost" aria-expanded={showEnded} onClick={() => setShowEnded((v) => !v)}>{showEnded ? "Hide" : "Show"} ended auctions ({ended.length})</Button>
+          <Button type="button" size="sm" variant="ghost" aria-expanded={showEnded} onClick={() => setShowEnded((v) => !v)}>{showEnded ? tx("Hide") : tx("Show")} ended auctions ({ended.length})</Button>
           {showEnded && <ul className="space-y-2">{ended.map((e) => <BidRow key={e.listingId} e={e} onTick={tick} />)}</ul>}
         </div>
       )}

@@ -33,6 +33,12 @@
   - [ ] NEXT Phase 2: stored Reel thumbnails (owner Dec 8 21:58: generate and store; stand-in is fallback only); #16 Your Activity remainder; #12 Saved Center remaining sources/alerts/sync; #14 Settings & Privacy hub; #5 remainder (trending searches + database typo tolerance need approval; Vault/community content in Global Search; Back keeps filters); #6 activity posts; #7 Notification Center DND/personalized-alert and isolated-action remainder.
   - [ ] Waiting on owner: Break Wheel approval card inside the isolated draft; In the draft still to verify: homepage sections with eligible test activity, bids list with real test bids, two-device layout sync, Reel picture in real browsers/native.
   - [ ] Isolated draft is waiting on the owner's approval card for the Break Wheel step on its own test data.
+- [ ] Owner priority Dec 9 00:06 UTC: functional implementations, backend integrations, database requirements and security protections FIRST; translations after core functionality works (existing seven languages preserved; Phase 2 wording is prepared with tx() in src/lib/phase2Text.ts and falls back to English until the six translation files are added). Website readiness for beta testers first; native iOS/Android verification tracked separately.
+  - [ ] Settings & Privacy: sign out of other devices, muted accounts, privacy dashboard, data request, deactivation
+  - [ ] Notification Center: Do Not Disturb
+  - [ ] Saved Center: verify post and Reel saves; PB Hub, Vault, PB Trade saves
+  - [ ] Group Messaging (database candidate, isolated test, approval package)
+  - [ ] Translations of Phase 2 pages (six languages) + test that every tx() sentence is translated
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.
 - Production publication, shared database changes, real payments and store releases require separate Owner approval.
 - Earlier snapshots below are historical; resolved decisions are superseded by the authoritative work orders and master checklist.

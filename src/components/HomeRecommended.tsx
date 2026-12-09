@@ -17,6 +17,7 @@ import { AVAILABILITY_COLUMNS, listingBuyable, type AvailabilityListing } from "
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from "@/lib/liveStreamAccess";
 import { useShuffleBucket } from "@/lib/shuffle";
+import { tx } from "@/lib/phase2Text";
 
 /** `ref` is what the card opens: an item id, or the member's username for a public Vault item. */
 export type RecCard = RecItem & { ref: string };
@@ -81,7 +82,7 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
           if (!isPublicListingVisible(l as never) || !listingBuyable(l)) continue;
           const d = getListingPriceDisplay(l as never, true);
           out.push({ id: l.id, ref: l.id, kind: l.channel === "pb_store" ? "hub" : "marketplace", title: l.title, imageUrl: l.image_url, ownerId: l.seller_id,
-            detail: d.kind === "offer" ? "Make Offer" : `${d.label}${d.suffix ? ` ${d.suffix}` : ""}`, topics: topics(l.category, l.department) });
+            detail: d.kind === "offer" ? tx("Make Offer") : `${d.label}${d.suffix ? ` ${d.suffix}` : ""}`, topics: topics(l.category, l.department) });
         }
       }
       if (shop.status === "fulfilled" && shop.value.ok) for (const p of shop.value.items) out.push({ id: p.id, ref: p.id, kind: "bazaar", title: p.title, imageUrl: p.imageUrl, ownerId: null, detail: money(p.priceCents), topics: topics(p.department) });
@@ -91,11 +92,11 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
       }
       if (shows.status === "fulfilled" && !shows.value.error) {
         type S = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; category: string | null };
-        for (const s of (shows.value.data ?? []) as unknown as S[]) out.push({ id: s.id, ref: s.id, kind: s.stream_type === "show_off" ? "flex" : "live", title: s.title, imageUrl: s.thumbnail_url, ownerId: s.seller_id, detail: "Live now", topics: topics(s.category) });
+        for (const s of (shows.value.data ?? []) as unknown as S[]) out.push({ id: s.id, ref: s.id, kind: s.stream_type === "show_off" ? "flex" : "live", title: s.title, imageUrl: s.thumbnail_url, ownerId: s.seller_id, detail: tx("Live now"), topics: topics(s.category) });
       }
       if (clips.status === "fulfilled") for (const r of reelsFromPosts(clips.value.posts ?? []).slice(0, 20)) {
         if (r.mine) continue;
-        out.push({ id: r.id, ref: r.id, kind: "reel", title: r.caption || `Reel by @${r.username}`, imageUrl: null, ownerId: r.userId, detail: `@${r.username}`, topics: reelTags(r.caption).map((t) => t.toLowerCase()) });
+        out.push({ id: r.id, ref: r.id, kind: "reel", title: r.caption || tx("Reel by @{{name}}", { name: r.username }), imageUrl: null, ownerId: r.userId, detail: `@${r.username}`, topics: reelTags(r.caption).map((t) => t.toLowerCase()) });
       }
       return out;
     },
@@ -104,8 +105,8 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
   const pool = sample ?? q.data;
   const shown = useMemo(() => mixRecommended(pool ?? [], { interests: interestKey ? interestKey.split(",") : [], skipIds: excludeKey ? excludeKey.split(",") : [], limit, seed: bucket }) as RecCard[],
     [pool, interestKey, excludeKey, limit, bucket]);
-  if (!sample && q.isError) return <HomeNote role="alert" tone="error">Recommendations couldn’t load.</HomeNote>;
-  if (!pool) return <HomeNote icon={Sparkles} role="status">Loading recommendations…</HomeNote>;
-  if (!shown.length) return <HomeNote icon={Sparkles}>{HOME_EMPTY_TEXT.recommended}</HomeNote>;
+  if (!sample && q.isError) return <HomeNote role="alert" tone="error">{tx("Recommendations couldn’t load.")}</HomeNote>;
+  if (!pool) return <HomeNote icon={Sparkles} role="status">{tx("Loading recommendations…")}</HomeNote>;
+  if (!shown.length) return <HomeNote icon={Sparkles}>{tx(HOME_EMPTY_TEXT.recommended)}</HomeNote>;
   return <div className={HOME_ROW} data-testid="home-recommended">{shown.map((c) => <Card key={`${c.kind}:${c.id}`} c={c} inert={!!sample} />)}</div>;
 }

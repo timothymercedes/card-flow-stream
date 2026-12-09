@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
 import { socialNotificationLink } from "@/lib/personalProfileLinks";
+import { tx } from "@/lib/phase2Text";
 
 export function NotificationBell() {
   const { user } = useAuth();
@@ -16,7 +17,7 @@ export function NotificationBell() {
   if (!user) return null;
 
   async function openItem(id: string, read: boolean) {
-    try { if (!read) await markRead([id]); } catch { toast.error("The notice opened, but its read status couldn’t be saved."); }
+    try { if (!read) await markRead([id]); } catch { toast.error(tx("The notice opened, but its read status couldn’t be saved.")); }
     setOpen(false);
   }
 
@@ -27,13 +28,13 @@ export function NotificationBell() {
         {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{unreadCount > 9 ? "9+" : unreadCount}</span>}
       </button>
       {open && <div className="fixed inset-0 z-50 flex items-start justify-end bg-background/80 p-4" onClick={() => setOpen(false)}>
-        <div role="dialog" aria-label="Recent notifications" onClick={(event) => event.stopPropagation()} className="mt-12 max-h-[75vh] w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+        <div role="dialog" aria-label={tx("Recent notifications")} onClick={(event) => event.stopPropagation()} className="mt-12 max-h-[75vh] w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <p className="text-sm font-bold">Recent notifications</p>
-            <button onClick={() => setOpen(false)} aria-label="Close notifications" className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+            <p className="text-sm font-bold">{tx("Recent notifications")}</p>
+            <button onClick={() => setOpen(false)} aria-label={tx("Close notifications")} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
           </div>
           <div className="max-h-[55vh] overflow-y-auto">
-            {items.length === 0 && <p className="px-4 py-12 text-center text-xs text-muted-foreground">No notifications yet.</p>}
+            {items.length === 0 && <p className="px-4 py-12 text-center text-xs text-muted-foreground">{tx("No notifications yet.")}</p>}
             {items.slice(0, 8).map((notice) => {
               const inner = <div className={`flex flex-col gap-0.5 border-b border-border/50 px-4 py-3 ${!notice.read ? "bg-primary/5" : ""}`}>
                 <p className="text-xs leading-snug">{notice.body}</p>
@@ -44,7 +45,7 @@ export function NotificationBell() {
                 : <button key={notice.id} onClick={() => void openItem(notice.id, notice.read)} className="w-full text-left">{inner}</button>;
             })}
           </div>
-          <div className="border-t border-border p-3"><Link to="/notifications" onClick={() => setOpen(false)} className="block rounded-lg bg-primary px-4 py-2.5 text-center text-xs font-bold text-primary-foreground">Open Notification Center</Link></div>
+          <div className="border-t border-border p-3"><Link to="/notifications" onClick={() => setOpen(false)} className="block rounded-lg bg-primary px-4 py-2.5 text-center text-xs font-bold text-primary-foreground">{tx("Open Notification Center")}</Link></div>
         </div>
       </div>}
     </>

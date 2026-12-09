@@ -51,6 +51,7 @@ import { brandHeaderLogo as logo } from "@/lib/brand";
 import { CategoryMenu } from '@/components/CategoryMenu';
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
 import { AdministrationLegacyShell } from '@/components/admin/AdministrationLegacyShell';
+import { tx } from "@/lib/phase2Text";
 
 // Primary nav — shown on desktop top bar AND in mobile bottom bar (trimmed)
 const PRIMARY = [
@@ -223,7 +224,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {user && !tutorial ? (!createHiddenOn(loc.pathname) && <CreateMenu isSeller={isSeller} />) : <SellMenu />}
             {!tutorial && user && isStaff && <AdminAlertBadge />}
             {!tutorial && user && (
-              <Link to="/messages" aria-label={inbox.unread > 0 ? `Messages, ${inbox.unread} unread` : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 lg:hidden xl:inline-flex ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
+              <Link to="/messages" aria-label={inbox.unread > 0 ? tx("Messages, {{label}} unread", { label: inbox.unread }) : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 lg:hidden xl:inline-flex ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 {inbox.unread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground sm:right-0 sm:top-0">{inbox.unread > 99 ? "99+" : inbox.unread}</span>}
               </Link>
@@ -502,7 +503,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               <Link
                 key={tab.to}
                 to={tab.to}
-                aria-label={tab.label}
+                aria-label={tx(tab.label)}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${
                   active ? "text-primary" : "text-muted-foreground"
@@ -512,7 +513,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   {tab.to === "/messages" && inbox.unread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{inbox.unread > 99 ? "99+" : inbox.unread}<span className="sr-only"> unread messages</span></span>}
                 </span>
-                <span className="max-w-full truncate px-0.5">{tab.label}</span>
+                <span className="max-w-full truncate px-0.5">{tx(tab.label)}</span>
               </Link>
             );
           })}
@@ -550,7 +551,7 @@ function SheetMenu({ sections, onNavigate }: { sections: MenuSection[]; onNaviga
       {sections.map((s) => (
         <div key={s.title}>
           <div className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {s.title}
+            {tx(s.title)}
           </div>
           <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
             {s.items.map((it, i) => {
@@ -558,7 +559,7 @@ function SheetMenu({ sections, onNavigate }: { sections: MenuSection[]; onNaviga
               const inner = (
                 <span className="flex min-h-11 min-w-0 items-center gap-3 px-3 py-3 text-sm">
                   <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 whitespace-normal break-words">{it.label}</span>
+                  <span className="min-w-0 flex-1 whitespace-normal break-words">{tx(it.label)}</span>
                   {typeof it.badge === "number" && (
                     <span className="rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground">
                       {it.badge}

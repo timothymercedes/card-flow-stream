@@ -6,6 +6,7 @@ import { HomeNote, HOME_ROW } from "@/components/HomeSection";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { getRecentlySold, getTrendingProducts, type RecentlySoldItem } from "@/lib/discovery.functions";
 import { TREND_SOURCE_LABEL, type TrendSource, type TrendingProduct } from "@/lib/trending";
+import { tx } from "@/lib/phase2Text";
 
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5";
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -73,7 +74,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: numb
         )}
       </div>
       {!data ? <HomeNote icon={ShoppingBag}>Loading recent sales…</HomeNote>
-        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>{HOME_EMPTY_TEXT.sold}</HomeNote>
+        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>{tx(HOME_EMPTY_TEXT.sold)}</HomeNote>
         : (
           <div className={HOME_ROW}>
             {shown.map((s) => (

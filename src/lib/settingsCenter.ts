@@ -34,8 +34,8 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "password", group: "account", label: "Password and authentication", summary: "Password, Face ID and passkey sign-in.", words: ["passkey", "face id", "login", "sign in", "touch id"], target: page("/profile") },
   { key: "security", group: "account", label: "Account security", summary: "Account limits, holds and appeals.", words: ["limits", "appeal", "restriction", "hold"], target: page("/appeals") },
   { key: "privacy", group: "account", label: "Privacy", summary: "Who can see your lists and how your name appears.", words: ["visibility", "followers", "username", "lists", "hide"], target: section("privacy") },
-  { key: "devices", group: "account", label: "Devices and active sessions", summary: "See where your account is signed in.", words: ["device", "session", "logged in", "phone", "computer"], target: soon("Not available yet") },
-  { key: "remote-signout", group: "account", label: "Remote sign-out", summary: "Sign out of other devices.", words: ["log out", "logout", "sign out everywhere"], target: soon("Not available yet") },
+  { key: "devices", group: "account", label: "Devices and active sessions", summary: "See where your account is signed in.", words: ["device", "session", "logged in", "phone", "computer"], target: section("sessions") },
+  { key: "remote-signout", group: "account", label: "Remote sign-out", summary: "Sign out of other devices.", words: ["log out", "logout", "sign out everywhere"], target: section("sessions") },
   { key: "login-alerts", group: "account", label: "Unfamiliar login alerts", summary: "Be told when a new device signs in.", words: ["new device", "suspicious", "alert", "login"], target: soon("Not available yet") },
 
   { key: "appearance", group: "experience", label: "Appearance and Layout", summary: "Home sections, navigation bars and the More menu.", words: ["home", "layout", "navigation", "theme", "order", "customize", "pinned"], target: page("/appearance") },
@@ -53,13 +53,13 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "seller", group: "shopping", label: "Seller settings", summary: "Shop name and storefront branding.", words: ["shop name", "store", "branding", "logo", "storefront"], target: section("seller"), sellerOnly: true },
 
   { key: "blocked", group: "safety", label: "Blocked accounts", summary: "People you blocked, and unblocking them.", words: ["block", "unblock", "blocked"], target: section("blocked") },
-  { key: "muted", group: "safety", label: "Muted accounts", summary: "People you muted without blocking.", words: ["mute", "unmute", "silence"], target: soon("Not available yet") },
-  { key: "privacy-dashboard", group: "safety", label: "Privacy dashboard", summary: "One view of what others can see about you.", words: ["dashboard", "audience", "visible", "who can see"], target: soon("Not available yet") },
+  { key: "muted", group: "safety", label: "Muted accounts", summary: "People you muted without blocking.", words: ["mute", "unmute", "silence"], target: section("muted") },
+  { key: "privacy-dashboard", group: "safety", label: "Privacy dashboard", summary: "One view of what others can see about you.", words: ["dashboard", "audience", "visible", "who can see"], target: section("privacy-dashboard") },
   { key: "protection", group: "safety", label: "Buyer & Seller Protection", summary: "How purchases, sales and disputes are protected.", words: ["refund", "dispute", "guarantee", "appeal", "safe"], target: page("/protection") },
   { key: "policies", group: "safety", label: "Policies and agreements", summary: "Terms, privacy policy and community guidelines.", words: ["terms", "tos", "legal", "guidelines", "privacy policy", "agreement"], target: section("policies") },
   { key: "support", group: "safety", label: "Help and Support", summary: "Get answers or contact the support team.", words: ["help", "contact", "ticket", "faq", "question"], target: page("/support") },
 
-  { key: "data-requests", group: "data", label: "Personal data requests", summary: "Ask for a copy of your personal data.", words: ["export", "download my data", "gdpr", "ccpa", "copy"], target: soon("Not available yet") },
+  { key: "data-requests", group: "data", label: "Personal data requests", summary: "Ask for a copy of your personal data.", words: ["export", "download my data", "gdpr", "ccpa", "copy"], target: section("data-requests") },
   { key: "deactivate", group: "data", label: "Account deactivation", summary: "Pause your account without deleting it.", words: ["deactivate", "pause", "disable", "take a break"], target: soon("Not available yet") },
   { key: "delete", group: "data", label: "Account deletion", summary: "Permanently delete your account, once open orders are settled.", words: ["delete", "remove account", "close account", "erase"], target: section("account") },
 ];

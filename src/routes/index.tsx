@@ -18,6 +18,7 @@ import { HomeLiveNow } from "@/components/HomeLiveNow";
 import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
 import { StoryRail } from "@/components/StoryRail";
+import { tx } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -102,7 +103,7 @@ function Home() {
         {user ? (
           <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 lg:px-6">
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-black tracking-tight lg:text-2xl">{profile?.username ? `Welcome back, @${profile.username}` : "Welcome back"}</h1>
+              <h1 className="truncate text-xl font-black tracking-tight lg:text-2xl">{profile?.username ? tx("Welcome back, @{{label}}", { label: profile.username }) : "Welcome back"}</h1>
               <p className="text-xs text-muted-foreground sm:text-sm">Here is what is happening on PullBid Live.</p>
             </div>
             <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
@@ -126,7 +127,7 @@ function Home() {
         {sections.map((key, index) => {
           const info = SECTION_INFO[key];
           return (
-            <HomeSection key={key} id={`home-${key}`} title={HOME_SECTION_LABEL[key]} {...(info.subtitle ? { subtitle: info.subtitle } : {})} to={info.to} icon={info.icon} accent={info.accent ?? "primary"}
+            <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} icon={info.icon} accent={info.accent ?? "primary"}
               seeAllLabel="View All" compact={key === "stories"} shade={index % 2 === 1}>
               <WhenNear eager={index < 3}>{body(key)}</WhenNear>
             </HomeSection>

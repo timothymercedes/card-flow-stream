@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { SmartSuggestions } from "@/components/SmartSuggestions";
 import { useRecentSearches } from "@/hooks/useSmartSearch";
+import { tx } from "@/lib/phase2Text";
 
 /** Global Search (top bar): products, members, stores and live shows, with results on the search page. */
 export function HeaderSearch({ className = "" }: { className?: string }) {
@@ -31,9 +32,9 @@ export function HeaderSearch({ className = "" }: { className?: string }) {
           onBlur={() => window.setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-          placeholder="Search cards, products, users, stores…"
+          placeholder={tx("Search cards, products, users, stores…")}
           className="h-11 min-w-0 w-full rounded-full border border-border bg-card py-2 pl-9 pr-3 text-base outline-none focus:border-primary sm:text-sm"
-          aria-label="Search"
+          aria-label={tx("Search")}
         />
         <SmartSuggestions scope="global" term={q} open={open} onPick={run} onDone={() => setOpen(false)} />
       </div>

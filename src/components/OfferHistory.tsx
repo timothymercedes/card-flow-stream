@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { getOfferHistory } from "@/lib/listingCounter.functions";
 import { historyLabel, type HistoryEntry } from "@/lib/listingCounter";
+import { tx } from "@/lib/phase2Text";
 
 const money = (c: number | null) => (c == null ? "" : `$${(c / 100).toFixed(2)}`);
 const when = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -19,7 +20,7 @@ export function OfferHistory({ offerId, viewer }: { offerId: string; viewer: "bu
     setState("loading");
     try { setState(await load({ data: { offerId } })); } catch { setState("failed"); }
   }
-  const who = (role: string) => (role === "system" ? "PullBid Live" : role === viewer ? "You" : role === "buyer" ? "Buyer" : "Seller");
+  const who = (role: string) => (role === "system" ? tx("PullBid Live") : role === viewer ? tx("You") : role === "buyer" ? tx("Buyer") : tx("Seller"));
 
   return (
     <div className="mt-2">
@@ -27,15 +28,15 @@ export function OfferHistory({ offerId, viewer }: { offerId: string; viewer: "bu
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />Offer history
       </button>
       {open && (
-        state === "loading" || state === null ? <p className="flex items-center gap-1 py-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Loading…</p>
-        : state === "failed" ? <p role="alert" className="py-1 text-xs text-destructive">The history could not be loaded. Please try again.</p>
-        : !state.available ? <p className="py-1 text-xs text-muted-foreground">Step-by-step history is not switched on yet.</p>
-        : state.entries.length === 0 ? <p className="py-1 text-xs text-muted-foreground">No steps recorded for this offer.</p>
+        state === "loading" || state === null ? <p className="flex items-center gap-1 py-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />{tx("Loading…")}</p>
+        : state === "failed" ? <p role="alert" className="py-1 text-xs text-destructive">{tx("The history could not be loaded. Please try again.")}</p>
+        : !state.available ? <p className="py-1 text-xs text-muted-foreground">{tx("Step-by-step history is not switched on yet.")}</p>
+        : state.entries.length === 0 ? <p className="py-1 text-xs text-muted-foreground">{tx("No steps recorded for this offer.")}</p>
         : (
           <ol data-testid="offer-history" className="mt-1 space-y-1 border-l border-border pl-3 text-xs">
             {state.entries.map((h) => (
               <li key={h.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                <span className="min-w-0"><span className="font-semibold">{historyLabel(h.event)}</span>{h.amountCents != null ? <> · {money(h.amountCents)}</> : null}{h.previousCents != null ? <span className="text-muted-foreground"> (was {money(h.previousCents)})</span> : null}<span className="text-muted-foreground"> · {who(h.byRole)}</span></span>
+                <span className="min-w-0"><span className="font-semibold">{tx(historyLabel(h.event))}</span>{h.amountCents != null ? <> · {money(h.amountCents)}</> : null}{h.previousCents != null ? <span className="text-muted-foreground"> (was {money(h.previousCents)})</span> : null}<span className="text-muted-foreground"> · {who(h.byRole)}</span></span>
                 <time className="shrink-0 text-muted-foreground" dateTime={h.at}>{when(h.at)}</time>
               </li>
             ))}

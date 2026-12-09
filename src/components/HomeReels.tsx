@@ -12,6 +12,7 @@ import { reelFrameUsable, reelsFromPosts, type Reel } from "@/lib/reels";
 import { HomeNote } from "@/components/HomeSection";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { TimeAgo } from "@/components/PageKit";
+import { tx } from "@/lib/phase2Text";
 
 /** Shown while the picture loads and whenever this device cannot show the video: the Reel's author and caption on a branded tile, never a blank box. */
 function ReelPoster({ username, caption, loading }: { username: string; caption: string | null; loading: boolean }) {
@@ -43,7 +44,7 @@ function ReelThumb({ mediaId, viewer, username, caption }: { mediaId: string; vi
       try {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
-        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+        const headers: Record<string, string> = token ? { Authorization: tx("Bearer {{label}}", { label: token }) } : {};
         // The stored picture comes first: it shows on every device, whatever video formats that device can play.
         const stored = await fetch(`/api/personal-media/${mediaId}?poster=1`, { headers, cache: "no-store", signal: controller.signal }).catch(() => null);
         if (stored?.ok) {
@@ -92,8 +93,8 @@ function ReelCounts({ postId }: { postId: string }) {
   const comments = `${q.data.comments.length}${q.data.hasMore ? "+" : ""}`;
   return (
     <p className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-      <span className="inline-flex items-center gap-1"><Heart className="h-3.5 w-3.5" aria-hidden="true" />{reactions}<span className="sr-only"> reactions</span></span>
-      <span className="inline-flex items-center gap-1"><MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{comments}<span className="sr-only"> comments</span></span>
+      <span className="inline-flex items-center gap-1"><Heart className="h-3.5 w-3.5" aria-hidden="true" />{reactions}<span className="sr-only"> {tx("reactions")}</span></span>
+      <span className="inline-flex items-center gap-1"><MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{comments}<span className="sr-only"> {tx("comments")}</span></span>
     </p>
   );
 }
@@ -130,8 +131,8 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   const reels = reelsFromPosts(query.data?.posts ?? []).slice(0, limit);
   const none = query.isSuccess && reels.length === 0;
   useEffect(() => { if (query.isSuccess) onEmpty?.(none); }, [query.isSuccess, none, onEmpty]);
-  if (query.isError) return <HomeNote role="alert" tone="error">Reels couldn’t load.</HomeNote>;
-  if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">Loading Reels…</HomeNote>;
+  if (query.isError) return <HomeNote role="alert" tone="error">{tx("Reels couldn’t load.")}</HomeNote>;
+  if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">{tx("Loading Reels…")}</HomeNote>;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="home-reels">
       {reels.map((r) => <ReelCard key={r.id} reel={r} viewer={user?.id} />)}

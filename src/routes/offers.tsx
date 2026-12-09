@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { MyListingOffers } from "@/components/MyListingOffers";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { MyBids, MyLiveBids } from "@/components/MyBids";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/offers")({
   component: BidsAndOffers,
@@ -22,40 +23,41 @@ export const Route = createFileRoute("/offers")({
 });
 
 function BidsAndOffers() {
+  useTxLanguage();
   const { user, profile, loading } = useAuth();
   const isSeller = (profile as { seller_status?: string } | null)?.seller_status === "approved";
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-5">
         <header className="pb-hero p-4 sm:p-5">
-          <PageTitle icon={HandCoins} tone="primary" title={<>Bids &amp; Offers</>} subtitle={<>Your open auction bids, and the offers you sent and received, with their countdowns.</>} />
+          <PageTitle icon={HandCoins} tone="primary" title={<>Bids &amp; Offers</>} subtitle={<>{tx("Your open auction bids, and the offers you sent and received, with their countdowns.")}</>} />
         </header>
         {!user ? (
           <div className="pb-panel p-5 text-center text-sm">
-            <p className="text-muted-foreground">{loading ? "Loading…" : "Sign in to see your bids and offers."}</p>
-            {!loading && <Button asChild size="sm" className="mt-3"><Link to="/auth" search={{ returnTo: "/offers" }}>Sign in</Link></Button>}
+            <p className="text-muted-foreground">{loading ? tx("Loading…") : tx("Sign in to see your bids and offers.")}</p>
+            {!loading && <Button asChild size="sm" className="mt-3"><Link to="/auth" search={{ returnTo: "/offers" }}>{tx("Sign in")}</Link></Button>}
           </div>
         ) : (
           <>
             <section aria-labelledby="your-bids" className="space-y-3">
-              <h2 id="your-bids" className="flex items-center gap-2 text-base font-bold"><Gavel className="h-4 w-4 text-primary" /> Your bids</h2>
-              <h3 className="text-sm font-bold">Marketplace auctions</h3>
+              <h2 id="your-bids" className="flex items-center gap-2 text-base font-bold"><Gavel className="h-4 w-4 text-primary" /> {tx("Your bids")}</h2>
+              <h3 className="text-sm font-bold">{tx("Marketplace auctions")}</h3>
               <MyBids userId={user.id} />
-              <h3 className="text-sm font-bold">Live Auctions</h3>
+              <h3 className="text-sm font-bold">{tx("Live Auctions")}</h3>
               <MyLiveBids userId={user.id} />
             </section>
             <section aria-labelledby="offers-sent" className="space-y-3">
-              <h2 id="offers-sent" className="text-base font-bold">Offers you sent</h2>
+              <h2 id="offers-sent" className="text-base font-bold">{tx("Offers you sent")}</h2>
               <MyListingOffers buyerId={user.id} />
               <VaultOffersPanel userId={user.id} side="buyer" />
             </section>
             <section aria-labelledby="offers-received" className="space-y-3">
-              <h2 id="offers-received" className="text-base font-bold">Offers you received</h2>
+              <h2 id="offers-received" className="text-base font-bold">{tx("Offers you received")}</h2>
               <VaultOffersPanel userId={user.id} side="owner" />
               {isSeller && (
                 <div className="pb-panel grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
                   <p className="min-w-0 text-sm">Offers on your Marketplace listings are answered in the Seller Hub, under Offers &amp; Sales.</p>
-                  <Button asChild size="sm" variant="outline"><Link to="/store">Open Seller Hub</Link></Button>
+                  <Button asChild size="sm" variant="outline"><Link to="/store">{tx("Open Seller Hub")}</Link></Button>
                 </div>
               )}
             </section>

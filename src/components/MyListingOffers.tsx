@@ -9,11 +9,12 @@ import { OfferHistory } from "@/components/OfferHistory";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { buyerAnswerCounter, getMyListingOffers } from "@/lib/listingCounter.functions";
 import type { BuyerOfferRow, BuyerOfferState } from "@/lib/listingCounter";
+import { tx } from "@/lib/phase2Text";
 
 const money = (c: number | null) => (c == null ? "—" : `$${(c / 100).toFixed(2)}`);
 const STATE: Record<BuyerOfferState, string> = {
-  waiting_seller: "Waiting for the seller", counter: "Seller sent a counteroffer", accepted: "Accepted — waiting for your payment", paid: "Paid",
-  declined: "Declined", expired: "Expired", cancelled: "Cancelled",
+  waiting_seller: tx("Waiting for the seller"), counter: tx("Seller sent a counteroffer"), accepted: tx("Accepted — waiting for your payment"), paid: tx("Paid"),
+  declined: tx("Declined"), expired: tx("Expired"), cancelled: tx("Cancelled"),
 };
 
 /** A buyer's own Marketplace offers: answer a seller's counteroffer, see the time left, pay an accepted one. */
@@ -34,17 +35,17 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
     try {
       const res = await answer({ data: { offerId: r.offerId, agree, expectedCents: agree ? r.counterCents : null } });
       if (res.ok) toast.success(res.message); else toast.error(res.message);
-    } catch { toast.error("That did not go through. Nothing was changed and you were not charged."); }
+    } catch { toast.error(tx("That did not go through. Nothing was changed and you were not charged.")); }
     finally { setBusy(null); void refresh(); }
   }
 
   if (rows === null) return null;
-  if (failed) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">Your Marketplace offers could not be loaded. Please refresh.</p>;
+  if (failed) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Your Marketplace offers could not be loaded. Please refresh.")}</p>;
   if (rows.length === 0) return null;
 
   return (
-    <section aria-label="My Marketplace offers" data-testid="my-listing-offers" className="space-y-2">
-      <h3 className="text-sm font-bold">My Marketplace offers</h3>
+    <section aria-label={tx("My Marketplace offers")} data-testid="my-listing-offers" className="space-y-2">
+      <h3 className="text-sm font-bold">{tx("My Marketplace offers")}</h3>
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.offerId} data-testid="my-listing-offer" className="rounded-lg border bg-card p-2.5">
@@ -53,30 +54,30 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
               <div className="min-w-0">
                 <Link to="/market/$id" params={{ id: r.listingId }} className="block truncate text-sm font-semibold underline-offset-2 hover:underline">{r.title}</Link>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                  <span>Your offer <span className="font-bold text-foreground">{money(r.offeredCents)}</span></span>
-                  {r.counterCents != null && <><ArrowRight className="h-3 w-3" /><span>Seller's price <span className="font-bold text-primary">{money(r.counterCents)}</span></span></>}
-                  {r.listedCents != null && <span>Listed {money(r.listedCents)}</span>}
+                  <span>{tx("Your offer")} <span className="font-bold text-foreground">{money(r.offeredCents)}</span></span>
+                  {r.counterCents != null && <><ArrowRight className="h-3 w-3" /><span>{tx("Seller's price")} <span className="font-bold text-primary">{money(r.counterCents)}</span></span></>}
+                  {r.listedCents != null && <span>{tx("Listed {{amount}}", { amount: money(r.listedCents) })}</span>}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold">{STATE[r.state]}</p>
                 {(r.state === "waiting_seller" || r.state === "counter") && r.expiresAt && (
-                  <p className="mt-0.5 flex items-center gap-2 text-xs"><span className="text-muted-foreground">{r.state === "counter" ? "Answer within" : "Seller answers within"}</span><OfferCountdown to={r.expiresAt} onExpire={() => void refresh()} compact /></p>
+                  <p className="mt-0.5 flex items-center gap-2 text-xs"><span className="text-muted-foreground">{r.state === "counter" ? tx("Answer within") : tx("Seller answers within")}</span><OfferCountdown to={r.expiresAt} onExpire={() => void refresh()} compact /></p>
                 )}
                 {r.state === "accepted" && r.payBy && (
-                  <p className="mt-0.5 flex items-center gap-2 text-xs"><span className="text-muted-foreground">Pay within</span><OfferCountdown to={r.payBy} onExpire={() => void refresh()} compact /></p>
+                  <p className="mt-0.5 flex items-center gap-2 text-xs"><span className="text-muted-foreground">{tx("Pay within")}</span><OfferCountdown to={r.payBy} onExpire={() => void refresh()} compact /></p>
                 )}
               </div>
             </div>
             {r.state === "counter" && r.counterCents != null && (
               <div className="mt-2 space-y-1.5">
-                <p className="text-[11px] text-muted-foreground">Accepting holds the item for you and starts a 30-minute payment window. You are charged only when you pay at checkout.</p>
+                <p className="text-[11px] text-muted-foreground">{tx("Accepting holds the item for you and starts a 30-minute payment window. You are charged only when you pay at checkout.")}</p>
                 <div className="flex flex-wrap justify-end gap-2">
-                  <Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void respond(r, false)}><X className="mr-1 h-3 w-3" />Decline</Button>
+                  <Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void respond(r, false)}><X className="mr-1 h-3 w-3" />{tx("Decline")}</Button>
                   <Button size="sm" disabled={busy === r.offerId} onClick={() => void respond(r, true)}>{busy === r.offerId ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="mr-1 h-3 w-3" />Accept {money(r.counterCents)}</>}</Button>
                 </div>
               </div>
             )}
             {r.state === "accepted" && (
-              <div className="mt-2 flex justify-end"><Button asChild size="sm"><Link to="/market/$id" params={{ id: r.listingId }}>Pay {money(r.agreedCents)} now</Link></Button></div>
+              <div className="mt-2 flex justify-end"><Button asChild size="sm"><Link to="/market/$id" params={{ id: r.listingId }}>{tx("Pay {{amount}} now", { amount: money(r.agreedCents) })}</Link></Button></div>
             )}
             <OfferHistory offerId={r.offerId} viewer="buyer" />
           </li>

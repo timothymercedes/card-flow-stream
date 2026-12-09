@@ -4,6 +4,7 @@ import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/PageKit";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/protection")({
   component: Protection,
@@ -63,53 +64,54 @@ function Points({ items }: { items: string[] }) {
 }
 
 function Protection() {
+  useTxLanguage();
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-5">
         <header className="pb-hero p-4 sm:p-5">
-          <PageTitle icon={ShieldCheck} tone="primary" title={<>Buyer &amp; Seller Protection</>} subtitle={<>What protects you when you buy and sell here, in plain words.</>} />
+          <PageTitle icon={ShieldCheck} tone="primary" title={<>Buyer &amp; Seller Protection</>} subtitle={<>{tx("What protects you when you buy and sell here, in plain words.")}</>} />
         </header>
         <div className="grid gap-4 md:grid-cols-2">
           <section aria-labelledby="for-buyers" className="pb-panel p-4 sm:p-5">
-            <h2 id="for-buyers" className="flex items-center gap-2 text-base font-bold"><ShoppingBag className="h-4 w-4 text-primary" /> For buyers</h2>
+            <h2 id="for-buyers" className="flex items-center gap-2 text-base font-bold"><ShoppingBag className="h-4 w-4 text-primary" /> {tx("For buyers")}</h2>
             <Points items={BUYERS} />
           </section>
           <section aria-labelledby="for-sellers" className="pb-panel p-4 sm:p-5">
-            <h2 id="for-sellers" className="flex items-center gap-2 text-base font-bold"><Store className="h-4 w-4 text-primary" /> For sellers</h2>
+            <h2 id="for-sellers" className="flex items-center gap-2 text-base font-bold"><Store className="h-4 w-4 text-primary" /> {tx("For sellers")}</h2>
             <Points items={SELLERS} />
           </section>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <section aria-labelledby="payments" className="pb-panel p-4 sm:p-5">
-            <h2 id="payments" className="flex items-center gap-2 text-base font-bold"><CreditCard className="h-4 w-4 text-primary" /> Payments and refunds</h2>
+            <h2 id="payments" className="flex items-center gap-2 text-base font-bold"><CreditCard className="h-4 w-4 text-primary" /> {tx("Payments and refunds")}</h2>
             <Points items={PAYMENTS} />
           </section>
           <section aria-labelledby="winners" className="pb-panel p-4 sm:p-5">
-            <h2 id="winners" className="flex items-center gap-2 text-base font-bold"><Gavel className="h-4 w-4 text-primary" /> Fair results</h2>
+            <h2 id="winners" className="flex items-center gap-2 text-base font-bold"><Gavel className="h-4 w-4 text-primary" /> {tx("Fair results")}</h2>
             <Points items={WINNERS} />
           </section>
         </div>
         <section aria-labelledby="payouts" className="pb-panel p-4 sm:p-5">
-          <h2 id="payouts" className="flex items-center gap-2 text-base font-bold"><Wallet className="h-4 w-4 text-primary" /> How and when sellers are paid</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Holding part of each sale until delivery is what lets a buyer be refunded when something goes wrong.</p>
+          <h2 id="payouts" className="flex items-center gap-2 text-base font-bold"><Wallet className="h-4 w-4 text-primary" /> {tx("How and when sellers are paid")}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{tx("Holding part of each sale until delivery is what lets a buyer be refunded when something goes wrong.")}</p>
           <Points items={PAYOUTS} />
         </section>
         <section aria-labelledby="disputes" className="pb-panel p-4 sm:p-5">
-          <h2 id="disputes" className="flex items-center gap-2 text-base font-bold"><Scale className="h-4 w-4 text-primary" /> Disputes and appeals</h2>
+          <h2 id="disputes" className="flex items-center gap-2 text-base font-bold"><Scale className="h-4 w-4 text-primary" /> {tx("Disputes and appeals")}</h2>
           <div className="mt-3 text-sm leading-relaxed [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5"><LegalAppealPolicy /></div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button asChild size="sm"><Link to="/disputes">Open my disputes</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/appeals">Appeals</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/orders">My orders</Link></Button>
+            <Button asChild size="sm"><Link to="/disputes">{tx("Open my disputes")}</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/appeals">{tx("Appeals")}</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/orders">{tx("My orders")}</Link></Button>
           </div>
         </section>
         <section aria-labelledby="full-terms" className="pb-panel p-4 sm:p-5">
-          <h2 id="full-terms" className="flex items-center gap-2 text-base font-bold"><LifeBuoy className="h-4 w-4 text-primary" /> Full terms and help</h2>
-          <p className="mt-2 text-sm text-muted-foreground">This page explains the protections in plain words. The documents below are the complete rules and apply if anything here differs.</p>
+          <h2 id="full-terms" className="flex items-center gap-2 text-base font-bold"><LifeBuoy className="h-4 w-4 text-primary" /> {tx("Full terms and help")}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{tx("This page explains the protections in plain words. The documents below are the complete rules and apply if anything here differs.")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline"><Link to="/legal/important-notice">Important Notice</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/legal/buyer-terms">Buyer Terms</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/legal/seller-agreement">Seller Agreement</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/legal/important-notice">{tx("Important Notice")}</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/legal/buyer-terms">{tx("Buyer Terms")}</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/legal/seller-agreement">{tx("Seller Agreement")}</Link></Button>
             <Button asChild size="sm" variant="outline"><Link to="/support">Help &amp; Support</Link></Button>
           </div>
         </section>

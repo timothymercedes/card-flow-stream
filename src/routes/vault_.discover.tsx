@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/PageKit";
 import { HomeVaultDiscovery } from "@/components/HomeVaultDiscovery";
 import { useAuth } from "@/hooks/useAuth";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/vault_/discover")({
   component: PublicVaultDiscovery,
@@ -21,13 +22,14 @@ export const Route = createFileRoute("/vault_/discover")({
 });
 
 function PublicVaultDiscovery() {
+  useTxLanguage();
   const { user } = useAuth();
   return (
     <AppShell fullBleed>
       <div className="mx-auto w-full max-w-7xl px-4 pt-5 lg:px-6">
         <header className="pb-hero grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:p-5">
-          <PageTitle icon={Gem} tone="primary" title={<>Public Vault Discovery</>} subtitle={<>Collections and items members chose to share. Purchase prices, values and private collections are never shown.</>} />
-          <Button asChild size="sm" variant="outline" className="shrink-0"><Link to="/vault">My Vault</Link></Button>
+          <PageTitle icon={Gem} tone="primary" title={<>{tx("Public Vault Discovery")}</>} subtitle={<>{tx("Collections and items members chose to share. Purchase prices, values and private collections are never shown.")}</>} />
+          <Button asChild size="sm" variant="outline" className="shrink-0"><Link to="/vault">{tx("My Vault")}</Link></Button>
         </header>
       </div>
       <HomeVaultDiscovery viewerId={user?.id ?? null} to={undefined} />

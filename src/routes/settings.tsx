@@ -18,10 +18,12 @@ import { ShippingAddressForm } from "@/components/ShippingAddressForm";
 import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useTour } from "@/components/MascotGuide";
+import { DataRequestSection, MutedSection, PrivacyDashboardSection, SessionsSection } from "@/components/settings/SafetySections";
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "blocked", "policies"] as const;
+const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests"] as const;
 
 export const Route = createFileRoute("/settings")({
   // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
@@ -36,6 +38,7 @@ export const Route = createFileRoute("/settings")({
 type Section = (typeof SECTION_KEYS)[number];
 
 function SettingsPage() {
+  useTxLanguage();
   const { user, profile } = useAuth();
   const { t, i18n } = useTranslation();
   const section = Route.useSearch().section;
@@ -45,8 +48,8 @@ function SettingsPage() {
     return (
       <AppShell>
         <div className="p-8 text-center text-sm">
-          <p>Please sign in.</p>
-          <Link to="/auth" search={{ returnTo: "/settings" }} className="mt-3 inline-block text-primary text-xs font-bold">Sign in</Link>
+          <p>{tx("Please sign in.")}</p>
+          <Link to="/auth" search={{ returnTo: "/settings" }} className="mt-3 inline-block text-primary text-xs font-bold">{tx("Sign in")}</Link>
         </div>
       </AppShell>
     );
@@ -61,19 +64,19 @@ function SettingsPage() {
     <AppShell>
       <div className="mx-auto w-full max-w-3xl px-4 py-4 space-y-4">
         <div className="pb-hero p-4 sm:p-5">
-          <PageTitle icon={HeroIcon} tone="primary" title={<>Settings &amp; Privacy</>} subtitle={section ? (current?.label ?? t("settings.title")) : "Everything about your account, in one place."} />
+          <PageTitle icon={HeroIcon} tone="primary" title={<>Settings &amp; Privacy</>} subtitle={section ? (current?.label ?? t("settings.title")) : tx("Everything about your account, in one place.")} />
         </div>
 
         {!section && (
           <>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input type="search" aria-label="Search settings" placeholder="Search settings" value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} className="h-11 rounded-full pl-9" />
+              <Input type="search" aria-label={tx("Search settings")} placeholder={tx("Search settings")} value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)} className="h-11 rounded-full pl-9" />
             </div>
-            {groups.length === 0 && <div className="pb-panel p-6 text-center text-sm text-muted-foreground">No settings match “{query.trim()}”.</div>}
+            {groups.length === 0 && <div className="pb-panel p-6 text-center text-sm text-muted-foreground">{tx("No settings match “{{query}}”.", { query: query.trim() })}</div>}
             {groups.map((g) => (
               <section key={g.key} aria-labelledby={`settings-${g.key}`}>
-                <h2 id={`settings-${g.key}`} className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-gold">{g.title}</h2>
+                <h2 id={`settings-${g.key}`} className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-gold">{tx(g.title)}</h2>
                 <ul className="pb-panel divide-y divide-border overflow-hidden">
                   {g.items.map((e) => <li key={e.key}><EntryRow entry={e} /></li>)}
                 </ul>
@@ -91,7 +94,7 @@ function SettingsPage() {
         {section === "language" && <LanguageSection />}
         {section === "interests" && profile && <DepartmentInterestPicker key={profile.id}/>}
         {section === "accessibility" && <AccessibilitySection />}
-        {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label="Seller settings open once your seller account is approved" />)}
+        {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label={tx("Seller settings open once your seller account is approved")} />)}
         {section === "account" && <AccountSection />}
         {section === "shipping" && <ShippingAddressForm />}
         {section === "notifications" && <NotificationSettings />}
@@ -100,6 +103,10 @@ function SettingsPage() {
         {section === "tutorials" && <TutorialsSection />}
         {section === "blocked" && <BlockedSection userId={user.id} />}
         {section === "policies" && <PoliciesSection />}
+        {section === "sessions" && <SessionsSection lastSignIn={user.last_sign_in_at ?? null} />}
+        {section === "muted" && <MutedSection userId={user.id} />}
+        {section === "privacy-dashboard" && <PrivacyDashboardSection userId={user.id} />}
+        {section === "data-requests" && <DataRequestSection userId={user.id} />}
       </div>
     </AppShell>
   );
@@ -108,14 +115,14 @@ function SettingsPage() {
 function EntryRow({ entry }: { entry: SettingsEntry }) {
   const text = (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-semibold">{entry.label}</span>
-      <span className="block truncate text-xs text-muted-foreground">{entry.summary}</span>
+      <span className="block truncate text-sm font-semibold">{tx(entry.label)}</span>
+      <span className="block truncate text-xs text-muted-foreground">{tx(entry.summary)}</span>
     </span>
   );
   const row = "flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left";
   const target = entry.target;
   if (target.kind === "unavailable") {
-    return <div aria-disabled="true" className={`${row} opacity-60`}>{text}<span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{target.note}</span></div>;
+    return <div aria-disabled="true" className={`${row} opacity-60`}>{text}<span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{tx(target.note)}</span></div>;
   }
   const arrow = <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
   if (target.kind === "section") {
@@ -150,14 +157,14 @@ function BlockedSection({ userId }: { userId: string }) {
     setBusy(id);
     const { error } = await supabase.from("user_blocks").delete().eq("blocker_id", userId).eq("blocked_id", id);
     setBusy(null);
-    if (error) { toast.error("Could not unblock. Please try again."); return; }
+    if (error) { toast.error(tx("Could not unblock. Please try again.")); return; }
     setRows((r) => (r ?? []).filter((x) => x.id !== id));
-    toast.success("Unblocked");
+    toast.success(tx("Unblocked"));
   }
 
-  if (failed) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">Your blocked accounts could not be loaded right now.</div>;
-  if (!rows) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">Loading…</div>;
-  if (rows.length === 0) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">You haven’t blocked anyone. You can block a member from their chat or story.</div>;
+  if (failed) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">{tx("Your blocked accounts could not be loaded right now.")}</div>;
+  if (!rows) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">{tx("Loading…")}</div>;
+  if (rows.length === 0) return <div className="pb-panel p-6 text-center text-sm text-muted-foreground">{tx("You haven’t blocked anyone. You can block a member from their chat or story.")}</div>;
   return (
     <ul className="pb-panel divide-y divide-border">
       {rows.map((r) => (
@@ -167,11 +174,11 @@ function BlockedSection({ userId }: { userId: string }) {
               {r.avatar_url ? <img src={r.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <UserIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">{r.username ? `@${r.username}` : "Member"}</span>
-              <span className="block text-xs text-muted-foreground">Blocked {new Date(r.since).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
+              <span className="block truncate text-sm font-semibold">{r.username ? `@${r.username}` : tx("Member")}</span>
+              <span className="block text-xs text-muted-foreground">{tx("Blocked {{date}}", { date: new Date(r.since).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) })}</span>
             </span>
           </div>
-          <Button variant="outline" size="sm" disabled={busy === r.id} onClick={() => void unblock(r.id)}>Unblock</Button>
+          <Button variant="outline" size="sm" disabled={busy === r.id} onClick={() => void unblock(r.id)}>{tx("Unblock")}</Button>
         </li>
       ))}
     </ul>
@@ -195,7 +202,7 @@ function PoliciesSection() {
       {POLICY_LINKS.map((l) => (
         <li key={l.to}>
           <Link to={l.to} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold hover:bg-muted/60">
-            {l.label}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {tx(l.label)}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </Link>
         </li>
       ))}
@@ -300,7 +307,7 @@ function SellerSection() {
           className="w-full rounded-lg bg-input px-3 py-2 text-sm disabled:opacity-50" maxLength={30} />
         <button onClick={save} disabled={busy || locked || !name.trim() || name.trim() === p?.shop_name}
           className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-40">
-          {locked ? "Already used your one change" : t("settings.shop_name_change")}
+          {locked ? tx("Already used your one change") : t("settings.shop_name_change")}
         </button>
       </div>
       <StorefrontBrandingEditor />
@@ -313,8 +320,8 @@ function AccountSection() {
   return (
     <div className="space-y-4">
       <div className="pb-panel p-4 space-y-2 text-sm">
-        <p><span className="text-muted-foreground">Email:</span> {user?.email}</p>
-        <Link to="/profile" className="inline-block text-xs font-bold text-primary">Edit profile →</Link>
+        <p><span className="text-muted-foreground">{tx("Email:")}</span> {user?.email}</p>
+        <Link to="/profile" className="inline-block text-xs font-bold text-primary">{tx("Edit profile →")}</Link>
       </div>
       <DeleteAccountSection />
     </div>
@@ -324,9 +331,9 @@ function AccountSection() {
 function PaymentSection() {
   return (
     <div className="pb-panel p-4 space-y-2 text-sm">
-      <p>Manage saved payment methods at checkout.</p>
-      <Link to="/payouts" className="inline-block text-xs font-bold text-primary">Seller payouts →</Link>
-      <Link to="/appeals" className="inline-block text-xs font-bold text-primary">Account limits & appeals →</Link>
+      <p>{tx("Manage saved payment methods at checkout.")}</p>
+      <Link to="/payouts" className="inline-block text-xs font-bold text-primary">{tx("Seller payouts →")}</Link>
+      <Link to="/appeals" className="inline-block text-xs font-bold text-primary">{tx("Account limits & appeals →")}</Link>
     </div>
   );
 }
@@ -336,16 +343,16 @@ function TutorialsSection() {
   return (
     <div className="pb-panel p-4 space-y-3 text-sm">
       <div>
-        <h3 className="font-bold">Tutorials & guided tours</h3>
-        <p className="mt-1 text-xs text-muted-foreground">Replay onboarding mascots and feature walkthroughs you previously dismissed.</p>
+        <h3 className="font-bold">{tx("Tutorials & guided tours")}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{tx("Replay onboarding mascots and feature walkthroughs you previously dismissed.")}</p>
       </div>
       <button
-        onClick={() => { resetAllSeen(); toast.success("Tutorials reset — they'll appear again as you browse."); }}
+        onClick={() => { resetAllSeen(); toast.success(tx("Tutorials reset — they'll appear again as you browse.")); }}
         className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90"
       >
         Reset all tutorials
       </button>
-      <Link to="/tutorials" className="block text-xs font-bold text-primary">Browse all tutorials →</Link>
+      <Link to="/tutorials" className="block text-xs font-bold text-primary">{tx("Browse all tutorials →")}</Link>
     </div>
   );
 }

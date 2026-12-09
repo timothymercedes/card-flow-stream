@@ -12,6 +12,7 @@ import { dropActiveDuplicates, mixTrending, recentlyAdded, sellingMethods } from
 import { AVAILABILITY_COLUMNS, listingBuyable, type AvailabilityListing } from "@/lib/listingAvailability";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useShuffleBucket } from "@/lib/shuffle";
+import { tx } from "@/lib/phase2Text";
 
 export type HomeListingRow = AvailabilityListing & {
   id: string; title: string; image_url: string | null; seller_id: string | null; channel: string | null; created_at: string;
@@ -38,10 +39,10 @@ function ListingCard({ l, promoted = false, methods = false, inert = false }: { 
   const body = (
     <>
       <Picture src={l.image_url} alt={l.title} />
-      {promoted && <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-bold text-highlight ring-1 ring-highlight/50">Promoted</span>}
+      {promoted && <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-bold text-highlight ring-1 ring-highlight/50">{tx("Promoted")}</span>}
       <div className="flex flex-1 flex-col gap-1 p-3">
         <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{l.title}</p>
-        {display.kind === "offer" ? <p className="text-sm font-bold text-primary">Make Offer</p>
+        {display.kind === "offer" ? <p className="text-sm font-bold text-primary">{tx("Make Offer")}</p>
           : <p className="text-sm font-black text-primary">{display.label}{display.suffix ? ` ${display.suffix}` : ""}</p>}
         {methods && <p className="mt-auto flex flex-wrap gap-1">{sellingMethods(l).map((m) => <span key={m} className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{m}</span>)}</p>}
       </div>
@@ -85,9 +86,9 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
   const shownIds = row.map((r) => r.item.id).join(",");
   useEffect(() => { if (q.isSuccess) onShown?.(shownIds ? shownIds.split(",") : []); }, [q.isSuccess, shownIds, onShown]);
   if (sample) return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} inert />)}</div>;
-  if (q.isPending) return <HomeNote icon={Flame} role="status">Loading trending products…</HomeNote>;
-  if (q.isError) return <HomeNote role="alert" tone="error">Trending products couldn’t load.</HomeNote>;
-  if (!row.length) return <HomeNote icon={Flame}>{HOME_EMPTY_TEXT.trending}</HomeNote>;
+  if (q.isPending) return <HomeNote icon={Flame} role="status">{tx("Loading trending products…")}</HomeNote>;
+  if (q.isError) return <HomeNote role="alert" tone="error">{tx("Trending products couldn’t load.")}</HomeNote>;
+  if (!row.length) return <HomeNote icon={Flame}>{tx(HOME_EMPTY_TEXT.trending)}</HomeNote>;
   return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} />)}</div>;
 }
 
@@ -109,9 +110,9 @@ export function HomeMarketNew({ sample }: { sample?: Row[] | undefined } = {}) {
     },
   });
   if (sample) return <div className={HOME_ROW} data-testid="home-market-new">{recentlyAdded(sample, 10).map((l) => <ListingCard key={l.id} l={l} methods inert />)}</div>;
-  if (q.isPending) return <HomeNote icon={Tag} role="status">Loading new listings…</HomeNote>;
-  if (q.isError) return <HomeNote role="alert" tone="error">New listings couldn’t load.</HomeNote>;
-  if (!q.data.length) return <HomeNote icon={Tag}>{HOME_EMPTY_TEXT.market}</HomeNote>;
+  if (q.isPending) return <HomeNote icon={Tag} role="status">{tx("Loading new listings…")}</HomeNote>;
+  if (q.isError) return <HomeNote role="alert" tone="error">{tx("New listings couldn’t load.")}</HomeNote>;
+  if (!q.data.length) return <HomeNote icon={Tag}>{tx(HOME_EMPTY_TEXT.market)}</HomeNote>;
   return <div className={HOME_ROW} data-testid="home-market-new">{q.data.map((l) => <ListingCard key={l.id} l={l} methods />)}</div>;
 }
 
@@ -129,9 +130,9 @@ export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
     },
   });
   const items = sample ?? q.data;
-  if (!items && q.isError) return <HomeNote role="alert" tone="error">PB Hub products couldn’t load.</HomeNote>;
-  if (!items) return <HomeNote icon={Store} role="status">Loading PB Hub products…</HomeNote>;
-  if (!items.length) return <HomeNote icon={Store}>{HOME_EMPTY_TEXT.hub}</HomeNote>;
+  if (!items && q.isError) return <HomeNote role="alert" tone="error">{tx("PB Hub products couldn’t load.")}</HomeNote>;
+  if (!items) return <HomeNote icon={Store} role="status">{tx("Loading PB Hub products…")}</HomeNote>;
+  if (!items.length) return <HomeNote icon={Store}>{tx(HOME_EMPTY_TEXT.hub)}</HomeNote>;
   const cls = "home-card group flex h-full min-w-0 flex-col overflow-hidden";
   return (
     <div className={HOME_ROW} data-testid="home-pb-hub">
@@ -142,7 +143,7 @@ export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
             <div className="flex flex-1 flex-col gap-1 p-3">
               <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{p.title}</p>
               <p className="text-sm font-black text-primary">${Number(p.buy_now_price ?? p.price ?? 0).toFixed(2)}</p>
-              <p className="mt-auto text-[11px] text-muted-foreground">In stock · Buy Now</p>
+              <p className="mt-auto text-[11px] text-muted-foreground">{tx("In stock · Buy Now")}</p>
             </div>
           </>
         );
@@ -178,9 +179,9 @@ export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined
     },
   });
   const owners = sample ?? q.data;
-  if (!owners && q.isError) return <HomeNote role="alert" tone="error">Public Vaults couldn’t load.</HomeNote>;
-  if (!owners) return <HomeNote icon={Gem} role="status">Loading public Vaults…</HomeNote>;
-  if (!owners.length) return <HomeNote icon={Gem}>{HOME_EMPTY_TEXT.vault}</HomeNote>;
+  if (!owners && q.isError) return <HomeNote role="alert" tone="error">{tx("Public Vaults couldn’t load.")}</HomeNote>;
+  if (!owners) return <HomeNote icon={Gem} role="status">{tx("Loading public Vaults…")}</HomeNote>;
+  if (!owners.length) return <HomeNote icon={Gem}>{tx(HOME_EMPTY_TEXT.vault)}</HomeNote>;
   return (
     <div className={HOME_ROW} data-testid="home-public-vault">
       {owners.map((c) => (
@@ -199,8 +200,8 @@ export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined
             <p className="text-xs text-muted-foreground">{c.items} public item{c.items === 1 ? "" : "s"}</p>
             {(c.offers || c.trades) && (
               <p className="mt-auto flex flex-wrap gap-1">
-                {c.offers && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">Open to offers</span>}
-                {c.trades && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">Open to trades</span>}
+                {c.offers && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{tx("Open to offers")}</span>}
+                {c.trades && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{tx("Open to trades")}</span>}
               </p>
             )}
           </div>

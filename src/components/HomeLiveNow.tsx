@@ -10,6 +10,7 @@ import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from "@/lib/liveStreamAccess";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
+import { tx } from "@/lib/phase2Text";
 
 export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null };
 
@@ -61,10 +62,10 @@ export function HomeLiveNow({ interests, limit = 8, onEmpty, sample }: { interes
   const none = state === "ready" && streams.length === 0;
   useEffect(() => { if (state === "ready") onEmpty?.(none); }, [state, none, onEmpty]);
 
-  if (state === "pending") return <HomeNote role="status">Loading live shows…</HomeNote>;
-  if (state === "error") return <HomeNote role="alert">Live shows are unavailable. <Button variant="link" onClick={() => setTick((n) => n + 1)}>Retry</Button></HomeNote>;
-  if (!streams.length) return <HomeNote icon={Radio}>{HOME_EMPTY_TEXT.live}</HomeNote>;
-  const watching = (id: string) => (sample ? `${sample.viewers[id] ?? 0} watching` : viewers.data?.has(id) ? `${viewers.data.get(id)} watching` : "Viewer count unavailable");
+  if (state === "pending") return <HomeNote role="status">{tx("Loading live shows…")}</HomeNote>;
+  if (state === "error") return <HomeNote role="alert">{tx("Live shows are unavailable.")} <Button variant="link" onClick={() => setTick((n) => n + 1)}>{tx("Retry")}</Button></HomeNote>;
+  if (!streams.length) return <HomeNote icon={Radio}>{tx(HOME_EMPTY_TEXT.live)}</HomeNote>;
+  const watching = (id: string) => (sample ? tx("{{count}} watching", { count: sample.viewers[id] ?? 0 }) : viewers.data?.has(id) ? tx("{{count}} watching", { count: viewers.data.get(id) ?? 0 }) : tx("Viewer count unavailable"));
   // Compact previews in one row; the full viewing experience stays on the Live pages.
   return (
     <div className={HOME_ROW_WIDE} data-testid="home-live-now">
@@ -74,19 +75,19 @@ export function HomeLiveNow({ interests, limit = 8, onEmpty, sample }: { interes
           <>
             <div className="relative aspect-video overflow-hidden bg-muted">
               <Thumb src={s.thumbnail_url} alt={s.title} />
-              <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />{flex ? "FLEX LIVE" : "LIVE AUCTION"}</span>
+              <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />{flex ? tx("FLEX LIVE") : tx("LIVE AUCTION")}</span>
               <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold"><Users className="h-3 w-3" aria-hidden="true" />{watching(s.id)}</span>
             </div>
             <div className="flex flex-1 flex-col gap-1.5 p-3">
               <p className="line-clamp-1 text-sm font-bold">{s.title}</p>
               {sample ? <p className="truncate text-xs text-muted-foreground">@{sample.hosts[s.id] ?? "host"}</p> : <SellerBadge sellerId={s.seller_id} linkable={false} />}
-              {!flex && Number(s.current_bid) > 0 && <p className="inline-flex items-center gap-1 text-xs font-semibold text-primary"><Gavel className="h-3.5 w-3.5" aria-hidden="true" />Current bid ${Number(s.current_bid).toFixed(0)}</p>}
+              {!flex && Number(s.current_bid) > 0 && <p className="inline-flex items-center gap-1 text-xs font-semibold text-primary"><Gavel className="h-3.5 w-3.5" aria-hidden="true" />{tx("Current bid")} ${Number(s.current_bid).toFixed(0)}</p>}
             </div>
           </>
         );
         return sample
           ? <div key={s.id} className="home-card flex min-w-0 flex-col overflow-hidden">{card}</div>
-          : <Link key={s.id} to="/live/$id" params={{ id: s.id }} aria-label={`Watch ${flex ? "Flex Live" : "Live Auction"}: ${s.title}`} className="home-card group flex min-w-0 flex-col overflow-hidden">{card}</Link>;
+          : <Link key={s.id} to="/live/$id" params={{ id: s.id }} aria-label={`Watch ${flex ? tx("Flex Live") : tx("Live Auction")}: ${s.title}`} className="home-card group flex min-w-0 flex-col overflow-hidden">{card}</Link>;
       })}
     </div>
   );
