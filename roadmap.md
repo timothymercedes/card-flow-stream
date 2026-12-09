@@ -986,5 +986,6 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Ask for the official logo at P2-20; full beta test pass; request publication
 
 
-- [ ] Owner approved (Dec 9, 01:40 UTC): create one beta invite code for temporary test members; run real offers, bids, tips, giveaway draw, prize wheel and Break Wheel on a private test show with test payments only; remove everything the tests create and retire the code afterwards.
+- [x] Dec 9 01:57: real offers, Marketplace bids, giveaway draw and prize wheel spin run as two test members (40/40); everything removed, invite code switched off.
+- [ ] Still to run with test payments: Live tips, Break Wheel reveal, insurance claim, Live sale receipt, cancellation request on a paid order; and click-through of Offer/Bid/Draw/Spin buttons on screen.
 - [x] Dec 9 01:48–02:00: Group Messaging database step applied (0152, identical to rehearsal, existing records unchanged) and group chats run on screen with two test members (12 checks pass; test groups removed).

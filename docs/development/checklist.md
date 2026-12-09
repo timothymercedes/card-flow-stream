@@ -329,3 +329,17 @@ Method: (1) every Preview screen that writes to a protected record was read agai
 Result: 21 of 21 forbidden attempts were refused or could not reach the record; none succeeded. Status per the directive's labels: all 11 **Applied to the live database**; unauthorized manipulation **verified refused on the live database**; legitimate actions **not yet tried on screen** (they create real offers, bids, tips, draws and orders, so they need test members inside a private test show; the beta invite screen stopped the earlier test member). Public site: Giveaway Draw, prize wheel and Break reveal stay refused until the Owner publishes.
 Not probed: a member inserting a $0 order by hand (prize-order rule), and changing Break result fields on a show record.
 
+
+
+## Legitimate member runs on the live database — Dec 9, 01:57–01:59 UTC (owner-approved test members)
+
+Two temporary test members (a buyer and a seller) ran the real steps through the same database calls the screens make. 40 of 40 checks passed. Everything the run created was removed afterwards, the test invite code is switched off, and real record counts are unchanged.
+
+| Area | What a member did | Result |
+|---|---|---|
+| Offers (14 checks) | Seller listed a test item; buyer offered $20 for 2 hours (end time stamped by the database); 48-hour, $1 and pre-accepted offers refused; seller declined; buyer offered $22; buyer could not accept own offer; seller accepted; item closed for that buyer; later offer refused; buyer received the notice | Functionally verified against the live database |
+| Marketplace bids (7 checks) | Seller listed a test auction; buyer bid $6; equal bid refused; seller's own bid refused; bid written directly refused; auction showed $6 with the buyer leading; exactly one bid on record | Functionally verified against the live database |
+| Giveaway (10 checks) | Private test show (not on air, invisible to the other member); host started a giveaway; buyer entered; entrant could not draw; host could not write a winner; host drew and the database picked the entrant; second draw returned the same winner; finished giveaway could not be reopened | Functionally verified against the live database |
+| Prize wheel (9 checks) | Host created a wheel with three prizes; viewer could not spin; host spun and the database picked the prize; second spin while turning not started; result could not be written by hand; finished spin recorded once and matches the drawn prize | Functionally verified against the live database |
+
+Not run, because each needs a payment: Live tips, Break Wheel reveal, insurance claims, Live sale receipts, cancellation requests on a paid order. These keep their isolated-rehearsal evidence and the 21 refused forged attempts. The runs above were made as signed-in members through the database calls, not by clicking the Offer, Bid, Draw and Spin buttons on screen.
