@@ -14,6 +14,10 @@ import { Button } from "@/components/ui/button";
 import { applyRepostChoice, parseSharedPostLink, postShareUrl, shareExcerpt, shareKind, sharedPostMessage, type RepostEntry, type ShareSource, type SharedPostCard } from "@/lib/postShare";
 import { getSharedPost, listPostReposts, recordPostShare, setPostRepost } from "@/lib/postShare.functions";
 import { notifyDirectMessageFn } from "@/lib/commNotify.functions";
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
+import { readFeedGif } from '@/lib/feedGif';
+import { GifMessage } from '@/components/messaging/GifPicker';
+import { gifMessage } from '@/lib/gifs';
 
 type Recipient = { id: string; username: string; avatar_url: string | null };
 type SendStatus = "sending" | "sent" | "failed";
@@ -47,14 +51,15 @@ export function SharedPostCardView({ card, source, postId, compact = false }: { 
   if (!card) return <div role="status" className="rounded-xl bg-card/80 p-3 text-xs text-muted-foreground ring-1 ring-border">Loading post…</div>;
   if (!card.available) return <div data-testid="shared-post-unavailable" className="rounded-xl border border-dashed border-border bg-card/60 p-3 text-xs text-muted-foreground">This post is no longer available.</div>;
   const first = card.media[0];
+  const gif = source === 'feed' ? readFeedGif(card.caption) : { text: card.caption, gifId: null };
   return (
     <Link to="/post/$kind/$id" params={{ kind: shareKind(source), id: postId }} data-testid="shared-post-card" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-card p-3 text-left text-foreground ring-1 ring-border hover:ring-primary/60">
       <span className="min-w-0">
         <span className="block truncate text-xs font-bold text-primary">Originally posted by @{card.authorUsername}</span>
-        <span className={`mt-0.5 block text-sm [overflow-wrap:anywhere] ${compact ? "line-clamp-2" : "line-clamp-4"}`}>{shareExcerpt(card.caption, compact ? 120 : 280) || (card.imageUrl || first ? "Shared a post" : "")}</span>
+        <span className={`mt-0.5 block text-sm [overflow-wrap:anywhere] ${compact ? "line-clamp-2" : "line-clamp-4"}`}>{shareExcerpt(gif.text, compact ? 120 : 280) || (card.imageUrl || first || gif.gifId ? "Shared a post" : "")}</span>
         <span className="mt-1 block text-[11px] text-muted-foreground">{new Date(card.createdAt).toLocaleDateString()} · Open post</span>
       </span>
-      {card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span>
+      {gif.gifId ? <GifMessage content={gifMessage(gif.gifId)} /> : card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span>
         : card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
         : first?.kind === "image" ? <MediaThumb id={first.id} viewer={user?.id} />
         : first?.kind === "video" ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span> : null}
@@ -67,10 +72,12 @@ export function MessagePostCard({ content }: { content: string }) {
   const { user } = useAuth();
   const target = useMemo(() => parseSharedPostLink(content, typeof window === "undefined" ? null : window.location.host), [content]);
   const load = useServerFn(getSharedPost);
-  const query = useQuery({ queryKey: shareKey(user?.id, target?.source ?? "feed", target?.postId ?? ""), queryFn: () => { if (!target) throw new Error("No post selected"); return load({ data: target }); }, enabled: !!user && !!target, staleTime: 60_000, retry: false });
+  const query = useQuery({ queryKey: shareKey(user?.id, target?.source ?? "feed", target?.postId ?? ""), queryFn: () => { if (!target) throw new Error("No post selected"); return load({ data: target }); }, enabled: !!user && !!target, staleTime: 0, refetchInterval: 15_000, refetchOnWindowFocus: 'always', retry: false });
+  const table = target?.source === 'personal' ? 'personal_social_posts' : 'posts';
+  useRealtimeTable({ name: `shared-post-${target?.postId ?? 'none'}`, table, filter: target ? `id=eq.${target.postId}` : undefined, enabled: !!user && !!target, debounceMs: 150 }, () => { void query.refetch(); });
   if (!target) return null;
   if (query.isError) return <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">This post could not be loaded. <button type="button" className="font-bold text-primary" onClick={(e) => { e.stopPropagation(); void query.refetch(); }}>Retry</button></div>;
-  return <SharedPostCardView card={query.data?.card} source={target.source} postId={target.postId} compact />;
+  return <SharedPostCardView card={query.isFetching ? undefined : query.data?.card} source={target.source} postId={target.postId} compact />;
 }
 
 type ShareData = { card: SharedPostCard; state: import("@/lib/postShare").ShareState };

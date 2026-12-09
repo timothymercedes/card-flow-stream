@@ -21,10 +21,10 @@ export const HOME_ROW = `${HOME_RAIL} *:w-48 sm:*:w-52 lg:*:w-60`;
 export const HOME_ROW_WIDE = `${HOME_RAIL} *:w-72 sm:*:w-80 lg:*:w-[22rem]`;
 
 /** A rail of compact posts and announcements. */
-export const HOME_ROW_POST = `${HOME_RAIL} items-start *:w-[88vw] sm:*:w-96 lg:*:w-[28rem]`;
+export const HOME_ROW_POST = `${HOME_RAIL} home-rich-rail items-stretch *:w-[94%] sm:*:w-[32rem] lg:*:w-[35rem]`;
 
 /** Width of one compact announcement placed in a mixed rail (Trending). */
-export const HOME_POST_WIDTH = 'w-[88vw] sm:w-96 lg:w-[28rem]';
+export const HOME_POST_WIDTH = 'home-rich-entry w-[94%] sm:w-[32rem] lg:w-[35rem]';
 /** Width of one product card placed in a mixed rail. */
 export const HOME_CARD_WIDTH = 'w-48 sm:w-52 lg:w-60';
 

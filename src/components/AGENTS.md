@@ -81,3 +81,6 @@
 - An open Marketplace negotiation and an accepted offer awaiting payment render only through NegotiationCard and AcceptedOfferCard (src/components/NegotiationCard.tsx) on every screen, and their countdowns only through TimeBar from the stored deadline, so buyer, seller and listing views agree and no timer can be restarted by a screen.
 - Home rows for Upcoming Shows, PB Bazaar and PB Trade live in HomeMoreRows.tsx and reuse each division's own read; PB Trade reads no price or value, because trades never show valuations.
 - The full Public Vault page opens on member collections (one entry per member, opening that member's Vault); items and departments are secondary views.
+- Home rich rails scale announcements through scoped classes; Feed/SocialEngagement retain their original controls and privacy adapters, so Home sizing does not change other feeds or permissions.
+- Storefront trade previews use the reviewed public Vault projection plus active Marketplace listings and the shared category-descriptive presenter; exact Vault proposals pass the item id to the existing builder.
+- Shared message post cards reauthorize on source hints, focus and bounded intervals; hidden/failed reads never retain stale preview content, and personal sources use personal_social_posts.

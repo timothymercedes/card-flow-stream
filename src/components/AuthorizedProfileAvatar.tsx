@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { AvatarLightbox } from './AvatarLightbox';
 
 /** Profile-media bytes stay subject to the existing per-request viewer gate. */
-export function AuthorizedProfileAvatar({ mediaId, viewerId, username, fallback }: { mediaId: string; viewerId: string | undefined; username: string; fallback: string | null }) {
+export function AuthorizedProfileAvatar({ mediaId, viewerId, username, fallback, sizeClass = 'h-9 w-9' }: { mediaId: string; viewerId: string | undefined; username: string; fallback: string | null; sizeClass?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -29,5 +29,5 @@ export function AuthorizedProfileAvatar({ mediaId, viewerId, username, fallback 
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
     return () => { cancelled = true; ++version; clear(); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [mediaId, viewerId]);
-  return <AvatarLightbox key={url ?? fallback ?? 'initials'} src={url ?? fallback} username={username} sizeClass="h-9 w-9" />;
+  return <AvatarLightbox key={url ?? fallback ?? 'initials'} src={url ?? fallback} username={username} sizeClass={sizeClass} />;
 }

@@ -7,11 +7,11 @@ import { SocialEngagement } from "@/components/SocialEngagement";
 import { TimeAgo } from "@/components/PageKit";
 import { safeCommunityActivityHref, safeCommunityActivityImage, vaultGroupText, type CommunityActivityPost, type VaultActivityGroup } from "@/lib/communityActivity";
 
-/** A small picture inside a compact announcement: about 52px wide, the item's own proportions kept. */
+/** Presentation scales with the Home rail; other feeds retain their compact layout. */
 export function AnnouncementThumb({ src, alt }: { src: string | null; alt: string }) {
   return src
-    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-20 w-20 rounded-md bg-muted object-contain ring-1 ring-border" />
-    : <span className="flex h-20 w-20 items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
+    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="announcement-thumb h-20 w-20 rounded-md bg-muted object-contain ring-1 ring-border" />
+    : <span className="announcement-thumb flex h-20 w-20 items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
 }
 
 /**
@@ -25,25 +25,25 @@ export function CompactAnnouncement({ avatar, name, when, badge, text, note, thu
   thumbs: ReactNode[]; extra?: number; action: ReactNode; footer?: ReactNode; testId?: string;
 }) {
   return (
-    <article data-testid={testId} className="min-w-0 rounded-xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-        <span className="shrink-0">{avatar}</span>
+    <article data-testid={testId} className="announcement-card min-w-0 rounded-xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
+      <div className="announcement-header grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+        <span className="announcement-avatar shrink-0">{avatar}</span>
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{name}</div>
+          <div className="announcement-name truncate text-sm font-semibold">{name}</div>
           {when && <TimeAgo iso={when} />}
         </div>
         {badge}
       </div>
-      <p className="mt-2 line-clamp-2 text-sm leading-5">{text}</p>
+      <p className="announcement-description mt-2 line-clamp-2 text-sm leading-5">{text}</p>
       {note && <div className="mt-1">{note}</div>}
-      <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="announcement-body mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <div className="announcement-thumbs flex min-w-0 items-center gap-1.5">
           {thumbs.slice(0, 3)}
           {extra > 0 && <span className="flex h-[4.25rem] min-w-[3.25rem] items-center justify-center rounded-md bg-muted px-2 text-xs font-bold text-muted-foreground ring-1 ring-border" aria-label={`${extra} more`}>+{extra}</span>}
         </div>
-        <span className="shrink-0">{action}</span>
+        <span className="announcement-action shrink-0">{action}</span>
       </div>
-      {footer}
+      {footer && <div className="announcement-engagement">{footer}</div>}
     </article>
   );
 }

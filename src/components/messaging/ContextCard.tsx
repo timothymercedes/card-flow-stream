@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Gavel, Package, Radio, Tag, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from '@/hooks/useAuth';
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 
 export type MessageContext = { type: "order" | "listing" | "offer" | "auction"; id: string };
 export function parseContext(raw: string | null | undefined): MessageContext | null {
@@ -16,6 +18,16 @@ const STATUS: Record<string, string> = {
 
 /** What the conversation is about. Details come from the caller's own access: order and tracking show only to its buyer and seller. */
 export function ContextCard({ context, compact }: { context: MessageContext; compact?: boolean }) {
+  const { user } = useAuth();
+  const [revision, setRevision] = useState(0);
+  const table = context.type === 'order' ? 'orders' : context.type === 'listing' ? 'listings' : context.type === 'offer' ? 'offers' : 'live_streams';
+  useRealtimeTable({ name: `message-context-${context.type}-${context.id}`, table, filter: `id=eq.${context.id}`, enabled: !!user, debounceMs: 150 }, () => setRevision(r => r + 1));
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) setRevision(r => r + 1); };
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, [user?.id, context.id]);
   const [info, setInfo] = useState<{ title: string; lines: string[]; trackingUrl?: string | null } | null>(null);
   useEffect(() => {
     let cancelled = false; setInfo(null);
@@ -39,7 +51,7 @@ export function ContextCard({ context, compact }: { context: MessageContext; com
       }
     })().catch(() => {});
     return () => { cancelled = true; };
-  }, [context.type, context.id]);
+  }, [context.type, context.id, user?.id, revision]);
 
   const Icon = context.type === "order" ? Package : context.type === "listing" ? Tag : context.type === "offer" ? Gavel : Radio;
   const label = context.type === "order" ? "Order" : context.type === "listing" ? "Listing" : context.type === "offer" ? "Offer" : "Live show";

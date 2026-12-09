@@ -47,13 +47,17 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   return <>
     <div className="mb-3 flex justify-end"><Button variant="ghost" size="sm" aria-label="Refresh homepage community posts" disabled={feed.isFetching} onClick={() => { void feed.refetch(); void profiles.refetch(); }}><RefreshCw />Refresh</Button></div>
     {feed.isPending ? <HomeNote role="status">Loading community posts…</HomeNote> : feed.isError ? <HomeNote role="alert" tone="error">Community posts couldn't load.</HomeNote> : !items.length ? <HomeNote>{HOME_EMPTY_TEXT.community}</HomeNote> :
-    <div className={HOME_ROW_POST} data-testid="home-community">{items.map(({kind,post}) => kind === 'feed' && vaultGroups.has(post.id) ? <VaultGroupCard key={`vault:${post.id}`} group={vaultGroups.get(post.id)!} /> : kind === 'feed' && post.activity_kind ? <ActivityCard key={`activity:${post.id}`} post={post} hub={!!post.activity_source_id && hubPosts.has(post.activity_source_id)} /> : <article key={`${kind}:${post.id}`} data-testid="home-post" className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
-      <div className="flex items-center gap-3"><FeedAuthorAvatar userId={post.user_id} username={post.username} /><div className="min-w-0"><Link to="/@{$username}" params={{username:post.username}} className="block truncate text-sm font-semibold text-primary">@{post.username}</Link><TimeAgo iso={post.created_at} /></div></div>
+    <div className={HOME_ROW_POST} data-testid="home-community">{items.map(({kind,post}) => {
+      const vaultGroup = kind === 'feed' ? vaultGroups.get(post.id) : undefined;
+      if (vaultGroup) return <VaultGroupCard key={`vault:${post.id}`} group={vaultGroup} />;
+      if (kind === 'feed' && post.activity_kind) return <ActivityCard key={`activity:${post.id}`} post={post} hub={!!post.activity_source_id && hubPosts.has(post.activity_source_id)} />;
+      return <article key={`${kind}:${post.id}`} data-testid="home-post" className="home-social-card flex min-h-80 min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
+      <div className="flex items-center gap-3"><FeedAuthorAvatar userId={post.user_id} username={post.username} sizeClass="h-12 w-12" /><div className="min-w-0"><Link to="/@{$username}" params={{username:post.username}} className="block truncate text-base font-semibold text-primary">@{post.username}</Link><TimeAgo iso={post.created_at} /></div></div>
       {kind === 'feed' && post.moderation_status === 'pending' && user?.id === post.user_id && <p className="mt-2 text-xs text-muted-foreground">In review · only you see this</p>}
-      <div className="line-clamp-3"><FeedCaption text={post.caption} /></div>
+      <div className="home-social-caption my-2 line-clamp-3 text-base leading-6"><FeedCaption text={post.caption} /></div>
       {/* Home shows a compact, evenly sized preview; the full picture or video is in the Community Feed. */}
-      <div className="max-h-44 overflow-hidden rounded-lg">{kind === 'feed' ? post.image_url && <FeedPhotoItem key={post.image_url} src={post.image_url} caption={post.caption} /> : post.media.slice(0, 1).map(media => <PersonalVisitorMedia key={media.id} id={media.id} kind={media.kind} viewer={user?.id} />)}</div>
-      <SocialEngagement source={kind === 'feed' ? 'feed' : 'personal'} postId={post.id} allowComments={post.allow_comments} />
-    </article>)}<RailEnd className="w-40!" /></div>}
+      <div className="home-social-media max-h-32 overflow-hidden rounded-lg">{kind === 'feed' ? post.image_url && <FeedPhotoItem key={post.image_url} src={post.image_url} caption={post.caption} /> : post.media.slice(0, 1).map(media => <PersonalVisitorMedia key={media.id} id={media.id} kind={media.kind} viewer={user?.id} />)}</div>
+      <div className="mt-auto"><SocialEngagement source={kind === 'feed' ? 'feed' : 'personal'} postId={post.id} allowComments={post.allow_comments} /></div>
+    </article>})}<RailEnd className="w-40!" /></div>}
   </>;
 }

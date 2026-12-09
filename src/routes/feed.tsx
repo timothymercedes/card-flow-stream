@@ -53,6 +53,9 @@ import { PbHubBadge } from '@/components/CompactAnnouncement';
 import { usePbHubPosts } from '@/hooks/usePbHubPosts';
 import { pbHubCaption } from '@/lib/pbHubActivity';
 import { groupVaultActivity, type CommunityActivityPost, type VaultActivityGroup } from '@/lib/communityActivity';
+import { GifPicker, GifMessage } from '@/components/messaging/GifPicker';
+import { gifMessage, isGifId } from '@/lib/gifs';
+import { publishFeedGif } from '@/lib/feedGif.functions';
 
 export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
@@ -90,6 +93,9 @@ function Feed() {
   }, [feed.posts]);
   const [hype, setHype] = useState<HypePost[]>([]);
   const [caption, setCaption] = useState("");
+  const [gifId, setGifId] = useState<string | null>(null);
+  const gifPostId = useRef<string | null>(null);
+  const publishGif = useServerFn(publishFeedGif);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [editAllowComments, setEditAllowComments] = useState(true);
@@ -131,9 +137,11 @@ function Feed() {
   // The unfinished post is kept on this device and brought back when the member returns.
   const draftFile = video ?? photo;
   const draftFiles = useMemo(() => (draftFile ? [{ name: draftFile.name, type: draftFile.type, blob: draftFile as Blob }] : []), [draftFile]);
-  const postDraft = useComposerDraft("post", user?.id, { fields: { caption, allowComments: newAllowComments }, files: draftFiles, empty: isEmptyPostDraft(caption, draftFiles) }, (draft) => {
+  const postDraft = useComposerDraft("post", user?.id, { fields: { caption, allowComments: newAllowComments, gifId }, files: draftFiles, empty: isEmptyPostDraft(caption, draftFiles) && !gifId }, (draft) => {
     const saved = postDraftFields(draft.fields);
     setCaption(saved.caption); setNewAllowComments(saved.allowComments);
+    const keptGif = draft.fields['gifId'];
+    if (typeof keptGif === 'string' && isGifId(keptGif)) setGifId(keptGif);
     const kept = draft.files[0];
     if (kept) {
       const file = new File([kept.blob], kept.name, { type: kept.type });
@@ -141,7 +149,7 @@ function Feed() {
       else if (kept.type.startsWith("image/") && !feedPhotoFileProblem(file)) { setVideo(null); setPhoto(file); }
     }
   });
-  function discardDraft() { setCaption(""); setPhoto(null); setVideo(null); setNewAllowComments(true); void postDraft.clear(); }
+  function discardDraft() { setCaption(""); setPhoto(null); setVideo(null); setGifId(null); gifPostId.current = null; setNewAllowComments(true); void postDraft.clear(); }
 
   function choosePhoto(file: File | undefined) {
     if (photoInput.current) photoInput.current.value = "";
@@ -149,6 +157,7 @@ function Feed() {
     const problem = feedPhotoFileProblem(file);
     if (problem) { toast.error(problem); return; }
     setVideo(null);
+    setGifId(null);
     setPhoto(file);
   }
 
@@ -158,6 +167,7 @@ function Feed() {
     const problem = feedVideoFileProblem(file);
     if (problem) { toast.error(problem); return; }
     setPhoto(null);
+    setGifId(null);
     setVideo(file);
   }
 
@@ -186,10 +196,14 @@ function Feed() {
     if (!requireAuth("post to the feed")) return;
     if (!profile || posting) return;
     const text = caption.trim();
-    if (!text && !photo && !video) return;
+    if (!text && !photo && !video && !gifId) return;
     setPosting(true);
     try {
-      if (video) {
+      if (gifId) {
+        gifPostId.current ??= crypto.randomUUID();
+        await publishGif({ data: { id: gifPostId.current, gifId, caption: text, allowComments: newAllowComments } });
+        toast.success('Posted!');
+      } else if (video) {
         const extension = feedVideoExtension(video.type);
         if (!extension) throw new Error("Choose an MP4, MOV or WebM video.");
         const path = feedVideoPath(profile.id, crypto.randomUUID(), extension);
@@ -212,6 +226,8 @@ function Feed() {
       setCaption("");
       setPhoto(null);
       setVideo(null);
+      setGifId(null);
+      gifPostId.current = null;
       setNewAllowComments(true);
       void postDraft.clear();
       load();
@@ -490,7 +506,7 @@ function Feed() {
               </span>
               <textarea aria-label="Write a post" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo || video ? "Write a caption..." : "Share an update with the community...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none border-0 border-b border-border bg-transparent px-1 py-2 text-sm outline-hidden transition-colors focus:border-primary disabled:opacity-50" />
             </div>
-            {user && !isEmptyPostDraft(caption, draftFiles) && (
+            {user && (!isEmptyPostDraft(caption, draftFiles) || gifId) && (
               <p role="status" data-testid="post-draft-status" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground sm:ml-13">
                 <span>{postDraft.state === "failed" ? tx("This draft could not be saved on this device. Keep this page open until you post.") : postDraft.state === "saved" ? (postDraft.restored ? tx("Draft restored from this device") : tx("Draft saved on this device")) : tx("Saving draft…")}</span>
                 <button type="button" onClick={discardDraft} disabled={posting} className="font-semibold text-foreground underline underline-offset-2">{tx("Discard draft")}</button>
@@ -502,6 +518,7 @@ function Feed() {
                 <Button type="button" variant="secondary" size="icon" aria-label="Remove photo" disabled={posting} className="absolute right-1 top-1 h-9 w-9" onClick={() => setPhoto(null)}><X /></Button>
               </div>
             )}
+            {gifId && <div className="relative mt-3 w-fit sm:ml-13"><GifMessage content={gifMessage(gifId)} /><Button variant="secondary" size="icon" aria-label="Remove GIF" disabled={posting} className="absolute right-1 top-1" onClick={() => { setGifId(null); gifPostId.current = null; }}><X /></Button></div>}
             {videoUrl && (
               <div className="relative mt-3 w-full max-w-md sm:ml-13">
                 <video src={videoUrl} controls playsInline preload="metadata" aria-label="Video to post" className="pb-video" />
@@ -515,6 +532,7 @@ function Feed() {
                 <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" data-testid="feed-photo-file" onChange={(e) => choosePhoto(e.target.files?.[0])} />
                 <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-9" disabled={!user || posting} onClick={() => photoInput.current?.click()}><ImagePlus />{photo ? "Change photo" : "Add photo"}</Button>
                 <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-9" disabled={!user || posting} onClick={() => videoInput.current?.click()}><Video />{video ? "Change video" : "Add video"}</Button>
+                <GifPicker disabled={!user || posting} onSend={id => { setGifId(id); gifPostId.current = null; setPhoto(null); setVideo(null); }} />
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted-foreground lg:min-h-9">
                   <input
                     type="checkbox"
@@ -525,7 +543,7 @@ function Feed() {
                   Allow comments
                 </label>
               </div>
-              <button onClick={post} disabled={!user || !profile || posting || (!caption.trim() && !photo && !video)} className="min-h-11 rounded-xl bg-primary px-7 text-sm font-bold text-primary-foreground shadow-(--shadow-primary) transition hover:brightness-110 disabled:opacity-50 disabled:shadow-none">{posting ? "Posting…" : "Post"}</button>
+              <Button onClick={post} disabled={!user || !profile || posting || (!caption.trim() && !photo && !video && !gifId)} className="min-h-11 px-7">{posting ? "Posting…" : "Post"}</Button>
             </div>
           </div>
 

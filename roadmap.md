@@ -1087,3 +1087,21 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Vault ownership for PB Bazaar orders, untracked and local-pickup receipt, and return-based reconciliation: not built.
 - [ ] GIFs in the post composer; shared-message sync and staff code recovery need the exact fault the owner saw (existing parts found working in code, not re-tested on screen).
 - [ ] On-screen run of a full negotiation and payment with two test accounts; phone app testing on devices.
+
+## Approved unified emergency continuation — Dec 9 23:07 UTC
+Original approved scope retained verbatim in docs/development/emergency-continuation-approved.md and emergency-remaining-corrections.md. Progress is separate; no original requirement is removed.
+- [ ] Desktop/mobile rich Community cards and proportional content; every engagement control, stationary desktop arrows, swipe and both View All forms retained.
+- [ ] Canonical My Store/My Storefront navigation; trade details/actions for eligible Marketplace and Vault assets using category-specific attributes.
+- [ ] Labelled AI presentation reuse with two authentic photographs retained; no new generation assumed.
+- [ ] Genuine private group multiparty calls with group authorization, invitation lifecycle, media and teardown; Flex security untouched.
+- [ ] Community composer GIPHY and private-message shared-content synchronization verified across two accounts.
+- [ ] Live-show paid/free/organic ranking without new prices; all-channel Vault acquisition, verified receipt/possession/returns with permanent history.
+- [ ] Evidence-gated audited historical orders PB-001000/001005/001015/001045/001069; no refunds unless captured payment proven.
+- [ ] Recently Sold latest delivery/receipt eligibility correction rehearsed without private field leakage.
+- [ ] Two-account negotiation/payment expiry/inventory end-to-end sandbox verification; desktop/mobile browser evidence; native/physical device status separate.
+- [ ] Preserve and complete every earlier open emergency requirement; no publication or real financial activation.
+
+### Current continuation evidence (not final completion)
+- Home desktop 560×320 and phone 94%-rail rich cards checked; canonical My Store links and exact trade details implemented. Marketplace-only preselection remains incomplete.
+- GIPHY composer posted successfully; two test members verified private shared feed post delivery, edit synchronization and deletion revocation. 85 tests pass; no native/physical device proof.
+- Historical status changes blocked: PB-001000 paid/shipment/event evidence and PB-001045 captured sandbox charge contradict prior uncaptured claims. All records unchanged. See docs/development/emergency-continuation-status.md for every open requirement and limits.

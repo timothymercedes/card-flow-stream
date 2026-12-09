@@ -32,6 +32,10 @@ describe("phone navigation", () => {
     expect(labels(moreMenuGroups(member), "selling")).not.toContain("Seller Hub");
     expect(labels(moreMenuGroups({ ...member, isSeller: true }), "selling")).toContain("Seller Hub");
   });
+  it("opens My Store on the member's canonical storefront", () => {
+    const store = moreMenuGroups({ ...member, isSeller: true }).flatMap(g => g.items).find(i => i.key === 'my-store');
+    expect(store?.to).toBe('/seller/alice');
+  });
   it("opens each destination's own page, with no two entries sharing one", () => {
     const tos = moreMenuGroups({ ...member, isSeller: true }).flatMap((g) => g.items.map((i) => i.to));
     expect(new Set(tos).size).toBe(tos.length);

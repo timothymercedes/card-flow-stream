@@ -47,7 +47,7 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
     { key: "selling", title: "Selling & Activity", items: [
       ...(seller ? [
         { key: "seller-hub", label: "Seller Hub", to: "/store" },
-        { key: "my-store", label: "My Store", to: "/my-listings" },
+        { key: "my-store", label: "My Store", to: who.username?.trim() ? `/seller/${who.username.trim()}` : "/store" },
         { key: "future-shows", label: "My Future Shows", to: "/shows" },
         { key: "live-tools", label: "Live Tools", to: "/obs-hub" },
         { key: "analytics", label: "Analytics", to: "/seller/shipping-analytics" },

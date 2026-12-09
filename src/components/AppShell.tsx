@@ -400,9 +400,10 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
         <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-2 px-3 pb-2 sm:flex sm:px-4 lg:hidden">
           <HeaderSearch className="min-w-0 flex-1" />
           <div className="flex items-center gap-2 sm:shrink-0 sm:gap-1 [&>a]:flex-1 sm:[&>a]:flex-none">
-          {isSeller && (
+          {isSeller && profile?.username && (
             <Link
-              to="/my-listings"
+              to="/seller/$username"
+              params={{ username: profile.username }}
               aria-label="My Store"
               title="My Store"
               className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-primary/15 text-primary ring-1 ring-primary/30 sm:w-auto sm:px-2.5"
@@ -433,9 +434,10 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
         {/* Desktop search row */}
         <div className="mx-auto hidden w-full max-w-7xl items-center gap-2 px-4 pb-3 lg:flex">
           <HeaderSearch className="min-w-0 max-w-xl flex-1" />
-          {isSeller && (
+          {isSeller && profile?.username && (
             <Link
-              to="/my-listings"
+              to="/seller/$username"
+              params={{ username: profile.username }}
               aria-label="My Store"
               className="ml-auto inline-flex h-8 items-center gap-1 rounded-full bg-primary/15 px-3 text-primary ring-1 ring-primary/30"
             >

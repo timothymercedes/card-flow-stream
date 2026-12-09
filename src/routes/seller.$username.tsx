@@ -37,6 +37,9 @@ import { StoreShareQR, StoreShareSheet } from '@/components/StoreShareQR';
 import { canonicalStoreUrl } from '@/lib/designStudio';
 import { verifiedStoreAlias, isApprovedPublicStore } from '@/lib/storeSharing';
 import { StoreLinkActions } from '@/components/StoreLinkActions';
+import { getVaultDiscovery } from '@/lib/vaultPublic.functions';
+import { StorefrontTradeItem } from '@/components/StorefrontTradeItem';
+import { listingBuyable } from '@/lib/listingAvailability';
 
 export const Route = createFileRoute("/seller/$username")({
   validateSearch: zodValidator(z.object({ logFp: z.string().optional(), logUser: z.string().optional(), logFrom: z.string().optional(), logTo: z.string().optional(), fromIdentityAudit: z.boolean().optional() })),
@@ -194,14 +197,14 @@ function StoreContent() {
     void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) setStoreLogo(l.store_logo_url); }).catch(() => {});
     // Statistics and the live-show lookup depend only on the seller, so they load with everything else.
     const [l, o, r, fr, fg, sc, bc, vc, statsRes, liveRes] = await Promise.all([
-      supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }),
+      supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at,quantity,sold_count,closed_by,closed_winner_id,closed_at,auction_status").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(200),
       (user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] })),
       supabase.from("seller_reviews").select("*").eq("seller_id", prof.id).order("created_at", { ascending: false }),
       supabase.rpc("get_follow_counts", { _user: prof.id }),
       Promise.resolve({ error: null }),
       (supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }),
       (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id }),
-      supabase.from("vault_cards").select("id,user_id,name,image_url,category,tcg_set,tcg_number,tcg_year,condition,visibility,accept_trades,created_at").eq("user_id", prof.id).eq("visibility", "public").order("created_at", { ascending: false }),
+      getVaultDiscovery({ data: { owner: prof.username, full: true } }),
       (supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id }),
       supabase.from("live_streams").select("id").eq("seller_id", prof.id).eq("status", "live").order("started_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
@@ -216,8 +219,9 @@ function StoreContent() {
     setSellerCompleted(Number(sc?.data ?? 0));
     setBuyerCompleted(Number(bc?.data ?? 0));
 
-    setVaultCards(vc.data || []);
-    setVaultReadFailed(!!vc.error);
+    const publicItems = [...vc.discovery.recent, ...vc.discovery.acceptingOffers];
+    setVaultCards([...new Map(publicItems.map(item => [item.id, item])).values()].filter(item => item.acceptsTrades));
+    setVaultReadFailed(!vc.ok);
     const ss = (statsRes as any)?.data;
     setSellerStats(Array.isArray(ss) ? ss[0] : ss);
     setLiveStreamId((liveRes.data as any)?.id ?? null);
@@ -566,17 +570,11 @@ function StoreContent() {
 
         {tab === "shop" && <StorefrontListingsBrowser listings={listings} featuredIds={seller.featured_listing_ids ?? []} sellerId={seller.id} isOwner={!!user && user.id === seller.id} />}
         {tab === "trade" && vaultReadFailed && <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Trade items are unavailable. Please try again later.</p>}
-        {tab === "trade" && !vaultReadFailed && (
+        {tab === "trade" && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {vaultCards.filter((c) => c.accept_trades).map((c) => (
-              <div key={c.id} className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
-                <div className="aspect-[3/4] bg-muted">{c.image_url && <img src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-cover" />}</div>
-                <div className="p-2"><p className="line-clamp-1 text-xs font-bold">{c.name}</p>
-                  {user && seller.id !== user.id && <button onClick={() => { if (!user) { requireAuth("trade with this seller"); return; } nav({ to: "/trades", search: { to: seller.id } }); }} className="mt-1.5 w-full rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">Propose trade</button>}
-                </div>
-              </div>
-            ))}
-            {!vaultCards.some((c) => c.accept_trades) && <div className="col-span-full"><div className="store-empty"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>{(!user || user.id !== seller.id) && <EmptyStoreSuggestions excludeSellerId={seller.id} mode="trade" />}</div>}
+            {vaultCards.map(c => <StorefrontTradeItem key={`vault:${c.id}`} ownerId={seller.id} ownerName={seller.username} viewerId={user?.id} item={{ id: c.id, name: c.name, image: c.imageUrl, category: c.category, condition: c.condition, description: c.description, details: { tcg_set: c.set, tcg_number: c.number, tcg_year: c.year, rarity: c.rarity }, listingId: c.listingId, vaultId: c.id, available: c.acceptsTrades }} />)}
+            {listings.filter(l => l.accepts_trades && listingBuyable(l) && !vaultCards.some(c => c.listingId === l.id)).map(l => <StorefrontTradeItem key={`listing:${l.id}`} ownerId={seller.id} ownerName={seller.username} viewerId={user?.id} item={{ id: l.id, name: l.title, image: l.image_url, category: l.department ?? l.category, condition: l.condition, description: l.description, details: l.product_details, listingId: l.id, vaultId: null, available: true }} />)}
+            {!vaultReadFailed && !vaultCards.length && !listings.some(l => l.accepts_trades && listingBuyable(l)) && <div className="col-span-full"><div className="store-empty"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>{(!user || user.id !== seller.id) && <EmptyStoreSuggestions excludeSellerId={seller.id} mode="trade" />}</div>}
           </div>
         )}
         {tab === "live" && seller?.id && (
