@@ -1,0 +1,19 @@
+PASS sql  the wheel step matches the live source hash before rehearsal
+PASS sql  the fix differs from the live step in exactly one clause
+PASS sql  live fault reproduced: a spin landing on a collectible prize fails with an error
+PASS sql  the failed spin granted and recorded nothing
+PASS sql  every other database step is unchanged
+PASS sql  wheel slots, weights, credits and XP are unchanged
+PASS sql  who may spin is unchanged
+PASS sql  300 fixed spins land exactly where the unchanged rule lands (same chances), all kinds included
+PASS sql  collectible prizes from those spins are in the collection
+PASS sql  credits granted equal the credits of the slots landed on, and match the wallet
+PASS sql  XP granted equals the XP of the slots landed on
+PASS sql  spinning the same completed set again shows the first result
+PASS sql  the repeat granted nothing
+PASS sql  a set that is not complete cannot spin
+PASS sql  a visitor cannot spin
+PASS sql  six simultaneous spins of one set give exactly one spin and one grant
+PASS sql  rehearsal rollback restores the live step exactly
+PASS rehearsal rollback and reapply
+ALL COLLECTION WHEEL REHEARSAL CHECKS PASSED
