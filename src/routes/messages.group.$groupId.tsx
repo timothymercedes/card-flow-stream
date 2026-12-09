@@ -23,6 +23,8 @@ import { Paperclip } from "lucide-react";
 import { GroupMessageSearch } from "@/components/messaging/GroupMessageSearch";
 import { GroupAvatar, GroupPictureEditor } from "@/components/messaging/GroupAvatar";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
+import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
+import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { isEmojiOnly } from "@/lib/messaging";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { notifyGroupMessageFn } from "@/lib/commNotify.functions";
@@ -318,7 +320,7 @@ function GroupChat() {
               <ul className="mt-2 space-y-1.5">
                 {pinned.map((p) => (
                   <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-                    <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">@{p.sender_username}</span> {p.content}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold">@{p.sender_username}</span> {gifIdFromMessage(p.content) ? "GIF" : p.content}</span>
                     {canPin(role) && <button onClick={() => act(pinGroupMessage(groupDb, p.id, false), "Unpinned")} className="text-muted-foreground hover:text-foreground">{tx("Unpin")}</button>}
                   </li>
                 ))}
@@ -336,7 +338,8 @@ function GroupChat() {
               const rx = reactionsFor.get(m.id);
               const actions = messageActions({ created_at: m.created_at, deleted_at: m.deleted_at, kind: m.kind, own, text: m.deleted_at || m.attachment ? "" : m.content, canPin: canPin(role), canModerate: canPin(role), canReply: !!role }, now);
               const mark = own && receipts ? groupReceipt(m.created_at, receipts) : null;
-              const big = !m.deleted_at && m.kind === "text" && !m.attachment && isEmojiOnly(m.content);
+              const gif = !m.deleted_at && m.kind === "text" && !m.attachment && !!gifIdFromMessage(m.content);
+              const big = !gif && !m.deleted_at && m.kind === "text" && !m.attachment && isEmojiOnly(m.content);
               const gone = (x: GroupMessage) => x.deleted_by && x.deleted_by !== x.sender_id ? tx("This message was removed by a group administrator") : tx("This message was unsent");
               return (
                 <Fragment key={m.id}>
@@ -348,10 +351,11 @@ function GroupChat() {
                         <div tabIndex={0} {...press(m.id)} data-testid="unsent-message" className="max-w-[80%] rounded-2xl border border-dashed border-border px-3 py-1.5 text-xs italic text-muted-foreground">{gone(m)}</div>
                       ) : (
                         <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
-                          className={`min-w-0 max-w-[80%] select-text text-left [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${big ? "text-5xl leading-tight" : `rounded-2xl px-3 py-1.5 text-sm ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}`}>
-                          {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${parent.content}`}</span>}
+                          className={`min-w-0 max-w-[80%] select-text text-left [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${big ? "text-5xl leading-tight" : gif ? "text-sm" : `rounded-2xl px-3 py-1.5 text-sm ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}`}>
+                          {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${gifIdFromMessage(parent.content) ? "GIF" : parent.content}`}</span>}
                           {m.attachment && (m.kind === "attachment" || m.kind === "voice")
                             ? <MessageAttachment message={m} scope="group" />
+                            : gif ? <GifMessage content={m.content} />
                             : <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, k) => p.mention ? <strong key={k} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={k}>{p.text}</span>)}</span>}
                           <MessagePostCard content={m.content} />
                           {(() => { const id = groupSharedListing(m.content, typeof window === "undefined" ? null : window.location.host); return id ? <ContextCard context={{ type: "listing", id }} compact /> : null; })()}
@@ -402,8 +406,9 @@ function GroupChat() {
                 <VoiceRecorder disabled={sending} onBusyChange={setRecording} onSend={(blob, mime, seconds) => sendMedia(blob, mime, { duration: Math.round(seconds * 10) / 10 })} />
               </div>
             )}
-            <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-1">
+            <div className="grid grid-cols-[auto_auto_auto_minmax(0,1fr)_auto] items-end gap-0.5">
               <StickerPicker disabled={sending || !!editing} onSend={(s) => void sendSticker(s)} />
+              <GifPicker disabled={sending || !!editing} onSend={(id) => void sendSticker(gifMessage(id))} />
               <EmojiPicker onPick={(emoji) => { const el = box.current; const next = insertAtCursor(text, emoji, el?.selectionStart ?? null, el?.selectionEnd ?? null, GROUP_MESSAGE_MAX); setText(next.text); requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); }); }} />
               <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={GROUP_MESSAGE_MAX} placeholder={tx("Message the group")} aria-label={tx("Message the group")}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}

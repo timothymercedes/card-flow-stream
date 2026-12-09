@@ -14,6 +14,8 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmojiPicker } from "@/components/messaging/EmojiPicker";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
+import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
+import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
 import { ContextCard, parseContext } from "@/components/messaging/ContextCard";
 import { MessagePostCard } from "@/components/PostShare";
@@ -409,7 +411,7 @@ function ChatThread() {
                     <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
                       className={`min-w-0 max-w-[80%] select-text text-left [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-1.5 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
                       {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? tx("This message was unsent") : parent.content}</span>}
-                      {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
+                      {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : gifIdFromMessage(m.content) ? <GifMessage content={m.content} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
                       <MessageMeta sent={m.created_at} edited={m.edited_at} receipt={mine ? receiptState(m) : null} delivered={mine ? m.delivered_at : null} read={mine && m.read ? m.read_at : null}
                         open={infoId === m.id} onOpenChange={(v) => setInfoId(v ? m.id : null)} />
                     </div>
@@ -460,6 +462,7 @@ function ChatThread() {
             <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
             {!editing && <button type="button" onClick={() => fileRef.current?.click()} disabled={sending} aria-label="Attach photo, video or document" className="rounded-full p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>}
             {!editing && <StickerPicker disabled={sending} onSend={(s) => { if (!canSend) return void toast.error("You can't message this person right now"); setSending(true); void deliver({ content: s, kind: "emoji" }).finally(() => setSending(false)); }} />}
+            {!editing && <GifPicker disabled={sending} onSend={(id) => { if (!canSend) return void toast.error("You can't message this person right now"); setSending(true); void deliver({ content: gifMessage(id), kind: "text" }).finally(() => setSending(false)); }} />}
             <EmojiPicker onPick={(e) => setInput((v) => v + e)} />
             {!recBusy && (
               <input ref={inputRef} value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}

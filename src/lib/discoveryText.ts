@@ -116,4 +116,12 @@ export const DISCOVERY_TEXT = {
   'Post draft': ['Borrador de publicación', 'Brouillon de publication', 'Beitragsentwurf', 'Rascunho de publicação', '投稿の下書き', '帖子草稿'],
   'A video, ready to post': ['Un video, listo para publicar', 'Une vidéo, prête à publier', 'Ein Video, bereit zum Posten', 'Um vídeo, pronto para publicar', '投稿できる動画', '一个视频，可随时发布'],
   'A photo, ready to post': ['Una foto, lista para publicar', 'Une photo, prête à publier', 'Ein Foto, bereit zum Posten', 'Uma foto, pronta para publicar', '投稿できる写真', '一张照片，可随时发布'],
+  'Send a GIF': ['Enviar un GIF', 'Envoyer un GIF', 'GIF senden', 'Enviar um GIF', 'GIFを送る', '发送 GIF'],
+  'Search GIFs': ['Buscar GIFs', 'Rechercher des GIF', 'GIFs suchen', 'Buscar GIFs', 'GIFを検索', '搜索 GIF'],
+  'GIFs are not switched on yet.': ['Los GIFs aún no están activados.', 'Les GIF ne sont pas encore activés.', 'GIFs sind noch nicht eingeschaltet.', 'Os GIFs ainda não estão ativados.', 'GIFはまだ有効になっていません。', 'GIF 尚未启用。'],
+  'GIFs could not be loaded. Please try again.': ['No se pudieron cargar los GIFs. Inténtalo de nuevo.', 'Les GIF n’ont pas pu être chargés. Réessayez.', 'GIFs konnten nicht geladen werden. Bitte erneut versuchen.', 'Não foi possível carregar os GIFs. Tente novamente.', 'GIFを読み込めませんでした。もう一度お試しください。', 'GIF 加载失败，请重试。'],
+  'No GIFs found. Try another word.': ['No se encontraron GIFs. Prueba otra palabra.', 'Aucun GIF trouvé. Essayez un autre mot.', 'Keine GIFs gefunden. Versuche ein anderes Wort.', 'Nenhum GIF encontrado. Tente outra palavra.', 'GIFが見つかりません。別の言葉をお試しください。', '未找到 GIF，请换个词试试。'],
+  'GIFs': ['GIFs', 'GIF', 'GIFs', 'GIFs', 'GIF', 'GIF'],
+  'Send GIF: {{label}}': ['Enviar GIF: {{label}}', 'Envoyer le GIF : {{label}}', 'GIF senden: {{label}}', 'Enviar GIF: {{label}}', 'GIFを送る：{{label}}', '发送 GIF：{{label}}'],
+  'Play GIF': ['Reproducir GIF', 'Lire le GIF', 'GIF abspielen', 'Reproduzir GIF', 'GIFを再生', '播放 GIF'],
 } as const;
