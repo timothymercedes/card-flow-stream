@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +47,7 @@ export function HomeTrending({ limit = 5, onEmpty, onShown }: { limit?: number; 
 /** Recently Sold across every division: paid, verified sales, shown at the price actually paid. Display only. */
 export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: RecentlySoldItem[] | undefined }) {
   const load = useServerFn(getRecentlySold);
+  const { preferences } = useDiscoveryPreferences();
   const [channel, setChannel] = useState<"all" | TrendSource>("all");
   const [category, setCategory] = useState("all");
   const [data, setData] = useState<{ available: boolean; items: RecentlySoldItem[] } | null>(null);
@@ -59,7 +62,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: numb
   useEffect(() => { if (data && channel === "all") onEmpty?.(nothingSold); }, [data, channel, nothingSold, onEmpty]);
   if (data && !data.available) return <HomeNote icon={ShoppingBag}>Recently Sold is temporarily unavailable. Verified sales will appear here once it is switched on.</HomeNote>;
   const categories = [...new Set((data?.items ?? []).map((i) => i.category).filter((c): c is string => !!c))].slice(0, 10);
-  const shown = (data?.items ?? []).filter((i) => category === "all" || i.category === category).slice(0, limit);
+  const shown = (data?.items ?? []).filter((i) => (category === "all" || i.category === category) && discoveryAllowed(preferences, i.title, [i.category])).slice(0, limit);
   return (
     <div data-testid="home-recently-sold">
       <div className="mb-3 flex flex-col gap-2">

@@ -31,8 +31,8 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
   }, [reload]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useRealtimeChannel({ name: `${channel}-${userId ?? "anon"}`, enabled: !!userId && state.status === "ok" }, (ch) => ch
-    .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `user_id=eq.${userId ?? ""}` } as never, soon)
-    .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "chat_group_messages" } as never, soon));
+    .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `user_id=eq.${userId ?? ""}` } as never, soon));
+  useRealtimeChannel({ name: `${channel}-messages-${userId ?? "anon"}`, enabled: !!userId && state.status === "ok" }, (ch) => ch.on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "chat_group_messages" } as never, soon));
   return { ...state, reload };
 }
 

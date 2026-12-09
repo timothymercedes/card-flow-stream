@@ -182,3 +182,5 @@
 - Do Not Disturb is the all-day quiet-hours window (src/lib/doNotDisturb.ts) with the member's own hours remembered in event_prefs._dnd, because push, email and text already obey quiet hours and a second switch would let one channel ignore it.
 - Wording on Phase 2 pages goes through tx() in src/lib/phase2Text.ts with the English sentence as the key; call it at render time, never in a module-level list, or the text stays in the language loaded first.
 - Giveaway winners and prize wheel results come only from the database steps (draw_giveaway_winner, spin_live_wheel, settle_live_wheel_spin); screens have no in-browser fallback, so a missing or failing step shows an error and nothing is decided.
+
+- Discovery preferences are private fields in the existing account-synced activity payload and share discoveryAllowed; they narrow recommendations only, never audience authorization, intentional search or essential notices.

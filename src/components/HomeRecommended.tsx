@@ -1,3 +1,6 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed, matchesDiscoveryTerm } from "@/lib/discoveryPreferences";
+import { ReelThumb } from "@/components/HomeReels";
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,21 +23,23 @@ import { useShuffleBucket } from "@/lib/shuffle";
 import { tx } from "@/lib/phase2Text";
 
 /** `ref` is what the card opens: an item id, or the member's username for a public Vault item. */
-export type RecCard = RecItem & { ref: string };
+export type RecCard = RecItem & { ref: string; mediaId?: string; reason?: string };
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const topics = (...values: Array<string | null | undefined>) => values.flatMap((v) => (v ? [v.toLowerCase()] : []));
 
 function CardBody({ c }: { c: RecCard }) {
+  const { user } = useAuth();
   const Icon = c.kind === "reel" ? Clapperboard : c.kind === "vault" ? Gem : c.kind === "live" || c.kind === "flex" ? Radio : Package;
   return (
     <>
       <div className="relative aspect-square overflow-hidden bg-muted">
-        {c.imageUrl ? <img src={c.imageUrl} alt={c.title} loading="lazy" decoding="async" className={`h-full w-full ${c.kind === "live" || c.kind === "flex" || c.kind === "vault" ? "object-cover" : "object-contain p-1"}`} />
+        {c.kind === "reel" && c.mediaId ? <ReelThumb mediaId={c.mediaId} viewer={user?.id} username={c.detail?.replace(/^@/, "") ?? ""} caption={c.title} /> : c.imageUrl ? <img src={c.imageUrl} alt={c.title} loading="lazy" decoding="async" className={`h-full w-full ${c.kind === "live" || c.kind === "flex" || c.kind === "vault" ? "object-cover" : "object-contain p-1"}`} />
           : <div className="flex h-full items-center justify-center bg-linear-to-b from-highlight/20 via-card to-background"><Icon className="h-8 w-8 text-highlight" aria-hidden="true" /></div>}
         <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${c.kind === "live" || c.kind === "flex" ? "bg-live text-live-foreground ring-live" : "bg-background/90 text-foreground ring-border"}`}>{REC_KIND_LABEL[c.kind]}</span>
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{c.title}</p>
+        {c.reason && <p className="text-[11px] text-muted-foreground">{c.reason}</p>}
         {c.detail && <p className="mt-auto truncate text-sm font-bold text-primary">{c.detail}</p>}
       </div>
     </>
@@ -61,6 +66,7 @@ function Card({ c, inert }: { c: RecCard; inert: boolean }) {
  */
 export function HomeRecommended({ interests, exclude, limit = 10, sample }: { interests: string[]; exclude: string[]; limit?: number; /** Development-only sample content for layout review. */ sample?: RecCard[] | undefined }) {
   const { user, loading } = useAuth();
+  const { preferences, learned } = useDiscoveryPreferences();
   const bazaar = useServerFn(getHomeBazaarPicks), vault = useServerFn(getVaultDiscovery), reels = useServerFn(loadReelPosts);
   const bucket = useShuffleBucket();
   const q = useQuery({
@@ -96,15 +102,19 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
       }
       if (clips.status === "fulfilled") for (const r of reelsFromPosts(clips.value.posts ?? []).slice(0, 20)) {
         if (r.mine) continue;
-        out.push({ id: r.id, ref: r.id, kind: "reel", title: r.caption || tx("Reel by @{{name}}", { name: r.username }), imageUrl: null, ownerId: r.userId, detail: `@${r.username}`, topics: reelTags(r.caption).map((t) => t.toLowerCase()) });
+        out.push({ id: r.id, ref: r.id, mediaId: r.mediaId, kind: "reel", title: r.caption || tx("Reel by @{{name}}", { name: r.username }), imageUrl: null, ownerId: r.userId, detail: `@${r.username}`, topics: reelTags(r.caption).map((t) => t.toLowerCase()) });
       }
       return out;
     },
   });
   const interestKey = interests.join(","), excludeKey = exclude.join(",");
   const pool = sample ?? q.data;
-  const shown = useMemo(() => mixRecommended(pool ?? [], { interests: interestKey ? interestKey.split(",") : [], skipIds: excludeKey ? excludeKey.split(",") : [], limit, seed: bucket }) as RecCard[],
-    [pool, interestKey, excludeKey, limit, bucket]);
+  const shown = useMemo(() => {
+    const chosen = preferences.enabled && interestKey ? interestKey.split(",") : [];
+    const eligible = (pool ?? []).filter(c => discoveryAllowed(preferences, c.title, c.topics));
+    const ranked = eligible.map(c => ({ ...c, topics: [...c.topics, ...learned.filter(term => matchesDiscoveryTerm(c.title, term))] }));
+    return (mixRecommended(ranked, { interests: [...chosen, ...learned], skipIds: excludeKey ? excludeKey.split(",") : [], limit, seed: bucket }) as RecCard[]).map(c => ({ ...c, reason: c.topics.some(t => chosen.includes(t)) ? tx("Based on your chosen interests") : learned.some(t => matchesDiscoveryTerm(c.title, t)) ? tx("Based on your viewing activity") : tx("Explore something new") }));
+  }, [pool, interestKey, excludeKey, limit, bucket, preferences, learned]);
   if (!sample && q.isError) return <HomeNote role="alert" tone="error">{tx("Recommendations couldn’t load.")}</HomeNote>;
   if (!pool) return <HomeNote icon={Sparkles} role="status">{tx("Loading recommendations…")}</HomeNote>;
   if (!shown.length) return <HomeNote icon={Sparkles}>{tx(HOME_EMPTY_TEXT.recommended)}</HomeNote>;

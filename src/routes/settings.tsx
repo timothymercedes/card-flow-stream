@@ -20,6 +20,7 @@ import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useTour } from "@/components/MascotGuide";
 import { DataRequestSection, MutedSection, PrivacyDashboardSection, SessionsSection } from "@/components/settings/SafetySections";
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
+import { DiscoveryPreferencesSection } from '@/components/settings/DiscoveryPreferencesSection';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
@@ -92,7 +93,7 @@ function SettingsPage() {
         )}
 
         {section === "language" && <LanguageSection />}
-        {section === "interests" && profile && <DepartmentInterestPicker key={profile.id}/>}
+        {section === "interests" && profile && <><DiscoveryPreferencesSection /><DepartmentInterestPicker key={profile.id}/></>}
         {section === "accessibility" && <AccessibilitySection />}
         {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label={tx("Seller settings open once your seller account is approved")} />)}
         {section === "account" && <AccountSection />}

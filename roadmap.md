@@ -1,3 +1,12 @@
+# Authorized execution — Dec 9 2026 05:04 UTC
+All five consolidated packages A–E are authorized; original scope stays in docs/development/checklist.md and verbatim directive/protocol/corrections. No new roadmap replaces them. Official starting balance: 172.94. Stop at 150 attributable development credits; additional 10 require explicit approval; maximum 160. No production migrations, financial activation or publication without separate approval.
+- [ ] A: communication/social, all approved P2 navigation/Home/appearance/search/Create, personalization, Saved/notifications, profiles, drafts (continue all unblocked work).
+- [ ] B: all Marketplace/Vault/shipping/offer workflows and isolation evidence.
+- [ ] C: full financial/Live verification, commissions/tax/refunds/shipping/reserve (isolated only; separate release approvals).
+- [ ] D: remaining Settings/onboarding and every rewards subsystem including seasonal (focused rule audit running).
+- [ ] E: official branding, seven languages, premium visual/accessibility/performance pass, security and website/native acceptance evidence.
+- [ ] Resume: P2-11 remaining controls/signals/alerts; exact post/listing cross-member Share-to-Group acceptance; isolated media/draft/call/activity candidates; all remaining B–E work. First batch: account-saved exclusions verified across desktop/phone, seven-language controls verified, reward read/retry fixes checked, 63 targeted tests passed. Detailed evidence/limitations in authoritative checklist; no package is complete.
+
 # Remaining implementation directive — Dec 9, 02:22 UTC (docs/development/remaining-implementation-directive.md)
 - [x] Sections 4–6: Categories out of the top bar; Home, Live, Market, PB Hub, PB Bazaar, Community, Chat, More with names; short live buttons (checked on screen).
 - [x] Sections 7–11 messaging: owner approved the "Message rules" card Dec 9 03:16; applied as migration 0153 (identical to the rehearsed file); on-screen run with two test members 14 of 14 with Delete for me and group delivery/read marks live; test records removed, invite switched off.

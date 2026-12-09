@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -30,7 +32,7 @@ function ReelPoster({ username, caption, loading }: { username: string; caption:
  * The picture counts as shown only once the browser has really decoded a frame (a video with no picture size is treated as
  * unsupported), so an unsupported format, a refused read or a slow connection leaves the poster in place instead of a blank tile.
  */
-function ReelThumb({ mediaId, viewer, username, caption }: { mediaId: string; viewer: string | undefined; username: string; caption: string | null }) {
+export function ReelThumb({ mediaId, viewer, username, caption }: { mediaId: string; viewer: string | undefined; username: string; caption: string | null }) {
   const holder = useRef<HTMLDivElement>(null);
   const near = useNearViewport(holder, "300px");
   const [url, setUrl] = useState<string | null>(null);
@@ -128,7 +130,8 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   const { user, loading } = useAuth();
   const load = useServerFn(loadReelPosts);
   const query = useQuery({ queryKey: ["home-reels", user?.id ?? "guest"], enabled: !loading, staleTime: 60_000, queryFn: () => load({ data: { before: null } }) });
-  const reels = reelsFromPosts(query.data?.posts ?? []).slice(0, limit);
+  const { preferences } = useDiscoveryPreferences();
+  const reels = reelsFromPosts(query.data?.posts ?? []).filter(r => discoveryAllowed(preferences, r.caption)).slice(0, limit);
   const none = query.isSuccess && reels.length === 0;
   useEffect(() => { if (query.isSuccess) onEmpty?.(none); }, [query.isSuccess, none, onEmpty]);
   if (query.isError) return <HomeNote role="alert" tone="error">{tx("Reels couldn’t load.")}</HomeNote>;

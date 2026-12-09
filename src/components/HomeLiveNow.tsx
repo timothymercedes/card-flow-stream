@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -28,6 +30,7 @@ function Thumb({ src, alt }: { src: string | null; alt: string }) {
 /** Homepage Live Now: public Live Auctions and Flex Live sessions streaming right now, the member's interests first. */
 export type LiveSample = { streams: Stream[]; viewers: Record<string, number>; hosts: Record<string, string> };
 export function HomeLiveNow({ interests, limit = 8, onEmpty, sample }: { interests: string[]; limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: LiveSample | undefined }) {
+  const { preferences } = useDiscoveryPreferences();
   const [all, setAll] = useState<Stream[]>([]);
   const [state, setState] = useState<"pending" | "ready" | "error">("pending");
   const [tick, setTick] = useState(0);
@@ -49,10 +52,10 @@ export function HomeLiveNow({ interests, limit = 8, onEmpty, sample }: { interes
   useRealtimeChannel({ name: "home-live-now" }, (ch) => ch.on("postgres_changes" as never, { event: "*", schema: "public", table: "live_streams" } as never, () => setTick((n) => n + 1)));
 
   const streams = useMemo(() => {
-    const wanted = interestKey ? interestKey.split(",") : [];
-    const shuffled = shuffleBy(all, bucket);
+    const wanted = preferences.enabled && interestKey ? interestKey.split(",") : [];
+    const shuffled = shuffleBy(all.filter(s => discoveryAllowed(preferences, s.title, [s.category])), bucket);
     return [...shuffled].sort((a, b) => Number(wanted.includes(b.category ?? "")) - Number(wanted.includes(a.category ?? ""))).slice(0, limit);
-  }, [all, bucket, interestKey, limit]);
+  }, [all, bucket, interestKey, limit, preferences]);
   const ids = streams.map((s) => s.id).join(",");
   const viewers = useQuery({ queryKey: ["home-live-viewers", ids], enabled: streams.length > 0 && !sample, refetchInterval: 30_000, queryFn: async () => {
     const result = await supabase.rpc("live_stream_viewer_counts", { _stream_ids: ids.split(",") });

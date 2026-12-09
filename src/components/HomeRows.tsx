@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,12 +17,12 @@ import { useShuffleBucket } from "@/lib/shuffle";
 import { tx } from "@/lib/phase2Text";
 
 export type HomeListingRow = AvailabilityListing & {
-  id: string; title: string; image_url: string | null; seller_id: string | null; channel: string | null; created_at: string;
+  id: string; title: string; category?: string | null; department?: string | null; image_url: string | null; seller_id: string | null; channel: string | null; created_at: string;
   price: number | null; buy_now_price: number | null; current_bid: number | null; starting_bid: number | null;
   is_auction: boolean | null; listing_type: string | null; accepts_offers: boolean | null; is_demo: boolean | null;
 };
 type Row = HomeListingRow;
-const COLUMNS = `${AVAILABILITY_COLUMNS},title,image_url,seller_id,channel,created_at,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,is_demo`;
+const COLUMNS = `${AVAILABILITY_COLUMNS},title,image_url,seller_id,channel,created_at,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,is_demo,category,department`;
 /** Only what any visitor may see and buy right now: public, not a demo, not sold, closed or expired. */
 const shoppable = (rows: Row[], channel: string) => rows.filter((l) => l.channel === channel && l.is_demo !== true && isPublicListingVisible(l as never) && listingBuyable(l));
 
@@ -58,6 +60,7 @@ function ListingCard({ l, promoted = false, methods = false, inert = false }: { 
  * one seller fill the row. Every card is rechecked, so sold, closed and expired listings drop out.
  */
 export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string[]) => void; /** Development-only sample content for layout review. */ sample?: { organic: Row[]; promoted: Row[] } | undefined }) {
+  const { preferences } = useDiscoveryPreferences();
   const loadTrending = useServerFn(getTrendingProducts);
   const bucket = useShuffleBucket();
   const q = useQuery({
@@ -79,10 +82,11 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
     },
   });
   const row = useMemo(() => {
+    const allowed = (l: Row) => discoveryAllowed(preferences, l.title, [l.category, l.department]);
     const asRow = (l: Row) => ({ ...l, sellerId: l.seller_id });
     const data = sample ?? q.data;
-    return mixTrending((data?.organic ?? []).map(asRow), (data?.promoted ?? []).map(asRow), { limit: 10, seed: bucket });
-  }, [q.data, sample, bucket]);
+    return mixTrending((data?.organic ?? []).filter(allowed).map(asRow), (data?.promoted ?? []).filter(allowed).map(asRow), { limit: 10, seed: bucket });
+  }, [q.data, sample, bucket, preferences]);
   const shownIds = row.map((r) => r.item.id).join(",");
   useEffect(() => { if (q.isSuccess) onShown?.(shownIds ? shownIds.split(",") : []); }, [q.isSuccess, shownIds, onShown]);
   if (sample) return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} inert />)}</div>;
@@ -94,6 +98,7 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
 
 /** Marketplace — Recently Added: active Marketplace listings, newest first by the day they were first published. */
 export function HomeMarketNew({ sample }: { sample?: Row[] | undefined } = {}) {
+  const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
     queryKey: ["home-market-new"], staleTime: 60_000, enabled: !sample,
     queryFn: async () => {
@@ -106,18 +111,20 @@ export function HomeMarketNew({ sample }: { sample?: Row[] | undefined } = {}) {
       // (see docs/development/recently-added-repost-investigation.md), so a cancel-and-repost needs the database step.
       const rows = shoppable((data ?? []) as unknown as Row[], "marketplace");
       const keep = new Set(dropActiveDuplicates(rows.map((l) => ({ id: l.id, sellerId: l.seller_id, title: l.title, imageUrl: l.image_url, created_at: l.created_at }))).map((r) => r.id));
-      return recentlyAdded(rows.filter((l) => keep.has(l.id)), 10);
+      return recentlyAdded(rows.filter((l) => keep.has(l.id)), 40);
     },
   });
-  if (sample) return <div className={HOME_ROW} data-testid="home-market-new">{recentlyAdded(sample, 10).map((l) => <ListingCard key={l.id} l={l} methods inert />)}</div>;
+  const shown = (sample ?? q.data ?? []).filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department])).slice(0, 10);
+  if (sample) return <div className={HOME_ROW} data-testid="home-market-new">{recentlyAdded(shown, 10).map((l) => <ListingCard key={l.id} l={l} methods inert />)}</div>;
   if (q.isPending) return <HomeNote icon={Tag} role="status">{tx("Loading new listings…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("New listings couldn’t load.")}</HomeNote>;
-  if (!q.data.length) return <HomeNote icon={Tag}>{tx(HOME_EMPTY_TEXT.market)}</HomeNote>;
-  return <div className={HOME_ROW} data-testid="home-market-new">{q.data.map((l) => <ListingCard key={l.id} l={l} methods />)}</div>;
+  if (!shown.length) return <HomeNote icon={Tag}>{tx(HOME_EMPTY_TEXT.market)}</HomeNote>;
+  return <div className={HOME_ROW} data-testid="home-market-new">{shown.map((l) => <ListingCard key={l.id} l={l} methods />)}</div>;
 }
 
 /** PB Hub: the official trading-card retail division. Fixed prices only, so a card shows a price and nothing else. */
 export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
+  const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
     queryKey: ["home-pb-hub"], staleTime: 60_000, enabled: !sample,
     queryFn: async () => {
@@ -126,10 +133,10 @@ export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
         .gt("expires_at", new Date().toISOString()).eq("auction_status", "active")
         .order("created_at", { ascending: false }).limit(30);
       if (error) throw new Error("PB Hub is unavailable.");
-      return shoppable((data ?? []) as unknown as Row[], "pb_store").filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0).slice(0, 10);
+      return shoppable((data ?? []) as unknown as Row[], "pb_store").filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0);
     },
   });
-  const items = sample ?? q.data;
+  const items = (sample ?? q.data)?.filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department])).slice(0, 10);
   if (!items && q.isError) return <HomeNote role="alert" tone="error">{tx("PB Hub products couldn’t load.")}</HomeNote>;
   if (!items) return <HomeNote icon={Store} role="status">{tx("Loading PB Hub products…")}</HomeNote>;
   if (!items.length) return <HomeNote icon={Store}>{tx(HOME_EMPTY_TEXT.hub)}</HomeNote>;
@@ -159,9 +166,10 @@ export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
  */
 export type VaultSample = { ownerId: string; ownerName: string | null; items: number; cover: string | null; avatar: string | null; pictures: string[]; offers: boolean; trades: boolean };
 export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined } = {}) {
+  const { preferences, userId } = useDiscoveryPreferences();
   const load = useServerFn(getVaultDiscovery);
   const q = useQuery({
-    queryKey: ["home-public-vault"], staleTime: 60_000, enabled: !sample,
+    queryKey: ["home-public-vault", userId ?? "guest", preferences.exclusions], staleTime: 60_000, enabled: !sample,
     queryFn: async () => {
       const r = await load();
       if (!r.ok) throw new Error("Public Vaults are unavailable.");
@@ -170,11 +178,12 @@ export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined
       const profiles = ids.length ? await supabase.rpc("public_profiles_by_ids", { _ids: ids }) : { data: [] };
       const avatar = new Map(((profiles.data ?? []) as Array<{ id: string; avatar_url: string | null }>).map((p) => [p.id, p.avatar_url]));
       const all = [...r.discovery.recent, ...r.discovery.acceptingOffers];
-      return owners.map((o) => {
-        const mine = all.filter((i) => i.ownerId === o.ownerId);
+      return owners.flatMap((o) => {
+        const mine = all.filter((i) => i.ownerId === o.ownerId && discoveryAllowed(preferences, i.name, [i.category]));
+        if (!o.ownerName || (preferences.exclusions.length > 0 && !mine.length)) return [];
         const pictures = [...new Set(mine.map((i) => i.imageUrl).filter((u): u is string => !!u))].slice(0, 3);
-        return { ...o, avatar: avatar.get(o.ownerId) ?? null, pictures: pictures.length ? pictures : o.cover ? [o.cover] : [],
-          offers: mine.some((i) => i.acceptsOffers), trades: mine.some((i) => i.acceptsTrades) };
+        return [{ ...o, avatar: avatar.get(o.ownerId) ?? null, pictures: pictures.length ? pictures : !preferences.exclusions.length && o.cover ? [o.cover] : [],
+          offers: mine.some((i) => i.acceptsOffers), trades: mine.some((i) => i.acceptsTrades) }];
       });
     },
   });
@@ -185,7 +194,7 @@ export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined
   return (
     <div className={HOME_ROW} data-testid="home-public-vault">
       {owners.map((c) => (
-        <Link key={c.ownerId} to={sample ? "/vault/discover" : "/@{$username}"} params={sample ? {} : { username: c.ownerName! }} className="home-card group flex h-full min-w-0 flex-col overflow-hidden">
+        <Link key={c.ownerId} to={sample ? "/vault/discover" : "/@{$username}"} params={sample ? {} : { username: c.ownerName ?? "" }} className="home-card group flex h-full min-w-0 flex-col overflow-hidden">
           <div className="grid aspect-square grid-cols-2 gap-0.5 overflow-hidden bg-muted">
             {c.pictures.map((src, i) => <img key={src} src={src} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${c.pictures.length === 1 || (c.pictures.length === 3 && i === 0) ? "col-span-2" : ""}`} />)}
             {!c.pictures.length && <div className="col-span-2 flex items-center justify-center"><Gem className="h-7 w-7 text-primary/70" aria-hidden="true" /></div>}

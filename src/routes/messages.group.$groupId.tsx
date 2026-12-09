@@ -1,3 +1,6 @@
+import { groupSharedListing } from "@/lib/groupSharedLink";
+import { MessagePostCard } from "@/components/PostShare";
+import { ContextCard } from "@/components/messaging/ContextCard";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,7 +31,7 @@ import { tx } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/messages/group/$groupId")({
   component: GroupChat,
-  head: () => ({ meta: [{ title: "Group chat — PullBid Live" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Group chat — PullBid Live" }, { name: "description", content: "Private group conversations, messages and shared items on PullBid Live." }, { property: "og:title", content: "Group chat — PullBid Live" }, { property: "og:description", content: "Connect with your invited PullBid Live group." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
 });
 
 type Person = { id: string; username: string; avatar_url?: string | null };
@@ -88,7 +91,7 @@ function GroupChat() {
     const [m, rx, pins, marks] = await Promise.all([loadGroupMessages(groupDb, groupId), loadGroupReactions(groupDb, groupId), loadPinnedGroupMessages(groupDb, groupId), loadGroupReceipts(groupDb, groupId)]);
     // Delivery and read marks are shown only from recorded events; while that record is not available no mark is drawn.
     setReceipts(marks.status === "ok" ? marks.value ?? [] : null);
-    if (m.status === "ok") { setMessages((prev) => { const older = prev.filter((p) => m.value.length && p.created_at < m.value[0]!.created_at); return [...older, ...m.value]; }); setHasOlder((h) => h || m.value.length === 60); }
+    if (m.status === "ok") { setMessages((prev) => { const older = prev.filter((p) => (m.value[0] ? p.created_at < m.value[0].created_at : false)); return [...older, ...m.value]; }); setHasOlder((h) => h || m.value.length === 60); }
     if (rx.status === "ok") setReactions(rx.value ?? []);
     if (pins.status === "ok") setPinned(pins.value ?? []);
   }, [groupId]);
@@ -126,8 +129,8 @@ function GroupChat() {
   }, [loadThread, groupId]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useRealtimeChannel({ name: `group-${groupId}-${me ?? "anon"}`, enabled: !!me && state === "ok" }, (ch) => ch
-    .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_messages", filter: `group_id=eq.${groupId}` } as never, soon)
-    .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `group_id=eq.${groupId}` } as never, () => {
+    .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_messages", filter: `group_id=eq.${groupId}` } as never, soon));
+  useRealtimeChannel({ name: `group-members-${groupId}-${me ?? "anon"}`, enabled: !!me && state === "ok" }, (ch) => ch.on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `group_id=eq.${groupId}` } as never, () => {
       void loadGroupReceipts(groupDb, groupId).then((r) => { if (r.status === "ok") setReceipts(r.value ?? []); });
       void loadMembers().then(() => loadGroup(groupDb, groupId)).then((g) => { if (g.status === "ok") { if (!g.value || g.value.closed_at) setState("gone"); else setInfo(g.value); } });
     }));
@@ -271,6 +274,8 @@ function GroupChat() {
                           className={`min-w-0 max-w-[80%] select-text rounded-2xl px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}>
                           {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${parent.content}`}</span>}
                           <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, k) => p.mention ? <strong key={k} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={k}>{p.text}</span>)}</span>
+                          <MessagePostCard content={m.content} />
+                          {(() => { const id = groupSharedListing(m.content, typeof window === "undefined" ? null : window.location.host); return id ? <ContextCard context={{ type: "listing", id }} compact /> : null; })()}
                           {m.pinned_at && <Pin className="ml-1 inline h-3 w-3 opacity-70" aria-label={tx("Pinned")} />}
                           <MessageMeta sent={m.created_at} edited={m.edited_at} receipt={mark} open={infoId === m.id} onOpenChange={(v) => setInfoId(v ? m.id : null)}
                             note={mark === "read" ? "Read by all members" : mark === "delivered" ? "Delivered to all members" : null} />

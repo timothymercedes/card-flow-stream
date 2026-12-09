@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -72,6 +74,7 @@ function daySeed(userId: string | undefined) {
 
 function ReelsPage() {
   const { user, profile, loading } = useAuth();
+  const { preferences } = useDiscoveryPreferences();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const tab: TabKey = TABS.some((t) => t.key === search.tab) ? (search.tab as TabKey) : "foryou";
@@ -117,19 +120,20 @@ function ReelsPage() {
   const seed = useMemo(() => daySeed(user?.id), [user?.id]);
   const followIds = following.data ?? [];
   const ordered: PlayerReel[] = useMemo(() => {
-    if (tab === "foryou") return forYouFeed(all, { interests: applied, following: followIds, seen, seed });
-    if (tab === "following") return followingFeed(all, followIds);
-    if (tab === "explore") return exploreFeed(all, followIds, seen);
-    if (tab === "categories") return topic ? reelsInTopic(all, topic) : [];
+    const eligible = all.filter(r => discoveryAllowed(preferences, r.caption, [], tab === "search" || (tab === "categories" && !!topic)));
+    if (tab === "foryou") return forYouFeed(eligible, { interests: preferences.enabled ? applied : [], following: followIds, seen, seed });
+    if (tab === "following") return followingFeed(eligible, followIds);
+    if (tab === "explore") return exploreFeed(eligible, followIds, seen);
+    if (tab === "categories") return topic ? reelsInTopic(eligible, topic) : [];
     return searchReels(all, q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, tab, topic, q, applied, following.data, seen, seed]);
+  }, [all, tab, topic, q, applied, following.data, seen, seed, preferences]);
   // A Reel opened from elsewhere (Home, a shared link) plays first; the rest of the feed follows in its usual order.
   const list: PlayerReel[] = useMemo(() => {
     const wanted = search.reel ? all.find((r) => r.id === search.reel) : undefined;
     return wanted ? [wanted, ...ordered.filter((r) => r.id !== wanted.id)] : ordered;
   }, [ordered, all, search.reel]);
-  const trending = useMemo(() => trendingTopics(all), [all]);
+  const trending = useMemo(() => trendingTopics(all.filter(r => discoveryAllowed(preferences, r.caption))), [all, preferences]);
   const more = () => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); };
   const loadMore = query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} onClick={more} className="mx-auto mt-3 block min-h-11 rounded-full bg-muted px-5 text-sm font-bold">{query.isFetchingNextPage ? "Loading…" : "Load more reels"}</button> : null;
 

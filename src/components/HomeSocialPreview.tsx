@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -19,10 +21,12 @@ import { HOME_EMPTY_TEXT } from '@/lib/homeLayout';
 
 export function HomeSocialPreview({ onEmpty }: { onEmpty?: (empty: boolean) => void } = {}) {
   const { user } = useAuth();
+  const { preferences } = useDiscoveryPreferences();
   const feed = useCommunityFeed(user?.id);
   const loadProfiles = useServerFn(loadFeedProfilePosts);
   const profiles = useQuery({ queryKey: ['feed-profile-posts', user?.id ?? 'guest'], queryFn: () => loadProfiles(), staleTime: 30_000, refetchInterval: 60_000 });
   const items = [...feed.posts.map(post => ({ kind: 'feed' as const, post })), ...(profiles.data?.posts ?? []).map(post => ({kind:'personal' as const,post}))]
+    .filter(item => discoveryAllowed(preferences, item.post.caption))
     .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,3);
   const [noReels, setNoReels] = useState(true);
   const settled = !feed.isPending && !feed.isError && !profiles.isPending;

@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { PageTitle } from "@/components/PageKit";
 import { Sparkles as HeroIcon } from "lucide-react";
 import { CameraCheck } from "@/components/CameraCheck";
@@ -29,10 +31,12 @@ type ShowStream = {
   title: string;
   thumbnail_url: string | null;
   is_private: boolean;
+  tcg_tags?: string[] | null;
 };
 
 function ShowOff() {
   const { user, profile } = useAuth();
+  const { preferences } = useDiscoveryPreferences();
   const notifyActivity = useServerFn(notifyActivityFn);
   const tutorial = useTutorialMode();
   const nav = useNavigate();
@@ -154,6 +158,7 @@ function ShowOff() {
     nav({ to: "/live/$id", params: { id: data.id } });
   }
 
+  const shownStreams = streams.filter(s => s.seller_id === user?.id || discoveryAllowed(preferences, s.title, s.tcg_tags ?? []));
   if (!user) {
     return (
       <AppShell>
@@ -310,9 +315,9 @@ function ShowOff() {
 
         <h2 className="mb-2 text-sm font-bold">Live now</h2>
         {streamsLoading && <p role="status" className="py-8 text-center text-xs text-muted-foreground">Checking Flex Lives…</p>}
-        {!streamsLoading && streams.length === 0 && <p role={streamsError ? 'alert' : undefined} className="py-8 text-center text-xs text-muted-foreground">{streamsError ? 'Flex Lives are unavailable right now.' : 'No Flex Lives right now.'}</p>}
+        {!streamsLoading && shownStreams.length === 0 && <p role={streamsError ? 'alert' : undefined} className="py-8 text-center text-xs text-muted-foreground">{streamsError ? 'Flex Lives are unavailable right now.' : 'No Flex Lives right now.'}</p>}
         <div className="grid grid-cols-2 gap-3">
-          {streams.map((s) => (
+          {shownStreams.map((s) => (
             <Link key={s.id} to="/live/$id" params={{ id: s.id }}>
               <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-fuchsia-500/30 to-violet-500/30">
                 {s.thumbnail_url && <img src={s.thumbnail_url} className="h-full w-full object-cover" alt={s.title} />}

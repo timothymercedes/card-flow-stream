@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,6 +58,7 @@ function StreamCountdown({ endsAt }: { endsAt: string }) {
 
 function LiveList() {
   const { user, profile } = useAuth();
+  const { preferences } = useDiscoveryPreferences();
   const [tab, setTab] = useState<"live" | "scheduled" | "following" | "popular">("live");
   const [streams, setStreams] = useState<Stream[]>([]);
   const [liveLoading, setLiveLoading] = useState(true);
@@ -105,6 +108,7 @@ function LiveList() {
 
   const filteredStreams = useMemo(() => {
     return streams.filter((s) => {
+      if (!discoveryAllowed(preferences, s.title, [s.category, ...(s.tcg_tags ?? [])], catFilter !== "all" || tcgFilter !== "all")) return false;
       if (catFilter !== "all" && s.category !== catFilter) return false;
       if (typeFilter !== "all" && (s.stream_type || "auction") !== typeFilter) return false;
       if (tcgFilter !== "all" && !(s.tcg_tags || []).includes(tcgFilter)) return false;
@@ -114,7 +118,7 @@ function LiveList() {
       if (viewerBucket === "hot" && v < 51) return false;
       return true;
     });
-  }, [streams, catFilter, typeFilter, tcgFilter, viewerBucket, viewerCounts]);
+  }, [streams, catFilter, typeFilter, tcgFilter, viewerBucket, viewerCounts, preferences]);
 
   // People this member follows: powers the Following tab. Null while unknown, so a failed read is never shown as "0".
   const [followingIds, setFollowingIds] = useState<string[] | null>(null);
@@ -135,13 +139,13 @@ function LiveList() {
     streams.forEach((s) => { if (s.category) m.set(s.category, (m.get(s.category) ?? 0) + 1); });
     return m;
   }, [streams]);
+  const shownShows = shows.filter(s => s.seller_id === user?.id || discoveryAllowed(preferences, `${s.title} ${s.description ?? ""}`, [s.category]));
   const featured = shownStreams[0];
   const selectClass = (on: boolean) => `h-11 w-full min-w-0 rounded-xl border px-3 text-sm font-semibold outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 ${on ? "border-primary/70 bg-primary/15 text-primary" : "border-border bg-card"}`;
 
   useEffect(() => { load(); }, []);
-  useRealtimeChannel({ name: "live-shows" }, (ch) => ch
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "scheduled_shows" } as any, () => load())
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "live_streams" } as any, () => load()));
+  useRealtimeChannel({ name: "live-scheduled-shows" }, (ch) => ch.on("postgres_changes" as never, { event: "*", schema: "public", table: "scheduled_shows" } as never, () => load()));
+  useRealtimeChannel({ name: "live-streams-list" }, (ch) => ch.on("postgres_changes" as never, { event: "*", schema: "public", table: "live_streams" } as never, () => load()));
 
   async function createShow() {
     if (!user || !profile) return toast.error("Sign in first");
@@ -405,9 +409,9 @@ function LiveList() {
 
             <div className="grid gap-6 xl:grid-cols-2">
               <section aria-label="Upcoming shows" className="min-w-0">
-                <SectionHeading icon={Calendar} tone="highlight" title="Upcoming Shows" subtitle="Scheduled live streams from sellers" action={shows.length > 0 ? <button onClick={() => setTab("scheduled")} className="inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline lg:min-h-0">See All →</button> : undefined} />
-                {shows.length === 0 ? <EmptyPanel compact icon={Calendar} tone="highlight" title="No shows scheduled yet">{user ? "Schedule one so your followers get a reminder." : "Check back soon."}</EmptyPanel> : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">{shows.slice(0, 3).map(showCard)}</div>
+                <SectionHeading icon={Calendar} tone="highlight" title="Upcoming Shows" subtitle="Scheduled live streams from sellers" action={shownShows.length > 0 ? <button onClick={() => setTab("scheduled")} className="inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline lg:min-h-0">See All →</button> : undefined} />
+                {shownShows.length === 0 ? <EmptyPanel compact icon={Calendar} tone="highlight" title="No shows scheduled yet">{user ? "Schedule one so your followers get a reminder." : "Check back soon."}</EmptyPanel> : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">{shownShows.slice(0, 3).map(showCard)}</div>
                 )}
               </section>
               <section aria-label="Explore live categories" className="min-w-0">
@@ -437,8 +441,8 @@ function LiveList() {
         {tab === "scheduled" && (
           <section aria-label="Scheduled shows">
             <SectionHeading icon={Calendar} tone="highlight" title="Scheduled Shows" subtitle="Start times are shown in your local time" />
-            {shows.length === 0 ? <EmptyPanel compact icon={Calendar} tone="highlight" title="No upcoming shows">{user ? "Tap Schedule to plan one." : "Check back soon."}</EmptyPanel> : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-4">{shows.map(showCard)}</div>
+            {shownShows.length === 0 ? <EmptyPanel compact icon={Calendar} tone="highlight" title="No upcoming shows">{user ? "Tap Schedule to plan one." : "Check back soon."}</EmptyPanel> : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 lg:gap-4">{shownShows.map(showCard)}</div>
             )}
           </section>
         )}

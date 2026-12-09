@@ -1,3 +1,5 @@
+import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,6 +52,7 @@ type HypePost = { id: string; title: string; body: string; category: string | nu
 
 function Feed() {
   const { user, profile } = useAuth();
+  const { preferences } = useDiscoveryPreferences();
   const { requireAuth } = useAuthGate();
   const nav = useNavigate();
   const { q = '' } = Route.useSearch();
@@ -252,7 +255,7 @@ function Feed() {
 
   const reposts = useReposts(user?.id);
   // Personalized merge: interleave posts + AI hype, filter by user interests if any
-  const interests = profile?.interests as string[] | undefined;
+  const interests = preferences.enabled ? profile?.interests as string[] | undefined : undefined;
   const merged = useMemo(() => {
     const items: Array<{ kind: "post"; data: Post } | { kind: "hype"; data: HypePost } | { kind: "profile"; data: FeedProfilePost } | { kind: "repost"; data: { created_at: string; user_id: string; caption: string; entry: RepostEntry } }> = [];
     if (filter !== "drops") (reposts.data?.items ?? []).forEach((entry) => items.push({ kind: "repost", data: { created_at: entry.createdAt, user_id: entry.reposterId, caption: entry.card.available ? entry.card.caption : "", entry } }));
@@ -271,6 +274,7 @@ function Feed() {
       if (debouncedSearch && item.kind === 'hype') return false;
       const text = item.kind === 'hype' ? `${item.data.title} ${item.data.body}` : item.data.caption;
       if (!matchesFeedSearch(text, debouncedSearch)) return false;
+      if (view !== "mine" && !discoveryAllowed(preferences, text, item.kind === "hype" ? [item.data.category] : [], !!debouncedSearch.trim())) return false;
       if (view === 'mine') return item.kind !== 'hype' && item.data.user_id === user?.id;
       return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
     });
@@ -279,7 +283,7 @@ function Feed() {
       return score(b) - score(a);
     });
     return visible;
-  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id, reposts.data]);
+  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id, reposts.data, preferences]);
   // Side panels: built only from posts this viewer can already see and from public shows and communities.
   const tagCounts = new Map<string, number>();
   for (const text of [...posts.map(p => p.caption), ...(profilePosts ?? []).map(p => p.caption)]) for (const tag of hashtags(text ?? '')) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);

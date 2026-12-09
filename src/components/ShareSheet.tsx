@@ -1,3 +1,7 @@
+import { SendToGroup } from "@/components/messaging/SendToGroup";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 /**
  * ShareSheet — universal share popup for ANY entity (live, listing, store,
  * profile, post, clip, story, upcoming show).
@@ -9,10 +13,10 @@
  *
  * Designed to be opened from <ShareButton />.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  Copy, Share2, MessageSquare, Mail, X as XIcon, Send,
+  Copy, Share2, MessageSquare, Mail, X as XIcon, Send, Users, ArrowLeft,
 } from "lucide-react";
 import {
   buildShareUrl,
@@ -42,12 +46,15 @@ export function ShareSheet({
   onClose: () => void;
   entity: ShareEntity;
 }) {
+  useTxLanguage();
+  const { user } = useAuth();
+  const [groupView, setGroupView] = useState(false);
   const url = useMemo(() => buildShareUrl(entity), [entity]);
   const title = useMemo(() => buildShareTitle(entity), [entity]);
   const desc = useMemo(() => buildShareDescription(entity), [entity]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setGroupView(false); return; }
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prev; };
@@ -140,10 +147,10 @@ export function ShareSheet({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-3xl bg-card p-4 shadow-2xl ring-1 ring-border sm:rounded-3xl"
+        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-4 shadow-2xl ring-1 ring-border sm:rounded-3xl"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-bold">Share</h2>
+          <div className="flex items-center gap-2">{groupView && <Button variant="ghost" size="icon" aria-label="Back to share options" onClick={() => setGroupView(false)}><ArrowLeft /></Button>}<h2 className="text-base font-bold">{groupView ? tx("Send to Group") : "Share"}</h2></div>
           <button
             onClick={onClose}
             aria-label="Close share"
@@ -165,7 +172,7 @@ export function ShareSheet({
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-3">
+        {groupView ? <SendToGroup url={url} /> : <><div className="grid grid-cols-4 gap-3">
           {dests.map((d) => {
             const Icon = d.Icon;
             return (
@@ -185,6 +192,8 @@ export function ShareSheet({
             );
           })}
         </div>
+        {user && <Button variant="outline" className="mt-3 w-full" onClick={() => setGroupView(true)}><Users />{tx("Send to Group")}</Button>}
+        </>}
       </div>
     </div>
   );

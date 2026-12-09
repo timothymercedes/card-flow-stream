@@ -1,3 +1,4 @@
+import { DEFAULT_DISCOVERY, discoveryAllowed } from "./discoveryPreferences";
 /**
  * Recommended For You across every division (pure, client-safe).
  * Takes items that are already public and available (each source applies its own privacy and
@@ -21,11 +22,12 @@ const hash = (text: string, seed: number) => { let h = (seed | 0) ^ 0x811c9dc5; 
 
 export function mixRecommended(items: RecItem[], opts: { interests?: readonly string[]; excludedTopics?: readonly string[]; skipIds?: readonly string[]; limit?: number; perOwner?: number; seed?: number } = {}): RecItem[] {
   const limit = Math.max(1, opts.limit ?? 10), perOwner = Math.max(1, opts.perOwner ?? 2), seed = opts.seed ?? 0;
-  const interests = new Set((opts.interests ?? []).map(norm)), excluded = new Set((opts.excludedTopics ?? []).map(norm)), skip = new Set(opts.skipIds ?? []);
+  const interests = new Set((opts.interests ?? []).map(norm)), skip = new Set(opts.skipIds ?? []);
+  const preferences = { ...DEFAULT_DISCOVERY, exclusions: [...(opts.excludedTopics ?? [])] };
   const seen = new Set<string>();
   const pool = items.filter((i) => {
     const key = `${i.kind}:${i.id}`;
-    if (seen.has(key) || skip.has(i.id) || i.topics.some((t) => excluded.has(norm(t)))) return false;
+    if (seen.has(key) || skip.has(i.id) || !discoveryAllowed(preferences, i.title, i.topics)) return false;
     seen.add(key); return true;
   });
   const matches = (i: RecItem) => i.topics.some((t) => interests.has(norm(t)));
@@ -38,10 +40,12 @@ export function mixRecommended(items: RecItem[], opts: { interests?: readonly st
   // Divisions take turns; a division holding an interest match goes before one that does not.
   const out: RecItem[] = [], owners = new Map<string, number>();
   while (out.length < limit && byKind.size) {
-    const round = [...byKind.keys()].sort((a, b) => Number(matches(byKind.get(b)![0]!)) - Number(matches(byKind.get(a)![0]!)) || REC_KINDS.indexOf(a) - REC_KINDS.indexOf(b));
+    const firstMatches = (kind: RecKind) => { const first = byKind.get(kind)?.[0]; return first ? Number(matches(first)) : 0; };
+    const round = [...byKind.keys()].sort((a, b) => firstMatches(b) - firstMatches(a) || REC_KINDS.indexOf(a) - REC_KINDS.indexOf(b));
     for (const kind of round) {
       if (out.length >= limit) break;
-      const list = byKind.get(kind)!;
+      const list = byKind.get(kind);
+      if (!list) continue;
       let next: RecItem | undefined;
       while ((next = list.shift())) { if (!next.ownerId || (owners.get(next.ownerId) ?? 0) < perOwner) break; }
       if (!list.length) byKind.delete(kind);

@@ -1,9 +1,11 @@
+import { SendToGroup } from "@/components/messaging/SendToGroup";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isFeedVideoUrl } from "@/lib/feedVideo";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ImageIcon, Loader2, Mail, MessageCircle, MessageSquareText, Repeat2, RotateCcw, Search, Send, Share2, X, ArrowLeft, Play } from "lucide-react";
+import { Check, Copy, ImageIcon, Loader2, Mail, MessageCircle, MessageSquareText, Repeat2, RotateCcw, Search, Send, Share2, X, ArrowLeft, Play, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -65,7 +67,7 @@ export function MessagePostCard({ content }: { content: string }) {
   const { user } = useAuth();
   const target = useMemo(() => parseSharedPostLink(content, typeof window === "undefined" ? null : window.location.host), [content]);
   const load = useServerFn(getSharedPost);
-  const query = useQuery({ queryKey: shareKey(user?.id, target?.source ?? "feed", target?.postId ?? ""), queryFn: () => load({ data: target! }), enabled: !!user && !!target, staleTime: 60_000, retry: false });
+  const query = useQuery({ queryKey: shareKey(user?.id, target?.source ?? "feed", target?.postId ?? ""), queryFn: () => { if (!target) throw new Error("No post selected"); return load({ data: target }); }, enabled: !!user && !!target, staleTime: 60_000, retry: false });
   if (!target) return null;
   if (query.isError) return <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">This post could not be loaded. <button type="button" className="font-bold text-primary" onClick={(e) => { e.stopPropagation(); void query.refetch(); }}>Retry</button></div>;
   return <SharedPostCardView card={query.data?.card} source={target.source} postId={target.postId} compact />;
@@ -134,13 +136,14 @@ export function PostShareButton({ source, postId, className = "" }: { source: Sh
 }
 
 export function PostShareSheet({ source, postId, onClose }: { source: ShareSource; postId: string; onClose: () => void }) {
+  useTxLanguage();
   const { user, profile } = useAuth();
   const returnTo = useReturnTo();
   const client = useQueryClient();
   const load = useServerFn(getSharedPost), count = useServerFn(recordPostShare), notifyDm = useServerFn(notifyDirectMessageFn);
   const key = shareKey(user?.id, source, postId);
   const query = useQuery({ queryKey: key, queryFn: () => load({ data: { source, postId } }), enabled: !!user, staleTime: 15_000, retry: false });
-  const [view, setView] = useState<"menu" | "message">("menu");
+  const [view, setView] = useState<"menu" | "message" | "group">("menu");
   const url = postShareUrl(source, postId, typeof window === "undefined" ? undefined : window.location.origin);
   const card = query.data?.card;
   const shareText = card?.available ? `Post by @${card.authorUsername} on PullBid Live` : "A post on PullBid Live";
@@ -171,8 +174,8 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
     <div role="dialog" aria-modal="true" aria-label="Share post" data-testid="post-share-sheet" onClick={onClose} className="fixed inset-0 z-[210] flex items-end justify-center bg-background/70 backdrop-blur-sm sm:items-center">
       <div onClick={(e) => e.stopPropagation()} className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl ring-1 ring-border sm:max-w-sm sm:rounded-2xl">
         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 pt-3">
-          {view === "message" ? <button type="button" aria-label="Back to share options" onClick={() => setView("menu")} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted"><ArrowLeft className="h-4 w-4" /></button> : <span className="w-2" />}
-          <h2 className="truncate text-base font-bold">{view === "message" ? "Send in Message" : "Share post"}</h2>
+          {view !== "menu" ? <button type="button" aria-label="Back to share options" onClick={() => setView("menu")} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted"><ArrowLeft className="h-4 w-4" /></button> : <span className="w-2" />}
+          <h2 className="truncate text-base font-bold">{view === "message" ? "Send in Message" : view === "group" ? tx("Send to Group") : "Share post"}</h2>
           <button type="button" aria-label="Close share" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
@@ -184,6 +187,7 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
                   <MessageCircle className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Send in Message</span><span className="block truncate text-xs font-normal text-muted-foreground">Send it to members as a post card.</span></span><span />
                 </button>
               )}
+              {user && card?.available && <Button variant="ghost" className={`${row} h-auto justify-start`} onClick={() => setView("group")}><Users className="h-5 w-5 text-gold" /><span>{tx("Send to Group")}</span></Button>}
               {(!user || card?.available) && <>
                 <button type="button" className={row} onClick={() => void copy()}><Copy className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Copy Link</span><span className="block truncate text-xs font-normal text-muted-foreground">{url}</span></span><span /></button>
                 <a className={row} href={smsHref} data-testid="share-sms" onClick={() => counted("external")}><MessageSquareText className="h-5 w-5 text-primary" /><span className="min-w-0"><span className="block">Text Message</span><span className="block truncate text-xs font-normal text-muted-foreground">Send the link by text (SMS).</span></span><span /></a>
@@ -192,7 +196,7 @@ export function PostShareSheet({ source, postId, onClose }: { source: ShareSourc
               </>}
               {!user && <Button asChild variant="outline" className="mt-2 w-full"><Link to="/auth" search={{ returnTo }}>Sign in to repost or send in a message</Link></Button>}
             </div>
-          ) : user && profile?.username && card?.available ? (
+          ) : view === "group" && user && card?.available ? <SendToGroup url={postShareUrl(source, postId)} /> : user && profile?.username && card?.available ? (
             <SendInMessage senderId={user.id} senderName={profile.username} url={postShareUrl(source, postId)} onSent={async (recipientId, messageId) => { void notifyDm({ data: { messageId } }).catch(() => {}); void count({ data: { source, postId, channel: "message", recipientId } }).catch(() => {}); }} />
           ) : <p className="py-6 text-center text-sm text-muted-foreground">This post can't be sent right now.</p>}
         </div>
