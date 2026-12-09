@@ -4957,6 +4957,138 @@ export type Database = {
           },
         ]
       }
+      giveaway_prize_orders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          giveaway_id: string
+          id: string
+          order_id: string
+          superseded_at: string | null
+          superseded_by_request: string | null
+          winner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          giveaway_id: string
+          id?: string
+          order_id: string
+          superseded_at?: string | null
+          superseded_by_request?: string | null
+          winner_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          giveaway_id?: string
+          id?: string
+          order_id?: string
+          superseded_at?: string | null
+          superseded_by_request?: string | null
+          winner_id?: string
+        }
+        Relationships: []
+      }
+      giveaway_redraw_approvers: {
+        Row: {
+          granted_at: string
+          granted_by: string
+          revoked_at: string | null
+          revoked_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          granted_at?: string
+          granted_by: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          granted_by?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      giveaway_redraw_requests: {
+        Row: {
+          cancelled_prize_order_id: string | null
+          created_at: string
+          decided_as: string | null
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          eligible_entrants: number | null
+          giveaway_id: string
+          host_id: string
+          id: string
+          notifications: NonNullable<Json>
+          original_winner_id: string
+          original_winner_username: string | null
+          prize_label: string | null
+          reason_code: string
+          reason_detail: string
+          replacement_winner_id: string | null
+          replacement_winner_username: string | null
+          requested_by: string
+          status: string
+          stream_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_prize_order_id?: string | null
+          created_at?: string
+          decided_as?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          eligible_entrants?: number | null
+          giveaway_id: string
+          host_id: string
+          id?: string
+          notifications?: NonNullable<Json>
+          original_winner_id: string
+          original_winner_username?: string | null
+          prize_label?: string | null
+          reason_code: string
+          reason_detail: string
+          replacement_winner_id?: string | null
+          replacement_winner_username?: string | null
+          requested_by: string
+          status?: string
+          stream_id?: string | null
+        }
+        Update: {
+          cancelled_prize_order_id?: string | null
+          created_at?: string
+          decided_as?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          eligible_entrants?: number | null
+          giveaway_id?: string
+          host_id?: string
+          id?: string
+          notifications?: NonNullable<Json>
+          original_winner_id?: string
+          original_winner_username?: string | null
+          prize_label?: string | null
+          reason_code?: string
+          reason_detail?: string
+          replacement_winner_id?: string | null
+          replacement_winner_username?: string | null
+          requested_by?: string
+          status?: string
+          stream_id?: string | null
+        }
+        Relationships: []
+      }
       giveaways: {
         Row: {
           closed_at: string | null
@@ -13345,6 +13477,64 @@ export type Database = {
           },
         ]
       }
+      wheel_spin_draws: {
+        Row: {
+          ends_at: string
+          host_id: string
+          id: string
+          settled_at: string | null
+          slot_id: string
+          slot_label: string
+          slot_weight: number
+          slots: NonNullable<Json>
+          spin_id: string | null
+          started_at: string
+          stream_id: string
+          total_weight: number
+          triggered_by: string
+          wheel_id: string
+          winner_id: string | null
+          winner_username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at: string
+          host_id: string
+          id?: string
+          settled_at?: string | null
+          slot_id: string
+          slot_label: string
+          slot_weight: number
+          slots: NonNullable<Json>
+          spin_id?: string | null
+          started_at?: string
+          stream_id: string
+          total_weight: number
+          triggered_by: string
+          wheel_id: string
+          winner_id?: string | null
+          winner_username?: string | null
+        }
+        Update: {
+          ends_at?: string
+          host_id?: string
+          id?: string
+          settled_at?: string | null
+          slot_id?: string
+          slot_label?: string
+          slot_weight?: number
+          slots?: NonNullable<Json>
+          spin_id?: string | null
+          started_at?: string
+          stream_id?: string
+          total_weight?: number
+          triggered_by?: string
+          wheel_id?: string
+          winner_id?: string | null
+          winner_username?: string | null
+        }
+        Relationships: []
+      }
       wheel_spins: {
         Row: {
           created_at: string
@@ -14485,6 +14675,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      decide_giveaway_redraw: {
+        Args: { _approve: boolean; _note: string; _request_id: string }
+        Returns: Json
+      }
       decide_seller_vip_review: {
         Args: {
           _action: string
@@ -14548,6 +14742,7 @@ export type Database = {
       }
       dm_receipts_pair: { Args: { _a: string; _b: string }; Returns: boolean }
       dm_unsend: { Args: { _id: string }; Returns: undefined }
+      draw_giveaway_winner: { Args: { _giveaway_id: string }; Returns: Json }
       enforce_late_shipments: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -14748,6 +14943,20 @@ export type Database = {
         }[]
       }
       giveaway_entry_count: { Args: { _giveaway_id: string }; Returns: number }
+      giveaway_redraw_can_approve: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      giveaway_redraw_notice: {
+        Args: {
+          _about: string
+          _body: string
+          _link: string
+          _type: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       grant_user_xp: {
         Args: {
           _amount: number
@@ -15437,6 +15646,14 @@ export type Database = {
         }
         Returns: string
       }
+      request_giveaway_redraw: {
+        Args: {
+          _giveaway_id: string
+          _reason_code: string
+          _reason_detail: string
+        }
+        Returns: Json
+      }
       request_payout: {
         Args: { _amount_cents: number }
         Returns: {
@@ -15588,6 +15805,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_giveaway_redraw_approver: {
+        Args: { _allowed: boolean; _user_id: string }
+        Returns: Json
+      }
       set_order_shipping_status: {
         Args: {
           _location?: string
@@ -15600,6 +15821,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      settle_live_wheel_spin: { Args: { _wheel_id: string }; Returns: Json }
       shipping_status_rank: {
         Args: { _s: Database["public"]["Enums"]["shipping_status"] }
         Returns: number
@@ -15652,6 +15874,7 @@ export type Database = {
           xp: number
         }[]
       }
+      spin_live_wheel: { Args: { _wheel_id: string }; Returns: Json }
       staff_activity_ping: { Args: { _interacted: boolean }; Returns: boolean }
       staff_break_end: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_break_start: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -15889,6 +16112,8 @@ export type Database = {
         Args: { p_dispute_id: string; p_keys: string[]; p_user_id: string }
         Returns: boolean
       }
+      wheel_settle_open_draw: { Args: { _wheel_id: string }; Returns: Json }
+      withdraw_giveaway_redraw: { Args: { _request_id: string }; Returns: Json }
       xp_to_level: { Args: { _xp: number }; Returns: number }
     }
     Enums: {
