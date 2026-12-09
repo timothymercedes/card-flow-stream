@@ -35,3 +35,19 @@ export async function getShippoRefund(refundId: string): Promise<{ status?: stri
     return { status: body?.status };
   } catch { return null; }
 }
+
+/** Carrier's answer about whether an address exists. Null when the carrier cannot be reached. */
+export async function validateShippoAddress(address: { name: string; street1: string; city: string; state: string; zip: string; country: string }): Promise<unknown | null> {
+  const key = process.env.SHIPPO_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch("https://api.goshippo.com/addresses/", {
+      method: "POST",
+      headers: { Authorization: `ShippoToken ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...address, validate: true }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}

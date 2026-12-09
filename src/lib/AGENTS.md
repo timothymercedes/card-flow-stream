@@ -196,4 +196,4 @@
 - Stickers are ordinary text messages holding one sticker from chatStickers.ts, so edit, unsend, report and search rules need no sticker-specific path.
 - Unfinished posts are kept per account on the device by composerDrafts.ts (one draft per composer, files included); account-wide drafts wait for the member-drafts candidate, so device drafts must never be described as synced.
 - A member's "Hide this post" choices live in the discovery preferences of the account-synced activity record (discoveryPreferences.ts) and are written to the account at once; they narrow only that member's own feed and never apply to their own posts or an intentional search.
-
+- Delivery address carrier checks (addressCheck.ts) advise only and never block a save; carrier records miss valid addresses, so the member confirms and label-time validation stays the enforcement point.

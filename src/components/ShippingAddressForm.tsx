@@ -4,6 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { ShippingAddress, saveShippingAddress, validateAddress } from "@/lib/address";
 import { AlertTriangle, CheckCircle2, MapPin } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { checkDeliveryAddress } from "@/lib/addressCheck.functions";
+import { carrierCheckApplies, type CarrierCheck } from "@/lib/addressCheck";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
 /**
  * ShippingAddressForm — reusable inline form to view, validate, and save the
@@ -52,7 +56,16 @@ export function ShippingAddressForm({
         }
         setLoading(false);
       });
-  }, [user]);
+    // Keyed on the member, not the session object: a session refresh must not wipe what is being typed.
+  }, [user?.id]);
+
+  useTxLanguage();
+  const askCarrier = useServerFn(checkDeliveryAddress);
+  // The carrier's answer for one exact address; saving again with the same address means the member confirmed it.
+  const [carrier, setCarrier] = useState<{ key: string; result: CarrierCheck } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const addressKey = [a.address_line1, a.address_city, a.address_state, a.address_zip, a.address_country].map((x) => (x ?? "").trim().toUpperCase()).join("|");
+  const carrierNote = carrier && carrier.key === addressKey ? carrier.result : null;
 
   const v = validateAddress(a);
 
@@ -61,6 +74,20 @@ export function ShippingAddressForm({
     if (!v.ok) {
       toast.error(`Missing: ${v.missing.join(", ")}`);
       return;
+    }
+    if (carrierCheckApplies(a.address_country) && carrier?.key !== addressKey) {
+      setChecking(true);
+      let result: CarrierCheck | null = null;
+      try {
+        result = await askCarrier({ data: {
+          name: (a.full_name ?? "").trim().slice(0, 120), street: (a.address_line1 ?? "").trim(), city: (a.address_city ?? "").trim(),
+          state: (a.address_state ?? "").trim(), zip: (a.address_zip ?? "").trim(), country: "US",
+        } });
+      } catch { result = null; } finally { setChecking(false); }
+      if (result) {
+        setCarrier({ key: addressKey, result });
+        if (result.status === "unconfirmed" || result.suggestion) return;
+      }
     }
     setSaving(true);
     try {
@@ -111,12 +138,41 @@ export function ShippingAddressForm({
         </div>
       ))}
 
+      {carrierNote?.status === "unconfirmed" && (
+        <div data-testid="address-unconfirmed" role="alert" className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-300 ring-1 ring-amber-500/30">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 break-words">
+            {tx("The carrier couldn’t confirm this address. Please check it, or save it as it is.")}
+            {carrierNote.reasons.length > 0 && <span className="mt-1 block opacity-80">{carrierNote.reasons.join(" ")}</span>}
+          </span>
+        </div>
+      )}
+      {carrierNote?.suggestion && (
+        <div data-testid="address-suggestion" className="space-y-2 rounded-lg bg-muted/50 px-3 py-2 text-xs ring-1 ring-border">
+          <p className="font-bold">{tx("The carrier suggests this address:")}</p>
+          <p className="break-words text-muted-foreground">
+            {carrierNote.suggestion.street}, {carrierNote.suggestion.city}, {carrierNote.suggestion.state} {carrierNote.suggestion.zip}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              const s = carrierNote.suggestion!;
+              setCarrier(null);
+              setA({ ...a, address_line1: s.street, address_city: s.city, address_state: s.state, address_zip: s.zip });
+            }}
+            className="w-full rounded-lg bg-secondary py-2 text-xs font-bold text-secondary-foreground"
+          >
+            {tx("Use suggested address")}
+          </button>
+        </div>
+      )}
+
       <button
         onClick={save}
-        disabled={saving || !v.ok}
+        disabled={saving || checking || !v.ok}
         className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-40"
       >
-        {saving ? "Saving…" : "Save shipping address"}
+        {checking ? tx("Checking address…") : saving ? "Saving…" : carrierNote?.status === "unconfirmed" ? tx("Save anyway") : carrierNote?.suggestion ? tx("Keep my address") : "Save shipping address"}
       </button>
     </div>
   );

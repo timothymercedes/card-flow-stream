@@ -181,4 +181,10 @@ export const DISCOVERY_TEXT = {
   "Join later": ["Unirse más tarde", "Rejoindre plus tard", "Später beitreten", "Entrar mais tarde", "後で参加", "稍后加入"],
   "Video call": ["Videollamada", "Appel vidéo", "Videoanruf", "Chamada de vídeo", "ビデオ通話", "视频通话"],
   "Private video calls aren’t switched on yet. Nothing was started.": ["Las videollamadas privadas aún no están activadas. No se inició nada.", "Les appels vidéo privés ne sont pas encore activés. Rien n’a été démarré.", "Private Videoanrufe sind noch nicht aktiviert. Es wurde nichts gestartet.", "As chamadas de vídeo privadas ainda não estão ativadas. Nada foi iniciado.", "プライベートビデオ通話はまだ有効になっていません。何も開始されていません。", "私密视频通话尚未开启，未发起任何通话。"],
+  "The carrier couldn’t confirm this address. Please check it, or save it as it is.": ["La empresa de envíos no pudo confirmar esta dirección. Revísala o guárdala tal como está.", "Le transporteur n’a pas pu confirmer cette adresse. Vérifiez-la ou enregistrez-la telle quelle.", "Der Versanddienst konnte diese Adresse nicht bestätigen. Bitte prüfen oder unverändert speichern.", "A transportadora não conseguiu confirmar este endereço. Verifique-o ou salve como está.", "配送業者はこの住所を確認できませんでした。確認するか、このまま保存してください。", "承运商无法确认此地址。请检查，或按原样保存。"],
+  "Save anyway": ["Guardar de todos modos", "Enregistrer quand même", "Trotzdem speichern", "Salvar mesmo assim", "このまま保存", "仍然保存"],
+  "The carrier suggests this address:": ["La empresa de envíos sugiere esta dirección:", "Le transporteur suggère cette adresse :", "Der Versanddienst schlägt diese Adresse vor:", "A transportadora sugere este endereço:", "配送業者はこの住所を提案しています：", "承运商建议使用此地址："],
+  "Use suggested address": ["Usar la dirección sugerida", "Utiliser l’adresse suggérée", "Vorgeschlagene Adresse verwenden", "Usar o endereço sugerido", "提案された住所を使う", "使用建议的地址"],
+  "Keep my address": ["Conservar mi dirección", "Garder mon adresse", "Meine Adresse behalten", "Manter meu endereço", "入力した住所のまま保存", "保留我的地址"],
+  "Checking address…": ["Comprobando la dirección…", "Vérification de l’adresse…", "Adresse wird geprüft…", "Verificando o endereço…", "住所を確認中…", "正在检查地址…"],
 } as const;
