@@ -38,6 +38,7 @@ export function SessionsSection({ lastSignIn }: { lastSignIn: string | null }) {
         <div className="min-w-0">
           <h2 className="text-sm font-bold">{tx("This device")}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{device || tx("Signed in")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{tx("New sign-in alerts are on. When a device we have not seen before signs in to your account, you get a notice in your notifications.")}</p>
           {lastSignIn && <p className="mt-1 text-xs text-muted-foreground">{tx("Last sign-in {{date}}", { date: new Date(lastSignIn).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) })}</p>}
         </div>
       </section>

@@ -36,7 +36,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "privacy", group: "account", label: "Privacy", summary: "Who can see your lists and how your name appears.", words: ["visibility", "followers", "username", "lists", "hide"], target: section("privacy") },
   { key: "devices", group: "account", label: "Devices and active sessions", summary: "See where your account is signed in.", words: ["device", "session", "logged in", "phone", "computer"], target: section("sessions") },
   { key: "remote-signout", group: "account", label: "Remote sign-out", summary: "Sign out of other devices.", words: ["log out", "logout", "sign out everywhere"], target: section("sessions") },
-  { key: "login-alerts", group: "account", label: "Unfamiliar login alerts", summary: "Be told when a new device signs in.", words: ["new device", "suspicious", "alert", "login"], target: soon("Not available yet") },
+  { key: "login-alerts", group: "account", label: "Unfamiliar login alerts", summary: "Be told when a new device signs in.", words: ["new device", "suspicious", "alert", "login"], target: section("sessions") },
 
   { key: "appearance", group: "experience", label: "Appearance and Layout", summary: "Home sections, navigation bars and the More menu.", words: ["home", "layout", "navigation", "theme", "order", "customize", "pinned"], target: page("/appearance") },
   { key: "interests", group: "experience", label: "Content and Interests", summary: "The departments and topics you want to see.", words: ["topics", "categories", "recommend", "personalize", "departments"], target: section("interests") },

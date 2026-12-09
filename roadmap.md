@@ -1051,3 +1051,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] Not verified with real records: Vault visibility save across two accounts (needs a test member with Vault items); Vault offer history with a real offer.
 - [ ] Still to run in the isolated copy "Offer and payment screen runs" (owner must send the instruction in that draft's chat): automatic 30-minute release unwatched, full test-payment lifecycle, whole-Vault and bulk offers, Vault counteroffers and checkout, auction settlement. Then review and accept the draft in a turn of its own.
 - [ ] Still open: shared-post check with two ordinary members, GIF in a running test show, Saved Center save/remove/reload per section, shipping shortfall rehearsal, login alerts, Flex Live preferences, deactivation.
+
+## Dec 9 2026 17:30 UTC — independent work while the isolated draft runs
+- DONE: unfamiliar login alerts. A member is told in their notifications when a device not seen before signs in (never on the first sign-in); Settings entry opens Sessions. Also repaired staff sign-in alerts to the Owner, which were silently refused (0 ever delivered). Not yet watched on a real new-device sign-in.
+- REHEARSED, NOT LIVE: shipping shortfall recovery. scripts/shipping-margin-isolated/run.sh passed all 164 checks again, but its shortfall functions do not exist in the live database (release-candidates/shipping-margin-revenue was never applied). Financial change: needs the owner's separate approval.
+- WAITING: Flex Live preferences and account deactivation both need somewhere in the database to keep the choice (member_synced_state accepts only five kinds; profiles has no deactivation field). Not started; each needs a prepared, rehearsed change and approval.

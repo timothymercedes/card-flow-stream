@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
 import { isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
+import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, isUnfamiliarDevice, loginAlertBody } from "./loginAlert";
 import { promoDisplayStatus, promoExpiresAt, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
 
 const db = supabaseAdmin as any;
@@ -38,7 +39,7 @@ async function alertOwnersOfStaffLogin(userId: string, what: string) {
   if (!staffRole) return;
   const { data: p } = await db.from("profiles").select("username").eq("id", userId).maybeSingle();
   for (const o of rows.filter((r) => r.role === "owner" && r.user_id !== userId)) {
-    await db.rpc("notify_user", { _user_id: o.user_id, _type: "security", _category: "security", _body: `Staff sign-in alert: @${p?.username ?? "staff"} (${staffRole}) signed in ${what}.`, _link: "/admin?tab=fraud_security" }).then(() => undefined, () => undefined);
+    await db.rpc("notify_user", { _user_id: o.user_id, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: `Staff sign-in alert: @${p?.username ?? "staff"} (${staffRole}) signed in ${what}.`, _link: "/admin?tab=fraud_security" }).then(() => undefined, () => undefined);
   }
 }
 
@@ -56,8 +57,10 @@ export async function recordSessionSignal(s: SignalInput) {
   await db.from("account_security_signals").insert({ user_id: s.userId, device_hash, ua_hash: s.userAgent ? protectId("ua", s.userAgent) : null, ip_hash, network_hash, country: s.country, lat: s.lat, lon: s.lon });
 
   const history = (prior ?? []) as { device_hash: string | null; country: string | null; lat: number | null; lon: number | null; created_at: string }[];
-  if (history.length && !history.some((h) => h.device_hash === device_hash)) {
+  if (isUnfamiliarDevice(history, device_hash)) {
     const newCountry = !!s.country && !history.some((h) => h.country === s.country);
+    // Tell the member themselves; a failed notice never blocks the sign-in.
+    await db.rpc("notify_user", { _user_id: s.userId, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: loginAlertBody(newCountry, s.country), _link: LOGIN_ALERT_LINK }).then(() => undefined, () => undefined);
     await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country });
     await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
   }

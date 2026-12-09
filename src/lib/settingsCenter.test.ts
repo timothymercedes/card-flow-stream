@@ -28,7 +28,7 @@ describe("Settings & Privacy Center", () => {
   });
   it("keeps settings that are not built yet marked unavailable instead of linking anywhere", () => {
     const pending = SETTINGS_ENTRIES.filter((e) => e.target.kind === "unavailable").map((e) => e.key);
-    expect(pending).toEqual(["login-alerts", "flex", "deactivate"]);
+    expect(pending).toEqual(["flex", "deactivate"]);
   });
   it("leaves out groups with no match", () => {
     const hit = groupSettings(searchSettings(visibleSettings({ isSeller: false }), "shipping"));
