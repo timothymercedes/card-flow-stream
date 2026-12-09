@@ -67,7 +67,9 @@ sqlcheck "what an edited, unsent and removed message said is kept for staff" "se
 sqlcheck "pin and unpin were recorded" "select string_agg(event, ',' order by created_at) from public.chat_group_message_history where event in ('pinned','unpinned')" "pinned,unpinned"
 sqlcheck "every open group has exactly one owner" "select count(*) from public.chat_groups g where g.closed_at is null and (select count(*) from public.chat_group_members m where m.group_id = g.id and m.role = 'owner' and m.status = 'active') <> 1" "0"
 sqlcheck "the closed group kept its messages" "select count(*) > 0 from public.chat_group_messages m join public.chat_groups g on g.id = m.group_id where g.closed_at is not null" "t"
-sqlcheck "live updates carry the three group tables" "select count(*) from pg_publication_tables where pubname='supabase_realtime' and tablename like 'chat_group%'" "3"
+sqlcheck "live updates carry messages and memberships only (reactions and history are never published)" "select string_agg(tablename, ',' order by tablename) from pg_publication_tables where pubname='supabase_realtime' and tablename like 'chat_group%'" "chat_group_members,chat_group_messages"
+sqlcheck "a reaction change moved the message's refresh marker" "select count(*) > 0 from public.chat_group_messages where reactions_at is not null" "t"
+sqlcheck "no group message row was ever deleted" "select count(*) from public.chat_group_message_history h where not exists (select 1 from public.chat_group_messages m where m.id = h.message_id)" "0"
 
 # Production undo keeps every record: close, prove closed, reopen, prove the records are still there.
 ROWS="select md5(coalesce((select string_agg(x::text, ',' order by x.id) from public.chat_groups x),'') || coalesce((select string_agg(x::text, ',' order by x.group_id, x.user_id) from public.chat_group_members x),'') || coalesce((select string_agg(x::text, ',' order by x.id) from public.chat_group_messages x),'') || coalesce((select string_agg(x::text, ',' order by x.id) from public.chat_group_message_history x),''))"

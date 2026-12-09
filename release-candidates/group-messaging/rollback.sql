@@ -2,7 +2,7 @@
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.chat_groups) THEN RAISE EXCEPTION 'Groups exist: use recovery.sql, never this file'; END IF;
 END $$;
-ALTER PUBLICATION supabase_realtime DROP TABLE public.chat_group_messages, public.chat_group_members, public.chat_group_reactions;
+ALTER PUBLICATION supabase_realtime DROP TABLE public.chat_group_messages, public.chat_group_members;
 DROP FUNCTION public.chat_group_inbox(), public.set_chat_group_member_limit(integer), public.mark_chat_group_read(uuid),
   public.set_chat_group_prefs(uuid, boolean, boolean), public.react_chat_group_message(uuid, text, boolean),
   public.pin_chat_group_message(uuid, boolean), public.delete_chat_group_message(uuid), public.edit_chat_group_message(uuid, text),

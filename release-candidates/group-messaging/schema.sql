@@ -62,6 +62,8 @@ CREATE TABLE public.chat_group_messages (
   edited_at timestamptz,
   deleted_at timestamptz,
   deleted_by uuid,
+  -- Moves whenever a reaction is added or removed, so members' screens refresh through the message's own read rule.
+  reactions_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX chat_group_messages_group_idx ON public.chat_group_messages (group_id, created_at DESC);
@@ -480,6 +482,7 @@ BEGIN
   ELSE
     DELETE FROM public.chat_group_reactions WHERE message_id = _msg.id AND user_id = _me AND emoji = _emoji;
   END IF;
+  UPDATE public.chat_group_messages SET reactions_at = now() WHERE id = _msg.id;
   RETURN jsonb_build_object('ok', true);
 END $$;
 
@@ -557,5 +560,7 @@ GRANT EXECUTE ON FUNCTION public.chat_group_my_status(uuid), public.create_chat_
   public.react_chat_group_message(uuid, text, boolean), public.set_chat_group_prefs(uuid, boolean, boolean),
   public.mark_chat_group_read(uuid), public.set_chat_group_member_limit(integer), public.chat_group_inbox() TO authenticated, service_role;
 
--- Live updates: members receive only rows their read rules above allow.
-ALTER PUBLICATION supabase_realtime ADD TABLE public.chat_group_messages, public.chat_group_members, public.chat_group_reactions;
+-- Live updates: members receive only rows their read rules above allow. Rows in these two tables are never
+-- deleted (messages are emptied, memberships change status), so no change reaches anyone outside the group.
+-- Reactions are not published: adding or removing one moves reactions_at on its message instead.
+ALTER PUBLICATION supabase_realtime ADD TABLE public.chat_group_messages, public.chat_group_members;
