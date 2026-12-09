@@ -18,6 +18,7 @@ import { HomeNote, HOME_ROW_POST } from './HomeSection';
 import { TimeAgo } from './PageKit';
 import { ActivityCard, VaultGroupCard } from './CompactAnnouncement';
 import { groupVaultActivity } from '@/lib/communityActivity';
+import { usePbHubPosts } from '@/hooks/usePbHubPosts';
 import { isReelPost } from '@/lib/reels';
 import { HOME_EMPTY_TEXT } from '@/lib/homeLayout';
 
@@ -28,6 +29,7 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   const loadProfiles = useServerFn(loadFeedProfilePosts);
   const profiles = useQuery({ queryKey: ['feed-profile-posts', user?.id ?? 'guest'], queryFn: () => loadProfiles(), staleTime: 30_000, refetchInterval: 60_000 });
   // A member's Public Vault activity shows as one compact announcement, so it can never fill the preview.
+  const hubPosts = usePbHubPosts(feed.posts);
   const grouped = groupVaultActivity(feed.posts);
   const vaultGroups = new Map(grouped.flatMap(g => g.type === 'vault' ? [[g.group.anchor.id, g.group] as const] : []));
   const items = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
@@ -45,7 +47,7 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   return <>
     <div className="mb-3 flex justify-end"><Button variant="ghost" size="sm" aria-label="Refresh homepage community posts" disabled={feed.isFetching} onClick={() => { void feed.refetch(); void profiles.refetch(); }}><RefreshCw />Refresh</Button></div>
     {feed.isPending ? <HomeNote role="status">Loading community posts…</HomeNote> : feed.isError ? <HomeNote role="alert" tone="error">Community posts couldn't load.</HomeNote> : !items.length ? <HomeNote>{HOME_EMPTY_TEXT.community}</HomeNote> :
-    <div className={HOME_ROW_POST} data-testid="home-community">{items.map(({kind,post}) => kind === 'feed' && vaultGroups.has(post.id) ? <VaultGroupCard key={`vault:${post.id}`} group={vaultGroups.get(post.id)!} /> : kind === 'feed' && post.activity_kind ? <ActivityCard key={`activity:${post.id}`} post={post} /> : <article key={`${kind}:${post.id}`} data-testid="home-post" className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
+    <div className={HOME_ROW_POST} data-testid="home-community">{items.map(({kind,post}) => kind === 'feed' && vaultGroups.has(post.id) ? <VaultGroupCard key={`vault:${post.id}`} group={vaultGroups.get(post.id)!} /> : kind === 'feed' && post.activity_kind ? <ActivityCard key={`activity:${post.id}`} post={post} hub={!!post.activity_source_id && hubPosts.has(post.activity_source_id)} /> : <article key={`${kind}:${post.id}`} data-testid="home-post" className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
       <div className="flex items-center gap-3"><FeedAuthorAvatar userId={post.user_id} username={post.username} /><div className="min-w-0"><Link to="/@{$username}" params={{username:post.username}} className="block truncate text-sm font-semibold text-primary">@{post.username}</Link><TimeAgo iso={post.created_at} /></div></div>
       {kind === 'feed' && post.moderation_status === 'pending' && user?.id === post.user_id && <p className="mt-2 text-xs text-muted-foreground">In review · only you see this</p>}
       <div className="line-clamp-3"><FeedCaption text={post.caption} /></div>

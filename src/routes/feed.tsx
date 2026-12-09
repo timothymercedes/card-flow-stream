@@ -49,6 +49,9 @@ import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { HomeVaultDiscovery } from '@/components/HomeVaultDiscovery';
 import { VaultGroupCard } from "@/components/CompactAnnouncement";
 import { CommunityActivityPreview } from '@/components/CommunityActivityPreview';
+import { PbHubBadge } from '@/components/CompactAnnouncement';
+import { usePbHubPosts } from '@/hooks/usePbHubPosts';
+import { pbHubCaption } from '@/lib/pbHubActivity';
 import { groupVaultActivity, type CommunityActivityPost, type VaultActivityGroup } from '@/lib/communityActivity';
 
 export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
@@ -78,6 +81,7 @@ function Feed() {
     } });
   const feed = useCommunityFeed(user?.id, debouncedSearch, view === 'following' ? (following.data ?? []) : null);
   const posts = feed.posts;
+  const hubPosts = usePbHubPosts(feed.posts);
   // One compact announcement per member for their Public Vault activity; the other posts of that group are folded into it.
   const { vaultGroups, vaultFolded } = useMemo(() => {
     const groups = new Map<string, VaultActivityGroup<Post>>(), folded = new Set<string>();
@@ -596,10 +600,11 @@ function Feed() {
             if (vaultGroup) return <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="scroll-mt-24"><VaultGroupCard group={vaultGroup} /></div>;
             const mine = user?.id === p.user_id;
             const isEditing = editingId === p.id;
+            const isHub = !!p.activity_source_id && hubPosts.has(p.activity_source_id);
             return (
               <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="pb-panel relative scroll-mt-24 p-4">
                   <div className="flex items-center justify-between">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{p.activity_kind && <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">Automatic activity</span>}{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{p.activity_kind && (isHub ? <PbHubBadge /> : <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">Automatic activity</span>)}{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
                   <div className="flex items-center gap-1">
                     {user && !mine && <button type="button" onClick={() => setHidden(p.id, true)} aria-label={tx("Hide this post")} title={tx("Hide this post")} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><EyeOff className="h-3.5 w-3.5" /></button>}
                     <button onClick={() => openHistory(p)} aria-label="Post history" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>
@@ -629,9 +634,9 @@ function Feed() {
                     </div>
                   </div>
                 ) : (
-                  <FeedCaption text={p.caption} />
+                  <FeedCaption text={isHub ? pbHubCaption(p.caption) : p.caption} />
                 )}
-                {p.activity_kind ? <CommunityActivityPreview post={p} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} /> : null}
+                {p.activity_kind ? <CommunityActivityPreview post={p} hub={isHub} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} /> : null}
                 {p.image_url && !p.activity_kind && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}

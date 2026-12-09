@@ -35,8 +35,8 @@ function Row({ option, onPick }: { option: CreateOption; onPick?: () => void }) 
 }
 
 /**
- * The universal Create button: a gold "+ Create" with a dropdown on computers and a compact gold plus
- * with a bottom sheet on phones. Options come from createOptions, so members only see what they may use.
+ * The universal Create button: a gold "+ Create" with a dropdown on computers and the same
+ * named button with a bottom sheet on phones (owner rule: never a bare plus). Options come from createOptions, so members only see what they may use.
  */
 export function CreateMenu({ isSeller }: { isSeller: boolean }) {
   const [sheet, setSheet] = useState(false);
@@ -60,8 +60,8 @@ export function CreateMenu({ isSeller }: { isSeller: boolean }) {
       </div>
       <div className="md:hidden">
         <Sheet open={sheet} onOpenChange={setSheet}>
-          <SheetTrigger aria-label={t("create.title")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-sm">
-            <Plus className="h-5 w-5" aria-hidden="true" />
+          <SheetTrigger data-testid="create-button-phone" className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-gold px-3 text-xs font-bold text-gold-foreground shadow-sm">
+            <Plus className="h-4 w-4" aria-hidden="true" /> {t("create.title")}
           </SheetTrigger>
           <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]">
             <SheetHeader><SheetTitle>{t("create.title")}</SheetTitle></SheetHeader>

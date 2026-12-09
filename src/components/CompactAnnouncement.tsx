@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Gem } from "lucide-react";
+import { Gem, Store } from "lucide-react";
+import { pbHubCaption } from "@/lib/pbHubActivity";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { SocialEngagement } from "@/components/SocialEngagement";
 import { TimeAgo } from "@/components/PageKit";
@@ -67,6 +68,11 @@ export function VaultGroupCard<P extends CommunityActivityPost & { id: string; u
   );
 }
 
+/** Marks official PB Hub store news in the Community Feed and on Home. */
+export function PbHubBadge() {
+  return <span data-testid="pb-hub-badge" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25"><Store className="h-3 w-3" aria-hidden="true" />PB Hub</span>;
+}
+
 const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"], [/^\/shows\//, "View Show"], [/^\/seller\//, "View Store"], [/^\/vault\//, "View Vault"], [/^\/rewards/, "View Rewards"]];
 
 /**
@@ -74,17 +80,18 @@ const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"],
  * item) in the same compact layout, also when it is about a single item: small picture, the member's own
  * picture and name, the sentence and one button to the exact destination. Never a full-size post picture.
  */
-export function ActivityCard<P extends CommunityActivityPost & { id: string; user_id: string; username: string; created_at: string; caption: string; image_url: string | null; allow_comments?: boolean }>({ post, engagement = true }: { post: P; engagement?: boolean }) {
+export function ActivityCard<P extends CommunityActivityPost & { id: string; user_id: string; username: string; created_at: string; caption: string; image_url: string | null; allow_comments?: boolean }>({ post, engagement = true, hub = false }: { post: P; engagement?: boolean; /** The post is about a PB Hub product. */ hub?: boolean }) {
   const href = safeCommunityActivityHref(post.activity_href), image = safeCommunityActivityImage(post.image_url);
-  const label = ACTIVITY_ACTIONS.find(([re]) => href && re.test(href))?.[1] ?? "Open";
+  const label = hub ? "View in PB Hub" : ACTIVITY_ACTIONS.find(([re]) => href && re.test(href))?.[1] ?? "Open";
   const thumb = image ? <AnnouncementThumb src={image} alt="" /> : null;
   return (
     <CompactAnnouncement
-      testId="activity-announcement"
+      testId={hub ? "pb-hub-announcement" : "activity-announcement"}
+      badge={hub ? <PbHubBadge /> : undefined}
       avatar={<FeedAuthorAvatar userId={post.user_id} username={post.username} />}
       name={<Link to="/@{$username}" params={{ username: post.username }} className="text-primary">@{post.username}</Link>}
       when={post.created_at}
-      text={post.caption}
+      text={hub ? pbHubCaption(post.caption) : post.caption}
       thumbs={thumb ? [href ? <a key="thumb" href={href} aria-label={label}>{thumb}</a> : <span key="thumb">{thumb}</span>] : []}
       action={href ? <a href={href} className={ACTION}>{label}</a> : null}
       footer={engagement ? <SocialEngagement source="feed" postId={post.id} allowComments={post.allow_comments ?? true} /> : undefined}

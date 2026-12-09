@@ -73,3 +73,5 @@
 - Home sections scroll sideways through the home-rail marker (HOME_RAIL/HOME_ROW constants); HomeSection finds the rail and shows the arrow buttons, so a new section only needs those classes and must never wrap into a grid.
 - The full Public Vault page mounts HomeVaultDiscovery with to={null} (never undefined, which falls back to the Home preview and its five-item cap) and asks the server for the full list; its department chips come from VAULT_DEPARTMENTS/vaultDepartment so every kind of item has a place, and VaultItemCard opens its own details dialog from the picture or name.
 - The Home Community row reads further feed pages until it has eight entries, because one member's burst of Vault posts folds into a single card and left the row nearly empty.
+- The Create button always shows the word "Create" beside the plus, on phones too (owner rule); it stays one 44px-high pill so the phone top bar never wraps.
+- PB Hub product posts in Community are the ordinary automatic merchandise posts; usePbHubPosts only looks up which ones are PB Hub to add the PB Hub badge and wording, so a failed lookup never hides a post and no second posting path exists.

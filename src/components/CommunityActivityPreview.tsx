@@ -5,17 +5,17 @@ import { tx, useTxLanguage } from "@/lib/phase2Text";
 const ICONS = { vault_announcement: Gem, vault_item: Gem, trade: Repeat2, show: CalendarDays, seller: Store, achievement: Trophy, merchandise: Package };
 
 /** A public-safe automatic post preview. It opens the real destination rather than only enlarging the picture. */
-export function CommunityActivityPreview({ post }: { post: CommunityActivityPost & { caption: string; image_url: string | null } }) {
+export function CommunityActivityPreview({ post, hub = false }: { post: CommunityActivityPost & { caption: string; image_url: string | null }; /** The post is about a PB Hub product. */ hub?: boolean }) {
   useTxLanguage();
   const href = safeCommunityActivityHref(post.activity_href);
   if (!post.activity_kind || !href) return null;
   const Icon = ICONS[post.activity_kind as keyof typeof ICONS] ?? Sparkles;
   const image = safeCommunityActivityImage(post.image_url);
   return (
-    <a href={href} className="group mt-3 block overflow-hidden rounded-xl border border-primary/25 bg-primary/5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={tx("Open automatic activity")}>
+    <a href={href} className="group mt-3 block overflow-hidden rounded-xl border border-primary/25 bg-primary/5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={hub ? tx("View in PB Hub") : tx("Open automatic activity")}>
       <span className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 text-sm font-bold text-primary">
         {image && <img src={image} alt={post.caption} loading="lazy" decoding="async" className="h-14 w-11 shrink-0 rounded-md bg-muted object-contain ring-1 ring-border" data-testid="activity-thumb" />}
-        <span className="inline-flex min-w-0 flex-1 items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{tx("Open activity")}</span>
+        <span className="inline-flex min-w-0 flex-1 items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{hub ? tx("View in PB Hub") : tx("Open activity")}</span>
         <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
       </span>
     </a>
