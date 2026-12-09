@@ -150,8 +150,15 @@ it is not a production recovery option because restoring old permissions would r
   Before/after: every existing record count unchanged (8 orders, 3 offers, 18 giveaways, 14 receipts, 6 cancellation
   requests, 1 tip, 8 spins); the six existing functions the package relies on byte-for-byte unchanged; +6 guard
   functions and +6 triggers only; no browser role can call the guards directly.
-- **Held:** parts 3, 10, 6, 7, 11. Read from the public site's own files on Dec 9: it does not yet contain app
-  changes A–D (`draw_giveaway_winner`, `spin_live_wheel`, `spin_break_wheel` absent). Applying these five before
-  the site is published would make the public Giveaway Draw and Break reveal refuse. They wait on the owner's
-  publish decision; apply in the order 3, 10, 6, 7, 11 right after publishing.
+- **Applied Dec 9 2026, 00:27-00:36 UTC** (owner chose "Apply now, publish later"): part 3 as `0147`, part 10 as
+  `0148`, part 6 as `0149`, part 7 as `0150`, part 11 as `0151`, in that order; each file identical to the rehearsed
+  one (comments and blank lines aside). After all eleven: every existing record count unchanged (8 orders, 3 offers,
+  18 giveaways, 14 receipts, 6 cancellation requests, 1 tip, 8 spins, 17 profiles); the five new record tables are
+  empty; visitors can call only `read_break_wheel`; no browser role can call a guard or internal step; the faulty
+  wheel rule is gone; the seven existing functions the package relies on are byte-for-byte unchanged.
+- **Public site until it is published:** read from its own files on Dec 9, it does not contain app changes A-D, so
+  its Giveaway Draw (winner write) and Break reveal are refused there. Preview has the matching buttons.
+- **Still to do after publishing:** Owner authorises redraw approvers in Admin -> Giveaway Redraws; one signed-in
+  giveaway (draw, prize order, redraw request, decision), one prize wheel spin and one Break reveal on a private
+  test show with test accounts.
 - Not exercised on screen: no forged write was attempted against real records.

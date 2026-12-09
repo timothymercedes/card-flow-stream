@@ -2346,6 +2346,64 @@ export type Database = {
           },
         ]
       }
+      break_wheel_draws: {
+        Row: {
+          dismissed_at: string | null
+          ends_at: string
+          host_id: string
+          id: string
+          order_id: string | null
+          outcome: string | null
+          preview: boolean
+          request_id: string
+          settled_at: string | null
+          slot_label: string
+          slot_number: number
+          slots: NonNullable<Json>
+          started_at: string
+          stream_id: string
+          winner_id: string | null
+          winner_username: string
+        }
+        ComputedFields: never
+        Insert: {
+          dismissed_at?: string | null
+          ends_at: string
+          host_id: string
+          id?: string
+          order_id?: string | null
+          outcome?: string | null
+          preview: boolean
+          request_id: string
+          settled_at?: string | null
+          slot_label: string
+          slot_number: number
+          slots: NonNullable<Json>
+          started_at?: string
+          stream_id: string
+          winner_id?: string | null
+          winner_username: string
+        }
+        Update: {
+          dismissed_at?: string | null
+          ends_at?: string
+          host_id?: string
+          id?: string
+          order_id?: string | null
+          outcome?: string | null
+          preview?: boolean
+          request_id?: string
+          settled_at?: string | null
+          slot_label?: string
+          slot_number?: number
+          slots?: NonNullable<Json>
+          started_at?: string
+          stream_id?: string
+          winner_id?: string | null
+          winner_username?: string
+        }
+        Relationships: []
+      }
       buyer_payment_methods: {
         Row: {
           brand: string | null
@@ -14719,6 +14777,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      dismiss_break_wheel: {
+        Args: { _draw_id: string; _stream_id: string }
+        Returns: Json
+      }
       dispute_caller_role: {
         Args: {
           p_dispute: Omit<
@@ -15390,6 +15452,7 @@ export type Database = {
         Returns: string
       }
       rate_limit_card_scan: { Args: { _user_id: string }; Returns: Json }
+      read_break_wheel: { Args: { _stream_id: string }; Returns: Json }
       rearm_next_round: { Args: { _stream_id: string }; Returns: Json }
       recalc_seller_trust: {
         Args: { _user_id: string }
@@ -15821,6 +15884,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      settle_break_wheel: {
+        Args: { _draw_id: string; _stream_id: string }
+        Returns: Json
+      }
       settle_live_wheel_spin: { Args: { _wheel_id: string }; Returns: Json }
       shipping_status_rank: {
         Args: { _s: Database["public"]["Enums"]["shipping_status"] }
@@ -15858,6 +15925,10 @@ export type Database = {
       social_users_unblocked: { Args: { _owner: string }; Returns: boolean }
       soft_delete_post: { Args: { _post_id: string }; Returns: undefined }
       soft_delete_story: { Args: { _story_id: string }; Returns: undefined }
+      spin_break_wheel: {
+        Args: { _request_id: string; _stream_id: string }
+        Returns: Json
+      }
       spin_collection_wheel: {
         Args: { _context_key: string; _context_label?: string }
         Returns: {

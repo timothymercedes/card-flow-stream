@@ -971,4 +971,5 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
   - [ ] Native iOS/Android check of account saving (needed before P2-4 counts as fully verified)
 
 - [x] Security package parts 1, 2, 4, 5, 8, 9 applied live (Dec 9).
-- [ ] Security package parts 3, 10, 6, 7, 11 — waits on the owner's publish decision (public site lacks the matching Draw/Spin buttons).
+- [x] Security package parts 3, 10, 6, 7, 11 applied live (Dec 9, owner chose apply now, publish later).
+- [ ] Waits on the owner publishing: public Giveaway Draw and Break reveal work again; then signed-in giveaway, wheel and Break check on a private test show.

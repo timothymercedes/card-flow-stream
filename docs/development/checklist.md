@@ -295,5 +295,5 @@ offer-security-patch (emergency security package, 11 parts), master-platform (Ph
 | 5 | Insurance claims | **Live** |
 | 8 | Cancellation requests | **Live** |
 | 9 | Live sale receipts | **Live** |
-| 3, 10, 6 | Giveaway draw, prize orders, redraws | Tested in isolation; held until the site is published (public Draw button would stop otherwise) |
-| 7, 11 | Prize wheel, Break Wheel | Tested in isolation; held for the same reason |
+| 3, 10, 6 | Giveaway draw, prize orders, redraws | **Live** (00:36 UTC). Public site's old Draw button is refused until published; not yet tried on screen |
+| 7, 11 | Prize wheel, Break Wheel | **Live** (00:36 UTC). Public site's old Break reveal is refused until published; not yet tried on screen |
