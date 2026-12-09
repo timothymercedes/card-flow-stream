@@ -1,3 +1,4 @@
+import { OrderStatusPill } from "@/components/OrderStatusPill";
 import { PageTitle } from "@/components/PageKit";
 import { managedStorageUpload } from "@/lib/uploadTasks";
 import { Package as HeroIcon } from "lucide-react";
@@ -229,10 +230,7 @@ function Orders() {
                       </Link>
                     )}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <PayBadge s={pay} />
-                      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold capitalize">
-                        <ShipIcon s={o.status} /> {o.status}
-                      </span>
+                      <OrderStatusPill order={o} viewer="buyer" />
                       {o.stream_id && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400" title="Winning bid recorded server-side">
                           ✓ Verified bid

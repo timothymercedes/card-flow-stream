@@ -13,9 +13,9 @@ export function CommunityActivityPreview({ post }: { post: CommunityActivityPost
   const image = safeCommunityActivityImage(post.image_url);
   return (
     <a href={href} className="group mt-3 block overflow-hidden rounded-xl border border-primary/25 bg-primary/5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={tx("Open automatic activity")}>
-      {image && <div className="aspect-[16/9] max-h-72 overflow-hidden bg-muted"><img src={image} alt={post.caption} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" /></div>}
       <span className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 text-sm font-bold text-primary">
-        <span className="inline-flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{tx("Open activity")}</span>
+        {image && <img src={image} alt={post.caption} loading="lazy" decoding="async" className="h-14 w-11 shrink-0 rounded-md bg-muted object-contain ring-1 ring-border" data-testid="activity-thumb" />}
+        <span className="inline-flex min-w-0 flex-1 items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{tx("Open activity")}</span>
         <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
       </span>
     </a>

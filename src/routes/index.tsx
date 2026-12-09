@@ -70,6 +70,8 @@ function Home() {
   const onTrendingShown = useCallback((ids: string[]) => claim("trending", ids.map((id) => `listing:${id}`)), [claim]);
   const onMarketShown = useCallback((keys: string[]) => claim("market", keys), [claim]);
   const onHubShown = useCallback((keys: string[]) => claim("hub", keys), [claim]);
+  const onCommunityShown = useCallback((keys: string[]) => claim("community", keys), [claim]);
+  const takenForVault = useMemo(() => takenBefore(claims, "vault"), [claims]);
   const takenForMarket = useMemo(() => takenBefore(claims, "market"), [claims]);
   const takenForHub = useMemo(() => takenBefore(claims, "hub"), [claims]);
   const shownListingIds = useMemo(() => [...takenBefore(claims, "recommended")].flatMap((k) => (k.startsWith("listing:") ? [k.slice(8)] : [])), [claims]);
@@ -98,7 +100,7 @@ function Home() {
           ))}
         </div>
       ) : <StoryRail gold label="Stories" />;
-      case "community": return <HomeSocialPreview />;
+      case "community": return <HomeSocialPreview onShown={onCommunityShown} />;
       case "reels": return <HomeReels limit={8} />;
       case "trending": return <HomeTrendingMarket onShown={onTrendingShown} sample={fx?.trending} />;
       case "live": return <HomeLiveNow interests={interests} sample={fx?.live} />;
@@ -106,7 +108,7 @@ function Home() {
       case "hub": return <HomePbHub sample={fx?.hub} taken={takenForHub} onShown={onHubShown} />;
       case "sold": return <HomeRecentlySold sample={fx?.sold} />;
       case "recommended": return <HomeRecommended interests={interests} exclude={fx ? [] : shownListingIds} sample={fx?.recommended} />;
-      case "vault": return <HomePublicVault sample={fx?.vault} />;
+      case "vault": return <HomePublicVault sample={fx?.vault} taken={takenForVault} />;
     }
   };
 

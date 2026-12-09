@@ -4,6 +4,18 @@
  */
 export const OFFER_PAY_WINDOW_MINUTES = 30;
 export type ReleaseReason = "buyer_cancelled" | "expired";
+/** The buyer is reminded once when this many minutes of the payment window are left. */
+export const OFFER_REMINDER_MINUTES = 5;
+
+/** True while an unpaid accepted offer is inside its last five minutes (never before, never after the window). */
+export function offerReminderDue(acceptedAtMs: number, nowMs: number): boolean {
+  if (!Number.isFinite(acceptedAtMs)) return false;
+  const left = acceptedAtMs + OFFER_PAY_WINDOW_MINUTES * 60_000 - nowMs;
+  return left > 0 && left <= OFFER_REMINDER_MINUTES * 60_000;
+}
+
+/** Where the reminder opens: the buyer's own offer row on My Offers. Also the key that stops a second reminder. */
+export const offerReminderLink = (offerId: string) => `/offers#my-offer-${offerId}`;
 
 /** The moment the payment window was switched on (server setting), or null when it is off or unreadable. */
 export function parseExpiryStart(setting: string | null | undefined): number | null {

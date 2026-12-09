@@ -1222,3 +1222,6 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
   object-fit: contain;
   color-scheme: dark;
 }
+
+/* The exact offer, order or saved item a notice opened: a short-lived outline so it is easy to spot. */
+[data-notice-highlight="true"] { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 0.75rem; }

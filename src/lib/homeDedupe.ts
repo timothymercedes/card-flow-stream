@@ -27,7 +27,7 @@ export function listingKeys(l: { id: string; seller_id?: string | null; title?: 
 }
 
 /** Which sections place their content first. A section only avoids what earlier sections in this list show. */
-export const HOME_CLAIM_ORDER = ["trending", "market", "hub", "recommended"] as const;
+export const HOME_CLAIM_ORDER = ["community", "trending", "market", "hub", "recommended", "vault"] as const;
 export type HomeClaimSection = (typeof HOME_CLAIM_ORDER)[number];
 export type HomeClaims = Partial<Record<HomeClaimSection, string[]>>;
 

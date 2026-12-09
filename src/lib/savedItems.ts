@@ -48,3 +48,33 @@ export function savedReelParts(itemId: string): { postId: string; mediaId: strin
   const m = /^([0-9a-f-]{36}):([0-9a-f-]{36})$/i.exec(itemId);
   return m ? { postId: m[1]!, mediaId: m[2]! } : null;
 }
+
+/** What a saved item costs and whether it can still be had, read fresh each time the Saved Center opens. */
+export type SavedStatus = { price: string | null; label: string; tone: "ok" | "muted" };
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export function savedListingStatus(l: { price?: number | string | null; buy_now_price?: number | string | null; quantity?: number | null; sold_count?: number | null; closed_at?: string | null }): SavedStatus {
+  const amount = Number(l.buy_now_price ?? l.price ?? 0);
+  const price = amount > 0 ? dollars(Math.round(amount * 100)) : null;
+  const left = Math.max(0, Number(l.quantity ?? 1) - Number(l.sold_count ?? 0));
+  if (l.closed_at || left <= 0) return { price, label: "Sold out", tone: "muted" };
+  return { price, label: left > 1 ? `${left} available` : "Available", tone: "ok" };
+}
+
+export function savedBazaarStatus(variants: readonly { price_cents: number; quantity: number; is_active: boolean; available?: boolean }[]): SavedStatus {
+  const live = variants.filter((v) => v.is_active && v.available !== false);
+  const stocked = live.filter((v) => v.quantity > 0);
+  const prices = (stocked.length ? stocked : live).map((v) => v.price_cents).filter((c) => c > 0);
+  const low = prices.length ? Math.min(...prices) : null;
+  const price = low === null ? null : new Set(prices).size > 1 ? `From ${dollars(low)}` : dollars(low);
+  if (!live.length) return { price: null, label: "Unavailable", tone: "muted" };
+  return stocked.length ? { price, label: "In stock", tone: "ok" } : { price, label: "Sold out", tone: "muted" };
+}
+
+export function savedVaultStatus(card: { askingCents?: number | null; acceptsOffers?: boolean | null; acceptsTrades?: boolean | null; openForTrade?: boolean | null }): SavedStatus {
+  const price = typeof card.askingCents === "number" && card.askingCents > 0 ? dollars(card.askingCents) : null;
+  if (price) return { price, label: "For sale", tone: "ok" };
+  if (card.acceptsOffers) return { price: null, label: "Open to offers", tone: "ok" };
+  if (card.openForTrade || card.acceptsTrades) return { price: null, label: "Open for trade", tone: "ok" };
+  return { price: null, label: "On display — not for sale", tone: "muted" };
+}

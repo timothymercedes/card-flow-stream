@@ -2,7 +2,7 @@
 // Order of work: check the offer, close every open payment page with the payment provider, and only then let the
 // database function release the listing. A payment that was taken, or is on its way, always stops the release.
 import {
-  OFFER_PAY_WINDOW_MINUTES, checkoutVerdict, intentBlocksRelease, parseExpiryStart, releaseFailureFromDb, sessionsForOrders,
+  OFFER_PAY_WINDOW_MINUTES, OFFER_REMINDER_MINUTES, offerReminderDue, offerReminderLink, checkoutVerdict, intentBlocksRelease, parseExpiryStart, releaseFailureFromDb, sessionsForOrders,
   type CheckoutSessionLike, type ReleaseFailure, type ReleaseReason,
 } from "./acceptedOfferRelease";
 
@@ -132,6 +132,47 @@ export async function expireDueAcceptedOffers(admin: Db, opts: { nowMs?: number;
       out.kept[r.code] = (out.kept[r.code] ?? 0) + 1;
       if (r.code === "not_enabled") break;
     }
+  }
+  return out;
+}
+
+export type ReminderSweep = { enabled: boolean; checked: number; reminded: number };
+
+/**
+ * The five-minute reminder: a buyer whose accepted offer is still unpaid with five minutes left is told once,
+ * with a link to that exact offer. Same switch as the timed release, never for an offer accepted before it,
+ * never for an order that is paid or no longer waiting, and a repeat run finds the earlier notice and stays silent.
+ */
+export async function remindUnpaidAcceptedOffers(admin: Db, opts: { nowMs?: number; setting?: string | null } = {}): Promise<ReminderSweep> {
+  const nowMs = opts.nowMs ?? Date.now();
+  const start = parseExpiryStart(opts.setting === undefined ? process.env["ACCEPTED_OFFER_EXPIRY_FROM"] : opts.setting);
+  const out: ReminderSweep = { enabled: start !== null, checked: 0, reminded: 0 };
+  if (start === null) return out;
+  const oldest = new Date(Math.max(start, nowMs - OFFER_PAY_WINDOW_MINUTES * 60_000)).toISOString();
+  const newest = new Date(nowMs - (OFFER_PAY_WINDOW_MINUTES - OFFER_REMINDER_MINUTES) * 60_000).toISOString();
+  const { data: listings } = await admin.from("listings").select("id,title,closed_winner_id,closed_at")
+    .eq("closed_by", "offer").gte("closed_at", oldest).lte("closed_at", newest).limit(200);
+  const held = ((listings ?? []) as Array<{ id: string; title: string | null; closed_winner_id: string | null; closed_at: string }>)
+    .filter((l) => !!l.closed_winner_id && offerReminderDue(Date.parse(l.closed_at), nowMs));
+  if (!held.length) return out;
+  const ids = held.map((l) => l.id);
+  const [{ data: orders }, { data: offers }] = await Promise.all([
+    admin.from("orders").select("listing_id,buyer_id,payment_status").in("listing_id", ids),
+    admin.from("offers").select("id,listing_id,buyer_id").in("listing_id", ids).eq("status", "accepted"),
+  ]);
+  for (const l of held) {
+    const mine = ((orders ?? []) as Array<{ listing_id: string; buyer_id: string; payment_status: string }>).filter((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
+    // Only an order that is still simply waiting for payment gets a reminder.
+    if (!mine.length || mine.some((o) => o.payment_status !== "awaiting_payment")) continue;
+    const offer = ((offers ?? []) as Array<{ id: string; listing_id: string; buyer_id: string }>).find((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
+    if (!offer) continue;
+    out.checked++;
+    const link = offerReminderLink(offer.id);
+    const { data: sent } = await admin.from("notifications").select("id").eq("user_id", offer.buyer_id).eq("link", link).limit(1);
+    if (sent?.length) continue;
+    const { error } = await admin.rpc("notify_user", { _user_id: offer.buyer_id, _type: "offer", _category: "bids",
+      _body: `About 5 minutes left to pay for your accepted offer on "${l.title ?? "your item"}". After that it goes back on sale.`, _link: link });
+    if (error) console.error("accepted offer reminder failed", error); else out.reminded++;
   }
   return out;
 }

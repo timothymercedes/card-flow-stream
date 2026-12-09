@@ -10,6 +10,7 @@ export function noticeTarget(type: string, link: string | null): NoticeTarget | 
   const [path = "", hash] = link.split("#");
   if (hash) return { to: path, hash };
   if (type === "offer") {
+    if (/^\/market\/[0-9a-f-]{36}$/i.test(path)) return { to: path, hash: "offer" }; // the offer itself on its listing
     if (path === "/store") return { to: "/store", hash: "offers" };          // seller: Offers & Sales
     if (path === "/orders") return { to: "/offers", hash: "offers-sent" };    // buyer: My Offers
     if (path === "/vault") return { to: "/offers", hash: "offers-received" }; // Vault owner: offers received

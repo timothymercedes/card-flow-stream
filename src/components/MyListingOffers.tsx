@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { OfferCountdown } from "@/components/OfferCountdown";
 import { OfferHistory } from "@/components/OfferHistory";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
+import { useHashHighlight } from "@/hooks/useHashHighlight";
 import { buyerAnswerCounter, buyerCounterOffer, getMyListingOffers } from "@/lib/listingCounter.functions";
 import { cancelAcceptedOffer } from "@/lib/acceptedOfferCheckout.functions";
 import { buyerCounterCheck, type BuyerOfferRow, type BuyerOfferState } from "@/lib/listingCounter";
@@ -58,6 +59,9 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
     } catch { toast.error(tx("That did not go through. Nothing was changed and you were not charged.")); }
     finally { setBusy(null); void refresh(); }
   }
+
+  // A notice about one offer opens this list at that offer.
+  useHashHighlight(rows && rows.length ? rows : null);
 
   if (rows === null) return null;
   if (failed) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Your Marketplace offers could not be loaded. Please refresh.")}</p>;

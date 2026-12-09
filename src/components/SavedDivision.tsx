@@ -1,3 +1,5 @@
+import { savedBazaarStatus, savedListingStatus, savedVaultStatus } from "@/lib/savedItems";
+import { tx } from "@/lib/phase2Text";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -108,7 +110,7 @@ export function SavedDivision({ source, label, fallback }: { source: SavedItemSo
   const hub = useQuery({
     queryKey: ["saved-hub-products", hubIds.join(",")], enabled: status === "on" && hubIds.length > 0, retry: false, staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("listings").select("id,title,image_url,price,buy_now_price").in("id", hubIds).eq("channel", "pb_store").eq("visibility", "public");
+      const { data, error } = await supabase.from("listings").select("id,title,image_url,price,buy_now_price,quantity,sold_count,closed_at").in("id", hubIds).eq("channel", "pb_store").eq("visibility", "public");
       if (error) throw new Error("unavailable");
       return data ?? [];
     },
@@ -147,13 +149,15 @@ export function SavedDivision({ source, label, fallback }: { source: SavedItemSo
           const link = savedItemLink(source, row.item_id, card ? { id: card.ownerId, username: card.ownerName } : undefined);
           const image = product?.images[0] ?? card?.imageUrl ?? hubItem?.image_url;
           const name = product?.title ?? hubItem?.title ?? (card?.name || undefined);
+          // Today's price and availability, from the same fresh read that found the item.
+          const state = product ? savedBazaarStatus(product.bazaar_product_variants ?? []) : hubItem ? savedListingStatus(hubItem) : card ? savedVaultStatus(card) : null;
           return (
             <li key={row.item_id} data-testid="saved-division-item" className="pb-card flex min-w-0 gap-3 p-3">
               {image && <img src={image} alt="" loading="lazy" decoding="async" className="size-16 shrink-0 rounded-md bg-muted object-contain" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{name ?? (gone ? t("saved.gone") : t(`saved.item.${source}`))}</p>
                 {!gone && card?.ownerName && <p className="mt-0.5 truncate text-xs text-muted-foreground">@{card.ownerName}{source === "trade" ? " · Open for trade" : ""}</p>}
-                {!gone && hubItem && Number(hubItem.buy_now_price ?? hubItem.price ?? 0) > 0 && <p className="mt-0.5 text-xs font-bold text-primary">${Number(hubItem.buy_now_price ?? hubItem.price).toFixed(2)}</p>}
+                {!gone && state && <p className="mt-0.5 text-xs" data-testid="saved-status">{state.price && <span className="font-bold text-primary">{state.price} · </span>}<span className={state.tone === "ok" ? "font-semibold text-primary" : "font-semibold text-muted-foreground"}>{tx(state.label)}</span></p>}
                 <p className="mt-0.5 text-[11px] text-muted-foreground">{t("saved.savedWhen")} <TimeAgo iso={row.created_at} /></p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {link && !gone && <Button asChild size="sm" variant="outline"><Link to={link.to as never} params={(link.params ?? {}) as never} search={(link.search ?? {}) as never} {...(link.hash ? { hash: link.hash } : {})}>{t("saved.open")}</Link></Button>}

@@ -13681,6 +13681,46 @@ export type Database = {
         }
         Relationships: []
       }
+      vault_acquisitions: {
+        Row: {
+          buyer_id: string
+          card_id: string
+          created_at: string
+          id: string
+          order_id: string
+          seller_id: string | null
+          settled_at: string | null
+          source_card_id: string | null
+          state: string
+          unit: number
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          card_id: string
+          created_at?: string
+          id?: string
+          order_id: string
+          seller_id?: string | null
+          settled_at?: string | null
+          source_card_id?: string | null
+          state?: string
+          unit: number
+        }
+        Update: {
+          buyer_id?: string
+          card_id?: string
+          created_at?: string
+          id?: string
+          order_id?: string
+          seller_id?: string | null
+          settled_at?: string | null
+          source_card_id?: string | null
+          state?: string
+          unit?: number
+        }
+        Relationships: []
+      }
       vault_card_hearts: {
         Row: {
           card_id: string

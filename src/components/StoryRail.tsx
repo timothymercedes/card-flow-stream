@@ -42,7 +42,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false }: 
   return (
     <>
       {variant === "cards" ? (
-        <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1" role="list" aria-label={label || "Stories"}>
+        <div className="home-rail no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1" role="list" aria-label={label || "Stories"}>
           <div role="listitem" className="shrink-0 snap-start">
             <button aria-label="Add story" onClick={() => { if (requireAuth("post a story")) setCompose(true); }}
               className="pb-card flex h-36 w-24 flex-col items-center justify-center gap-2 bg-linear-to-b from-primary/15 to-card text-center sm:h-44 sm:w-28">
@@ -75,7 +75,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false }: 
           })}
         </div>
       ) : (
-        <div className={`no-scrollbar flex gap-3 overflow-x-auto ${gold ? "" : "mb-3 pb-2"}`} role="list" aria-label={label || "Stories"}>
+        <div className={`home-rail no-scrollbar flex gap-3 overflow-x-auto ${gold ? "" : "mb-3 pb-2"}`} role="list" aria-label={label || "Stories"}>
           {!user && !userId && (
             <button onClick={() => requireAuth("post a story")} className="flex flex-shrink-0 flex-col items-center gap-1" aria-label="Add story">
               <span className={`flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-dashed ${gold ? "border-gold/70" : "border-primary"}`}><Plus className={`h-6 w-6 ${gold ? "text-gold" : "text-primary"}`} /></span>

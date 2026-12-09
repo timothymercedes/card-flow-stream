@@ -67,6 +67,7 @@ function StatusIcon({ s }: { s: string }) {
   return <Package className="h-4 w-4 text-muted-foreground" />;
 }
 
+import { OrderStatusPill } from "@/components/OrderStatusPill";
 function PaymentStatusBadge({ s }: { s: string }) {
   const map: Record<string, { l: string; cls: string }> = {
     awaiting_payment: { l: "Awaiting", cls: "bg-amber-500/15 text-amber-400" },
@@ -805,10 +806,7 @@ function SellerHub() {
                         <p className="text-[10px] text-muted-foreground">Fee ${fee.toFixed(2)} · Net <span className="font-bold text-primary">${net.toFixed(2)}</span></p>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold capitalize">
-                          <StatusIcon s={o.status} /> {o.status}
-                        </span>
-                        <PaymentStatusBadge s={o.payment_status} />
+                        <OrderStatusPill order={o} viewer="seller" />
                       </div>
                     </div>
                     <p className="mt-2 text-[11px] text-muted-foreground">

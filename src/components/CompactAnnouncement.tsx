@@ -4,7 +4,7 @@ import { Gem } from "lucide-react";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { SocialEngagement } from "@/components/SocialEngagement";
 import { TimeAgo } from "@/components/PageKit";
-import { vaultGroupText, type CommunityActivityPost, type VaultActivityGroup } from "@/lib/communityActivity";
+import { safeCommunityActivityHref, safeCommunityActivityImage, vaultGroupText, type CommunityActivityPost, type VaultActivityGroup } from "@/lib/communityActivity";
 
 /** A small picture inside a compact announcement: about 44px wide, the item's own proportions kept. */
 export function AnnouncementThumb({ src, alt }: { src: string | null; alt: string }) {
@@ -63,6 +63,31 @@ export function VaultGroupCard<P extends CommunityActivityPost & { id: string; u
       extra={group.extra}
       action={<Link {...open} className={ACTION}>View Vault</Link>}
       footer={engagement ? <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments ?? true} /> : undefined}
+    />
+  );
+}
+
+const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"], [/^\/shows\//, "View Show"], [/^\/seller\//, "View Store"], [/^\/vault\//, "View Vault"], [/^\/rewards/, "View Rewards"]];
+
+/**
+ * Any other automatic announcement (shared merchandise, a scheduled show, a new store, an achievement, a trade
+ * item) in the same compact layout, also when it is about a single item: small picture, the member's own
+ * picture and name, the sentence and one button to the exact destination. Never a full-size post picture.
+ */
+export function ActivityCard<P extends CommunityActivityPost & { id: string; user_id: string; username: string; created_at: string; caption: string; image_url: string | null; allow_comments?: boolean }>({ post, engagement = true }: { post: P; engagement?: boolean }) {
+  const href = safeCommunityActivityHref(post.activity_href), image = safeCommunityActivityImage(post.image_url);
+  const label = ACTIVITY_ACTIONS.find(([re]) => href && re.test(href))?.[1] ?? "Open";
+  const thumb = image ? <AnnouncementThumb src={image} alt="" /> : null;
+  return (
+    <CompactAnnouncement
+      testId="activity-announcement"
+      avatar={<FeedAuthorAvatar userId={post.user_id} username={post.username} />}
+      name={<Link to="/@{$username}" params={{ username: post.username }} className="text-primary">@{post.username}</Link>}
+      when={post.created_at}
+      text={post.caption}
+      thumbs={thumb ? [href ? <a key="thumb" href={href} aria-label={label}>{thumb}</a> : <span key="thumb">{thumb}</span>] : []}
+      action={href ? <a href={href} className={ACTION}>{label}</a> : null}
+      footer={engagement ? <SocialEngagement source="feed" postId={post.id} allowComments={post.allow_comments ?? true} /> : undefined}
     />
   );
 }

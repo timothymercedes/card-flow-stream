@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
+import { VaultIncoming } from "@/components/VaultIncoming";
 import { searchTcgCatalog } from "@/lib/catalogReads.functions";
 import { propagateIdentityPrice, resolveMasterIdentity } from "@/lib/cardIdentity.functions";
 import { useAuth } from "@/hooks/useAuth";
@@ -695,7 +696,7 @@ function Vault() {
   async function load() {
     if (!user) return;
     const [{ data }, { data: vs }] = await Promise.all([
-      readOwnVault<any[]>(supabase, (src) => src.select("*").eq("user_id", user.id).neq("status", "sold").order("created_at", { ascending: false })),
+      readOwnVault<any[]>(supabase, (src) => src.select("*").eq("user_id", user.id).not("status", "in", "(sold,reversed)").order("created_at", { ascending: false })),
       supabase.from("vault_settings").select("visibility").eq("user_id", user.id).maybeSingle(),
     ]);
     const list = (data || []) as Card[];
@@ -2203,6 +2204,7 @@ function Vault() {
         </div>
 
 
+        {user && <VaultIncoming userId={user.id} />}
         {user && <VaultItemAudience userId={user.id} vaultAudience={vaultVisibility} />}
 
         {showAdd && (

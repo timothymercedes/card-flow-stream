@@ -13,14 +13,18 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
       POST: monitorScheduledJob("expire-offers", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
-        try {
-          const result = await expireOffersInternal();
+        {
+          // The live-show step and the two release steps are independent: a problem in one never stops the others.
+          let result: Record<string, unknown> = {}, liveError: string | null = null;
+          try { result = (await expireOffersInternal()) as Record<string, unknown>; }
+          catch (e) { console.error("expire-offers cron failed", e); liveError = e instanceof Error ? e.message : "unknown"; }
           // Marketplace accepted offers left unpaid for 30 minutes go back on sale. A problem here never stops the check above.
           let acceptedOffers: unknown = { enabled: false };
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { expireDueAcceptedOffers } = await import("@/lib/acceptedOfferRelease.server");
-            acceptedOffers = await expireDueAcceptedOffers(supabaseAdmin);
+            const { expireDueAcceptedOffers, remindUnpaidAcceptedOffers } = await import("@/lib/acceptedOfferRelease.server");
+            const reminders = await remindUnpaidAcceptedOffers(supabaseAdmin).catch((e: unknown) => { console.error("accepted-offer reminder failed", e); return { error: true }; });
+            acceptedOffers = { ...(await expireDueAcceptedOffers(supabaseAdmin)), reminders };
           } catch (e) { console.error("accepted-offer expiry failed", e); acceptedOffers = { error: true }; }
           // Accepted Vault offers left unpaid give their held items back. Does nothing until Vault offers are switched on.
           let vaultOffers: unknown = { enabled: false };
@@ -29,10 +33,8 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const { expireDueVaultOffers } = await import("@/lib/vaultOfferCheckout.server");
             vaultOffers = await expireDueVaultOffers(supabaseAdmin);
           } catch (e) { console.error("vault-offer expiry failed", e); vaultOffers = { error: true }; }
+          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers }, { status: 500 });
           return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers });
-        } catch (e: any) {
-          console.error("expire-offers cron failed", e);
-          return new Response(`error: ${e?.message || "unknown"}`, { status: 500 });
         }
       }),
     },

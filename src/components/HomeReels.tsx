@@ -139,7 +139,7 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">{tx("Loading Reels…")}</HomeNote>;
   if (none) return <HomeNote icon={Clapperboard}>{tx(HOME_EMPTY_TEXT.reels)}</HomeNote>;
   return (
-    <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 *:w-36 *:shrink-0 *:snap-start sm:*:w-40 lg:*:w-44" data-testid="home-reels">
+    <div className="home-rail no-scrollbar flex snap-x overscroll-x-contain gap-3 overflow-x-auto pb-1 *:w-36 *:shrink-0 *:snap-start sm:*:w-40 lg:*:w-44" data-testid="home-reels">
       {reels.map((r) => <ReelCard key={r.id} reel={r} viewer={user?.id} />)}
     </div>
   );

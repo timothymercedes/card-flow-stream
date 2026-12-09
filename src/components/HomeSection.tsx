@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import type { ComponentType, ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 type IconType = ComponentType<{ className?: string }>;
 
@@ -8,13 +8,60 @@ type IconType = ComponentType<{ className?: string }>;
 export const HOME_CARD_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4';
 
 /**
- * One compact row of cards: swipes sideways on phones and tablets (no visible scrollbar) and becomes a
- * single line of five on computers, so a Home section never grows into several rows.
+ * A Home rail: one line of cards that scrolls sideways inside its section on every screen size (swipe on
+ * phones, trackpad or the section's arrow buttons on computers). It never wraps into more rows and never
+ * widens the page. HomeSection finds it by the home-rail marker and shows the arrows when there is more.
  */
-export const HOME_ROW = 'no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 *:w-40 *:shrink-0 *:snap-start sm:*:w-44 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible lg:pb-0 lg:*:w-auto lg:[&>*:nth-child(n+6)]:hidden';
+export const HOME_RAIL = 'home-rail no-scrollbar flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-1 *:shrink-0 *:snap-start lg:gap-4';
 
-/** The same single row for wider cards (live previews): four across on computers. */
-export const HOME_ROW_WIDE = 'no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 *:w-60 *:shrink-0 *:snap-start sm:*:w-64 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:pb-0 lg:*:w-auto lg:[&>*:nth-child(n+5)]:hidden';
+/** A rail of product-style cards. */
+export const HOME_ROW = `${HOME_RAIL} *:w-40 sm:*:w-44 lg:*:w-48`;
+
+/** A rail of wider cards (live previews). */
+export const HOME_ROW_WIDE = `${HOME_RAIL} *:w-60 sm:*:w-64 lg:*:w-72`;
+
+/** A rail of compact posts and announcements. */
+export const HOME_ROW_POST = `${HOME_RAIL} items-start *:w-72 sm:*:w-80`;
+
+type Edges = { left: boolean; right: boolean };
+const NO_EDGES: Edges = { left: false, right: false };
+
+/** Watches the rail inside one section and says whether more content waits to its left or right. */
+function useRailEdges(root: RefObject<HTMLDivElement | null>) {
+  const [edges, setEdges] = useState<Edges>(NO_EDGES);
+  const rail = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const measure = () => {
+      const r = rail.current;
+      const next = r ? { left: r.scrollLeft > 4, right: r.scrollLeft + r.clientWidth < r.scrollWidth - 4 } : NO_EDGES;
+      setEdges((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
+    };
+    const attach = () => {
+      const found = el.querySelector<HTMLElement>('.home-rail');
+      if (found !== rail.current) {
+        rail.current?.removeEventListener('scroll', measure);
+        rail.current = found;
+        found?.addEventListener('scroll', measure, { passive: true });
+      }
+      measure();
+    };
+    const mo = new MutationObserver(attach);
+    mo.observe(el, { childList: true, subtree: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    attach();
+    return () => { mo.disconnect(); ro.disconnect(); rail.current?.removeEventListener('scroll', measure); rail.current = null; };
+  }, [root]);
+  const move = (dir: 1 | -1) => {
+    const r = rail.current;
+    if (!r) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    r.scrollBy({ left: dir * Math.max(200, r.clientWidth * 0.8), behavior: calm ? 'auto' : 'smooth' });
+  };
+  return { edges, move };
+}
 
 /**
  * One homepage section: a full-width band with a divider on top, a centred container and an aligned
@@ -37,6 +84,9 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
 }) {
   const chip = accent === 'highlight' ? 'bg-highlight/10 text-highlight ring-highlight/25'
     : accent === 'live' ? 'bg-live/10 text-live ring-live/25' : 'bg-primary/10 text-primary ring-primary/25';
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { edges, move } = useRailEdges(bodyRef);
+  const arrow = 'hidden h-8 w-8 items-center justify-center rounded-full border border-border text-primary transition-colors hover:border-primary/60 hover:bg-primary/10 disabled:opacity-35 disabled:hover:bg-transparent md:inline-flex';
   return (
     <section id={id} className={`home-band scroll-mt-4 ${collapsed ? 'hidden' : ''}`} data-tour={dataTour} style={shade === undefined ? undefined : { background: shade ? 'var(--surface-1)' : 'var(--background)' }}>
       <div className={`mx-auto w-full max-w-7xl px-4 lg:px-6 ${compact ? 'py-4' : 'py-6 lg:py-7'}`}>
@@ -49,14 +99,22 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
                 {subtitle && <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">{subtitle}</p>}
               </div>
             </div>
-            {action ?? (to && (
-              <Link to={to} {...(search ? { search: search as never } : {})} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">
-                {seeAllLabel} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            ))}
+            <div className="flex shrink-0 items-center gap-2">
+              {(edges.left || edges.right) && (
+                <>
+                  <button type="button" className={arrow} disabled={!edges.left} onClick={() => move(-1)} aria-label={`Scroll ${title} left`} data-testid="rail-prev"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
+                  <button type="button" className={arrow} disabled={!edges.right} onClick={() => move(1)} aria-label={`Scroll ${title} right`} data-testid="rail-next"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+                </>
+              )}
+              {action ?? (to && (
+                <Link to={to} {...(search ? { search: search as never } : {})} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">
+                  {seeAllLabel} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
           </div>
         )}
-        {children}
+        <div ref={bodyRef} className="min-w-0">{children}</div>
       </div>
     </section>
   );

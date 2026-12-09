@@ -1247,6 +1247,13 @@
       "when": 1796843936275,
       "tag": "0177_vault_announcements_follow_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796845559740,
+      "tag": "0178_order_vault_ownership",
+      "breakpoints": true
     }
   ]
 }

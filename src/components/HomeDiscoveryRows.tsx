@@ -10,7 +10,7 @@ import { getRecentlySold, getTrendingProducts, type RecentlySoldItem } from "@/l
 import { TREND_SOURCE_LABEL, type TrendSource, type TrendingProduct } from "@/lib/trending";
 import { tx } from "@/lib/phase2Text";
 
-const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5";
+const GRID = HOME_ROW;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const CHANNELS: { key: "all" | TrendSource; label: string }[] = [{ key: "all", label: "All" }, { key: "marketplace", label: "Marketplace" }, { key: "live", label: "Live" }, { key: "pb_store", label: "PB Hub" }, { key: "bazaar", label: "PB Bazaar" }, { key: "vault", label: "Vault" }];
 

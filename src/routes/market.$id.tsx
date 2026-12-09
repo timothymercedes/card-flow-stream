@@ -9,7 +9,8 @@ import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { RecommendedListings } from "@/components/RecommendedListings";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
+import { useHashHighlight } from "@/hooks/useHashHighlight";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { BoostListingPanel } from "@/components/BoostListingPanel";
@@ -338,6 +339,16 @@ function ListingDetail() {
     load();
   }
 
+  // An offer notice opens this page at the offer itself: the seller's newest open offer, or the buyer's own.
+  const offerTarget = useCallback((hash: string) => {
+    if (hash !== "offer") return hash;
+    if (user?.id && listing && user.id === listing.seller_id) {
+      const open = offers.find((o) => o.status === "pending" || o.status === "countered") ?? offers[0];
+      return open ? `offer-${open.id}` : null;
+    }
+    return "my-listing-offer";
+  }, [offers, user?.id, listing]);
+  useHashHighlight(readState === 'ready' && listing ? offers : null, offerTarget);
   if (readState !== 'ready' || !listing || listing.id !== id) return <div className="flex min-h-screen items-center justify-center bg-background px-4 text-center"><div aria-live="polite"><h1 className="text-xl font-bold">{readState === 'pending' ? 'Loading listing…' : readState === 'error' ? 'Listing could not be loaded' : 'Listing unavailable'}</h1>{readState !== 'pending' && <><p className="mt-2 text-sm text-muted-foreground">{readState === 'error' ? 'Please try again.' : 'This item is not available for public shopping.'}</p>{readState === 'error' && <Button className="mt-4" onClick={() => void load()}>Try again</Button>}<Button asChild variant="outline" className="mt-4 ml-2"><Link to="/market">Browse Marketplace</Link></Button></>}</div></div>;
 
   const gallery = listingGallery(listing);
@@ -415,7 +426,7 @@ function ListingDetail() {
           </p>
         )}
         {closed && listing.closed_by === "offer" && profile && listing.closed_winner_id === profile.id && (
-          <Button onClick={payAcceptedOffer} disabled={payingOffer} className="mt-2 w-full">
+          <Button id="my-listing-offer" onClick={payAcceptedOffer} disabled={payingOffer} className="mt-2 w-full">
             {payingOffer ? "Preparing checkout…" : "Your offer was accepted — pay now"}
           </Button>
         )}
@@ -600,7 +611,7 @@ function ListingDetail() {
         {!isSeller && !closed && profile && (() => {
           const c = offers.find((o) => o.buyer_id === profile.id && o.status === "countered" && Number(o.counter_amount) > 0 && Date.parse(o.expires_at) > Date.now());
           return c ? (
-            <div data-testid="listing-counter-notice" className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
+            <div id="my-listing-offer" data-testid="listing-counter-notice" className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
               <p className="font-semibold">The seller sent you a counteroffer of ${Number(c.counter_amount).toFixed(2)}.</p>
               <p className="mt-0.5 text-xs text-muted-foreground">Your offer was ${Number(c.amount).toFixed(2)}. Accept or decline it before it expires.</p>
               <Button asChild size="sm" className="mt-2"><Link to="/orders">Answer counteroffer</Link></Button>
@@ -612,7 +623,7 @@ function ListingDetail() {
             <h2 className="mb-2 text-sm font-bold">Offers</h2>
             <div className="space-y-2">
               {offers.map((o) => (
-                <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 pb-panel p-3 text-sm">
+                <div key={o.id} id={`offer-${o.id}`} data-testid="listing-offer-row" className="flex flex-wrap items-center justify-between gap-2 pb-panel p-3 text-sm">
                   <div>
                     <p className="font-semibold">@{o.buyer_username} — ${Number(o.amount).toFixed(2)}</p>
                     <p className="text-[10px] capitalize text-muted-foreground">{o.status === "countered" && Number(o.counter_amount) > 0 ? `You countered at $${Number(o.counter_amount).toFixed(2)} — waiting for the buyer` : o.status}</p>

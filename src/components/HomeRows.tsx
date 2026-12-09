@@ -6,7 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Flame, Gem, Package, Store, Tag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { HomeNote, HOME_ROW } from "@/components/HomeSection";
+import { HomeNote, HOME_RAIL, HOME_ROW, HOME_ROW_POST } from "@/components/HomeSection";
 import { getTrendingProducts } from "@/lib/discovery.functions";
 import { getVaultDiscovery } from "@/lib/vaultPublic.functions";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
@@ -130,13 +130,11 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
   if (!row.length && !groups.length) return <HomeNote icon={Flame}>{tx(HOME_EMPTY_TEXT.trending)}</HomeNote>;
   const organic = row.filter((r) => !r.promoted);
   return (
-    <div data-testid="home-trending">
-      {groups.length > 0 && (
-        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-trending-promoted">
-          {groups.map((g) => {
+    <div className={`${HOME_RAIL} items-stretch`} data-testid="home-trending">
+      {groups.map((g) => {
             const seller = q.data?.sellers?.[g.sellerId], name = seller?.username ? `@${seller.username}` : tx("A seller"), first = g.items[0]!;
             return (
-              <CompactAnnouncement key={g.sellerId} testId="boost-announcement"
+              <div key={g.sellerId} className="w-72 sm:w-80" data-testid="home-trending-promoted"><CompactAnnouncement testId="boost-announcement"
                 avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">{seller?.avatar ? <img src={seller.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(seller?.username ?? "?")[0]?.toUpperCase()}</span>}</span>}
                 name={seller?.username ? <Link to="/seller/$username" params={{ username: seller.username }} className="text-primary">{name}</Link> : name}
                 badge={<span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">{tx("Promoted")}</span>}
@@ -146,12 +144,10 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
                 action={g.items.length === 1 || !seller?.username
                   ? <Link to="/market/$id" params={{ id: first.id }} className={announcementActionClass}>{tx("View Item")}</Link>
                   : <Link to="/seller/$username" params={{ username: seller.username }} className={announcementActionClass}>{tx("View Items")}</Link>}
-              />
+              /></div>
             );
-          })}
-        </div>
-      )}
-      {organic.length > 0 && <div className={`${HOME_ROW} ${groups.length ? "mt-3" : ""}`}>{organic.map((r) => <ListingCard key={r.item.id} l={r.item} />)}</div>}
+      })}
+      {organic.map((r) => <div key={r.item.id} className="w-40 sm:w-44 lg:w-48"><ListingCard l={r.item} /></div>)}
     </div>
   );
 }
@@ -231,7 +227,7 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
  * public items are ever read here; values, costs and private collections are never part of it.
  */
 export type VaultSample = { ownerId: string; ownerName: string | null; items: number; cover: string | null; avatar: string | null; pictures: string[]; offers: boolean; trades: boolean };
-export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined } = {}) {
+export function HomePublicVault({ sample, taken }: { sample?: VaultSample[] | undefined; /** Vaults that Community already announces above. */ taken?: ReadonlySet<string> } = {}) {
   const { preferences, userId } = useDiscoveryPreferences();
   const load = useServerFn(getVaultDiscovery);
   const q = useQuery({
@@ -257,9 +253,11 @@ export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined
   if (!owners && q.isError) return <HomeNote role="alert" tone="error">{tx("Public Vaults couldn’t load.")}</HomeNote>;
   if (!owners) return <HomeNote icon={Gem} role="status">{tx("Loading public Vaults…")}</HomeNote>;
   if (!owners.length) return <HomeNote icon={Gem}>{tx(HOME_EMPTY_TEXT.vault)}</HomeNote>;
+  // A Vault already announced in Community is skipped here while enough other Vaults exist.
+  const shownOwners = pickUnique(owners, (c) => [`vault:${(c.ownerName ?? "").toLowerCase()}`], taken ?? new Set<string>(), 10, 3);
   return (
-    <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-public-vault">
-      {owners.slice(0, 6).map((c) => {
+    <div className={HOME_ROW_POST} data-testid="home-public-vault">
+      {shownOwners.map((c) => {
         const open = sample ? { to: "/vault/discover" as const } : { to: "/vault/discover" as const, search: { owner: c.ownerName ?? "" } };
         return (
           <CompactAnnouncement key={c.ownerId} testId="vault-discovery-entry"

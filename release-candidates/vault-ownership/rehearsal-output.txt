@@ -1,0 +1,35 @@
+psql:../master-platform/schema/08_marketplace_counteroffers.sql:9: NOTICE:  constraint "offers_status_check_v2" of relation "offers" does not exist, skipping
+psql:../master-platform/schema/08_marketplace_counteroffers.sql:10: NOTICE:  constraint "offers_status_check" of relation "offers" does not exist, skipping
+psql:../master-platform/schema/08_marketplace_counteroffers.sql:42: NOTICE:  trigger "a_offers_browser_guard" for relation "public.offers" does not exist, skipping
+accepted unpaid Vault offers in the rehearsal data: 0
+psql:scenarios.sql:67: WARNING:  order_vault_ownership skipped for order 00000000-0000-0000-0000-000000007007: new row for relation "vault_acquisitions" violates check constraint "rehearsal_fault"
+== Vault ownership after a paid purchase
+PASS   1  every existing step, trigger, permission and policy is unchanged by applying the change -> true
+PASS   2  existing orders, Vault items and listings are untouched by applying the change -> 70a80bc589c2f261f77aa5b788019c04
+PASS   3  the ownership step runs after every existing order step -> true
+PASS   4  browsers cannot run the ownership step themselves -> false
+PASS   5  V.01 an unpaid order gives the buyer nothing -> 0
+PASS   6  V.02 paying for 3 units gives the buyer 3 Vault items -> 3:Blue Lamp/private/10.00/awaiting_delivery
+PASS   7  V.03 a repeated payment notice adds nothing -> 3
+PASS   8  V.04 an item sold from a Vault keeps its description, and the record of where it came from -> Base/9/Holo/true
+PASS   9  V.05 the grading certificate and the seller's private values do not travel with it -> none/true/40.00
+PASS  10  V.06 the seller's own Vault item is not changed by this step -> 00000000-0000-0000-0000-000000000005/public/CERT-1
+PASS  11  V.07 a live-show order without a listing still gives the buyer the item -> Live pull/00000000-0000-0000-0000-000000000008
+PASS  12  V.08 the buyer cannot make an item public or open it to offers or trades while it is on its way -> privatefalsefalse
+PASS  13  V.09 nor list it for sale -> ERROR: This item is on its way to you. You can list it once delivery is confirmed.
+PASS  14  V.10 another member cannot see someone else's incoming items -> 0
+PASS  15  V.11 the buyer sees their own -> 3
+PASS  16  V.12 a guest cannot read the record at all -> ERROR: permission denied for table vault_acquisitions
+PASS  17  V.13 a member cannot write the record -> ERROR: permission denied for table vault_acquisitions
+PASS  18  V.14 delivery lifts the restriction and the items follow the member's Vault setting -> 3:owned/public
+PASS  19  V.15 after delivery the buyer can open the item to offers -> true
+PASS  20  V.16 a sale cancelled before delivery withdraws the item and keeps the record -> reversed/reversed/private
+PASS  21  V.17 the buyer cannot bring a withdrawn item back -> private/reversed
+PASS  22  V.18 a PB Hub order of 2 gives 2 items; a refund after delivery leaves them until a return is verified -> 2:owned/available
+PASS  23  V.19 a failed payment gives nothing -> 0
+PASS  24  V.20 a fault inside this step never stops the payment being recorded, and leaves no half-made item -> paid/0/0
+PASS  25  V.21 the seller's listings were not touched -> Blue Lamp:5:-,Charizard from a Vault:1:-,PB Hub booster:10:-
+PASS  26  V.22 a paid Vault offer of 2 item(s) gives the buyer 2 item(s), and the owner's are marked sold: true
+PASS  27  switched off: a new payment creates no item, and every earlier item and record is still there -> 0/true
+ALL 27 CHECKS PASSED
+exit 0
