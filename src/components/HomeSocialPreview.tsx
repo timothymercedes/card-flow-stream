@@ -1,6 +1,6 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +16,9 @@ import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
 import { HomeNote } from './HomeSection';
 import { TimeAgo } from './PageKit';
-import { HomeReels } from './HomeReels';
+import { VaultGroupCard } from './CompactAnnouncement';
+import { groupVaultActivity } from '@/lib/communityActivity';
+import { isReelPost } from '@/lib/reels';
 import { HOME_EMPTY_TEXT } from '@/lib/homeLayout';
 
 export function HomeSocialPreview({ onEmpty }: { onEmpty?: (empty: boolean) => void } = {}) {
@@ -25,27 +27,24 @@ export function HomeSocialPreview({ onEmpty }: { onEmpty?: (empty: boolean) => v
   const feed = useCommunityFeed(user?.id);
   const loadProfiles = useServerFn(loadFeedProfilePosts);
   const profiles = useQuery({ queryKey: ['feed-profile-posts', user?.id ?? 'guest'], queryFn: () => loadProfiles(), staleTime: 30_000, refetchInterval: 60_000 });
-  const items = [...feed.posts.map(post => ({ kind: 'feed' as const, post })), ...(profiles.data?.posts ?? []).map(post => ({kind:'personal' as const,post}))]
+  // A member's Public Vault activity shows as one compact announcement, so it can never fill the preview.
+  const grouped = groupVaultActivity(feed.posts);
+  const vaultGroups = new Map(grouped.flatMap(g => g.type === 'vault' ? [[g.group.anchor.id, g.group] as const] : []));
+  const items = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
     .filter(item => discoveryAllowed(preferences, item.post.caption))
     .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,3);
-  const [noReels, setNoReels] = useState(true);
   const settled = !feed.isPending && !feed.isError && !profiles.isPending;
   const none = settled && items.length === 0;
   useEffect(() => { if (settled) onEmpty?.(none); }, [settled, none, onEmpty]);
   return <>
     <div className="mb-3 flex justify-end"><Button variant="ghost" size="sm" aria-label="Refresh homepage community posts" disabled={feed.isFetching} onClick={() => { void feed.refetch(); void profiles.refetch(); }}><RefreshCw />Refresh</Button></div>
     {feed.isPending ? <HomeNote role="status">Loading community posts…</HomeNote> : feed.isError ? <HomeNote role="alert" tone="error">Community posts couldn't load.</HomeNote> : !items.length ? <HomeNote>{HOME_EMPTY_TEXT.community}</HomeNote> :
-    <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map(({kind,post}) => <article key={`${kind}:${post.id}`} className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
+    <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map(({kind,post}) => kind === 'feed' && vaultGroups.has(post.id) ? <VaultGroupCard key={`vault:${post.id}`} group={vaultGroups.get(post.id)!} /> : <article key={`${kind}:${post.id}`} className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
       <div className="flex items-center gap-3"><FeedAuthorAvatar userId={post.user_id} username={post.username} /><div className="min-w-0"><Link to="/@{$username}" params={{username:post.username}} className="block truncate text-sm font-semibold text-primary">@{post.username}</Link><TimeAgo iso={post.created_at} /></div></div>
       {kind === 'feed' && post.moderation_status === 'pending' && user?.id === post.user_id && <p className="mt-2 text-xs text-muted-foreground">In review · only you see this</p>}
       <FeedCaption text={post.caption} />
       {kind === 'feed' ? post.image_url && <FeedPhotoItem key={post.image_url} src={post.image_url} caption={post.caption} /> : post.media.map(media => <PersonalVisitorMedia key={media.id} id={media.id} kind={media.kind} viewer={user?.id} />)}
       <SocialEngagement source={kind === 'feed' ? 'feed' : 'personal'} postId={post.id} allowComments={post.allow_comments} />
     </article>)}</div>}
-    {/* Reels no longer have a Home section of their own: they show here, inside Community, and open in the Reels viewer. */}
-    <div className={noReels ? 'hidden' : 'mt-5'} data-testid="home-community-reels">
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><h3 className="text-base font-bold">Reels</h3><Link to="/reels" className="text-xs font-semibold text-primary">Watch Reels</Link></div>
-      <HomeReels limit={6} onEmpty={setNoReels} />
-    </div>
   </>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropActiveDuplicates, mixTrending, originalPublication, recentlyAdded, sellingMethods } from "./homeRows";
+import { dropActiveDuplicates, mixTrending, originalPublication, recentlyAdded, sellingMethods , boostAnnouncementText, groupBySeller, promotedOrder } from "./homeRows";
 
 const l = (id: string, sellerId: string) => ({ id, sellerId });
 
@@ -87,3 +87,19 @@ describe("cancel-and-repost protection for Recently Added", () => {
   });
 });
 
+
+describe("grouped Trending Marketplace announcements", () => {
+  it("puts paid promotions first and, inside each kind, the one ending soonest", () => {
+    const paid = [{ id: "p-late", boost_ends_at: "2026-12-10T10:00:00Z" }, { id: "p-soon", boost_ends_at: "2026-12-09T20:00:00Z" }];
+    const free = [{ id: "f-soon", boost_ends_at: "2026-12-09T19:00:00Z" }];
+    expect(promotedOrder(paid, free).map((r) => r.id)).toEqual(["p-soon", "p-late", "f-soon"]);
+  });
+  it("gives each seller one announcement, placed by their best promotion", () => {
+    const rows = [{ id: "a1", seller_id: "a" }, { id: "b1", seller_id: "b" }, { id: "a2", seller_id: "a" }];
+    expect(groupBySeller(rows).map((g) => [g.sellerId, g.items.map((i) => i.id)])).toEqual([["a", ["a1", "a2"]], ["b", ["b1"]]]);
+  });
+  it("words one item and several items differently", () => {
+    expect(boostAnnouncementText("@tim", 1)).toBe("@tim boosted an item. Check it out!");
+    expect(boostAnnouncementText("@tim", 8)).toBe("@tim boosted 8 Marketplace items. Check them out!");
+  });
+});

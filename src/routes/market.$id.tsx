@@ -29,6 +29,8 @@ import { ShippingEstimator } from "@/components/ShippingEstimator";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { prepareAcceptedOfferOrder } from "@/lib/acceptedOfferCheckout.functions";
+import { sellerCounterOffer } from "@/lib/listingCounter.functions";
+import { counterCheck } from "@/lib/listingCounter";
 import { useServerFn } from "@tanstack/react-start";
 import { MoreFromSeller } from "@/components/MoreFromSeller";
 import { ShareButton } from "@/components/ShareButton";
@@ -287,6 +289,18 @@ function ListingDetail() {
     }
   }
 
+  const counterFn = useServerFn(sellerCounterOffer);
+  const [counterFor, setCounterFor] = useState<string | null>(null);
+  const [counterText, setCounterText] = useState("");
+  const [counterBusy, setCounterBusy] = useState(false);
+  async function sendCounter(offerId: string, cents: number) {
+    setCounterBusy(true);
+    try {
+      const res = await counterFn({ data: { offerId, cents } });
+      if (res.ok) { toast.success(res.message || "Counteroffer sent."); setCounterFor(null); await load(); } else toast.error(res.message);
+    } catch { toast.error("The counteroffer could not be sent. Nothing was changed."); }
+    finally { setCounterBusy(false); }
+  }
   async function respondOffer(o: any, status: "accepted" | "rejected") {
     if (status === "accepted") {
       if (marketplaceMethods(listing, bids.length, Date.now()).bidLocked) {
@@ -598,17 +612,29 @@ function ListingDetail() {
             <h2 className="mb-2 text-sm font-bold">Offers</h2>
             <div className="space-y-2">
               {offers.map((o) => (
-                <div key={o.id} className="flex items-center justify-between pb-panel p-3 text-sm">
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 pb-panel p-3 text-sm">
                   <div>
-                    <p className="font-semibold">@{o.buyer_username} — ${Number(o.amount).toFixed(0)}</p>
+                    <p className="font-semibold">@{o.buyer_username} — ${Number(o.amount).toFixed(2)}</p>
                     <p className="text-[10px] capitalize text-muted-foreground">{o.status === "countered" && Number(o.counter_amount) > 0 ? `You countered at $${Number(o.counter_amount).toFixed(2)} — waiting for the buyer` : o.status}</p>
                   </div>
                   {o.status === "pending" && !closed && (
                     <div className="flex gap-1">
                       <button onClick={() => respondOffer(o, "accepted")} className="rounded-lg bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">Accept</button>
+                      <button onClick={() => { setCounterText(""); setCounterFor(counterFor === o.id ? null : o.id); }} className="rounded-lg border border-border px-3 py-1 text-xs font-bold">Counteroffer</button>
                       <button onClick={() => respondOffer(o, "rejected")} className="rounded-lg bg-muted px-3 py-1 text-xs">Reject</button>
                     </div>
                   )}
+                  {o.status === "pending" && !closed && counterFor === o.id && (() => {
+                    const check = counterCheck(Math.round(Number(o.amount) * 100), counterText);
+                    return (
+                      <form className="mt-2 flex w-full basis-full flex-wrap items-center gap-2" data-testid="listing-counter-form" onSubmit={(e) => { e.preventDefault(); if (check.ok) void sendCounter(o.id, check.cents); }}>
+                        <label className="sr-only" htmlFor={`counter-${o.id}`}>Your price (USD)</label>
+                        <input id={`counter-${o.id}`} inputMode="decimal" autoComplete="off" placeholder="Your price, e.g. 45.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg bg-input px-3 text-sm outline-hidden" />
+                        <button type="submit" disabled={!check.ok || counterBusy} className="h-9 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50">{counterBusy ? "Sending…" : "Send counteroffer"}</button>
+                        <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : "Must be higher than the buyer's offer. The buyer can accept, decline or answer with a new price."}</p>
+                      </form>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

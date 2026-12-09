@@ -1056,3 +1056,22 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - DONE: unfamiliar login alerts. A member is told in their notifications when a device not seen before signs in (never on the first sign-in); Settings entry opens Sessions. Also repaired staff sign-in alerts to the Owner, which were silently refused (0 ever delivered). Not yet watched on a real new-device sign-in.
 - REHEARSED, NOT LIVE: shipping shortfall recovery. scripts/shipping-margin-isolated/run.sh passed all 164 checks again, but its shortfall functions do not exist in the live database (release-candidates/shipping-margin-revenue was never applied). Financial change: needs the owner's separate approval.
 - WAITING: Flex Live preferences and account deactivation both need somewhere in the database to keep the choice (member_synced_state accepts only five kinds; profiles has no deactivation field). Not started; each needs a prepared, rehearsed change and approval.
+
+## Dec 9 2026 19:16 UTC — unified platform correction project (owner-authorized)
+- [ ] Owner answered: switch on the automatic 30-minute release of unpaid accepted offers from today (Dec 7 Dark Dugtrio order untouched).
+- [x] 30-minute release switched on (setting saved 19:17 UTC). It runs from the published site, so today's Jolteon hold is released at the next publish; the preview run stopped at an earlier live-show step by design.
+- [x] Reels is its own Home section; profile videos no longer show as Community posts (seen on screen, desktop and phone width).
+- [x] One compact announcement per member for Public Vault activity in the Feed and on Home (33 posts folded into one; nothing deleted).
+- [x] Compact Public Vault entries on Home; Explore Vault opens that member's Vault.
+- [x] Trending: one grouped announcement per seller for promotions (rule tested; not seen on screen because both boosted listings are currently held or unavailable).
+- [x] Home listing sections avoid repeating each other (rule tested).
+- [x] Seller Hub: Awaiting Payment, Needs Shipping, Shipped, Delivered, Cancelled or Expired, Refunded, Failed; totals show cents (seen on screen).
+- [x] Counteroffer button on the listing page for sellers; buyers can answer a counter with their own price (database step 0176 live after 33 rehearsal checks; buttons not yet clicked with two real members).
+- [x] Cancel accepted offer in My Offers (button added; not clicked).
+- [x] Vault: Select items, Select all, Deselect all, Make Public (asks first), Make Private, Show all items; new items follow the Vault setting.
+- [x] Vault announcements exist and show only while the Vault is public (database step 0177 live after 26 rehearsal checks).
+- [x] Saved Center: saved posts and Reels show caption, author and picture and open the exact post or Reel; saved Vault items open the exact item (rules tested; owner has no saved posts to see on screen).
+- [x] Offer and order notices open Offers & Sales, My Offers or the seller's orders.
+- [ ] NOT BUILT: automatic Vault ownership after a purchase (awaiting delivery, received, refund reconciliation) for every sale type. Needs its own database step on the payment path and a rehearsal.
+- [ ] NOT BUILT: reminder when five minutes of the payment window remain; exact-offer scroll from a notice; price and availability on every saved entry type; Saved searches reopening with filters; investigation of old orders showing two statuses.
+- [ ] NOT VERIFIED: buyer and seller counter exchange on screen with two members; competing selling-method combinations run end to end; Trending announcement with a live boost; iPhone and Android devices.

@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { HomeFixtures } from "@/lib/homeFixtures";
 import { useTranslation } from "react-i18next";
-import { CircleDot, Flame, GalleryHorizontalEnd, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Tag, Users } from "lucide-react";
+import { CircleDot, Clapperboard, Flame, GalleryHorizontalEnd, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Tag, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,6 +13,7 @@ import { HomeSection, HomeNote } from "@/components/HomeSection";
 import { HomeIntro } from "@/components/HomeIntro";
 import { PersonalizeBanner } from "@/components/PersonalizeBanner";
 import { HomeSocialPreview } from "@/components/HomeSocialPreview";
+import { HomeReels } from "@/components/HomeReels";
 import { HomeRecentlySold } from "@/components/HomeDiscoveryRows";
 import { HomeMarketNew, HomePbHub, HomePublicVault, HomeTrendingMarket } from "@/components/HomeRows";
 import { HomeLiveNow } from "@/components/HomeLiveNow";
@@ -20,13 +21,14 @@ import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
 import { StoryRail } from "@/components/StoryRail";
 import { tx } from "@/lib/phase2Text";
+import { takenBefore, type HomeClaims, type HomeClaimSection } from "@/lib/homeDedupe";
 
 export const Route = createFileRoute("/")({
   component: Home,
   head: () => ({
     meta: [
       { title: "PullBid Live — Stories, Community, Live Shows & Shopping" },
-      { name: "description", content: "Stories, Community, Trending Marketplace, Live Now, new Marketplace listings, PB Hub, recent sales, recommendations and public Vaults on PullBid Live." },
+      { name: "description", content: "Stories, Community, Reels, Trending Marketplace, Live Now, new Marketplace listings, PB Hub, recent sales, recommendations and public Vaults on PullBid Live." },
       { property: "og:title", content: "PullBid Live — Community, Live Shows, Shopping & Collecting" },
       { property: "og:description", content: "Community, live shows, the Marketplace, PB Hub and public Vaults on PullBid Live." },
       { property: "og:type", content: "website" },
@@ -38,7 +40,8 @@ export const Route = createFileRoute("/")({
 type SectionInfo = { subtitle: string; to: string; search?: Record<string, unknown>; icon: ComponentType<{ className?: string }>; accent?: "primary" | "highlight" | "live" };
 const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
   stories: { subtitle: "", to: "/stories", icon: CircleDot, accent: "highlight" },
-  community: { subtitle: "Posts, videos and Reels from members", to: "/feed", icon: Users, accent: "highlight" },
+  community: { subtitle: "Posts, photos and videos from members", to: "/feed", icon: Users, accent: "highlight" },
+  reels: { subtitle: "Short videos from creators on every topic", to: "/reels", icon: Clapperboard, accent: "highlight" },
   trending: { subtitle: "Promoted and popular Marketplace listings", to: "/market", search: { filters: { kind: "trending" } }, icon: Flame },
   live: { subtitle: "Live Auctions and Flex Live streaming right now", to: "/live", icon: Radio, accent: "live" },
   market: { subtitle: "Recently Added", to: "/market", icon: Tag },
@@ -60,8 +63,16 @@ function Home() {
   const { t } = useTranslation();
   const { layout } = useHomeLayout(user?.id);
   const interests = (profile?.interests as string[] | undefined) ?? [];
-  const [trendingIds, setTrendingIds] = useState<string[]>([]);
-  const onTrendingShown = useCallback((ids: string[]) => setTrendingIds((prev) => (prev.join(",") === ids.join(",") ? prev : ids)), []);
+  // Home content distribution: each listing section reports what it shows, and the sections placed after it
+  // (Trending, then Marketplace, then PB Hub, then Recommended) prefer items nobody showed yet.
+  const [claims, setClaims] = useState<HomeClaims>({});
+  const claim = useCallback((section: HomeClaimSection, keys: string[]) => setClaims((prev) => ((prev[section] ?? []).join("\n") === keys.join("\n") ? prev : { ...prev, [section]: keys })), []);
+  const onTrendingShown = useCallback((ids: string[]) => claim("trending", ids.map((id) => `listing:${id}`)), [claim]);
+  const onMarketShown = useCallback((keys: string[]) => claim("market", keys), [claim]);
+  const onHubShown = useCallback((keys: string[]) => claim("hub", keys), [claim]);
+  const takenForMarket = useMemo(() => takenBefore(claims, "market"), [claims]);
+  const takenForHub = useMemo(() => takenBefore(claims, "hub"), [claims]);
+  const shownListingIds = useMemo(() => [...takenBefore(claims, "recommended")].flatMap((k) => (k.startsWith("listing:") ? [k.slice(8)] : [])), [claims]);
   const sections = visibleHomeSections(layout);
   // Development builds only: /?sample=home fills the rows with labelled sample content for layout review.
   // A published build never loads the sample file, and nothing here is saved or shown to anyone else.
@@ -88,12 +99,13 @@ function Home() {
         </div>
       ) : <StoryRail gold label="Stories" />;
       case "community": return <HomeSocialPreview />;
+      case "reels": return <HomeReels limit={8} />;
       case "trending": return <HomeTrendingMarket onShown={onTrendingShown} sample={fx?.trending} />;
       case "live": return <HomeLiveNow interests={interests} sample={fx?.live} />;
-      case "market": return <HomeMarketNew sample={fx?.market} />;
-      case "hub": return <HomePbHub sample={fx?.hub} />;
+      case "market": return <HomeMarketNew sample={fx?.market} taken={takenForMarket} onShown={onMarketShown} />;
+      case "hub": return <HomePbHub sample={fx?.hub} taken={takenForHub} onShown={onHubShown} />;
       case "sold": return <HomeRecentlySold sample={fx?.sold} />;
-      case "recommended": return <HomeRecommended interests={interests} exclude={fx ? [] : trendingIds} sample={fx?.recommended} />;
+      case "recommended": return <HomeRecommended interests={interests} exclude={fx ? [] : shownListingIds} sample={fx?.recommended} />;
       case "vault": return <HomePublicVault sample={fx?.vault} />;
     }
   };
@@ -125,7 +137,7 @@ function Home() {
           const info = SECTION_INFO[key];
           return (
             <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} {...(info.search ? { search: info.search } : {})} icon={info.icon} accent={info.accent ?? "primary"}
-              seeAllLabel="View All" compact={key === "stories"} shade={index % 2 === 1}>
+              seeAllLabel={key === "reels" ? "Watch Reels" : "View All"} compact={key === "stories"} shade={index % 2 === 1}>
               <WhenNear eager={index < 3}>{body(key)}</WhenNear>
             </HomeSection>
           );

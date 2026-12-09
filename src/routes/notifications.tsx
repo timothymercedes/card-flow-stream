@@ -12,6 +12,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
 import { filterNotices, groupNotices, isNoticeTab, NOTICE_TABS, noticeCategory, noticeClearable, type NoticeGroup, type NoticeTab } from "@/lib/notificationCenter";
 import { socialNotificationLink } from "@/lib/personalProfileLinks";
+import { noticeTarget } from "@/lib/notificationLinks";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/notifications")({
@@ -117,7 +118,7 @@ function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
   const [expanded, setExpanded] = useState(false);
   const latest = group.latest;
   const category = noticeCategory(latest);
-  const href = socialNotificationLink(latest.type, latest.link, personalLinks);
+  const target = noticeTarget(latest.type, socialNotificationLink(latest.type, latest.link, personalLinks));
   const hasUnread = group.unreadIds.length > 0;
   return <article className={`overflow-hidden rounded-xl border bg-card ${hasUnread ? "border-primary/45" : "border-border"}`} data-notification-category={category}>
     <div className="flex items-start gap-3 p-3 sm:p-4">
@@ -128,7 +129,7 @@ function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
           <TimeAgo iso={latest.created_at} />
           {group.entries.length > 1 && <span className="rounded-full bg-muted px-2 py-0.5 text-foreground">{tx("{{count}} notices", { count: group.entries.length })}</span>}
         </div>
-        {href ? <Link to={href as any} onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 block text-sm font-medium leading-snug hover:text-primary">{latest.body}</Link>
+        {target ? <Link to={target.to as any} {...(target.hash ? { hash: target.hash } : {})} onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 block text-sm font-medium leading-snug hover:text-primary">{latest.body}</Link>
           : <Button variant="ghost" disabled={disabled} onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 h-auto whitespace-normal px-0 text-left text-sm font-medium leading-snug">{latest.body}</Button>}
         {group.entries.length > 1 && <Button variant="ghost" size="sm" onClick={() => setExpanded((value) => !value)} className="mt-2 h-auto px-0 text-xs font-semibold text-primary" aria-expanded={expanded}>
           {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}{expanded ? tx("Hide earlier notices") : tx("Show {{count}} earlier", { count: group.entries.length - 1 })}

@@ -14,7 +14,7 @@ describe("listing availability", () => {
     expect(listingAvailability(held, now)).toBe("reserved");
     expect(listingBuyable(held, now)).toBe(false);
     expect(availabilityNotice(held, "buyer", now)).toMatch(/held for you/);
-    expect(availabilityNotice(held, "someone-else", now)).toMatch(/^Sale pending/);
+    expect(availabilityNotice(held, "someone-else", now)).toMatch(/^Reserved — awaiting buyer payment/);
   });
   it("sold out, or closed by a purchase, auction or trade, is sold", () => {
     expect(listingAvailability({ ...open, sold_count: 1 }, now)).toBe("sold");

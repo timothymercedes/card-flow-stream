@@ -77,6 +77,7 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
     if (!(v > 0)) return toast.error("Enter what the item is worth today");
     setBusy(true);
     const { data, error } = await supabase.from("vault_cards").insert({
+      visibility: "public", // follows the Vault setting: shown only to the people the Vault itself is open to
       user_id: userId, name: name.trim(), category, condition,
       description: desc.trim() || null, image_url: photo, original_image_url: photo,
       image_source: photo ? "user_upload" : null,

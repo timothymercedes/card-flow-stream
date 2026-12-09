@@ -15,6 +15,7 @@ import { HomeNote } from "@/components/HomeSection";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { TimeAgo } from "@/components/PageKit";
 import { tx } from "@/lib/phase2Text";
+import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 
 /** Shown while the picture loads and whenever this device cannot show the video: the Reel's author and caption on a branded tile, never a blank box. */
 function ReelPoster({ username, caption, loading }: { username: string; caption: string | null; loading: boolean }) {
@@ -136,8 +137,9 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   useEffect(() => { if (query.isSuccess) onEmpty?.(none); }, [query.isSuccess, none, onEmpty]);
   if (query.isError) return <HomeNote role="alert" tone="error">{tx("Reels couldn’t load.")}</HomeNote>;
   if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">{tx("Loading Reels…")}</HomeNote>;
+  if (none) return <HomeNote icon={Clapperboard}>{tx(HOME_EMPTY_TEXT.reels)}</HomeNote>;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="home-reels">
+    <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1 *:w-36 *:shrink-0 *:snap-start sm:*:w-40 lg:*:w-44" data-testid="home-reels">
       {reels.map((r) => <ReelCard key={r.id} reel={r} viewer={user?.id} />)}
     </div>
   );

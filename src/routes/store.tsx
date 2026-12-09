@@ -81,6 +81,12 @@ function PaymentStatusBadge({ s }: { s: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${v.cls}`}>{v.l}</span>;
 }
 
+/** Which Seller Hub tab an open order belongs to. Unpaid orders never count as "Needs Shipping". */
+function orderTabOf(o: { status: string; payment_status: string | null }): "awaiting" | "to_ship" | null {
+  if (o.status !== "pending" || ["failed", "chargeback", "refunded", "cancelled"].includes(o.payment_status ?? "")) return null;
+  return o.payment_status === "paid" ? "to_ship" : "awaiting";
+}
+
 function SubTabs<T extends string>({ tabs, value, onChange }: { tabs: { k: T; l: string; n?: number }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="mb-3 flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
@@ -271,8 +277,14 @@ function SellerHub() {
 
   // UI
   const [section, setSection] = useState<Section>("orders");
+  // A notice or link can open one section directly: /store#offers (Offers & Sales) or /store#orders.
+  useEffect(() => {
+    const open = () => { const h = window.location.hash.replace(/^#/, ""); if (h === "offers" || h === "orders") setSection(h); };
+    open(); window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
   const [listingsTab, setListingsTab] = useState<"active" | "draft" | "scheduled" | "sold">("active");
-  const [ordersTab, setOrdersTab] = useState<"to_ship" | "shipped" | "delivered" | "failed">("to_ship");
+  const [ordersTab, setOrdersTab] = useState<"awaiting" | "to_ship" | "shipped" | "delivered" | "cancelled" | "refunded" | "failed">("to_ship");
   const [kpiOpen, setKpiOpen] = useState<null | "gross" | "fees" | "net" | "pending" | "refund" | "cancelled">(null);
   const [buyerMap, setBuyerMap] = useState<Record<string, { u: string; n: string }>>({});
   const [liveTab, setLiveTab] = useState<"upcoming" | "history" | "tools">("upcoming");
@@ -524,7 +536,9 @@ function SellerHub() {
   const counts = useMemo(() => {
     const o = orders;
     return {
-      to_ship: o.filter((x) => x.status === "pending" && !["failed", "chargeback"].includes(x.payment_status)).length,
+      // An order needs shipping only once its payment is confirmed; an unpaid one waits under Awaiting Payment.
+      awaiting: o.filter((x) => orderTabOf(x) === "awaiting").length,
+      to_ship: o.filter((x) => orderTabOf(x) === "to_ship").length,
       shipped: o.filter((x) => x.status === "shipped").length,
       delivered: o.filter((x) => x.status === "delivered").length,
       failed: o.filter((x) => ["failed", "chargeback"].includes(x.payment_status)).length,
@@ -603,9 +617,11 @@ function SellerHub() {
 
   // Filtered orders by sub-tab
   const filteredOrders = orders.filter((o) =>
-    ordersTab === "to_ship" ? (o.status === "pending" && !["failed", "chargeback"].includes(o.payment_status)) :
+    ordersTab === "awaiting" || ordersTab === "to_ship" ? orderTabOf(o) === ordersTab :
     ordersTab === "shipped" ? o.status === "shipped" :
     ordersTab === "delivered" ? o.status === "delivered" :
+    ordersTab === "cancelled" ? o.status === "cancelled" && o.payment_status !== "refunded" :
+    ordersTab === "refunded" ? o.payment_status === "refunded" :
     ["failed", "chargeback"].includes(o.payment_status)
   );
 
@@ -651,12 +667,12 @@ function SellerHub() {
           <p className="text-[10px] text-muted-foreground">Tap any tile for full history</p>
         </div>
         <div className="mb-4 grid grid-cols-3 gap-2 pb-panel p-3 sm:grid-cols-6">
-          <KpiCard label="Gross" value={`$${totals.gross.toFixed(0)}`} onClick={() => setKpiOpen("gross")} />
-          <KpiCard label="Fees" value={`-$${totals.commission.toFixed(0)}`} tone="destructive" onClick={() => setKpiOpen("fees")} />
-          <KpiCard label="Net" value={`$${totals.net.toFixed(0)}`} tone="primary" onClick={() => setKpiOpen("net")} />
-          <KpiCard label="Pending" value={`$${totals.pending.toFixed(0)}`} onClick={() => setKpiOpen("pending")} />
-          <KpiCard label="Refund" value={`$${totals.refund.toFixed(0)}`} tone="amber" onClick={() => setKpiOpen("refund")} />
-          <KpiCard label="Cancelled" value={`$${totals.cancelled.toFixed(0)}`} tone="destructive" onClick={() => setKpiOpen("cancelled")} />
+          <KpiCard label="Gross" value={`$${totals.gross.toFixed(2)}`} onClick={() => setKpiOpen("gross")} />
+          <KpiCard label="Fees" value={`-$${totals.commission.toFixed(2)}`} tone="destructive" onClick={() => setKpiOpen("fees")} />
+          <KpiCard label="Net" value={`$${totals.net.toFixed(2)}`} tone="primary" onClick={() => setKpiOpen("net")} />
+          <KpiCard label="Pending" value={`$${totals.pending.toFixed(2)}`} onClick={() => setKpiOpen("pending")} />
+          <KpiCard label="Refund" value={`$${totals.refund.toFixed(2)}`} tone="amber" onClick={() => setKpiOpen("refund")} />
+          <KpiCard label="Cancelled" value={`$${totals.cancelled.toFixed(2)}`} tone="destructive" onClick={() => setKpiOpen("cancelled")} />
         </div>
 
         {!tutorial && <SellerCommissionCard />}
@@ -752,9 +768,12 @@ function SellerHub() {
               value={ordersTab}
               onChange={setOrdersTab}
               tabs={[
+                { k: "awaiting", l: "Awaiting Payment", n: counts.awaiting },
                 { k: "to_ship", l: "Needs Shipping", n: counts.to_ship },
                 { k: "shipped", l: "Shipped", n: counts.shipped },
                 { k: "delivered", l: "Delivered", n: counts.delivered },
+                { k: "cancelled", l: "Cancelled or Expired", n: orders.filter((x) => x.status === "cancelled" && x.payment_status !== "refunded").length },
+                { k: "refunded", l: "Refunded", n: counts.refunds },
                 { k: "failed", l: "Failed", n: counts.failed },
               ]}
             />
@@ -848,8 +867,8 @@ function SellerHub() {
                       );
                     })()}
 
-                    {ordersTab === "to_ship" && o.payment_status !== "paid" && (
-                      <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Waiting for buyer to pay before you can ship.</p>
+                    {ordersTab === "awaiting" && (
+                      <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Awaiting buyer payment. Nothing to ship yet: the shipping deadline starts only once payment is confirmed.</p>
                     )}
                     {ordersTab === "to_ship" && o.payment_status === "paid" && !o.shipment_verified_at && (
                       <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">

@@ -15357,6 +15357,10 @@ export type Database = {
         Args: { _amount_cents?: number; _user_id: string }
         Returns: boolean
       }
+      buyer_counter_listing_offer: {
+        Args: { _amount: number; _offer_id: string }
+        Returns: Json
+      }
       can_react_to_message: {
         Args: { _message: string; _scope: string; _stream: string }
         Returns: boolean
@@ -15522,6 +15526,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      community_vault_open: { Args: { _owner: string }; Returns: boolean }
       complete_payout: {
         Args: { _id: string; _transfer_id: string }
         Returns: {
@@ -16033,6 +16038,7 @@ export type Database = {
       }
       listing_has_bids: { Args: { _listing_id: string }; Returns: boolean }
       listing_has_live_bid: { Args: { _listing_id: string }; Returns: boolean }
+      listing_offer_window: { Args: { _offer_id: string }; Returns: string }
       listing_units_free: { Args: { _listing_id: string }; Returns: number }
       live_evidence_approve_video_deletion: {
         Args: { _justification: string; _request_id: string }

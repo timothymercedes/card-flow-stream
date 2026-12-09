@@ -1,13 +1,15 @@
 // Homepage sections and their approved default order (owner instruction Dec 8 2026, 22:32 UTC, which
-// supersedes the earlier six-section layout): nine sections, each with a visible title. Reels no longer
-// has a Home section of its own (it shows inside Community). Members may reorder and hide sections; the
+// supersedes the earlier six-section layout), plus Reels as a section of its own right after Community
+// (owner instruction Dec 9 2026: Reels and Community are separate features and are never combined).
+// Each section has a visible title. Members may reorder and hide sections; the
 // default list itself must never gain or lose a section without owner approval.
-export const HOME_SECTION_KEYS = ["stories", "community", "trending", "live", "market", "hub", "sold", "recommended", "vault"] as const;
+export const HOME_SECTION_KEYS = ["stories", "community", "reels", "trending", "live", "market", "hub", "sold", "recommended", "vault"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
   stories: "Stories",
   community: "Community",
+  reels: "Reels",
   trending: "Trending Marketplace",
   live: "Live Now",
   market: "Marketplace",
@@ -21,6 +23,7 @@ export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
 export const HOME_EMPTY_TEXT: Record<HomeSectionKey, string> = {
   stories: "Share your first Story.",
   community: "Connect with the PullBid Live community.",
+  reels: "Short videos from members will appear here.",
   trending: "Discover products gaining attention.",
   live: "No live shows at the moment.",
   market: "New listings will appear here.",

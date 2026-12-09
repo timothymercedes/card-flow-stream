@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buyerAnswerResult, buyerOfferState, counterCheck, counterWindowHours, sellerCounterResult } from "./listingCounter";
+import { buyerAnswerResult, buyerOfferState, counterCheck, counterWindowHours, sellerCounterResult , buyerCounterCheck, buyerCounterResult } from "./listingCounter";
 
 describe("Marketplace counteroffers", () => {
   it("a counteroffer must be higher than the buyer's offer", () => {
@@ -48,5 +48,19 @@ describe("why a hold ended", () => {
     expect(historyLabel("released", "expired")).toBe("Not paid in time — hold released");
     expect(historyLabel("released")).toBe("Hold released — sale not completed");
     expect(historyLabel("expired", "expired")).toBe("Expired");
+  });
+});
+
+describe("the buyer's own counteroffer", () => {
+  it("must sit between the buyer's last offer and the seller's price", () => {
+    expect(buyerCounterCheck(6000, 7500, "70.00")).toEqual({ ok: true, cents: 7000 });
+    expect(buyerCounterCheck(6000, 7500, "60.00").ok).toBe(false);
+    expect(buyerCounterCheck(6000, 7500, "75.00").ok).toBe(false);
+    expect(buyerCounterCheck(6000, 7500, "abc").ok).toBe(false);
+  });
+  it("counts as sent only when the database says so", () => {
+    expect(buyerCounterResult({ ok: true }).ok).toBe(true);
+    expect(buyerCounterResult({ ok: false, reason: "counter_out_of_range" }).message).toMatch(/higher than your last offer/);
+    expect(buyerCounterResult(null).ok).toBe(false);
   });
 });

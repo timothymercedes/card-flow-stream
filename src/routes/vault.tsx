@@ -1527,6 +1527,7 @@ function Vault() {
     const completeIdentity = !!(finalName && setName2 && num2 && year2 && (matches[0]?.category || cat));
     if (!completeIdentity) value = 0;
     const { data: created, error } = await supabase.from("vault_cards").insert({
+      visibility: "public", // follows the Vault setting: shown only to the people the Vault itself is open to
       user_id: user!.id, name: finalName, category: cat || "Trading Card",
       image_url: finalImage || null, back_image_url: backImageUrl || null,
       original_image_url: originalUpload,
@@ -2013,7 +2014,7 @@ function Vault() {
     // Retry up to 3 times on transient failure so we never silently drop a scan.
     let lastErr: any = null;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { data: insScan, error } = await supabase.from("vault_cards").insert(payload).select("id").single();
+      const { data: insScan, error } = await supabase.from("vault_cards").insert({ ...payload, visibility: "public" } as never).select("id").single();
       if (!error) {
         toast.success(`✅ ${r.name} saved to vault`);
         if (insScan) {

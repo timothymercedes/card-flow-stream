@@ -9,7 +9,7 @@ export type AvailabilityState = "available" | "reserved" | "sold" | "cancelled" 
 export const AVAILABILITY_COLUMNS = "id,visibility,auction_status,expires_at,closed_at,closed_by,closed_winner_id,quantity,sold_count";
 
 export const AVAILABILITY_LABEL: Record<AvailabilityState, string> = {
-  available: "Available", reserved: "Sale pending", sold: "Sold", cancelled: "Cancelled", expired: "Expired", unavailable: "Unavailable",
+  available: "Available", reserved: "Reserved", sold: "Sold", cancelled: "Cancelled", expired: "Expired", unavailable: "Unavailable",
 };
 
 function stockLeft(l: AvailabilityListing) {
@@ -39,7 +39,7 @@ export function availabilityNotice(l: AvailabilityListing | null | undefined, vi
   if (state === "available") return null;
   if (state === "reserved") return viewerId && l?.closed_winner_id === viewerId
     ? "Your offer was accepted — this item is held for you until you pay."
-    : "Sale pending — the seller accepted an offer and this item is being held for that buyer.";
+    : "Reserved — awaiting buyer payment. It becomes available again if the payment is not completed.";
   if (state === "sold") {
     const how = l?.closed_by === "trade" ? " via trade" : l?.closed_by === "auction" ? " at auction" : l?.closed_by === "offer" ? " via accepted offer" : "";
     return `Sold${how} — no longer available.`;

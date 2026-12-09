@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
 import { socialNotificationLink } from "@/lib/personalProfileLinks";
+import { noticeTarget } from "@/lib/notificationLinks";
 import { tx } from "@/lib/phase2Text";
 import { Button } from "@/components/ui/button";
 
@@ -43,8 +44,8 @@ export function NotificationBell() {
                 <p className="text-xs leading-snug">{notice.body}</p>
                 <p className="text-[10px] text-muted-foreground">{new Date(notice.created_at).toLocaleString()}</p>
               </div>;
-              const href = socialNotificationLink(notice.type, notice.link, personalLinks);
-              return href ? <Link key={notice.id} to={href as any} onClick={() => void openItem(notice.id, notice.read)}>{inner}</Link>
+              const target = noticeTarget(notice.type, socialNotificationLink(notice.type, notice.link, personalLinks));
+              return target ? <Link key={notice.id} to={target.to as any} {...(target.hash ? { hash: target.hash } : {})} onClick={() => void openItem(notice.id, notice.read)}>{inner}</Link>
                 : <button key={notice.id} onClick={() => void openItem(notice.id, notice.read)} className="w-full text-left">{inner}</button>;
             })}
           </div>

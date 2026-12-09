@@ -56,3 +56,36 @@ export function communityActivitySchemaMissing(error: { code?: string; message?:
   const message = error.message ?? "";
   return (error.code === "42703" || error.code === "PGRST204") && /activity_(kind|source_id|href|updated_at)/.test(message);
 }
+
+const VAULT_GROUP_KINDS = new Set(["vault_item", "vault_announcement"]);
+export type VaultActivityGroup<P> = { anchor: P; posts: P[]; count: number; thumbs: string[]; extra: number };
+export type GroupedFeedItem<P> = { type: "post"; post: P } | { type: "vault"; group: VaultActivityGroup<P> };
+
+/**
+ * One compact announcement per member for their Public Vault activity. Every automatic Vault post of one
+ * member in the list becomes a single entry at the place of the newest one, which also carries the
+ * reactions and comments; nothing is deleted. At most three small pictures, the rest as a number.
+ */
+export function groupVaultActivity<P extends CommunityActivityPost & { id: string; user_id: string; image_url: string | null }>(posts: readonly P[]): GroupedFeedItem<P>[] {
+  const out: GroupedFeedItem<P>[] = [], byOwner = new Map<string, VaultActivityGroup<P>>(), sources = new Map<string, Set<string>>();
+  for (const post of posts) {
+    if (!post.activity_kind || !VAULT_GROUP_KINDS.has(post.activity_kind)) { out.push({ type: "post", post }); continue; }
+    let group = byOwner.get(post.user_id);
+    if (!group) { group = { anchor: post, posts: [], count: 0, thumbs: [], extra: 0 }; byOwner.set(post.user_id, group); sources.set(post.user_id, new Set()); out.push({ type: "vault", group }); }
+    group.posts.push(post);
+    if (post.activity_kind !== "vault_item") continue;
+    const seen = sources.get(post.user_id)!, key = post.activity_source_id ?? post.id;
+    if (seen.has(key)) continue;
+    seen.add(key); group.count += 1;
+    const image = safeCommunityActivityImage(post.image_url);
+    if (image && group.thumbs.length < 3 && !group.thumbs.includes(image)) group.thumbs.push(image);
+  }
+  for (const g of byOwner.values()) g.extra = Math.max(0, g.count - g.thumbs.length);
+  return out;
+}
+
+/** The sentence of a grouped Vault announcement. Wording is for every kind of item, not only cards. */
+export function vaultGroupText(name: string, count: number): string {
+  if (count <= 0) return `${name} opened their Vault to the public. Check it out!`;
+  return `${name} added ${count} ${count === 1 ? "item" : "items"} to their Public Vault. Check it out!`;
+}

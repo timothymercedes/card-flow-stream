@@ -10,7 +10,9 @@ import { HomeNote, HOME_ROW } from "@/components/HomeSection";
 import { getTrendingProducts } from "@/lib/discovery.functions";
 import { getVaultDiscovery } from "@/lib/vaultPublic.functions";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
-import { dropActiveDuplicates, mixTrending, recentlyAdded, sellingMethods } from "@/lib/homeRows";
+import { boostAnnouncementText, dropActiveDuplicates, groupBySeller, mixTrending, promotedOrder, recentlyAdded, sellingMethods } from "@/lib/homeRows";
+import { listingKeys, pickUnique } from "@/lib/homeDedupe";
+import { AnnouncementThumb, CompactAnnouncement, announcementActionClass } from "@/components/CompactAnnouncement";
 import { AVAILABILITY_COLUMNS, listingBuyable, type AvailabilityListing } from "@/lib/listingAvailability";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useShuffleBucket } from "@/lib/shuffle";
@@ -54,8 +56,9 @@ function ListingCard({ l, promoted = false, methods = false, inert = false }: { 
     : <Link to="/market/$id" params={{ id: l.id }} className={cls} data-promoted={promoted ? "true" : undefined}>{body}</Link>;
 }
 
-export type TrendingMarketData = { organic: Row[]; paid: Row[]; free: Row[] };
+export type TrendingSeller = { username: string | null; avatar: string | null };
 type PromotedRow = Row & { boost_ends_at?: string };
+export type TrendingMarketData = { organic: Row[]; paid: PromotedRow[]; free: PromotedRow[]; sellers?: Record<string, TrendingSeller> };
 
 /**
  * What Trending Marketplace is built from, for Home and the View All page alike: running paid promotions,
@@ -83,7 +86,13 @@ export function useTrendingMarket(enabled = true) {
       if (error) throw new Error("Trending is unavailable.");
       const byId = new Map(shoppable((data ?? []) as unknown as Row[], "marketplace").map((l) => [l.id, l]));
       const pick = (list: string[]): PromotedRow[] => list.flatMap((id) => { const l = byId.get(id), end = ends.get(id); return l ? [end ? { ...l, boost_ends_at: end } : l] : []; });
-      return { organic: pick(organicIds).map(({ boost_ends_at: _end, ...l }) => l as Row), paid: pick(paidIds), free: pick(freeIds) };
+      const paid = pick(paidIds), free = pick(freeIds);
+      // The promoting sellers' own names and pictures, from the public profile projection only.
+      const sellerIds = [...new Set([...paid, ...free].flatMap((l) => (l.seller_id ? [l.seller_id] : [])))];
+      const profiles = sellerIds.length ? await supabase.rpc("public_profiles_by_ids", { _ids: sellerIds }) : { data: [] };
+      const sellers: Record<string, TrendingSeller> = {};
+      for (const p of (profiles.data ?? []) as Array<{ id: string; username: string | null; avatar_url: string | null }>) sellers[p.id] = { username: p.username, avatar: p.avatar_url };
+      return { organic: pick(organicIds).map(({ boost_ends_at: _end, ...l }) => l as Row), paid, free, sellers };
     },
   });
 }
@@ -106,17 +115,49 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
   const bucket = useShuffleBucket();
   const q = useTrendingMarket(!sample);
   const row = useMemo(() => trendingMarketOrder(sample ?? q.data, { limit: 10, seed: bucket, allowed: (l) => discoveryAllowed(preferences, l.title, [l.category, l.department]) }), [q.data, sample, bucket, preferences]);
-  const shownIds = row.map((r) => r.item.id).join(",");
+  // Promotions: one compact announcement per seller, paid before free and the soonest to end first, so no seller
+  // takes more than one place however many items they promote. Every listing was rechecked as buyable in the read.
+  const groups = useMemo(() => {
+    if (sample) return [];
+    const now = Date.now(), ok = (l: PromotedRow) => discoveryAllowed(preferences, l.title, [l.category, l.department]) && (!l.boost_ends_at || Date.parse(l.boost_ends_at) > now);
+    return groupBySeller<PromotedRow>(promotedOrder<PromotedRow>((q.data?.paid ?? []).filter(ok), (q.data?.free ?? []).filter(ok)));
+  }, [q.data, sample, preferences, bucket]);
+  const shownIds = [...new Set([...groups.flatMap((g) => g.items.map((l) => l.id)), ...row.map((r) => r.item.id)])].join(",");
   useEffect(() => { if (q.isSuccess) onShown?.(shownIds ? shownIds.split(",") : []); }, [q.isSuccess, shownIds, onShown]);
   if (sample) return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} inert />)}</div>;
   if (q.isPending) return <HomeNote icon={Flame} role="status">{tx("Loading trending products…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("Trending products couldn’t load.")}</HomeNote>;
-  if (!row.length) return <HomeNote icon={Flame}>{tx(HOME_EMPTY_TEXT.trending)}</HomeNote>;
-  return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} />)}</div>;
+  if (!row.length && !groups.length) return <HomeNote icon={Flame}>{tx(HOME_EMPTY_TEXT.trending)}</HomeNote>;
+  const organic = row.filter((r) => !r.promoted);
+  return (
+    <div data-testid="home-trending">
+      {groups.length > 0 && (
+        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-trending-promoted">
+          {groups.map((g) => {
+            const seller = q.data?.sellers?.[g.sellerId], name = seller?.username ? `@${seller.username}` : tx("A seller"), first = g.items[0]!;
+            return (
+              <CompactAnnouncement key={g.sellerId} testId="boost-announcement"
+                avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">{seller?.avatar ? <img src={seller.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(seller?.username ?? "?")[0]?.toUpperCase()}</span>}</span>}
+                name={seller?.username ? <Link to="/seller/$username" params={{ username: seller.username }} className="text-primary">{name}</Link> : name}
+                badge={<span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">{tx("Promoted")}</span>}
+                text={g.items.length === 1 ? `${boostAnnouncementText(name, 1)} ${first.title}` : boostAnnouncementText(name, g.items.length)}
+                thumbs={g.items.slice(0, 3).map((l) => <Link key={l.id} to="/market/$id" params={{ id: l.id }} aria-label={l.title} title={l.title}><AnnouncementThumb src={l.image_url} alt={l.title} /></Link>)}
+                extra={Math.max(0, g.items.length - 3)}
+                action={g.items.length === 1 || !seller?.username
+                  ? <Link to="/market/$id" params={{ id: first.id }} className={announcementActionClass}>{tx("View Item")}</Link>
+                  : <Link to="/seller/$username" params={{ username: seller.username }} className={announcementActionClass}>{tx("View Items")}</Link>}
+              />
+            );
+          })}
+        </div>
+      )}
+      {organic.length > 0 && <div className={`${HOME_ROW} ${groups.length ? "mt-3" : ""}`}>{organic.map((r) => <ListingCard key={r.item.id} l={r.item} />)}</div>}
+    </div>
+  );
 }
 
 /** Marketplace — Recently Added: active Marketplace listings, newest first by the day they were first published. */
-export function HomeMarketNew({ sample }: { sample?: Row[] | undefined } = {}) {
+export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | undefined; /** What sections placed before this one already show. */ taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
     queryKey: ["home-market-new"], staleTime: 60_000, enabled: !sample,
@@ -133,7 +174,10 @@ export function HomeMarketNew({ sample }: { sample?: Row[] | undefined } = {}) {
       return recentlyAdded(rows.filter((l) => keep.has(l.id)), 40);
     },
   });
-  const shown = (sample ?? q.data ?? []).filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department])).slice(0, 10);
+  const eligible = (sample ?? q.data ?? []).filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department]));
+  const shown = sample ? eligible.slice(0, 10) : pickUnique(eligible, listingKeys, taken ?? new Set(), 10);
+  const shownKeys = shown.flatMap(listingKeys).join("\n");
+  useEffect(() => { if (q.isSuccess) onShown?.(shownKeys ? shownKeys.split("\n") : []); }, [q.isSuccess, shownKeys, onShown]);
   if (sample) return <div className={HOME_ROW} data-testid="home-market-new">{recentlyAdded(shown, 10).map((l) => <ListingCard key={l.id} l={l} methods inert />)}</div>;
   if (q.isPending) return <HomeNote icon={Tag} role="status">{tx("Loading new listings…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("New listings couldn’t load.")}</HomeNote>;
@@ -142,7 +186,7 @@ export function HomeMarketNew({ sample }: { sample?: Row[] | undefined } = {}) {
 }
 
 /** PB Hub: the official trading-card retail division. Fixed prices only, so a card shows a price and nothing else. */
-export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
+export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefined; taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
     queryKey: ["home-pb-hub"], staleTime: 60_000, enabled: !sample,
@@ -155,7 +199,10 @@ export function HomePbHub({ sample }: { sample?: Row[] | undefined } = {}) {
       return shoppable((data ?? []) as unknown as Row[], "pb_store").filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0);
     },
   });
-  const items = (sample ?? q.data)?.filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department])).slice(0, 10);
+  const eligibleHub = (sample ?? q.data)?.filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department]));
+  const items = eligibleHub && (sample ? eligibleHub.slice(0, 10) : pickUnique(eligibleHub, listingKeys, taken ?? new Set(), 10));
+  const hubKeys = (items ?? []).flatMap(listingKeys).join("\n");
+  useEffect(() => { if (q.isSuccess) onShown?.(hubKeys ? hubKeys.split("\n") : []); }, [q.isSuccess, hubKeys, onShown]);
   if (!items && q.isError) return <HomeNote role="alert" tone="error">{tx("PB Hub products couldn’t load.")}</HomeNote>;
   if (!items) return <HomeNote icon={Store} role="status">{tx("Loading PB Hub products…")}</HomeNote>;
   if (!items.length) return <HomeNote icon={Store}>{tx(HOME_EMPTY_TEXT.hub)}</HomeNote>;
@@ -211,30 +258,21 @@ export function HomePublicVault({ sample }: { sample?: VaultSample[] | undefined
   if (!owners) return <HomeNote icon={Gem} role="status">{tx("Loading public Vaults…")}</HomeNote>;
   if (!owners.length) return <HomeNote icon={Gem}>{tx(HOME_EMPTY_TEXT.vault)}</HomeNote>;
   return (
-    <div className={HOME_ROW} data-testid="home-public-vault">
-      {owners.map((c) => (
-        <Link key={c.ownerId} to={sample ? "/vault/discover" : "/@{$username}"} params={sample ? {} : { username: c.ownerName ?? "" }} className="home-card group flex h-full min-w-0 flex-col overflow-hidden">
-          <div className="grid aspect-square grid-cols-2 gap-0.5 overflow-hidden bg-muted">
-            {c.pictures.map((src, i) => <img key={src} src={src} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${c.pictures.length === 1 || (c.pictures.length === 3 && i === 0) ? "col-span-2" : ""}`} />)}
-            {!c.pictures.length && <div className="col-span-2 flex items-center justify-center"><Gem className="h-7 w-7 text-primary/70" aria-hidden="true" /></div>}
-          </div>
-          <div className="flex flex-1 flex-col gap-1.5 p-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="block h-7 w-7 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-highlight/40">
-                {c.avatar ? <img src={c.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{c.ownerName?.[0]?.toUpperCase()}</span>}
-              </span>
-              <p className="min-w-0 truncate text-sm font-semibold">@{c.ownerName}</p>
-            </div>
-            <p className="text-xs text-muted-foreground">{c.items} public item{c.items === 1 ? "" : "s"}</p>
-            {(c.offers || c.trades) && (
-              <p className="mt-auto flex flex-wrap gap-1">
-                {c.offers && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{tx("Open to offers")}</span>}
-                {c.trades && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{tx("Open to trades")}</span>}
-              </p>
-            )}
-          </div>
-        </Link>
-      ))}
+    <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="home-public-vault">
+      {owners.slice(0, 6).map((c) => {
+        const open = sample ? { to: "/vault/discover" as const } : { to: "/vault/discover" as const, search: { owner: c.ownerName ?? "" } };
+        return (
+          <CompactAnnouncement key={c.ownerId} testId="vault-discovery-entry"
+            avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-highlight/40">{c.avatar ? <img src={c.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{c.ownerName?.[0]?.toUpperCase()}</span>}</span>}
+            name={sample ? `@${c.ownerName}` : <Link to="/@{$username}" params={{ username: c.ownerName ?? "" }} className="text-primary">@{c.ownerName}</Link>}
+            badge={(c.offers || c.trades) ? <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{c.offers ? tx("Open to offers") : tx("Open to trades")}</span> : undefined}
+            text={`@${c.ownerName} opened their Vault to the public. Come check out their collection of ${c.items} ${c.items === 1 ? "item" : "items"}!`}
+            thumbs={c.pictures.slice(0, 3).map((src) => <Link key={src} {...open} aria-label="Explore Vault"><AnnouncementThumb src={src} alt="" /></Link>)}
+            extra={Math.max(0, c.items - Math.min(3, c.pictures.length))}
+            action={<Link {...open} className={announcementActionClass}>{tx("Explore Vault")}</Link>}
+          />
+        );
+      })}
     </div>
   );
 }

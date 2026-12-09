@@ -88,3 +88,24 @@ export function dropActiveDuplicates<T extends PublicationRow>(rows: T[]): T[] {
   return rows.filter((r) => first.get(sameProduct(r)) === r);
 }
 
+
+/** One entry per seller, in the order their first item appears, so one seller's promotions take one place. */
+export function groupBySeller<T extends { seller_id: string | null }>(items: readonly T[]): Array<{ sellerId: string; items: T[] }> {
+  const out: Array<{ sellerId: string; items: T[] }> = [], at = new Map<string, number>();
+  for (const item of items) {
+    const key = item.seller_id ?? "";
+    const i = at.get(key);
+    if (i === undefined) { at.set(key, out.length); out.push({ sellerId: key, items: [item] }); } else out[i]!.items.push(item);
+  }
+  return out;
+}
+
+/** Promotion order: paid before free, and inside each the promotion that ends soonest first. */
+export function promotedOrder<T extends { boost_ends_at?: string }>(paid: readonly T[], free: readonly T[]): T[] {
+  const soonest = (a: T, b: T) => (a.boost_ends_at ?? "9").localeCompare(b.boost_ends_at ?? "9");
+  return [...[...paid].sort(soonest), ...[...free].sort(soonest)];
+}
+
+export function boostAnnouncementText(name: string, count: number): string {
+  return count === 1 ? `${name} boosted an item. Check it out!` : `${name} boosted ${count} Marketplace items. Check them out!`;
+}

@@ -10,7 +10,8 @@ describe("Saved Center private bookmarks", () => {
     expect(savedItemLink("reel", "r1")).toEqual({ to: "/reels", search: { reel: "r1" } });
     expect(savedItemLink("post", "p1")).toEqual({ to: "/feed", hash: "post-p1" });
     expect(savedItemLink("vault", "v1")).toBeNull();
-    expect(savedItemLink("vault", "v1", { id: "u1", username: "ana" })).toEqual({ to: "/@{$username}", params: { username: "ana" } });
+    // The exact saved item inside its owner's public Vault, never just the owner's collection.
+    expect(savedItemLink("vault", "v1", { id: "u1", username: "ana" })).toEqual({ to: "/vault/discover", search: { owner: "ana", item: "v1" } });
     expect(savedItemLink("vault", "v1", { id: "u1", username: null })).toBeNull();
     expect(savedItemLink("trade", "v1", { id: "u1", username: null })).toEqual({ to: "/trades", search: { to: "u1", card: "v1" } });
   });

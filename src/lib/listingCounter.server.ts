@@ -2,7 +2,7 @@
 // who may act; the browser only names the offer. When the counteroffer step is not installed the answer is
 // "not switched on" and nothing else is attempted — there is no other way to counter.
 import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
-import { buyerAnswerResult, buyerOfferState, COUNTER_NOT_ON, counterWindowHours, sellerCounterResult, type BuyerOfferRow, type CounterResult, type HistoryEntry } from "./listingCounter";
+import { buyerAnswerResult, buyerCounterResult, buyerOfferState, COUNTER_NOT_ON, counterWindowHours, sellerCounterResult, type BuyerOfferRow, type CounterResult, type HistoryEntry } from "./listingCounter";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -21,6 +21,14 @@ export async function answerCounterAsBuyer(db: Db, offerId: string, agree: boole
   if (missing(error)) return { ok: false, message: COUNTER_NOT_ON, notInstalled: true };
   if (error) return { ok: false, message: "That did not go through. Nothing was changed and you were not charged." };
   return buyerAnswerResult(data, agree);
+}
+
+/** The buyer answers a seller's counter with a new price. The database checks the turn, the range and the item. */
+export async function counterAsBuyer(db: Db, offerId: string, cents: number): Promise<CounterResult> {
+  const { data, error } = await db.rpc("buyer_counter_listing_offer", { _offer_id: offerId, _amount: cents / 100 });
+  if (missing(error)) return { ok: false, message: "Answering with your own price is not switched on yet. You can accept or decline the seller's price.", notInstalled: true };
+  if (error) return { ok: false, message: "Your new offer could not be sent. Nothing was changed." };
+  return buyerCounterResult(data);
 }
 
 

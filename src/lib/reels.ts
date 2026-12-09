@@ -127,3 +127,9 @@ export function trendingTopics(reels: Reel[], now: number = Date.now(), limit = 
 
 /** A Reel picture counts as shown only when the browser decoded a real frame; a video with no picture size is an unsupported format. */
 export const reelFrameUsable = (width: number, height: number) => Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+
+/**
+ * A profile post that carries a video is a Reel: it shows in Reels (feed, Home section, profile), never as a
+ * regular Community post. Videos posted from the Community composer are ordinary Community posts and never Reels.
+ */
+export const isReelPost = (p: { media: Array<{ kind: string }> }) => p.media.some((m) => m.kind === "video");

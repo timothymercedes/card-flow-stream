@@ -10,7 +10,7 @@ import { ITEM_AUDIENCES, hiddenItemCount, itemAudienceOf, type ItemAudience } fr
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 type Item = { id: string; name: string; image_url: string | null; visibility: ItemAudience };
-const LABEL: Record<ItemAudience, string> = { private: "Only me", friends: "Friends", followers: "Followers", public: "Public" };
+const LABEL: Record<ItemAudience, string> = { private: "Only me", friends: "Friends", followers: "Followers", public: "Public (follows your Vault)" };
 const ICON = { private: Lock, friends: UserCheck, followers: Users, public: Globe } as const;
 
 /**
@@ -71,7 +71,8 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
               : tx("People see an item only when both your Vault setting and the item's own setting allow it.")}
         </p>
       </div>
-      <Button size="sm" variant="outline" className="shrink-0" onClick={() => setOpen(true)}>{tx("Choose who sees each item")}</Button>
+      {itemAudienceOf(vaultAudience) !== "private" && hidden > 0 && <Button size="sm" className="shrink-0" data-testid="vault-show-all" disabled={busy} onClick={() => choose(items.filter((i) => i.visibility === "private").map((i) => i.id), "public")}>{tx("Show all {{count}} items", { count: hidden })}</Button>}
+      <Button size="sm" variant="outline" className="shrink-0" onClick={() => setOpen(true)}>{tx("Select items")}</Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[85dvh] max-w-lg flex-col">
@@ -92,6 +93,12 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
               </select>
             </label>
             <Button size="sm" disabled={busy || selected.length === 0} onClick={() => choose(selected, bulk)}>{tx("Apply")}</Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" data-testid="vault-bulk-actions">
+            <Button size="sm" disabled={busy || selected.length === 0} onClick={() => choose(selected, "public")}><Globe className="h-3.5 w-3.5" />{tx("Make Public")}</Button>
+            <Button size="sm" variant="secondary" disabled={busy || selected.length === 0} onClick={() => choose(selected, "private")}><Lock className="h-3.5 w-3.5" />{tx("Make Private")}</Button>
+            <Button size="sm" variant="ghost" disabled={selected.length === 0} onClick={() => setSelected([])}>{tx("Deselect all")}</Button>
+            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setSelected([]); setOpen(false); }}>{tx("Cancel")}</Button>
           </div>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
             {items.map((i) => {

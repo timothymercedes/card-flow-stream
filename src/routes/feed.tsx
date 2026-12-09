@@ -23,6 +23,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { Button } from '@/components/ui/button';
 import { useQuery } from "@tanstack/react-query";
 import { loadFeedProfilePosts } from "@/lib/feedProfilePosts.functions";
+import { isReelPost } from "@/lib/reels";
 import { saveOwnPost } from "@/lib/postEdit.functions";
 import type { FeedProfilePost } from "@/lib/feedProfilePosts";
 import { PersonalVisitorMedia } from "@/components/PersonalVisitorMedia";
@@ -46,8 +47,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { listCommunities } from '@/lib/communities.functions';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { HomeVaultDiscovery } from '@/components/HomeVaultDiscovery';
+import { VaultGroupCard } from "@/components/CompactAnnouncement";
 import { CommunityActivityPreview } from '@/components/CommunityActivityPreview';
-import type { CommunityActivityPost } from '@/lib/communityActivity';
+import { groupVaultActivity, type CommunityActivityPost, type VaultActivityGroup } from '@/lib/communityActivity';
 
 export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
@@ -76,6 +78,12 @@ function Feed() {
     } });
   const feed = useCommunityFeed(user?.id, debouncedSearch, view === 'following' ? (following.data ?? []) : null);
   const posts = feed.posts;
+  // One compact announcement per member for their Public Vault activity; the other posts of that group are folded into it.
+  const { vaultGroups, vaultFolded } = useMemo(() => {
+    const groups = new Map<string, VaultActivityGroup<Post>>(), folded = new Set<string>();
+    for (const g of groupVaultActivity(feed.posts)) if (g.type === "vault") { groups.set(g.group.anchor.id, g.group); g.group.posts.forEach((x) => { if (x.id !== g.group.anchor.id) folded.add(x.id); }); }
+    return { vaultGroups: groups, vaultFolded: folded };
+  }, [feed.posts]);
   const [hype, setHype] = useState<HypePost[]>([]);
   const [caption, setCaption] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -282,8 +290,8 @@ function Feed() {
   const merged = useMemo(() => {
     const items: Array<{ kind: "post"; data: Post } | { kind: "hype"; data: HypePost } | { kind: "profile"; data: FeedProfilePost } | { kind: "repost"; data: { created_at: string; user_id: string; caption: string; entry: RepostEntry } }> = [];
     if (filter !== "drops") (reposts.data?.items ?? []).forEach((entry) => items.push({ kind: "repost", data: { created_at: entry.createdAt, user_id: entry.reposterId, caption: entry.card.available ? entry.card.caption : "", entry } }));
-    if (filter !== "drops") posts.forEach((p) => items.push({ kind: "post", data: p }));
-    if (filter !== "drops") (profilePosts ?? []).forEach((p) => items.push({ kind: "profile", data: p }));
+    if (filter !== "drops") posts.forEach((p) => { if (!vaultFolded.has(p.id)) items.push({ kind: "post", data: p }); });
+    if (filter !== "drops") (profilePosts ?? []).forEach((p) => { if (!isReelPost(p)) items.push({ kind: "profile", data: p }); });
     if (filter !== "stories") {
       let h = hype;
       if (interests && interests.length > 0) {
@@ -309,7 +317,7 @@ function Feed() {
       return score(b) - score(a);
     });
     return visible;
-  }, [posts, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id, reposts.data, preferences]);
+  }, [posts, vaultFolded, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id, reposts.data, preferences]);
   // Side panels: built only from posts this viewer can already see and from public shows and communities.
   const tagCounts = new Map<string, number>();
   for (const text of [...posts.map(p => p.caption), ...(profilePosts ?? []).map(p => p.caption)]) for (const tag of hashtags(text ?? '')) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
@@ -584,6 +592,8 @@ function Feed() {
               );
             }
             const p = item.data;
+            const vaultGroup = vaultGroups.get(p.id);
+            if (vaultGroup) return <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="scroll-mt-24"><VaultGroupCard group={vaultGroup} /></div>;
             const mine = user?.id === p.user_id;
             const isEditing = editingId === p.id;
             return (

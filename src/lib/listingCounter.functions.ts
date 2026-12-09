@@ -21,6 +21,14 @@ export const buyerAnswerCounter = createServerFn({ method: "POST" }).middleware(
     return answerCounterAsBuyer(context.supabase, data.offerId, data.agree, data.expectedCents);
   });
 
+/** Buyer answers a seller's counteroffer with a new price of their own. */
+export const buyerCounterOffer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => offer.extend({ cents: z.number().int().positive().max(COUNTER_MAX_CENTS) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { counterAsBuyer } = await import("./listingCounter.server");
+    return counterAsBuyer(context.supabase, data.offerId, data.cents);
+  });
+
 /** The signed-in buyer's own Marketplace offers. */
 export const getMyListingOffers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { loadBuyerOffers } = await import("./listingCounter.server");

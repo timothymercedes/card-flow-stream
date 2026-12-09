@@ -39,6 +39,8 @@ const REFUSED: Record<string, string> = {
   being_purchased: "Another buyer is paying for this item right now. Nothing was changed.",
   counter_must_be_higher: "A counteroffer must be higher than the buyer's offer.",
   not_allowed: "This offer cannot be completed. Nothing was changed.",
+  counter_out_of_range: "Your new offer must be higher than your last offer and lower than the seller's price. To take the seller's price, accept it instead.",
+  bidding_started: "Bidding has started on this item, so it can only end through the auction. Nothing was changed.",
 };
 export const COUNTER_NOT_ON = "Counteroffers are not switched on yet. Nothing was changed.";
 
@@ -94,3 +96,20 @@ export type BuyerOfferRow = {
   offeredCents: number; counterCents: number | null; agreedCents: number | null; listedCents: number | null;
   createdAt: string; expiresAt: string | null; payBy: string | null; windowHours: number;
 };
+
+/** The buyer's answer to a seller's counter with a new price: above their own last offer, below the seller's price. */
+export function buyerCounterCheck(offeredCents: number, counterCents: number | null, input: string | number): CounterCheck {
+  const text = String(input).trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return { ok: false, message: "Enter a price in dollars and cents, for example 45.00." };
+  const cents = Math.round(Number(text) * 100);
+  if (cents > COUNTER_MAX_CENTS) return { ok: false, message: "That price is too high." };
+  if (cents <= offeredCents) return { ok: false, message: `Your new offer must be higher than your last offer of $${(offeredCents / 100).toFixed(2)}.` };
+  if (counterCents != null && cents >= counterCents) return { ok: false, message: `Your new offer must be lower than the seller's price of $${(counterCents / 100).toFixed(2)}. To take that price, accept it instead.` };
+  return { ok: true, cents };
+}
+
+/** The buyer's new price, as the database answered it. */
+export function buyerCounterResult(reply: StepReply): CounterResult {
+  if (reply?.ok === true) return { ok: true, message: "New offer sent. The seller can accept it, decline it or answer with another price." };
+  return { ok: false, message: REFUSED[String(reply?.reason ?? "")] ?? "Your new offer could not be sent. Nothing was changed." };
+}
