@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TREND_WEIGHTS as W, parseTrendWeights, rankTrending, trendEligible, trendScore, type TrendCandidate, type TrendSignal } from "./trending";
+import { DEFAULT_TREND_WEIGHTS as D, parseTrendWeights, rankTrending, trendEligible, trendScore, type TrendCandidate, type TrendSignal } from "./trending";
 
+// The weighting rules below are shown with one person; the people rule has its own tests.
+const W = { ...D, minPeople: 1 };
 const now = Date.parse("2026-12-08T12:00:00Z");
 const ago = (h: number) => new Date(now - h * 3_600_000).toISOString();
 const sig = (kind: TrendSignal["kind"], actorId: string | null, h = 1): TrendSignal => ({ kind, actorId, at: ago(h) });
@@ -50,7 +52,28 @@ describe("platform-wide trending", () => {
   });
   it("weights come from a setting and bad values fall back to the defaults", () => {
     expect(parseTrendWeights('{"heart": 7, "purchase": -4, "view": "abc"}')).toMatchObject({ heart: 7, purchase: W.purchase, view: W.view });
-    expect(parseTrendWeights("not json")).toEqual(W);
-    expect(parseTrendWeights(null)).toEqual(W);
+    expect(parseTrendWeights("not json")).toEqual(D);
+    expect(parseTrendWeights(null)).toEqual(D);
+  });
+  it("one account alone never makes an item trend; two different people do", () => {
+    expect(D.minPeople).toBe(2);
+    const alone = item({ signals: [sig("heart", "a"), sig("offer", "a"), sig("bid", "a"), sig("purchase", "a")] });
+    expect(trendScore(alone, D, now)).toBe(0);
+    expect(rankTrending([alone], D, now)).toEqual([]);
+    expect(trendScore(item({ signals: [sig("heart", "a"), sig("heart", "b")] }), D, now)).toBeGreaterThan(0);
+  });
+  it("the owner and their own repeats do not count towards the two people", () => {
+    expect(trendScore(item({ signals: [sig("bid", "owner"), sig("bid", "a"), sig("heart", "a")] }), D, now)).toBe(0);
+  });
+  it("suspended accounts count nothing, alone or towards the two people", () => {
+    const c = item({ signals: [sig("purchase", "bad"), sig("heart", "a"), sig("heart", "b")] });
+    const clean = item({ signals: [sig("heart", "a"), sig("heart", "b")] });
+    expect(trendScore(c, D, now, new Set(["bad"]))).toBe(trendScore(clean, D, now));
+    expect(trendScore(item({ signals: [sig("purchase", "bad"), sig("heart", "a")] }), D, now, new Set(["bad"]))).toBe(0);
+    expect(rankTrending([c], D, now, 10, new Set(["bad", "a"]))).toEqual([]);
+  });
+  it("the people rule is a setting, and a bad value falls back to two", () => {
+    expect(parseTrendWeights('{"minPeople":3}').minPeople).toBe(3);
+    expect(parseTrendWeights('{"minPeople":0}').minPeople).toBe(2);
   });
 });

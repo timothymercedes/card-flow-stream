@@ -44,10 +44,10 @@ export const getTrendingProducts = createServerFn({ method: "GET" }).handler(asy
     const add = (key: string, s: TrendSignal) => { const list = signals.get(key); if (list) list.push(s); else signals.set(key, [s]); };
     if (ids.length) {
       const [bids, saves, offers, orders] = await Promise.all([
-        db.from("listing_bids").select("listing_id,user_id,created_at").in("listing_id", ids).gte("created_at", since).limit(5000),
-        db.from("listing_favorites").select("listing_id,user_id,created_at").in("listing_id", ids).gte("created_at", since).limit(5000),
-        db.from("offers").select("listing_id,buyer_id,created_at,status").in("listing_id", ids).gte("created_at", since).neq("status", "cancelled").limit(5000),
-        db.from("orders").select("listing_id,buyer_id,paid_at").in("listing_id", ids).eq("payment_status", "paid").gte("paid_at", since).limit(5000),
+        db.from("listing_bids").select("listing_id,user_id,created_at").in("listing_id", ids).gte("created_at", since).order("created_at", { ascending: false }).limit(5000),
+        db.from("listing_favorites").select("listing_id,user_id,created_at").in("listing_id", ids).gte("created_at", since).order("created_at", { ascending: false }).limit(5000),
+        db.from("offers").select("listing_id,buyer_id,created_at,status").in("listing_id", ids).gte("created_at", since).neq("status", "cancelled").order("created_at", { ascending: false }).limit(5000),
+        db.from("orders").select("listing_id,buyer_id,paid_at").in("listing_id", ids).eq("payment_status", "paid").neq("status", "cancelled").gte("paid_at", since).order("paid_at", { ascending: false }).limit(5000),
       ]);
       for (const r of (bids.data ?? []) as Array<{ listing_id: string; user_id: string; created_at: string }>) add(r.listing_id, { kind: "bid", actorId: r.user_id, at: r.created_at });
       for (const r of (saves.data ?? []) as Array<{ listing_id: string; user_id: string; created_at: string }>) add(r.listing_id, { kind: "heart", actorId: r.user_id, at: r.created_at });
@@ -93,7 +93,16 @@ export const getTrendingProducts = createServerFn({ method: "GET" }).handler(asy
       const published = new Set(((live ?? []) as Array<{ id: string }>).map((p) => p.id));
       for (const [pid, c] of bazaar) if (published.has(pid)) candidates.push(c);
     }
-    return { ok: true, items: rankTrending(candidates, weights, nowMs, 10) };
+    // Accounts under an active suspension never count towards Trending. If this read fails, Trending
+    // is withheld rather than shown with their activity included.
+    const actors = [...new Set(candidates.flatMap((c) => c.signals.map((s) => s.actorId)).filter((id): id is string => !!id))];
+    const ignored = new Set<string>();
+    for (let i = 0; i < actors.length; i += 200) {
+      const { data: held, error: heldError } = await db.from("user_suspensions").select("user_id,expires_at").in("user_id", actors.slice(i, i + 200)).eq("active", true);
+      if (heldError) return { ok: false, items: [] };
+      for (const h of (held ?? []) as Array<{ user_id: string; expires_at: string | null }>) if (!h.expires_at || Date.parse(h.expires_at) > nowMs) ignored.add(h.user_id);
+    }
+    return { ok: true, items: rankTrending(candidates, weights, nowMs, 10, ignored) };
   } catch (e) {
     console.error("trending failed", e);
     return { ok: false, items: [] };
