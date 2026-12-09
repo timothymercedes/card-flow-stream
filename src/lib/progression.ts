@@ -65,6 +65,12 @@ export function progressToNextLevel(xp: number): { level: number; pct: number; c
   return { level, pct, current: xp - cur, needed: next - cur };
 }
 
+/** What the level card shows: the same level rule as above plus the XP still needed for the next level. */
+export function levelProgress(xp: number): { level: number; pct: number; current: number; needed: number; remaining: number } {
+  const p = progressToNextLevel(Math.max(0, Number.isFinite(xp) ? xp : 0));
+  return { ...p, pct: Math.max(0, p.pct), remaining: Math.max(0, p.needed - p.current) };
+}
+
 /**
  * levelTheme — fun color per level. Cycles through a vibrant palette so every
  * level-up visibly changes the XP chip color in the header.

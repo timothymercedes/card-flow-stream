@@ -5,7 +5,7 @@ import {
   Menu, ShoppingBag, Settings, MessageCircleHeart, LogOut, ChevronDown,
   Bell, Wallet, TrendingUp, BarChart3, Gift, Video, CalendarDays, Crown, Swords, ShieldCheck,
   ArrowLeftRight, BookOpen, Heart, Users, Trophy, UserCircle, Clapperboard,
-  Pin,
+  Pin, GalleryHorizontalEnd, ShoppingCart,
 } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,7 +37,6 @@ import { FeedbackWidget, openFeedback } from "@/components/FeedbackWidget";
 import { SellMenu } from "@/components/SellMenu";
 import { CreateMenu } from "@/components/CreateMenu";
 import { createHiddenOn } from "@/lib/createMenu";
-import { XPBadge } from "@/components/XPBadge";
 import { DailyLoginRewardModal } from "@/components/DailyLoginRewardModal";
 import { CollabInviteBanner } from "@/components/CollabInviteBanner";
 import { AchievementToastListener, LevelUpListener } from "@/components/AchievementToastListener";
@@ -58,14 +57,16 @@ const PRIMARY = [
   { to: "/", labelKey: "nav.home", icon: Home, mobile: true },
   { to: "/live", labelKey: "nav.live", icon: Radio, mobile: true },
   { to: "/market", labelKey: "nav.market", icon: Store, mobile: true },
-  { to: "/shop", labelKey: "nav.shop", icon: ShoppingBag, mobile: false },
+  { to: "/shop", labelKey: "nav.shop", icon: GalleryHorizontalEnd, mobile: false },
   { to: "/bazaar", labelKey: "nav.bazaar", icon: ShoppingBag, mobile: false },
   { to: "/vault", labelKey: "nav.vault", icon: Lock, mobile: false },
   { to: "/feed", labelKey: "nav.community", icon: Users, mobile: true },
   { to: "/messages", labelKey: "nav.chat", icon: MessageCircle, mobile: true },
 ] as const;
 
-const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "Bazaar", "nav.community": "Community" };
+const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "PB Bazaar", "nav.community": "Community" };
+// These three always show their name beside the icon on computers, so members never have to guess the division.
+const ALWAYS_LABELLED = new Set(["/shop", "/bazaar", "/feed"]);
 
 export function AppShell({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) {
   const headerRef = useRef<HTMLElement>(null);
@@ -175,8 +176,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
           </Link>
 
           {/* Desktop nav links */}
-          <nav aria-label={t("nav.primary", "Primary")} className="ml-2 hidden min-w-0 flex-1 flex-nowrap items-center gap-1 lg:flex">
-            <CategoryMenu />
+          <nav aria-label={t("nav.primary", "Primary")} className="ml-2 hidden min-w-0 flex-1 flex-nowrap items-center gap-0.5 lg:flex xl:gap-1">
+            <CategoryMenu className="px-2 xl:px-4" />
             {desktopNav.map((tab) => {
               const active = isActive(tab.to);
               const Icon = tab.icon;
@@ -190,13 +191,13 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   aria-current={active ? "page" : undefined}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-primary/15 text-primary"
+                      ? "bg-gold/15 text-gold"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {/* Icons only until the screen is wide enough for every label; the full name stays as the link's name and tooltip. */}
-                  <span className="hidden xl:inline">{label}</span>
+                  <span className={ALWAYS_LABELLED.has(tab.to) ? "whitespace-nowrap" : "hidden xl:inline"}>{label}</span>
                 </Link>
               );
             })}
@@ -230,11 +231,11 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               </Link>
             )}
             {!tutorial && user && <NotificationBell />}
-            {!tutorial && user && <XPBadge />}
             {/* Desktop-only quick actions */}
-            <Button asChild variant="ghost" size="icon" className="hidden md:inline-flex" title="Saved Center"><Link to="/favorites" aria-label="Saved Center"><Heart className="size-4" /></Link></Button>
+            {/* Saved Center stays in More on narrower computers so the named division links always fit. */}
+            <Button asChild variant="ghost" size="icon" className="hidden md:inline-flex lg:hidden xl:inline-flex" title="Saved Center"><Link to="/favorites" aria-label="Saved Center"><Heart className="size-4" /></Link></Button>
             <Link to="/cart" aria-label={t("nav.cart", "Cart")} className="relative hidden h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex">
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
               {cartCount > 0 && (
                 <span aria-hidden="true" className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">
                   {cartCount}
@@ -660,11 +661,11 @@ function AccountSheet({
 }
 
 /* ----------- More menu (bottom "More" tab): grouped destinations from src/lib/navConfig.ts ----------- */
-const SHORTCUT_ICONS: Record<string, any> = { vault: Lock, profile: UserCircle, trade: ArrowLeftRight, store: Package, bazaar: ShoppingBag };
+const SHORTCUT_ICONS: Record<string, any> = { vault: Lock, profile: UserCircle, trade: ArrowLeftRight, store: GalleryHorizontalEnd, bazaar: ShoppingBag };
 
 const MORE_ICONS: Record<string, any> = {
   pinned: Pin, profile: UserCircle, vault: Lock, trade: ArrowLeftRight, collection: BookOpen, wishlist: Heart,
-  store: Package, bazaar: ShoppingBag, cart: ShoppingBag, orders: Package, saved: Heart,
+  store: GalleryHorizontalEnd, bazaar: ShoppingBag, cart: ShoppingCart, orders: Package, saved: Heart,
   "seller-hub": BarChart3, "my-store": Store, "future-shows": CalendarDays, "live-tools": Video, analytics: TrendingUp, wallet: Wallet,
   offers: Gift, rewards: Trophy, quests: Gift,
   feed: Users, reels: Clapperboard, communities: Newspaper, flex: Sparkles, arena: Swords,

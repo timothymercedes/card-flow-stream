@@ -973,3 +973,13 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Security package parts 1, 2, 4, 5, 8, 9 applied live (Dec 9).
 - [x] Security package parts 3, 10, 6, 7, 11 applied live (Dec 9, owner chose apply now, publish later).
 - [ ] Waits on the owner publishing: public Giveaway Draw and Break reveal work again; then signed-in giveaway, wheel and Break check on a private test show.
+
+## Dec 9 00:46 UTC — final implementation directive (39 requirements; resume here)
+- [x] A-1 Level and XP moved to Discover; A-2 PB Hub / PB Bazaar / Community header labels and icons (verified signed in on the website)
+- [ ] Verify the 11 live security protections against the Preview screens (legitimate action works, manipulation refused)
+- [ ] Group Messaging (P2-8) database candidate + screens; Create Group Chat
+- [ ] Remaining Settings entries (login alerts, Flex Live preferences, deactivation)
+- [ ] P2-6, P2-9, P2-11, P2-13, P2-16 drafts, P2-17, P2-18, P2-19; Phase 1 leftovers (P1-1, 6, 9, 10, 14, 15)
+- [ ] Black-and-gold pass (gold prices/headings/selected navigation, green transactional), then seven languages
+- [ ] Ask for the official logo at P2-20; full beta test pass; request publication
+

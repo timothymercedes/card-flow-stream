@@ -297,3 +297,14 @@ offer-security-patch (emergency security package, 11 parts), master-platform (Ph
 | 9 | Live sale receipts | **Live** |
 | 3, 10, 6 | Giveaway draw, prize orders, redraws | **Live** (00:36 UTC). Public site's old Draw button is refused until published; not yet tried on screen |
 | 7, 11 | Prize wheel, Break Wheel | **Live** (00:36 UTC). Public site's old Break reveal is refused until published; not yet tried on screen |
+
+## Owner directive — Dec 9, 00:46 UTC (docs/development/final-implementation-directive.md, verbatim there)
+Two requirements added to the 37 (now 39). Status labels from now on: Not started; Partially implemented; Fully developed but awaiting testing; Developed and tested in isolation, awaiting production authorization; Functionally verified in Preview; Applied to the live database; Published and verified on the live website; Fully completed and verified. Native verification is tracked separately.
+
+| # | Requirement | Status | Evidence / what is left |
+|---|---|---|---|
+| A-1 | Level and XP indicator moved from the header to the Discover panel (under the profile card, above Suggested Creators); black-and-gold; real level, XP, XP remaining, progress bar; opens Rewards; live updates; rules untouched | **Functionally verified in Preview** (website, Dec 9 00:55 UTC) | Signed-in browser run at 1024, 1122, 1280, 1536 and phone width: header has no level chip; card shows "Level 6, 435 / 1,100 XP, 665 XP to level 7" from the Owner's real record; sits between the profile card and Suggested Creators; opens Rewards Center; 3 rule tests. Reads the existing account record (same on every device, refreshes on XP change). NOT checked: an XP gain arriving while the card is on screen; native apps |
+| A-2 | Header navigation identification: PB Hub (stacked-card icon), PB Bazaar (shopping bag), Community (people) with always-visible labels on the computer header | **Functionally verified in Preview** (website, Dec 9 00:55 UTC) | Same run: the three labels visible at every computer width, selected page highlighted (now gold), no overlap or clipping, no sideways scroll; cart icon changed to a cart so it no longer matches PB Bazaar; More menu and phone shortcuts use the same icons; account navigation customisation unchanged. NOT checked: native apps |
+
+Colour rule updated by this directive: gold for branding, headings, prices, selected navigation and highlights; green for transactional buttons and successful transaction statuses; gold-outlined secondary actions; red for errors/destructive. Platform-wide pass still owed (P2-15).
+

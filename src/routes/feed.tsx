@@ -32,6 +32,7 @@ import { FeedCaption } from '@/components/FeedCaption';
 import { FeedPhotoItem } from '@/components/FeedPhotoItem';
 import { Input } from '@/components/ui/input';
 import { RefreshCw, Search, Clapperboard } from 'lucide-react';
+import { LevelProgressCard } from '@/components/LevelProgressCard';
 import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 import { FollowSuggestion } from '@/components/FollowSuggestion';
@@ -336,6 +337,7 @@ function Feed() {
           </div>
         )}
       </Panel>
+      {user && <LevelProgressCard />}
       <Panel title="Suggested Creators" padded={false}>
         {creators.length === 0 ? <p className="px-4 py-4 text-xs text-muted-foreground">Members who post will be suggested here.</p> : (
           <ul className="divide-y divide-border/60">

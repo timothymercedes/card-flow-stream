@@ -3,7 +3,7 @@ import { SmartSuggestions } from "@/components/SmartSuggestions";
 import { useRecentSearches } from "@/hooks/useSmartSearch";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Compass, Gavel, Lock, Package, Play, Radio, ShoppingBag, ShoppingCart, Store, Tag, UserPlus, Search } from "lucide-react";
+import { Compass, Gavel, GalleryHorizontalEnd, Lock, Play, Radio, ShoppingBag, ShoppingCart, Store, Tag, UserPlus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SellMenu } from "@/components/SellMenu";
@@ -150,7 +150,7 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
             {market
               ? <button type="button" onClick={() => toSection(market.listingsId)} className={division}><Store className={pillIcon} aria-hidden="true" />{t("nav.market", "Market")}</button>
               : <Link to="/market" className={division}><Store className={pillIcon} aria-hidden="true" />{t("nav.market", "Market")}</Link>}
-            <Link to="/shop" className={division}><Package className={pillIcon} aria-hidden="true" />PB Hub</Link>
+            <Link to="/shop" className={division}><GalleryHorizontalEnd className={pillIcon} aria-hidden="true" />PB Hub</Link>
             <Link to="/bazaar" className={division}><ShoppingBag className={pillIcon} aria-hidden="true" />PB Bazaar</Link>
             <Link to="/vault" className={division}><Lock className={pillIcon} aria-hidden="true" />{t("nav.vault", "Vault")}</Link>
             <SellMenu renderTrigger={(open) => (

@@ -36,7 +36,8 @@
 - Repost is its own control (PostRepostButton/useRepost in PostShare.tsx) beside Share on posts and on the Reel rail; the Share sheet never contains Repost (owner rule), and repost state loads only when a post nears the screen so a long feed does not ask for every post.
 - Comment and reply boxes add emojis only through EmojiPicker/insertAtCursor, so desktop and phone behave the same and the length limit holds.
 - On /reels the floating Help and Messages buttons are not mounted and the upload status moves to the top on phones, because the Reel buttons own the bottom-right corner.
-- Top-bar links show icons only below the xl width (full name kept as aria-label and title), so they never slide under the right-hand buttons; NotifyPrompt sits below the header on lg and wider.
+- Top-bar links show icons only below the xl width (full name kept as aria-label and title), except PB Hub, PB Bazaar and Community, which always show their name (owner rule); the Saved Center heart and wider Categories padding wait for xl so the row never slides under the right-hand buttons. NotifyPrompt sits below the header on lg and wider.
+- Level and XP show only in LevelProgressCard inside the Community Discover panel (under the profile card, above Suggested Creators), never in the header; it reads the existing progression record and changes no rule.
 - Anything that shows a feed post's image_url checks isFeedVideoUrl first and renders FeedVideoItem (or a Play tile) for videos; photo-only controls (PhotoHeart, Photos tabs, enlarge) skip videos.
 - The Live room takes shipping changed elsewhere for its open show (Seller Hub) into its own editor instead of writing its older copy back; its own writes are told apart by roomShipWriteRef.
 - On /cart the floating Help and Messages buttons are not mounted, because they covered the amounts on phones.
