@@ -113,6 +113,8 @@ import { Confetti } from "@/components/Confetti";
 import { useStreamPresence } from "@/hooks/useStreamPresence";
 import { ReportDialog } from "@/components/ReportDialog";
 import { LiveChatTools, LiveCommentExtras, LiveComposerExtras, LivePinnedComment, useLiveChatExtras } from "@/components/live/LiveChatExtras";
+import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
+import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { isMissingSchema } from "@/lib/messaging";
 import { ShareLiveModal } from "@/components/ShareLiveModal";
 import { Flag, Flame } from "lucide-react";
@@ -6226,7 +6228,7 @@ function LiveDetail() {
                         @{m.username}
                       </span>
                     )}
-                    <span className="break-words">
+                    {gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : <span className="break-words">
                       {parts.map((p, i) =>
                         p.startsWith("@") ? (
                           <Link
@@ -6241,7 +6243,7 @@ function LiveDetail() {
                           <span key={i}>{p}</span>
                         ),
                       )}
-                    </span>
+                    </span>}
                     {user && m.user_id && m.user_id !== user.id && (
                       <ReportDialog
                         targetType="message"
@@ -6977,6 +6979,9 @@ function LiveDetail() {
                 disabled={!user || meBlockedOrBanned}
                 className="min-h-11 flex-1 rounded-full bg-white/10 px-4 py-2.5 text-base text-white ring-1 ring-white/15 placeholder:text-white/50 outline-none focus:ring-primary/60 disabled:opacity-50"
               />
+              {user && !meBlockedOrBanned && chatAudience === "public" && (
+                <span className="[&_button]:text-white"><GifPicker onSend={(gifId) => void sendMsg(gifMessage(gifId), false, { audience: "public" })} /></span>
+              )}
               <button
                 type="submit"
                 disabled={meBlockedOrBanned || !input.trim()}
@@ -8206,7 +8211,7 @@ function LiveDetail() {
                     {modChat.slice(-30).map((m) => (
                       <div key={m.id} className="text-[11px] leading-snug">
                         <span className="font-bold text-primary">@{m.username}:</span>{" "}
-                        <span className="break-words">{m.content}</span>
+                        <span className="break-words">{gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : m.content}</span>
                       </div>
                     ))}
                   </div>

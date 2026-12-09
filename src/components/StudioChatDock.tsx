@@ -1,3 +1,5 @@
+import { GifMessage } from "@/components/messaging/GifPicker";
+import { gifIdFromMessage } from "@/lib/gifs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -206,7 +208,7 @@ export function StudioChatDock({ streamId }: { streamId: string }) {
                   ) : null}
                 </span>
               )}
-              <span className="break-words">{m.content}</span>
+              <span className="break-words">{gifIdFromMessage(m.content) ? <GifMessage content={m.content} /> : m.content}</span>
             </div>
           );
         })}
