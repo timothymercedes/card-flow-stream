@@ -102,7 +102,7 @@ export const getTrendingProducts = createServerFn({ method: "GET" }).handler(asy
       if (heldError) return { ok: false, items: [] };
       for (const h of (held ?? []) as Array<{ user_id: string; expires_at: string | null }>) if (!h.expires_at || Date.parse(h.expires_at) > nowMs) ignored.add(h.user_id);
     }
-    return { ok: true, items: rankTrending(candidates, weights, nowMs, 10, ignored) };
+    return { ok: true, items: rankTrending(candidates, weights, nowMs, 50, ignored) };
   } catch (e) {
     console.error("trending failed", e);
     return { ok: false, items: [] };

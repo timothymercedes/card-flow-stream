@@ -54,39 +54,58 @@ function ListingCard({ l, promoted = false, methods = false, inert = false }: { 
     : <Link to="/market/$id" params={{ id: l.id }} className={cls} data-promoted={promoted ? "true" : undefined}>{body}</Link>;
 }
 
+export type TrendingMarketData = { organic: Row[]; paid: Row[]; free: Row[] };
+type PromotedRow = Row & { boost_ends_at?: string };
+
 /**
- * Trending Marketplace: Marketplace merchandise only. Listings members are genuinely bidding on, making
- * offers on, saving and buying, mixed with clearly labelled paid promotions that rotate and never let
- * one seller fill the row. Every card is rechecked, so sold, closed and expired listings drop out.
+ * What Trending Marketplace is built from, for Home and the View All page alike: running paid promotions,
+ * running free promotions and the listings the server ranked by genuine engagement. Every listing is
+ * rechecked, so sold, closed, expired and hidden listings drop out whatever promotion time is left.
  */
-export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string[]) => void; /** Development-only sample content for layout review. */ sample?: { organic: Row[]; promoted: Row[] } | undefined }) {
-  const { preferences } = useDiscoveryPreferences();
+export function useTrendingMarket(enabled = true) {
   const loadTrending = useServerFn(getTrendingProducts);
-  const bucket = useShuffleBucket();
-  const q = useQuery({
-    queryKey: ["home-trending-market"], staleTime: 60_000, refetchInterval: 120_000, enabled: !sample,
-    queryFn: async () => {
+  return useQuery({
+    queryKey: ["trending-market"], staleTime: 60_000, refetchInterval: 120_000, enabled,
+    queryFn: async (): Promise<TrendingMarketData> => {
       const [trending, boosts] = await Promise.all([loadTrending(), supabase.rpc("public_listing_boosts", {})]);
-      if (!trending.ok) throw new Error("Trending is unavailable.");
+      if (!trending.ok || boosts.error) throw new Error("Trending is unavailable.");
       const organicIds = trending.items.filter((p) => p.href.to === "/market/$id" && p.source !== "pb_store").map((p) => p.id);
       const now = Date.now();
-      const promotedIds = (Array.isArray(boosts.data) ? (boosts.data as Array<{ id?: unknown; boost_ends_at?: unknown }>) : [])
-        .filter((b) => typeof b.id === "string" && typeof b.boost_ends_at === "string" && Date.parse(b.boost_ends_at) > now).map((b) => String(b.id));
-      const ids = [...new Set([...organicIds, ...promotedIds])].slice(0, 80);
-      if (!ids.length) return { organic: [] as Row[], promoted: [] as Row[] };
+      const running = (Array.isArray(boosts.data) ? (boosts.data as Array<{ id?: unknown; boost_ends_at?: unknown; boost_kind?: unknown }>) : [])
+        .filter((b) => typeof b.id === "string" && typeof b.boost_ends_at === "string" && Date.parse(b.boost_ends_at) > now);
+      const ends = new Map(running.map((b) => [String(b.id), String(b.boost_ends_at)]));
+      const paidIds = running.filter((b) => b.boost_kind === "paid").map((b) => String(b.id));
+      const freeIds = running.filter((b) => b.boost_kind === "free").map((b) => String(b.id));
+      // Promotions are read first so a long organic list can never push one out of the read.
+      const ids = [...new Set([...paidIds, ...freeIds, ...organicIds])].slice(0, 200);
+      if (!ids.length) return { organic: [], paid: [], free: [] };
       const { data, error } = await supabase.from("listings").select(COLUMNS as "*").in("id", ids);
       if (error) throw new Error("Trending is unavailable.");
       const byId = new Map(shoppable((data ?? []) as unknown as Row[], "marketplace").map((l) => [l.id, l]));
-      const pick = (list: string[]) => list.flatMap((id) => { const l = byId.get(id); return l ? [l] : []; });
-      return { organic: pick(organicIds), promoted: pick(promotedIds) };
+      const pick = (list: string[]): PromotedRow[] => list.flatMap((id) => { const l = byId.get(id), end = ends.get(id); return l ? [end ? { ...l, boost_ends_at: end } : l] : []; });
+      return { organic: pick(organicIds).map(({ boost_ends_at: _end, ...l }) => l as Row), paid: pick(paidIds), free: pick(freeIds) };
     },
   });
-  const row = useMemo(() => {
-    const allowed = (l: Row) => discoveryAllowed(preferences, l.title, [l.category, l.department]);
-    const asRow = (l: Row) => ({ ...l, sellerId: l.seller_id });
-    const data = sample ?? q.data;
-    return mixTrending((data?.organic ?? []).filter(allowed).map(asRow), (data?.promoted ?? []).filter(allowed).map(asRow), { limit: 10, seed: bucket });
-  }, [q.data, sample, bucket, preferences]);
+}
+
+/** The Trending order for one screen. A promotion that has run out since the last read loses its place at once. */
+export function trendingMarketOrder(data: TrendingMarketData | undefined, opts: { limit: number; seed: number; allowed?: (l: Row) => boolean; now?: number }) {
+  const now = opts.now ?? Date.now(), allowed = opts.allowed ?? (() => true);
+  const asRow = (l: Row) => ({ ...l, sellerId: l.seller_id, productKey: `${l.seller_id ?? ""}|${l.title.trim().toLowerCase().replace(/\s+/g, " ")}|${l.image_url ?? ""}` });
+  const stillRunning = (l: PromotedRow) => !l.boost_ends_at || Date.parse(l.boost_ends_at) > now;
+  const list = (rows: Row[] | undefined, promoted: boolean) => (rows ?? []).filter((l) => allowed(l) && (!promoted || stillRunning(l))).map(asRow);
+  return mixTrending(list(data?.organic, false), list(data?.paid, true), list(data?.free, true), { limit: opts.limit, seed: opts.seed });
+}
+
+/**
+ * Trending Marketplace on Home: paid promotions first, free promotions next, then Marketplace listings
+ * members are genuinely bidding on, making offers on, saving and buying. Promotions are labelled.
+ */
+export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string[]) => void; /** Development-only sample content for layout review. */ sample?: TrendingMarketData | undefined }) {
+  const { preferences } = useDiscoveryPreferences();
+  const bucket = useShuffleBucket();
+  const q = useTrendingMarket(!sample);
+  const row = useMemo(() => trendingMarketOrder(sample ?? q.data, { limit: 10, seed: bucket, allowed: (l) => discoveryAllowed(preferences, l.title, [l.category, l.department]) }), [q.data, sample, bucket, preferences]);
   const shownIds = row.map((r) => r.item.id).join(",");
   useEffect(() => { if (q.isSuccess) onShown?.(shownIds ? shownIds.split(",") : []); }, [q.isSuccess, shownIds, onShown]);
   if (sample) return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} inert />)}</div>;

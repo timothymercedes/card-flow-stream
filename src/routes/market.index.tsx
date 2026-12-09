@@ -25,6 +25,7 @@ import { searchMarketplace } from "@/lib/marketplaceSearch";
 import { LOT_FORMAT } from "@/lib/bulkLots";
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 import { interleaveBoosts, type BoostCandidate } from "@/lib/listingBoosts";
+import { trendingMarketOrder, useTrendingMarket } from "@/components/HomeRows";
 
 export const Route = createFileRoute("/market/")({
   validateSearch: zodValidator(z.object({ q: z.string().optional(), department: z.string().optional(), category: z.string().optional(), filters: z.record(z.string(), z.string()).optional(), sort: z.string().optional(), page: z.number().optional() })),
@@ -125,8 +126,7 @@ function Market() {
         arr = arr.filter((l) => l.auction_ends_at && new Date(l.auction_ends_at).getTime() - Date.now() < 24 * 3600 * 1000);
         arr = arr.sort((a, b) => new Date(a.auction_ends_at).getTime() - new Date(b.auction_ends_at).getTime());
         break;
-      case "trending":
-        arr = arr.filter((l) => l.is_auction && (l.current_bid || 0) > (l.starting_bid || 0));
+      case "trending": // Trending has its own ordered list below (paid, free, then organic).
         break;
       case "newly_listed":
         arr = arr.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -169,6 +169,21 @@ function Market() {
     return interleaveBoosts(visible as any[], boostsHere, { feedPercent, seed, interests: category !== 'all' ? [category] : [] }) as any[];
   }, [visible, boosts, feedPercent, seed, category]);
 
+  // Trending (View All): the same three-level order as Home, narrowed by department, category and search text.
+  const inTrending = listingFilter === "trending";
+  const trendingQ = useTrendingMarket(inTrending);
+  const trendingFeed = useMemo(() => {
+    if (!inTrending) return [] as any[];
+    const text = q.trim().toLowerCase();
+    return trendingMarketOrder(trendingQ.data, { limit: 60, seed, allowed: (l) =>
+      (department === 'all' || (l.department ?? 'collectibles') === department) && (category === 'all' || l.category === category) && (!text || l.title.toLowerCase().includes(text)),
+    }).map((r) => ({ ...r.item, promoted: r.promoted, trend_tier: r.tier }));
+  }, [inTrending, trendingQ.data, seed, department, category, q]);
+  const shown: any[] = inTrending ? trendingFeed : feed;
+  const busy = inTrending ? trendingQ.isPending : loading;
+  const failed = inTrending ? (trendingQ.isError ? 'Trending products couldn’t load.' : '') : searchError;
+  const shownTotal = inTrending ? trendingFeed.length : total;
+
   const trendingCount = items.filter((l) => l.is_auction && (l.current_bid || 0) > (l.starting_bid || 0)).length;
   const endingSoonCount = items.filter((l) => {
     if (!l.auction_ends_at) return false;
@@ -205,7 +220,7 @@ function Market() {
     { to: "/sell" as const, icon: Plus, title: "Have something to sell?", text: "List vehicles, electronics, tools, fashion, collectibles and more.", cta: "List an item" },
     { to: "/live" as const, icon: Radio, title: "Shop live shows", text: "Watch sellers show items on camera and bid in real time.", cta: "See live shows" },
     { to: "/favorites" as const, icon: Heart, title: "Your saved items", text: "Keep an eye on listings you liked and come back when you're ready.", cta: "Open saved items" },
-  ].slice(0, !loading && !searchError && page === 1 && feed.length > 0 ? Math.max(0, 4 - feed.length) : 0);
+  ].slice(0, !loading && !searchError && page === 1 && !inTrending && feed.length > 0 ? Math.max(0, 4 - feed.length) : 0);
 
   return (
     <AppShell fullBleed>
@@ -245,8 +260,8 @@ function Market() {
         {/* Results heading */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold">{departmentLabel ?? 'All listings'}</h2>
-            {!loading && <span className="text-xs text-muted-foreground">{total} {total === 1 ? 'listing' : 'listings'}</span>}
+            <h2 className="text-base font-bold">{inTrending ? (departmentLabel ? `Trending in ${departmentLabel}` : 'Trending Marketplace') : departmentLabel ?? 'All listings'}</h2>
+            {!busy && <span className="text-xs text-muted-foreground">{shownTotal} {shownTotal === 1 ? 'listing' : 'listings'}</span>}
             {trendingCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"><Flame className="h-3 w-3" /> {trendingCount} with bids</span>}
             {endingSoonCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive"><Clock className="h-3 w-3" /> {endingSoonCount} ending in 24h</span>}
             {narrowed && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => update({ q: '', department: 'all', category: 'all', filters: {}, sort: 'shuffled' })}><X className="h-3 w-3" /> Clear all</Button>}
@@ -280,9 +295,9 @@ function Market() {
           </div>
         </div>
 
-        {searchError && <p role="alert" className="mb-3 text-sm text-destructive">{searchError} <Button variant="ghost" size="sm" onClick={loadMarket}>Retry</Button></p>}
+        {failed && <p role="alert" className="mb-3 text-sm text-destructive">{failed} <Button variant="ghost" size="sm" onClick={() => (inTrending ? void trendingQ.refetch() : void loadMarket())}>Retry</Button></p>}
 
-        {loading && (
+        {busy && (
           <div className="pb-product-grid">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="overflow-hidden rounded-xl bg-card ring-1 ring-border/60 shadow-[var(--shadow-card)]">
@@ -296,19 +311,19 @@ function Market() {
           </div>
         )}
 
-        {!loading && !searchError && feed.length === 0 && (
+        {!busy && !failed && shown.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 px-4 py-12 text-center">
             <Tag className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm font-semibold">{narrowed ? 'No listings match' : 'No active listings available'}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{narrowed ? 'Try another department or clear your search.' : 'Listings appear here when sellers publish or renew available inventory.'}</p>
+            <p className="text-sm font-semibold">{inTrending ? 'Nothing is trending right now' : narrowed ? 'No listings match' : 'No active listings available'}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{inTrending ? 'Promoted listings and listings several members are bidding on, saving or buying appear here.' : narrowed ? 'Try another department or clear your search.' : 'Listings appear here when sellers publish or renew available inventory.'}</p>
             <Button asChild size="sm" className="mt-4"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
           </div>
         )}
 
-        {!loading && feed.length > 0 && (
-          <div className="pb-product-grid">
-            {feed.map((l) => (
-              <MarketListingCard key={l.sponsored ? `sp-${l.boost_id}` : l.id} listing={l} onQuickView={setQuickView} />
+        {!busy && !failed && shown.length > 0 && (
+          <div className="pb-product-grid" {...(inTrending ? { 'data-testid': 'market-trending' } : {})}>
+            {shown.map((l) => (
+              <MarketListingCard key={l.sponsored && l.boost_id ? `sp-${l.boost_id}` : l.id} listing={l} onQuickView={setQuickView} />
             ))}
             {shortcuts.map((s) => (
               <Link key={s.to} to={s.to} className="flex min-w-0 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border bg-card/40 p-4 text-center transition hover:border-primary/60 hover:bg-card">
@@ -323,7 +338,7 @@ function Market() {
           </div>
         )}
 
-        {(total > 40 || page > 1) && (
+        {!inTrending && (total > 40 || page > 1) && (
           <div className="mt-6 flex items-center justify-center gap-3">
             <Button variant="outline" disabled={page <= 1 || loading} onClick={() => update({ page: page - 1 })}>Previous</Button>
             <span className="text-xs text-muted-foreground">Page {page} of {Math.max(1, Math.ceil(total / 40))}</span>

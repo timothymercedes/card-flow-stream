@@ -3,37 +3,49 @@ import { dropActiveDuplicates, mixTrending, originalPublication, recentlyAdded, 
 
 const l = (id: string, sellerId: string) => ({ id, sellerId });
 
-describe("Trending Marketplace row", () => {
-  it("labels paid placements as promoted and leaves organic listings unlabelled", () => {
-    const row = mixTrending([l("a", "s1"), l("b", "s2"), l("c", "s3")], [l("p", "s9")]);
-    expect(row.find((r) => r.item.id === "p")?.promoted).toBe(true);
-    expect(row.filter((r) => r.promoted)).toHaveLength(1);
-    expect(row[0]).toEqual({ item: l("a", "s1"), promoted: false });
+describe("Trending Marketplace priority", () => {
+  const tiers = (row: Array<{ tier: string }>) => row.map((r) => r.tier);
+  it("paid promotions come first, free promotions next, organic listings fill the rest", () => {
+    for (let seed = 0; seed < 25; seed++) {
+      const row = mixTrending([l("o1", "s1"), l("o2", "s2")], [l("p1", "s3"), l("p2", "s4")], [l("f1", "s5"), l("f2", "s6")], { seed });
+      expect(tiers(row)).toEqual(["paid", "paid", "free", "free", "organic", "organic"]);
+    }
   });
-  it("prevents one seller from dominating the section", () => {
-    const row = mixTrending([l("a", "s1"), l("b", "s1"), l("c", "s1"), l("d", "s1"), l("e", "s2")], [l("p1", "s1"), l("p2", "s1")]);
-    expect(row.filter((r) => r.item.sellerId === "s1")).toHaveLength(2);
-    expect(row.filter((r) => r.promoted)).toHaveLength(1);
-    expect(row.some((r) => r.item.id === "e")).toBe(true);
+  it("a free promotion or organic listing never outranks a paid promotion, even when places run out", () => {
+    const paid = Array.from({ length: 4 }, (_, i) => l(`p${i}`, `ps${i}`));
+    const row = mixTrending([l("o1", "s1")], paid, [l("f1", "s5"), l("f2", "s6")], { limit: 5 });
+    expect(tiers(row)).toEqual(["paid", "paid", "paid", "paid", "free"]);
   });
-  it("keeps places for organically trending listings when many promotions are running", () => {
-    const promos = Array.from({ length: 8 }, (_, i) => l(`p${i}`, `ps${i}`));
-    const row = mixTrending([l("a", "s1"), l("b", "s2"), l("c", "s3")], promos, { limit: 5 });
-    expect(row.filter((r) => r.promoted)).toHaveLength(2);
-    expect(row.filter((r) => !r.promoted)).toHaveLength(3);
+  it("promotions need no engagement; organic places come only from the engagement list", () => {
+    expect(tiers(mixTrending([], [l("p", "s1")], [l("f", "s2")]))).toEqual(["paid", "free"]);
   });
-  it("rotates which promotions are shown so each gets a turn", () => {
-    const promos = Array.from({ length: 6 }, (_, i) => l(`p${i}`, `ps${i}`));
-    const shown = new Set<string>();
-    for (let seed = 0; seed < 40; seed++) for (const r of mixTrending([], promos, { seed })) shown.add(r.item.id);
-    expect([...shown].sort()).toEqual(promos.map((p) => p.id));
+  it("labels every promotion as promoted and leaves organic listings unlabelled", () => {
+    const row = mixTrending([l("a", "s1")], [l("p", "s8")], [l("f", "s9")]);
+    expect(row.map((r) => r.promoted)).toEqual([true, true, false]);
   });
-  it("never shows the same listing twice", () => {
-    const row = mixTrending([l("a", "s1"), l("p", "s2")], [l("p", "s2")]);
-    expect(row.map((r) => r.item.id).sort()).toEqual(["a", "p"]);
+  it("rotates within a level so every promotion gets a turn when places are short", () => {
+    const paid = Array.from({ length: 6 }, (_, i) => l(`p${i}`, `ps${i}`));
+    const shown = new Set<string>(), first = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) { const row = mixTrending([], paid, [], { seed, limit: 2 }); row.forEach((r) => shown.add(r.item.id)); first.add(row[0]?.item.id ?? ""); }
+    expect([...shown].sort()).toEqual(paid.map((p) => p.id));
+    expect(first.size).toBeGreaterThan(1);
   });
-  it("shows nothing when nothing is trending or promoted", () => {
-    expect(mixTrending([], [])).toEqual([]);
+  it("shows a listing once, at its highest level", () => {
+    const row = mixTrending([l("x", "s1"), l("a", "s2")], [l("x", "s1")], [l("x", "s1"), l("f", "s3")]);
+    expect(row.map((r) => `${r.item.id}:${r.tier}`)).toEqual(["x:paid", "f:free", "a:organic"]);
+  });
+  it("shows the same product from one seller once", () => {
+    const row = mixTrending([{ ...l("b", "s1"), productKey: "k" }, l("c", "s2")], [{ ...l("a", "s1"), productKey: "k" }], []);
+    expect(row.map((r) => r.item.id)).toEqual(["a", "c"]);
+  });
+  it("a listing whose promotion ended appears only if it earned an organic place", () => {
+    expect(mixTrending([l("a", "s1")], [], []).map((r) => `${r.item.id}:${r.tier}`)).toEqual(["a:organic"]);
+    expect(mixTrending([], [], [])).toEqual([]);
+  });
+  it("one seller cannot fill the organic places, and a promotion keeps its place", () => {
+    const row = mixTrending([l("a", "s1"), l("b", "s1"), l("c", "s1"), l("e", "s2")], [l("p1", "s1"), l("p2", "s1")], []);
+    expect(row.filter((r) => r.tier === "paid")).toHaveLength(2);
+    expect(row.filter((r) => r.tier === "organic").map((r) => r.item.id)).toEqual(["e"]);
   });
 });
 

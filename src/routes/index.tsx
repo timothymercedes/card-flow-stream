@@ -35,11 +35,11 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-type SectionInfo = { subtitle: string; to: string; icon: ComponentType<{ className?: string }>; accent?: "primary" | "highlight" | "live" };
+type SectionInfo = { subtitle: string; to: string; search?: Record<string, unknown>; icon: ComponentType<{ className?: string }>; accent?: "primary" | "highlight" | "live" };
 const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
   stories: { subtitle: "", to: "/stories", icon: CircleDot, accent: "highlight" },
   community: { subtitle: "Posts, videos and Reels from members", to: "/feed", icon: Users, accent: "highlight" },
-  trending: { subtitle: "Promoted and popular Marketplace listings", to: "/market", icon: Flame },
+  trending: { subtitle: "Promoted and popular Marketplace listings", to: "/market", search: { filters: { kind: "trending" } }, icon: Flame },
   live: { subtitle: "Live Auctions and Flex Live streaming right now", to: "/live", icon: Radio, accent: "live" },
   market: { subtitle: "Recently Added", to: "/market", icon: Tag },
   hub: { subtitle: "Trading cards and sealed products at fixed prices", to: "/shop", icon: GalleryHorizontalEnd, accent: "highlight" },
@@ -124,7 +124,7 @@ function Home() {
         {sections.map((key, index) => {
           const info = SECTION_INFO[key];
           return (
-            <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} icon={info.icon} accent={info.accent ?? "primary"}
+            <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} {...(info.search ? { search: info.search } : {})} icon={info.icon} accent={info.accent ?? "primary"}
               seeAllLabel="View All" compact={key === "stories"} shade={index % 2 === 1}>
               <WhenNear eager={index < 3}>{body(key)}</WhenNear>
             </HomeSection>

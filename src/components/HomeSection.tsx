@@ -20,7 +20,7 @@ export const HOME_ROW_WIDE = 'no-scrollbar flex snap-x gap-3 overflow-x-auto pb-
  * One homepage section: a full-width band with a divider on top, a centred container and an aligned
  * heading row (icon, title, subtitle, See all). Bands alternate charcoal shades on their own.
  */
-export function HomeSection({ title, subtitle, to, show = true, icon: Icon, accent = 'primary', action, dataTour, id, collapsed = false, shade, seeAllLabel = 'See all', compact = false, children }: {
+export function HomeSection({ title, subtitle, to, show = true, icon: Icon, accent = 'primary', action, dataTour, id, collapsed = false, shade, seeAllLabel = 'See all', compact = false, search, children }: {
   title: string; subtitle?: string; to?: string; show?: boolean; icon?: IconType;
   accent?: 'primary' | 'highlight' | 'live'; action?: ReactNode; dataTour?: string; children: ReactNode;
   /** Anchor for in-page links. */
@@ -30,6 +30,8 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
   /** Set by pages that hide or reorder bands, so the two shades still alternate among the bands on screen. */
   shade?: boolean;
   seeAllLabel?: string;
+  /** Opens the See all page already filtered (for example Trending). */
+  search?: Record<string, unknown>;
   /** A slim band for a single short row, such as Stories. */
   compact?: boolean;
 }) {
@@ -48,7 +50,7 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
               </div>
             </div>
             {action ?? (to && (
-              <Link to={to} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">
+              <Link to={to} {...(search ? { search: search as never } : {})} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">
                 {seeAllLabel} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             ))}

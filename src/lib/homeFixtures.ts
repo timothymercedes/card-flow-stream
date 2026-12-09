@@ -85,5 +85,5 @@ const stories = [
   { username: "sample_gamer", unread: false, picture: gaming }, { username: "sample_vinyl", unread: true, picture: music }, { username: "sample_tech", unread: false, picture: electronics },
 ];
 
-export const HOME_FIXTURES = { trending: { organic: market.slice(0, 6), promoted }, market, hub, sold, live, vault, recommended, stories };
+export const HOME_FIXTURES = { trending: { organic: market.slice(0, 6), paid: promoted.slice(0, 2), free: promoted.slice(2) }, market, hub, sold, live, vault, recommended, stories };
 export type HomeFixtures = typeof HOME_FIXTURES;

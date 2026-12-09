@@ -35,7 +35,7 @@ export function MarketListingCard({ listing: l, onQuickView }: { listing: any; o
             <div className="flex h-full items-center justify-center"><ImageIcon className="h-8 w-8 text-muted-foreground" /></div>
           )}
           <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
-            {l.sponsored && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">Sponsored</span>}
+            {(l.sponsored || l.promoted) && <span data-testid="promoted-label" className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">{l.promoted ? "Promoted" : "Sponsored"}</span>}
             <span className="rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-bold text-foreground ring-1 ring-border/60">{kind}</span>
             {endingSoon && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">Ending soon</span>}
             {l.is_demo && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground ring-1 ring-border">Demo</span>}

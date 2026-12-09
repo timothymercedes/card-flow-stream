@@ -1,12 +1,14 @@
 /**
  * Homepage row rules (pure, client-safe).
- * Trending Marketplace mixes paid promotions with organically trending listings: promotions are always
- * labelled, take a limited number of places, rotate fairly, and no seller can fill the row.
+ * Trending Marketplace has three levels, always in this order: running paid promotions, running free
+ * promotions, then listings with genuine engagement. A lower level never appears above a higher one,
+ * promotions are always labelled, and a listing appears once, at its highest level.
  * Marketplace (Recently Added) is ordered by the original publication date only, so editing a listing
  * never moves it up.
  */
-export type RowListing = { id: string; sellerId: string | null };
-export type TrendingSlot<T> = { item: T; promoted: boolean };
+export type RowListing = { id: string; sellerId: string | null; /** Same seller, title and picture: one product. */ productKey?: string };
+export type TrendTier = "paid" | "free" | "organic";
+export type TrendingSlot<T> = { item: T; promoted: boolean; tier: TrendTier };
 
 const hash = (text: string, seed: number) => {
   let h = (seed | 0) ^ 0x9e3779b9;
@@ -15,35 +17,32 @@ const hash = (text: string, seed: number) => {
 };
 
 /**
- * @param organic  listings ranked by genuine engagement, best first
- * @param promoted listings with a running paid promotion (any order)
- * @param seed     changes over time so every running promotion gets its turn
+ * @param organic listings ranked by genuine engagement, best first (the caller applies the people rule)
+ * @param paid    listings with a running paid promotion (any order); they need no engagement
+ * @param free    listings with a running free promotion (any order); they need no engagement
+ * @param seed    changes over time so every running promotion in a level gets its turn when places are short
+ * The caller passes only listings that can be bought now, so a sold or closed listing is never placed,
+ * whatever promotion time it has left. `perSeller` limits organic places only: a promotion keeps its place.
  */
-export function mixTrending<T extends RowListing>(organic: T[], promoted: T[], opts: { limit?: number; perSeller?: number; promotedSlots?: number; seed?: number } = {}): TrendingSlot<T>[] {
-  const limit = Math.max(1, opts.limit ?? 10), perSeller = Math.max(1, opts.perSeller ?? 2), slots = Math.max(0, opts.promotedSlots ?? 2), seed = opts.seed ?? 0;
-  const perSellerCount = new Map<string, number>();
-  const room = (l: RowListing) => !l.sellerId || (perSellerCount.get(l.sellerId) ?? 0) < perSeller;
-  const take = (l: RowListing) => { if (l.sellerId) perSellerCount.set(l.sellerId, (perSellerCount.get(l.sellerId) ?? 0) + 1); };
-
-  // One promoted place per seller at most; who gets the places rotates with the seed.
-  const promotedSellers = new Set<string>(), picked: T[] = [], seenIds = new Set<string>();
-  for (const p of [...promoted].sort((a, b) => hash(a.id, seed) - hash(b.id, seed) || a.id.localeCompare(b.id))) {
-    if (picked.length >= slots) break;
-    if (seenIds.has(p.id) || (p.sellerId && promotedSellers.has(p.sellerId))) continue;
-    seenIds.add(p.id); if (p.sellerId) promotedSellers.add(p.sellerId);
-    picked.push(p); take(p);
-  }
-  const promotedIds = new Set(picked.map((p) => p.id));
-  const regular: T[] = [];
+export function mixTrending<T extends RowListing>(organic: T[], paid: T[], free: T[], opts: { limit?: number; perSeller?: number; seed?: number } = {}): TrendingSlot<T>[] {
+  const limit = Math.max(1, opts.limit ?? 10), perSeller = Math.max(1, opts.perSeller ?? 2), seed = opts.seed ?? 0;
+  const seenIds = new Set<string>(), seenProducts = new Set<string>(), perSellerCount = new Map<string, number>();
+  const out: TrendingSlot<T>[] = [];
+  const fresh = (l: T) => !seenIds.has(l.id) && !(l.productKey && seenProducts.has(l.productKey));
+  const add = (item: T, tier: TrendTier) => {
+    seenIds.add(item.id); if (item.productKey) seenProducts.add(item.productKey);
+    if (item.sellerId) perSellerCount.set(item.sellerId, (perSellerCount.get(item.sellerId) ?? 0) + 1);
+    out.push({ item, promoted: tier !== "organic", tier });
+  };
+  const rotated = (list: T[]) => [...list].sort((a, b) => hash(a.id, seed) - hash(b.id, seed) || a.id.localeCompare(b.id));
+  for (const p of rotated(paid)) { if (out.length >= limit) break; if (fresh(p)) add(p, "paid"); }
+  for (const f of rotated(free)) { if (out.length >= limit) break; if (fresh(f)) add(f, "free"); }
   for (const o of organic) {
-    if (regular.length + picked.length >= limit) break;
-    if (promotedIds.has(o.id) || seenIds.has(o.id) || !room(o)) continue;
-    seenIds.add(o.id); take(o); regular.push(o);
+    if (out.length >= limit) break;
+    if (!fresh(o) || (o.sellerId && (perSellerCount.get(o.sellerId) ?? 0) >= perSeller)) continue;
+    add(o, "organic");
   }
-  // Organic listings lead; promotions sit in the second and fourth places when there are listings around them.
-  const out: TrendingSlot<T>[] = regular.map((item) => ({ item, promoted: false }));
-  picked.forEach((item, i) => out.splice(Math.min(out.length, 1 + i * 2), 0, { item, promoted: true }));
-  return out.slice(0, limit);
+  return out;
 }
 
 /** Newest first by the date a listing was first published. An edit date is never looked at. */
