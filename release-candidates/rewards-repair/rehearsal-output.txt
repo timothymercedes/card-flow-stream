@@ -1,0 +1,76 @@
+psql:setup.sql:4: NOTICE:  trigger "trg_award_bid_progress" for relation "public.live_bids" does not exist, skipping
+psql:setup.sql:5: NOTICE:  trigger "trg_shipping_achievements" for relation "public.shipping_scans" does not exist, skipping
+psql:setup.sql:6: NOTICE:  trigger "trg_combo_achievements" for relation "public.user_combo_streaks" does not exist, skipping
+PASS sql  the eight existing reward steps match the live source hashes before rehearsal
+PASS sql  live fault reproduced: every package scan is refused
+PASS sql  live fault reproduced: every bidding streak save is refused
+PASS sql  live fault reproduced: no achievement can be earned
+PASS sql  the faults left no records behind
+PASS sql  every other database step, including award_xp, bump_quest_progress and the level rule, is unchanged
+PASS sql  no quest reward, target or achievement amount changed
+PASS sql  nothing was granted for past activity
+PASS sql  the corrected steps keep their owner-only permissions
+psql:scenarios.sql:92: WARNING:  unlock_achievement first_follow for dddddddd-0000-4000-8000-000000000004 skipped: relation "public.achievements" does not exist
+psql:scenarios.sql:93: WARNING:  unlock_achievement ship_first for aaaaaaaa-0000-4000-8000-000000000001 skipped: relation "public.achievements" does not exist
+PASS member cannot grant XP to anyone -> ERROR: permission denied for function reward_grant_xp
+PASS member cannot advance a quest directly -> ERROR: permission denied for function reward_bump_quest
+PASS member cannot unlock an achievement directly -> ERROR: permission denied for function unlock_achievement
+PASS visitor cannot grant XP -> ERROR: permission denied for function reward_grant_xp
+PASS first daily login gives the unchanged 35 XP -> 1:35:false
+PASS Show up quest completes with the login -> 1:true
+PASS login XP 35 plus quest 25 -> 60
+PASS second login the same day gives nothing -> 1:0:true
+PASS no XP was added by the repeat -> 60
+PASS seventh day in a row keeps the streak rule -> 7:95
+PASS 7 day streak achievement is earned -> 10
+PASS streak member XP = 95 login + 25 quest + 200 achievement -> 320
+PASS own bid is saved -> 2
+PASS two bids: quest 2 of 3, not complete -> 2:false
+PASS first bid achievement earned once -> 1
+PASS third bid is saved -> 1
+PASS Throw a bid quest completes at three -> 3:true
+PASS XP = 60 + 3 bids x 2 + first bid 50 + quest 75 -> 191
+PASS a bid recorded for someone else earns that member nothing -> 0
+PASS bidding streak of 5 is saved and earns its achievement -> 1
+PASS combo 5 earned, combo 10 not -> 10
+PASS viewer joins a show -> 1
+PASS Catch a show quest completes -> 1:true
+PASS host in their own show -> none
+PASS no supporter badge without following -> 0
+PASS first follow -> 1
+PASS second follow -> 1
+PASS first follow achievement earned exactly once -> 1:1
+PASS rejoining a followed seller with alerts on -> 0
+PASS Live Supporter earned; watch quest stays at its target with one XP grant -> 1:1:true:1
+PASS first story -> 2
+PASS first story achievement earned once -> 1
+PASS both trade partners earn First Trade once -> 110
+PASS unpaid orders earn nothing -> none0
+PASS an unpaid status change earns nothing -> none
+PASS paid Marketplace order: weekly quest and first sale, no auction win -> 1:true10
+PASS a payment confirmation replay grants nothing more -> 1:1
+PASS paid show order: First Pull for the winner -> 101:true
+PASS a giveaway prize is not a purchase or a win -> none0
+PASS unmatched scan is saved and earns nothing -> 10
+PASS matched scan is saved -> 2
+PASS First shipment earned once; scanning one order twice is one shipment -> 10
+PASS service grants XP up to level 10 -> 
+PASS level 10 achievement earned with its XP -> 10:8600:1
+PASS zero or negative XP is ignored -> 8600
+PASS lifetime XP always equals the XP history -> 0
+PASS current XP equals lifetime XP (nothing was deducted) -> 0
+PASS levels follow the unchanged level rule -> 0
+PASS follow is saved even when rewards are broken -> 1
+PASS scan is saved even when rewards are broken -> 1
+PASS payment is stamped even when rewards are broken -> 1
+PASS the order is paid -> true
+PASS login still works when quests are broken -> 1:35
+PASS 53 exact database assertions
+PASS sql  four simultaneous logins give one login reward and one quest reward
+PASS sql  lifetime XP still equals the XP history after the race
+PASS sql  switch-off stops new automatic rewards and deletes nothing
+PASS sql  package scans still save while switched off
+PASS sql  switching back on resumes rewards
+PASS sql  rehearsal rollback restores every pre-existing structure rule and the live steps exactly
+PASS rehearsal rollback and reapply
+ALL REWARDS REPAIR REHEARSAL CHECKS PASSED
