@@ -22,9 +22,10 @@ import { DataRequestSection, MutedSection, PrivacyDashboardSection, SessionsSect
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
 import { DiscoveryPreferencesSection } from '@/components/settings/DiscoveryPreferencesSection';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
+import { CommunityActivityPreferencesSection } from '@/components/settings/CommunityActivityPreferencesSection';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests"] as const;
+const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests"] as const;
 
 export const Route = createFileRoute("/settings")({
   // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
@@ -94,6 +95,7 @@ function SettingsPage() {
 
         {section === "language" && <LanguageSection />}
         {section === "interests" && profile && <><DiscoveryPreferencesSection /><DepartmentInterestPicker key={profile.id}/></>}
+        {section === "community-activity" && <CommunityActivityPreferencesSection userId={user.id} />}
         {section === "accessibility" && <AccessibilitySection />}
         {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label={tx("Seller settings open once your seller account is approved")} />)}
         {section === "account" && <AccountSection />}

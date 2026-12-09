@@ -2,7 +2,8 @@ import { useEffect, useId } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useRealtimeChannel } from '@/lib/realtime';
-import { FEED_COLUMNS, FEED_PAGE_SIZE, escapedFeedSearch, uniqueNewest, type CommunityFeedPost } from '@/lib/communityFeed';
+import { FEED_ACTIVITY_COLUMNS, FEED_COLUMNS, FEED_PAGE_SIZE, escapedFeedSearch, uniqueNewest, type CommunityFeedPost } from '@/lib/communityFeed';
+import { communityActivitySchemaMissing } from '@/lib/communityActivity';
 
 /** Only caller-scoped reads. Realtime is a refetch hint, never a source of post bytes. */
 export function useCommunityFeed(viewerId: string | undefined, search = '', followingIds: string[] | null = null) {
@@ -13,14 +14,19 @@ export function useCommunityFeed(viewerId: string | undefined, search = '', foll
     queryKey: key, initialPageParam: 0, staleTime: 15_000, refetchInterval: 30_000,
     queryFn: async ({ pageParam }) => {
       if (followingIds?.length === 0) return [] as CommunityFeedPost[];
-      let read = supabase.from('posts').select(FEED_COLUMNS).is('deleted_at', null)
-        .order('created_at', { ascending: false }).order('id', { ascending: false })
-        .range(pageParam, pageParam + FEED_PAGE_SIZE - 1);
-      if (search.trim()) read = read.ilike('caption', `%${escapedFeedSearch(search)}%`);
-      if (followingIds) read = read.in('user_id', followingIds);
-      const result = await read;
+      const page = (columns: string) => {
+        let read = supabase.from('posts').select(columns).is('deleted_at', null)
+          .order('created_at', { ascending: false }).order('id', { ascending: false })
+          .range(pageParam, pageParam + FEED_PAGE_SIZE - 1);
+        if (search.trim()) read = read.ilike('caption', `%${escapedFeedSearch(search)}%`);
+        if (followingIds) read = read.in('user_id', followingIds);
+        return read;
+      };
+      let result = await page(FEED_ACTIVITY_COLUMNS);
+      // Before the activity release is approved, ordinary Community posts keep working unchanged.
+      if (result.error && communityActivitySchemaMissing(result.error)) result = await page(FEED_COLUMNS);
       if (result.error) throw new Error('Community posts are unavailable. Please retry.');
-      return (result.data ?? []) as CommunityFeedPost[];
+      return (result.data ?? []) as unknown as CommunityFeedPost[];
     },
     getNextPageParam: (last, pages) => last.length === FEED_PAGE_SIZE ? pages.length * FEED_PAGE_SIZE : undefined,
   });

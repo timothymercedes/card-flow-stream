@@ -21,6 +21,7 @@ describe("Settings & Privacy Center", () => {
     expect(searchSettings(all, "block")[0]?.key).toBe("blocked");
     expect(searchSettings(all, "español").map((e) => e.key)).toEqual(["language"]);
     expect(searchSettings(all, "quiet hours").map((e) => e.key)).toEqual(["notifications"]);
+    expect(searchSettings(all, "automatic activity")[0]?.key).toBe("community-activity");
     expect(searchSettings(all, "privacy")[0]?.key).toBe("privacy");
     expect(searchSettings(all, "zzzz")).toEqual([]);
     expect(searchSettings(all, "  ")).toHaveLength(all.length);

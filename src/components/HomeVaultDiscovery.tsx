@@ -21,8 +21,8 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]["key"];
 const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5";
 
-/** Homepage: public Vault items and collections. Members' own categories, never values or costs. */
-export function HomeVaultDiscovery({ viewerId, to = "/vault/discover" }: { viewerId: string | null; /** Where View All leads; the discovery page itself passes none. */ to?: string | undefined }) {
+/** Homepage and direct activity links: public Vault items and collections, never values or costs. */
+export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, item }: { viewerId: string | null; /** Where View All leads; the discovery page itself passes none. */ to?: string | undefined; owner?: string; item?: string }) {
   useTxLanguage();
   const { preferences } = useDiscoveryPreferences();
   const [search, setSearch] = useState("");
@@ -30,7 +30,7 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover" }: { viewe
   const [data, setData] = useState<Loaded | null>(null);
   const [view, setView] = useState<View>("recent");
   const [category, setCategory] = useState("all");
-  useEffect(() => { let live = true; load().then((r) => { if (live) setData(r); }, () => { if (live) setData({ ok: false, heartsOn: false, discovery: { recent: [], acceptingOffers: [], mostHearted: [], collections: [], categories: [] } }); }); return () => { live = false; }; }, [load]);
+  useEffect(() => { let live = true; setData(null); const data = owner || item ? { data: { ...(owner ? { owner } : {}), ...(item ? { item } : {}) } } : undefined; load(data).then((r) => { if (live) setData(r); }, () => { if (live) setData({ ok: false, heartsOn: false, discovery: { recent: [], acceptingOffers: [], mostHearted: [], collections: [], categories: [] } }); }); return () => { live = false; }; }, [load, owner, item]);
 
   const d = data?.discovery;
   const inCategory = (items: PublicVaultItem[]) => items.filter(i => (category === "all" || vaultCategoryKey(i.category) === category) && (!search.trim() || `${i.name} ${i.category ?? ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) && discoveryAllowed(preferences, i.name, [i.category], !!search.trim() || category !== "all")).slice(0, to ? 5 : 50);

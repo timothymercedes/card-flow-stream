@@ -42,10 +42,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { listCommunities } from '@/lib/communities.functions';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { HomeVaultDiscovery } from '@/components/HomeVaultDiscovery';
+import { CommunityActivityPreview } from '@/components/CommunityActivityPreview';
+import type { CommunityActivityPost } from '@/lib/communityActivity';
 
 export const Route = createFileRoute("/feed")({ validateSearch: zodValidator(z.object({ q: z.string().max(200).optional() })), component: Feed, head: () => ({ meta: [{title:"Community Feed — PullBid Live"},{name:"description",content:"Posts, photos and conversations from the PullBid Live community."},{property:"og:title",content:"Community Feed — PullBid Live"},{property:"og:description",content:"Join conversations and share your collecting moments on PullBid Live."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary"}] }) });
 
-type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean; moderation_status?: string };
+type Post = { id: string; user_id: string; username: string; caption: string; image_url: string | null; created_at: string; allow_comments: boolean; moderation_status?: string } & CommunityActivityPost;
 type Edit = { id: string; post_id: string; prev_caption: string | null; prev_image_url: string | null; action: string; edited_at: string };
 const PROFILE_AUDIENCE_NOTE: Record<string, string> = { only_me: "Only you see this", followers: "Followers only", friends: "Close friends only" };
 type HypePost = { id: string; title: string; body: string; category: string | null; image_url: string | null; created_at: string; source: string };
@@ -557,7 +559,7 @@ function Feed() {
             return (
               <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="pb-panel relative scroll-mt-24 p-4">
                   <div className="flex items-center justify-between">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{p.activity_kind && <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">Automatic activity</span>}{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
                   <div className="flex items-center gap-1">
                     <button onClick={() => openHistory(p)} aria-label="Post history" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>
                     {mine && !isEditing && (
@@ -588,8 +590,8 @@ function Feed() {
                 ) : (
                   <FeedCaption text={p.caption} />
                 )}
-                {p.image_url && <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} />}
-                {p.image_url && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
+                {p.activity_kind ? <CommunityActivityPreview post={p} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} /> : null}
+                {p.image_url && !p.activity_kind && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
 

@@ -1005,7 +1005,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Group Messaging (P2-8) database candidate (131 checks) + screens + Create Group Chat built Dec 9 01:45; off-state verified on screen
 - [ ] Group Messaging remaining: group picture, Share-to-group from the Share sheet, photo/video/voice messages, GIF library (provider decision), @mention alert on-screen check with ordinary usernames
 - [ ] Remaining Settings entries (login alerts, Flex Live preferences, deactivation)
-- [ ] P2-6, P2-9, P2-11, P2-13, P2-16 drafts, P2-17, P2-18, P2-19; Phase 1 leftovers (P1-1, 6, 9, 10, 14, 15)
+- [ ] P2-9, P2-11, P2-13, P2-16 drafts, P2-17, P2-18, P2-19; Phase 1 leftovers (P1-1, 6, 9, 10, 14, 15)
 - [ ] Black-and-gold pass (gold prices/headings/selected navigation, green transactional), then seven languages
 - [ ] Ask for the official logo at P2-20; full beta test pass; request publication
 
@@ -1018,4 +1018,5 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] P2-13: real-account profile section organization and owner QR/link sharing; desktop/phone navigation and seven language displays verified. Requirement remains partial; remaining profile content/privacy/customization acceptance stays open.
 - [x] P2-12: existing private collection creation/removal synchronized across two test devices. Extend collection identifiers/selectors to all existing saved divisions; real eligible-item acceptance remains open where public inventory is unavailable.
 - [x] P2-04: Home reorder/hide and desktop-link order verified across two test devices; failed-save retry preserves local edits and confirms the recovery on the other device. Native acceptance and remaining customization remain open.
+- [ ] P2-06 automatic Community activity: member controls + feed cards verified on phone/second desktop; 50-check isolated candidate awaits separate database approval. Test invitation off and test preferences removed. Conservative cumulative 102.18 credits provisional.
 - [ ] Continue all authorized A–E leftovers and isolated draft/media/call preparation; no production release, financial activation or publication without separate approval. Reconcile finalized request costs before continuing; stop at 150 cumulative credits.

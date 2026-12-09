@@ -1,0 +1,64 @@
+PASS sql  the two existing social steps match the live source hashes before rehearsal
+PASS sql  existing tables, grants, policies, unrelated triggers and functions unchanged
+PASS sql  existing ordinary post is byte-for-byte unchanged
+PASS first public Vault item makes one announcement and one item post -> 2
+PASS Vault announcement uses the member name and direct public destination -> @activityowner just made their Vault public!|/vault/discover?owner=activityowner
+PASS Vault item preview links to that exact public item -> /vault/discover?owner=activityowner&item=30000000-0000-4000-8000-000000000001
+PASS no private Vault valuation or purchase price enters the post -> 0
+PASS second member comment is stored under the automatic post -> 1
+PASS second member can react to visible automatic activity -> love
+PASS private Vault immediately hides both activity posts from a visitor -> 0
+PASS owner can still manage the hidden automatic posts -> 2
+PASS privacy change touches the post to revoke cached feed cards -> true
+PASS private parent comments are no longer readable -> 0
+PASS private parent reactions are no longer readable -> 0
+PASS private parent refuses a new comment -> ERROR: new row violates row-level security policy for table "post_comments"
+PASS making the same Vault public again reuses rather than duplicates posts -> 2
+PASS ordinary member cannot forge an automatic post -> ERROR: Automatic activity fields require the server
+PASS ordinary member cannot replace an automatic destination -> ERROR: Automatic activity fields require the server
+PASS ordinary member cannot replace an automatic preview -> ERROR: Automatic activity fields require the server
+PASS ordinary member cannot call the publisher directly -> ERROR: permission denied for function publish_community_activity
+PASS ordinary text posting still works -> 1
+PASS owner deletes only the automatic item post -> 
+PASS deleting the post does not change the public Vault item -> public
+PASS privacy retries never recreate a deleted automatic post -> 0
+PASS the independent Vault announcement remains -> 1
+PASS master opt-out immediately hides automatic activity from visitors -> 0
+PASS master opt-out prevents new automatic posts -> 0
+PASS another member cannot read the private sharing choices -> 0
+PASS master opt-in restores the still-existing announcement -> 1
+PASS per-family trade opt-out prevents that automatic post -> 0
+PASS public trade creates one trade card and no duplicate item card -> 1
+PASS trade card opens the exact public item -> trade|/vault/discover?owner=activityowner&item=30000000-0000-4000-8000-000000000004
+PASS closing trade availability hides the trade card -> 0
+PASS future scheduled show becomes a clickable activity -> show|/shows/40000000-0000-4000-8000-000000000001
+PASS past show never becomes activity -> 0
+PASS a show moved into the past loses public activity -> 0
+PASS rescheduling reuses the same show post -> 1
+PASS deleting a show hides its activity without deleting the post -> 0
+PASS newly approved seller store becomes activity -> seller|/seller/activityowner
+PASS seller profile edits do not duplicate the store announcement -> 1
+PASS seller no longer approved loses public store activity -> 0
+PASS reapproval reuses the store activity row -> 1
+PASS eligible achievement becomes activity with the Rewards destination -> achievement|/rewards
+PASS secret achievement never becomes activity -> 0
+PASS retired Arena achievement never becomes activity -> 0
+PASS achievement later marked secret loses public activity -> 0
+PASS public multi-category merchandise becomes activity -> New public merchandise: Vintage Camera Body|/market/50000000-0000-4000-8000-000000000001
+PASS draft merchandise never becomes activity -> 0
+PASS private merchandise loses activity -> 0
+PASS merchandise privacy flip does not duplicate the post -> 1
+PASS closed merchandise loses activity -> 0
+PASS malformed member choices fail open to the approved default without breaking source writes -> 1
+PASS all ordinary posts remain visible beside activity -> 2
+PASS 50 exact database assertions
+PASS sql  simultaneous retries make exactly one automatic post
+PASS sql  recovery hides every automatic post from visitors
+PASS sql  recovery keeps ordinary Community posts public
+PASS sql  recovery changes no automatic post or deletion marker
+PASS sql  recovery undo restores current public activity
+PASS sql  destructive rehearsal rollback refuses while records exist
+PASS sql  empty rehearsal rollback restores every pre-existing structure rule
+PASS sql  ordinary post survives rollback unchanged
+PASS empty rehearsal rollback and reapply
+ALL COMMUNITY ACTIVITY REHEARSAL CHECKS PASSED

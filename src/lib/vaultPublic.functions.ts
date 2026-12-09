@@ -3,10 +3,21 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-/** Homepage Vault discovery: public items only, visitor-safe fields only. */
-export const getVaultDiscovery = createServerFn({ method: "GET" }).handler(async () => {
-  const { readVaultDiscovery } = await import("./vaultPublic.server");
-  try { return await readVaultDiscovery(); }
+const discoveryScope = z.object({ owner: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9._-]+$/).optional(), item: z.string().uuid().optional() }).strict().optional();
+
+/** Homepage Vault discovery and direct public-activity destinations: visitor-safe fields only. */
+export const getVaultDiscovery = createServerFn({ method: "GET" }).inputValidator(discoveryScope).handler(async ({ data }) => {
+  const { readProfileVault, readVaultDiscovery } = await import("./vaultPublic.server");
+  try {
+    if (data?.owner) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const result = await readProfileVault(getRequest(), supabaseAdmin, data.owner);
+      const { buildVaultDiscovery } = await import("./vaultPublic");
+      const items = result.items.filter(item => item.visibility === "public" && (!data.item || item.id === data.item));
+      return { ok: result.ok, discovery: buildVaultDiscovery(items), heartsOn: result.heartsOn };
+    }
+    return await readVaultDiscovery();
+  }
   catch { const { buildVaultDiscovery } = await import("./vaultPublic"); return { ok: false, discovery: buildVaultDiscovery([]), heartsOn: false }; }
 });
 

@@ -28,7 +28,7 @@ export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true, onOf
   }
 
   return (
-    <article data-testid="vault-item-card" className="pb-card flex min-w-0 flex-col overflow-hidden">
+    <article id={`vault-item-${item.id}`} data-testid="vault-item-card" className="pb-card flex min-w-0 flex-col overflow-hidden scroll-mt-24">
       <div className="relative aspect-[3/4] bg-muted">
         {item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">No photo</div>}
         {item.acceptsOffers && <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary-foreground">Accepting offers</span>}
