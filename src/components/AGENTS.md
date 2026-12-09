@@ -62,3 +62,5 @@
 - Saved Center reuses account-backed Marketplace hearts, show bookmarks and saved searches; its custom collections are explicitly device-local and account-keyed until the sync schema is separately approved, and unsupported save types must stay visibly unavailable rather than simulate success.
 
 - Group chats change only through the database steps in src/lib/groupChat.ts (screens never write group tables); every screen treats "unavailable" as switched off and says so, and Create Group Chat is a working option only when useGroupChatsOn confirms the feature exists, so no button leads to a dead end.
+- Private and group conversations draw time, Edited, delivery marks, the action menu, Delete for me and Forward only through src/components/messaging/MessageParts.tsx with the rules in src/lib/messageRules.ts, so both kinds of chat follow one limit and one menu; the database enforces the limits.
+- Message alerts never use the bell: useNotifications leaves out anything isMessagingNotice names, and the Chat count comes only from useChatAlerts (private unread, group unread, invitations, message reactions), so reading messages cannot change general notification counts.

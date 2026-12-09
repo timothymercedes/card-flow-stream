@@ -3,6 +3,7 @@
 import { createHmac } from "node:crypto";
 import { PostgrestClient } from "/dev-server/node_modules/@supabase/postgrest-js";
 import * as g from "./groupChat";
+import { groupReceipt } from "./messageRules";
 
 const [url, secret, phase] = [process.env["API_URL"]!, process.env["JWT_SECRET"]!, process.env["PHASE"]!];
 const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
@@ -24,7 +25,7 @@ function check(name: string, got: unknown, want: unknown) {
 const rpc = async (db: any, fn: string, args: object = {}) => { const r = await db.rpc(fn, args); return r.error ? `refused: ${r.error.message}` : r.data === null || r.data === undefined ? "ok" : r.data; };
 const refused = async (q: PromiseLike<{ error: unknown }>) => ((await q).error ? "refused" : "allowed");
 const dm = async (db: any, mid: string) => (await db.from("direct_messages").select("content,created_at,edited_at,deleted_at").eq("id", mid).maybeSingle()).data;
-const hiddenOf = async (db: any) => ((await db.from("message_hidden_for_me").select("message_id,scope").order("message_id")).data ?? []).map((r: any) => `${r.scope}:${r.message_id.slice(-1)}`);
+const hiddenOf = async (db: any) => ((await db.from("message_hidden_for_me").select("message_id,scope").order("message_id")).data ?? []).map((r: any) => `${r.scope}:${r.message_id.slice(-1)}`).sort();
 const st = (r: g.GroupResult<unknown>) => (r.status === "refused" ? `refused:${r.reason}` : r.status);
 const val = <T,>(r: g.GroupResult<T>): T => { if (r.status !== "ok") throw new Error(`expected ok, got ${JSON.stringify(r)}`); return r.value; };
 const groupOf = async () => val(await g.loadGroupInbox(a)).find((r) => r.name === "Three Minute Club")!.group_id;
@@ -46,6 +47,7 @@ if (phase === "applied") {
   await a.from("direct_messages").update({ content: "rewritten around the rule" }).eq("id", D(2));
   check("the sender cannot rewrite an old message directly, around the edit step", (await dm(a, D(2))).content, "old one");
   check("the other person cannot rewrite it directly either", [await refused(b.from("direct_messages").update({ content: "rewritten" }).eq("id", D(2))), (await dm(a, D(2))).content], ["refused", "old one"]);
+  check("the other person can still mark it read, which changes nothing else", [await refused(b.from("direct_messages").update({ read: true }).eq("id", D(2))), (await dm(a, D(2))).content], ["allowed", "old one"]);
   check("the sender cannot move the sent time to reopen the three minutes", [(await a.from("direct_messages").update({ created_at: new Date().toISOString() }).eq("id", D(2)).select("id")).data?.length ?? 0, await rpc(a, "dm_edit", { _id: D(2), _content: "too late" })], [0, "refused: Messages can be edited for 3 minutes"]);
 
   // ---- Private messages: three-minute unsend ----
@@ -75,6 +77,23 @@ if (phase === "applied") {
   const gid = val(await g.createGroup(a, "Three Minute Club", "", [B, C])).group_id;
   check("bob joins; cat stays invited", [st(await g.answerGroupInvite(b, gid, true)), val(await g.loadGroupMembers(a, gid)).map((m) => `${m.user_id.slice(0, 1)}:${m.status}`).sort()], ["ok", ["a:active", "b:active", "c:invited"]]);
   for (const text of ["ann fresh", "ann edit me (old)", "ann unsend me (old)"]) val(await g.sendGroupMessage(a, gid, text));
+  // ---- Group delivery and read marks (before bob writes anything: sending also marks the group read for the sender) ----
+  // The app's own rule (messageRules.ts) turns the recorded times into the mark drawn on the sender's newest message.
+  const newest = Object.values(await byText(a, gid)).filter((x) => x.sender_id === A && x.kind === "text").map((x) => x.created_at).sort().at(-1)!;
+  const mark = async (db: any) => groupReceipt(newest, val(await g.loadGroupReceipts(db, gid)));
+  check("group: the answer names the one other current member, never the invited one", val(await g.loadGroupReceipts(a, gid)).map((r) => r.user_id), [B]);
+  check("group: before the other member's device loads it, the message is only sent", await mark(a), "sent");
+  check("group: loading the chats records delivery once", [val(await g.markGroupsDelivered(b)), val(await g.markGroupsDelivered(b))], [1, 0]);
+  check("group: the sender now sees it delivered, not read", await mark(a), "delivered");
+  val(await g.markGroupRead(b, gid));
+  check("group: once the member opens the group the sender sees it read", await mark(a), "read");
+  let marks: g.GroupReceiptRow[];
+  await b.from("user_messaging_prefs").upsert({ user_id: B, read_receipts: false }, { onConflict: "user_id" });
+  marks = val(await g.loadGroupReceipts(a, gid));
+  check("group: a member who switched read receipts off shows as delivered only", [!!marks[0]?.delivered_at, marks[0]?.read_at], [true, null]);
+  check("group: ...and no longer sees when others read", val(await g.loadGroupReceipts(b, gid)).map((r) => r.read_at), [null]);
+  await b.from("user_messaging_prefs").upsert({ user_id: B, read_receipts: true }, { onConflict: "user_id" });
+  check("group: an invited member, a stranger and a visitor learn nothing", [val(await g.loadGroupReceipts(c, gid)), val(await g.loadGroupReceipts(as("authenticated", id("d")), gid)), st(await g.loadGroupReceipts(visitor, gid))], [[], [], "unavailable"]);
   for (const text of ["bob fresh", "bob moderated (old)"]) val(await g.sendGroupMessage(b, gid, text));
   const m = await byText(a, gid);
   check("group: the sender edits a fresh message", st(await g.editGroupMessage(a, m["ann fresh"]!.id, "ann fresh (fixed)")), "ok");
@@ -82,20 +101,6 @@ if (phase === "applied") {
   check("group: the sender unsends a fresh message", st(await g.deleteGroupMessage(b, m["bob fresh"]!.id)), "ok");
   check("group: an ordinary member cannot remove someone else's message", st(await g.deleteGroupMessage(b, m["ann unsend me (old)"]!.id)), "refused:rule");
 
-  // ---- Group delivery and read marks ----
-  check("group: nothing is delivered or read before the other member's device loads it", val(await g.loadGroupReceipts(a, gid)), [{ user_id: B, delivered_at: null, read_at: null }]);
-  check("group: loading the chats records delivery once", [val(await g.markGroupsDelivered(b)), val(await g.markGroupsDelivered(b))], [1, 0]);
-  let marks = val(await g.loadGroupReceipts(a, gid));
-  check("group: the sender now sees it delivered, not read", [marks.length, !!marks[0]?.delivered_at, marks[0]?.read_at], [1, true, null]);
-  val(await g.markGroupRead(b, gid));
-  marks = val(await g.loadGroupReceipts(a, gid));
-  check("group: once the member opens the group the sender sees it read", [!!marks[0]?.delivered_at, !!marks[0]?.read_at], [true, true]);
-  await b.from("user_messaging_prefs").upsert({ user_id: B, read_receipts: false }, { onConflict: "user_id" });
-  marks = val(await g.loadGroupReceipts(a, gid));
-  check("group: a member who switched read receipts off shows as delivered only", [!!marks[0]?.delivered_at, marks[0]?.read_at], [true, null]);
-  check("group: ...and no longer sees when others read", val(await g.loadGroupReceipts(b, gid)).map((r) => r.read_at), [null]);
-  await b.from("user_messaging_prefs").upsert({ user_id: B, read_receipts: true }, { onConflict: "user_id" });
-  check("group: an invited member, a stranger and a visitor learn nothing", [val(await g.loadGroupReceipts(c, gid)), val(await g.loadGroupReceipts(as("authenticated", id("d")), gid)), st(await g.loadGroupReceipts(visitor, gid))], [[], [], "unavailable"]);
   check("group: members can no longer read each other's read time, mute or archive choice from the membership list", [
     await refused(a.from("chat_group_members").select("last_read_at").eq("group_id", gid)), await refused(a.from("chat_group_members").select("last_delivered_at").eq("group_id", gid)),
     await refused(a.from("chat_group_members").select("muted,archived").eq("group_id", gid)), await refused(a.from("chat_group_members").select("*").eq("group_id", gid)),

@@ -9,6 +9,7 @@ if [ "$(id -u)" = "0" ]; then
   PGRST_BIN="$(nix shell nixpkgs#postgrest -c which postgrest)"
   W=$(mktemp -d); cp -r "$HERE" "$HERE/../security-order-addresses" "$HERE/../group-messaging" "$W"/
   cp "$HERE/../../src/lib/groupChat.ts" "$W/$NAME/groupChat.ts"
+  cp "$HERE/../../src/lib/messageRules.ts" "$W/$NAME/messageRules.ts"
   chown -R 1000:1000 "$W"; chmod 755 "$W"
   exec setpriv --reuid=1000 --regid=1000 --clear-groups env HOME="$W" PGRST_BIN="$PGRST_BIN" bash "$W/$NAME/run.sh"
 fi
@@ -27,6 +28,7 @@ $P -v ON_ERROR_STOP=1 -f $S/snapshot-orders-rules.sql
 $P -v ON_ERROR_STOP=1 -f $S/harness-post.sql
 $P -v ON_ERROR_STOP=1 -f $G/setup.sql
 $P -v ON_ERROR_STOP=1 -f $G/schema.sql   # Group Messaging as it is live today (applied as 0152)
+$P -v ON_ERROR_STOP=1 -f setup.sql
 
 SECRET="rehearsal-only-secret-rehearsal-only-secret"; PORT=38021
 cat > "$D/api.conf" <<CONF
@@ -52,9 +54,10 @@ FOURACL="select md5(string_agg(proname || coalesce(proacl::text,'') || prosecdef
 sqlcheck "before: the four steps in the rehearsal are byte-for-byte the ones live today" "$FOUR" "$LIVE"
 ACL0=$($P -At -c "$FOURACL")
 
+# (Inside an aggregate, ORDER BY 1 sorts by the constant 1, not the first column: every list is ordered by name.)
 # Everything else that exists: table permissions, row-security switches, every rule and every other function.
-FINGER="select md5(coalesce(string_agg(c.relname || ':' || coalesce(c.relacl::text,'') || ':' || c.relrowsecurity, ',' order by c.relname),'')) || md5(coalesce((select string_agg(p.oid::regprocedure::text || md5(p.prosrc) || coalesce(p.proacl::text,''), ',' order by 1) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not in ('dm_edit','dm_unsend','edit_chat_group_message','delete_chat_group_message','message_hide_allowed','message_hidden_limit','mark_chat_groups_delivered','chat_group_receipts')),'')) || md5(coalesce((select string_agg(schemaname || tablename || policyname || coalesce(qual,'') || coalesce(with_check,''), ',' order by 1) from pg_policies where tablename <> 'message_hidden_for_me'),'')) || md5(coalesce((select string_agg(tgrelid::regclass::text || tgname || tgenabled, ',' order by 1) from pg_trigger where not tgisinternal and tgrelid <> to_regclass('public.message_hidden_for_me')),'')) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in ('message_hidden_for_me','chat_group_members')"
-MEMBERS="select coalesce(relacl::text,'') || (select string_agg(attname, ',' order by attnum) from pg_attribute where attrelid = c.oid and attnum > 0 and not attisdropped) from pg_class c where c.oid = 'public.chat_group_members'::regclass"
+FINGER="select md5(coalesce(string_agg(c.relname || ':' || coalesce(c.relacl::text,'') || ':' || c.relrowsecurity, ',' order by c.relname),'')) || md5(coalesce((select string_agg(p.oid::regprocedure::text || md5(p.prosrc) || coalesce(p.proacl::text,''), ',' order by p.oid::regprocedure::text) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not in ('dm_edit','dm_unsend','edit_chat_group_message','delete_chat_group_message','message_hide_allowed','message_hidden_limit','mark_chat_groups_delivered','chat_group_receipts')),'')) || md5(coalesce((select string_agg(schemaname || tablename || policyname || coalesce(qual,'') || coalesce(with_check,''), ',' order by schemaname, tablename, policyname) from pg_policies where tablename <> 'message_hidden_for_me'),'')) || md5(coalesce((select string_agg(tgrelid::regclass::text || tgname::text || tgenabled::text, ',' order by tgrelid::regclass::text, tgname) from pg_trigger where not tgisinternal and tgrelid::regclass::text not like '%message_hidden_for_me'),'')) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in ('message_hidden_for_me','chat_group_members')"
+MEMBERS="select (select string_agg(r || ':' || p || ':' || has_table_privilege(r, 'public.chat_group_members', p), ',' order by r, p) from unnest(array['anon','authenticated','service_role']) r, unnest(array['SELECT','INSERT','UPDATE','DELETE']) p) || '|' || (select string_agg(attname, ',' order by attnum) from pg_attribute where attrelid = 'public.chat_group_members'::regclass and attnum > 0 and not attisdropped)"
 BEFORE=$($P -At -c "$FINGER"); MEMBERS0=$($P -At -c "$MEMBERS")
 
 $P -v ON_ERROR_STOP=1 -f schema.sql
@@ -83,15 +86,17 @@ $P -v ON_ERROR_STOP=1 -c "delete from public.message_hidden_for_me where user_id
 ROWS="select md5(coalesce((select string_agg(x::text, ',' order by x.user_id, x.scope, x.message_id) from public.message_hidden_for_me x),'') || coalesce((select string_agg(x.id::text || x.content || coalesce(x.deleted_at::text,''), ',' order by x.id) from public.chat_group_messages x),'') || coalesce((select string_agg(x::text, ',' order by x.id) from public.message_evidence x),'') || coalesce((select string_agg(x::text, ',' order by x.id) from public.chat_group_message_history x),''))"
 R1=$($P -At -c "$ROWS")
 $P -v ON_ERROR_STOP=1 -f recovery.sql; reload
+R2=$($P -At -c "$ROWS")
 sqlcheck "recovery: the four steps are again byte-for-byte the ones live today" "$FOUR" "$LIVE"
 [ "$ACL0" = "$($P -At -c "$FOURACL")" ] && echo "RECOVERY PASS  the four steps keep the same callers" || { echo "RECOVERY FAIL  callers changed"; exit 1; }
 sqlcheck "recovery: members have the earlier read permission on membership rows" "select has_table_privilege('authenticated', 'public.chat_group_members', 'SELECT')" "t"
 app closed
-R2=$($P -At -c "$ROWS")
+R2B=$($P -At -c "$ROWS")   # the closed-phase check itself edits one message under the earlier rule
 [ "$BEFORE" = "$($P -At -c "$FINGER")" ] && echo "RECOVERY PASS  everything else is still unchanged" || { echo "RECOVERY FAIL  something else changed"; exit 1; }
-$P -v ON_ERROR_STOP=1 -f recovery-undo.sql; reload; app reopened
+$P -v ON_ERROR_STOP=1 -f recovery-undo.sql; reload
 R3=$($P -At -c "$ROWS")
-[ "$R1" = "$R2" ] && [ "$R2" = "$R3" ] && echo "RECOVERY PASS  closing and reopening kept every hidden-message, message, evidence and history record (row fingerprints equal)" || { echo "RECOVERY FAIL  records changed"; exit 1; }
+app reopened
+[ "$R1" = "$R2" ] && [ "$R2B" = "$R3" ] && echo "RECOVERY PASS  closing and reopening kept every hidden-message, message, evidence and history record (row fingerprints equal)" || { echo "RECOVERY FAIL  records changed"; exit 1; }
 
 # Rehearsal-only rollback: refuses while records exist; on an empty rehearsal it returns exactly to today.
 if $P -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null 2>&1; then echo "ROLLBACK FAIL  it ran although hidden-message records exist"; exit 1; else echo "ROLLBACK PASS  refuses to run while hidden-message records exist"; fi

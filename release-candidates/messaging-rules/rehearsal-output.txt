@@ -1,0 +1,93 @@
+psql:../group-messaging/setup.sql:7: WARNING:  "wal_level" is insufficient to publish logical changes
+HINT:  Set "wal_level" to "logical" before creating subscriptions.
+PASS sql  before: the four steps in the rehearsal are byte-for-byte the ones live today
+EXISTING PASS  every other table permission, security switch, rule, trigger and function is unchanged by the candidate
+EXISTING PASS  the four changed steps keep the same callers and the same signatures
+PASS sql  signed-out visitors hold no permission on the hidden-message list
+PASS sql  members may read, add and remove their own entries, never edit them
+PASS sql  row security is on for the hidden-message list
+PASS sql  no new function can be called by a signed-out visitor
+PASS sql  the list-size guard cannot be called by members
+PASS sql  members hold no whole-table read on membership rows any more
+PASS sql  members can read exactly the eight public membership columns
+PASS app   1  the sender edits a message sent moments ago
+PASS app   2  the edit is saved, the original sent time is untouched and the last-edited time is recorded separately
+PASS app   3  the other person sees the edited text and the Edited time
+PASS app   4  a message sent 60 seconds ago can still be edited
+PASS app   5  a message sent 181 seconds ago can no longer be edited
+PASS app   6  ...and its text is unchanged
+PASS app   7  the other person cannot edit the sender's message
+PASS app   8  a stranger cannot edit it
+PASS app   9  a visitor cannot edit it
+PASS app  10  the sender cannot rewrite an old message directly, around the edit step
+PASS app  11  the other person cannot rewrite it directly either
+PASS app  12  the other person can still mark it read, which changes nothing else
+PASS app  13  the sender cannot move the sent time to reopen the three minutes
+PASS app  14  the sender unsends a fresh message for everyone
+PASS app  15  the other person now sees an empty unsent message
+PASS app  16  a message sent 181 seconds ago can no longer be unsent
+PASS app  17  ...and the other person still has it
+PASS app  18  the other person cannot unsend the sender's message
+PASS app  19  a visitor cannot unsend
+PASS app  20  after the three minutes the recipient can still delete the message for themself
+PASS app  21  ...and so can the sender
+PASS app  22  each member sees only their own list
+PASS app  23  deleting for me removes nobody's copy
+PASS app  24  a stranger cannot list a message they cannot read
+PASS app  25  nobody can add to another member's list
+PASS app  26  an unknown kind of message is refused
+PASS app  27  a visitor cannot read or write the lists
+PASS app  28  a member cannot clear another member's list
+PASS app  29  a member can bring a message back to their own view
+PASS app  30  bob joins; cat stays invited
+PASS app  31  group: the answer names the one other current member, never the invited one
+PASS app  32  group: before the other member's device loads it, the message is only sent
+PASS app  33  group: loading the chats records delivery once
+PASS app  34  group: the sender now sees it delivered, not read
+PASS app  35  group: once the member opens the group the sender sees it read
+PASS app  36  group: a member who switched read receipts off shows as delivered only
+PASS app  37  group: ...and no longer sees when others read
+PASS app  38  group: an invited member, a stranger and a visitor learn nothing
+PASS app  39  group: the sender edits a fresh message
+PASS app  40  group: another member cannot edit it
+PASS app  41  group: the sender unsends a fresh message
+PASS app  42  group: an ordinary member cannot remove someone else's message
+PASS app  43  group: members can no longer read each other's read time, mute or archive choice from the membership list
+PASS app  44  group: the app's own member list, inbox and unread count still work
+PASS app  45  group: a member deletes a group message for themself; a stranger cannot
+ALL 45 APP CHECKS PASSED (applied)
+PASS sql  what an edited or unsent private message said is kept as evidence
+PASS sql  refused edits and unsends left no evidence row and changed nothing
+PASS sql  no private message row was deleted
+PASS app   1  an earlier edit does not restart the three minutes: the edited message can no longer be edited
+PASS app   2  ...nor unsent
+PASS app   3  ...and it keeps the edited text with its Edited time
+PASS app   4  group: a message sent 181 seconds ago can no longer be edited
+PASS app   5  group: ...or unsent by its sender, even the group owner
+PASS app   6  group: ...and it is still there for everyone
+PASS app   7  group: the sender can still delete it for themself
+PASS app   8  group: the owner can still remove another member's old message (moderation)
+PASS app   9  group: a member cannot unsend their own old message
+ALL 9 APP CHECKS PASSED (late)
+PASS sql  group history keeps the unsent and the removed message
+PASS sql  the 5,000-entry limit is enforced
+PASS sql  entry 5,001 is refused
+PASS sql  recovery: the four steps are again byte-for-byte the ones live today
+RECOVERY PASS  the four steps keep the same callers
+PASS sql  recovery: members have the earlier read permission on membership rows
+PASS app   1  after recovery: the earlier 15-minute edit rule is back
+PASS app   2  after recovery: Delete for me is closed, not empty
+PASS app   3  after recovery: delivery marks are closed
+PASS app   4  after recovery: group chats still work
+ALL 4 APP CHECKS PASSED (closed)
+RECOVERY PASS  everything else is still unchanged
+PASS app   1  after recovery is reversed: the three-minute rule applies again
+PASS app   2  after recovery is reversed: every hidden-message record is still there
+PASS app   3  after recovery is reversed: delivery marks answer again
+ALL 3 APP CHECKS PASSED (reopened)
+RECOVERY PASS  closing and reopening kept every hidden-message, message, evidence and history record (row fingerprints equal)
+ROLLBACK PASS  refuses to run while hidden-message records exist
+PASS sql  rollback: the four steps are again byte-for-byte the ones live today
+ROLLBACK PASS  an empty rehearsal returns exactly to the starting state
+REAPPLY PASS  the candidate applies again after rollback
+MESSAGING RULES REHEARSAL COMPLETE

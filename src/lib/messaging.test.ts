@@ -49,10 +49,10 @@ describe("messaging rules", () => {
     expect(outsideLinks("https://pullbidlive.com.evil.example/x")).toHaveLength(1);
   });
 
-  it("allows edits for 15 minutes on text only", () => {
+  it("allows edits for three minutes from the sent time, on text only", () => {
     const now = Date.parse("2026-12-05T12:00:00Z");
-    expect(canEdit({ created_at: "2026-12-05T11:50:00Z" }, now)).toBe(true);
-    expect(canEdit({ created_at: "2026-12-05T11:44:00Z" }, now)).toBe(false);
+    expect(canEdit({ created_at: "2026-12-05T11:57:01Z" }, now)).toBe(true);
+    expect(canEdit({ created_at: "2026-12-05T11:57:00Z" }, now)).toBe(false);
     expect(canEdit({ created_at: "2026-12-05T11:59:00Z", kind: "voice" }, now)).toBe(false);
     expect(canEdit({ created_at: "2026-12-05T11:59:00Z", deleted_at: "2026-12-05T11:59:30Z" }, now)).toBe(false);
   });

@@ -21,3 +21,14 @@ Applying any entry also needs the matching app setting and a publication, each l
 - Adds only new tables and steps for group chats (groups, members, messages, reactions, staff-only message history, size limit, who-can-invite-me choice). No existing table, rule, payment or order record is changed.
 - Rehearsal: 4 before-approval checks, 109 applied, 3 closed, 2 reopened, 16 database checks, existing permissions unchanged, recovery, rollback and re-apply all pass.
 - Live updates carry messages and memberships only; reactions and history are never published.
+
+## Entry — Messaging rules (prepared Dec 9 2026, 02:55 UTC) — AWAITING OWNER APPROVAL
+Files: `release-candidates/messaging-rules/` (`schema.sql` to apply, `recovery.sql` production undo, `recovery-undo.sql`, `rollback.sql` rehearsal only, `run.sh`, `rehearsal-output.txt`).
+What it changes in the live database:
+- Four existing steps, time limit only: private message edit and group message edit from 15 minutes to 180 seconds; private message unsend and a member's own group message unsend limited to 180 seconds (group owners and administrators can still remove another member's message at any time).
+- One new table, `message_hidden_for_me` (Delete for me): a member's own list; own rows only; visitors have no access; 5,000 entries per member.
+- One new column `chat_group_members.last_delivered_at` and two functions for group delivery and read marks; a read time is given only when both members share read receipts.
+- Members' read permission on group membership rows narrowed to the eight public columns (each member's own mute, archive, delivery and read times are no longer readable by other members).
+What it does not touch: no message, history, evidence, order, payment or balance record; no other table, rule, trigger or function (fingerprints equal before and after).
+Evidence (throwaway database, never the shared one): 61 checks through a real data API as members, a stranger and a visitor, plus 17 database checks; the four steps in the rehearsal were proven byte-for-byte equal to the ones live today before the change, and again after `recovery.sql`; closing and reopening kept every record; rollback returns an empty rehearsal exactly to the start; the candidate re-applies.
+Dependencies: Group Messaging (0152) applied. Backup: owner confirmed a backup under 24 hours old on Dec 8 23:48 UTC. Recovery: `recovery.sql` (keeps every record).

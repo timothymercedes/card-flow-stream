@@ -1,3 +1,9 @@
+# Remaining implementation directive — Dec 9, 02:22 UTC (docs/development/remaining-implementation-directive.md)
+- [x] Sections 4–6: Categories out of the top bar; Home, Live, Market, PB Hub, PB Bazaar, Community, Chat, More with names; short live buttons (checked on screen).
+- [ ] Sections 7–11 messaging: built; database step `release-candidates/messaging-rules` rehearsed (78 checks), WAITING on the owner's approval card "Message rules". When approved: apply schema.sql as a migration, compare with the rehearsed file, then run the two-test-member on-screen check (re-enable invite code 69e19ea3…, create two test users, remove everything after).
+- [ ] P2-8 remainder: group picture, sharing posts/listings into a group, group photo/video/voice, GIF provider (owner decision), stickers, group search.
+- [ ] Next unblocked, in order: P2-11 exclusions (account-saved, no database change), P2-17 onboarding banner, P2-19 PB Arena retirement, P2-16 drafts, P2-13 profile organization, P2-18 rewards audit, P2-6 automatic activity (needs tables), P2-9 Group Flex Live, P2-14 remainder, P2-5 remainder, Phase 1 remainders, payment-dependent runs (section 12), design pass, translations, final verification.
+
 # Active approved roadmap — Dec 8, 20:12 UTC
 - [x] Preserve the complete original Phase 2 work order and final clarifications in docs/development (verbatim).
 - [x] Reconcile the existing 17-item Phase 1 work with the 20-item Phase 2 checklist: docs/development/checklist.md.
