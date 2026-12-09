@@ -31,14 +31,16 @@ export function callTitle(name: string): string {
   return `Video call · ${name.trim() || 'Chat'}`.slice(0, 80);
 }
 
-export type CallView = 'host' | 'ended' | 'invited' | 'accepted' | 'declined' | 'watch' | 'unavailable';
+export type CallView = 'host' | 'ended' | 'invited' | 'accepted' | 'offline' | 'declined' | 'watch' | 'unavailable';
 
 /** What one member sees on a call card, from the records that member is allowed to read. */
 export function callView(me: string, stream: { seller_id: string; status: string | null; ended_at?: string | null } | null, invite: { status: string } | null): CallView {
   if (stream && (stream.ended_at || stream.status === 'ended' || stream.status === 'cancelled')) return 'ended';
   if (stream?.seller_id === me) return 'host';
   if (invite?.status === 'pending') return 'invited';
-  if (invite?.status === 'accepted') return stream ? 'accepted' : 'ended';
+  // A private room is readable by its invited members only while it is live, so an unreadable room
+  // may be not started yet or already over: say only what is known, never "ended".
+  if (invite?.status === 'accepted') return stream ? 'accepted' : 'offline';
   if (invite?.status === 'declined') return 'declined';
   // No invitation: only a public room is readable, and it may only be watched.
   return stream ? 'watch' : 'unavailable';

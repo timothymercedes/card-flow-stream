@@ -21,6 +21,8 @@ describe('chat video calls', () => {
     expect(callView('host', live, null)).toBe('host');
     expect(callView('x', null, { status: 'pending' })).toBe('invited');
     expect(callView('x', live, { status: 'accepted' })).toBe('accepted');
+    expect(callView('x', null, { status: 'accepted' })).toBe('offline');
+    expect(callView('x', null, { status: 'pending' })).toBe('invited');
     expect(callView('x', null, { status: 'declined' })).toBe('declined');
     expect(callView('x', live, null)).toBe('watch');
     // A private room the member was never invited to stays closed.

@@ -110,15 +110,17 @@ export function ChatCallCard({ streamId, senderName }: { streamId: string; sende
     setBusy(false);
     if (error) return void toast.error(tx('That could not be saved. Please try again.'));
     await client.invalidateQueries({ queryKey: key });
-    if (status === 'accepted') navigate({ to: '/live/$id', params: { id: streamId } });
+    // Enter only a room this member can already open; a private room opens once the host is live.
+    if (status === 'accepted' && query.data?.stream) navigate({ to: '/live/$id', params: { id: streamId } });
   }
   const view = user && query.data ? callView(user.id, query.data.stream, query.data.invite) : null;
   const live = query.data?.stream?.status === 'live';
   return <div data-testid="chat-call-card" data-call-view={view ?? 'loading'} className="min-w-[13rem] max-w-full rounded-xl border border-gold/40 bg-background/70 p-3 text-foreground">
     <p className="flex items-center gap-2 text-sm font-semibold"><Video className="size-4 shrink-0 text-gold" /><span className="min-w-0">{tx('Flex Live video call')}</span></p>
     {query.isError && <p role="alert" className="mt-1 text-xs text-muted-foreground">{tx('Call status couldn’t load.')}</p>}
-    {view && view !== 'ended' && view !== 'unavailable' && view !== 'declined' && <p className="mt-1 text-xs">{live ? <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold uppercase text-black">{tx('Live now')}</span> : view === 'invited' ? <span className="text-muted-foreground">{tx('{{name}} invited you to a video call', { name: `@${senderName}` })}</span> : <span className="text-muted-foreground">{tx('Waiting for the host’s camera…')}</span>}</p>}
+    {view && view !== 'ended' && view !== 'offline' && view !== 'unavailable' && view !== 'declined' && <p className="mt-1 text-xs">{live ? <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold uppercase text-black">{tx('Live now')}</span> : view === 'invited' ? <span className="text-muted-foreground">{tx('{{name}} invited you to a video call', { name: `@${senderName}` })}</span> : <span className="text-muted-foreground">{tx('Waiting for the host’s camera…')}</span>}</p>}
     {view === 'ended' && <p className="mt-1 text-xs text-muted-foreground">{tx('Call ended')}</p>}
+    {view === 'offline' && <p className="mt-1 text-xs text-muted-foreground">{tx('This call isn’t live right now. You can join here when the host is live.')}</p>}
     {view === 'declined' && <p className="mt-1 text-xs text-muted-foreground">{tx('You declined this call.')}</p>}
     {view === 'unavailable' && <p className="mt-1 text-xs text-muted-foreground">{tx('This call isn’t available to you.')}</p>}
     {view === 'host' && <Button asChild size="sm" className="mt-2 min-h-11 w-full bg-emerald-600 text-white hover:bg-emerald-500"><Link to="/live/$id" params={{ id: streamId }}>{tx('Return to call')}</Link></Button>}

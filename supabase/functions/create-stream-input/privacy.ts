@@ -1,9 +1,10 @@
-// Verified project hosts on 2026-11-29. Exact origins only: no wildcard preview/customer hosts.
+// Verified project hosts on 2026-11-29. Exact hosts only: no wildcard preview/customer hosts.
+// Cloudflare rejects an entry that names a protocol (checked against the provider Dec 9 2026), so these are bare hostnames.
 export const PRIVATE_FLEX_ALLOWED_ORIGINS = [
-  'https://pullbidlive.com',
-  'https://www.pullbidlive.com',
-  'https://card-flow-stream.lovable.app',
-  'https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app',
+  'pullbidlive.com',
+  'www.pullbidlive.com',
+  'card-flow-stream.lovable.app',
+  'id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app',
 ] as const;
 
 export const PRIVATE_FLEX_SIGNING_SETUP_ERROR = 'Private Flex is unavailable until Cloudflare Stream signed playback is configured. No private input was created.';

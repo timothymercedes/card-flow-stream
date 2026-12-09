@@ -7,9 +7,9 @@ Deno.test('private input requires signing and exact approved origins', () => {
   assert.equal(recording.mode, 'automatic');
   assert.equal(recording.requireSignedURLs, true);
   assert.deepEqual(recording.allowedOrigins, [...PRIVATE_FLEX_ALLOWED_ORIGINS]);
-  assert(recording.allowedOrigins?.includes('https://pullbidlive.com'));
-  assert(recording.allowedOrigins?.includes('https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app'));
-  assert(!recording.allowedOrigins?.some(origin => origin.includes('*')));
+  assert(recording.allowedOrigins?.includes('pullbidlive.com'));
+  assert(recording.allowedOrigins?.includes('id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app'));
+  assert(!recording.allowedOrigins?.some(origin => origin.includes('*') || origin.includes('://')));
 });
 
 Deno.test('provider success must confirm signed playback and every exact origin', () => {
@@ -18,8 +18,8 @@ Deno.test('provider success must confirm signed playback and every exact origin'
     {},
     { recording: { requireSignedURLs: false, allowedOrigins: [...PRIVATE_FLEX_ALLOWED_ORIGINS] } },
     { recording: { requireSignedURLs: true } },
-    { recording: { requireSignedURLs: true, allowedOrigins: ['https://pullbidlive.com'] } },
-    { recording: { requireSignedURLs: true, allowedOrigins: [...PRIVATE_FLEX_ALLOWED_ORIGINS, 'https://evil.example'] } },
+    { recording: { requireSignedURLs: true, allowedOrigins: ['pullbidlive.com'] } },
+    { recording: { requireSignedURLs: true, allowedOrigins: [...PRIVATE_FLEX_ALLOWED_ORIGINS, 'evil.example'] } },
   ]) assert(!confirmedPrivateRecording(result));
 });
 

@@ -1121,6 +1121,13 @@
       "when": 1796824670486,
       "tag": "0159_daily_crate_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796826811741,
+      "tag": "0160_private_call_follower_notice",
+      "breakpoints": true
     }
   ]
 }
