@@ -21,10 +21,10 @@ export const HOME_ROW = `${HOME_RAIL} *:w-48 sm:*:w-52 lg:*:w-60`;
 export const HOME_ROW_WIDE = `${HOME_RAIL} *:w-72 sm:*:w-80 lg:*:w-[22rem]`;
 
 /** A rail of compact posts and announcements. */
-export const HOME_ROW_POST = `${HOME_RAIL} items-start *:w-[min(21.5rem,86vw)] sm:*:w-96`;
+export const HOME_ROW_POST = `${HOME_RAIL} items-start *:w-[88vw] sm:*:w-96 lg:*:w-[28rem]`;
 
 /** Width of one compact announcement placed in a mixed rail (Trending). */
-export const HOME_POST_WIDTH = 'w-[min(21.5rem,86vw)] sm:w-96';
+export const HOME_POST_WIDTH = 'w-[88vw] sm:w-96 lg:w-[28rem]';
 /** Width of one product card placed in a mixed rail. */
 export const HOME_CARD_WIDTH = 'w-48 sm:w-52 lg:w-60';
 
@@ -117,9 +117,9 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
   const more = edges.left || edges.right;
   return (
     <section id={id} className={`home-band scroll-mt-4 ${collapsed ? 'hidden' : ''}`} data-tour={dataTour} style={shade === undefined ? undefined : { background: shade ? 'var(--surface-1)' : 'var(--background)' }}>
-      <div className={`mx-auto w-full max-w-7xl px-4 lg:px-6 ${compact ? 'py-4' : 'py-6 lg:py-7'}`}>
+      <div className={`mx-auto w-full max-w-7xl px-4 lg:px-6 ${compact ? 'py-4' : 'py-5 lg:py-6'}`}>
         {show && (
-          <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 ${compact ? 'mb-3' : 'mb-4 border-b border-border/60 pb-3'}`}>
+          <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 ${compact ? 'mb-2' : 'mb-3 border-b border-border/60 pb-2'}`}>
             <div className="flex min-w-0 items-center gap-3">
               {Icon && <span aria-hidden="true" className={`flex ${compact ? 'h-8 w-8' : 'h-10 w-10'} shrink-0 items-center justify-center rounded-xl ring-1 ${chip}`}><Icon className="h-5 w-5" /></span>}
               <div className="min-w-0">

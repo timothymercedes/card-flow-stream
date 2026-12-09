@@ -28,11 +28,17 @@ export const Route = createFileRoute('/shop')({
 function PBStore() {
   return <AppShell><main className="mx-auto w-full max-w-7xl px-3 pb-12 pt-4 sm:px-6">
     <section className="relative overflow-hidden rounded-2xl border border-border shadow-(--shadow-card)">
-      <DepartmentPhoto value="collectibles" className="h-64 w-full object-cover sm:h-80" />
-      <div className="absolute inset-x-0 bottom-0 bg-background/95 px-5 py-5 sm:px-8">
-        <p className="text-xs font-semibold uppercase text-primary">PullBid Live retail</p>
-        <h1 className="mt-1 text-3xl font-bold sm:text-4xl">PB Hub</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Trading cards, TCG and related collectibles.</p>
+      <DepartmentPhoto value="collectibles" className="h-72 w-full object-cover sm:h-96" />
+      <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-background via-background/70 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 px-5 pb-6 sm:px-8 sm:pb-8" data-testid="pb-hub-banner">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">PullBid Live retail</p>
+        <h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">PB Hub</h1>
+        <p className="mt-2 max-w-xl text-sm text-foreground/90 sm:text-base">Trading cards, sealed products and related collectibles, sold by PullBid Live at fixed prices.</p>
+        <ul className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+          <li className="rounded-full bg-background/80 px-3 py-1.5 ring-1 ring-gold/40">Sourced from verified vendors and distributors</li>
+          <li className="rounded-full bg-background/80 px-3 py-1.5 ring-1 ring-border">Fixed prices · Buy Now or Add to Cart</li>
+          <li className="rounded-full bg-background/80 px-3 py-1.5 ring-1 ring-border">No auctions, offers or trades</li>
+        </ul>
       </div>
     </section>
     <section className="border-b border-border py-8">

@@ -302,6 +302,14 @@ function LiveList() {
           ))}
         </div>
 
+        {/* Under the view tabs and above the filters (owner placement): find a category or start a show. */}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="live-actions">
+          <Button variant="outline" className="min-h-11 rounded-full" onClick={() => { setTab("live"); requestAnimationFrame(() => document.getElementById("live-categories")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}><Layers className="mr-1.5 h-4 w-4" />Explore Live Categories</Button>
+          <Button asChild className="min-h-11 rounded-full shadow-[var(--shadow-primary)]">
+            {user ? <Link to="/sell"><Radio className="mr-1.5 h-4 w-4" />Go Live</Link> : <Link to="/auth" search={{ returnTo: "/live" }}><Radio className="mr-1.5 h-4 w-4" />Sign in to go live</Link>}
+          </Button>
+        </div>
+
         {tab !== "scheduled" && (
           <>
             <div className="pb-panel grid gap-2 p-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,4fr)] lg:items-center" aria-label="Live filters">
@@ -414,7 +422,7 @@ function LiveList() {
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">{shownShows.slice(0, 3).map(showCard)}</div>
                 )}
               </section>
-              <section aria-label="Explore live categories" className="min-w-0">
+              <section id="live-categories" aria-label="Explore live categories" className="min-w-0 scroll-mt-4">
                 <SectionHeading icon={Layers} title="Explore Live Categories" subtitle="Find live streams by what you collect" />
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {LISTING_CATEGORIES.slice(0, 7).map((c) => {

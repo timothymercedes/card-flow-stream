@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { HomeFixtures } from "@/lib/homeFixtures";
 import { useTranslation } from "react-i18next";
-import { CircleDot, Clapperboard, Flame, GalleryHorizontalEnd, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Tag, Users } from "lucide-react";
+import { ArrowLeftRight, Calendar, CircleDot, Clapperboard, Flame, GalleryHorizontalEnd, Gem, Radio, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Tag, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,6 +17,7 @@ import { HomeReels } from "@/components/HomeReels";
 import { HomeRecentlySold } from "@/components/HomeDiscoveryRows";
 import { HomeMarketNew, HomePbHub, HomePublicVault, HomeTrendingMarket } from "@/components/HomeRows";
 import { HomeLiveNow } from "@/components/HomeLiveNow";
+import { HomeBazaar, HomePbTrade, HomeUpcomingShows } from "@/components/HomeMoreRows";
 import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
 import { StoryRail } from "@/components/StoryRail";
@@ -42,11 +43,14 @@ const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
   stories: { subtitle: "", to: "/stories", icon: CircleDot, accent: "highlight" },
   community: { subtitle: "Posts, photos and videos from members", to: "/feed", icon: Users, accent: "highlight" },
   reels: { subtitle: "Short videos from creators on every topic", to: "/reels", icon: Clapperboard, accent: "highlight" },
-  trending: { subtitle: "Promoted and popular Marketplace listings", to: "/market", search: { filters: { kind: "trending" } }, icon: Flame },
+  trending: { subtitle: "Listings their sellers are promoting right now", to: "/trending", icon: Flame },
   live: { subtitle: "Live Auctions and Flex Live streaming right now", to: "/live", icon: Radio, accent: "live" },
+  upcoming: { subtitle: "Scheduled shows, the nearest start first", to: "/live", icon: Calendar, accent: "live" },
   market: { subtitle: "Recently Added", to: "/market", icon: Tag },
   hub: { subtitle: "Trading cards and sealed products at fixed prices", to: "/shop", icon: GalleryHorizontalEnd, accent: "highlight" },
-  sold: { subtitle: "Paid, verified sales at the price actually paid", to: "/market", icon: ShoppingBag },
+  bazaar: { subtitle: "New retail products at fixed prices", to: "/bazaar", icon: ShoppingCart },
+  trade: { subtitle: "Items members opened for trade", to: "/trades", icon: ArrowLeftRight, accent: "highlight" },
+  sold: { subtitle: "Paid, verified sales at the price actually paid", to: "/sold", icon: ShoppingBag },
   recommended: { subtitle: "Picked from your interests", to: "/market", icon: Sparkles },
   vault: { subtitle: "Collections members chose to share", to: "/vault/discover", icon: Gem, accent: "highlight" },
 };
@@ -55,7 +59,7 @@ const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
 const END_LABEL: Record<HomeSectionKey, string> = {
   stories: "View All Stories", community: "View All Community Posts", reels: "Watch All Reels", trending: "View All Trending Items",
   live: "View All Live Shows", market: "Explore Marketplace", hub: "Explore PB Hub", sold: "View All Recently Sold",
-  recommended: "View All Recommendations", vault: "Explore Public Vaults",
+  recommended: "View All Recommendations", vault: "Explore Public Vaults", upcoming: "View All Upcoming Shows", bazaar: "Explore PB Bazaar", trade: "Explore PB Trade",
 };
 
 /** Sections below the first two start loading only when the visitor scrolls near them. */
@@ -113,6 +117,9 @@ function Home() {
       case "live": return <HomeLiveNow interests={interests} sample={fx?.live} />;
       case "market": return <HomeMarketNew sample={fx?.market} taken={takenForMarket} onShown={onMarketShown} />;
       case "hub": return <HomePbHub sample={fx?.hub} taken={takenForHub} onShown={onHubShown} />;
+      case "upcoming": return <HomeUpcomingShows />;
+      case "bazaar": return <HomeBazaar />;
+      case "trade": return <HomePbTrade viewerId={user?.id ?? null} />;
       case "sold": return <HomeRecentlySold sample={fx?.sold} />;
       case "recommended": return <HomeRecommended interests={interests} exclude={fx ? [] : shownListingIds} sample={fx?.recommended} />;
       case "vault": return <HomePublicVault sample={fx?.vault} taken={takenForVault} />;

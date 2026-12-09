@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Gem } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { HomeNote, HomeSection } from "@/components/HomeSection";
 import { VaultItemCard } from "@/components/VaultItemCard";
 import { getVaultDiscovery } from "@/lib/vaultPublic.functions";
@@ -28,10 +30,12 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
   const [search, setSearch] = useState("");
   const load = useServerFn(getVaultDiscovery);
   const [data, setData] = useState<Loaded | null>(null);
-  const [view, setView] = useState<View>("recent");
+  // The full page opens on member collections (one entry per member); one member's Vault or a linked item opens on the items.
+  const [view, setView] = useState<View>(!to && !owner && !item ? "collections" : "recent");
   const [category, setCategory] = useState("all");
   const [department, setDepartment] = useState("all");
   const full = !to;
+  useEffect(() => { setView(!to && !owner && !item ? "collections" : "recent"); }, [to, owner, item]);
   useEffect(() => { let live = true; setData(null); const data = owner || item || full ? { data: { ...(owner ? { owner } : {}), ...(item ? { item } : {}), ...(full ? { full: true } : {}) } } : undefined; load(data).then((r) => { if (live) setData(r); }, () => { if (live) setData({ ok: false, heartsOn: false, discovery: { recent: [], acceptingOffers: [], mostHearted: [], collections: [], categories: [] } }); }); return () => { live = false; }; }, [load, owner, item, full]);
 
   const d = data?.discovery;
@@ -45,6 +49,16 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
   });
   // Categories inside the chosen department, taken from what members actually added.
   const subCategories = !d || view === "collections" ? [] : vaultCategories(d[view].filter(i => department === "all" || vaultDepartment(i.category) === department));
+  // The collection owners' own pictures, from the public profile projection only.
+  const ownerIds = full ? collections.map((c) => c.ownerId).slice(0, 50) : [];
+  const avatars = useQuery({
+    queryKey: ["vault-collection-owners", ownerIds.join(",")], enabled: ownerIds.length > 0, staleTime: 300_000,
+    queryFn: async () => {
+      const { data } = await supabase.rpc("public_profiles_by_ids", { _ids: ownerIds });
+      return Object.fromEntries(((data ?? []) as Array<{ id: string; avatar_url: string | null }>).map((r) => [r.id, r.avatar_url]));
+    },
+  });
+  const views = full ? [VIEWS[1], VIEWS[0], VIEWS[2], VIEWS[3]] : VIEWS;
   const filtered = department !== "all" || category !== "all" || !!search.trim();
   const empty: Record<View, string> = {
     recent: "No public Vault items yet. Members who make their Vault public appear here.",
@@ -58,7 +72,7 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
       <div className="mb-3 flex flex-col gap-2">
         {full && <Input type="search" value={search} onChange={e => setSearch(e.target.value)} maxLength={120} aria-label={tx("Search public Vault items")} placeholder={tx("Search public Vault items")} />}
         <div role="tablist" aria-label="Vault discovery views" className="no-scrollbar flex gap-2 overflow-x-auto">
-          {VIEWS.map((v) => <button key={v.key} role="tab" type="button" aria-selected={view === v.key} onClick={() => setView(v.key)} className={`pb-chip shrink-0 ${view === v.key ? "bg-primary text-primary-foreground" : ""}`}>{v.label}</button>)}
+          {views.map((v) => <button key={v.key} role="tab" type="button" aria-selected={view === v.key} onClick={() => setView(v.key)} className={`pb-chip shrink-0 ${view === v.key ? "bg-primary text-primary-foreground" : ""}`}>{v.label}</button>)}
         </div>
         {full && view !== "collections" && (
           <div role="group" aria-label="Vault departments" data-testid="vault-departments" className="no-scrollbar flex gap-2 overflow-x-auto">
@@ -76,14 +90,40 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
       {!data ? <HomeNote icon={Gem}>Loading public Vaults…</HomeNote>
         : !data.ok ? <HomeNote role="alert" tone="error">Public Vaults couldn’t load.</HomeNote>
         : view === "collections" ? (collections.length === 0 ? <HomeNote icon={Gem}>{empty.collections}</HomeNote> : (
+          full ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="vault-collections">
+              {collections.slice(0, 50).map((c) => {
+                const thumbs = [...new Map((d?.recent ?? []).filter((i) => i.ownerId === c.ownerId && i.imageUrl).map((i) => [i.id, i])).values()].slice(0, 4);
+                const avatar = avatars.data?.[c.ownerId];
+                return (
+                  <Link key={c.ownerId} to="/vault/discover" search={{ owner: c.ownerName ?? "" }} className="home-card group flex min-w-0 flex-col gap-3 p-3" data-testid="vault-collection">
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+                      <span className="block h-11 w-11 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">
+                        {avatar ? <img src={avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-bold">{(c.ownerName ?? "?")[0]?.toUpperCase()}</span>}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-primary">@{c.ownerName}</p>
+                        <p className="text-xs text-muted-foreground">{c.items} public item{c.items === 1 ? "" : "s"}</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {thumbs.map((i) => <img key={i.id} src={i.imageUrl ?? ""} alt={i.name} loading="lazy" decoding="async" className="aspect-square w-full rounded-md bg-muted object-contain ring-1 ring-border" />)}
+                    </div>
+                    <p className="text-xs font-semibold">{c.items > thumbs.length ? `+${c.items - thumbs.length} ${tx("more")} · ` : ""}<span className="text-primary">{tx("View Vault")}</span></p>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
           <div className={GRID}>
-            {collections.slice(0, full ? 50 : 5).map((c) => (
+            {collections.slice(0, 5).map((c) => (
               <Link key={c.ownerId} to="/@{$username}" params={{ username: c.ownerName ?? "" }} className="home-card group flex min-w-0 flex-col overflow-hidden">
                 <div className="aspect-[3/4] overflow-hidden bg-muted">{c.cover ? <img src={c.cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}</div>
                 <div className="p-3"><p className="truncate text-sm font-semibold">@{c.ownerName}</p><p className="text-xs text-muted-foreground">{c.items} public item{c.items === 1 ? "" : "s"}</p></div>
               </Link>
             ))}
           </div>
+          )
         )) : items.length === 0 ? <HomeNote icon={Gem}>{filtered ? tx("No public Vault items here yet.") : empty[view]}</HomeNote>
         : <div className={GRID} data-testid="vault-discovery-grid">{items.map((i) => <VaultItemCard key={i.id} item={i} viewerId={viewerId} heartsOn={data.heartsOn} />)}</div>}
     </HomeSection>

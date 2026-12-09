@@ -8,7 +8,6 @@ import { Flame, Gem, Package, Store, Tag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { HomeNote, HOME_CARD_WIDTH, HOME_POST_WIDTH, HOME_RAIL, HOME_ROW, HOME_ROW_POST, RailEnd } from "@/components/HomeSection";
 import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
-import { getTrendingProducts } from "@/lib/discovery.functions";
 import { getVaultDiscovery } from "@/lib/vaultPublic.functions";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { boostAnnouncementText, dropActiveDuplicates, groupBySeller, mixTrending, promotedOrder, recentlyAdded, sellingMethods } from "@/lib/homeRows";
@@ -38,7 +37,7 @@ function Picture({ src, alt }: { src: string | null; alt: string }) {
   );
 }
 
-function ListingCard({ l, promoted = false, methods = false, inert = false }: { l: Row & { boost_ends_at?: string }; promoted?: boolean; methods?: boolean; /** Sample cards open nothing. */ inert?: boolean }) {
+export function ListingCard({ l, promoted = false, methods = false, inert = false }: { l: Row & { boost_ends_at?: string }; promoted?: boolean; methods?: boolean; /** Sample cards open nothing. */ inert?: boolean }) {
   const display = getListingPriceDisplay(l as never, true);
   const cls = "home-card group relative flex h-full min-w-0 flex-col overflow-hidden";
   const body = (
@@ -68,13 +67,13 @@ export type TrendingMarketData = { organic: Row[]; paid: PromotedRow[]; free: Pr
  * rechecked, so sold, closed, expired and hidden listings drop out whatever promotion time is left.
  */
 export function useTrendingMarket(enabled = true) {
-  const loadTrending = useServerFn(getTrendingProducts);
   return useQuery({
     queryKey: ["trending-market"], staleTime: 30_000, refetchInterval: 60_000, enabled,
     queryFn: async (): Promise<TrendingMarketData> => {
-      const [trending, boosts] = await Promise.all([loadTrending(), supabase.rpc("public_listing_boosts", {})]);
-      if (!trending.ok || boosts.error) throw new Error("Trending is unavailable.");
-      const organicIds = trending.items.filter((p) => p.href.to === "/market/$id" && p.source !== "pb_store").map((p) => p.id);
+      // Promotions only (owner rule Dec 9 2026): an unpromoted listing never appears in Trending.
+      const boosts = await supabase.rpc("public_listing_boosts", {});
+      if (boosts.error) throw new Error("Trending is unavailable.");
+      const organicIds: string[] = [];
       const now = Date.now();
       const running = (Array.isArray(boosts.data) ? (boosts.data as Array<{ id?: unknown; boost_ends_at?: unknown; boost_kind?: unknown }>) : [])
         .filter((b) => typeof b.id === "string" && typeof b.boost_ends_at === "string" && Date.parse(b.boost_ends_at) > now);

@@ -45,7 +45,7 @@ export function HomeTrending({ limit = 5, onEmpty, onShown }: { limit?: number; 
 }
 
 /** Recently Sold across every division: paid, verified sales, shown at the price actually paid. Display only. */
-export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: RecentlySoldItem[] | undefined }) {
+export function HomeRecentlySold({ limit = 10, onEmpty, sample, grid = false }: { limit?: number; /** The dedicated Recently Sold page: a full grid instead of a row. */ grid?: boolean; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: RecentlySoldItem[] | undefined }) {
   const load = useServerFn(getRecentlySold);
   const { preferences } = useDiscoveryPreferences();
   const [channel, setChannel] = useState<"all" | TrendSource>("all");
@@ -54,7 +54,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: numb
   useEffect(() => {
     let live = true; setData(null);
     if (sample) { setData({ available: true, items: sample.filter((i) => channel === "all" || i.channel === channel) }); return; }
-    load({ data: { limit: 24, ...(channel === "all" ? {} : { channel }) } }).then((r) => { if (live) setData(r); }, () => { if (live) setData({ available: false, items: [] }); });
+    load({ data: { limit: grid ? 48 : 24, ...(channel === "all" ? {} : { channel }) } }).then((r) => { if (live) setData(r); }, () => { if (live) setData({ available: false, items: [] }); });
     return () => { live = false; };
   }, [load, channel, sample]);
   // Only a finished read of every channel with nothing to show counts as empty; a filter that matches nothing keeps the section open.
@@ -79,7 +79,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: numb
       {!data ? <HomeNote icon={ShoppingBag}>Loading recent sales…</HomeNote>
         : shown.length === 0 ? <HomeNote icon={ShoppingBag}>{tx(HOME_EMPTY_TEXT.sold)}</HomeNote>
         : (
-          <div className={HOME_ROW}>
+          <div className={grid ? "pb-product-grid" : HOME_ROW} data-testid="recently-sold-items">
             {shown.map((s) => (
               <article key={s.ref} className="home-card flex h-full min-w-0 flex-col overflow-hidden">
                 <Picture src={s.imageUrl} alt={s.title} />

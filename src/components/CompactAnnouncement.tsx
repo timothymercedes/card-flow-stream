@@ -10,8 +10,8 @@ import { safeCommunityActivityHref, safeCommunityActivityImage, vaultGroupText, 
 /** A small picture inside a compact announcement: about 52px wide, the item's own proportions kept. */
 export function AnnouncementThumb({ src, alt }: { src: string | null; alt: string }) {
   return src
-    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-[4.25rem] w-[3.25rem] rounded-md bg-muted object-contain ring-1 ring-border" />
-    : <span className="flex h-[4.25rem] w-[3.25rem] items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
+    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-20 w-20 rounded-md bg-muted object-contain ring-1 ring-border" />
+    : <span className="flex h-20 w-20 items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
 }
 
 /**

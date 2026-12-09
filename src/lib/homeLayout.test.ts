@@ -4,7 +4,7 @@ import { DEFAULT_HOME_LAYOUT, HOME_EMPTY_TEXT, HOME_SECTION_KEYS, HOME_SECTION_L
 describe("homepage layout", () => {
   it("defaults to the approved sections in the approved order, with Reels as its own section after Community", () => {
     expect(visibleHomeSections(DEFAULT_HOME_LAYOUT).map((k) => HOME_SECTION_LABEL[k])).toEqual([
-      "Stories", "Community", "Reels", "Trending Marketplace", "Live Now", "Marketplace", "PB Hub", "Recently Sold", "Recommended For You", "Public Vault",
+      "Stories", "Community", "Reels", "Trending Marketplace", "Live Now", "Upcoming Shows", "Marketplace", "PB Hub", "PB Bazaar", "PB Trade", "Recently Sold", "Recommended For You", "Public Vault",
     ]);
   });
   it("keeps Reels as a section of its own, never inside Community", () => {
@@ -12,8 +12,9 @@ describe("homepage layout", () => {
   });
   it("gives every section the approved empty wording", () => {
     expect(HOME_EMPTY_TEXT).toEqual({
-      stories: "Share your first Story.", community: "Connect with the PullBid Live community.", reels: "Short videos from members will appear here.", trending: "Discover products gaining attention.",
-      live: "No live shows at the moment.", market: "New listings will appear here.", hub: "New products coming soon.",
+      stories: "Share your first Story.", community: "Connect with the PullBid Live community.", reels: "Short videos from members will appear here.", trending: "No active promotions right now.",
+      live: "No live shows at the moment.", upcoming: "No shows are scheduled yet.", market: "New listings will appear here.", hub: "New products coming soon.",
+      bazaar: "New PB Bazaar products will appear here.", trade: "Items open for trade will appear here.",
       sold: "Recent sales will appear here.", recommended: "Explore more to discover personalized recommendations.", vault: "Discover collections shared by our community.",
     });
   });
@@ -24,7 +25,7 @@ describe("homepage layout", () => {
   });
   it("keeps a member's older saved order and choices and adds the new sections where they belong", () => {
     const layout = normalizeHomeLayout({ order: ["live", "stories", "community", "trending", "reels", "sold", "recommended"], hidden: ["reels", "sold", "top-trades"] });
-    expect(layout.order).toEqual(["live", "market", "hub", "stories", "community", "trending", "reels", "sold", "recommended", "vault"]);
+    expect(layout.order).toEqual(["live", "upcoming", "market", "hub", "bazaar", "trade", "stories", "community", "trending", "reels", "sold", "recommended", "vault"]);
     expect(layout.hidden).toEqual(["reels", "sold"]);
   });
   it("never adds a section that is not approved and never loses one", () => {

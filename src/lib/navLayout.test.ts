@@ -35,21 +35,18 @@ describe("member-chosen navigation", () => {
     expect(pinnedItems(l, moreMenuGroups({ ...who, isSeller: true })).map((i) => i.label)).toEqual(["My Vault", "Seller Hub"]);
   });
   it("keeps the current desktop links by default and lets a member hide, show and reorder them", () => {
-    expect(DEFAULT_NAV_LAYOUT.desktop).toEqual(["live", "market", "store", "bazaar", "community", "chat"]);
+    expect(DEFAULT_NAV_LAYOUT.desktop).toEqual(["live", "market", "store", "bazaar", "community", "vault", "chat"]);
     const hidden = setDesktopLink(DEFAULT_NAV_LAYOUT, "bazaar", false).layout;
-    expect(hidden.desktop).toEqual(["live", "market", "store", "community", "chat"]);
-    expect(setDesktopLink(hidden, "vault", true).layout.desktop).toEqual(["live", "market", "store", "community", "chat", "vault"]);
-    expect(moveInList(hidden.desktop, "community", -1)).toEqual(["live", "market", "community", "store", "chat"]);
+    expect(hidden.desktop).toEqual(["live", "market", "store", "community", "vault", "chat"]);
+    expect(setDesktopLink(hidden, "bazaar", true).layout.desktop).toEqual(["live", "market", "store", "community", "vault", "chat", "bazaar"]);
+    expect(moveInList(hidden.desktop, "community", -1)).toEqual(["live", "market", "community", "store", "vault", "chat"]);
     expect(moveInList(hidden.desktop, "live", -1)).toEqual(hidden.desktop);
   });
   it("never lets the desktop bar grow past its limit, and keeps an emptied bar empty", () => {
-    // The default bar (Live, Market, PB Hub, PB Bazaar, Community, Chat) is already full: a seventh link is refused until one is hidden.
-    let l = DEFAULT_NAV_LAYOUT;
+    // The default bar (Live, Market, PB Hub, PB Bazaar, Community, Vault, Chat) holds every link and is full.
+    const l = DEFAULT_NAV_LAYOUT;
     expect(l.desktop).toHaveLength(MAX_DESKTOP_LINKS);
-    expect(setDesktopLink(l, "vault", true).full).toBe(true);
-    l = setDesktopLink(setDesktopLink(l, "bazaar", false).layout, "vault", true).layout;
-    expect(l.desktop).toEqual(["live", "market", "store", "community", "chat", "vault"]);
-    expect(setDesktopLink(l, "bazaar", true).full).toBe(true);
+    expect(normalizeNavLayout({ desktop: [...l.desktop, "live", "vault"] }).desktop).toHaveLength(MAX_DESKTOP_LINKS);
     expect(normalizeNavLayout({ desktop: [] }).desktop).toEqual([]);
     expect(normalizeNavLayout({ desktop: ["admin", "live", "live"] }).desktop).toEqual(["live"]);
   });

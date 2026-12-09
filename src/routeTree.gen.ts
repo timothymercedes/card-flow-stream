@@ -48,11 +48,13 @@ import { Route as SellRouteImport } from './routes/sell'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as ShowoffRouteImport } from './routes/showoff'
+import { Route as SoldRouteImport } from './routes/sold'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TradesRouteImport } from './routes/trades'
+import { Route as TrendingRouteImport } from './routes/trending'
 import { Route as TutorialsRouteImport } from './routes/tutorials'
 import { Route as UpcomingRouteImport } from './routes/upcoming'
 import { Route as VaultRouteImport } from './routes/vault'
@@ -365,6 +367,11 @@ const ShowoffRoute = ShowoffRouteImport.update({
   path: '/showoff',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SoldRoute = SoldRouteImport.update({
+  id: '/sold',
+  path: '/sold',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
@@ -388,6 +395,11 @@ const SupportRoute = SupportRouteImport.update({
 const TradesRoute = TradesRouteImport.update({
   id: '/trades',
   path: '/trades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrendingRoute = TrendingRouteImport.update({
+  id: '/trending',
+  path: '/trending',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TutorialsRoute = TutorialsRouteImport.update({
@@ -1029,11 +1041,13 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/showoff': typeof ShowoffRoute
+  '/sold': typeof SoldRoute
   '/status': typeof StatusRoute
   '/store': typeof StoreRouteWithChildren
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
   '/trades': typeof TradesRouteWithChildren
+  '/trending': typeof TrendingRoute
   '/tutorials': typeof TutorialsRoute
   '/upcoming': typeof UpcomingRoute
   '/vault': typeof VaultRoute
@@ -1189,10 +1203,12 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/showoff': typeof ShowoffRoute
+  '/sold': typeof SoldRoute
   '/status': typeof StatusRoute
   '/store': typeof StoreRouteWithChildren
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
+  '/trending': typeof TrendingRoute
   '/tutorials': typeof TutorialsRoute
   '/upcoming': typeof UpcomingRoute
   '/vault': typeof VaultRoute
@@ -1350,11 +1366,13 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/showoff': typeof ShowoffRoute
+  '/sold': typeof SoldRoute
   '/status': typeof StatusRoute
   '/store': typeof StoreRouteWithChildren
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
   '/trades': typeof TradesRouteWithChildren
+  '/trending': typeof TrendingRoute
   '/tutorials': typeof TutorialsRoute
   '/upcoming': typeof UpcomingRoute
   '/vault': typeof VaultRoute
@@ -1513,11 +1531,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/showoff'
+    | '/sold'
     | '/status'
     | '/store'
     | '/stories'
     | '/support'
     | '/trades'
+    | '/trending'
     | '/tutorials'
     | '/upcoming'
     | '/vault'
@@ -1673,10 +1693,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/showoff'
+    | '/sold'
     | '/status'
     | '/store'
     | '/stories'
     | '/support'
+    | '/trending'
     | '/tutorials'
     | '/upcoming'
     | '/vault'
@@ -1833,11 +1855,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/showoff'
+    | '/sold'
     | '/status'
     | '/store'
     | '/stories'
     | '/support'
     | '/trades'
+    | '/trending'
     | '/tutorials'
     | '/upcoming'
     | '/vault'
@@ -1995,11 +2019,13 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
   ShowoffRoute: typeof ShowoffRoute
+  SoldRoute: typeof SoldRoute
   StatusRoute: typeof StatusRoute
   StoreRoute: typeof StoreRouteWithChildren
   StoriesRoute: typeof StoriesRoute
   SupportRoute: typeof SupportRoute
   TradesRoute: typeof TradesRouteWithChildren
+  TrendingRoute: typeof TrendingRoute
   TutorialsRoute: typeof TutorialsRoute
   UpcomingRoute: typeof UpcomingRoute
   VaultRoute: typeof VaultRoute
@@ -2364,6 +2390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShowoffRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sold': {
+      id: '/sold'
+      path: '/sold'
+      fullPath: '/sold'
+      preLoaderRoute: typeof SoldRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/status': {
       id: '/status'
       path: '/status'
@@ -2397,6 +2430,13 @@ declare module '@tanstack/react-router' {
       path: '/trades'
       fullPath: '/trades'
       preLoaderRoute: typeof TradesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trending': {
+      id: '/trending'
+      path: '/trending'
+      fullPath: '/trending'
+      preLoaderRoute: typeof TrendingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tutorials': {
@@ -3347,11 +3387,13 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
   ShowoffRoute: ShowoffRoute,
+  SoldRoute: SoldRoute,
   StatusRoute: StatusRoute,
   StoreRoute: StoreRouteWithChildren,
   StoriesRoute: StoriesRoute,
   SupportRoute: SupportRoute,
   TradesRoute: TradesRouteWithChildren,
+  TrendingRoute: TrendingRoute,
   TutorialsRoute: TutorialsRoute,
   UpcomingRoute: UpcomingRoute,
   VaultRoute: VaultRoute,

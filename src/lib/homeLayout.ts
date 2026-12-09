@@ -3,7 +3,7 @@
 // (owner instruction Dec 9 2026: Reels and Community are separate features and are never combined).
 // Each section has a visible title. Members may reorder and hide sections; the
 // default list itself must never gain or lose a section without owner approval.
-export const HOME_SECTION_KEYS = ["stories", "community", "reels", "trending", "live", "market", "hub", "sold", "recommended", "vault"] as const;
+export const HOME_SECTION_KEYS = ["stories", "community", "reels", "trending", "live", "upcoming", "market", "hub", "bazaar", "trade", "sold", "recommended", "vault"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
@@ -12,8 +12,11 @@ export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
   reels: "Reels",
   trending: "Trending Marketplace",
   live: "Live Now",
+  upcoming: "Upcoming Shows",
   market: "Marketplace",
   hub: "PB Hub",
+  bazaar: "PB Bazaar",
+  trade: "PB Trade",
   sold: "Recently Sold",
   recommended: "Recommended For You",
   vault: "Public Vault",
@@ -24,10 +27,13 @@ export const HOME_EMPTY_TEXT: Record<HomeSectionKey, string> = {
   stories: "Share your first Story.",
   community: "Connect with the PullBid Live community.",
   reels: "Short videos from members will appear here.",
-  trending: "Discover products gaining attention.",
+  trending: "No active promotions right now.",
   live: "No live shows at the moment.",
+  upcoming: "No shows are scheduled yet.",
   market: "New listings will appear here.",
   hub: "New products coming soon.",
+  bazaar: "New PB Bazaar products will appear here.",
+  trade: "Items open for trade will appear here.",
   sold: "Recent sales will appear here.",
   recommended: "Explore more to discover personalized recommendations.",
   vault: "Discover collections shared by our community.",
