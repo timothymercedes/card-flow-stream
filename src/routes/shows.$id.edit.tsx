@@ -12,7 +12,13 @@ import { ListingImageUpload } from "@/components/ListingImageUpload";
 import { toast } from "sonner";
 import { Calendar, Save, ArrowLeft, Trash2 } from "lucide-react";
 
-export const Route = createFileRoute("/shows/$id/edit")({ component: EditShow });
+export const Route = createFileRoute("/shows/$id/edit")({ component: EditShow, head: () => ({ meta: [
+  { title: "Schedule and edit shows — PullBid Live" },
+  { name: "description", content: "Schedule your PullBid Live show and manage its details and upcoming items." },
+  { property: "og:title", content: "Schedule and edit shows — PullBid Live" },
+  { property: "og:description", content: "Schedule your PullBid Live show and manage its details and upcoming items." },
+  { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+] }) });
 
 function EditShow() {
   const { id } = useParams({ from: "/shows/$id/edit" });

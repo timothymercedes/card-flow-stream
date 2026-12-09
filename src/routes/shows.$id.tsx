@@ -2,7 +2,7 @@
  * /shows/$id — public scheduled show detail. Shows banner/info, bookmark
  * button (with realtime count), and a viewer Pre-B preview of items.
  */
-import { createFileRoute, useParams, Link } from "@tanstack/react-router";
+import { createFileRoute, useParams, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,7 +13,20 @@ import { ShareButton } from "@/components/ShareButton";
 import { toast } from "sonner";
 import { buildShowIcs } from "@/lib/calendarIcs";
 
-export const Route = createFileRoute("/shows/$id")({ component: ShowDetail });
+export const Route = createFileRoute("/shows/$id")({ component: ShowRoute, head: () => ({ meta: [
+  { title: "Scheduled show — PullBid Live" },
+  { name: "description", content: "Explore a scheduled PullBid Live show and its upcoming items." },
+  { property: "og:title", content: "Scheduled show — PullBid Live" },
+  { property: "og:description", content: "Explore a scheduled PullBid Live show and its upcoming items." },
+  { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+] }) });
+
+function ShowRoute() {
+  const { id } = Route.useParams();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const isDetail = pathname.replace(/\/+$/, "") === `/shows/${id}`;
+  return <>{isDetail ? <ShowDetail /> : null}<Outlet /></>;
+}
 
 function ShowDetail() {
   const { id } = useParams({ from: "/shows/$id" });

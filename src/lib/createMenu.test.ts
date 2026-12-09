@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHiddenOn, createOptions } from "./createMenu";
+import { createHiddenOn, createOptions, sellCreateSearch } from "./createMenu";
 
 describe("universal Create menu", () => {
   it("offers the eight approved options, in order, to an approved seller", () => {
@@ -15,8 +15,27 @@ describe("universal Create menu", () => {
   });
   it("keeps Flex Live and Live Auction as two separate options and never offers a trade", () => {
     const o = createOptions({ signedIn: true, isSeller: true });
-    expect(o.find((x) => x.key === "flex")?.to).not.toBe(o.find((x) => x.key === "auction")?.to);
+    expect(o.find((x) => x.key === "flex")?.to).toBe("/showoff");
+    expect(o.find((x) => x.key === "auction")?.to).toBe("/sell");
     expect(o.some((x) => /trade/i.test(x.label))).toBe(false);
+  });
+  it("opens the existing listing form rather than the inventory list", () => {
+    const o = createOptions({ signedIn: true, isSeller: true }).find((x) => x.key === "sell");
+    expect(o?.to).toBe("/sell");
+    expect(o?.search).toEqual({ create: "listing" });
+    expect(sellCreateSearch({ create: "listing" })).toEqual({ create: "listing" });
+    expect(sellCreateSearch({ create: "live" })).toEqual({});
+    expect(sellCreateSearch({})).toEqual({});
+  });
+  it("opens the existing scheduled-show editor with a new show", () => {
+    const o = createOptions({ signedIn: true, isSeller: true }).find((x) => x.key === "schedule");
+    expect(o?.to).toBe("/shows/$id/edit");
+    expect(o?.params).toEqual({ id: "new" });
+  });
+  it("opens the multi-category Vault entry form", () => {
+    const o = createOptions({ signedIn: true, isSeller: false }).find((x) => x.key === "vault");
+    expect(o?.to).toBe("/vault");
+    expect(o?.search).toEqual({ new: "item" });
   });
   it("shows Create Group Chat as unavailable until group chats exist", () => {
     expect(createOptions({ signedIn: true, isSeller: false }).find((o) => o.key === "group")?.to).toBeNull();

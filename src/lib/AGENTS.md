@@ -186,3 +186,5 @@
 - Discovery preferences are private fields in the existing account-synced activity payload and share discoveryAllowed; they narrow recommendations only, never audience authorization, intentional search or essential notices.
 - Group message search uses the member-scoped group table read, literal patterns, paginated results and hidden-message filtering; viewer/group request guards discard stale reads so search cannot reopen another conversation's content.
 - Account draft metadata uses caller-derived revision-checked RPCs in memberDrafts, never the preferences table or published content; its unapplied candidate keeps removal tombstones and record-preserving recovery, and private media/composer integration must be completed before claiming cross-device draft recovery.
+
+- Universal Create links reuse existing composers through optional one-time intents and real route parameters; scheduled-show parent renders Outlet and only mounts detail at an exact match, so creation/edit pages cannot be hidden by a missing-detail loading screen.

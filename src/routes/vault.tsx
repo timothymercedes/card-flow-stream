@@ -33,7 +33,7 @@ import { zodValidator } from '@tanstack/zod-adapter';
 import { scannerReturnPath } from '@/lib/stabilization';
 import { isVaultItem } from '@/lib/vaultSections';
 
-export const Route = createFileRoute("/vault")({ component: Vault, validateSearch: zodValidator(z.object({scan:z.union([z.boolean(),z.enum(['true','false']).transform(v=>v==='true')]).optional()})), head:()=>({meta:[{title:'Vault & Card Scanner — PullBid Live'},{name:'description',content:'Manage your collection and scan cards in your PullBid Live Vault.'},{property:'og:title',content:'Vault & Card Scanner — PullBid Live'},{property:'og:description',content:'Your collection and card scanner on PullBid Live.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
+export const Route = createFileRoute("/vault")({ component: Vault, validateSearch: zodValidator(z.object({scan:z.union([z.boolean(),z.enum(['true','false']).transform(v=>v==='true')]).optional(),new:z.enum(['item']).optional()})), head:()=>({meta:[{title:'Vault & Card Scanner — PullBid Live'},{name:'description',content:'Manage your collection and scan cards in your PullBid Live Vault.'},{property:'og:title',content:'Vault & Card Scanner — PullBid Live'},{property:'og:description',content:'Your collection and card scanner on PullBid Live.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
 
 type Condition = "NM" | "LP" | "MP" | "Damaged";
 type Visibility = "private" | "followers" | "friends" | "public";
@@ -124,6 +124,12 @@ function Vault() {
   const [showAddItem, setShowAddItem] = useState(false);
   const [scanning, setScanning] = useState(false);
   const scannerIntent = Route.useSearch().scan === true;
+  const addIntent = Route.useSearch().new;
+  useEffect(() => {
+    if (!user || addIntent !== "item") return;
+    setShowAddItem(true);
+    void nav({ to: "/vault", search: { ...(scannerIntent ? { scan: true } : {}) }, replace: true });
+  }, [user?.id, addIntent, scannerIntent, nav]);
   useEffect(() => {
     if (!user || !scannerIntent) return;
     setScanning(true);

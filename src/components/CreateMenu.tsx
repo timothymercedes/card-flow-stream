@@ -28,7 +28,7 @@ function Row({ option, onPick }: { option: CreateOption; onPick?: () => void }) 
     return <div aria-disabled="true" className="flex w-full items-center gap-3 rounded-lg p-2 opacity-55">{body}<span className="ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{t("create.soon")}</span></div>;
   }
   return (
-    <Link to={option.to as never} {...(option.hash ? { hash: option.hash } : {})} {...(option.search ? { search: option.search as never } : {})} preload={false} {...(onPick ? { onClick: onPick } : {})} className="flex w-full items-center gap-3 rounded-lg p-2 hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden">
+    <Link to={option.to as never} {...(option.params ? { params: option.params as never } : {})} {...(option.hash ? { hash: option.hash } : {})} {...(option.search ? { search: option.search as never } : {})} preload={false} {...(onPick ? { onClick: onPick } : {})} className="flex w-full items-center gap-3 rounded-lg p-2 hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden">
       {body}
     </Link>
   );
@@ -48,10 +48,10 @@ export function CreateMenu({ isSeller }: { isSeller: boolean }) {
       <div className="hidden md:block">
         <DropdownMenu>
           <DropdownMenuTrigger className="inline-flex h-9 items-center gap-1 rounded-full bg-gold px-3 text-xs font-bold text-gold-foreground shadow-sm hover:opacity-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-            <Plus className="h-4 w-4" aria-hidden="true" /> Create
+            <Plus className="h-4 w-4" aria-hidden="true" /> {t("create.title")}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72 p-1.5">
-            <DropdownMenuLabel className="text-xs uppercase tracking-wider text-muted-foreground">Create</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs uppercase tracking-wider text-muted-foreground">{t("create.title")}</DropdownMenuLabel>
             {options.map((o) => o.to
               ? <DropdownMenuItem key={o.key} asChild className="p-0"><Row option={o} /></DropdownMenuItem>
               : <Row key={o.key} option={o} />)}

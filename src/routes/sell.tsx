@@ -75,8 +75,9 @@ import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, 
 import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 import { OBS_EVIDENCE_BLOCKED, mayStartShow, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from '@/lib/obsEvidenceNotice';
 import { ObsEvidenceNotice } from '@/components/live/ObsEvidenceNotice';
+import { sellCreateSearch } from '@/lib/createMenu';
 
-export const Route = createFileRoute("/sell")({ component: Sell, head: () => ({ meta: [{ title: "Sell products — PullBid Live" }, { name: "description", content: "List products and collectibles on PullBid Live." }, { property: "og:title", content: "Sell products — PullBid Live" }, { property: "og:description", content: "List products and collectibles on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }) });
+export const Route = createFileRoute("/sell")({ component: Sell, validateSearch: sellCreateSearch, head: () => ({ meta: [{ title: "Sell products — PullBid Live" }, { name: "description", content: "List products and collectibles on PullBid Live." }, { property: "og:title", content: "Sell products — PullBid Live" }, { property: "og:description", content: "List products and collectibles on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }) });
 
 type Condition = "NM" | "LP" | "MP" | "Damaged";
 type ConditionPrices = { NM?: number; LP?: number; MP?: number; Damaged?: number };
@@ -100,6 +101,12 @@ function Sell() {
     triggerOnce("seller-welcome");
   }, [triggerOnce]);
   const [tab, setTab] = useState<"live" | "listing">("live");
+  const createIntent = Route.useSearch().create;
+  useEffect(() => {
+    if (!user || createIntent !== "listing") return;
+    setTab("listing");
+    void nav({ to: "/sell", search: {}, replace: true });
+  }, [user?.id, createIntent, nav]);
   const [sellerStatus, setSellerStatus] = useState<string | null>(null);
   const [stripeReady, setStripeReady] = useState<boolean | null>(null);
   const [shopName, setShopName] = useState<string | null | undefined>(undefined);
