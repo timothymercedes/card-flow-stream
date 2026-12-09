@@ -1,0 +1,11 @@
+PASS sql  the notice step matches the live source hash before rehearsal
+PASS sql  the fix differs from the live step only in its opening condition
+PASS sql  live fault reproduced: a private room going live tells followers its title
+PASS sql  a private room created live sends no follower notice
+PASS sql  a private room started later sends no follower notice
+PASS sql  a public show created live still notifies followers who asked, and only them
+PASS sql  a public show started later still notifies
+PASS sql  a show with no privacy value is treated as public, as before
+PASS sql  no repeat notice while a show stays live
+PASS sql  rollback restores the live step exactly
+ALL 10 PRIVATE-CALL NOTICE REHEARSAL CHECKS PASSED
