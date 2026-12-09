@@ -7,11 +7,11 @@ import { SocialEngagement } from "@/components/SocialEngagement";
 import { TimeAgo } from "@/components/PageKit";
 import { safeCommunityActivityHref, safeCommunityActivityImage, vaultGroupText, type CommunityActivityPost, type VaultActivityGroup } from "@/lib/communityActivity";
 
-/** A small picture inside a compact announcement: about 44px wide, the item's own proportions kept. */
+/** A small picture inside a compact announcement: about 52px wide, the item's own proportions kept. */
 export function AnnouncementThumb({ src, alt }: { src: string | null; alt: string }) {
   return src
-    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-14 w-11 rounded-md bg-muted object-contain ring-1 ring-border" />
-    : <span className="flex h-14 w-11 items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
+    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-[4.25rem] w-[3.25rem] rounded-md bg-muted object-contain ring-1 ring-border" />
+    : <span className="flex h-[4.25rem] w-[3.25rem] items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
 }
 
 /**
@@ -19,12 +19,13 @@ export function AnnouncementThumb({ src, alt }: { src: string | null; alt: strin
  * and promoted Marketplace items: the member's own picture and name, one sentence, at most three small
  * pictures, the rest as "+N", and one action. It stays short (about 150–180px) so it never floods a feed.
  */
-export function CompactAnnouncement({ avatar, name, when, badge, text, thumbs, extra = 0, action, footer, testId }: {
+export function CompactAnnouncement({ avatar, name, when, badge, text, note, thumbs, extra = 0, action, footer, testId }: {
   avatar: ReactNode; name: ReactNode; when?: string | null; badge?: ReactNode; text: string;
+  /** A short line under the sentence, such as a countdown. */ note?: ReactNode;
   thumbs: ReactNode[]; extra?: number; action: ReactNode; footer?: ReactNode; testId?: string;
 }) {
   return (
-    <article data-testid={testId} className="min-w-0 rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-card)]">
+    <article data-testid={testId} className="min-w-0 rounded-xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)]">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
         <span className="shrink-0">{avatar}</span>
         <div className="min-w-0">
@@ -34,10 +35,11 @@ export function CompactAnnouncement({ avatar, name, when, badge, text, thumbs, e
         {badge}
       </div>
       <p className="mt-2 line-clamp-2 text-sm leading-5">{text}</p>
+      {note && <div className="mt-1">{note}</div>}
       <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           {thumbs.slice(0, 3)}
-          {extra > 0 && <span className="flex h-14 min-w-11 items-center justify-center rounded-md bg-muted px-2 text-xs font-bold text-muted-foreground ring-1 ring-border" aria-label={`${extra} more`}>+{extra}</span>}
+          {extra > 0 && <span className="flex h-[4.25rem] min-w-[3.25rem] items-center justify-center rounded-md bg-muted px-2 text-xs font-bold text-muted-foreground ring-1 ring-border" aria-label={`${extra} more`}>+{extra}</span>}
         </div>
         <span className="shrink-0">{action}</span>
       </div>

@@ -6,7 +6,7 @@
  * Marketplace (Recently Added) is ordered by the original publication date only, so editing a listing
  * never moves it up.
  */
-export type RowListing = { id: string; sellerId: string | null; /** Same seller, title and picture: one product. */ productKey?: string };
+export type RowListing = { id: string; sellerId: string | null; /** Same seller, title and picture: one product. */ productKey?: string; /** When a running promotion ends (server time). */ endsAt?: string };
 export type TrendTier = "paid" | "free" | "organic";
 export type TrendingSlot<T> = { item: T; promoted: boolean; tier: TrendTier };
 
@@ -20,7 +20,7 @@ const hash = (text: string, seed: number) => {
  * @param organic listings ranked by genuine engagement, best first (the caller applies the people rule)
  * @param paid    listings with a running paid promotion (any order); they need no engagement
  * @param free    listings with a running free promotion (any order); they need no engagement
- * @param seed    changes over time so every running promotion in a level gets its turn when places are short
+ * @param seed    settles the order of promotions that carry no end time; with one, the soonest to end comes first
  * The caller passes only listings that can be bought now, so a sold or closed listing is never placed,
  * whatever promotion time it has left. `perSeller` limits organic places only: a promotion keeps its place.
  */
@@ -34,7 +34,8 @@ export function mixTrending<T extends RowListing>(organic: T[], paid: T[], free:
     if (item.sellerId) perSellerCount.set(item.sellerId, (perSellerCount.get(item.sellerId) ?? 0) + 1);
     out.push({ item, promoted: tier !== "organic", tier });
   };
-  const rotated = (list: T[]) => [...list].sort((a, b) => hash(a.id, seed) - hash(b.id, seed) || a.id.localeCompare(b.id));
+  // Inside a level the promotion that ends soonest comes first; the seed only settles promotions without an end time.
+  const rotated = (list: T[]) => [...list].sort((a, b) => (a.endsAt ?? "9").localeCompare(b.endsAt ?? "9") || hash(a.id, seed) - hash(b.id, seed) || a.id.localeCompare(b.id));
   for (const p of rotated(paid)) { if (out.length >= limit) break; if (fresh(p)) add(p, "paid"); }
   for (const f of rotated(free)) { if (out.length >= limit) break; if (fresh(f)) add(f, "free"); }
   for (const o of organic) {
@@ -108,4 +109,25 @@ export function promotedOrder<T extends { boost_ends_at?: string }>(paid: readon
 
 export function boostAnnouncementText(name: string, count: number): string {
   return count === 1 ? `${name} boosted an item. Check it out!` : `${name} boosted ${count} Marketplace items. Check them out!`;
+}
+
+/**
+ * The time a promotion has left, from the end time the server recorded: "Ends in 2h 35m", "Ends in 45m 12s",
+ * "Ends in 8m 24s". Null once it has run out (or the time is unreadable), so nothing expired is ever labelled.
+ */
+export function promoCountdown(endsAt: string | null | undefined, now: number): string | null {
+  const end = endsAt ? Date.parse(endsAt) : NaN;
+  if (!Number.isFinite(end) || end <= now) return null;
+  const total = Math.floor((end - now) / 1000), d = Math.floor(total / 86_400), h = Math.floor((total % 86_400) / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  if (d > 0) return `Ends in ${d}d ${h}h`;
+  if (h > 0) return `Ends in ${h}h ${m}m`;
+  if (m > 0) return `Ends in ${m}m ${s}s`;
+  return `Ends in ${s}s`;
+}
+
+/** The soonest end among running promotions, or null when none is running. */
+export function soonestEnd(ends: ReadonlyArray<string | null | undefined>, now: number): string | null {
+  let best: string | null = null;
+  for (const e of ends) { if (!e) continue; const t = Date.parse(e); if (Number.isFinite(t) && t > now && (!best || t < Date.parse(best))) best = e; }
+  return best;
 }

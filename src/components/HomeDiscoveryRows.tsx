@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Flame, ShoppingBag } from "lucide-react";
-import { HomeNote, HOME_ROW } from "@/components/HomeSection";
+import { HomeNote, HOME_ROW, RailEnd } from "@/components/HomeSection";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { getRecentlySold, getTrendingProducts, type RecentlySoldItem } from "@/lib/discovery.functions";
 import { TREND_SOURCE_LABEL, type TrendSource, type TrendingProduct } from "@/lib/trending";
@@ -92,6 +92,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample }: { limit?: numb
                 </div>
               </article>
             ))}
+            <RailEnd />
           </div>
         )}
     </div>

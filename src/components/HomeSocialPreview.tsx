@@ -14,7 +14,7 @@ import { PersonalVisitorMedia } from './PersonalVisitorMedia';
 import { SocialEngagement } from './SocialEngagement';
 import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
-import { HomeNote, HOME_ROW_POST } from './HomeSection';
+import { HomeNote, HOME_ROW_POST, RailEnd } from './HomeSection';
 import { TimeAgo } from './PageKit';
 import { ActivityCard, VaultGroupCard } from './CompactAnnouncement';
 import { groupVaultActivity } from '@/lib/communityActivity';
@@ -34,9 +34,9 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   const vaultGroups = new Map(grouped.flatMap(g => g.type === 'vault' ? [[g.group.anchor.id, g.group] as const] : []));
   const items = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
     .filter(item => discoveryAllowed(preferences, item.post.caption))
-    .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,8);
+    .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,10);
   // A burst of one member's Vault posts folds into a single card, so read further until the row is filled.
-  const short = items.length < 8 && feed.hasNextPage && !feed.isFetching && !feed.isError && (feed.data?.pages.length ?? 0) < 6;
+  const short = items.length < 10 && feed.hasNextPage && !feed.isFetching && !feed.isError && (feed.data?.pages.length ?? 0) < 6;
   const fetchMore = feed.fetchNextPage;
   useEffect(() => { if (short) void fetchMore(); }, [short, fetchMore]);
   const settled = !feed.isPending && !feed.isError && !profiles.isPending && !short && !feed.isFetchingNextPage;
@@ -54,6 +54,6 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
       {/* Home shows a compact, evenly sized preview; the full picture or video is in the Community Feed. */}
       <div className="max-h-44 overflow-hidden rounded-lg">{kind === 'feed' ? post.image_url && <FeedPhotoItem key={post.image_url} src={post.image_url} caption={post.caption} /> : post.media.slice(0, 1).map(media => <PersonalVisitorMedia key={media.id} id={media.id} kind={media.kind} viewer={user?.id} />)}</div>
       <SocialEngagement source={kind === 'feed' ? 'feed' : 'personal'} postId={post.id} allowComments={post.allow_comments} />
-    </article>)}</div>}
+    </article>)}<RailEnd className="w-40!" /></div>}
   </>;
 }

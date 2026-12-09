@@ -75,3 +75,5 @@
 - The Home Community row reads further feed pages until it has eight entries, because one member's burst of Vault posts folds into a single card and left the row nearly empty.
 - The Create button always shows the word "Create" beside the plus, on phones too (owner rule); it stays one 44px-high pill so the phone top bar never wraps.
 - PB Hub product posts in Community are the ordinary automatic merchandise posts; usePbHubPosts only looks up which ones are PB Hub to add the PB Hub badge and wording, so a failed lookup never hides a post and no second posting path exists.
+- Every Home rail shows at most ten entries and ends with RailEnd, which takes its destination and wording from the HomeSection it sits in (context) and renders nothing elsewhere; Add Story and RailEnd are never counted as content.
+- Promotion countdowns render only through PromoCountdown from the server's end time, and useExpiryTick re-renders Trending the moment the soonest promotion ends, so an expired promotion leaves Home and the Trending view without a refresh and is never kept as filler.

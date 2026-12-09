@@ -7,7 +7,7 @@ import { Gavel, Package, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { SellerBadge } from "@/components/SellerBadge";
-import { HomeNote, HOME_ROW_WIDE } from "@/components/HomeSection";
+import { HomeNote, HOME_ROW_WIDE, RailEnd } from "@/components/HomeSection";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from "@/lib/liveStreamAccess";
 import { useRealtimeChannel } from "@/lib/realtime";
@@ -29,7 +29,7 @@ function Thumb({ src, alt }: { src: string | null; alt: string }) {
 
 /** Homepage Live Now: public Live Auctions and Flex Live sessions streaming right now, the member's interests first. */
 export type LiveSample = { streams: Stream[]; viewers: Record<string, number>; hosts: Record<string, string> };
-export function HomeLiveNow({ interests, limit = 8, onEmpty, sample }: { interests: string[]; limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: LiveSample | undefined }) {
+export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { interests: string[]; limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: LiveSample | undefined }) {
   const { preferences } = useDiscoveryPreferences();
   const [all, setAll] = useState<Stream[]>([]);
   const [state, setState] = useState<"pending" | "ready" | "error">("pending");
@@ -92,6 +92,7 @@ export function HomeLiveNow({ interests, limit = 8, onEmpty, sample }: { interes
           ? <div key={s.id} className="home-card flex min-w-0 flex-col overflow-hidden">{card}</div>
           : <Link key={s.id} to="/live/$id" params={{ id: s.id }} aria-label={`Watch ${flex ? tx("Flex Live") : tx("Live Auction")}: ${s.title}`} className="home-card group flex min-w-0 flex-col overflow-hidden">{card}</Link>;
       })}
+      <RailEnd className="w-40!" />
     </div>
   );
 }

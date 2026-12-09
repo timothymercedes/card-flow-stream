@@ -1,3 +1,4 @@
+import { PromoCountdown } from "@/components/PromoCountdown";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Clock, Eye, ImageIcon } from "lucide-react";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
@@ -37,6 +38,7 @@ export function MarketListingCard({ listing: l, onQuickView }: { listing: any; o
           <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
             {(l.sponsored || l.promoted) && <span data-testid="promoted-label" className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">{l.promoted ? "Promoted" : "Sponsored"}</span>}
             <span className="rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-bold text-foreground ring-1 ring-border/60">{kind}</span>
+            {l.promoted && l.boost_ends_at && <span className="rounded-full bg-background/90 px-2 py-0.5 ring-1 ring-gold/40"><PromoCountdown endsAt={l.boost_ends_at} /></span>}
             {endingSoon && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">Ending soon</span>}
             {l.is_demo && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground ring-1 ring-border">Demo</span>}
           </div>

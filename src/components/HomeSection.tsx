@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 
 type IconType = ComponentType<{ className?: string }>;
 
@@ -15,13 +15,38 @@ export const HOME_CARD_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-col
 export const HOME_RAIL = 'home-rail no-scrollbar flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-1 *:shrink-0 *:snap-start lg:gap-4';
 
 /** A rail of product-style cards. */
-export const HOME_ROW = `${HOME_RAIL} *:w-40 sm:*:w-44 lg:*:w-48`;
+export const HOME_ROW = `${HOME_RAIL} *:w-48 sm:*:w-52 lg:*:w-60`;
 
 /** A rail of wider cards (live previews). */
-export const HOME_ROW_WIDE = `${HOME_RAIL} *:w-60 sm:*:w-64 lg:*:w-72`;
+export const HOME_ROW_WIDE = `${HOME_RAIL} *:w-72 sm:*:w-80 lg:*:w-[22rem]`;
 
 /** A rail of compact posts and announcements. */
-export const HOME_ROW_POST = `${HOME_RAIL} items-start *:w-72 sm:*:w-80`;
+export const HOME_ROW_POST = `${HOME_RAIL} items-start *:w-[min(21.5rem,86vw)] sm:*:w-96`;
+
+/** Width of one compact announcement placed in a mixed rail (Trending). */
+export const HOME_POST_WIDTH = 'w-[min(21.5rem,86vw)] sm:w-96';
+/** Width of one product card placed in a mixed rail. */
+export const HOME_CARD_WIDTH = 'w-48 sm:w-52 lg:w-60';
+
+type RailEndInfo = { to: string; search?: Record<string, unknown>; label: string };
+const RailEndContext = createContext<RailEndInfo | null>(null);
+
+/**
+ * The last card of a Home rail: opens the section's own page ("View All Stories", "Explore Marketplace"…).
+ * It reads its destination from the section it sits in and renders nothing anywhere else, so shared rails
+ * (stories on a profile) stay unchanged. It is never counted as content.
+ */
+export function RailEnd({ className = '' }: { className?: string }) {
+  const end = useContext(RailEndContext);
+  if (!end) return null;
+  return (
+    <Link to={end.to} {...(end.search ? { search: end.search as never } : {})} data-testid="rail-view-all"
+      className={`home-card flex min-h-24 flex-col items-center justify-center gap-2 self-stretch p-4 text-center text-sm font-bold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10 ${className}`}>
+      <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 ring-1 ring-primary/30"><ArrowRight className="h-5 w-5" /></span>
+      <span>{end.label}</span>
+    </Link>
+  );
+}
 
 type Edges = { left: boolean; right: boolean };
 const NO_EDGES: Edges = { left: false, right: false };
@@ -67,7 +92,7 @@ function useRailEdges(root: RefObject<HTMLDivElement | null>) {
  * One homepage section: a full-width band with a divider on top, a centred container and an aligned
  * heading row (icon, title, subtitle, See all). Bands alternate charcoal shades on their own.
  */
-export function HomeSection({ title, subtitle, to, show = true, icon: Icon, accent = 'primary', action, dataTour, id, collapsed = false, shade, seeAllLabel = 'See all', compact = false, search, children }: {
+export function HomeSection({ title, subtitle, to, show = true, icon: Icon, accent = 'primary', action, dataTour, id, collapsed = false, shade, seeAllLabel = 'See all', endLabel, compact = false, search, children }: {
   title: string; subtitle?: string; to?: string; show?: boolean; icon?: IconType;
   accent?: 'primary' | 'highlight' | 'live'; action?: ReactNode; dataTour?: string; children: ReactNode;
   /** Anchor for in-page links. */
@@ -77,6 +102,8 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
   /** Set by pages that hide or reorder bands, so the two shades still alternate among the bands on screen. */
   shade?: boolean;
   seeAllLabel?: string;
+  /** Wording of the View All card after the last entry of the rail. */
+  endLabel?: string;
   /** Opens the See all page already filtered (for example Trending). */
   search?: Record<string, unknown>;
   /** A slim band for a single short row, such as Stories. */
@@ -114,7 +141,7 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
             </div>
           </div>
         )}
-        <div ref={bodyRef} className="min-w-0">{children}</div>
+        <div ref={bodyRef} className="min-w-0"><RailEndContext.Provider value={to && endLabel ? { to, label: endLabel, ...(search ? { search } : {}) } : null}>{children}</RailEndContext.Provider></div>
       </div>
     </section>
   );

@@ -7,10 +7,11 @@ import { ProtectedImage } from "@/components/ProtectedMedia";
 import { StoryViewer } from "@/components/StoryViewer";
 import { StoryComposer } from "@/components/StoryComposer";
 import { StoryRing } from "@/components/StoryRing";
+import { RailEnd } from "@/components/HomeSection";
 import { signStories, groupStories, firstUnreadIndex, loadSeen, type Story } from "@/lib/stories";
 
 /** Horizontal story circles. Pass userId to show only one member's stories (profiles). */
-export function StoryRail({ userId, label, variant = "circles", gold = false }: { userId?: string; label?: string; variant?: "circles" | "cards"; /** Gold rings for unviewed stories (Home). */ gold?: boolean } = {}) {
+export function StoryRail({ userId, label, variant = "circles", gold = false, limit }: { userId?: string; label?: string; variant?: "circles" | "cards"; /** Gold rings for unviewed stories (Home). */ gold?: boolean; /** Most other members shown (Home: 10); the Add Story control and the View All card are not counted. */ limit?: number } = {}) {
   const { user, profile } = useAuth();
   const { requireAuth } = useAuthGate();
   const [stories, setStories] = useState<Story[]>([]);
@@ -38,6 +39,9 @@ export function StoryRail({ userId, label, variant = "circles", gold = false }: 
   const myGroup = groups.findIndex((g) => g.stories[0]!.user_id === user?.id);
   const showAdd = !!user && (!userId || userId === user.id);
   if (userId && !groups.length && !showAdd) return null;
+  // Home shows the members who posted most recently; stories past their time are never read at all.
+  const newest = (g: (typeof groups)[number]) => g.stories.reduce((a, st) => (st.created_at > a ? st.created_at : a), "");
+  const shownOthers = new Set(groups.filter((g) => g.stories[0]!.user_id !== user?.id).sort((a, b) => newest(b).localeCompare(newest(a))).slice(0, limit ?? groups.length).map((g) => g.stories[0]!.user_id));
 
   return (
     <>
@@ -100,6 +104,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false }: 
           {groups.map((g, gi) => {
             const f = g.stories[0]!;
             if (f.user_id === user?.id && showAdd) return null;
+            if (limit !== undefined && !shownOthers.has(f.user_id)) return null;
             return (
               <div key={f.user_id} className="flex flex-shrink-0 flex-col items-center gap-1" role="listitem">
                 <button aria-label={`${g.unread ? "New stories" : "Stories"} from @${f.username}`} onClick={() => setOpen({ group: gi, index: firstUnreadIndex(g.stories, seen) })}
@@ -114,6 +119,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false }: 
             );
           })}
           {gold && !userId && groups.length === 0 && <p className="self-center pl-1 text-sm text-muted-foreground" data-testid="stories-empty">Share your first Story.</p>}
+          {gold && !userId && groups.length > 0 && <RailEnd className="min-h-0! w-28 shrink-0 rounded-2xl p-2! text-[11px]!" />}
         </div>
       )}
       {open && <StoryViewer groups={groups.map((g) => g.stories)} start={open} onClose={() => setOpen(null)} onChanged={load} onSeen={(id) => setSeen((s) => (s.has(id) ? s : new Set(s).add(id)))} />}

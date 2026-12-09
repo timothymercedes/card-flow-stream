@@ -51,6 +51,13 @@ const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
   vault: { subtitle: "Collections members chose to share", to: "/vault/discover", icon: Gem, accent: "highlight" },
 };
 
+/** The card after the last entry of each row. */
+const END_LABEL: Record<HomeSectionKey, string> = {
+  stories: "View All Stories", community: "View All Community Posts", reels: "Watch All Reels", trending: "View All Trending Items",
+  live: "View All Live Shows", market: "Explore Marketplace", hub: "Explore PB Hub", sold: "View All Recently Sold",
+  recommended: "View All Recommendations", vault: "Explore Public Vaults",
+};
+
 /** Sections below the first two start loading only when the visitor scrolls near them. */
 function WhenNear({ eager, children }: { eager: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -99,9 +106,9 @@ function Home() {
             </div>
           ))}
         </div>
-      ) : <StoryRail gold label="Stories" />;
+      ) : <StoryRail gold label="Stories" limit={10} />;
       case "community": return <HomeSocialPreview onShown={onCommunityShown} />;
-      case "reels": return <HomeReels limit={8} />;
+      case "reels": return <HomeReels limit={10} />;
       case "trending": return <HomeTrendingMarket onShown={onTrendingShown} sample={fx?.trending} />;
       case "live": return <HomeLiveNow interests={interests} sample={fx?.live} />;
       case "market": return <HomeMarketNew sample={fx?.market} taken={takenForMarket} onShown={onMarketShown} />;
@@ -139,7 +146,7 @@ function Home() {
           const info = SECTION_INFO[key];
           return (
             <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} {...(info.search ? { search: info.search } : {})} icon={info.icon} accent={info.accent ?? "primary"}
-              seeAllLabel={key === "reels" ? "Watch Reels" : "View All"} compact={key === "stories"} shade={index % 2 === 1}>
+              seeAllLabel={key === "reels" ? "Watch Reels" : "View All"} endLabel={tx(END_LABEL[key])} compact={key === "stories"} shade={index % 2 === 1}>
               <WhenNear eager={index < 3}>{body(key)}</WhenNear>
             </HomeSection>
           );

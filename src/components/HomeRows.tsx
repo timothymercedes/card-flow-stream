@@ -6,7 +6,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Flame, Gem, Package, Store, Tag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { HomeNote, HOME_RAIL, HOME_ROW, HOME_ROW_POST } from "@/components/HomeSection";
+import { HomeNote, HOME_CARD_WIDTH, HOME_POST_WIDTH, HOME_RAIL, HOME_ROW, HOME_ROW_POST, RailEnd } from "@/components/HomeSection";
+import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
 import { getTrendingProducts } from "@/lib/discovery.functions";
 import { getVaultDiscovery } from "@/lib/vaultPublic.functions";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
@@ -37,7 +38,7 @@ function Picture({ src, alt }: { src: string | null; alt: string }) {
   );
 }
 
-function ListingCard({ l, promoted = false, methods = false, inert = false }: { l: Row; promoted?: boolean; methods?: boolean; /** Sample cards open nothing. */ inert?: boolean }) {
+function ListingCard({ l, promoted = false, methods = false, inert = false }: { l: Row & { boost_ends_at?: string }; promoted?: boolean; methods?: boolean; /** Sample cards open nothing. */ inert?: boolean }) {
   const display = getListingPriceDisplay(l as never, true);
   const cls = "home-card group relative flex h-full min-w-0 flex-col overflow-hidden";
   const body = (
@@ -48,6 +49,7 @@ function ListingCard({ l, promoted = false, methods = false, inert = false }: { 
         <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{l.title}</p>
         {display.kind === "offer" ? <p className="text-sm font-bold text-primary">{tx("Make Offer")}</p>
           : <p className="text-sm font-black text-primary">{display.label}{display.suffix ? ` ${display.suffix}` : ""}</p>}
+        {promoted && <PromoCountdown endsAt={l.boost_ends_at} />}
         {methods && <p className="mt-auto flex flex-wrap gap-1">{sellingMethods(l).map((m) => <span key={m} className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{m}</span>)}</p>}
       </div>
     </>
@@ -68,7 +70,7 @@ export type TrendingMarketData = { organic: Row[]; paid: PromotedRow[]; free: Pr
 export function useTrendingMarket(enabled = true) {
   const loadTrending = useServerFn(getTrendingProducts);
   return useQuery({
-    queryKey: ["trending-market"], staleTime: 60_000, refetchInterval: 120_000, enabled,
+    queryKey: ["trending-market"], staleTime: 30_000, refetchInterval: 60_000, enabled,
     queryFn: async (): Promise<TrendingMarketData> => {
       const [trending, boosts] = await Promise.all([loadTrending(), supabase.rpc("public_listing_boosts", {})]);
       if (!trending.ok || boosts.error) throw new Error("Trending is unavailable.");
@@ -100,7 +102,7 @@ export function useTrendingMarket(enabled = true) {
 /** The Trending order for one screen. A promotion that has run out since the last read loses its place at once. */
 export function trendingMarketOrder(data: TrendingMarketData | undefined, opts: { limit: number; seed: number; allowed?: (l: Row) => boolean; now?: number }) {
   const now = opts.now ?? Date.now(), allowed = opts.allowed ?? (() => true);
-  const asRow = (l: Row) => ({ ...l, sellerId: l.seller_id, productKey: `${l.seller_id ?? ""}|${l.title.trim().toLowerCase().replace(/\s+/g, " ")}|${l.image_url ?? ""}` });
+  const asRow = (l: PromotedRow) => ({ ...l, sellerId: l.seller_id, ...(l.boost_ends_at ? { endsAt: l.boost_ends_at } : {}), productKey: `${l.seller_id ?? ""}|${l.title.trim().toLowerCase().replace(/\s+/g, " ")}|${l.image_url ?? ""}` });
   const stillRunning = (l: PromotedRow) => !l.boost_ends_at || Date.parse(l.boost_ends_at) > now;
   const list = (rows: Row[] | undefined, promoted: boolean) => (rows ?? []).filter((l) => allowed(l) && (!promoted || stillRunning(l))).map(asRow);
   return mixTrending(list(data?.organic, false), list(data?.paid, true), list(data?.free, true), { limit: opts.limit, seed: opts.seed });
@@ -114,32 +116,37 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
   const { preferences } = useDiscoveryPreferences();
   const bucket = useShuffleBucket();
   const q = useTrendingMarket(!sample);
-  const row = useMemo(() => trendingMarketOrder(sample ?? q.data, { limit: 10, seed: bucket, allowed: (l) => discoveryAllowed(preferences, l.title, [l.category, l.department]) }), [q.data, sample, bucket, preferences]);
+  // Bumps the moment the soonest promotion runs out, so it leaves the row (and its group) without a refresh.
+  const tick = useExpiryTick(sample ? [] : [...(q.data?.paid ?? []), ...(q.data?.free ?? [])].map((l) => l.boost_ends_at));
+  const row = useMemo(() => trendingMarketOrder(sample ?? q.data, { limit: 10, seed: bucket, now: tick, allowed: (l) => discoveryAllowed(preferences, l.title, [l.category, l.department]) }), [q.data, sample, bucket, preferences, tick]);
   // Promotions: one compact announcement per seller, paid before free and the soonest to end first, so no seller
   // takes more than one place however many items they promote. Every listing was rechecked as buyable in the read.
   const groups = useMemo(() => {
     if (sample) return [];
-    const now = Date.now(), ok = (l: PromotedRow) => discoveryAllowed(preferences, l.title, [l.category, l.department]) && (!l.boost_ends_at || Date.parse(l.boost_ends_at) > now);
+    const now = Math.max(tick, Date.now()), ok = (l: PromotedRow) => discoveryAllowed(preferences, l.title, [l.category, l.department]) && (!l.boost_ends_at || Date.parse(l.boost_ends_at) > now);
     return groupBySeller<PromotedRow>(promotedOrder<PromotedRow>((q.data?.paid ?? []).filter(ok), (q.data?.free ?? []).filter(ok)));
-  }, [q.data, sample, preferences, bucket]);
+  }, [q.data, sample, preferences, bucket, tick]);
   const shownIds = [...new Set([...groups.flatMap((g) => g.items.map((l) => l.id)), ...row.map((r) => r.item.id)])].join(",");
   useEffect(() => { if (q.isSuccess) onShown?.(shownIds ? shownIds.split(",") : []); }, [q.isSuccess, shownIds, onShown]);
   if (sample) return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} inert />)}</div>;
   if (q.isPending) return <HomeNote icon={Flame} role="status">{tx("Loading trending products…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("Trending products couldn’t load.")}</HomeNote>;
   if (!row.length && !groups.length) return <HomeNote icon={Flame}>{tx(HOME_EMPTY_TEXT.trending)}</HomeNote>;
-  const organic = row.filter((r) => !r.promoted);
+  // Up to ten entries in all: a seller's grouped promotions count as one entry, then genuine activity fills the rest.
+  const shownGroups = groups.slice(0, 10);
+  const organic = row.filter((r) => !r.promoted).slice(0, Math.max(0, 10 - shownGroups.length));
   return (
     <div className={`${HOME_RAIL} items-stretch`} data-testid="home-trending">
-      {groups.map((g) => {
+      {shownGroups.map((g) => {
             const seller = q.data?.sellers?.[g.sellerId], name = seller?.username ? `@${seller.username}` : tx("A seller"), first = g.items[0]!;
             return (
-              <div key={g.sellerId} className="w-72 sm:w-80" data-testid="home-trending-promoted"><CompactAnnouncement testId="boost-announcement"
+              <div key={g.sellerId} className={HOME_POST_WIDTH} data-testid="home-trending-promoted"><CompactAnnouncement testId="boost-announcement"
                 avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">{seller?.avatar ? <img src={seller.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(seller?.username ?? "?")[0]?.toUpperCase()}</span>}</span>}
                 name={seller?.username ? <Link to="/seller/$username" params={{ username: seller.username }} className="text-primary">{name}</Link> : name}
                 badge={<span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">{tx("Promoted")}</span>}
                 text={g.items.length === 1 ? `${boostAnnouncementText(name, 1)} ${first.title}` : boostAnnouncementText(name, g.items.length)}
-                thumbs={g.items.slice(0, 3).map((l) => <Link key={l.id} to="/market/$id" params={{ id: l.id }} aria-label={l.title} title={l.title}><AnnouncementThumb src={l.image_url} alt={l.title} /></Link>)}
+                note={g.items.length > 1 ? <PromoCountdown endsAt={first.boost_ends_at} prefix={tx("Next ends in")} /> : <PromoCountdown endsAt={first.boost_ends_at} />}
+                thumbs={g.items.slice(0, 3).map((l) => <Link key={l.id} to="/market/$id" params={{ id: l.id }} aria-label={l.title} title={l.title} className="flex flex-col items-center gap-0.5"><AnnouncementThumb src={l.image_url} alt={l.title} />{g.items.length > 1 && <PromoCountdown endsAt={l.boost_ends_at} className="text-[9px]" short />}</Link>)}
                 extra={Math.max(0, g.items.length - 3)}
                 action={g.items.length === 1 || !seller?.username
                   ? <Link to="/market/$id" params={{ id: first.id }} className={announcementActionClass}>{tx("View Item")}</Link>
@@ -147,7 +154,8 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
               /></div>
             );
       })}
-      {organic.map((r) => <div key={r.item.id} className="w-40 sm:w-44 lg:w-48"><ListingCard l={r.item} /></div>)}
+      {organic.map((r) => <div key={r.item.id} className={HOME_CARD_WIDTH}><ListingCard l={r.item} /></div>)}
+      <RailEnd className="w-40" />
     </div>
   );
 }
@@ -156,7 +164,7 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
 export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | undefined; /** What sections placed before this one already show. */ taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
-    queryKey: ["home-market-new"], staleTime: 60_000, enabled: !sample,
+    queryKey: ["home-market-new"], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
     queryFn: async () => {
       const { data, error } = await supabase.from("listings").select(COLUMNS as "*")
         .eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
@@ -178,14 +186,14 @@ export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | und
   if (q.isPending) return <HomeNote icon={Tag} role="status">{tx("Loading new listings…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("New listings couldn’t load.")}</HomeNote>;
   if (!shown.length) return <HomeNote icon={Tag}>{tx(HOME_EMPTY_TEXT.market)}</HomeNote>;
-  return <div className={HOME_ROW} data-testid="home-market-new">{shown.map((l) => <ListingCard key={l.id} l={l} methods />)}</div>;
+  return <div className={HOME_ROW} data-testid="home-market-new">{shown.map((l) => <ListingCard key={l.id} l={l} methods />)}<RailEnd /></div>;
 }
 
 /** PB Hub: the official trading-card retail division. Fixed prices only, so a card shows a price and nothing else. */
 export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefined; taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
-    queryKey: ["home-pb-hub"], staleTime: 60_000, enabled: !sample,
+    queryKey: ["home-pb-hub"], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
     queryFn: async () => {
       const { data, error } = await supabase.from("listings").select(COLUMNS as "*")
         .eq("channel", "pb_store").eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
@@ -218,6 +226,7 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
         );
         return sample ? <div key={p.id} className={cls}>{body}</div> : <Link key={p.id} to="/market/$id" params={{ id: p.id }} className={cls}>{body}</Link>;
       })}
+      <RailEnd />
     </div>
   );
 }
@@ -231,7 +240,7 @@ export function HomePublicVault({ sample, taken }: { sample?: VaultSample[] | un
   const { preferences, userId } = useDiscoveryPreferences();
   const load = useServerFn(getVaultDiscovery);
   const q = useQuery({
-    queryKey: ["home-public-vault", userId ?? "guest", preferences.exclusions], staleTime: 60_000, enabled: !sample,
+    queryKey: ["home-public-vault", userId ?? "guest", preferences.exclusions], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
     queryFn: async () => {
       const r = await load();
       if (!r.ok) throw new Error("Public Vaults are unavailable.");
@@ -271,6 +280,7 @@ export function HomePublicVault({ sample, taken }: { sample?: VaultSample[] | un
           />
         );
       })}
+      <RailEnd className="w-40!" />
     </div>
   );
 }

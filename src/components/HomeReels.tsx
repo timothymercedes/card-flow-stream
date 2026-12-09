@@ -11,7 +11,7 @@ import { useNearViewport } from "@/hooks/useNearViewport";
 import { loadReelPosts } from "@/lib/feedProfilePosts.functions";
 import { getSocialThread } from "@/lib/socialInteractions.functions";
 import { reelFrameUsable, reelsFromPosts, type Reel } from "@/lib/reels";
-import { HomeNote } from "@/components/HomeSection";
+import { RailEnd, HomeNote } from "@/components/HomeSection";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { TimeAgo } from "@/components/PageKit";
 import { tx } from "@/lib/phase2Text";
@@ -130,7 +130,7 @@ function ReelCard({ reel, viewer }: { reel: Reel; viewer: string | undefined }) 
 export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (empty: boolean) => void }) {
   const { user, loading } = useAuth();
   const load = useServerFn(loadReelPosts);
-  const query = useQuery({ queryKey: ["home-reels", user?.id ?? "guest"], enabled: !loading, staleTime: 60_000, queryFn: () => load({ data: { before: null } }) });
+  const query = useQuery({ queryKey: ["home-reels", user?.id ?? "guest"], enabled: !loading, staleTime: 30_000, refetchInterval: 60_000, queryFn: () => load({ data: { before: null } }) });
   const { preferences } = useDiscoveryPreferences();
   const reels = reelsFromPosts(query.data?.posts ?? []).filter(r => discoveryAllowed(preferences, r.caption)).slice(0, limit);
   const none = query.isSuccess && reels.length === 0;
@@ -139,8 +139,9 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">{tx("Loading Reels…")}</HomeNote>;
   if (none) return <HomeNote icon={Clapperboard}>{tx(HOME_EMPTY_TEXT.reels)}</HomeNote>;
   return (
-    <div className="home-rail no-scrollbar flex snap-x overscroll-x-contain gap-3 overflow-x-auto pb-1 *:w-36 *:shrink-0 *:snap-start sm:*:w-40 lg:*:w-44" data-testid="home-reels">
+    <div className="home-rail no-scrollbar flex snap-x overscroll-x-contain gap-3 overflow-x-auto pb-1 *:w-44 *:shrink-0 *:snap-start sm:*:w-48 lg:*:w-52" data-testid="home-reels">
       {reels.map((r) => <ReelCard key={r.id} reel={r} viewer={user?.id} />)}
+      <RailEnd />
     </div>
   );
 }

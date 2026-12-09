@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Clapperboard, Gem, Package, Radio, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { HomeNote, HOME_ROW } from "@/components/HomeSection";
+import { HomeNote, HOME_ROW, RailEnd } from "@/components/HomeSection";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { mixRecommended, REC_KIND_LABEL, type RecItem } from "@/lib/homeRecommended";
 import { getHomeBazaarPicks } from "@/lib/homeRecommended.functions";
@@ -118,5 +118,5 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
   if (!sample && q.isError) return <HomeNote role="alert" tone="error">{tx("Recommendations couldn’t load.")}</HomeNote>;
   if (!pool) return <HomeNote icon={Sparkles} role="status">{tx("Loading recommendations…")}</HomeNote>;
   if (!shown.length) return <HomeNote icon={Sparkles}>{tx(HOME_EMPTY_TEXT.recommended)}</HomeNote>;
-  return <div className={HOME_ROW} data-testid="home-recommended">{shown.map((c) => <Card key={`${c.kind}:${c.id}`} c={c} inert={!!sample} />)}</div>;
+  return <div className={HOME_ROW} data-testid="home-recommended">{shown.map((c) => <Card key={`${c.kind}:${c.id}`} c={c} inert={!!sample} />)}<RailEnd /></div>;
 }

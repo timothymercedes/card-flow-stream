@@ -103,3 +103,28 @@ describe("grouped Trending Marketplace announcements", () => {
     expect(boostAnnouncementText("@tim", 8)).toBe("@tim boosted 8 Marketplace items. Check them out!");
   });
 });
+
+import { promoCountdown, soonestEnd } from "./homeRows";
+describe("promotion countdowns and expiry order", () => {
+  const now = Date.parse("2026-12-09T20:00:00Z");
+  const at = (ms: number) => new Date(now + ms).toISOString();
+  it("shows the time left the way the owner specified", () => {
+    expect(promoCountdown(at((2 * 3600 + 35 * 60) * 1000), now)).toBe("Ends in 2h 35m");
+    expect(promoCountdown(at((45 * 60 + 12) * 1000), now)).toBe("Ends in 45m 12s");
+    expect(promoCountdown(at((8 * 60 + 24) * 1000), now)).toBe("Ends in 8m 24s");
+  });
+  it("shows nothing once a promotion has run out", () => {
+    expect(promoCountdown(at(0), now)).toBeNull();
+    expect(promoCountdown(at(-1000), now)).toBeNull();
+    expect(promoCountdown(null, now)).toBeNull();
+  });
+  it("puts the promotion that ends soonest first inside each level, paid before free", () => {
+    const p = (id: string, ms: number): { id: string; sellerId: string; endsAt?: string } => ({ id, sellerId: id, endsAt: at(ms) });
+    const row = mixTrending([{ id: "o", sellerId: "so" } as { id: string; sellerId: string; endsAt?: string }], [p("p-late", 9e6), p("p-soon", 6e5)], [p("f-late", 8e6), p("f-soon", 3e5)], { seed: 7 });
+    expect(row.map((r) => r.item.id)).toEqual(["p-soon", "p-late", "f-soon", "f-late", "o"]);
+  });
+  it("finds the soonest running end and ignores ended ones", () => {
+    expect(soonestEnd([at(-5), at(9000), at(4000), null], now)).toBe(at(4000));
+    expect(soonestEnd([at(-5)], now)).toBeNull();
+  });
+});

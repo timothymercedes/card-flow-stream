@@ -26,6 +26,7 @@ import { LOT_FORMAT } from "@/lib/bulkLots";
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 import { interleaveBoosts, type BoostCandidate } from "@/lib/listingBoosts";
 import { trendingMarketOrder, useTrendingMarket } from "@/components/HomeRows";
+import { useExpiryTick } from "@/components/PromoCountdown";
 
 export const Route = createFileRoute("/market/")({
   validateSearch: zodValidator(z.object({ q: z.string().optional(), department: z.string().optional(), category: z.string().optional(), filters: z.record(z.string(), z.string()).optional(), sort: z.string().optional(), page: z.number().optional() })),
@@ -172,13 +173,15 @@ function Market() {
   // Trending (View All): the same three-level order as Home, narrowed by department, category and search text.
   const inTrending = listingFilter === "trending";
   const trendingQ = useTrendingMarket(inTrending);
+  // An expired promotion leaves the Trending view the moment it ends, without a refresh.
+  const trendingTick = useExpiryTick([...(trendingQ.data?.paid ?? []), ...(trendingQ.data?.free ?? [])].map((l) => l.boost_ends_at));
   const trendingFeed = useMemo(() => {
     if (!inTrending) return [] as any[];
     const text = q.trim().toLowerCase();
-    return trendingMarketOrder(trendingQ.data, { limit: 60, seed, allowed: (l) =>
+    return trendingMarketOrder(trendingQ.data, { limit: 60, seed, now: trendingTick, allowed: (l) =>
       (department === 'all' || (l.department ?? 'collectibles') === department) && (category === 'all' || l.category === category) && (!text || l.title.toLowerCase().includes(text)),
     }).map((r) => ({ ...r.item, promoted: r.promoted, trend_tier: r.tier }));
-  }, [inTrending, trendingQ.data, seed, department, category, q]);
+  }, [inTrending, trendingQ.data, seed, department, category, q, trendingTick]);
   const shown: any[] = inTrending ? trendingFeed : feed;
   const busy = inTrending ? trendingQ.isPending : loading;
   const failed = inTrending ? (trendingQ.isError ? 'Trending products couldn’t load.' : '') : searchError;
