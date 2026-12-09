@@ -29,8 +29,8 @@ export const getMyListingOffers = createServerFn({ method: "POST" }).middleware(
 
 /** The negotiation record of one offer, readable only by its buyer and seller. */
 export const getOfferHistory = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => offer.parse(i))
+  .inputValidator((i) => offer.extend({ kind: z.enum(["listing", "vault"]).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     const { loadOfferHistory } = await import("./listingCounter.server");
-    return loadOfferHistory(context.supabase, data.offerId);
+    return loadOfferHistory(context.supabase, data.offerId, data.kind ?? "listing");
   });

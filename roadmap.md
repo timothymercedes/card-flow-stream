@@ -1042,3 +1042,12 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - Verified already working (earlier reports were wrong): Create Group Chat in Create menu; all six Saved Center sections (PB Hub, PB Bazaar, Vault, PB Trade, Community posts, Reels); account-saved layout; Sign out of other devices; Muted accounts.
 - Isolated draft "Offer and payment screen runs": 7 of 8 runs passed; test payment cannot mark a Marketplace order paid by design. Report lives in the draft (docs/development/commerce-screen-runs.md), not yet accepted into the main project.
 - Still open: shipping shortfall recovery at payout (database rehearsal + approval), Settings entries Unfamiliar login alerts / Flex Live preferences / Account deactivation, mid-call Flex audience change, catalogue-wide typo search, Saved alerts for price drops and restocks, international address check, Live Smart Checkout full run, native app acceptance, final regression pass.
+
+## Dec 9 2026, 17:15 UTC — owner follow-up (commerce wording, Vault confirmation)
+- [x] Making Vault items Public always asks first (single item and select-all); checked on screen with the save stubbed, owner's 34 items untouched.
+- [x] Vault offers show an Offer history for the buyer and the owner (same permanent record as Marketplace offers).
+- [x] A held Marketplace item says "Reserved — sale pending" instead of "1 available".
+- [x] Offer history names why a hold ended: buyer cancelled, or not paid in time (rule tested). The permanent record keeps one "released" step; the reason is the offer's final status.
+- [ ] Not verified with real records: Vault visibility save across two accounts (needs a test member with Vault items); Vault offer history with a real offer.
+- [ ] Still to run in the isolated copy "Offer and payment screen runs" (owner must send the instruction in that draft's chat): automatic 30-minute release unwatched, full test-payment lifecycle, whole-Vault and bulk offers, Vault counteroffers and checkout, auction settlement. Then review and accept the draft in a turn of its own.
+- [ ] Still open: shared-post check with two ordinary members, GIF in a running test show, Saved Center save/remove/reload per section, shipping shortfall rehearsal, login alerts, Flex Live preferences, deactivation.

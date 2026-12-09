@@ -55,8 +55,8 @@ export async function loadBuyerOffers(db: Db, buyerId: string, nowMs = Date.now(
 }
 
 /** The permanent negotiation record of one offer; only its buyer and seller can read it. */
-export async function loadOfferHistory(db: Db, offerId: string): Promise<{ available: boolean; entries: HistoryEntry[] }> {
-  const { data, error } = await db.from("offer_history").select("id,event,by_role,amount_cents,previous_cents,created_at").eq("offer_kind", "listing").eq("offer_id", offerId).order("id", { ascending: true }).limit(100);
+export async function loadOfferHistory(db: Db, offerId: string, kind: "listing" | "vault" = "listing"): Promise<{ available: boolean; entries: HistoryEntry[] }> {
+  const { data, error } = await db.from("offer_history").select("id,event,by_role,amount_cents,previous_cents,created_at").eq("offer_kind", kind).eq("offer_id", offerId).order("id", { ascending: true }).limit(100);
   if (error) return { available: false, entries: [] };
   return { available: true, entries: ((data ?? []) as Array<{ id: number; event: string; by_role: string; amount_cents: number | null; previous_cents: number | null; created_at: string }>)
     .map((h) => ({ id: Number(h.id), event: h.event, byRole: h.by_role, amountCents: h.amount_cents == null ? null : Number(h.amount_cents), previousCents: h.previous_cents == null ? null : Number(h.previous_cents), at: h.created_at })) };

@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { ITEM_AUDIENCES, hiddenItemCount, itemAudienceOf, type ItemAudience } from "@/lib/vaultItemAudience";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 type Item = { id: string; name: string; image_url: string | null; visibility: ItemAudience };
 const LABEL: Record<ItemAudience, string> = { private: "Only me", friends: "Friends", followers: "Followers", public: "Public" };
@@ -25,6 +26,9 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
   const [selected, setSelected] = useState<string[]>([]);
   const [bulk, setBulk] = useState<ItemAudience>("public");
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<string[] | null>(null);
+  /** Making anything Public always asks first; every other choice saves straight away. */
+  const choose = (ids: string[], audience: ItemAudience) => { if (audience === "public") setAsk(ids); else void save(ids, audience); };
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -87,7 +91,7 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
                 {ITEM_AUDIENCES.map((a) => <option key={a} value={a}>{tx(LABEL[a])}</option>)}
               </select>
             </label>
-            <Button size="sm" disabled={busy || selected.length === 0} onClick={() => void save(selected, bulk)}>{tx("Apply")}</Button>
+            <Button size="sm" disabled={busy || selected.length === 0} onClick={() => choose(selected, bulk)}>{tx("Apply")}</Button>
           </div>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
             {items.map((i) => {
@@ -97,7 +101,7 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
                   <Checkbox checked={selected.includes(i.id)} aria-label={i.name} onCheckedChange={(v) => setSelected((s) => (v === true ? [...s.filter((x) => x !== i.id), i.id] : s.filter((x) => x !== i.id)))} />
                   {i.image_url ? <img src={i.image_url} alt="" loading="lazy" decoding="async" className="h-12 w-9 rounded object-cover" /> : <span className="h-12 w-9 rounded bg-muted" />}
                   <span className="flex min-w-0 items-center gap-1.5 text-sm"><Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{i.name}</span></span>
-                  <select aria-label={tx("Who sees {{name}}", { name: i.name })} disabled={busy} value={i.visibility} onChange={(e) => void save([i.id], itemAudienceOf(e.target.value))} className="h-9 rounded-md border border-input bg-background px-2 text-xs">
+                  <select aria-label={tx("Who sees {{name}}", { name: i.name })} disabled={busy} value={i.visibility} onChange={(e) => choose([i.id], itemAudienceOf(e.target.value))} className="h-9 rounded-md border border-input bg-background px-2 text-xs">
                     {ITEM_AUDIENCES.map((a) => <option key={a} value={a}>{tx(LABEL[a])}</option>)}
                   </select>
                 </li>
@@ -107,6 +111,18 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
           <p className="text-[11px] text-muted-foreground">{tx("Items you make Public can also be announced in the Community feed, depending on your Community activity settings.")}</p>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={ask !== null} onOpenChange={(v) => { if (!v) setAsk(null); }}>
+        <AlertDialogContent data-testid="vault-public-confirm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tx("Make Public")}?</AlertDialogTitle>
+            <AlertDialogDescription><span className="mb-1 block font-semibold text-foreground">{tx("{{count}} selected", { count: ask?.length ?? 0 })}</span>{tx("While your Vault is set to Public, anyone can see these items, including people who are not signed in. You can change this back at any time.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const ids = ask ?? []; setAsk(null); void save(ids, "public"); }}>{tx("Make Public")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

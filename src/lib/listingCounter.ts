@@ -80,9 +80,14 @@ export function buyerOfferState(o: { status: string; expires_at?: string | null 
 export type HistoryEntry = { id: number; event: string; byRole: string; amountCents: number | null; previousCents: number | null; at: string };
 const EVENT: Record<string, string> = {
   offered: "Offer sent", seller_countered: "Seller countered", buyer_countered: "Buyer countered", accepted: "Accepted", declined: "Declined",
-  withdrawn: "Withdrawn", expired: "Expired", released: "Hold released — not paid in time", paid: "Paid",
+  withdrawn: "Withdrawn", expired: "Expired", released: "Hold released — sale not completed", paid: "Paid",
 };
-export const historyLabel = (event: string) => EVENT[event] ?? "Updated";
+/** Why a hold ended is kept on the offer itself (cancelled by the buyer, or expired unpaid), so the label names it when known. */
+export function historyLabel(event: string, outcome?: string | null): string {
+  if (event === "released" && outcome === "cancelled") return "Buyer cancelled — hold released";
+  if (event === "released" && outcome === "expired") return "Not paid in time — hold released";
+  return EVENT[event] ?? "Updated";
+}
 
 export type BuyerOfferRow = {
   offerId: string; listingId: string; title: string; imageUrl: string | null; state: BuyerOfferState;

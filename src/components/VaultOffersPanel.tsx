@@ -11,6 +11,7 @@ import { OfferCountdown } from "@/components/OfferCountdown";
 import { cancelAcceptedVaultOffer, getMyVaultOffers, prepareVaultOfferOrder, respondVaultOffer } from "@/lib/vaultOffers.functions";
 import { vaultCounterCheck, vaultOfferActions, type VaultOfferAction, type VaultOfferRole, type VaultOfferRow, type VaultOfferState } from "@/lib/vaultOffers";
 import { tx } from "@/lib/phase2Text";
+import { OfferHistory } from "@/components/OfferHistory";
 
 const money = (c: number | null) => (c == null ? "—" : `$${(c / 100).toFixed(2)}`);
 const CLOSED: Record<Exclude<VaultOfferState, "open">, string> = { accepted: tx("Accepted — waiting for payment"), paid: tx("Paid"), declined: tx("Declined"), cancelled: tx("Withdrawn"), expired: tx("Expired") };
@@ -99,6 +100,7 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
                   {can.accept && <Button size="sm" disabled={busy === r.id} onClick={() => void act(r, "accept")}>{busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="mr-1 h-3 w-3" />Accept {money(side === "owner" ? r.amountCents : r.counterCents)}</>}</Button>}
                 </div>
               )}
+              <OfferHistory offerId={r.id} kind="vault" viewer={r.role === "buyer" ? "buyer" : "seller"} outcome={r.state} />
             </li>
           );
         })}

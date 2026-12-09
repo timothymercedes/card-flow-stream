@@ -3,7 +3,7 @@ import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { SaveItemButton } from "@/components/SaveItemButton";
-import { availabilityNotice } from "@/lib/listingAvailability";
+import { availabilityNotice, listingAvailability } from "@/lib/listingAvailability";
 import { recordViewed } from "@/hooks/useActivityHistory";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
@@ -469,7 +469,7 @@ function ListingDetail() {
                     <p className="text-2xl font-bold text-muted-foreground">—</p>
                   )}
                   <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                    {soldOut ? <span className="text-destructive">Sold out</span> : `${available} available`}
+                    {soldOut ? <span className="text-destructive">Sold out</span> : listingAvailability(listing) === "reserved" ? <span data-testid="listing-reserved" className="text-amber-600 dark:text-amber-400">Reserved — sale pending</span> : closed ? null : `${available} available`}
                   </p>
                 </div>
                 {!isSeller && buyNowOpen && !soldOut && (

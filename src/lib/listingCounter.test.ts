@@ -40,3 +40,13 @@ describe("Marketplace counteroffers", () => {
     expect(buyerOfferState({ status: "accepted" }, true, now)).toBe("paid");
   });
 });
+
+describe("why a hold ended", () => {
+  it("names a buyer cancellation and an unpaid expiry differently", async () => {
+    const { historyLabel } = await import("./listingCounter");
+    expect(historyLabel("released", "cancelled")).toBe("Buyer cancelled — hold released");
+    expect(historyLabel("released", "expired")).toBe("Not paid in time — hold released");
+    expect(historyLabel("released")).toBe("Hold released — sale not completed");
+    expect(historyLabel("expired", "expired")).toBe("Expired");
+  });
+});

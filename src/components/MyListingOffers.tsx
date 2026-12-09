@@ -79,7 +79,7 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
             {r.state === "accepted" && (
               <div className="mt-2 flex justify-end"><Button asChild size="sm"><Link to="/market/$id" params={{ id: r.listingId }}>{tx("Pay {{amount}} now", { amount: money(r.agreedCents) })}</Link></Button></div>
             )}
-            <OfferHistory offerId={r.offerId} viewer="buyer" />
+            <OfferHistory offerId={r.offerId} viewer="buyer" outcome={r.state} />
           </li>
         ))}
       </ul>
