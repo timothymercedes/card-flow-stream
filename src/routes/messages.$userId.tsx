@@ -15,6 +15,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { EmojiPicker } from "@/components/messaging/EmojiPicker";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
 import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
+import { ChatCallButton, ChatCallCard } from "@/components/messaging/ChatCall";
+import { callIdFromMessage } from "@/lib/chatCall";
 import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
 import { ContextCard, parseContext } from "@/components/messaging/ContextCard";
@@ -349,6 +351,7 @@ function ChatThread() {
             {status && <p className={`truncate text-[11px] ${signal !== "idle" ? "text-primary" : presence?.online ? "text-emerald-500" : "text-muted-foreground"}`}>{status}</p>}
           </div>
           <div className="flex shrink-0 items-center">
+            {other?.username && <ChatCallButton name={`@${other.username}`} people={[{ id: userId, username: other.username }]} disabled={!canSend} onPost={(content) => deliver({ content, kind: "text" })} />}
             <button onClick={() => setSearchOpen((v) => !v)} aria-label="Search this conversation" className={`rounded-full p-2 ${searchOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}><Search className="h-4 w-4" /></button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button aria-label="Conversation options" className="rounded-full p-2 text-muted-foreground"><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
@@ -411,7 +414,7 @@ function ChatThread() {
                     <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
                       className={`min-w-0 max-w-[80%] select-text text-left [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-1.5 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
                       {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? tx("This message was unsent") : parent.content}</span>}
-                      {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : gifIdFromMessage(m.content) ? <GifMessage content={m.content} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
+                      {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : !m.deleted_at && callIdFromMessage(m.content) ? <ChatCallCard streamId={callIdFromMessage(m.content)!} senderName={(m.sender_id === user.id ? profile?.username : other?.username) || "member"} /> : gifIdFromMessage(m.content) ? <GifMessage content={m.content} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
                       <MessageMeta sent={m.created_at} edited={m.edited_at} receipt={mine ? receiptState(m) : null} delivered={mine ? m.delivered_at : null} read={mine && m.read ? m.read_at : null}
                         open={infoId === m.id} onOpenChange={(v) => setInfoId(v ? m.id : null)} />
                     </div>

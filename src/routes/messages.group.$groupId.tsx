@@ -24,6 +24,8 @@ import { GroupMessageSearch } from "@/components/messaging/GroupMessageSearch";
 import { GroupAvatar, GroupPictureEditor } from "@/components/messaging/GroupAvatar";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
 import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
+import { ChatCallButton, ChatCallCard } from "@/components/messaging/ChatCall";
+import { callIdFromMessage } from "@/lib/chatCall";
 import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { isEmojiOnly } from "@/lib/messaging";
 import { useRealtimeChannel } from "@/lib/realtime";
@@ -209,6 +211,15 @@ function GroupChat() {
     setText(""); setReplyTo(null); setEditing(null);
     await loadThread();
   }
+  /** The call message is posted like any other message, so the group's own rules decide whether it is allowed. */
+  async function postCall(content: string) {
+    const r = await sendGroupMessage(groupDb, groupId, content);
+    if (!groupOutcome(r)) return false;
+    const sentId = r.status === "ok" ? (r.value as { id?: string }).id : undefined;
+    if (sentId) void notifyGroup({ data: { messageId: sentId } }).catch(() => {});
+    await loadThread();
+    return true;
+  }
   /** A sticker goes out at once as its own message; whatever is being typed stays in the box. */
   async function sendSticker(sticker: string) {
     if (sending || editing) return;
@@ -299,6 +310,7 @@ function GroupChat() {
             </span>
           </button>
           <div className="flex items-center gap-1">
+            {role && !invited && <ChatCallButton group name={info.name} people={active.filter((m) => m.user_id !== me && people[m.user_id]).map((m) => ({ id: m.user_id, username: people[m.user_id]!.username }))} onPost={postCall} />}
             {role && <Button size="icon" variant="ghost" title={tx("Search group messages")} aria-label={tx("Search group messages")} onClick={() => setSearchOpen(true)}><Search className="h-4 w-4" /></Button>}
             <Button size="icon" variant="ghost" onClick={() => setInfoOpen(true)} aria-label={tx("Group details")}><Info className="h-4 w-4" /></Button>
           </div>
@@ -355,6 +367,7 @@ function GroupChat() {
                           {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${gifIdFromMessage(parent.content) ? "GIF" : parent.content}`}</span>}
                           {m.attachment && (m.kind === "attachment" || m.kind === "voice")
                             ? <MessageAttachment message={m} scope="group" />
+                            : !m.deleted_at && m.kind === "text" && callIdFromMessage(m.content) ? <ChatCallCard streamId={callIdFromMessage(m.content)!} senderName={nameOf(m.sender_id)} />
                             : gif ? <GifMessage content={m.content} />
                             : <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, k) => p.mention ? <strong key={k} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={k}>{p.text}</span>)}</span>}
                           <MessagePostCard content={m.content} />
