@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeChannel } from "@/lib/realtime";
-import { loadGroupInbox, type GroupDb, type GroupSummary } from "@/lib/groupChat";
+import { loadGroupInbox, loadGroupMemberLimit, type GroupDb, type GroupSummary } from "@/lib/groupChat";
 
 export const groupDb = supabase as unknown as GroupDb;
 export type GroupInboxState = { status: "loading" | "ok" | "unavailable" | "error"; rows: GroupSummary[] };
@@ -32,4 +32,17 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
     .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `user_id=eq.${userId ?? ""}` } as never, soon)
     .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "chat_group_messages" } as never, soon));
   return { ...state, reload };
+}
+
+let groupsOn: Promise<boolean> | null = null;
+/** Whether Group Messaging is switched on for this site; asked once per visit so the Create menu never offers a dead option. */
+export function useGroupChatsOn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    groupsOn ??= loadGroupMemberLimit(groupDb).then((r) => r.status === "ok", () => false);
+    void groupsOn.then((v) => { if (live) setOn(v); });
+    return () => { live = false; };
+  }, []);
+  return on;
 }

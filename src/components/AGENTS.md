@@ -61,3 +61,4 @@
 - The bell and Notification Center share useNotifications plus the pure category/group/clearing rules in notificationCenter.ts; only read nonessential Social/Live notices are offered for clearing, while essential account, security and transaction notices stay available.
 - Saved Center reuses account-backed Marketplace hearts, show bookmarks and saved searches; its custom collections are explicitly device-local and account-keyed until the sync schema is separately approved, and unsupported save types must stay visibly unavailable rather than simulate success.
 
+- Group chats change only through the database steps in src/lib/groupChat.ts (screens never write group tables); every screen treats "unavailable" as switched off and says so, and Create Group Chat is a working option only when useGroupChatsOn confirms the feature exists, so no button leads to a dead end.

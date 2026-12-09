@@ -8,6 +8,7 @@ export type CreateOption = {
   /** Null while the feature behind it is not switched on; shown disabled, never as a working button. */
   to: string | null;
   hash?: string;
+  search?: Record<string, string>;
 };
 
 const ALL: readonly (CreateOption & { sellerOnly?: true })[] = [
@@ -18,13 +19,15 @@ const ALL: readonly (CreateOption & { sellerOnly?: true })[] = [
   { key: "flex", label: "Start Flex Live", hint: "Show off and chat, no selling", to: "/showoff" },
   { key: "auction", label: "Start Live Auction", hint: "Sell live and take bids", to: "/sell", sellerOnly: true },
   { key: "schedule", label: "Schedule a Show", hint: "Plan an upcoming live show", to: "/shows", sellerOnly: true },
-  { key: "group", label: "Create Group Chat", hint: "Not available yet", to: null },
+  { key: "group", label: "Create Group Chat", hint: "Private chat with several members", to: "/messages", search: { tab: "groups", new: "1" } },
 ];
 
 /** The options this member is allowed to see. Selling, auctions and show scheduling need an approved seller. */
-export function createOptions(who: { signedIn: boolean; isSeller: boolean }): CreateOption[] {
+/** Group chats are offered as a working option only once they are switched on; until then the option is shown disabled. */
+export function createOptions(who: { signedIn: boolean; isSeller: boolean; groupChats?: boolean }): CreateOption[] {
   if (!who.signedIn) return [];
-  return ALL.filter((o) => !o.sellerOnly || who.isSeller).map(({ sellerOnly: _s, ...o }) => o);
+  return ALL.filter((o) => !o.sellerOnly || who.isSeller).map(({ sellerOnly: _s, ...o }) =>
+    o.key === "group" && !who.groupChats ? { key: o.key, label: o.label, hint: "Not available yet", to: null } : o);
 }
 
 const HIDDEN_PREFIXES = ["/checkout", "/bazaar/checkout", "/live/", "/join-cam", "/studio", "/stories", "/auth", "/onboarding", "/reset-password"];

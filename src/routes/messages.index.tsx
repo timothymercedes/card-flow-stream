@@ -10,17 +10,35 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
 import { useInbox } from "@/hooks/useInbox";
+import { memberRoles } from "@/lib/memberRoles";
+import { useGroupInbox } from "@/hooks/useGroupChat";
+import { GroupInbox } from "@/components/messaging/GroupInbox";
 import { fetchMutualFollowIds } from "@/lib/inbox";
 import { usePresence } from "@/hooks/useConversationSignals";
 import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
 
-export const Route = createFileRoute("/messages/")({ component: Messages });
+export const Route = createFileRoute("/messages/")({
+  validateSearch: (search: Record<string, unknown>): { tab?: "groups" | "requests"; new?: "1" } => ({
+    ...(search["tab"] === "groups" || search["tab"] === "requests" ? { tab: search["tab"] } : {}),
+    ...(search["new"] === "1" ? { new: "1" as const } : {}),
+  }),
+  component: Messages,
+});
 
 function Messages() {
   const { user, profile } = useAuth();
   const nav = useNavigate();
   const notifyRequest = useServerFn(notifyMessageRequestFn);
-  const [tab, setTab] = useState<"chats" | "requests">("chats");
+  const search = Route.useSearch();
+  const tab: "chats" | "requests" | "groups" = search.tab ?? "chats";
+  const setTab = (next: "chats" | "requests" | "groups") => void nav({ to: "/messages", search: next === "chats" ? {} : { tab: next }, replace: true });
+  const groups = useGroupInbox(user?.id, "group-list");
+  const groupAlerts = groups.rows.reduce((n, g) => n + (g.status === "invited" ? 1 : g.muted ? 0 : g.unread), 0);
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => { if (!user) return setIsOwner(false); let live = true; void memberRoles(user.id).then((r) => { if (live) setIsOwner(r.includes("owner")); }); return () => { live = false; }; }, [user]);
+  const [groupCreate, setGroupCreate] = useState(false);
+  // The Create menu opens Messages with the new-group form already showing.
+  useEffect(() => { if (search.new === "1" && groups.status === "ok") { setGroupCreate(true); void nav({ to: "/messages", search: { tab: "groups" }, replace: true }); } }, [search.new, groups.status, nav]);
   const { threads, requests, reload: load } = useInbox(user?.id, "dm-list");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
@@ -138,6 +156,9 @@ function Messages() {
         </div>
         <div className="sticky top-0 z-20 -mx-4 mb-3 flex gap-1 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
           <button onClick={() => setTab("chats")} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "chats" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>Chats</button>
+          <button onClick={() => setTab("groups")} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "groups" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
+            Groups {groupAlerts > 0 && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] text-live-foreground">{groupAlerts > 99 ? "99+" : groupAlerts}</span>}
+          </button>
           <button onClick={() => setTab("requests")} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "requests" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
             Requests {requests.length > 0 && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] text-live-foreground">{requests.length}</span>}
           </button>
@@ -145,7 +166,9 @@ function Messages() {
 
 
 
-        {tab === "chats" ? (
+        {tab === "groups" ? (
+          <GroupInbox userId={user.id} isOwner={isOwner} inbox={groups} reload={groups.reload} createOpen={groupCreate} onCreateOpen={setGroupCreate} />
+        ) : tab === "chats" ? (
           <>
             <div className="mb-3">
               <button onClick={() => { setFindOpen((v) => !v); setFound(null); }} className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border hover:text-foreground">

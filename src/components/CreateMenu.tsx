@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useGroupChatsOn } from "@/hooks/useGroupChat";
+import { tx } from "@/lib/phase2Text";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Clapperboard, Lock, PenSquare, Plus, Radio, Sparkles, Tag, Users, type LucideIcon } from "lucide-react";
@@ -18,7 +20,7 @@ function Row({ option, onPick }: { option: CreateOption; onPick?: () => void }) 
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/30"><Icon className="h-4 w-4" aria-hidden="true" /></span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold">{t(`create.${option.key}`, option.label)}</span>
-        <span className="block truncate text-xs text-muted-foreground">{t(`create.${option.key}Hint`, option.hint)}</span>
+        <span className="block truncate text-xs text-muted-foreground">{option.key === "group" && option.to ? tx(option.hint) : t(`create.${option.key}Hint`, option.hint)}</span>
       </span>
     </>
   );
@@ -26,7 +28,7 @@ function Row({ option, onPick }: { option: CreateOption; onPick?: () => void }) 
     return <div aria-disabled="true" className="flex w-full items-center gap-3 rounded-lg p-2 opacity-55">{body}<span className="ml-auto shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{t("create.soon")}</span></div>;
   }
   return (
-    <Link to={option.to as never} {...(option.hash ? { hash: option.hash } : {})} preload={false} {...(onPick ? { onClick: onPick } : {})} className="flex w-full items-center gap-3 rounded-lg p-2 hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden">
+    <Link to={option.to as never} {...(option.hash ? { hash: option.hash } : {})} {...(option.search ? { search: option.search as never } : {})} preload={false} {...(onPick ? { onClick: onPick } : {})} className="flex w-full items-center gap-3 rounded-lg p-2 hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden">
       {body}
     </Link>
   );
@@ -39,7 +41,8 @@ function Row({ option, onPick }: { option: CreateOption; onPick?: () => void }) 
 export function CreateMenu({ isSeller }: { isSeller: boolean }) {
   const [sheet, setSheet] = useState(false);
   const { t } = useTranslation();
-  const options = createOptions({ signedIn: true, isSeller });
+  const groupChats = useGroupChatsOn();
+  const options = createOptions({ signedIn: true, isSeller, groupChats });
   return (
     <>
       <div className="hidden md:block">

@@ -145,6 +145,7 @@ import { Route as BazaarProductsIdRouteImport } from './routes/bazaar.products.$
 import { Route as BazaarStoresSlugRouteImport } from './routes/bazaar.stores.$slug'
 import { Route as JoinCamStreamIdTokenRouteImport } from './routes/join-cam.$streamId.$token'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
+import { Route as MessagesGroupGroupIdRouteImport } from './routes/messages.group.$groupId'
 import { Route as PostKindIdRouteImport } from './routes/post.$kind.$id'
 import { Route as ShowsIdEditRouteImport } from './routes/shows.$id.edit'
 import { Route as ApiPublicHooksAuctionEndingRouteImport } from './routes/api/public/hooks/auction-ending'
@@ -855,6 +856,11 @@ const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   path: '/lovable/email/events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MessagesGroupGroupIdRoute = MessagesGroupGroupIdRouteImport.update({
+  id: '/messages/group/$groupId',
+  path: '/messages/group/$groupId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PostKindIdRoute = PostKindIdRouteImport.update({
   id: '/post/$kind/$id',
   path: '/post/$kind/$id',
@@ -1119,6 +1125,7 @@ export interface FileRoutesByFullPath {
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
+  '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
@@ -1277,6 +1284,7 @@ export interface FileRoutesByTo {
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
+  '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders': typeof BazaarOrdersIndexRoute
@@ -1438,6 +1446,7 @@ export interface FileRoutesById {
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
+  '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
@@ -1600,6 +1609,7 @@ export interface FileRouteTypes {
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
+    | '/messages/group/$groupId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders/'
@@ -1758,6 +1768,7 @@ export interface FileRouteTypes {
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
+    | '/messages/group/$groupId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders'
@@ -1918,6 +1929,7 @@ export interface FileRouteTypes {
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
+    | '/messages/group/$groupId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders/'
@@ -2052,6 +2064,7 @@ export interface RootRouteChildren {
   BazaarStoresSlugRoute: typeof BazaarStoresSlugRoute
   JoinCamStreamIdTokenRoute: typeof JoinCamStreamIdTokenRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
+  MessagesGroupGroupIdRoute: typeof MessagesGroupGroupIdRoute
   PostKindIdRoute: typeof PostKindIdRoute
   BazaarOrdersIndexRoute: typeof BazaarOrdersIndexRoute
   ApiPublicHooksAuctionEndingRoute: typeof ApiPublicHooksAuctionEndingRoute
@@ -3030,6 +3043,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/messages/group/$groupId': {
+      id: '/messages/group/$groupId'
+      path: '/messages/group/$groupId'
+      fullPath: '/messages/group/$groupId'
+      preLoaderRoute: typeof MessagesGroupGroupIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/post/$kind/$id': {
       id: '/post/$kind/$id'
       path: '/post/$kind/$id'
@@ -3397,6 +3417,7 @@ const rootRouteChildren: RootRouteChildren = {
   BazaarStoresSlugRoute: BazaarStoresSlugRoute,
   JoinCamStreamIdTokenRoute: JoinCamStreamIdTokenRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
+  MessagesGroupGroupIdRoute: MessagesGroupGroupIdRoute,
   PostKindIdRoute: PostKindIdRoute,
   BazaarOrdersIndexRoute: BazaarOrdersIndexRoute,
   ApiPublicHooksAuctionEndingRoute: ApiPublicHooksAuctionEndingRoute,
