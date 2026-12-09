@@ -1,13 +1,14 @@
 import { SaveItemButton } from "@/components/SaveItemButton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronUp, Loader2, MessageCircle, Pause, Play, Share2, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, ChevronUp, EyeOff, Loader2, MessageCircle, Pause, Play, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { FollowButton } from "@/components/FollowButton";
 import { SocialEngagement } from "@/components/SocialEngagement";
 import { PostRepostButton, PostShareSheet } from "@/components/PostShare";
 import { supabase } from "@/integrations/supabase/client";
 import { captionParts, type FeedReason, type Reel } from "@/lib/reels";
 import { reelCategoryLabel } from "@/lib/reelCategories";
+import { tx } from "@/lib/phase2Text";
 
 export type PlayerReel = Reel & { reason?: FeedReason; matched?: string[] };
 const WINDOW = 6;
@@ -45,7 +46,7 @@ function reasonText(reel: PlayerReel) {
   return null;
 }
 
-function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, viewer }: { reel: PlayerReel; active: boolean; near: boolean; muted: boolean; onMute: () => void; onComments: () => void; onShare: () => void; viewer: string | undefined }) {
+function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, onHide, viewer }: { reel: PlayerReel; active: boolean; near: boolean; muted: boolean; onMute: () => void; onComments: () => void; onShare: () => void; onHide?: (() => void) | undefined; viewer: string | undefined }) {
   const video = useRef<HTMLVideoElement>(null);
   const media = useReelVideo(reel.mediaId, viewer, near);
   const [paused, setPaused] = useState(false);
@@ -85,6 +86,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, view
           {!reel.mine && viewer && <PostRepostButton rail source="personal" postId={reel.postId} enabled={near} className={rail} />}
           {near && <SaveItemButton rail source="reel" itemId={reel.id} className={rail} />}
           <button type="button" aria-label="Share" onClick={onShare} className={rail}><Share2 className="h-5 w-5" /></button>
+          {!reel.mine && viewer && onHide && <button type="button" data-testid="reel-hide" aria-label={tx("Hide this post")} title={tx("Hide this post")} onClick={onHide} className={rail}><EyeOff className="h-5 w-5" /></button>}
         </div>
         <div className="absolute inset-x-0 bottom-0 h-1 bg-foreground/15" aria-hidden="true"><div className="h-full bg-primary" style={{ width: `${Math.round(progress * 100)}%` }} /></div>
       </div>
@@ -96,7 +98,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, view
  * Vertical swipe player. Only a few reels are on the page at a time, only the current one and its two
  * neighbours download, and a reel that leaves the screen stops playing and stops downloading.
  */
-export function ReelPlayer({ reels, viewer, startAt, onWatched, onNearEnd, footer }: { reels: PlayerReel[]; viewer: string | undefined; startAt?: string | undefined; onWatched?: (id: string) => void; onNearEnd?: () => void; footer?: ReactNode }) {
+export function ReelPlayer({ reels, viewer, startAt, onWatched, onNearEnd, onHide, footer }: { reels: PlayerReel[]; viewer: string | undefined; startAt?: string | undefined; onWatched?: (id: string) => void; onNearEnd?: () => void; onHide?: (reel: PlayerReel) => void; footer?: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
   const start = Math.max(0, startAt ? reels.findIndex((r) => r.id === startAt || r.postId === startAt) : 0);
   const [index, setIndex] = useState(start);
@@ -146,7 +148,7 @@ export function ReelPlayer({ reels, viewer, startAt, onWatched, onNearEnd, foote
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scroller} data-testid="reels-scroller" className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
-        {visible.map((r, i) => <ReelCard key={r.id} reel={r} active={i === index && !comments && !sharing} near={Math.abs(i - index) <= 1} muted={muted} onMute={() => setMuted((m) => !m)} onComments={() => setComments(r)} onShare={() => setSharing(r)} viewer={viewer} />)}
+        {visible.map((r, i) => <ReelCard key={r.id} reel={r} active={i === index && !comments && !sharing} near={Math.abs(i - index) <= 1} muted={muted} onMute={() => setMuted((m) => !m)} onComments={() => setComments(r)} onShare={() => setSharing(r)} onHide={onHide ? () => onHide(r) : undefined} viewer={viewer} />)}
         {footer}
       </div>
       <div className="absolute right-3 top-1/2 hidden -translate-y-1/2 flex-col gap-2 lg:flex">

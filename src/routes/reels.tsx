@@ -1,4 +1,4 @@
-import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { useHidePost } from "@/hooks/useHidePost";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -74,7 +74,8 @@ function daySeed(userId: string | undefined) {
 
 function ReelsPage() {
   const { user, profile, loading } = useAuth();
-  const { preferences } = useDiscoveryPreferences();
+  // The same private hide list as the Community Feed: a Reel hidden here is hidden there too.
+  const { preferences, isHidden, setHidden } = useHidePost();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const tab: TabKey = TABS.some((t) => t.key === search.tab) ? (search.tab as TabKey) : "foryou";
@@ -120,7 +121,8 @@ function ReelsPage() {
   const seed = useMemo(() => daySeed(user?.id), [user?.id]);
   const followIds = following.data ?? [];
   const ordered: PlayerReel[] = useMemo(() => {
-    const eligible = all.filter(r => discoveryAllowed(preferences, r.caption, [], tab === "search" || (tab === "categories" && !!topic)));
+    // Hidden Reels stay out of every browsing tab; an intentional search still finds them, and a member's own are never hidden.
+    const eligible = all.filter(r => (r.mine || !isHidden(r.postId)) && discoveryAllowed(preferences, r.caption, [], tab === "search" || (tab === "categories" && !!topic)));
     if (tab === "foryou") return forYouFeed(eligible, { interests: preferences.enabled ? applied : [], following: followIds, seen, seed });
     if (tab === "following") return followingFeed(eligible, followIds);
     if (tab === "explore") return exploreFeed(eligible, followIds, seen);
@@ -200,7 +202,7 @@ function ReelsPage() {
               {loadMore}
             </div>
           ) : empty ? <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-0">{empty}</div>
-            : <ReelPlayer key={view} reels={list} viewer={user?.id} onWatched={(id) => watched.current.add(id)} onNearEnd={more} />}
+            : <ReelPlayer key={view} reels={list} viewer={user?.id} onWatched={(id) => watched.current.add(id)} onNearEnd={more} onHide={user ? (r) => setHidden(r.postId, true) : undefined} />}
           <aside className="hidden w-64 shrink-0 space-y-3 overflow-y-auto pb-4 lg:block">
             <section aria-label="Trending topics" className="pb-panel p-4">
               <h2 className="mb-2 flex items-center gap-1.5 text-sm font-black"><Flame className="h-4 w-4 text-live" />Trending topics</h2>

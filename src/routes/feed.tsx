@@ -1,4 +1,3 @@
-import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -37,9 +36,8 @@ import { FeedCaption } from '@/components/FeedCaption';
 import { FeedPhotoItem } from '@/components/FeedPhotoItem';
 import { Input } from '@/components/ui/input';
 import { RefreshCw, Search, Clapperboard, EyeOff } from 'lucide-react';
-import { hidePost, isHiddenPost, unhidePost } from '@/lib/discoveryPreferences';
-import { normalizeHistory } from '@/lib/activityHistory';
-import { writeSynced } from '@/lib/accountSync';
+import { isHiddenPost } from '@/lib/discoveryPreferences';
+import { useHidePost } from '@/hooks/useHidePost';
 import { LevelProgressCard } from '@/components/LevelProgressCard';
 import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
@@ -60,15 +58,8 @@ type HypePost = { id: string; title: string; body: string; category: string | nu
 
 function Feed() {
   const { user, profile } = useAuth();
-  const { preferences, history: activity, save: saveActivity } = useDiscoveryPreferences();
-  // "Hide this post" is a private choice kept with the member's other discovery preferences; it changes only their own feed.
-  function setHidden(postId: string, hide: boolean) {
-    const next = normalizeHistory({ ...activity, discovery: hide ? hidePost(preferences, postId) : unhidePost(preferences, postId) });
-    saveActivity(next);
-    // Sent to the account at once as well, so leaving the page straight after hiding never loses the choice.
-    if (user) void writeSynced(supabase, user.id, "activity", next).catch(() => {});
-    if (hide) toast.message(tx("Post hidden from your feed"), { action: { label: tx("Undo"), onClick: () => setHidden(postId, false) } });
-  }
+  // One private hide list shared with Reels; it changes only this member's own view.
+  const { preferences, setHidden } = useHidePost();
   const { requireAuth } = useAuthGate();
   const nav = useNavigate();
   const { q = '' } = Route.useSearch();
@@ -308,6 +299,8 @@ function Feed() {
       if (!matchesFeedSearch(text, debouncedSearch)) return false;
       if (view !== "mine" && !discoveryAllowed(preferences, text, item.kind === "hype" ? [item.data.category] : [], !!debouncedSearch.trim())) return false;
       if (view !== "mine" && !debouncedSearch.trim() && (item.kind === "post" || item.kind === "profile") && isHiddenPost(preferences, item.data.id)) return false;
+      // A repost of a post this member hid stays hidden too, unless it is their own repost.
+      if (view !== "mine" && !debouncedSearch.trim() && item.kind === "repost" && !item.data.entry.mine && isHiddenPost(preferences, item.data.entry.postId)) return false;
       if (view === 'mine') return item.kind !== 'hype' && item.data.user_id === user?.id;
       return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
     });
