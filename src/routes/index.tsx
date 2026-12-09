@@ -96,7 +96,7 @@ function Home() {
   const body = (key: HomeSectionKey) => {
     switch (key) {
       case "stories": return fx ? (
-        <div className="no-scrollbar flex gap-3 overflow-x-auto" role="list" aria-label="Sample stories" data-testid="sample-stories">
+        <div className="home-rail no-scrollbar flex gap-3 overflow-x-auto" role="list" aria-label="Sample stories" data-testid="sample-stories">
           {fx.stories.map((st) => (
             <div key={st.username} role="listitem" className="flex shrink-0 flex-col items-center gap-1">
               <span className={`flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 ${st.unread ? "border-gold" : "border-border"}`}>

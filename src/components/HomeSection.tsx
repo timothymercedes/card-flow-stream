@@ -9,7 +9,7 @@ export const HOME_CARD_GRID = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-col
 
 /**
  * A Home rail: one line of cards that scrolls sideways inside its section on every screen size (swipe on
- * phones, trackpad or the section's arrow buttons on computers). It never wraps into more rows and never
+ * phones, trackpad or the arrow buttons standing on either side of the row on computers). It never wraps into more rows and never
  * widens the page. HomeSection finds it by the home-rail marker and shows the arrows when there is more.
  */
 export const HOME_RAIL = 'home-rail no-scrollbar flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-1 *:shrink-0 *:snap-start lg:gap-4';
@@ -113,7 +113,8 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
     : accent === 'live' ? 'bg-live/10 text-live ring-live/25' : 'bg-primary/10 text-primary ring-primary/25';
   const bodyRef = useRef<HTMLDivElement>(null);
   const { edges, move } = useRailEdges(bodyRef);
-  const arrow = 'hidden h-8 w-8 items-center justify-center rounded-full border border-border text-primary transition-colors hover:border-primary/60 hover:bg-primary/10 disabled:opacity-35 disabled:hover:bg-transparent md:inline-flex';
+  const arrow = 'hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-primary/50 bg-card text-primary shadow-md transition-colors hover:border-primary hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-primary disabled:invisible md:inline-flex';
+  const more = edges.left || edges.right;
   return (
     <section id={id} className={`home-band scroll-mt-4 ${collapsed ? 'hidden' : ''}`} data-tour={dataTour} style={shade === undefined ? undefined : { background: shade ? 'var(--surface-1)' : 'var(--background)' }}>
       <div className={`mx-auto w-full max-w-7xl px-4 lg:px-6 ${compact ? 'py-4' : 'py-6 lg:py-7'}`}>
@@ -127,12 +128,6 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {(edges.left || edges.right) && (
-                <>
-                  <button type="button" className={arrow} disabled={!edges.left} onClick={() => move(-1)} aria-label={`Scroll ${title} left`} data-testid="rail-prev"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
-                  <button type="button" className={arrow} disabled={!edges.right} onClick={() => move(1)} aria-label={`Scroll ${title} right`} data-testid="rail-next"><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
-                </>
-              )}
               {action ?? (to && (
                 <Link to={to} {...(search ? { search: search as never } : {})} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/60 hover:bg-primary/10">
                   {seeAllLabel} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -141,7 +136,12 @@ export function HomeSection({ title, subtitle, to, show = true, icon: Icon, acce
             </div>
           </div>
         )}
-        <div ref={bodyRef} className="min-w-0"><RailEndContext.Provider value={to && endLabel ? { to, label: endLabel, ...(search ? { search } : {}) } : null}>{children}</RailEndContext.Provider></div>
+        {/* The arrows stand still beside the row, outside the cards; the row scrolls between them. Phones swipe. */}
+        <div className="flex items-center md:gap-3" data-testid="rail-frame">
+          {more && <button type="button" className={arrow} disabled={!edges.left} onClick={() => move(-1)} aria-label={`Scroll ${title} left`} data-testid="rail-prev"><ChevronLeft className="h-6 w-6" aria-hidden="true" /></button>}
+          <div ref={bodyRef} className="min-w-0 flex-1"><RailEndContext.Provider value={to && endLabel ? { to, label: endLabel, ...(search ? { search } : {}) } : null}>{children}</RailEndContext.Provider></div>
+          {more && <button type="button" className={arrow} disabled={!edges.right} onClick={() => move(1)} aria-label={`Scroll ${title} right`} data-testid="rail-next"><ChevronRight className="h-6 w-6" aria-hidden="true" /></button>}
+        </div>
       </div>
     </section>
   );
