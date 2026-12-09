@@ -1079,6 +1079,13 @@
       "when": 1796786250826,
       "tag": "0153_messaging_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796787311231,
+      "tag": "0154_arena_retirement_write_lock",
+      "breakpoints": true
     }
   ]
 }

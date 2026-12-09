@@ -8,7 +8,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 
-export function DepartmentInterestPicker({onDone, onSkip, onboarding = false}: {onDone?: () => void; onSkip?: () => void; onboarding?: boolean}) {
+/** `completes` marks personalization as done on the account, which also removes the Home banner on every device. */
+export function DepartmentInterestPicker({onDone, onSkip, onboarding = false, completes = true}: {onDone?: () => void; onSkip?: () => void; onboarding?: boolean; completes?: boolean}) {
   const {user, profile} = useAuth();
   const [picked, setPicked] = useState<string[]>(onboarding ? [] : interestDepartments(profile?.interests));
   const [busy, setBusy] = useState(false);
@@ -16,7 +17,7 @@ export function DepartmentInterestPicker({onDone, onSkip, onboarding = false}: {
     if (!user || busy) return;
     setBusy(true);
     const interests = onboarding ? picked : mergeDepartmentInterests(profile?.interests ?? [], picked);
-    const {error} = await supabase.from('profiles').update({interests, ...(onboarding ? {onboarding_completed:true} : {})}).eq('id',user.id);
+    const {error} = await supabase.from('profiles').update({interests, ...(onboarding || completes ? {onboarding_completed:true} : {})}).eq('id',user.id);
     setBusy(false);
     if (error) {toast.error('Your interests could not be saved. Please try again.'); return;}
     toast.success('Interests saved');

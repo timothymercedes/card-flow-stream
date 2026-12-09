@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { noteVisit } from "@/lib/onboardingBanner";
 import { usePresenceHeartbeat } from "@/hooks/useConversationSignals";
 import {
   Home, Radio, Store, Lock, MessageCircle, User, Package, Newspaper, Sparkles,
@@ -85,6 +86,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const nav = useNavigate();
   const { user, profile, signOut } = useAuth();
   usePresenceHeartbeat(user?.id);
+  useEffect(() => { noteVisit(loc.pathname); }, [loc.pathname]); // feeds the optional Home banner's "has explored" rule
   const onMessages = loc.pathname.startsWith("/messages");
   const onReels = loc.pathname === "/reels";
   // The cart's totals sit at the right edge; the floating buttons would cover the amounts on phones.

@@ -11,6 +11,7 @@ import { useNearViewport } from "@/hooks/useNearViewport";
 import { HOME_SECTION_LABEL, visibleHomeSections, type HomeSectionKey } from "@/lib/homeLayout";
 import { HomeSection, HomeNote } from "@/components/HomeSection";
 import { HomeIntro } from "@/components/HomeIntro";
+import { PersonalizeBanner } from "@/components/PersonalizeBanner";
 import { HomeSocialPreview } from "@/components/HomeSocialPreview";
 import { HomeRecentlySold } from "@/components/HomeDiscoveryRows";
 import { HomeMarketNew, HomePbHub, HomePublicVault, HomeTrendingMarket } from "@/components/HomeRows";
@@ -109,13 +110,9 @@ function Home() {
             <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
               <Link to="/appearance"><SlidersHorizontal className="h-4 w-4" /> Customize Home</Link>
             </Button>
-            {profile && interests.length === 0 && (
-              <Link to="/onboarding" className="col-span-2 flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 p-2.5 text-xs font-semibold text-primary">
-                <Sparkles className="h-4 w-4" /> {t("home.personalize_cta")}
-              </Link>
-            )}
           </div>
         ) : <HomeIntro />}
+        <PersonalizeBanner />
 
         {fx && (
           <div className="mx-auto w-full max-w-7xl px-4 pb-3 lg:px-6" data-testid="sample-banner">

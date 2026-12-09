@@ -5,8 +5,8 @@ describe("authentication completion", () => {
   it("keeps unconfirmed signups out of onboarding", () => {
     expect(signupNextStep(null)).toBe("confirm-email");
   });
-  it("allows onboarding only with a signup session", () => {
-    expect(signupNextStep({ user: { id: "collector" } })).toBe("onboarding");
+  it("lets a new member with a session straight into the site", () => {
+    expect(signupNextStep({ user: { id: "collector" } })).toBe("home");
   });
   it("retains same-origin destinations and filters", () => {
     expect(safeAuthReturnTo("/vault?category=sports", "https://pullbidlive.com")).toBe("/vault?category=sports");

@@ -266,7 +266,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       return;
     }
     toast.success("Account created!");
-    nav({ to: "/onboarding" });
+    nav({ to: "/" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Signup failed. Please try again.");
     } finally { setLoading(false); }

@@ -7,8 +7,9 @@ export function safeAuthReturnTo(raw: string | undefined, origin: string): strin
   } catch { return "/"; }
 }
 
-export function signupNextStep(session: unknown): "confirm-email" | "onboarding" {
-  return session ? "onboarding" : "confirm-email";
+/** A new member with a session goes to Home like everyone else; personalization is offered later, never forced. */
+export function signupNextStep(session: unknown): "confirm-email" | "home" {
+  return session ? "home" : "confirm-email";
 }
 
 export const OAUTH_RETURN_KEY = "pullbidlive.oauthReturnTo";

@@ -1,4 +1,4 @@
-# PB Arena retirement — database write-lock (awaiting owner approval)
+# PB Arena retirement — database write-lock (applied Dec 9 2026 as migration 0154 after owner approval)
 
 What it does: removes browsers' permission to add, change or delete Arena records (11 tables). Reading is unchanged, so each member still sees their own history on the retirement page. No record, table, rule or function is removed.
 
