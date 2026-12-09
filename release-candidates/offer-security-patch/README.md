@@ -143,3 +143,15 @@ it is not a production recovery option because restoring old permissions would r
 - **Set-completion reward wheel**: already drawn inside the database, one spin per completed set; unchanged.
 - **Nine isolated payment tests**: they refuse to run unless the backend is a private local copy; this
   workspace is connected to the shared database, so they were correctly refused and remain skipped.
+
+## Applied to the live database — Dec 9 2026, 00:25 UTC (owner approved "Yes, apply it now")
+
+- **Applied:** parts 1, 2, 4, 5, 8, 9 as `drizzle/migrations/0146` (identical to the rehearsed files, comments aside).
+  Before/after: every existing record count unchanged (8 orders, 3 offers, 18 giveaways, 14 receipts, 6 cancellation
+  requests, 1 tip, 8 spins); the six existing functions the package relies on byte-for-byte unchanged; +6 guard
+  functions and +6 triggers only; no browser role can call the guards directly.
+- **Held:** parts 3, 10, 6, 7, 11. Read from the public site's own files on Dec 9: it does not yet contain app
+  changes A–D (`draw_giveaway_winner`, `spin_live_wheel`, `spin_break_wheel` absent). Applying these five before
+  the site is published would make the public Giveaway Draw and Break reveal refuse. They wait on the owner's
+  publish decision; apply in the order 3, 10, 6, 7, 11 right after publishing.
+- Not exercised on screen: no forged write was attempted against real records.

@@ -284,3 +284,16 @@ Functional implementations, backend integrations, database requirements and secu
 
 ### Still closed until the Owner approves live database changes (already prepared and tested in isolation)
 offer-security-patch (emergency security package, 11 parts), master-platform (Phase 1 schema 01–11), recently-sold, listing-availability (approval package entry 2).
+
+## Security package — live status (Dec 9, 00:25 UTC)
+
+| Part | Protection | Status |
+| --- | --- | --- |
+| 1 | Offers | **Live** |
+| 2 | Marketplace bids | **Live** |
+| 4 | Live tips | **Live** |
+| 5 | Insurance claims | **Live** |
+| 8 | Cancellation requests | **Live** |
+| 9 | Live sale receipts | **Live** |
+| 3, 10, 6 | Giveaway draw, prize orders, redraws | Tested in isolation; held until the site is published (public Draw button would stop otherwise) |
+| 7, 11 | Prize wheel, Break Wheel | Tested in isolation; held for the same reason |
