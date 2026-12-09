@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { isMissingDrawFunction } from "@/lib/giveawayDraw";
 import { GiveawayRedrawRequest } from "@/components/GiveawayRedrawRequest";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -184,11 +183,11 @@ export function LiveGiveaway({
   async function startDraw() {
     if (!isSeller || !giveaway) return;
     if (entries.length === 0) return toast.error("No entries yet");
-    await supabase.from("giveaways").update({ status: "drawing", closed_at: new Date().toISOString() }).eq("id", giveaway.id);
+    const closing = await supabase.from("giveaways").update({ status: "drawing", closed_at: new Date().toISOString() }).eq("id", giveaway.id);
+    if (closing.error) return toast.error(closing.error.message);
     setTimeout(async () => {
       const giveawayId = giveaway.id;
-      // The winner is drawn by the database (one draw, among real entrants). Until that step is approved
-      // on the live site the function does not exist there, and only then is the earlier draw used.
+      // The winner is drawn by the database (one draw, among real entrants); this screen never picks one.
       type DrawResult = { ok?: boolean; winner_id?: string | null };
       const drawn = await (supabase.rpc as unknown as (fn: string, args: Record<string, string>) => Promise<{ data: DrawResult | null; error: { code?: string; message: string } | null }>)(
         "draw_giveaway_winner", { _giveaway_id: giveawayId },
@@ -196,16 +195,6 @@ export function LiveGiveaway({
       let pick: { user_id: string | null } | undefined;
       if (!drawn.error) {
         pick = { user_id: drawn.data?.winner_id ?? null };
-      } else if (isMissingDrawFunction(drawn.error)) {
-        const pool = [...entries];
-        const chosen = pool[Math.floor(Math.random() * pool.length)];
-        pick = { user_id: chosen?.user_id ?? null };
-        await supabase.from("giveaways").update({
-          status: "complete",
-          winner_id: chosen?.user_id || null,
-          winner_username: chosen?.username || null,
-          drawn_at: new Date().toISOString(),
-        }).eq("id", giveawayId);
       } else {
         toast.error("The draw could not be completed. Please try again.");
         return;
@@ -241,7 +230,8 @@ export function LiveGiveaway({
   async function clearGiveaway() {
     if (!isSeller || !giveaway) return;
     if (!confirm("End this giveaway? Entries will be lost.")) return;
-    await supabase.from("giveaways").update({ status: "complete" }).eq("id", giveaway.id);
+    const ended = await supabase.from("giveaways").update({ status: "complete" }).eq("id", giveaway.id);
+    if (ended.error) toast.error(ended.error.message);
   }
 
   async function ensureFollow(): Promise<boolean> {

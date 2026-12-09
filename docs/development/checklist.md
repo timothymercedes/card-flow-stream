@@ -309,3 +309,23 @@ Two requirements added to the 37 (now 39). Status labels from now on: Not starte
 Colour rule updated by this directive: gold for branding, headings, prices, selected navigation and highlights; green for transactional buttons and successful transaction statuses; gold-outlined secondary actions; red for errors/destructive. Platform-wide pass still owed (P2-15).
 A-1 / A-2 other places read and brought in line (Dec 9 00:57 UTC): Home "PB Hub" section heading and the Explore PullBid Live tile used a storefront/box icon and now use the same stacked-card icon; phone bottom bar selected tab is gold like the computer header; More menu, phone shortcuts and the Marketplace hero pills already matched. Level and XP elsewhere (Rewards page, collector showcase on profiles) are the progression screens themselves and were left as they are. Checked in a signed-in browser on Home and at phone width.
 
+## Security protections — verification against the live database and the Preview screens (Dec 9, 01:00 UTC)
+Method: (1) every Preview screen that writes to a protected record was read against the live rule for that record; (2) a self-undoing test acted as a real buyer and a real seller and attempted 21 forbidden changes against real records — the test always ends by undoing itself, so nothing was changed.
+
+| Part | Protection | Forbidden attempts (live) | Preview screen vs the live rule | Legitimate action tried on screen |
+|---|---|---|---|---|
+| 1 | Offers | Seller declining an already-accepted offer: refused. Buyer rewriting own offer amount / reopening it: record not reachable for change | Make Offer sends a pending offer to the listing's seller with 1/2/6/12/24 h; Decline changes status only; Accept goes through the reviewed step — all match | Not yet (needs a second test member) |
+| 2 | Marketplace bids | Writing a bid row directly: refused | No screen writes bid rows directly; bids go through the Bid step | Not yet |
+| 3 | Giveaway server draw | Host writing a winner: refused; reopening a finished giveaway: refused | Draw calls the server draw; the old in-browser draw was REMOVED from the Preview code Dec 9 (it could never run again, and the server alone must pick) | Not yet (needs a private test show) |
+| 4 | Live tips | Buyer marking own tip paid: refused; host: record not reachable for change | Tips are written only by the payment server code | Not yet (test-mode payment) |
+| 5 | Insurance claims | Writing a claim row directly without a valid order: refused | Claims are written by server code | Not yet |
+| 6 | Giveaway redraw approvals | Writing a redraw request row directly: refused (no access) | Request, withdraw, decide and approver list all use the reviewed steps | Not yet |
+| 7 | Prize Wheel | Host choosing the landing slot: refused; host writing a winner: refused; member writing a result: refused; editing/deleting a recorded result: not reachable | Spin and result use the server steps; the old in-browser spin and result code was REMOVED Dec 9; wheel setup buttons (add/remove slot, speed, shuffle, reset, keep/remove) now show the real reason when the server refuses instead of a false success | Not yet (needs a private test show) |
+| 8 | Cancellation requests | Requester reopening a finished request: refused | Request, message, withdraw, decline, accept (after the order is really cancelled) and escalate all match the rule | Not yet |
+| 9 | Live sale receipts | Buyer editing / deleting a receipt: not reachable for change; rule refuses any browser write | No screen writes receipts | n/a (written by the server after a verified sale) |
+| 10 | Giveaway prize orders | Writing a prize-order marker: refused (no access) | Prize order is created by the reviewed step after the server draw | Not yet |
+| 11 | Break Wheel | Writing a Break Wheel draw: refused (no access) | Reveal, read, settle and dismiss use the protected steps only | Not yet (needs a private test show with paid test slots) |
+
+Result: 21 of 21 forbidden attempts were refused or could not reach the record; none succeeded. Status per the directive's labels: all 11 **Applied to the live database**; unauthorized manipulation **verified refused on the live database**; legitimate actions **not yet tried on screen** (they create real offers, bids, tips, draws and orders, so they need test members inside a private test show; the beta invite screen stopped the earlier test member). Public site: Giveaway Draw, prize wheel and Break reveal stay refused until the Owner publishes.
+Not probed: a member inserting a $0 order by hand (prize-order rule), and changing Break result fields on a show record.
+

@@ -86,7 +86,7 @@ import {
   type ShippingPresetKey,
 } from "@/lib/shippingPresets";
 import { estimateShippingAndImportFees } from "@/lib/shippingEstimate";
-import { SpinWheel, weightedPick, type WheelSlot } from "@/components/SpinWheel";
+import { SpinWheel, type WheelSlot } from "@/components/SpinWheel";
 import { callDatabaseStep, databaseStepMessage, isMissingDatabaseStep } from "@/lib/databaseStep";
 import { LiveGiveaway } from "@/components/LiveGiveaway";
 import { ViewerGiveawayJoin } from "@/components/ViewerGiveawayJoin";
@@ -2931,28 +2931,22 @@ function LiveDetail() {
   async function removeWheelSlot(slotId: string) {
     if (wheel?.is_spinning) return toast.error("Wheel is locked while spinning");
     if (wheel?.is_locked) return toast.error("Wheel is locked — reset it to edit");
-    await supabase.from("wheel_slots").delete().eq("id", slotId);
+    const { error } = await supabase.from("wheel_slots").delete().eq("id", slotId);
+    if (error) toast.error(error.message);
   }
 
   async function updateWheelSpeed(spin_speed: "5" | "10" | "15") {
     if (!wheel || !isSeller) return;
-    await supabase.from("spin_wheels").update({ spin_speed }).eq("id", wheel.id);
+    const { error } = await supabase.from("spin_wheels").update({ spin_speed }).eq("id", wheel.id);
+    if (error) toast.error(error.message);
   }
   async function toggleViewerSpin() {
     if (!wheel || !isSeller) return;
-    await supabase
+    const { error } = await supabase
       .from("spin_wheels")
       .update({ viewer_can_spin: !wheel.viewer_can_spin })
       .eq("id", wheel.id);
-  }
-
-  function spinDurationMs(speed: string): number {
-    const n = Number(speed);
-    if (n === 5 || n === 10 || n === 15) return n * 1000;
-    // back-compat for old 'slow'/'normal'/'fast' values
-    if (speed === "slow") return 15000;
-    if (speed === "fast") return 5000;
-    return 10000;
+    if (error) toast.error(error.message);
   }
 
   // 🆕 Shuffle slot order on the wheel
@@ -2960,15 +2954,18 @@ function LiveDetail() {
     if (!wheel || !isSeller) return;
     if (wheel.is_spinning) return toast.error("Wheel is locked while spinning");
     if (wheel.pending_decision_slot_id) return toast.error("Decide on the last winner first");
+    if (wheel.is_locked) return toast.error("Wheel is locked — reset it to edit");
     const arr = [...wheelSlots];
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     // Persist new positions
-    await Promise.all(
+    const moved = await Promise.all(
       arr.map((s, idx) => supabase.from("wheel_slots").update({ position: idx }).eq("id", s.id)),
     );
+    const failed = moved.find((r) => r.error);
+    if (failed?.error) return toast.error(failed.error.message);
     toast.success("Slots shuffled");
   }
 
@@ -2981,7 +2978,7 @@ function LiveDetail() {
       if (ended) await settleServerSpin(wheel.id as string, 3);
       return toast.error(ended ? "The last spin was just recorded — choose Keep or Remove, then reset" : "Wheel is still spinning");
     }
-    await supabase
+    const { error } = await supabase
       .from("spin_wheels")
       .update({
         is_locked: false,
@@ -2992,6 +2989,7 @@ function LiveDetail() {
         last_winner_at: null,
       })
       .eq("id", wheel.id);
+    if (error) return toast.error(error.message);
     toast.success("Wheel reset — you can edit slots again");
   }
 
@@ -3007,9 +3005,7 @@ function LiveDetail() {
     const active = wheelSlots.filter((s) => s.is_active);
     if (active.length < 2) return toast.error("Add at least 2 slots");
 
-    // The landing slot is chosen by the database (spin_live_wheel); this screen only plays the animation that
-    // reveals it. Until that step is approved on the live site the function does not exist there, and only
-    // then is the earlier in-browser spin used.
+    // The landing slot is chosen by the database (spin_live_wheel); this screen only plays the animation that reveals it.
     type SpinStart = { ok?: boolean; reason?: string; duration_ms?: number };
     const spun = await callDatabaseStep<SpinStart>("spin_live_wheel", { _wheel_id: wheel.id });
     if (!spun.error) {
@@ -3023,37 +3019,8 @@ function LiveDetail() {
       else if (r?.reason === "not_enough_slots") toast.error("Add at least 2 slots");
       return;
     }
-    if (!isMissingDatabaseStep(spun.error)) {
-      toast.error(databaseStepMessage(spun.error, "The wheel could not be spun. Please try again."));
-      return;
-    }
-    const pick = weightedPick(active);
-    if (!pick) return;
-    const dur = spinDurationMs(wheel.spin_speed);
-    const startedAt = new Date();
-    const endsAt = new Date(startedAt.getTime() + dur);
-    setShowWheelOverlay(true);
-    wheelLandedRef.current = null;
-    const { error } = await supabase
-      .from("spin_wheels")
-      .update({
-        is_spinning: true,
-        is_locked: true, // 🔒 lock the wheel from manual edits as soon as a spin starts
-        spin_started_at: startedAt.toISOString(),
-        spin_ends_at: endsAt.toISOString(),
-        spin_target_slot_id: pick.id,
-        spin_seed: Math.floor(Math.random() * 1_000_000),
-      })
-      .eq("id", wheel.id);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-
-    // Schedule the result write at finish (any client can do it; RLS guards host-only).
-    if (isSeller) {
-      setTimeout(() => finalizeSpin(pick.id), dur + 150);
-    }
+    // The result is never chosen on this screen: if the server step cannot be reached, nothing spins.
+    toast.error(isMissingDatabaseStep(spun.error) ? "The wheel is unavailable right now. Please try again shortly." : databaseStepMessage(spun.error, "The wheel could not be spun. Please try again."));
   }
 
   // Records the result the database already chose. A repeat call records nothing new.
@@ -3074,59 +3041,23 @@ function LiveDetail() {
     }
   }
 
-  async function finalizeSpin(slotId: string) {
-    if (!wheel || !isSeller) return;
-    if (wheelLandedRef.current === slotId) return;
-    wheelLandedRef.current = slotId;
-    const slot = wheelSlots.find((s) => s.id === slotId);
-    if (!slot) return;
-    // Winner = current top bidder if a live auction, else the seller for now.
-    const winnerId = (stream?.current_bidder_id as string) || user!.id;
-    const winnerUsername =
-      stream?.winner_username ||
-      (winnerId === user!.id ? profile?.username || "host" : "top bidder");
-
-    await supabase.from("wheel_spins").insert({
-      wheel_id: wheel.id,
-      stream_id: id,
-      triggered_by_id: user!.id,
-      triggered_by_username: profile?.username || "host",
-      winner_id: winnerId,
-      winner_username: winnerUsername,
-      slot_id: slot.id,
-      slot_label: slot.label,
-    });
-    // 🆕 No automatic remove/keep — host decides AFTER landing.
-    await supabase
-      .from("spin_wheels")
-      .update({
-        is_spinning: false,
-        is_locked: true,
-        pending_decision_slot_id: slot.id,
-        pending_decision_slot_label: slot.label,
-        last_winner_username: winnerUsername,
-        last_winner_slot_label: slot.label,
-        last_winner_at: new Date().toISOString(),
-      })
-      .eq("id", wheel.id);
-    await sendMsg(`🎡 ${winnerUsername} won "${slot.label}" on the wheel!`, true);
-  }
-
   // 🆕 Host's post-spin choice: remove the landed slot or keep it.
   async function decideAfterSpin(action: "remove" | "keep") {
     if (!wheel || !isSeller) return;
     const slotId = wheel.pending_decision_slot_id;
     if (!slotId) return;
     if (action === "remove") {
-      await supabase.from("wheel_slots").delete().eq("id", slotId);
+      const removed = await supabase.from("wheel_slots").delete().eq("id", slotId);
+      if (removed.error) return toast.error(removed.error.message);
     }
-    await supabase
+    const { error } = await supabase
       .from("spin_wheels")
       .update({
         pending_decision_slot_id: null,
         pending_decision_slot_label: null,
       })
       .eq("id", wheel.id);
+    if (error) return toast.error(error.message);
     toast.success(action === "remove" ? "Slot removed" : "Slot kept on wheel");
   }
 
