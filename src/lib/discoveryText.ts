@@ -1,5 +1,10 @@
 /** Seven-language wording for discovery controls and recommendation explanations. */
 export const DISCOVERY_TEXT = {
+  'Search group messages': ['Buscar mensajes del grupo', 'Rechercher les messages du groupe', 'Gruppennachrichten durchsuchen', 'Buscar mensagens do grupo', 'グループのメッセージを検索', '搜索群组消息'],
+  'Messages could not be searched.': ['No se pudieron buscar los mensajes.', 'Impossible de rechercher les messages.', 'Nachrichten konnten nicht durchsucht werden.', 'Não foi possível buscar mensagens.', 'メッセージを検索できませんでした。', '无法搜索消息。'],
+  'No matching messages.': ['No hay mensajes coincidentes.', 'Aucun message correspondant.', 'Keine passenden Nachrichten.', 'Nenhuma mensagem correspondente.', '一致するメッセージはありません。', '没有匹配的消息。'],
+  'Searching messages…': ['Buscando mensajes…', 'Recherche des messages…', 'Nachrichten werden gesucht…', 'Buscando mensagens…', 'メッセージを検索中…', '正在搜索消息…'],
+  'More matching messages': ['Más mensajes coincidentes', 'Plus de messages correspondants', 'Weitere passende Nachrichten', 'Mais mensagens correspondentes', 'さらに一致するメッセージ', '更多匹配的消息'],
   'Discovery preferences': ['Preferencias de descubrimiento', 'Préférences de découverte', 'Entdeckungseinstellungen', 'Preferências de descoberta', 'おすすめの設定', '发现偏好'],
   'Personalized recommendations': ['Recomendaciones personalizadas', 'Recommandations personnalisées', 'Personalisierte Empfehlungen', 'Recomendações personalizadas', 'パーソナライズされたおすすめ', '个性化推荐'],
   'Learn from my viewing activity': ['Aprender de mi actividad de visualización', 'Apprendre de mon activité de consultation', 'Aus meinen angesehenen Inhalten lernen', 'Aprender com minha atividade de visualização', '閲覧履歴から学習する', '根据我的浏览活动学习'],

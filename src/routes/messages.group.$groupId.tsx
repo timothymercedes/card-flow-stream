@@ -4,7 +4,7 @@ import { ContextCard } from "@/components/messaging/ContextCard";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, BellOff, Info, Pin, Send, Users, X as XIcon } from "lucide-react";
+import { ArrowLeft, BellOff, Info, Pin, Search, Send, Users, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
@@ -16,6 +16,7 @@ import { EmojiPicker, insertAtCursor } from "@/components/EmojiPicker";
 import { ReportDialog } from "@/components/ReportDialog";
 import { GROUPS_OFF_TEXT, groupOutcome, PeoplePicker } from "@/components/messaging/GroupInbox";
 import { groupDb } from "@/hooks/useGroupChat";
+import { GroupMessageSearch } from "@/components/messaging/GroupMessageSearch";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { notifyGroupMessageFn } from "@/lib/commNotify.functions";
 import { canEditOwn, groupReceipt, messageActions, startsNewDay, type MessageAction } from "@/lib/messageRules";
@@ -44,7 +45,7 @@ function GroupChat() {
   const nav = useNavigate();
   const notifyGroup = useServerFn(notifyGroupMessageFn);
   const me = user?.id;
-  const [state, setState] = useState<"loading" | "ok" | "gone" | "unavailable">("loading");
+  const [state, setState] = useState<"loading" | "ok" | "gone" | "unavailable" | "error">("loading");
   const [info, setInfo] = useState<GroupInfo | null>(null);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [people, setPeople] = useState<Record<string, Person>>({});
@@ -65,6 +66,7 @@ function GroupChat() {
   const press = usePressMenu(setMenuId);
   const [sending, setSending] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [hasOlder, setHasOlder] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
@@ -76,40 +78,56 @@ function GroupChat() {
   const invited = mine?.status === "invited";
 
   const loadPeople = useCallback(async (ids: string[]) => {
+    const version = run.current;
     const missing = [...new Set(ids)].filter(Boolean);
     if (!missing.length) return;
     const { data } = await (supabase.rpc as unknown as (fn: string, args: object) => PromiseLike<{ data: Person[] | null }>)("public_profiles_by_ids", { _ids: missing });
-    if (data?.length) setPeople((prev) => ({ ...prev, ...Object.fromEntries(data.map((p) => [p.id, p])) }));
+    if (version === run.current && data?.length) setPeople((prev) => ({ ...prev, ...Object.fromEntries(data.map((p) => [p.id, p])) }));
   }, []);
 
   const loadMembers = useCallback(async () => {
+    const version = run.current;
     const r = await loadGroupMembers(groupDb, groupId);
+    if (version !== run.current) return r.status;
     if (r.status === "ok") { setMembers(r.value ?? []); void loadPeople((r.value ?? []).map((m) => m.user_id)); }
     return r.status;
   }, [groupId, loadPeople]);
   const loadThread = useCallback(async () => {
+    const version = run.current;
     const [m, rx, pins, marks] = await Promise.all([loadGroupMessages(groupDb, groupId), loadGroupReactions(groupDb, groupId), loadPinnedGroupMessages(groupDb, groupId), loadGroupReceipts(groupDb, groupId)]);
+    if (version !== run.current) return false;
+    if (m.status !== "ok") { setMessages([]); setPinned([]); setReactions([]); setReceipts(null); setState(m.status === "unavailable" ? "unavailable" : m.status === "error" ? "error" : "gone"); return false; }
     // Delivery and read marks are shown only from recorded events; while that record is not available no mark is drawn.
     setReceipts(marks.status === "ok" ? marks.value ?? [] : null);
     if (m.status === "ok") { setMessages((prev) => { const older = prev.filter((p) => (m.value[0] ? p.created_at < m.value[0].created_at : false)); return [...older, ...m.value]; }); setHasOlder((h) => h || m.value.length === 60); }
     if (rx.status === "ok") setReactions(rx.value ?? []);
     if (pins.status === "ok") setPinned(pins.value ?? []);
+    return true;
   }, [groupId]);
   const loadAll = useCallback(async () => {
     if (!me) return;
     const mineRun = ++run.current;
-    const g = await loadGroup(groupDb, groupId);
+    const g = await loadGroup(groupDb, groupId).catch(() => null);
     if (mineRun !== run.current) return;
+    if (!g || g.status === "error") return setState("error");
     if (g.status === "unavailable") return setState("unavailable");
     if (g.status !== "ok" || !g.value || g.value.closed_at) return setState("gone");
     setInfo(g.value);
-    await loadMembers();
-    await loadThread();
+    const membership = await loadMembers();
+    if (mineRun !== run.current) return;
+    if (membership !== "ok") { setState("gone"); return; }
+    const loaded = await loadThread();
+    if (mineRun !== run.current) return;
+    if (!loaded) return;
     void loadGroupMemberLimit(groupDb).then((r) => { if (r.status === "ok") setLimit(r.value); });
     if (mineRun === run.current) setState("ok");
   }, [me, groupId, loadMembers, loadThread]);
 
-  useEffect(() => { setState("loading"); setMessages([]); setMembers([]); setInfo(null); setReplyTo(null); setEditing(null); setText(""); void loadAll(); }, [loadAll]);
+  useEffect(() => {
+    setState("loading"); setMessages([]); setMembers([]); setPeople({}); setPinned([]); setReactions([]); setReceipts(null); setHasOlder(false); setInfo(null); setReplyTo(null); setEditing(null); setText(""); setSearchOpen(false); setInfoOpen(false); setMenuId(null); setInfoId(null); setPrefs({ muted: false, archived: false });
+    void loadAll();
+    return () => { ++run.current; };
+  }, [loadAll]);
   // The member's own mute and archive choices come with their inbox row.
   useEffect(() => {
     if (state !== "ok" || !role) return;
@@ -128,6 +146,12 @@ function GroupChat() {
     timer.current = setTimeout(() => { timer.current = null; void loadThread().then(() => { if (document.visibilityState === "visible") void markGroupRead(groupDb, groupId); }); }, 250);
   }, [loadThread, groupId]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    if (!me) return;
+    const refresh = () => { if (document.visibilityState === "visible") void loadAll(); };
+    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
+    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [me, loadAll]);
   useRealtimeChannel({ name: `group-${groupId}-${me ?? "anon"}`, enabled: !!me && state === "ok" }, (ch) => ch
     .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_messages", filter: `group_id=eq.${groupId}` } as never, soon));
   useRealtimeChannel({ name: `group-members-${groupId}-${me ?? "anon"}`, enabled: !!me && state === "ok" }, (ch) => ch.on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `group_id=eq.${groupId}` } as never, () => {
@@ -208,8 +232,9 @@ function GroupChat() {
   if (state !== "ok" || !info) return (
     <AppShell><div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
       <Users className="mx-auto mb-2 h-6 w-6 text-gold" aria-hidden="true" />
-      <h1 className="text-lg font-bold">{state === "unavailable" ? tx("Group chats") : tx("This group isn't available")}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{state === "unavailable" ? tx(GROUPS_OFF_TEXT) : tx("It may have been closed, or you are no longer a member.")}</p>
+      <h1 className="text-lg font-bold">{state === "error" ? tx("Groups could not be loaded.") : state === "unavailable" ? tx("Group chats") : tx("This group isn't available")}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{state === "error" ? tx("Please try again.") : state === "unavailable" ? tx(GROUPS_OFF_TEXT) : tx("It may have been closed, or you are no longer a member.")}</p>
+      {state === "error" && <Button variant="outline" className="mt-4" onClick={() => void loadAll()}>{tx("Retry")}</Button>}
       <Button asChild variant="outline" className="mt-5"><Link to="/messages" search={{ tab: "groups" }}>{tx("Back to Messages")}</Link></Button>
     </div></AppShell>
   );
@@ -223,7 +248,10 @@ function GroupChat() {
             <span className="block truncate text-sm font-bold text-gold">{info.name}{prefs.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label={tx("Muted")} />}</span>
             <span className="block truncate text-xs text-muted-foreground">{tx("{{label}} members", { label: active.length })}{info.description ? ` · ${info.description}` : ""}</span>
           </button>
-          <button onClick={() => setInfoOpen(true)} aria-label={tx("Group details")} className="rounded-full p-2 hover:bg-muted"><Info className="h-4 w-4" /></button>
+          <div className="flex items-center gap-1">
+            {role && <Button size="icon" variant="ghost" title={tx("Search group messages")} aria-label={tx("Search group messages")} onClick={() => setSearchOpen(true)}><Search className="h-4 w-4" /></Button>}
+            <Button size="icon" variant="ghost" onClick={() => setInfoOpen(true)} aria-label={tx("Group details")}><Info className="h-4 w-4" /></Button>
+          </div>
         </header>
 
         {invited ? (
@@ -323,6 +351,12 @@ function GroupChat() {
         </>)}
       </div>
 
+      <Sheet open={searchOpen && !!role} onOpenChange={setSearchOpen}>
+        <SheetContent side="right" className="w-[92vw] max-w-lg overflow-y-auto">
+          <SheetHeader><SheetTitle>{tx("Search group messages")}</SheetTitle><SheetDescription>{info.name}</SheetDescription></SheetHeader>
+          {searchOpen && role && <GroupMessageSearch key={`${groupId}-${me}`} groupId={groupId} hidden={hidden} onReply={message => { setReplyTo(message); setEditing(null); setSearchOpen(false); requestAnimationFrame(() => box.current?.focus()); }} />}
+        </SheetContent>
+      </Sheet>
       <Sheet open={infoOpen} onOpenChange={setInfoOpen}>
         <SheetContent side="right" className="w-[92vw] max-w-sm overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <SheetHeader><SheetTitle>{info.name}</SheetTitle><SheetDescription>{info.description || tx("Private group chat")}</SheetDescription></SheetHeader>

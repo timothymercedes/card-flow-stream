@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, BellOff, Check, Plus, Users, X as XIcon } from "lucide-react";
+import { Archive, BellOff, Check, Plus, Search, Users, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { groupDb, type GroupInboxState } from "@/hooks/useGroupChat";
 import {
@@ -154,8 +155,11 @@ export function GroupInbox({ userId, isOwner, inbox, reload, createOpen, onCreat
   userId: string; isOwner: boolean; inbox: GroupInboxState; reload: () => void; createOpen: boolean; onCreateOpen: (v: boolean) => void;
 }) {
   const [showArchived, setShowArchived] = useState(false);
+  const [query, setQuery] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
   const parts = splitInbox(inbox.rows, showArchived);
+  const groups = parts.groups.filter(group => `${group.name} ${group.description} ${group.last_message ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  useEffect(() => { setQuery(""); setShowArchived(false); setNames({}); }, [userId]);
   const inviters = parts.invitations.map((i) => i.invited_by).filter((v): v is string => !!v).join(",");
   useEffect(() => {
     if (!inviters) return;
@@ -186,6 +190,7 @@ export function GroupInbox({ userId, isOwner, inbox, reload, createOpen, onCreat
         )}
       </div>
       {inbox.status === "error" && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{tx("Groups could not be loaded.")} <button onClick={reload} className="font-bold underline">{tx("Try again")}</button></p>}
+      <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true" /><Input type="search" maxLength={120} value={query} onChange={e => setQuery(e.target.value)} aria-label={tx("Search your groups")} placeholder={tx("Search your groups")} className="pl-9" /></div>
       {!showArchived && parts.invitations.length > 0 && (
         <section aria-label={tx("Group invitations")} className="space-y-2">
           <h2 className="text-xs font-bold uppercase tracking-wide text-gold">{tx("Invitations")}</h2>
@@ -201,11 +206,11 @@ export function GroupInbox({ userId, isOwner, inbox, reload, createOpen, onCreat
           ))}
         </section>
       )}
-      {parts.groups.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground"><Users className="mx-auto mb-2 h-6 w-6" aria-hidden="true" />{showArchived ? tx("No archived groups") : tx("No group chats yet. Create one and invite members.")}</p>
+      {groups.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground"><Users className="mx-auto mb-2 h-6 w-6" aria-hidden="true" />{query.trim() ? tx("No matching groups.") : showArchived ? tx("No archived groups") : tx("No group chats yet. Create one and invite members.")}</p>
       ) : (
         <ul className="space-y-2">
-          {parts.groups.map((g) => (
+          {groups.map((g) => (
             <li key={g.group_id}>
               <Link to="/messages/group/$groupId" params={{ groupId: g.group_id }} className="pb-panel grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/30"><Users className="h-5 w-5" aria-hidden="true" /></span>

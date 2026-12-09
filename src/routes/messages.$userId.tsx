@@ -32,6 +32,13 @@ import { tx } from "@/lib/phase2Text";
 export const Route = createFileRoute("/messages/$userId")({
   validateSearch: (s: Record<string, unknown>): { ctx?: string } => (typeof s["ctx"] === "string" ? { ctx: s["ctx"] } : {}),
   component: ChatThread,
+  head: () => ({ meta: [
+    { title: "Private Conversation — PullBid Live" },
+    { name: "description", content: "Your private PullBid Live conversation, shared posts and item links." },
+    { property: "og:title", content: "Private Conversation — PullBid Live" },
+    { property: "og:description", content: "Continue a private member conversation on PullBid Live." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
+  ] }),
 });
 
 type Msg = {

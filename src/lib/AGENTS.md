@@ -184,3 +184,5 @@
 - Giveaway winners and prize wheel results come only from the database steps (draw_giveaway_winner, spin_live_wheel, settle_live_wheel_spin); screens have no in-browser fallback, so a missing or failing step shows an error and nothing is decided.
 
 - Discovery preferences are private fields in the existing account-synced activity payload and share discoveryAllowed; they narrow recommendations only, never audience authorization, intentional search or essential notices.
+- Group message search uses the member-scoped group table read, literal patterns, paginated results and hidden-message filtering; viewer/group request guards discard stale reads so search cannot reopen another conversation's content.
+- Account draft metadata uses caller-derived revision-checked RPCs in memberDrafts, never the preferences table or published content; its unapplied candidate keeps removal tombstones and record-preserving recovery, and private media/composer integration must be completed before claiming cross-device draft recovery.

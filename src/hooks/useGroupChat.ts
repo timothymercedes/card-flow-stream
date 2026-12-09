@@ -23,7 +23,13 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
     if (r.status === "ok" && (r.value ?? []).some((g) => g.status === "active")) void markGroupsDelivered(groupDb);
     setState(r.status === "ok" ? { status: "ok", rows: r.value ?? [] } : r.status === "unavailable" ? { status: "unavailable", rows: [] } : (prev) => ({ status: "error", rows: prev.rows }));
   }, [userId]);
-  useEffect(() => { if (userId) void reload(); else setState({ status: "loading", rows: [] }); }, [userId, reload]);
+  useEffect(() => {
+    ++latest.current; setState({ status: "loading", rows: [] });
+    if (userId) void reload();
+    const focus = () => { if (userId && document.visibilityState === "visible") void reload(); };
+    window.addEventListener("focus", focus); document.addEventListener("visibilitychange", focus);
+    return () => { ++latest.current; window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); };
+  }, [userId, reload]);
   // Several messages can arrive together; one refresh covers them.
   const soon = useCallback(() => {
     if (timer.current) return;

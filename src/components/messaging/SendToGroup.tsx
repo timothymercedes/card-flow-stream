@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Check, RefreshCw, Search, Send, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,17 +18,21 @@ export function SendToGroup({ url }: { url: string }) {
   const [query, setQuery] = useState('');
   const [states, setStates] = useState<Record<string, { status: 'sending' | 'sent' | 'failed'; error?: string }>>({});
   const pending = useRef(new Set<string>());
+  const version = useRef(0);
+  useEffect(() => { ++version.current; pending.current.clear(); setStates({}); setQuery(''); return () => { ++version.current; }; }, [url, user?.id]);
   const groups = inbox.rows.filter(g => g.status === 'active' && g.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   async function send(groupId: string) {
     if (!user || pending.current.has(groupId) || states[groupId]?.status === 'sent') return;
+    const sendingVersion = version.current;
     pending.current.add(groupId); setStates(s => ({ ...s, [groupId]: { status: 'sending' } }));
     try {
       const result = await sendGroupMessage(groupDb, groupId, `Shared a PullBid Live link\n${url}`);
       if (result.status !== 'ok') throw new Error(result.status === 'unavailable' ? tx('Group sharing is unavailable.') : result.message);
+      if (sendingVersion !== version.current) return;
       setStates(s => ({ ...s, [groupId]: { status: 'sent' } }));
       void notify({ data: { messageId: result.value.id } }).catch(() => {});
-    } catch (error) { setStates(s => ({ ...s, [groupId]: { status: 'failed', error: error instanceof Error ? error.message : tx('The link could not be sent.') } })); }
-    finally { pending.current.delete(groupId); }
+    } catch (error) { if (sendingVersion === version.current) setStates(s => ({ ...s, [groupId]: { status: 'failed', error: error instanceof Error ? error.message : tx('The link could not be sent.') } })); }
+    finally { if (sendingVersion === version.current) pending.current.delete(groupId); }
   }
   if (!user) return null;
   if (inbox.status === 'loading') return <p role="status" className="py-4 text-sm text-muted-foreground">{tx('Loading groups…')}</p>;
