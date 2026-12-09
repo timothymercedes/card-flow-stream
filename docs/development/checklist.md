@@ -431,3 +431,9 @@ The owner authorized ALL five packages, not Package A alone. Verbatim documents:
 - **Tests this round:** 64 passed (brandSlogan 4, phase2Text 2, discoveryText 1, launchCampaign 5, groupMedia 7, groupMessageSearch, messageRules, groupSharedLink, messaging 17). Preview build OK 07:10 UTC.
 - **Accounting:** finalized before this request 75.67 (all requests since authorization). This request last read 12.41 provisional at 07:12 (conservative cumulative 88.08, 61.92 before the 150 stop); reconcile the finalized cost next round. No migration, payment activation or publication. No test accounts or test records were created this round; checks were read-only on the owner's session.
 - **Status count unchanged in kind:** 0 VERIFIED COMPLETE, 35 PARTIALLY IMPLEMENTED, 2 NOT STARTED (P2-06 automatic Community activity, P2-09 Flex calling). P2-15 and P2-20 moved from not started to partial.
+
+
+## Group chat files — live (Dec 9 2026)
+- Owner approved; applied as migration 0155_group_chat_media (identical to the candidate that passed 41 private checks; live function fingerprints matched before applying).
+- VERIFIED on screen (phone width, owner account, own one-member group): controls appear, photo sends, displays, persists after reopening, no overflow or page errors; signed-out request refused (404). Test message and file removed.
+- NOT VERIFIED on screen: video, PDF, voice recording, second-member viewing, removed-member refusal (covered only by the private database checks and unit tests).

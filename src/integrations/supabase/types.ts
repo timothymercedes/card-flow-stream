@@ -3034,6 +3034,7 @@ export type Database = {
       }
       chat_group_messages: {
         Row: {
+          attachment: Json | null
           content: string
           created_at: string
           deleted_at: string | null
@@ -3053,6 +3054,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attachment?: Json | null
           content: string
           created_at?: string
           deleted_at?: string | null
@@ -3071,6 +3073,7 @@ export type Database = {
           share?: Json | null
         }
         Update: {
+          attachment?: Json | null
           content?: string
           created_at?: string
           deleted_at?: string | null
@@ -16255,6 +16258,10 @@ export type Database = {
       seller_country: { Args: { _seller_id: string }; Returns: string }
       seller_payout_breakdown: { Args: { _seller: string }; Returns: Json }
       seller_release_pct: { Args: { _seller: string }; Returns: number }
+      send_chat_group_media: {
+        Args: { _attachment: Json; _group_id: string; _reply_to_id?: string }
+        Returns: Json
+      }
       send_chat_group_message: {
         Args: {
           _content: string
