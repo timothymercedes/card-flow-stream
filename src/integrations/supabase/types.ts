@@ -2919,6 +2919,285 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_group_config: {
+        Row: {
+          id: boolean
+          member_limit: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          member_limit?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          member_limit?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      chat_group_members: {
+        Row: {
+          archived: boolean
+          created_at: string
+          group_id: string
+          invited_by: string | null
+          joined_at: string | null
+          last_read_at: string | null
+          muted: boolean
+          role: string
+          status: string
+          status_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived?: boolean
+          created_at?: string
+          group_id: string
+          invited_by?: string | null
+          joined_at?: string | null
+          last_read_at?: string | null
+          muted?: boolean
+          role?: string
+          status?: string
+          status_at?: string
+          user_id: string
+        }
+        Update: {
+          archived?: boolean
+          created_at?: string
+          group_id?: string
+          invited_by?: string | null
+          joined_at?: string | null
+          last_read_at?: string | null
+          muted?: boolean
+          role?: string
+          status?: string
+          status_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "chat_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_group_message_history: {
+        Row: {
+          actor_id: string
+          author_id: string
+          created_at: string
+          event: string
+          group_id: string
+          id: string
+          message_id: string
+          prev_content: string | null
+          prev_share: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          author_id: string
+          created_at?: string
+          event: string
+          group_id: string
+          id?: string
+          message_id: string
+          prev_content?: string | null
+          prev_share?: Json | null
+        }
+        Update: {
+          actor_id?: string
+          author_id?: string
+          created_at?: string
+          event?: string
+          group_id?: string
+          id?: string
+          message_id?: string
+          prev_content?: string | null
+          prev_share?: Json | null
+        }
+        Relationships: []
+      }
+      chat_group_messages: {
+        Row: {
+          content: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          edited_at: string | null
+          group_id: string
+          id: string
+          kind: string
+          mentions: string[]
+          pinned_at: string | null
+          pinned_by: string | null
+          reactions_at: string | null
+          reply_to_id: string | null
+          sender_id: string
+          sender_username: string
+          share: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          group_id: string
+          id?: string
+          kind?: string
+          mentions?: string[]
+          pinned_at?: string | null
+          pinned_by?: string | null
+          reactions_at?: string | null
+          reply_to_id?: string | null
+          sender_id: string
+          sender_username: string
+          share?: Json | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          edited_at?: string | null
+          group_id?: string
+          id?: string
+          kind?: string
+          mentions?: string[]
+          pinned_at?: string | null
+          pinned_by?: string | null
+          reactions_at?: string | null
+          reply_to_id?: string | null
+          sender_id?: string
+          sender_username?: string
+          share?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_group_messages_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "chat_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_group_messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "chat_group_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_group_privacy: {
+        Row: {
+          updated_at: string
+          user_id: string
+          who_can_add: string
+        }
+        ComputedFields: never
+        Insert: {
+          updated_at?: string
+          user_id: string
+          who_can_add?: string
+        }
+        Update: {
+          updated_at?: string
+          user_id?: string
+          who_can_add?: string
+        }
+        Relationships: []
+      }
+      chat_group_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          group_id: string
+          message_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emoji: string
+          group_id: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          group_id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_group_reactions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "chat_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_group_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "chat_group_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_groups: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          name: string
+          owner_id: string
+          picture_path: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          name: string
+          owner_id: string
+          picture_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          picture_path?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           audience: string
@@ -13870,6 +14149,29 @@ export type Database = {
     Functions: {
       _assert_owner: { Args: Record<PropertyKey, never>; Returns: undefined }
       _buyer_signal_weight: { Args: { _kind: string }; Returns: number }
+      _chat_group_actor: { Args: Record<PropertyKey, never>; Returns: string }
+      _chat_group_invite: {
+        Args: {
+          _actor: string
+          _actor_name: string
+          _group: string
+          _group_name: string
+          _target: string
+        }
+        Returns: string
+      }
+      _chat_group_invite_block: {
+        Args: { _actor: string; _target: string }
+        Returns: string
+      }
+      _chat_group_note: {
+        Args: { _group: string; _me: string; _text: string }
+        Returns: undefined
+      }
+      _chat_group_role: {
+        Args: { _group: string; _me: string }
+        Returns: string
+      }
       _listing_boost_guard: {
         Args: { _kind: string; _listing: string; _seller: string }
         Returns: undefined
@@ -14264,6 +14566,10 @@ export type Database = {
           prior_sales_cents: number
         }[]
       }
+      answer_chat_group_invite: {
+        Args: { _accept: boolean; _group_id: string }
+        Returns: Json
+      }
       append_dispute_message: {
         Args: { _body: string; _dispute_id: string; _username: string }
         Returns: undefined
@@ -14529,6 +14835,25 @@ export type Database = {
       cancel_listing_boost: { Args: { _boost_id: string }; Returns: undefined }
       cancel_unstarted_stream: { Args: { _stream_id: string }; Returns: Json }
       change_shop_name: { Args: { _new_name: string }; Returns: Json }
+      chat_group_inbox: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          archived: boolean
+          description: string
+          group_id: string
+          invited_by: string
+          last_message: string
+          last_message_at: string
+          last_sender: string
+          member_count: number
+          muted: boolean
+          name: string
+          role: string
+          status: string
+          unread: number
+        }[]
+      }
+      chat_group_my_status: { Args: { _group: string }; Returns: string }
       chat_pin_message: {
         Args: { _id: string; _pin: boolean }
         Returns: undefined
@@ -14699,6 +15024,10 @@ export type Database = {
         Args: { _stream_id: string }
         Returns: undefined
       }
+      create_chat_group: {
+        Args: { _description: string; _member_ids: string[]; _name: string }
+        Returns: Json
+      }
       create_giveaway_order: { Args: { _giveaway_id: string }; Returns: string }
       create_paid_listing_boost: {
         Args: {
@@ -14777,6 +15106,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_chat_group_message: {
+        Args: { _message_id: string }
+        Returns: Json
+      }
       dismiss_break_wheel: {
         Args: { _draw_id: string; _stream_id: string }
         Returns: Json
@@ -14805,6 +15138,10 @@ export type Database = {
       dm_receipts_pair: { Args: { _a: string; _b: string }; Returns: boolean }
       dm_unsend: { Args: { _id: string }; Returns: undefined }
       draw_giveaway_winner: { Args: { _giveaway_id: string }; Returns: Json }
+      edit_chat_group_message: {
+        Args: { _content: string; _message_id: string }
+        Returns: Json
+      }
       enforce_late_shipments: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -15036,6 +15373,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      invite_to_chat_group: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: Json
+      }
       is_bazaar_admin: { Args: { _uid: string }; Returns: boolean }
       is_bid_blocked: {
         Args: { _stream_id: string; _user_id: string }
@@ -15052,6 +15393,7 @@ export type Database = {
         Returns: boolean
       }
       is_user_suspended: { Args: { _user_id: string }; Returns: boolean }
+      leave_chat_group: { Args: { _group_id: string }; Returns: Json }
       list_followers: {
         Args: { _user: string }
         Returns: {
@@ -15262,6 +15604,7 @@ export type Database = {
         }
         Returns: string
       }
+      mark_chat_group_read: { Args: { _group_id: string }; Returns: Json }
       mark_envelope_mailed: {
         Args: { _order_id: string; _seller: string }
         Returns: Json
@@ -15379,6 +15722,10 @@ export type Database = {
           username: string
         }[]
       }
+      pin_chat_group_message: {
+        Args: { _message_id: string; _pin: boolean }
+        Returns: Json
+      }
       place_listing_bid: {
         Args: { _amount: number; _listing_id: string }
         Returns: Json
@@ -15452,6 +15799,10 @@ export type Database = {
         Returns: string
       }
       rate_limit_card_scan: { Args: { _user_id: string }; Returns: Json }
+      react_chat_group_message: {
+        Args: { _emoji: string; _message_id: string; _on: boolean }
+        Returns: Json
+      }
       read_break_wheel: { Args: { _stream_id: string }; Returns: Json }
       rearm_next_round: { Args: { _stream_id: string }; Returns: Json }
       recalc_seller_trust: {
@@ -15692,6 +16043,10 @@ export type Database = {
         Args: { _seller_id: string; _week_start: string }
         Returns: number
       }
+      remove_chat_group_member: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: Json
+      }
       reopen_dispute_for_investigation: {
         Args: { p_dispute_id: string; p_reason: string; p_scope: string }
         Returns: string
@@ -15859,6 +16214,24 @@ export type Database = {
       seller_country: { Args: { _seller_id: string }; Returns: string }
       seller_payout_breakdown: { Args: { _seller: string }; Returns: Json }
       seller_release_pct: { Args: { _seller: string }; Returns: number }
+      send_chat_group_message: {
+        Args: {
+          _content: string
+          _group_id: string
+          _reply_to_id?: string
+          _share?: Json
+        }
+        Returns: Json
+      }
+      set_chat_group_member_limit: { Args: { _limit: number }; Returns: Json }
+      set_chat_group_prefs: {
+        Args: { _archived: boolean; _group_id: string; _muted: boolean }
+        Returns: Json
+      }
+      set_chat_group_role: {
+        Args: { _group_id: string; _role: string; _user_id: string }
+        Returns: Json
+      }
       set_dispute_review_stage: {
         Args: {
           p_dispute_id: string
@@ -16133,6 +16506,10 @@ export type Database = {
         }
         Returns: string
       }
+      transfer_chat_group_ownership: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: Json
+      }
       trending_sellers: {
         Args: { _limit?: number }
         Returns: {
@@ -16177,6 +16554,10 @@ export type Database = {
       unlock_achievement: {
         Args: { _slug: string; _user_id: string }
         Returns: undefined
+      }
+      update_chat_group: {
+        Args: { _description: string; _group_id: string; _name: string }
+        Returns: Json
       }
       username_change_eligibility: { Args: { _user_id: string }; Returns: Json }
       validate_dispute_evidence_objects: {

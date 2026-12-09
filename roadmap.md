@@ -987,3 +987,4 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 
 
 - [ ] Owner approved (Dec 9, 01:40 UTC): create one beta invite code for temporary test members; run real offers, bids, tips, giveaway draw, prize wheel and Break Wheel on a private test show with test payments only; remove everything the tests create and retire the code afterwards.
+- [ ] Owner approved (Dec 9, 01:45 UTC): apply the Group Messaging database step to the live database; confirm existing records unchanged; then run group chats on screen with the two test members.
