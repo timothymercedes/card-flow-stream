@@ -507,7 +507,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                 aria-label={tx(tab.label)}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors active:scale-95 ${
-                  active ? "text-primary" : "text-muted-foreground"
+                  active ? "text-gold" : "text-muted-foreground"
                 }`}
               >
                 <span className="relative">

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Compass, Gavel, Lock, Package, Radio, ShoppingBag, Users } from "lucide-react";
+import { Compass, GalleryHorizontalEnd, Gavel, Lock, Radio, ShoppingBag, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HomeSection } from "@/components/HomeSection";
 import { useTour } from "@/components/MascotGuide";
@@ -9,7 +9,7 @@ const DIVISIONS = [
   { key: "live", to: "/live", icon: Radio, name: "Live", desc: "Live shows, hosts and real-time auctions." },
   { key: "market", to: "/market", icon: Gavel, name: "Marketplace", desc: "Buy and sell collectibles with other collectors." },
   { key: "bazaar", to: "/bazaar", icon: ShoppingBag, name: "PB Bazaar", desc: "Everyday merchandise at fixed prices." },
-  { key: "store", to: "/shop", icon: Package, name: "PB Hub", desc: "New trading cards and sealed products.", soon: true },
+  { key: "store", to: "/shop", icon: GalleryHorizontalEnd, name: "PB Hub", desc: "New trading cards and sealed products.", soon: true },
   { key: "social", to: "/feed", icon: Users, name: "PB Social", desc: "Collectors, stories and community posts." },
   { key: "vault", to: "/vault", icon: Lock, name: "Vault", desc: "Organize your card collection." },
 ] as const;

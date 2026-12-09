@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { HomeFixtures } from "@/lib/homeFixtures";
 import { useTranslation } from "react-i18next";
-import { CircleDot, Flame, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Store, Tag, Users } from "lucide-react";
+import { CircleDot, Flame, GalleryHorizontalEnd, Gem, Radio, ShoppingBag, SlidersHorizontal, Sparkles, Tag, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -41,7 +41,7 @@ const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
   trending: { subtitle: "Promoted and popular Marketplace listings", to: "/market", icon: Flame },
   live: { subtitle: "Live Auctions and Flex Live streaming right now", to: "/live", icon: Radio, accent: "live" },
   market: { subtitle: "Recently Added", to: "/market", icon: Tag },
-  hub: { subtitle: "Trading cards and sealed products at fixed prices", to: "/shop", icon: Store, accent: "highlight" },
+  hub: { subtitle: "Trading cards and sealed products at fixed prices", to: "/shop", icon: GalleryHorizontalEnd, accent: "highlight" },
   sold: { subtitle: "Paid, verified sales at the price actually paid", to: "/market", icon: ShoppingBag },
   recommended: { subtitle: "Picked from your interests", to: "/market", icon: Sparkles },
   vault: { subtitle: "Collections members chose to share", to: "/vault/discover", icon: Gem, accent: "highlight" },
