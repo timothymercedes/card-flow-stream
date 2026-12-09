@@ -2948,6 +2948,7 @@ export type Database = {
           group_id: string
           invited_by: string | null
           joined_at: string | null
+          last_delivered_at: string | null
           last_read_at: string | null
           muted: boolean
           role: string
@@ -2962,6 +2963,7 @@ export type Database = {
           group_id: string
           invited_by?: string | null
           joined_at?: string | null
+          last_delivered_at?: string | null
           last_read_at?: string | null
           muted?: boolean
           role?: string
@@ -2975,6 +2977,7 @@ export type Database = {
           group_id?: string
           invited_by?: string | null
           joined_at?: string | null
+          last_delivered_at?: string | null
           last_read_at?: string | null
           muted?: boolean
           role?: string
@@ -7317,6 +7320,28 @@ export type Database = {
           retain_until?: string
           scope?: string
           stream_id?: string | null
+        }
+        Relationships: []
+      }
+      message_hidden_for_me: {
+        Row: {
+          hidden_at: string
+          message_id: string
+          scope: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          hidden_at?: string
+          message_id: string
+          scope: string
+          user_id: string
+        }
+        Update: {
+          hidden_at?: string
+          message_id?: string
+          scope?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -14854,6 +14879,14 @@ export type Database = {
         }[]
       }
       chat_group_my_status: { Args: { _group: string }; Returns: string }
+      chat_group_receipts: {
+        Args: { _group_id: string }
+        Returns: {
+          delivered_at: string
+          read_at: string
+          user_id: string
+        }[]
+      }
       chat_pin_message: {
         Args: { _id: string; _pin: boolean }
         Returns: undefined
@@ -15605,6 +15638,10 @@ export type Database = {
         Returns: string
       }
       mark_chat_group_read: { Args: { _group_id: string }; Returns: Json }
+      mark_chat_groups_delivered: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       mark_envelope_mailed: {
         Args: { _order_id: string; _seller: string }
         Returns: Json
@@ -15622,6 +15659,10 @@ export type Database = {
           new_status: string
           prev_status: string
         }[]
+      }
+      message_hide_allowed: {
+        Args: { _message_id: string; _scope: string }
+        Returns: boolean
       }
       notify_payout_reviewers: {
         Args: { _body: string; _link: string }

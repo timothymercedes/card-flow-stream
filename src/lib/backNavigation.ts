@@ -59,7 +59,7 @@ export function backFallback(href: string): string {
   if (path.startsWith('/reels/')) return '/reels';
   if (path.startsWith('/@') || ['/stories','/reels','/communities','/messages'].includes(path)) return '/feed';
   if (['/orders','/disputes','/appeals','/store','/support','/tutorials'].includes(path)) return '/profile';
-  if (['/vault','/wishlist','/collection','/quests','/arena','/rewards','/bookmarks','/favorites','/saved-searches'].includes(path)) return '/discover';
+  if (['/vault','/wishlist','/collection','/quests','/rewards','/bookmarks','/favorites','/saved-searches'].includes(path)) return '/discover';
   if (path === '/cart') return '/market';
   return '/';
 }

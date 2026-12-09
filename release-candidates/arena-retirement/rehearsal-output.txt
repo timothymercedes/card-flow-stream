@@ -1,0 +1,42 @@
+== before the change (as live today) ==
+PASS  before: a member can post to the Arena feed
+PASS  before: a member can record a mission claim for themselves
+PASS  before: a member can delete their own companion
+== after the change ==
+PASS  everything outside the Arena tables' permissions is unchanged (other tables, row security, policies, functions, triggers)
+PASS  members and visitors hold no write permission on any Arena table
+PASS  members can still read the same ten Arena tables as before
+PASS  all eleven Arena tables still exist
+PASS  a member's attempt to change arena_feed_posts is refused
+PASS  a visitor's attempt to change arena_feed_posts is refused
+PASS  a member's attempt to change arena_mission_claims is refused
+PASS  a visitor's attempt to change arena_mission_claims is refused
+PASS  a member's attempt to change arena_feed_likes is refused
+PASS  a visitor's attempt to change arena_feed_likes is refused
+PASS  a member's attempt to change arena_feed_comments is refused
+PASS  a visitor's attempt to change arena_feed_comments is refused
+PASS  a member's attempt to change arena_battles is refused
+PASS  a visitor's attempt to change arena_battles is refused
+PASS  a member's attempt to change arena_badges is refused
+PASS  a visitor's attempt to change arena_badges is refused
+PASS  a member's attempt to change arena_daily_claims is refused
+PASS  a visitor's attempt to change arena_daily_claims is refused
+PASS  a member's attempt to change arena_set_rewards is refused
+PASS  a visitor's attempt to change arena_set_rewards is refused
+PASS  a member's attempt to change arena_seasons is refused
+PASS  a visitor's attempt to change arena_seasons is refused
+PASS  a member's attempt to change arena_user_cosmetics is refused
+PASS  a visitor's attempt to change arena_user_cosmetics is refused
+PASS  a member's attempt to change arena_companions is refused
+PASS  a visitor's attempt to change arena_companions is refused
+PASS  a member still reads their own kept companions
+PASS  a member still reads their own kept badge
+PASS  every Arena record is exactly as it was (no row removed or altered)
+PASS  the server's own credential can still read the kept battles for the history page
+== undo ==
+PASS  undo returns the Arena tables' permissions exactly to what they were
+PASS  undo leaves everything else unchanged
+PASS  undo keeps every Arena record
+PASS  applying again after an undo closes writing again
+PASS  applying twice changes nothing further
+ALL 38 CHECKS PASSED

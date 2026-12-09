@@ -29,10 +29,8 @@ describe("0078 reward / arena XP / sold-card controls", () => {
     expect(sql).toContain("REVOKE INSERT, UPDATE ON public.arena_companions, public.reward_claims, public.user_rewards FROM PUBLIC, anon, authenticated;");
   });
   it("has no caller-chosen companion XP endpoint and reserves mission claims before paying", () => {
-    const arena = src("src/lib/arena.functions.ts");
-    expect(arena).not.toContain("awardCompanionXp");
-    const mission = arena.slice(arena.indexOf("export const claimMission"), arena.indexOf("export const getLeaderboards"));
-    expect(mission.indexOf('from("arena_mission_claims")\n      .insert')).toBeLessThan(mission.indexOf("creditWinner"));
+    // PullBid Arena was retired: its companion XP and mission-claim endpoints no longer exist at all.
+    expect(existsSync("src/lib/arena.functions.ts")).toBe(false);
     expect(src("src/lib/progression.ts")).not.toContain('"award_xp"');
   });
   it("re-verifies computed rewards before marking them ready", () => {

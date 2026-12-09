@@ -63,7 +63,6 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
       { key: "reels", label: "Reels", to: "/reels" },
       { key: "communities", label: "Communities", to: "/communities" },
       { key: "flex", label: "Flex Live", to: "/showoff" },
-      { key: "arena", label: "PullBid Arena", to: "/arena" },
     ] },
     { key: "account", title: "Account & Support", items: [
       { key: "settings", label: "Settings & Privacy", to: "/settings" },

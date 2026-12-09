@@ -666,7 +666,7 @@ const MORE_ICONS: Record<string, any> = {
   store: GalleryHorizontalEnd, bazaar: ShoppingBag, cart: ShoppingCart, orders: Package, saved: Heart,
   "seller-hub": BarChart3, "my-store": Store, "future-shows": CalendarDays, "live-tools": Video, analytics: TrendingUp, wallet: Wallet,
   offers: Gift, rewards: Trophy, quests: Gift,
-  feed: Users, reels: Clapperboard, communities: Newspaper, flex: Sparkles, arena: Swords,
+  feed: Users, reels: Clapperboard, communities: Newspaper, flex: Sparkles,
   settings: Settings, appearance: Menu, protection: ShieldCheck, support: MessageCircleHeart,
 };
 

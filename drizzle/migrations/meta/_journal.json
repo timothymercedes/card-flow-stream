@@ -1072,6 +1072,13 @@
       "when": 1796780862000,
       "tag": "0152_group_messaging",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796786250826,
+      "tag": "0153_messaging_rules",
+      "breakpoints": true
     }
   ]
 }
