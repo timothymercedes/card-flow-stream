@@ -1,7 +1,7 @@
 // Unfinished posts, kept on this device so closing the page, refreshing or losing the connection never loses
 // the words or the chosen photo or video. One draft per composer per account; nothing is sent anywhere until
 // the member posts, and another account on the same device can neither read nor replace it.
-export const COMPOSER_DRAFT_KINDS = ["post"] as const;
+export const COMPOSER_DRAFT_KINDS = ["post", "listing", "vault"] as const;
 export type ComposerDraftKind = (typeof COMPOSER_DRAFT_KINDS)[number];
 export const COMPOSER_DRAFTS_CHANGED = "pb:composer-drafts-changed";
 export type ComposerDraftFile = { name: string; type: string; blob: Blob };
@@ -13,6 +13,33 @@ export const composerDraftKey = (userId: string, kind: ComposerDraftKind) => `${
 export function postDraftFields(fields: Record<string, unknown>): { caption: string; allowComments: boolean } {
   return { caption: typeof fields["caption"] === "string" ? fields["caption"].slice(0, 5000) : "", allowComments: fields["allowComments"] !== false };
 }
+/** The text, choices and already uploaded photo addresses of an unfinished listing. Prices and photos are rechecked when it is created. */
+export const LISTING_DRAFT_TEXT = ["title", "desc", "tcgNumber", "tcgSet", "tcgYear", "condition", "buyNowPrice", "auctionStart", "auctionDays", "shippingPrice", "shippingPreset", "weightOz", "shipMode", "cardShip", "category", "department", "stock"] as const;
+export const LISTING_DRAFT_FLAGS = ["enableBuyNow", "enableAuction", "enableOffers", "enableTrades"] as const;
+export type ListingDraftFields = { text: Partial<Record<(typeof LISTING_DRAFT_TEXT)[number], string>>; flags: Partial<Record<(typeof LISTING_DRAFT_FLAGS)[number], boolean>>; dims: { l: string; w: string; h: string } | null; photos: string[]; productDetails: Record<string, unknown> | null };
+export function listingDraftFields(fields: Record<string, unknown>): ListingDraftFields {
+  const text: ListingDraftFields["text"] = {}, flags: ListingDraftFields["flags"] = {};
+  for (const k of LISTING_DRAFT_TEXT) { const v = fields[k]; if (typeof v === "string") text[k] = v.slice(0, k === "desc" ? 5000 : 300); }
+  for (const k of LISTING_DRAFT_FLAGS) { const v = fields[k]; if (typeof v === "boolean") flags[k] = v; }
+  const d = fields["dims"] as Record<string, unknown> | null | undefined;
+  const dims = d && typeof d === "object" && ["l", "w", "h"].every((k) => typeof d[k] === "string") ? { l: String(d["l"]).slice(0, 12), w: String(d["w"]).slice(0, 12), h: String(d["h"]).slice(0, 12) } : null;
+  const photos = Array.isArray(fields["photos"]) ? fields["photos"].filter((v): v is string => typeof v === "string" && /^https:\/\//.test(v)).slice(0, 10) : [];
+  const pd = fields["productDetails"];
+  const productDetails = pd && typeof pd === "object" && !Array.isArray(pd) && JSON.stringify(pd).length <= 20_000 ? (pd as Record<string, unknown>) : null;
+  return { text, flags, dims, photos, productDetails };
+}
+/** An unfinished "Add any item" Vault entry. It stays on this device only; values are the owner's own private figures. */
+export type VaultDraftFields = { name: string; category: string; condition: string; value: string; paid: string; desc: string; photo: string | null; intents: string[] };
+export function vaultDraftFields(fields: Record<string, unknown>): VaultDraftFields {
+  const text = (k: string, max: number) => (typeof fields[k] === "string" ? (fields[k] as string).slice(0, max) : "");
+  const photo = typeof fields["photo"] === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(fields["photo"]) && fields["photo"].length <= 1_500_000 ? fields["photo"] : null;
+  const intents = Array.isArray(fields["intents"]) ? fields["intents"].filter((v): v is string => typeof v === "string").slice(0, 6) : [];
+  return { name: text("name", 200), category: text("category", 80), condition: text("condition", 40), value: text("value", 20), paid: text("paid", 20), desc: text("desc", 2000), photo, intents };
+}
+export const isEmptyVaultDraft = (f: { name: string; desc: string; photo: string | null; value: string }) => !f.name.trim() && !f.desc.trim() && !f.photo && !f.value.trim();
+/** A listing draft is worth keeping once it has a name, a description, a photo or a price. */
+export const isEmptyListingDraft = (f: { title: string; desc: string; photos: readonly string[]; buyNowPrice: string; auctionStart: string }) =>
+  !f.title.trim() && !f.desc.trim() && f.photos.length === 0 && !f.buyNowPrice.trim() && !f.auctionStart.trim();
 /** Nothing typed and nothing chosen: not worth keeping. */
 export const isEmptyPostDraft = (caption: string, files: readonly unknown[]) => !caption.trim() && files.length === 0;
 

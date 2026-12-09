@@ -35,3 +35,25 @@ describe('approved discovery controls', () => {
     expect(setTracking(h, false).discovery).toEqual(excluded);
   });
 });
+
+import { hidePost, isHiddenPost, unhidePost, MAX_HIDDEN_POSTS, DEFAULT_DISCOVERY as BASE, normalizeDiscovery as normalize } from './discoveryPreferences';
+describe('hidden posts', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  it('hides a post once, privately, and can show it again', () => {
+    const one = hidePost(hidePost(BASE, id(1)), id(1));
+    expect(one.hidden).toEqual([id(1)]);
+    expect(isHiddenPost(one, id(1))).toBe(true);
+    expect(isHiddenPost(one, id(2))).toBe(false);
+    expect(unhidePost(one, id(1)).hidden).toEqual([]);
+    expect(one.exclusions).toEqual([]);
+  });
+  it('keeps the newest hidden posts within the limit and ignores malformed ids', () => {
+    let p = BASE;
+    for (let i = 0; i < MAX_HIDDEN_POSTS + 5; i++) p = hidePost(p, id(i));
+    expect(p.hidden).toHaveLength(MAX_HIDDEN_POSTS);
+    expect(p.hidden[0]).toBe(id(MAX_HIDDEN_POSTS + 4));
+    expect(isHiddenPost(p, id(0))).toBe(false);
+    expect(normalize({ hidden: ['not-an-id', 5, id(9)] }).hidden).toEqual([id(9)]);
+    expect(normalize({}).hidden).toEqual([]);
+  });
+});

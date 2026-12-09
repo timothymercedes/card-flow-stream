@@ -26,6 +26,9 @@ import { LISTING_CATEGORIES } from "@/lib/listingCategories";
 import { MarketplaceProductDetails } from "@/components/MarketplaceProductDetails";
 import { validateProductDetails, type ProductDetails } from "@/lib/marketplaceDepartments";
 import { validateListingImage } from "@/lib/listingDisplay";
+import { useComposerDraft } from "@/hooks/useComposerDraft";
+import { tx } from "@/lib/phase2Text";
+import { isEmptyListingDraft, listingDraftFields } from "@/lib/composerDrafts";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
@@ -80,6 +83,7 @@ import { sellCreateSearch } from '@/lib/createMenu';
 export const Route = createFileRoute("/sell")({ component: Sell, validateSearch: sellCreateSearch, head: () => ({ meta: [{ title: "Sell products — PullBid Live" }, { name: "description", content: "List products and collectibles on PullBid Live." }, { property: "og:title", content: "Sell products — PullBid Live" }, { property: "og:description", content: "List products and collectibles on PullBid Live." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }) });
 
 type Condition = "NM" | "LP" | "MP" | "Damaged";
+const NO_DRAFT_FILES: never[] = [];
 type ConditionPrices = { NM?: number; LP?: number; MP?: number; Damaged?: number };
 
 // Same condition-based pricing helper used by the Vault, so listing
@@ -191,6 +195,41 @@ function Sell() {
   const [certificate, setCertificate] = useState<CertificateSubmission>({ grader: 'PSA', cert: '' });
   const imageUrl = photos[0] ?? "";
   const backImageUrl = photos[1] ?? "";
+
+  // The unfinished listing is kept on this device and brought back when the seller returns. Nothing here
+  // creates a listing: prices, photos and every rule are checked again when Create Listing is pressed.
+  const listingDraftValue = { title, desc, tcgNumber, tcgSet, tcgYear, condition, buyNowPrice, auctionStart, auctionDays, shippingPrice, shippingPreset, weightOz, shipMode, cardShip, category, department, stock, enableBuyNow, enableAuction, enableOffers, enableTrades, dims, photos, productDetails };
+  const listingDraft = useComposerDraft("listing", tutorial ? null : user?.id, { fields: listingDraftValue, files: NO_DRAFT_FILES, empty: isEmptyListingDraft({ title, desc, photos, buyNowPrice, auctionStart }) }, (draft) => {
+    const f = listingDraftFields(draft.fields), t = f.text;
+    if (t.title !== undefined) setTitle(t.title);
+    if (t.desc !== undefined) setDesc(t.desc);
+    if (t.tcgNumber !== undefined) setTcgNumber(t.tcgNumber);
+    if (t.tcgSet !== undefined) setTcgSet(t.tcgSet);
+    if (t.tcgYear !== undefined) setTcgYear(t.tcgYear);
+    if (t.condition === "NM" || t.condition === "LP" || t.condition === "MP" || t.condition === "Damaged") setCondition(t.condition);
+    if (t.buyNowPrice !== undefined) setBuyNowPrice(t.buyNowPrice);
+    if (t.auctionStart !== undefined) setAuctionStart(t.auctionStart);
+    if (t.auctionDays !== undefined) setAuctionDays(t.auctionDays);
+    if (t.shippingPrice !== undefined) setShippingPrice(t.shippingPrice);
+    if (t.shippingPreset === "stamp" || t.shippingPreset === "pwe" || t.shippingPreset === "bubble" || t.shippingPreset === "small_box") setShippingPreset(t.shippingPreset);
+    if (t.weightOz !== undefined) setWeightOz(t.weightOz);
+    if (t.shipMode === "recommended" || t.shipMode === "carrier" || t.shipMode === "free" || t.shipMode === "flat") setShipMode(t.shipMode);
+    if (t.category !== undefined) setCategory(t.category);
+    if (t.department !== undefined) setDepartment(t.department);
+    if (t.stock !== undefined) setStock(t.stock);
+    if (f.flags.enableBuyNow !== undefined) setEnableBuyNow(f.flags.enableBuyNow);
+    if (f.flags.enableAuction !== undefined) setEnableAuction(f.flags.enableAuction);
+    if (f.flags.enableOffers !== undefined) setEnableOffers(f.flags.enableOffers);
+    if (f.flags.enableTrades !== undefined) setEnableTrades(f.flags.enableTrades);
+    if (f.dims) setDims(f.dims);
+    setPhotos(f.photos.filter((url) => !validateListingImage(url)));
+    if (f.productDetails) setProductDetails(f.productDetails as ProductDetails);
+    setTab("listing");
+  });
+  function discardListingDraft() {
+    setTitle(""); setDesc(""); setTcgNumber(""); setTcgSet(""); setTcgYear(""); setBuyNowPrice(""); setAuctionStart(""); setPhotos([]); setProductDetails({}); setStock("1");
+    void listingDraft.clear();
+  }
 
   useEffect(() => {
     setTradeCards([]); setTradeCardId(""); setTradeCardsError(false);
@@ -653,6 +692,7 @@ function Sell() {
     const screen = await screenListing({ data: { listingId: created.id } }).catch(() => null);
     if (screen?.outcome === "in_review") toast.message("Listing submitted — it's getting a quick safety review before it goes live.");
     else toast.success("Listing created");
+    await listingDraft.clear();
     nav({ to: "/market" });
     } finally { setCreatingListing(false); }
   }
@@ -1126,6 +1166,12 @@ function Sell() {
                   />
                 )}
               </div>
+              {!isEmptyListingDraft({ title, desc, photos, buyNowPrice, auctionStart }) && !tutorial && (
+                <p role="status" data-testid="listing-draft-status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span>{listingDraft.state === "failed" ? tx("This draft could not be saved on this device. Keep this page open until you post.") : listingDraft.state === "saved" ? (listingDraft.restored ? tx("Draft restored from this device") : tx("Draft saved on this device")) : tx("Saving draft…")}</span>
+                  <button type="button" onClick={discardListingDraft} disabled={creatingListing} className="font-semibold text-foreground underline underline-offset-2">{tx("Discard draft")}</button>
+                </p>
+              )}
               <Button
                 onClick={createListing}
                 disabled={creatingListing}

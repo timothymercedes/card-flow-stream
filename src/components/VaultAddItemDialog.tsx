@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useComposerDraft } from "@/hooks/useComposerDraft";
+import { isEmptyVaultDraft, vaultDraftFields } from "@/lib/composerDrafts";
+import { tx } from "@/lib/phase2Text";
 import { toast } from "sonner";
 import { Camera, X, Sparkles } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,6 +18,7 @@ const INTENTS = [
   { key: "trade", label: "Open to trade", desc: "Show it in PB Trade" },
 ] as const;
 type Intent = (typeof INTENTS)[number]["key"];
+const NO_FILES: never[] = [];
 
 async function shrink(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -55,6 +59,18 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
     setIntents((cur) => { const n = cur.filter((x) => x !== "keep"); const next = n.includes(k) ? n.filter((x) => x !== k) : [...n, k]; return next.length ? next : ["keep"]; });
   }
 
+  // What is typed here is kept on this device until the item is added, so closing the window loses nothing.
+  const draftEmpty = isEmptyVaultDraft({ name, desc, photo, value });
+  const draft = useComposerDraft("vault", userId, { fields: { name, category, condition, value, paid, desc, photo, intents }, files: NO_FILES, empty: draftEmpty }, (saved) => {
+    const f = vaultDraftFields(saved.fields);
+    setName(f.name); setValue(f.value); setPaid(f.paid); setDesc(f.desc); setPhoto(f.photo);
+    if ((CATEGORIES as readonly string[]).includes(f.category)) setCategory(f.category as (typeof CATEGORIES)[number]);
+    if (f.condition) setCondition(f.condition);
+    const kept = f.intents.filter((i): i is Intent => INTENTS.some((x) => x.key === i));
+    if (kept.length) setIntents(kept);
+  });
+  function discard() { setName(""); setValue(""); setPaid(""); setDesc(""); setPhoto(null); setGuess(null); setIntents(["keep"]); void draft.clear(); }
+
   async function save() {
     if (!name.trim()) return toast.error("Give your item a name");
     const v = Number(value);
@@ -75,6 +91,7 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
     const newId = (data as { id: string }).id;
     const { data: full } = await readOwnVault<any>(supabase, (src) => src.select("*").eq("user_id", userId).eq("id", newId).maybeSingle());
     setBusy(false);
+    await draft.clear();
     toast.success("Added to your Vault");
     onSaved(full ?? data, intents.includes("sell"));
   }
@@ -111,6 +128,12 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
             ))}
           </div>
         </div>
+        {!draftEmpty && (
+          <p role="status" data-testid="vault-draft-status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>{draft.state === "failed" ? tx("This draft could not be saved on this device. Keep this page open until you post.") : draft.state === "saved" ? (draft.restored ? tx("Draft restored from this device") : tx("Draft saved on this device")) : tx("Saving draft…")}</span>
+            <button type="button" onClick={discard} disabled={busy} className="font-semibold text-foreground underline underline-offset-2">{tx("Discard draft")}</button>
+          </p>
+        )}
         <Button className="w-full" disabled={busy} onClick={save}>{busy ? "Saving…" : "Add to Vault"}</Button>
       </div>
     </div>

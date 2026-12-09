@@ -36,7 +36,10 @@ import { hashtags, matchesFeedSearch } from '@/lib/communityFeed';
 import { FeedCaption } from '@/components/FeedCaption';
 import { FeedPhotoItem } from '@/components/FeedPhotoItem';
 import { Input } from '@/components/ui/input';
-import { RefreshCw, Search, Clapperboard } from 'lucide-react';
+import { RefreshCw, Search, Clapperboard, EyeOff } from 'lucide-react';
+import { hidePost, isHiddenPost, unhidePost } from '@/lib/discoveryPreferences';
+import { normalizeHistory } from '@/lib/activityHistory';
+import { writeSynced } from '@/lib/accountSync';
 import { LevelProgressCard } from '@/components/LevelProgressCard';
 import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
@@ -57,7 +60,15 @@ type HypePost = { id: string; title: string; body: string; category: string | nu
 
 function Feed() {
   const { user, profile } = useAuth();
-  const { preferences } = useDiscoveryPreferences();
+  const { preferences, history: activity, save: saveActivity } = useDiscoveryPreferences();
+  // "Hide this post" is a private choice kept with the member's other discovery preferences; it changes only their own feed.
+  function setHidden(postId: string, hide: boolean) {
+    const next = normalizeHistory({ ...activity, discovery: hide ? hidePost(preferences, postId) : unhidePost(preferences, postId) });
+    saveActivity(next);
+    // Sent to the account at once as well, so leaving the page straight after hiding never loses the choice.
+    if (user) void writeSynced(supabase, user.id, "activity", next).catch(() => {});
+    if (hide) toast.message(tx("Post hidden from your feed"), { action: { label: tx("Undo"), onClick: () => setHidden(postId, false) } });
+  }
   const { requireAuth } = useAuthGate();
   const nav = useNavigate();
   const { q = '' } = Route.useSearch();
@@ -296,6 +307,7 @@ function Feed() {
       const text = item.kind === 'hype' ? `${item.data.title} ${item.data.body}` : item.data.caption;
       if (!matchesFeedSearch(text, debouncedSearch)) return false;
       if (view !== "mine" && !discoveryAllowed(preferences, text, item.kind === "hype" ? [item.data.category] : [], !!debouncedSearch.trim())) return false;
+      if (view !== "mine" && !debouncedSearch.trim() && (item.kind === "post" || item.kind === "profile") && isHiddenPost(preferences, item.data.id)) return false;
       if (view === 'mine') return item.kind !== 'hype' && item.data.user_id === user?.id;
       return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
     });
@@ -570,7 +582,7 @@ function Feed() {
                 <div id={`profile-post-${s.id}`} key={"s-" + s.id} data-testid="feed-profile-post" className="pb-panel relative p-4">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} /><TimeAgo iso={s.created_at} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
-                    <Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link>
+                    <span className="flex shrink-0 items-center gap-1">{user && !s.mine && <button type="button" onClick={() => setHidden(s.id, true)} aria-label={tx("Hide this post")} title={tx("Hide this post")} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><EyeOff className="h-3.5 w-3.5" /></button>}<Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link></span>
                   </div>
                   {s.caption && <FeedCaption text={s.caption} />}
                   {s.media.length > 0 && <div className={`mt-2 grid gap-2 overflow-hidden rounded-lg ${s.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{s.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user?.id} />)}</div>}
@@ -586,6 +598,7 @@ function Feed() {
                   <div className="flex items-center justify-between">
                   <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{p.activity_kind && <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">Automatic activity</span>}{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
                   <div className="flex items-center gap-1">
+                    {user && !mine && <button type="button" onClick={() => setHidden(p.id, true)} aria-label={tx("Hide this post")} title={tx("Hide this post")} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><EyeOff className="h-3.5 w-3.5" /></button>}
                     <button onClick={() => openHistory(p)} aria-label="Post history" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>
                     {mine && !isEditing && (
                       <>

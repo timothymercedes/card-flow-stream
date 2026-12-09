@@ -58,6 +58,11 @@ export function DiscoveryPreferencesSection() {
       <p className="text-sm text-muted-foreground">{draft.resetAt !== preferences.resetAt || !draft.enabled || !draft.learning || !learned.length ? tx('No activity interests') : learned.join(', ')}</p>
       <Button variant="outline" disabled={busy} onClick={() => setDraft(p => ({ ...p, resetAt: Date.now() }))}><RotateCcw className="h-4 w-4" />{tx('Reset learned interests')}</Button>
     </div>
+    <div className="space-y-2">
+      <h3 className="text-sm font-bold">{tx('Hidden posts')}</h3>
+      <p className="text-sm text-muted-foreground" data-testid="hidden-post-count">{draft.hidden.length ? tx('Posts hidden from your feed: {{label}}', { label: draft.hidden.length }) : tx('No hidden posts')}</p>
+      <Button variant="outline" disabled={busy || !draft.hidden.length} onClick={() => setDraft(p => ({ ...p, hidden: [] }))}><RotateCcw className="h-4 w-4" />{tx('Show hidden posts again')}</Button>
+    </div>
     {failed && <p role="alert" className="text-sm text-destructive">{tx('Your preferences could not be saved. Please try again.')}</p>}
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p role="status" className="text-xs text-muted-foreground">{syncStatus === 'on' ? tx('Private to your account') : tx('Account saving is unavailable right now.')}</p><Button disabled={busy || !dirty} onClick={() => void persist()}><Save className="h-4 w-4" />{busy ? tx('Saving…') : tx('Save preferences')}</Button></div>
   </section>;
