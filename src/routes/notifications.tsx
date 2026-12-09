@@ -34,7 +34,7 @@ function NotificationCenterPage() {
   const { tab = "all" } = Route.useSearch();
   const navigate = useNavigate();
   const personalLinks = usePersonalProfileLinks();
-  const { items, unreadCount, loading, error, reload, markRead, markAllRead, clearNotice } = useNotifications();
+  const { items, unreadCount, loading, loadingMore, hasMore, error, reload, loadMore, markRead, markAllRead, clearNotice } = useNotifications();
   const [preferences, setPreferences] = useState(false);
   const [busy, setBusy] = useState(false);
   const [prefsVersion, setPrefsVersion] = useState(0);
@@ -52,14 +52,14 @@ function NotificationCenterPage() {
       <main className="mx-auto w-full max-w-4xl px-4 py-5 sm:py-7">
         <header className="pb-hero flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
           <PageTitle icon={Bell} tone="primary" title={tx("Notification Center")} subtitle={tx("Social, shopping, Live and account activity — organized in one place.")}>
-            <p className="mt-2 text-xs font-semibold text-muted-foreground" aria-live="polite">{tx("{{count}} unread", { count: unreadCount })}</p>
+            <p className="mt-2 text-xs font-semibold text-muted-foreground" aria-live="polite">{loading || error ? "—" : tx("{{count}} unread", { count: unreadCount })}</p>
           </PageTitle>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => setPreferences((value) => !value)} aria-pressed={preferences}>
               <Settings2 className="mr-1.5 size-4" />{preferences ? tx("Back to notices") : tx("Preferences")}
             </Button>
-            {!preferences && <Button size="sm" disabled={busy || unreadCount === 0} onClick={() => void run(markAllRead)}>
-              <Check className="mr-1.5 size-4" />Mark all read
+            {!preferences && <Button size="sm" disabled={busy || loading || !!error || unreadCount === 0} onClick={() => void run(markAllRead)}>
+              <Check className="mr-1.5 size-4" />{tx("Mark all read")}
             </Button>}
           </div>
         </header>
@@ -80,11 +80,11 @@ function NotificationCenterPage() {
           <nav aria-label={tx("Notification categories")} className="mt-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
             {NOTICE_TABS.map((entry) => {
               const count = entry.key === "unread" ? unreadCount : filterNotices(items, entry.key).length;
-              return <button key={entry.key} type="button" aria-pressed={tab === entry.key}
+              return <Button key={entry.key} variant={tab === entry.key ? "default" : "secondary"} size="sm" aria-pressed={tab === entry.key}
                 onClick={() => void navigate({ to: "/notifications", search: entry.key === "all" ? {} : { tab: entry.key } })}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === entry.key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
-                {tx(entry.label)}<span className={tab === entry.key ? "opacity-80" : "text-foreground/70"}>{count}</span>
-              </button>;
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${tab === entry.key ? "bg-gold text-gold-foreground shadow-none hover:bg-gold/90" : "bg-muted text-muted-foreground hover:text-foreground"}`}>
+                {tx(entry.label)}<span className={tab === entry.key ? "opacity-80" : "text-foreground/70"}>{loading || error ? "—" : count}</span>
+              </Button>;
             })}
           </nav>
 
@@ -94,12 +94,12 @@ function NotificationCenterPage() {
           </section>
 
           <div className="mt-4" aria-live="polite">
+            {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 p-4"><p className="text-sm font-semibold">{tx(error)}</p><Button variant="outline" disabled={loading || loadingMore} onClick={() => void reload()}>{tx("Retry")}</Button></div>}
             {loading ? <p role="status" className="pb-panel p-8 text-center text-sm text-muted-foreground">{tx("Loading your notifications…")}</p>
-              : error ? <div role="alert" className="pb-panel p-8 text-center"><p className="text-sm font-semibold">{error}</p><Button variant="outline" className="mt-4" onClick={() => void reload()}>{tx("Retry")}</Button></div>
-                : groups.length === 0 ? <div className="pb-panel p-10 text-center"><Bell className="mx-auto size-8 text-muted-foreground" /><h2 className="mt-3 font-bold">{tab === "unread" ? tx("You’re all caught up") : tx("No {{label}} notices", { label: tx(NOTICE_TABS.find((entry) => entry.key === tab)?.label ?? "") })}</h2><p className="mt-1 text-sm text-muted-foreground">{tx("New activity will appear here automatically.")}</p></div>
+                : groups.length === 0 && !error ? <div className="pb-panel p-10 text-center"><Bell className="mx-auto size-8 text-muted-foreground" /><h2 className="mt-3 font-bold">{hasMore ? tx("No matching notices in the loaded history.") : tab === "unread" ? tx("You’re all caught up") : tx("No {{label}} notices", { label: tx(NOTICE_TABS.find((entry) => entry.key === tab)?.label ?? "") })}</h2><p className="mt-1 text-sm text-muted-foreground">{tx("New activity will appear here automatically.")}</p></div>
                   : <div className="space-y-2">{groups.map((group) => <NoticeCard key={group.key} group={group} personalLinks={personalLinks} disabled={busy}
                     onRead={(ids) => void run(() => markRead(ids))} onClear={(id) => void run(() => clearNotice(id))} />)}</div>}
-            {items.length === 200 && <p className="mt-4 text-center text-xs text-muted-foreground">{tx("Showing your 200 most recent notices. Your unread count includes every notice.")}</p>}
+            {hasMore && <div className="mt-5 flex flex-col items-center gap-2"><p className="text-xs text-muted-foreground">{tx("{{count}} loaded notices", { count: items.length })}</p><Button variant="outline" disabled={loadingMore || loading} onClick={() => void loadMore()}><ChevronDown className="mr-1.5 size-4" />{loadingMore ? tx("Loading older notices…") : tx("Older notices")}</Button></div>}
           </div>
         </> : <p role="status" className="pb-panel mt-5 p-8 text-center text-sm text-muted-foreground">{tx("Opening your Notification Center…")}</p>}
       </main>
@@ -124,15 +124,15 @@ function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
       <span className={`mt-1 size-2 shrink-0 rounded-full ${hasUnread ? "bg-primary" : "bg-transparent"}`} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-          <span>{NOTICE_TABS.find((entry) => entry.key === category)?.label}</span>
+          <span>{tx(NOTICE_TABS.find((entry) => entry.key === category)?.label ?? "Account")}</span>
           <TimeAgo iso={latest.created_at} />
           {group.entries.length > 1 && <span className="rounded-full bg-muted px-2 py-0.5 text-foreground">{tx("{{count}} notices", { count: group.entries.length })}</span>}
         </div>
         {href ? <Link to={href as any} onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 block text-sm font-medium leading-snug hover:text-primary">{latest.body}</Link>
-          : <button type="button" onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 block text-left text-sm font-medium leading-snug">{latest.body}</button>}
-        {group.entries.length > 1 && <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" aria-expanded={expanded}>
+          : <Button variant="ghost" disabled={disabled} onClick={() => hasUnread && onRead(group.unreadIds)} className="mt-1 h-auto whitespace-normal px-0 text-left text-sm font-medium leading-snug">{latest.body}</Button>}
+        {group.entries.length > 1 && <Button variant="ghost" size="sm" onClick={() => setExpanded((value) => !value)} className="mt-2 h-auto px-0 text-xs font-semibold text-primary" aria-expanded={expanded}>
           {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}{expanded ? tx("Hide earlier notices") : tx("Show {{count}} earlier", { count: group.entries.length - 1 })}
-        </button>}
+        </Button>}
       </div>
       <div className="flex shrink-0 flex-col gap-1">
         {hasUnread && <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onRead(group.unreadIds)} aria-label={group.entries.length > 1 ? tx("Mark grouped notices as read") : tx("Mark notification as read")}><Check className="size-4" /><span className="hidden sm:inline">{tx("Read")}</span></Button>}
@@ -142,8 +142,8 @@ function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
     {expanded && <ol className="border-t border-border bg-muted/20 px-4 py-1">{group.entries.slice(1).map((entry) => <li key={entry.id} className="flex items-start justify-between gap-3 border-b border-border/60 py-3 last:border-0">
       <div><p className="text-xs leading-snug">{entry.body}</p><TimeAgo iso={entry.created_at} className="mt-1 block text-[10px] text-muted-foreground" /></div>
       <div className="flex shrink-0 gap-1">
-        {!entry.read && <button type="button" disabled={disabled} onClick={() => onRead([entry.id])} className="rounded-full bg-muted p-2" aria-label={tx("Mark earlier notification as read")}><Check className="size-3.5" /></button>}
-        {noticeClearable(entry) && <button type="button" disabled={disabled} onClick={() => onClear(entry.id)} className="rounded-full bg-muted p-2" aria-label={tx("Clear earlier notification")}><Trash2 className="size-3.5" /></button>}
+        {!entry.read && <Button variant="ghost" size="icon" disabled={disabled} onClick={() => onRead([entry.id])} aria-label={tx("Mark earlier notification as read")}><Check className="size-3.5" /></Button>}
+        {noticeClearable(entry) && <Button variant="ghost" size="icon" disabled={disabled} onClick={() => onClear(entry.id)} aria-label={tx("Clear earlier notification")}><Trash2 className="size-3.5" /></Button>}
       </div>
     </li>)}</ol>}
   </article>;

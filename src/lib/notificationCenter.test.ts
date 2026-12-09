@@ -17,6 +17,14 @@ describe("Notification Center categories", () => {
   it("recognizes Vault activity even when an older notice uses a generic type", () => {
     expect(noticeCategory({ ...base, type: "listing", body: "Your Vault card received a heart", link: "/vault" })).toBe("vault");
   });
+  it("places existing seller-live alerts under Live", () => {
+    expect(noticeCategory({ ...base, type: "seller_live", link: "/live/show" })).toBe("live");
+  });
+  it.each(["order_packed", "order_ready_for_dropoff", "order_shipped", "order_delivered", "order_cancelled"])("keeps %s under Orders and retained", type => {
+    const notice = { ...base, type, link: "/orders/order", read: true };
+    expect(noticeCategory(notice)).toBe("orders");
+    expect(noticeClearable(notice)).toBe(false);
+  });
   it("Unread filters only unread notices and a category does not hide other activity", () => {
     const items = [base, { ...base, id: "2", type: "order", read: true }];
     expect(filterNotices(items, "unread").map((n) => n.id)).toEqual(["1"]);

@@ -7,12 +7,13 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
 import { socialNotificationLink } from "@/lib/personalProfileLinks";
 import { tx } from "@/lib/phase2Text";
+import { Button } from "@/components/ui/button";
 
 export function NotificationBell() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const personalLinks = usePersonalProfileLinks();
-  const { items, unreadCount, markRead } = useNotifications(30);
+  const { items, unreadCount, loading, error, reload, markRead } = useNotifications(30);
 
   if (!user) return null;
 
@@ -34,7 +35,9 @@ export function NotificationBell() {
             <button onClick={() => setOpen(false)} aria-label={tx("Close notifications")} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
           </div>
           <div className="max-h-[55vh] overflow-y-auto">
-            {items.length === 0 && <p className="px-4 py-12 text-center text-xs text-muted-foreground">{tx("No notifications yet.")}</p>}
+            {loading && <p role="status" className="px-4 py-6 text-center text-xs text-muted-foreground">{tx("Loading your notifications…")}</p>}
+            {error && <div role="alert" className="space-y-3 px-4 py-6 text-center"><p className="text-xs text-muted-foreground">{tx(error)}</p><Button variant="outline" size="sm" onClick={() => void reload()}>{tx("Retry")}</Button></div>}
+            {!loading && !error && items.length === 0 && <p className="px-4 py-12 text-center text-xs text-muted-foreground">{tx("No notifications yet.")}</p>}
             {items.slice(0, 8).map((notice) => {
               const inner = <div className={`flex flex-col gap-0.5 border-b border-border/50 px-4 py-3 ${!notice.read ? "bg-primary/5" : ""}`}>
                 <p className="text-xs leading-snug">{notice.body}</p>

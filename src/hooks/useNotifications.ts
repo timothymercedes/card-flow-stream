@@ -1,86 +1,90 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { noticeClearable, type Notice } from "@/lib/notificationCenter";
-import { isMessagingNotice } from "@/lib/messageRules";
+import { createNotificationFeed, type NoticeFeedState } from "@/lib/notificationFeed";
 
-// Messages have their own alerts (Chat badge and Messages page): private and group messages, invitations,
-// message replies, reactions and group mentions never appear in the bell or raise its count. The rows stay
-// in the same history table; isMessagingNotice in src/lib/messageRules.ts states the same rule and is tested.
+// General alerts exclude private/group messages, invitations, replies and reactions by destination.
+// Chat alerts retain their independent count and history.
 const GENERAL_EXCLUDED_TYPES = "(message,dm)";
 const GENERAL_LINKS = "link.is.null,link.not.like./messages*";
+const blank: NoticeFeedState = { items: [], unreadCount: 0, loading: false, loadingMore: false, error: null, hasMore: false };
 
-/** One owner-scoped source for the bell and Notification Center; realtime refreshes both rows and the exact unread count. */
+/** One caller-scoped source for the bell and Notification Center, with bounded page reads. */
 export function useNotifications(limit = 200) {
   const { user } = useAuth();
   const channelId = useId().replace(/[^A-Za-z0-9]/g, "");
   const userId = user?.id ?? null;
-  const [items, setItems] = useState<Notice[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(!!userId);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!userId) return;
-    const [rows, unread] = await Promise.all([
-      supabase.from("notifications").select("id,type,body,link,read,created_at")
-        .eq("user_id", userId).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS).order("created_at", { ascending: false }).limit(limit),
-      supabase.from("notifications").select("id", { count: "exact", head: true })
-        .eq("user_id", userId).eq("read", false).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS),
-    ]);
-    if (rows.error || unread.error) {
-      setError("Notifications couldn’t load. Please try again.");
-      return;
-    }
-    setItems(((rows.data ?? []) as Notice[]).filter((n) => !isMessagingNotice(n)));
-    setUnreadCount(unread.count ?? 0);
-    setError(null);
-    setLoading(false);
-  }, [userId, limit]);
+  const feed = useRef<ReturnType<typeof createNotificationFeed> | null>(null);
+  const [result, setResult] = useState<{ userId: string | null; state: NoticeFeedState }>({ userId: null, state: blank });
+  // Hide the previous account's rows synchronously, before the account-change effect runs.
+  const state = result.userId === userId ? result.state : { ...blank, loading: !!userId };
 
   useEffect(() => {
-    setItems([]);
-    setUnreadCount(0);
-    setError(null);
-    setLoading(!!userId);
-    if (userId) void load();
-  }, [userId, load]);
+    setResult({ userId, state: { ...blank, loading: !!userId } });
+    if (!userId) { feed.current = null; return; }
+    const current = createNotificationFeed(async (offset, size) => {
+      const [rows, unread] = await Promise.all([
+        supabase.from("notifications").select("id,type,body,link,read,created_at")
+          .eq("user_id", userId).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
+          .order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + size),
+        offset === 0 ? supabase.from("notifications").select("id", { count: "exact", head: true })
+          .eq("user_id", userId).eq("read", false).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
+          : Promise.resolve({ count: 0, error: null }),
+      ]);
+      if (rows.error || unread.error) throw new Error("Notification read failed");
+      const items = (rows.data ?? []) as Notice[];
+      return { items: items.slice(0, size), unreadCount: unread.count ?? 0, hasMore: items.length > size };
+    }, limit, next => setResult({ userId, state: next }));
+    feed.current = current;
+    void current.reload();
+    const refresh = () => { void current.reload(); };
+    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      current.dispose();
+      if (feed.current === current) feed.current = null;
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [userId, limit]);
 
+  const reload = useCallback(async () => { await feed.current?.reload(); }, []);
+  const loadMore = useCallback(async () => { await feed.current?.loadMore(); }, []);
   useRealtimeChannel(
     { name: `notif-center-${userId ?? "none"}-${channelId}`, enabled: !!userId },
-    (channel) => channel.on(
-      "postgres_changes" as any,
+    channel => channel.on("postgres_changes" as any,
       { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId ?? ""}` },
-      () => { void load(); },
-    ),
+      () => { void reload(); }),
   );
 
   const markRead = useCallback(async (ids: string[]) => {
     if (!userId || ids.length === 0) return;
-    const { error: updateError } = await supabase.from("notifications").update({ read: true })
+    const current = feed.current;
+    const { error } = await supabase.from("notifications").update({ read: true })
       .eq("user_id", userId).eq("read", false).in("id", ids);
-    if (updateError) throw new Error("The notice couldn’t be marked as read.");
-    await load();
-  }, [userId, load]);
-
+    if (error) throw new Error("The notice couldn’t be marked as read.");
+    await current?.reload();
+  }, [userId]);
   const markAllRead = useCallback(async () => {
     if (!userId) return;
-    // "Mark all read" covers general notices only; message alerts are cleared by reading the conversation.
-    const { error: updateError } = await supabase.from("notifications").update({ read: true })
+    const current = feed.current;
+    const { error } = await supabase.from("notifications").update({ read: true })
       .eq("user_id", userId).eq("read", false).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS);
-    if (updateError) throw new Error("Notices couldn’t be marked as read.");
-    await load();
-  }, [userId, load]);
-
+    if (error) throw new Error("Notices couldn’t be marked as read.");
+    await current?.reload();
+  }, [userId]);
   const clearNotice = useCallback(async (id: string) => {
     if (!userId) return;
-    const notice = items.find((item) => item.id === id);
+    const notice = state.items.find(item => item.id === id);
     if (!notice || !noticeClearable(notice)) throw new Error("This notice must be kept available.");
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).eq("id", id);
-    if (deleteError) throw new Error("The notice couldn’t be cleared.");
-    await load();
-  }, [userId, items, load]);
+    const current = feed.current;
+    const { error } = await supabase.from("notifications").delete().eq("user_id", userId).eq("id", id);
+    if (error) throw new Error("The notice couldn’t be cleared.");
+    await current?.reload();
+  }, [userId, state.items]);
 
-  return { items, unreadCount, loading, error, reload: load, markRead, markAllRead, clearNotice };
+  return { ...state, reload, loadMore, markRead, markAllRead, clearNotice };
 }

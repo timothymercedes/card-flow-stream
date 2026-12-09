@@ -33,11 +33,13 @@ const ORDERS = new Set([
   "shipping", "shipped", "delivered", "listing_sold", "bazaar_order", "order_label_created",
   "order_auto_cancelled", "package_lost", "late_shipment", "missed_shipping_deadline_auto_cancel",
   "shipping_shortfall", "label_never_scanned", "reissue_label", "giveaway_host_charge_failed",
+  "order_packed", "order_ready_for_dropoff", "order_shipped", "order_delivered", "order_cancelled",
 ]);
 const LIVE = new Set([
   "live", "live_started", "share_live", "collab_invite", "collab_join", "collab_request",
   "collab_accepted", "collab_response", "tip", "stream_tip", "stream_promotion", "giveaway",
   "giveaway_win", "winning", "prebid", "live_inactivity", "ko_request", "ko_accepted",
+  "seller_live",
 ]);
 const OFFERS = new Set(["offer", "unpaid_offer", "bid", "outbid", "auction", "auction_ending", "won"]);
 const ACCOUNT = new Set([

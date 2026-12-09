@@ -1,5 +1,10 @@
 /** Seven-language wording for discovery controls and recommendation explanations. */
 export const DISCOVERY_TEXT = {
+  'Notifications couldn’t load. Please try again.': ['No se pudieron cargar las notificaciones. Inténtalo de nuevo.', 'Impossible de charger les notifications. Réessayez.', 'Benachrichtigungen konnten nicht geladen werden. Bitte erneut versuchen.', 'Não foi possível carregar as notificações. Tente novamente.', '通知を読み込めませんでした。もう一度お試しください。', '无法加载通知，请重试。'],
+  'No matching notices in the loaded history.': ['No hay avisos coincidentes en el historial cargado.', 'Aucune notification correspondante dans l’historique chargé.', 'Keine passenden Meldungen im geladenen Verlauf.', 'Nenhum aviso correspondente no histórico carregado.', '読み込んだ履歴に該当する通知はありません。', '已加载的历史中没有匹配通知。'],
+  '{{count}} loaded notices': ['{{count}} avisos cargados', '{{count}} notifications chargées', '{{count}} geladene Meldungen', '{{count}} avisos carregados', '{{count}}件の通知を読み込み済み', '已加载{{count}}条通知'],
+  'Loading older notices…': ['Cargando avisos anteriores…', 'Chargement des anciennes notifications…', 'Ältere Meldungen werden geladen…', 'Carregando avisos anteriores…', '以前の通知を読み込み中…', '正在加载较早通知…'],
+  'Older notices': ['Avisos anteriores', 'Anciennes notifications', 'Ältere Meldungen', 'Avisos anteriores', '以前の通知', '较早通知'],
   'Personal profile sections': ['Secciones del perfil personal', 'Sections du profil personnel', 'Persönliche Profilbereiche', 'Seções do perfil pessoal', '個人プロフィールのセクション', '个人资料栏目'],
   'Timeline': ['Cronología', 'Fil des publications', 'Chronik', 'Linha do tempo', 'タイムライン', '动态'],
   'Reels': ['Reels', 'Reels', 'Reels', 'Reels', 'リール', '短视频'],
