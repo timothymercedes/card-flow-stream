@@ -1075,3 +1075,14 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [ ] NOT BUILT: automatic Vault ownership after a purchase (awaiting delivery, received, refund reconciliation) for every sale type. Needs its own database step on the payment path and a rehearsal.
 - [ ] NOT BUILT: reminder when five minutes of the payment window remain; exact-offer scroll from a notice; price and availability on every saved entry type; Saved searches reopening with filters; investigation of old orders showing two statuses.
 - [ ] NOT VERIFIED: buyer and seller counter exchange on screen with two members; competing selling-method combinations run end to end; Trending announcement with a live boost; iPhone and Android devices.
+
+## Unified emergency project (Dec 9 2026, approved 21:02 UTC)
+- [x] Vault in the top bar; Trending promotions only; Upcoming Shows, PB Bazaar and PB Trade rows on Home; larger Community cards and thumbnails.
+- [x] Dedicated pages: /trending, /sold; Public Vault collections; PB Hub banner; Live page actions under the tabs.
+- [x] Negotiation rules live (migration 0179) with shared negotiation and payment views.
+- [ ] Recently Sold: owner to confirm paid-and-verified (today) or delivered-only (needs a database change).
+- [ ] Old contradictory orders (PB-001000, 001005, 001015, 001045, 001069) and the Dark Dugtrio hold from Dec 7: waiting for the owner's decision before any record is changed.
+- [ ] Live show ranking by paid, free, then organic: no live-show promotion exists yet to rank by; needs the owner's promotion rules.
+- [ ] Vault ownership for PB Bazaar orders, untracked and local-pickup receipt, and return-based reconciliation: not built.
+- [ ] GIFs in the post composer; shared-message sync and staff code recovery need the exact fault the owner saw (existing parts found working in code, not re-tested on screen).
+- [ ] On-screen run of a full negotiation and payment with two test accounts; phone app testing on devices.

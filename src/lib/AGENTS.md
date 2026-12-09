@@ -206,3 +206,4 @@
 - A member's automatic Vault posts are folded into one compact announcement at read time (groupVaultActivity); the records, reactions and comments are kept, so nothing is deleted to tidy the feed.
 - An item's "Public" setting means "follows the Vault": the database shows it only to the people the Vault itself is open to, and Community announces it only while the Vault is public. New items are saved that way; "Only me" is the owner's explicit exception.
 - Notices open through noticeTarget (notificationLinks.ts), which sends offer and order notices to the section that holds them (/store#offers, /store#orders, /offers#offers-sent).
+- Marketplace negotiation limits (30-minute window from the seller's first counteroffer, three buyer counteroffers) are enforced inside the two counteroffer database steps and read from offer_history, never from a column a browser can write; negotiationFacts in listingCounter.ts only displays them.
