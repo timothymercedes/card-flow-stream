@@ -33,7 +33,7 @@ export type GroupMessage = {
 /** A photo, video, PDF document or voice message stored in the sender's own private folder. */
 export type GroupAttachment = { path: string; mime: string; size: number; name?: string; duration?: number };
 export type GroupReaction = { message_id: string; user_id: string; emoji: string };
-export type GroupInfo = { id: string; name: string; description: string; owner_id: string; closed_at: string | null };
+export type GroupInfo = { id: string; name: string; description: string; owner_id: string; closed_at: string | null; picture_path?: string | null };
 
 // ---- Rules the screens use -------------------------------------------------------------------------------
 
@@ -167,8 +167,11 @@ export const markGroupRead = (db: GroupDb, groupId: string) => step(db, "mark_ch
 export const setGroupMemberLimit = (db: GroupDb, limit: number) => step<{ member_limit: number }>(db, "set_chat_group_member_limit", { _limit: limit });
 
 export async function loadGroup(db: GroupDb, groupId: string): Promise<GroupResult<GroupInfo | null>> {
-  return read<GroupInfo | null>(db.from("chat_groups").select("id,name,description,owner_id,closed_at").eq("id", groupId).maybeSingle());
+  return read<GroupInfo | null>(db.from("chat_groups").select("id,name,description,owner_id,closed_at,picture_path").eq("id", groupId).maybeSingle());
 }
+/** Which of these groups have a picture, for the group list. */
+export const loadGroupPictures = (db: GroupDb, groupIds: string[]) =>
+  read<{ id: string; picture_path: string | null }[]>(db.from("chat_groups").select("id,picture_path").in("id", groupIds).not("picture_path", "is", null));
 export const loadGroupMembers = (db: GroupDb, groupId: string) =>
   read<GroupMember[]>(db.from("chat_group_members").select("group_id,user_id,role,status,joined_at,invited_by").eq("group_id", groupId).in("status", ["active", "invited"]).order("joined_at", { ascending: true, nullsFirst: false }));
 const MESSAGE_COLUMNS = "id,group_id,sender_id,sender_username,kind,content,share,reply_to_id,mentions,pinned_at,edited_at,deleted_at,deleted_by,created_at";

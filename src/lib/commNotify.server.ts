@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
 import { sendSms } from "@/server/sms.server";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
+import { groupPictureMime, groupPictureViewAllowed } from "@/lib/groupPicture";
 import { eventChannelOn, groupFileAllowed, mentionedUsernames, privateShowPhotoAllowed, type NotifyEvent } from "@/lib/messaging";
 
 const db = supabaseAdmin as any;
@@ -231,6 +232,17 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
     ]);
     if (!groupFileAllowed(member?.status, group ? group.closed_at : undefined)) return null;
     return { path: String(g.attachment.path), mime: String(g.attachment.mime || ""), name: g.attachment.name ? String(g.attachment.name) : null };
+  }
+  if (scope === "group-picture") {
+    // A group's picture: the id is the group. Shown only to its current members and invited people while it is open.
+    if (!viewerId) return null;
+    const [{ data: member }, { data: group }] = await Promise.all([
+      db.from("chat_group_members").select("status").eq("group_id", messageId).eq("user_id", viewerId).maybeSingle(),
+      db.from("chat_groups").select("picture_path, closed_at").eq("id", messageId).maybeSingle(),
+    ]);
+    const mime = group?.picture_path ? groupPictureMime(String(group.picture_path)) : null;
+    if (!group || !mime || !groupPictureViewAllowed(member?.status, group.closed_at)) return null;
+    return { path: String(group.picture_path), mime, name: null };
   }
   if (scope === "live") {
     const { data: c } = await db.from("chat_messages").select("user_id, stream_id, image_path, deleted_at, audience").eq("id", messageId).maybeSingle();

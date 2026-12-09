@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { groupDb, type GroupInboxState } from "@/hooks/useGroupChat";
 import {
-  answerGroupInvite, createGroup, groupNameProblem, loadGroupAddChoice, loadGroupMemberLimit, saveGroupAddChoice, setGroupMemberLimit, splitInbox,
+  answerGroupInvite, createGroup, groupNameProblem, loadGroupAddChoice, loadGroupPictures, loadGroupMemberLimit, saveGroupAddChoice, setGroupMemberLimit, splitInbox,
   GROUP_ADD_CHOICES, GROUP_ADD_LABEL, GROUP_DESCRIPTION_MAX, GROUP_NAME_MAX, type GroupAddChoice, type GroupResult,
 } from "@/lib/groupChat";
 import { tx } from "@/lib/phase2Text";
+import { GroupAvatar } from "./GroupAvatar";
 
 type Person = { id: string; username: string; avatar_url?: string | null };
 export const GROUPS_OFF_TEXT = "Group chats are not switched on yet. They open as soon as the pending update is approved.";
@@ -157,6 +158,15 @@ export function GroupInbox({ userId, isOwner, inbox, reload, createOpen, onCreat
   const [showArchived, setShowArchived] = useState(false);
   const [query, setQuery] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+  const joined = inbox.rows.filter((r) => r.status === "active").map((r) => r.group_id).sort().join(",");
+  useEffect(() => {
+    setPictures({});
+    if (!joined) return;
+    let live = true;
+    void loadGroupPictures(groupDb, joined.split(",")).then((r) => { if (live && r.status === "ok") setPictures(Object.fromEntries((r.value ?? []).flatMap((g) => g.picture_path ? [[g.id, g.picture_path]] : []))); });
+    return () => { live = false; };
+  }, [joined, userId, inbox.rows]);
   const parts = splitInbox(inbox.rows, showArchived);
   const groups = parts.groups.filter(group => `${group.name} ${group.description} ${group.last_message ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   useEffect(() => { setQuery(""); setShowArchived(false); setNames({}); }, [userId]);
@@ -213,7 +223,7 @@ export function GroupInbox({ userId, isOwner, inbox, reload, createOpen, onCreat
           {groups.map((g) => (
             <li key={g.group_id}>
               <Link to="/messages/group/$groupId" params={{ groupId: g.group_id }} className="pb-panel grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/30"><Users className="h-5 w-5" aria-hidden="true" /></span>
+                <GroupAvatar groupId={g.group_id} picturePath={pictures[g.group_id]} name={g.name} />
                 <span className="min-w-0">
                   <span className={`block truncate text-sm ${g.unread ? "font-bold" : "font-semibold"}`}>{g.name}{g.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label={tx("Muted")} />}</span>
                   <span className={`block truncate text-xs ${g.unread ? "text-foreground" : "text-muted-foreground"}`}>

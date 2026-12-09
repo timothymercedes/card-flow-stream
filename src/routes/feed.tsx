@@ -2,6 +2,9 @@ import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useComposerDraft } from "@/hooks/useComposerDraft";
+import { tx } from "@/lib/phase2Text";
+import { isEmptyPostDraft, postDraftFields } from "@/lib/composerDrafts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
@@ -111,6 +114,21 @@ function Feed() {
     return () => URL.revokeObjectURL(url);
   }, [video]);
 
+  // The unfinished post is kept on this device and brought back when the member returns.
+  const draftFile = video ?? photo;
+  const draftFiles = useMemo(() => (draftFile ? [{ name: draftFile.name, type: draftFile.type, blob: draftFile as Blob }] : []), [draftFile]);
+  const postDraft = useComposerDraft("post", user?.id, { fields: { caption, allowComments: newAllowComments }, files: draftFiles, empty: isEmptyPostDraft(caption, draftFiles) }, (draft) => {
+    const saved = postDraftFields(draft.fields);
+    setCaption(saved.caption); setNewAllowComments(saved.allowComments);
+    const kept = draft.files[0];
+    if (kept) {
+      const file = new File([kept.blob], kept.name, { type: kept.type });
+      if (kept.type.startsWith("video/") && !feedVideoFileProblem(file)) { setPhoto(null); setVideo(file); }
+      else if (kept.type.startsWith("image/") && !feedPhotoFileProblem(file)) { setVideo(null); setPhoto(file); }
+    }
+  });
+  function discardDraft() { setCaption(""); setPhoto(null); setVideo(null); setNewAllowComments(true); void postDraft.clear(); }
+
   function choosePhoto(file: File | undefined) {
     if (photoInput.current) photoInput.current.value = "";
     if (!file) return;
@@ -181,6 +199,7 @@ function Feed() {
       setPhoto(null);
       setVideo(null);
       setNewAllowComments(true);
+      void postDraft.clear();
       load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't post. Please try again.");
@@ -454,6 +473,12 @@ function Feed() {
               </span>
               <textarea aria-label="Write a post" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo || video ? "Write a caption..." : "Share an update with the community...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none border-0 border-b border-border bg-transparent px-1 py-2 text-sm outline-hidden transition-colors focus:border-primary disabled:opacity-50" />
             </div>
+            {user && !isEmptyPostDraft(caption, draftFiles) && (
+              <p role="status" data-testid="post-draft-status" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground sm:ml-13">
+                <span>{postDraft.state === "failed" ? tx("This draft could not be saved on this device. Keep this page open until you post.") : postDraft.state === "saved" ? (postDraft.restored ? tx("Draft restored from this device") : tx("Draft saved on this device")) : tx("Saving draft…")}</span>
+                <button type="button" onClick={discardDraft} disabled={posting} className="font-semibold text-foreground underline underline-offset-2">{tx("Discard draft")}</button>
+              </p>
+            )}
             {photoUrl && (
               <div className="relative mt-3 w-fit sm:ml-13">
                 <img src={photoUrl} alt="Photo to post" className="max-h-56 rounded-xl object-contain" />

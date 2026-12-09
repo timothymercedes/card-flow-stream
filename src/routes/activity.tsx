@@ -15,6 +15,8 @@ import { clearViewed, removeViewed, setTracking, type ViewedEntry } from "@/lib/
 import { AVAILABILITY_LABEL, listingAvailability } from "@/lib/listingAvailability";
 import { readAvailability } from "@/lib/marketplaceSearch";
 import { reelDrafts, REEL_DRAFTS_CHANGED, type ReelDraftRecord } from "@/lib/reelDrafts";
+import { composerDrafts, COMPOSER_DRAFTS_CHANGED, postDraftFields } from "@/lib/composerDrafts";
+import { PenLine } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
@@ -71,6 +73,19 @@ function YourActivity() {
     if (error) throw error; return count ?? 0;
   } });
   const [drafts, setDrafts] = useState<ReelDraftRecord[] | null>(null);
+  // The unfinished Community post kept on this device: its first words, or what was attached.
+  const [postDraft, setPostDraft] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!user) { setPostDraft(undefined); return; }
+    let live = true;
+    const load = () => void composerDrafts.get(user.id, "post").then((d) => {
+      if (!live) return;
+      const text = d ? postDraftFields(d.fields).caption.trim() : "";
+      setPostDraft(!d ? null : text ? text.slice(0, 80) : d.files[0]?.type.startsWith("video/") ? tx("A video, ready to post") : tx("A photo, ready to post"));
+    }).catch(() => { if (live) setPostDraft(null); });
+    load(); window.addEventListener(COMPOSER_DRAFTS_CHANGED, load);
+    return () => { live = false; window.removeEventListener(COMPOSER_DRAFTS_CHANGED, load); };
+  }, [user?.id]);
   useEffect(() => {
     if (!user) { setDrafts(null); return; }
     let live = true; const load = () => void reelDrafts.list(user.id).then((d) => { if (live) setDrafts(d); }).catch(() => { if (live) setDrafts([]); });
@@ -101,6 +116,7 @@ function YourActivity() {
               <h2 id="act-continue" className="text-base font-bold">{tx("Continue")}</h2>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 <li><Link to="/cart" className="pb-card flex min-h-14 items-center gap-3 p-3"><ShoppingCart className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><span className="min-w-0"><span className="block text-sm font-semibold">{tx("Your cart")}</span><span className="block text-xs text-muted-foreground" data-testid="activity-cart">{cart.isLoading ? tx("Checking…") : cart.isError ? tx("Could not be checked — open your cart") : cart.data === 0 ? tx("Nothing waiting for payment") : `${cart.data} item${cart.data === 1 ? "" : "s"} waiting for payment — prices and stock are rechecked in the cart`}</span></span></Link></li>
+                <li><Link to="/feed" hash="feed-composer" className="pb-card flex min-h-14 items-center gap-3 p-3"><PenLine className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><span className="min-w-0"><span className="block text-sm font-semibold">{tx("Post draft")}</span><span className="block truncate text-xs text-muted-foreground" data-testid="activity-post-draft">{postDraft === undefined ? tx("Checking…") : postDraft === null ? tx("No drafts on this device") : postDraft}</span></span></Link></li>
                 <li><Link to="/reels/new" className="pb-card flex min-h-14 items-center gap-3 p-3"><Video className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><span className="min-w-0"><span className="block text-sm font-semibold">{tx("Reel drafts")}</span><span className="block text-xs text-muted-foreground" data-testid="activity-drafts">{drafts === null ? tx("Checking…") : drafts.length === 0 ? tx("No drafts on this device") : `${drafts.length} draft${drafts.length === 1 ? "" : "s"} saved on this device`}</span></span></Link></li>
               </ul>
             </section>

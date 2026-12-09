@@ -13,6 +13,7 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmojiPicker } from "@/components/messaging/EmojiPicker";
+import { StickerPicker } from "@/components/messaging/StickerPicker";
 import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
 import { ContextCard, parseContext } from "@/components/messaging/ContextCard";
 import { MessagePostCard } from "@/components/PostShare";
@@ -458,6 +459,7 @@ function ChatThread() {
           <form onSubmit={send} className="flex items-center gap-1 max-sm:pr-14">
             <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
             {!editing && <button type="button" onClick={() => fileRef.current?.click()} disabled={sending} aria-label="Attach photo, video or document" className="rounded-full p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>}
+            {!editing && <StickerPicker disabled={sending} onSend={(s) => { if (!canSend) return void toast.error("You can't message this person right now"); setSending(true); void deliver({ content: s, kind: "emoji" }).finally(() => setSending(false)); }} />}
             <EmojiPicker onPick={(e) => setInput((v) => v + e)} />
             {!recBusy && (
               <input ref={inputRef} value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}

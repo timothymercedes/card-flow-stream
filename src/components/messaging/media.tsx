@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { attachmentKindOf, attachmentObjectName, MAX_VOICE_SECONDS } from "@/lib/messaging";
 
 /** Loads one attachment through the authorization check and exposes it as a temporary in-memory link. */
-export function useMessageMedia(messageId: string | null | undefined, scope: "dm" | "live" | "group", enabled = true) {
+export function useMessageMedia(messageId: string | null | undefined, scope: "dm" | "live" | "group" | "group-picture", enabled = true, version: string | null = null) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -26,7 +26,7 @@ export function useMessageMedia(messageId: string | null | undefined, scope: "dm
       } catch { if (!cancelled) setFailed(true); }
     })();
     return () => { cancelled = true; if (made) URL.revokeObjectURL(made); };
-  }, [messageId, scope, enabled]);
+  }, [messageId, scope, enabled, version]);
   return { url, failed };
 }
 

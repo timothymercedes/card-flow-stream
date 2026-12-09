@@ -21,6 +21,9 @@ import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/messaging";
 import { groupMediaAvailable, groupMediaFolder, sendGroupMedia, type GroupAttachment } from "@/lib/groupChat";
 import { Paperclip } from "lucide-react";
 import { GroupMessageSearch } from "@/components/messaging/GroupMessageSearch";
+import { GroupAvatar, GroupPictureEditor } from "@/components/messaging/GroupAvatar";
+import { StickerPicker } from "@/components/messaging/StickerPicker";
+import { isEmojiOnly } from "@/lib/messaging";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { notifyGroupMessageFn } from "@/lib/commNotify.functions";
 import { canEditOwn, groupReceipt, messageActions, startsNewDay, type MessageAction } from "@/lib/messageRules";
@@ -204,6 +207,18 @@ function GroupChat() {
     setText(""); setReplyTo(null); setEditing(null);
     await loadThread();
   }
+  /** A sticker goes out at once as its own message; whatever is being typed stays in the box. */
+  async function sendSticker(sticker: string) {
+    if (sending || editing) return;
+    setSending(true);
+    const r = await sendGroupMessage(groupDb, groupId, sticker, replyTo?.id ?? null);
+    setSending(false);
+    if (!groupOutcome(r)) return;
+    const sentId = r.status === "ok" ? (r.value as { id?: string }).id : undefined;
+    if (sentId) void notifyGroup({ data: { messageId: sentId } }).catch(() => {});
+    setReplyTo(null);
+    await loadThread();
+  }
   /** Uploads into the member's own private folder, then posts it; the database rechecks everything. */
   async function sendMedia(blob: Blob, mime: string, extra: Pick<GroupAttachment, "name" | "duration">) {
     if (!me || sending || !mediaReady) return;
@@ -274,9 +289,12 @@ function GroupChat() {
       <div className="mx-auto flex h-[calc(100dvh-var(--app-header-h,0px)-4.5rem)] w-full max-w-3xl flex-col px-3 pb-2 pt-3 lg:h-[calc(100dvh-var(--app-header-h,0px)-1rem)]">
         <header className="pb-panel grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-2.5">
           <Link to="/messages" search={{ tab: "groups" }} aria-label={tx("Back to Messages")} className="rounded-full p-2 hover:bg-muted"><ArrowLeft className="h-4 w-4" /></Link>
-          <button onClick={() => setInfoOpen(true)} className="min-w-0 text-left">
+          <button onClick={() => setInfoOpen(true)} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-left">
+            <GroupAvatar groupId={groupId} picturePath={info.picture_path} name={info.name} size="sm" />
+            <span className="min-w-0">
             <span className="block truncate text-sm font-bold text-gold">{info.name}{prefs.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label={tx("Muted")} />}</span>
             <span className="block truncate text-xs text-muted-foreground">{tx("{{label}} members", { label: active.length })}{info.description ? ` · ${info.description}` : ""}</span>
+            </span>
           </button>
           <div className="flex items-center gap-1">
             {role && <Button size="icon" variant="ghost" title={tx("Search group messages")} aria-label={tx("Search group messages")} onClick={() => setSearchOpen(true)}><Search className="h-4 w-4" /></Button>}
@@ -318,6 +336,7 @@ function GroupChat() {
               const rx = reactionsFor.get(m.id);
               const actions = messageActions({ created_at: m.created_at, deleted_at: m.deleted_at, kind: m.kind, own, text: m.deleted_at || m.attachment ? "" : m.content, canPin: canPin(role), canModerate: canPin(role), canReply: !!role }, now);
               const mark = own && receipts ? groupReceipt(m.created_at, receipts) : null;
+              const big = !m.deleted_at && m.kind === "text" && !m.attachment && isEmojiOnly(m.content);
               const gone = (x: GroupMessage) => x.deleted_by && x.deleted_by !== x.sender_id ? tx("This message was removed by a group administrator") : tx("This message was unsent");
               return (
                 <Fragment key={m.id}>
@@ -329,7 +348,7 @@ function GroupChat() {
                         <div tabIndex={0} {...press(m.id)} data-testid="unsent-message" className="max-w-[80%] rounded-2xl border border-dashed border-border px-3 py-1.5 text-xs italic text-muted-foreground">{gone(m)}</div>
                       ) : (
                         <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
-                          className={`min-w-0 max-w-[80%] select-text rounded-2xl px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}>
+                          className={`min-w-0 max-w-[80%] select-text text-left [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${big ? "text-5xl leading-tight" : `rounded-2xl px-3 py-1.5 text-sm ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}`}>
                           {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${parent.content}`}</span>}
                           {m.attachment && (m.kind === "attachment" || m.kind === "voice")
                             ? <MessageAttachment message={m} scope="group" />
@@ -383,7 +402,8 @@ function GroupChat() {
                 <VoiceRecorder disabled={sending} onBusyChange={setRecording} onSend={(blob, mime, seconds) => sendMedia(blob, mime, { duration: Math.round(seconds * 10) / 10 })} />
               </div>
             )}
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1.5">
+            <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-end gap-1">
+              <StickerPicker disabled={sending || !!editing} onSend={(s) => void sendSticker(s)} />
               <EmojiPicker onPick={(emoji) => { const el = box.current; const next = insertAtCursor(text, emoji, el?.selectionStart ?? null, el?.selectionEnd ?? null, GROUP_MESSAGE_MAX); setText(next.text); requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); }); }} />
               <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={GROUP_MESSAGE_MAX} placeholder={tx("Message the group")} aria-label={tx("Message the group")}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
@@ -405,6 +425,9 @@ function GroupChat() {
         <SheetContent side="right" className="w-[92vw] max-w-sm overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <SheetHeader><SheetTitle>{info.name}</SheetTitle><SheetDescription>{info.description || tx("Private group chat")}</SheetDescription></SheetHeader>
           <div className="space-y-5 px-4">
+            {canEditGroup(role) && me
+              ? <GroupPictureEditor userId={me} groupId={groupId} picturePath={info.picture_path} name={info.name} onSaved={(path) => { setInfo({ ...info, picture_path: path }); void loadThread(); }} />
+              : info.picture_path ? <div className="flex justify-center"><GroupAvatar groupId={groupId} picturePath={info.picture_path} name={info.name} size="lg" /></div> : null}
             {canEditGroup(role) && <EditDetails key={`${info.name}|${info.description}`} info={info} onSaved={(next) => setInfo({ ...info, ...next })} />}
             <section>
               <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-gold">{tx("Members")} · {active.length}{limit ? ` / ${limit}` : ""}</h3>

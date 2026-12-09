@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/message-media/$id")({
     const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     if (!/^[0-9a-f-]{36}$/i.test(params.id)) return notFound();
     const asked = new URL(request.url).searchParams.get("scope");
-    const scope = asked === "live" || asked === "group" ? asked : "dm";
+    const scope = asked === "live" || asked === "group" || asked === "group-picture" ? asked : "dm";
     const [{ supabaseAdmin }, { authorizeMessageMedia }, { sniffMatches }] = await Promise.all([
       import("@/integrations/supabase/client.server"), import("@/lib/commNotify.server"), import("@/lib/messaging"),
     ]);
