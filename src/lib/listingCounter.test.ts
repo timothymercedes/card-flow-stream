@@ -64,3 +64,36 @@ describe("the buyer's own counteroffer", () => {
     expect(buyerCounterResult(null).ok).toBe(false);
   });
 });
+
+import { BUYER_COUNTER_LIMIT, NEGOTIATION_MINUTES, negotiationFacts, timeLeft, buyerCounterResult as counterReply } from "./listingCounter";
+
+describe("negotiation window and counteroffer limit (owner rules Dec 9 2026)", () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 11, 9, 15, m)).toISOString();
+  const step = (event: string, amountCents: number, previousCents: number | null, m: number) => ({ event, amountCents, previousCents, at: at(m) });
+  it("gives one 30-minute window and three buyer counteroffers", () => {
+    expect(NEGOTIATION_MINUTES).toBe(30);
+    expect(BUYER_COUNTER_LIMIT).toBe(3);
+  });
+  it("does not count the buyer's original offer as a counteroffer", () => {
+    const f = negotiationFacts([step("offered", 3500, null, 0)]);
+    expect(f).toMatchObject({ started: false, originalCents: 3500, buyerCountersUsed: 0, countersLeft: 3 });
+  });
+  it("starts the window at the seller's first counteroffer and never moves it", () => {
+    const f = negotiationFacts([step("offered", 3500, null, 0), step("seller_countered", 4200, 3500, 5), step("buyer_countered", 3800, 3500, 12), step("seller_countered", 4000, 3800, 14)]);
+    expect(f.startedAt).toBe(at(5));
+    expect(f).toMatchObject({ started: true, originalCents: 3500, buyerCountersUsed: 1, countersLeft: 2 });
+  });
+  it("leaves the buyer no counteroffer after the third", () => {
+    const f = negotiationFacts([step("seller_countered", 4200, 3500, 5), step("buyer_countered", 3600, 3500, 6), step("buyer_countered", 3700, 3600, 8), step("buyer_countered", 3800, 3700, 10)]);
+    expect(f.countersLeft).toBe(0);
+    expect(f.originalCents).toBe(3500); // read from the first counter when the offer itself predates the record
+    expect(counterReply({ ok: false, reason: "no_counters_left" }).message).toContain("all three counteroffers");
+  });
+  it("shows the time left against the stored deadline, and the share of the window remaining", () => {
+    const start = at(5), deadline = at(35);
+    expect(timeLeft(deadline, start, Date.parse(at(5)))).toMatchObject({ fraction: 1, label: "30m 00s" });
+    expect(timeLeft(deadline, start, Date.parse(at(20)))).toMatchObject({ fraction: 0.5, label: "15m 00s" });
+    expect(timeLeft(deadline, start, Date.parse(at(35)) - 42_000).label).toBe("42s");
+    expect(timeLeft(deadline, start, Date.parse(at(40)))).toMatchObject({ leftMs: 0, fraction: 0, label: "Time is up" });
+  });
+});

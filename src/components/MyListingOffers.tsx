@@ -4,8 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowRight, Check, Loader2, Repeat2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OfferCountdown } from "@/components/OfferCountdown";
 import { OfferHistory } from "@/components/OfferHistory";
+import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { useHashHighlight } from "@/hooks/useHashHighlight";
 import { buyerAnswerCounter, buyerCounterOffer, getMyListingOffers } from "@/lib/listingCounter.functions";
@@ -83,39 +83,43 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
                   {r.listedCents != null && <span>{tx("Listed {{amount}}", { amount: money(r.listedCents) })}</span>}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold">{STATE[r.state]}</p>
-                {(r.state === "waiting_seller" || r.state === "counter") && r.expiresAt && (
-                  <p className="mt-0.5 flex items-center gap-2 text-xs"><span className="text-muted-foreground">{r.state === "counter" ? tx("Answer within") : tx("Seller answers within")}</span><OfferCountdown to={r.expiresAt} onExpire={() => void refresh()} compact /></p>
-                )}
-                {r.state === "accepted" && r.payBy && (
-                  <p className="mt-0.5 flex items-center gap-2 text-xs"><span className="text-muted-foreground">{tx("Pay within")}</span><OfferCountdown to={r.payBy} onExpire={() => void refresh()} compact /></p>
-                )}
               </div>
             </div>
-            {r.state === "counter" && r.counterCents != null && (
-              <div className="mt-2 space-y-1.5">
-                <p className="text-[11px] text-muted-foreground">{tx("Accepting holds the item for you and starts a 30-minute payment window. You are charged only when you pay at checkout.")}</p>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void respond(r, false)}><X className="mr-1 h-3 w-3" />{tx("Decline")}</Button>
-                  <Button size="sm" variant="secondary" disabled={busy === r.offerId} onClick={() => { setCounterText(""); setCounterFor(counterFor === r.offerId ? null : r.offerId); }}><Repeat2 className="mr-1 h-3 w-3" />{tx("Counter")}</Button>
-                  <Button size="sm" disabled={busy === r.offerId} onClick={() => void respond(r, true)}>{busy === r.offerId ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="mr-1 h-3 w-3" />Accept {money(r.counterCents)}</>}</Button>
-                </div>
-              </div>
+            {(r.state === "waiting_seller" || r.state === "counter") && (
+              <NegotiationCard offerId={r.offerId} viewer="buyer" status={r.state === "counter" ? "countered" : "pending"} listedCents={r.listedCents} offeredCents={r.offeredCents} counterCents={r.counterCents}
+                deadline={r.expiresAt} version={`${r.state}-${r.offeredCents}-${r.counterCents ?? 0}`} onExpire={() => void refresh()}
+                actions={(facts) => r.state !== "counter" || r.counterCents == null ? null : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void respond(r, false)}><X className="mr-1 h-3 w-3" />{tx("Decline")}</Button>
+                      <Button size="sm" variant="secondary" disabled={busy === r.offerId || facts?.countersLeft === 0} onClick={() => { setCounterText(""); setCounterFor(counterFor === r.offerId ? null : r.offerId); }}><Repeat2 className="mr-1 h-3 w-3" />{tx("Counteroffer")}</Button>
+                      <Button size="sm" disabled={busy === r.offerId} onClick={() => void respond(r, true)}>{busy === r.offerId ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="mr-1 h-3 w-3" />{tx("Accept")} {money(r.counterCents)}</>}</Button>
+                    </div>
+                    {facts?.countersLeft === 0 && <p className="text-[11px] text-muted-foreground">{tx("You have used all three counteroffers. You can accept or decline the seller's latest price.")}</p>}
+                    {counterFor === r.offerId && facts?.countersLeft !== 0 && (() => {
+                      const check = buyerCounterCheck(r.offeredCents, r.counterCents, counterText);
+                      return (
+                        <form className="flex flex-wrap items-center gap-2" data-testid="buyer-counter-form" onSubmit={(e) => { e.preventDefault(); if (check.ok) void sendCounter(r, check.cents); }}>
+                          <label className="sr-only" htmlFor={`buyer-counter-${r.offerId}`}>{tx("Your price (USD)")}</label>
+                          <input id={`buyer-counter-${r.offerId}`} inputMode="decimal" autoComplete="off" placeholder="0.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
+                          <Button type="submit" size="sm" disabled={!check.ok || busy === r.offerId}>{tx("Send counteroffer")}</Button>
+                          <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : tx("Between your last offer and the seller's price. Sending it does not add time. Nothing is held or charged until one side accepts.")}</p>
+                        </form>
+                      );
+                    })()}
+                    <p className="text-[11px] text-muted-foreground">{tx("Accepting holds the item for you and starts a 30-minute payment window. You are charged only when you pay at checkout.")}</p>
+                  </div>
+                )} />
             )}
-            {r.state === "counter" && r.counterCents != null && counterFor === r.offerId && (() => {
-              const check = buyerCounterCheck(r.offeredCents, r.counterCents, counterText);
-              return (
-                <form className="mt-2 flex flex-wrap items-center gap-2" data-testid="buyer-counter-form" onSubmit={(e) => { e.preventDefault(); if (check.ok) void sendCounter(r, check.cents); }}>
-                  <label className="sr-only" htmlFor={`buyer-counter-${r.offerId}`}>{tx("Your price (USD)")}</label>
-                  <input id={`buyer-counter-${r.offerId}`} inputMode="decimal" autoComplete="off" placeholder="0.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
-                  <Button type="submit" size="sm" disabled={!check.ok || busy === r.offerId}>{tx("Send new offer")}</Button>
-                  <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : tx("Between your last offer and the seller's price. Nothing is held or charged until one side accepts.")}</p>
-                </form>
-              );
-            })()}
             {r.state === "accepted" && (
-              <div className="mt-2 flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void cancelOffer(r)}>{tx("Cancel accepted offer")}</Button><Button asChild size="sm"><Link to="/market/$id" params={{ id: r.listingId }}>{tx("Pay {{amount}} now", { amount: money(r.agreedCents) })}</Link></Button></div>
+              <AcceptedOfferCard viewer="buyer" offerId={r.offerId} listedCents={r.listedCents} agreedCents={r.agreedCents} payBy={r.payBy} onExpire={() => void refresh()}>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void cancelOffer(r)}>{tx("Cancel Offer")}</Button>
+                  <Button asChild size="sm"><Link to="/market/$id" params={{ id: r.listingId }}>{tx("Pay Now")} {money(r.agreedCents)}</Link></Button>
+                </div>
+              </AcceptedOfferCard>
             )}
-            <OfferHistory offerId={r.offerId} viewer="buyer" outcome={r.state} />
+            <OfferHistory offerId={r.offerId} viewer="buyer" outcome={r.state} defaultOpen={r.state === "waiting_seller" || r.state === "counter"} />
           </li>
         ))}
       </ul>

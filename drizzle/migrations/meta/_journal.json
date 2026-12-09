@@ -1254,6 +1254,13 @@
       "when": 1796845559740,
       "tag": "0178_order_vault_ownership",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796850932526,
+      "tag": "0179_negotiation_window",
+      "breakpoints": true
     }
   ]
 }

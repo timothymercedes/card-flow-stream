@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { OfferCountdown } from "@/components/OfferCountdown";
+import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
 import { OfferHistory } from "@/components/OfferHistory";
 import { counterCheck } from "@/lib/listingCounter";
 import { sellerCounterOffer } from "@/lib/listingCounter.functions";
@@ -100,11 +100,17 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                       {r.payBy && <div><dt className="text-muted-foreground">Pay by</dt><dd className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400"><Clock className="h-3 w-3" />{when(r.payBy)}</dd></div>}
                       {r.paidAt && <div><dt className="text-muted-foreground">Paid</dt><dd>{when(r.paidAt)}</dd></div>}
                       {r.counterCents != null && <div><dt className="text-muted-foreground">Your counteroffer</dt><dd className="font-bold text-primary">{money(r.counterCents)}</dd></div>}
-                      {r.tab === "incoming" && r.offerExpiresAt && <div><dt className="text-muted-foreground">{r.awaitingBuyer ? "Buyer answers within" : "Answer within"}</dt><dd className="font-semibold"><OfferCountdown to={r.offerExpiresAt} onExpire={() => void refresh()} compact /></dd></div>}
                     </dl>
                   </div>
                 </div>
 
+                {r.tab === "incoming" && r.offerId && r.offerExpiresAt && (
+                  <NegotiationCard offerId={r.offerId} viewer="seller" status={r.awaitingBuyer ? "countered" : "pending"} listedCents={r.listedCents} offeredCents={r.offeredCents} counterCents={r.counterCents}
+                    deadline={r.offerExpiresAt} version={`${r.awaitingBuyer}-${r.offeredCents}-${r.counterCents ?? 0}`} onExpire={() => void refresh()} />
+                )}
+                {r.tab === "awaiting_payment" && r.offerId && r.payBy && (
+                  <AcceptedOfferCard viewer="seller" offerId={r.offerId} listedCents={r.listedCents} agreedCents={r.acceptedCents} payBy={r.payBy} onExpire={() => void refresh()} />
+                )}
                 {(r.tab === "incoming" || r.tab === "awaiting_payment" || r.tab === "repost") && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {r.tab === "incoming" && r.offerId && <>
@@ -112,7 +118,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                       <button type="button" disabled={busy === r.key} onClick={() => run(r.key, () => decline({ data: { offerId: r.offerId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><X className="h-3.5 w-3.5" />{r.awaitingBuyer ? "Withdraw and decline" : "Decline"}</button>
                       {r.awaitingBuyer
                         ? <span className="inline-flex min-h-9 items-center rounded-lg bg-muted px-3 text-xs font-semibold text-muted-foreground">Waiting for the buyer's answer</span>
-                        : <button type="button" disabled={!r.canCounter || busy === r.key} onClick={() => { setCounterText(""); setCounterFor(r); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><Repeat2 className="h-3.5 w-3.5" />Counter</button>}
+                        : <button type="button" disabled={!r.canCounter || busy === r.key} onClick={() => { setCounterText(""); setCounterFor(r); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><Repeat2 className="h-3.5 w-3.5" />Counteroffer</button>}
                     </>}
                     {r.tab === "awaiting_payment" && r.orderId && <>
                       <button type="button" disabled={!r.canRemind || busy === r.key} onClick={() => run(r.key, () => remind({ data: { orderId: r.orderId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><BellRing className="h-3.5 w-3.5" />{r.canRemind ? "Send payment reminder" : "Reminder sent or not due"}</button>
@@ -124,7 +130,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                   </div>
                 )}
                 {r.cancelNote && <p className="mt-2 text-[11px] text-muted-foreground">{r.cancelNote}</p>}
-                {r.offerId && <OfferHistory offerId={r.offerId} viewer="seller" />}
+                {r.offerId && <OfferHistory offerId={r.offerId} viewer="seller" defaultOpen={r.tab === "incoming"} />}
                 {r.tab === "repost" && <p className="mt-2 text-[11px] text-muted-foreground">Not on sale. Reposting puts back the same listing with its original price, photos, description, condition, shipping and selling options.</p>}
               </li>
             ))}
@@ -186,7 +192,8 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                 </p>
               </div>
               <ul className="list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
-                <li>The buyer gets the same amount of time to answer that they chose for their offer.</li>
+                <li>Your first counteroffer starts one 30-minute window for the whole negotiation. Later counteroffers never add time.</li>
+                <li>After it the buyer may counteroffer up to three times; you can answer each one.</li>
                 <li>If the buyer accepts, the item is held for them right away and they have 30 minutes to pay. You do not need to accept again.</li>
                 <li>Until the buyer answers you can withdraw by declining the offer.</li>
               </ul>

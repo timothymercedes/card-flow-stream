@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { getOfferHistory } from "@/lib/listingCounter.functions";
@@ -9,7 +9,7 @@ const money = (c: number | null) => (c == null ? "" : `$${(c / 100).toFixed(2)}`
 const when = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** The step-by-step record of one offer, loaded only when opened. Shown to the buyer and seller of that offer. */
-export function OfferHistory({ offerId, viewer, kind = "listing", outcome }: { offerId: string; viewer: "buyer" | "seller"; kind?: "listing" | "vault"; outcome?: string | null }) {
+export function OfferHistory({ offerId, viewer, kind = "listing", outcome, defaultOpen = false }: { /** Open from the start, for a negotiation still in progress. */ defaultOpen?: boolean; offerId: string; viewer: "buyer" | "seller"; kind?: "listing" | "vault"; outcome?: string | null }) {
   const load = useServerFn(getOfferHistory);
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<{ available: boolean; entries: HistoryEntry[] } | "loading" | "failed" | null>(null);
@@ -20,6 +20,7 @@ export function OfferHistory({ offerId, viewer, kind = "listing", outcome }: { o
     setState("loading");
     try { setState(await load({ data: { offerId, kind } })); } catch { setState("failed"); }
   }
+  useEffect(() => { if (defaultOpen) { setOpen(true); setState("loading"); load({ data: { offerId, kind } }).then(setState, () => setState("failed")); } }, [defaultOpen, offerId, kind, outcome, load]);
   const who = (role: string) => (role === "system" ? tx("PullBid Live") : role === viewer ? tx("You") : role === "buyer" ? tx("Buyer") : kind === "vault" ? tx("Owner") : tx("Seller"));
 
   return (

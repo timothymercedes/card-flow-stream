@@ -15781,6 +15781,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      expire_listing_negotiations: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       expire_unpaid_vault_offers: { Args: { _limit?: number }; Returns: Json }
       extend_flex_live_session: {
         Args: { _stream_id: string }

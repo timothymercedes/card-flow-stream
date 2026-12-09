@@ -26,6 +26,13 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const reminders = await remindUnpaidAcceptedOffers(supabaseAdmin).catch((e: unknown) => { console.error("accepted-offer reminder failed", e); return { error: true }; });
             acceptedOffers = { ...(await expireDueAcceptedOffers(supabaseAdmin)), reminders };
           } catch (e) { console.error("accepted-offer expiry failed", e); acceptedOffers = { error: true }; }
+          // Negotiations whose 30-minute window ran out expire and both sides are told. Nothing is held during a negotiation.
+          let negotiations: unknown = { enabled: false };
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data, error } = await supabaseAdmin.rpc("expire_listing_negotiations");
+            negotiations = error ? { error: true } : { expired: Number(data ?? 0) };
+          } catch (e) { console.error("negotiation expiry failed", e); negotiations = { error: true }; }
           // Accepted Vault offers left unpaid give their held items back. Does nothing until Vault offers are switched on.
           let vaultOffers: unknown = { enabled: false };
           try {
@@ -33,8 +40,8 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const { expireDueVaultOffers } = await import("@/lib/vaultOfferCheckout.server");
             vaultOffers = await expireDueVaultOffers(supabaseAdmin);
           } catch (e) { console.error("vault-offer expiry failed", e); vaultOffers = { error: true }; }
-          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers }, { status: 500 });
-          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers });
+          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers, negotiations }, { status: 500 });
+          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers, negotiations });
         }
       }),
     },

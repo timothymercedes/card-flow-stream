@@ -6,6 +6,11 @@
  */
 import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
 
+/** One window for the whole negotiation, started by the seller's first counteroffer; later counteroffers never restart it. */
+export const NEGOTIATION_MINUTES = 30;
+/** Counteroffers the buyer may send after the seller's first counteroffer. The buyer's original offer is not one of them. */
+export const BUYER_COUNTER_LIMIT = 3;
+
 export const OFFER_LENGTH_HOURS = [1, 2, 6, 12, 24] as const;
 export const COUNTER_MAX_CENTS = 100_000_000;
 
@@ -40,6 +45,7 @@ const REFUSED: Record<string, string> = {
   counter_must_be_higher: "A counteroffer must be higher than the buyer's offer.",
   not_allowed: "This offer cannot be completed. Nothing was changed.",
   counter_out_of_range: "Your new offer must be higher than your last offer and lower than the seller's price. To take the seller's price, accept it instead.",
+  no_counters_left: "You have used all three counteroffers. You can accept or decline the seller's latest price.",
   bidding_started: "Bidding has started on this item, so it can only end through the auction. Nothing was changed.",
 };
 export const COUNTER_NOT_ON = "Counteroffers are not switched on yet. Nothing was changed.";
@@ -48,7 +54,7 @@ type StepReply = { ok?: unknown; reason?: unknown; counter_amount?: unknown } | 
 
 /** The seller's counter, as the database answered it. Only a reply with ok === true counts as sent. */
 export function sellerCounterResult(reply: StepReply): CounterResult {
-  if (reply?.ok === true) return { ok: true, message: "Counteroffer sent. The buyer has the same response time they chose for their offer." };
+  if (reply?.ok === true) return { ok: true, message: "Counteroffer sent. You and the buyer have until the countdown ends to agree on a price." };
   return { ok: false, message: REFUSED[String(reply?.reason ?? "")] ?? "The counteroffer could not be sent. Nothing was changed." };
 }
 
@@ -110,6 +116,27 @@ export function buyerCounterCheck(offeredCents: number, counterCents: number | n
 
 /** The buyer's new price, as the database answered it. */
 export function buyerCounterResult(reply: StepReply): CounterResult {
-  if (reply?.ok === true) return { ok: true, message: "New offer sent. The seller can accept it, decline it or answer with another price." };
+  if (reply?.ok === true) return { ok: true, message: "Counteroffer sent. The seller can accept it, decline it or answer with another price before the countdown ends." };
   return { ok: false, message: REFUSED[String(reply?.reason ?? "")] ?? "Your new offer could not be sent. Nothing was changed." };
 }
+
+export type Negotiation = { started: boolean; startedAt: string | null; offeredAt: string | null; originalCents: number | null; buyerCountersUsed: number; countersLeft: number };
+/** What the permanent record says about one negotiation: when the 30-minute window began, the buyer's original offer and the counteroffers the buyer has left. */
+export function negotiationFacts(entries: Pick<HistoryEntry, "event" | "amountCents" | "previousCents" | "at">[]): Negotiation {
+  const first = entries.find((e) => e.event === "seller_countered"), offered = entries.find((e) => e.event === "offered");
+  const used = entries.filter((e) => e.event === "buyer_countered").length;
+  return { started: !!first, startedAt: first?.at ?? null, offeredAt: offered?.at ?? null, originalCents: offered?.amountCents ?? first?.previousCents ?? null,
+    buyerCountersUsed: used, countersLeft: Math.max(0, BUYER_COUNTER_LIMIT - used) };
+}
+
+/** Time left until a deadline, as text and as the share of the whole window still remaining (for the progress bar). */
+export function timeLeft(deadline: string | null | undefined, start: string | null | undefined, nowMs: number): { leftMs: number; fraction: number; label: string } {
+  const end = Date.parse(deadline ?? ""), begin = Date.parse(start ?? "");
+  if (!Number.isFinite(end)) return { leftMs: 0, fraction: 0, label: "—" };
+  const leftMs = Math.max(0, end - nowMs), total = Number.isFinite(begin) && end > begin ? end - begin : 0;
+  const s = Math.ceil(leftMs / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const label = leftMs <= 0 ? "Time is up" : h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : m > 0 ? `${m}m ${String(sec).padStart(2, "0")}s` : `${sec}s`;
+  return { leftMs, fraction: total > 0 ? Math.min(1, leftMs / total) : leftMs > 0 ? 1 : 0, label };
+}
+
+export type OfferSummary = { ready: false } | { ready: true; itemCents: number; shippingCents: number; feeCents: number; taxCents: number | null; totalCents: number };

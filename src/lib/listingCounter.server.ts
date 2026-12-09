@@ -2,7 +2,9 @@
 // who may act; the browser only names the offer. When the counteroffer step is not installed the answer is
 // "not switched on" and nothing else is attempted — there is no other way to counter.
 import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
-import { buyerAnswerResult, buyerCounterResult, buyerOfferState, COUNTER_NOT_ON, counterWindowHours, sellerCounterResult, type BuyerOfferRow, type CounterResult, type HistoryEntry } from "./listingCounter";
+import { calculateOrderTaxCents } from "./salesTax";
+import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
+import { buyerAnswerResult, buyerCounterResult, buyerOfferState, COUNTER_NOT_ON, counterWindowHours, sellerCounterResult, type BuyerOfferRow, type CounterResult, type HistoryEntry, type OfferSummary } from "./listingCounter";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -63,9 +65,24 @@ export async function loadBuyerOffers(db: Db, buyerId: string, nowMs = Date.now(
 }
 
 /** The permanent negotiation record of one offer; only its buyer and seller can read it. */
-export async function loadOfferHistory(db: Db, offerId: string, kind: "listing" | "vault" = "listing"): Promise<{ available: boolean; entries: HistoryEntry[] }> {
-  const { data, error } = await db.from("offer_history").select("id,event,by_role,amount_cents,previous_cents,created_at").eq("offer_kind", kind).eq("offer_id", offerId).order("id", { ascending: true }).limit(100);
+export async function loadOfferHistory(db: Db, offerId: string, kind: "listing" | "vault" = "listing"): Promise<{ available: boolean; entries: HistoryEntry[]; buyerId?: string; sellerId?: string }> {
+  const { data, error } = await db.from("offer_history").select("id,event,by_role,amount_cents,previous_cents,created_at,buyer_id,seller_id").eq("offer_kind", kind).eq("offer_id", offerId).order("id", { ascending: true }).limit(100);
   if (error) return { available: false, entries: [] };
-  return { available: true, entries: ((data ?? []) as Array<{ id: number; event: string; by_role: string; amount_cents: number | null; previous_cents: number | null; created_at: string }>)
+  const party = ((data ?? []) as Array<{ buyer_id?: string; seller_id?: string }>)[0];
+  return { available: true, ...(party?.buyer_id && party.seller_id ? { buyerId: party.buyer_id, sellerId: party.seller_id } : {}), entries: ((data ?? []) as Array<{ id: number; event: string; by_role: string; amount_cents: number | null; previous_cents: number | null; created_at: string }>)
     .map((h) => ({ id: Number(h.id), event: h.event, byRole: h.by_role, amountCents: h.amount_cents == null ? null : Number(h.amount_cents), previousCents: h.previous_cents == null ? null : Number(h.previous_cents), at: h.created_at })) };
+}
+
+/**
+ * What the buyer of an accepted offer will pay, from their own unpaid order (order id = offer id) and the same
+ * tax and fee rules the cart uses. Nothing is stored; before the order exists the answer is "not ready".
+ */
+export async function loadAcceptedOfferSummary(db: Db, userId: string, offerId: string): Promise<OfferSummary> {
+  const { data: o, error } = await db.from("orders").select("id,amount,shipping_amount").eq("id", offerId).eq("buyer_id", userId).maybeSingle();
+  if (error || !o) return { ready: false };
+  const { data: p } = await db.from("profiles").select("address_country,address_state").eq("id", userId).maybeSingle();
+  const shippingCents = toCents(o.shipping_amount), itemCents = Math.max(0, toCents(o.amount) - shippingCents);
+  const feeCents = marketplaceBuyerPlatformFeeCents(itemCents);
+  const taxCents = p?.address_country ? calculateOrderTaxCents(itemCents, shippingCents, p.address_country, p.address_state) : null;
+  return { ready: true, itemCents, shippingCents, feeCents, taxCents, totalCents: itemCents + shippingCents + feeCents + (taxCents ?? 0) };
 }

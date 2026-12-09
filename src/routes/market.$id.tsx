@@ -31,6 +31,8 @@ import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { prepareAcceptedOfferOrder } from "@/lib/acceptedOfferCheckout.functions";
 import { sellerCounterOffer } from "@/lib/listingCounter.functions";
+import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
+import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
 import { counterCheck } from "@/lib/listingCounter";
 import { useServerFn } from "@tanstack/react-start";
 import { MoreFromSeller } from "@/components/MoreFromSeller";
@@ -41,6 +43,10 @@ import { marketplaceMethods } from '@/lib/marketplaceMethods';
 import { listingGallery } from "@/lib/listingPhotos";
 import { CertificateVerification } from '@/components/CertificateVerification';
 import { CERT_GRADERS, type CertificateGrader } from '@/lib/grading';
+
+const listedCentsOf = (l: { buy_now_price?: unknown; price?: unknown }) => { const c = Math.round(Number(l.buy_now_price ?? 0) * 100) || Math.round(Number(l.price ?? 0) * 100); return c > 0 ? c : null; };
+/** An accepted offer is paid within 30 minutes of the moment the item was held for the buyer. */
+const payByOf = (l: { closed_at?: string | null }) => (l.closed_at ? new Date(Date.parse(l.closed_at) + OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString() : null);
 
 export const Route = createFileRoute("/market/$id")({ component: ListingDetail, head: () => ({ meta: [{title:"Product details — PullBid Live"},{name:"description",content:"View product photos, details and available offers on PullBid Live."},{property:"og:title",content:"Product details — PullBid Live"},{property:"og:description",content:"View products and collectibles from PullBid Live sellers."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}] }) });
 
@@ -425,11 +431,23 @@ function ListingDetail() {
             {availabilityNotice(listing, profile?.id) ?? "This listing is no longer available."}
           </p>
         )}
-        {closed && listing.closed_by === "offer" && profile && listing.closed_winner_id === profile.id && (
-          <Button id="my-listing-offer" onClick={payAcceptedOffer} disabled={payingOffer} className="mt-2 w-full">
-            {payingOffer ? "Preparing checkout…" : "Your offer was accepted — pay now"}
-          </Button>
-        )}
+        {closed && listing.closed_by === "offer" && profile && listing.closed_winner_id === profile.id && (() => {
+          const mine = offers.find((o) => o.buyer_id === profile.id && o.status === "accepted");
+          return (
+            <div id="my-listing-offer">
+              <AcceptedOfferCard viewer="buyer" offerId={mine?.id ?? null} listedCents={listedCentsOf(listing)} agreedCents={mine ? Math.round(Number(mine.amount) * 100) : null} payBy={payByOf(listing)} onExpire={() => void load()}>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button asChild variant="outline"><Link to="/offers" {...(mine ? { hash: `my-offer-${mine.id}` } : {})}>Cancel Offer</Link></Button>
+                  <Button onClick={payAcceptedOffer} disabled={payingOffer}>{payingOffer ? "Preparing checkout…" : "Pay Now"}</Button>
+                </div>
+              </AcceptedOfferCard>
+            </div>
+          );
+        })()}
+        {closed && listing.closed_by === "offer" && isSeller && (() => {
+          const held = offers.find((o) => o.status === "accepted");
+          return held ? <AcceptedOfferCard viewer="seller" offerId={held.id} listedCents={listedCentsOf(listing)} agreedCents={Math.round(Number(held.amount) * 100)} payBy={payByOf(listing)} onExpire={() => void load()} /> : null;
+        })()}
         <div className="mt-4 space-y-3 pb-panel p-4">
           {type === "auction" ? (
             <>
@@ -611,10 +629,10 @@ function ListingDetail() {
         {!isSeller && !closed && profile && (() => {
           const c = offers.find((o) => o.buyer_id === profile.id && o.status === "countered" && Number(o.counter_amount) > 0 && Date.parse(o.expires_at) > Date.now());
           return c ? (
-            <div id="my-listing-offer" data-testid="listing-counter-notice" className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm">
-              <p className="font-semibold">The seller sent you a counteroffer of ${Number(c.counter_amount).toFixed(2)}.</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">Your offer was ${Number(c.amount).toFixed(2)}. Accept or decline it before it expires.</p>
-              <Button asChild size="sm" className="mt-2"><Link to="/orders">Answer counteroffer</Link></Button>
+            <div id="my-listing-offer" data-testid="listing-counter-notice" className="mt-3">
+              <NegotiationCard offerId={c.id} viewer="buyer" status="countered" listedCents={listedCentsOf(listing)} offeredCents={Math.round(Number(c.amount) * 100)} counterCents={Math.round(Number(c.counter_amount) * 100)}
+                deadline={c.expires_at} version={`${c.status}-${c.amount}-${c.counter_amount}`} onExpire={() => void load()}
+                actions={() => <Button asChild size="sm" className="w-full"><Link to="/offers" hash={`my-offer-${c.id}`}>Accept, counteroffer or decline</Link></Button>} />
             </div>
           ) : null;
         })()}
@@ -635,6 +653,12 @@ function ListingDetail() {
                       <button onClick={() => respondOffer(o, "rejected")} className="rounded-lg bg-muted px-3 py-1 text-xs">Reject</button>
                     </div>
                   )}
+                  {(o.status === "pending" || o.status === "countered") && !closed && Date.parse(o.expires_at) > Date.now() && (
+                    <div className="w-full basis-full">
+                      <NegotiationCard offerId={o.id} viewer="seller" status={o.status} listedCents={listedCentsOf(listing)} offeredCents={Math.round(Number(o.amount) * 100)} counterCents={o.counter_amount == null ? null : Math.round(Number(o.counter_amount) * 100)}
+                        deadline={o.expires_at} version={`${o.status}-${o.amount}-${o.counter_amount ?? 0}`} onExpire={() => void load()} />
+                    </div>
+                  )}
                   {o.status === "pending" && !closed && counterFor === o.id && (() => {
                     const check = counterCheck(Math.round(Number(o.amount) * 100), counterText);
                     return (
@@ -642,7 +666,7 @@ function ListingDetail() {
                         <label className="sr-only" htmlFor={`counter-${o.id}`}>Your price (USD)</label>
                         <input id={`counter-${o.id}`} inputMode="decimal" autoComplete="off" placeholder="Your price, e.g. 45.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg bg-input px-3 text-sm outline-hidden" />
                         <button type="submit" disabled={!check.ok || counterBusy} className="h-9 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50">{counterBusy ? "Sending…" : "Send counteroffer"}</button>
-                        <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : "Must be higher than the buyer's offer. The buyer can accept, decline or answer with a new price."}</p>
+                        <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : "Must be higher than the buyer's offer. Your first counteroffer starts one 30-minute window; later ones never add time."}</p>
                       </form>
                     );
                   })()}

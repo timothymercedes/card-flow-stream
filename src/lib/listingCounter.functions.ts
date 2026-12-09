@@ -42,3 +42,11 @@ export const getOfferHistory = createServerFn({ method: "POST" }).middleware([re
     const { loadOfferHistory } = await import("./listingCounter.server");
     return loadOfferHistory(context.supabase, data.offerId, data.kind ?? "listing");
   });
+
+/** Shipping, fee, tax and total of the caller's own accepted offer, worked out as the cart works them out. */
+export const getAcceptedOfferSummary = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i) => offer.parse(i))
+  .handler(async ({ data, context }) => {
+    const { loadAcceptedOfferSummary } = await import("./listingCounter.server");
+    return loadAcceptedOfferSummary(context.supabase, context.userId, data.offerId);
+  });
