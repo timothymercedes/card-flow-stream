@@ -97,6 +97,9 @@ describe("messaging rules", () => {
     expect(showsInChats({ ...none, aboutOrder: true })).toBe(true);
     // A request someone else sent me stays under Requests until I accept it.
     expect(showsInChats(none)).toBe(false);
+    // Messages the database let through without any request (staff, order partners) are listed for both people.
+    expect(showsInChats({ ...none, noRequestOnRecord: true })).toBe(true);
+    expect(showsInChats({ ...none, noRequestOnRecord: false })).toBe(false);
   });
 });
 

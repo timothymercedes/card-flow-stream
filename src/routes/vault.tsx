@@ -13,6 +13,7 @@ import { propagateIdentityPrice, resolveMasterIdentity } from "@/lib/cardIdentit
 import { useAuth } from "@/hooks/useAuth";
 import { VaultAddItemDialog } from "@/components/VaultAddItemDialog";
 import { AppShell } from "@/components/AppShell";
+import { VaultItemAudience } from "@/components/VaultItemAudience";
 import { Trash2, Plus, Camera, Tag, Pencil, X, DollarSign, Lock, Users, UserCheck, Globe, Search, Mic, MicOff, ArrowLeft, LayoutGrid, Grid3x3, List, Rows, AlertTriangle, Layers, History, ShieldCheck, Flag, Image as ImageIcon, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { categoryToGameId } from "@/lib/scannerGame";
@@ -2200,6 +2201,8 @@ function Vault() {
           )}
         </div>
 
+
+        {user && <VaultItemAudience userId={user.id} vaultAudience={vaultVisibility} />}
 
         {showAdd && (
           <div className="mb-4 space-y-2 pb-panel p-3">

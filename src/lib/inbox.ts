@@ -37,6 +37,8 @@ export async function loadInbox(me: string): Promise<Inbox> {
   }
   requests.sort((a, b) => String(b.last_request_at).localeCompare(String(a.last_request_at)));
 
+  // Every pair that has a request on record, whatever its state.
+  const requestPairs = new Set(reqRows.map((r) => [r.sender_id, r.recipient_id].sort().join("-")));
   const acceptedPairs = new Set(reqRows.filter((r) => r.status === "accepted").map((r) => [r.sender_id, r.recipient_id].sort().join("-")));
   // Requests this member sent that are still waiting: their own conversation stays listed in Chats.
   const waiting = new Map<string, any>(reqRows.filter((r) => r.status === "pending" && r.sender_id === me).map((r) => [r.recipient_id as string, r]));
@@ -50,7 +52,7 @@ export async function loadInbox(me: string): Promise<Inbox> {
     const other = m.sender_id === me ? m.recipient_id : m.sender_id;
     const key = [m.sender_id, m.recipient_id].sort().join("-");
     // Buyer/seller conversations about an order need no request.
-    if (!showsInChats({ accepted: acceptedPairs.has(key), aboutOrder: m.context_type === "order", iSentPendingRequest: waiting.has(other) })) continue;
+    if (!showsInChats({ accepted: acceptedPairs.has(key), aboutOrder: m.context_type === "order", iSentPendingRequest: waiting.has(other), noRequestOnRecord: !requestPairs.has(key) })) continue;
     if (!waiting.has(other)) acceptedPairs.add(key);
     if (!map.has(other)) map.set(other, m);
     const lastRead = settingsBy.get(other)?.last_read_at;

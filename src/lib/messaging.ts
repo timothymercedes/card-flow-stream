@@ -175,9 +175,13 @@ export function privateShowPhotoAllowed(
   return admitted && show.status === "live" && show.is_active === true;
 }
 
-/** Chats lists a conversation once it is accepted, is about an order, or while the member's own request is still waiting. */
-export function showsInChats(c: { accepted: boolean; aboutOrder: boolean; iSentPendingRequest: boolean }): boolean {
-  return c.accepted || c.aboutOrder || c.iSentPendingRequest;
+/**
+ * Chats lists a conversation once it is accepted, is about an order, or while the member's own request is still waiting.
+ * A conversation that holds messages but has no request of any kind was let through by the database itself
+ * (staff, buyer and seller of an order, official notices), so it is listed too; a declined or waiting request still hides it.
+ */
+export function showsInChats(c: { accepted: boolean; aboutOrder: boolean; iSentPendingRequest: boolean; noRequestOnRecord?: boolean }): boolean {
+  return c.accepted || c.aboutOrder || c.iSentPendingRequest || c.noRequestOnRecord === true;
 }
 
 type FollowRow = { follower_id: string; followee_id: string };
