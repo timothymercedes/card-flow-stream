@@ -290,7 +290,7 @@ export const getTradeDiscovery = createServerFn({ method: "GET" })
     });
 
     // 2) Sets the user is close to completing — any card they don't own counts.
-    const books = await computeCollectionBooks(db, userId);
+    const books = await computeCollectionBooks(db, userId, undefined, true);
     const nearSets = books
       .filter((b) => b.kind === "set" && !b.complete && (b.completion ?? 0) >= 40)
       .sort((a, b) => (b.completion ?? 0) - (a.completion ?? 0))

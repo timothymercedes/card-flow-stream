@@ -14,6 +14,7 @@
 //
 // Derived from existing tables (vault_cards, card_identities, listings) plus
 // the card_sets reference table — no user data is ever mutated.
+import { readOwnVault } from "@/lib/ownVault";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -111,17 +112,22 @@ export async function computeCollectionBooks(
   // Card catalogs (card_identities, card_sets) are staff-only tables; callers
   // that read user data with the caller's client pass a server catalog reader.
   catalog?: any,
+  // True when the first client is the signed-in member's own (not the server's): their Vault values are
+  // then read through the owner-only function, which keeps working once value columns are closed to browsers.
+  callerScoped: boolean = !!catalog,
 ): Promise<CollectionBook[]> {
   const catalogDb = catalog ?? supabaseAdmin;
-  const { data: cards, error } = await supabaseAdmin
-    .from("vault_cards")
+  const shapeCards = (src: any) => src
     .select("id, name, image_url, estimated_value, market_price, category, tcg_set, tcg_number, card_identity_id")
     .eq("user_id", userId)
     .eq("is_sold", false)
     .eq("is_demo", false)
     .limit(3000);
+  const { data: cards, error } = callerScoped
+    ? await readOwnVault<any[]>(supabaseAdmin, shapeCards)
+    : await shapeCards(supabaseAdmin.from("vault_cards"));
   if (error) throw new Error(error.message);
-  const rows = cards ?? [];
+  const rows: any[] = cards ?? [];
 
   // Pull identity info for cards that have it (more reliable set names).
   // card_identity_id is member-editable, so a catalog entry is used only when it

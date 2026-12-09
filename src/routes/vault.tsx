@@ -1525,7 +1525,7 @@ function Vault() {
     const fullDesc = [description?.trim(), `Variant: ${variantLabel}`].filter(Boolean).join("\n");
     const completeIdentity = !!(finalName && setName2 && num2 && year2 && (matches[0]?.category || cat));
     if (!completeIdentity) value = 0;
-    const { data: inserted, error } = await supabase.from("vault_cards").insert({
+    const { data: created, error } = await supabase.from("vault_cards").insert({
       user_id: user!.id, name: finalName, category: cat || "Trading Card",
       image_url: finalImage || null, back_image_url: backImageUrl || null,
       original_image_url: originalUpload,
@@ -1549,8 +1549,11 @@ function Vault() {
       needs_review: !completeIdentity,
       review_reason: completeIdentity ? null : "Missing exact set, card number, year, rarity, or variant.",
       last_valued_at: new Date().toISOString(),
-    } as never).select().single();
+    } as never).select("id").single();
     if (error) return toast.error(error.message);
+    // The save returns only the new id; the full item (with its private values) is read back through the
+    // owner-only path, so this keeps working once value columns are closed to direct reads.
+    const inserted = created ? (await readOwnVault<Card>(supabase, (src) => src.select("*").eq("user_id", user!.id).eq("id", (created as { id: string }).id).maybeSingle())).data ?? null : null;
     if (inserted) {
       void ensureMasterIdentity((inserted as Card).id, {
         category: cat, name: finalName, tcg_set: setName2, tcg_number: num2,
