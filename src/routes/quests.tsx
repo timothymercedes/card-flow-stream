@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Progress as ProgressBar } from "@/components/ui/progress";
-import { questPeriods, currentQuestProgress } from "@/lib/questPeriods";
+import { questPeriods, currentQuestProgress, crateResetsIn, todaysCrateSlug } from "@/lib/questPeriods";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
@@ -25,6 +25,8 @@ export const Route = createFileRoute("/quests")({
 
 type Quest = { slug: string; title: string; description: string; xp_reward: number; target: number; kind: string };
 type Progress = { quest_slug: string; progress: number; period_key: string; completed_at: string | null };
+type CratePrize = { slug: string; name: string; kind: string; rarity: string };
+type CrateHistory = { reason: string; ref_id: string | null; amount: number; created_at: string };
 type Achievement = { id: string; slug: string; title: string; description: string; xp_reward: number; category: string; is_secret: boolean };
 
 function QuestsPage() {
@@ -38,7 +40,11 @@ function QuestsPage() {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [unlocked, setUnlocked] = useState<Set<string>>(new Set());
   const [crateOpenedToday, setCrateOpenedToday] = useState(false);
-  const [ownedRewards, setOwnedRewards] = useState<string[]>([]);
+  const [ownedRewards, setOwnedRewards] = useState<{ slug: string; quantity: number }[]>([]);
+  const [prizes, setPrizes] = useState<Record<string, CratePrize>>({});
+  const [crateHistory, setCrateHistory] = useState<CrateHistory[]>([]);
+  const [crateFailed, setCrateFailed] = useState(false);
+  const [clock, setClock] = useState(() => new Date());
   const [opening, setOpening] = useState(false);
   const [lastReward, setLastReward] = useState<CrateReward | null>(null);
 
@@ -47,53 +53,68 @@ function QuestsPage() {
     setReadState("loading");
     try {
       const periods = questPeriods(new Date());
-      const [qs, ach] = await Promise.all([
+      const [qs, ach, cat] = await Promise.all([
         supabase.from("daily_quests").select("slug,title,description,xp_reward,target,kind").eq("is_active", true).order("sort_order"),
         supabase.from("achievements").select("id,slug,title,description,xp_reward,category,is_secret").order("sort_order"),
+        supabase.from("crate_rewards").select("slug,name,kind,rarity"),
       ]);
-      if (qs.error || ach.error) throw new Error("read");
+      if (qs.error || ach.error || cat.error) throw new Error("read");
+      const nextPrizes = Object.fromEntries(((cat.data ?? []) as CratePrize[]).map(row => [row.slug, row]));
       const nextQuests = (qs.data ?? []) as Quest[];
-      let nextProgress: Record<string, Progress> = {}, nextUnlocked = new Set<string>(), nextOpened = false, nextOwned: string[] = [];
+      let nextProgress: Record<string, Progress> = {}, nextUnlocked = new Set<string>(), nextOpened = false, nextOwned: { slug: string; quantity: number }[] = [], nextHistory: CrateHistory[] = [];
       if (user?.id) {
-        const [prog, ua, cs, rw] = await Promise.all([
+        const [prog, ua, cs, rw, hist] = await Promise.all([
           supabase.from("user_quest_progress").select("quest_slug,progress,period_key,completed_at").eq("user_id", user.id).in("period_key", [periods.day, periods.week]),
           supabase.from("user_achievements").select("achievement_id").eq("user_id", user.id),
           supabase.from("user_crate_state").select("last_opened_date").eq("user_id", user.id).maybeSingle(),
-          supabase.from("user_rewards").select("reward_slug").eq("user_id", user.id),
+          supabase.from("user_rewards").select("reward_slug,quantity").eq("user_id", user.id).order("obtained_at"),
+          supabase.from("xp_events").select("reason,ref_id,amount,created_at").eq("user_id", user.id).like("reason", "crate:%").order("created_at", { ascending: false }).limit(7),
         ]);
-        if (prog.error || ua.error || cs.error || rw.error) throw new Error("read");
+        if (prog.error || ua.error || cs.error || rw.error || hist.error) throw new Error("read");
+        nextHistory = (hist.data ?? []) as CrateHistory[];
         nextProgress = currentQuestProgress(nextQuests, (prog.data ?? []) as Progress[], periods);
         nextUnlocked = new Set((ua.data ?? []).map(row => row.achievement_id));
         nextOpened = cs.data?.last_opened_date === periods.day;
-        nextOwned = (rw.data ?? []).map(row => row.reward_slug);
+        nextOwned = (rw.data ?? []).map(row => ({ slug: row.reward_slug, quantity: row.quantity }));
       }
       if (version !== requestVersion.current) return;
       setQuests(nextQuests); setAchievements((ach.data ?? []) as Achievement[]);
-      setProgress(nextProgress); setUnlocked(nextUnlocked); setCrateOpenedToday(nextOpened); setOwnedRewards(nextOwned);
+      setProgress(nextProgress); setUnlocked(nextUnlocked); setCrateOpenedToday(nextOpened); setOwnedRewards(nextOwned); setPrizes(nextPrizes); setCrateHistory(nextHistory);
+      // A reply lost on a bad connection: the opening is in the member's own history, so show it instead of losing it.
+      if (nextOpened) { const slug = todaysCrateSlug(nextHistory, periods.day); const prize = slug ? nextPrizes[slug] : undefined; const row = nextHistory.find(h => h.ref_id === periods.day);
+        if (prize && row) setLastReward(prev => prev ?? { reward_slug: prize.slug, reward_name: prize.name, kind: prize.kind, rarity: prize.rarity, value: null, icon: null, xp_bonus: row.amount, already_opened: true, is_new: false }); }
       setReadState("ready");
     } catch { if (version === requestVersion.current) setReadState("error"); }
   }, [user?.id]);
   useEffect(() => {
-    setQuests([]); setAchievements([]); setProgress({}); setUnlocked(new Set()); setOwnedRewards([]); setCrateOpenedToday(false); setLastReward(null);
+    setQuests([]); setAchievements([]); setProgress({}); setUnlocked(new Set()); setOwnedRewards([]); setCrateHistory([]); setCrateFailed(false); setCrateOpenedToday(false); setLastReward(null);
     void refresh();
     const visible = () => { if (document.visibilityState === "visible") { void refresh(); void refreshProgression(); } };
     window.addEventListener("focus", visible); document.addEventListener("visibilitychange", visible);
     return () => { requestVersion.current++; window.removeEventListener("focus", visible); document.removeEventListener("visibilitychange", visible); };
   }, [refresh, refreshProgression]);
 
+  useEffect(() => { const timer = window.setInterval(() => setClock(new Date()), 30_000); return () => window.clearInterval(timer); }, []);
+  const opensInFlight = useRef(false);
   const handleOpenCrate = async () => {
-    if (opening || crateOpenedToday || readState !== "ready" || !user) return;
-    setOpening(true);
+    // One request at a time: a double tap can never send two openings.
+    if (opensInFlight.current || opening || crateOpenedToday || readState !== "ready" || !user) return;
+    opensInFlight.current = true; setOpening(true); setCrateFailed(false);
     const reward = await openDailyCrate().catch(() => null);
-    setOpening(false);
-    if (!reward) { toast.error("Couldn't open crate. Try again."); return; }
-    if (reward.already_opened) { setCrateOpenedToday(true); toast("You already opened today's crate."); return; }
+    opensInFlight.current = false; setOpening(false);
+    if (!reward) {
+      // The reply may have been lost after the crate really opened, so read the account before saying anything failed.
+      setCrateFailed(true); void refreshProgression(); await refresh();
+      return;
+    }
     setCrateOpenedToday(true);
+    if (reward.already_opened) { if (reward.reward_name) setLastReward(reward); toast(tx("You already opened today's crate.")); void refresh(); return; }
     setLastReward(reward);
-    if (reward.reward_slug && reward.kind !== "xp") setOwnedRewards((p) => [...new Set([...p, reward.reward_slug ?? ""])]);
     toast.success(`${reward.reward_name} • +${reward.xp_bonus} XP`);
     void refreshProgression(); void refresh();
   };
+  const reset = crateResetsIn(clock);
+  const resetLabel = tx("Next crate in {{hours}}h {{minutes}}m", { hours: reset.hours, minutes: reset.minutes });
 
   if (readState !== "ready") return <AppShell><div className="mx-auto max-w-3xl px-4 py-8"><h1 className="text-2xl font-bold">Quests &amp; Achievements</h1><p role={readState === "error" ? "alert" : "status"} className="mt-4 text-sm text-muted-foreground">{readState === "error" ? tx("Quests and rewards could not be loaded.") : tx("Loading quests and rewards…")}</p>{readState === "error" && <Button variant="outline" className="mt-4" onClick={() => void refresh()}><RefreshCw />{tx("Retry")}</Button>}</div></AppShell>;
   const lvl = progression ? progressToNextLevel(progression.xp) : null;
@@ -141,7 +162,7 @@ function QuestsPage() {
                 ) : crateOpenedToday ? (
                   <>
                     <p className="text-sm font-extrabold">Crate opened! 🎉</p>
-                    <p className="text-[11px] text-muted-foreground">Come back tomorrow for another free crate.</p>
+                    <p data-testid="crate-countdown" className="text-[11px] text-muted-foreground">{resetLabel}</p>
                   </>
                 ) : (
                   <>
@@ -149,8 +170,11 @@ function QuestsPage() {
                     <p className="text-[11px] text-muted-foreground">Win XP boosts, badges, titles, frames & themes — purely digital rewards.</p>
                   </>
                 )}
+                {crateFailed && !crateOpenedToday && user && (
+                  <p role="alert" data-testid="crate-error" className="mt-1 text-[11px] font-bold text-destructive">{tx("The crate could not be opened. Nothing was used up — please try again.")}</p>
+                )}
                 {lastReward && lastReward.reward_name && (
-                  <div className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold ring-2 ${RARITY_STYLE[lastReward.rarity ?? "common"]?.ring ?? "ring-slate-400"} ${RARITY_STYLE[lastReward.rarity ?? "common"]?.text ?? ""}`}>
+                  <div data-testid="crate-today" className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold ring-2 ${RARITY_STYLE[lastReward.rarity ?? "common"]?.ring ?? "ring-slate-400"} ${RARITY_STYLE[lastReward.rarity ?? "common"]?.text ?? ""}`}>
                     <Gem className="h-3 w-3" /> {lastReward.reward_name}
                     <span className="uppercase opacity-70">{lastReward.rarity}</span>
                   </div>
@@ -158,7 +182,29 @@ function QuestsPage() {
               </div>
             </div>
             {ownedRewards.length > 0 && (
-              <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{ownedRewards.length} cosmetic{ownedRewards.length === 1 ? "" : "s"} collected</p>
+              <div data-testid="crate-inventory" className="mt-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{tx("Your collection")} ({ownedRewards.length})</p>
+                <ul className="mt-1 flex flex-wrap gap-1.5">
+                  {ownedRewards.map(item => { const prize = prizes[item.slug]; return (
+                    <li key={item.slug} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${RARITY_STYLE[prize?.rarity ?? "common"]?.ring ?? "ring-slate-400"}`}>
+                      <Gem className="h-3 w-3" /> {prize?.name ?? item.slug}{item.quantity > 1 ? ` ×${item.quantity}` : ""}
+                    </li>
+                  ); })}
+                </ul>
+              </div>
+            )}
+            {crateHistory.length > 0 && (
+              <div data-testid="crate-history" className="mt-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{tx("Recent crates")}</p>
+                <ul className="mt-1 space-y-0.5">
+                  {crateHistory.map(row => (
+                    <li key={row.created_at} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[11px]">
+                      <span className="min-w-0 truncate">{row.ref_id} · {prizes[row.reason.slice(6)]?.name ?? row.reason.slice(6)}</span>
+                      <span className="shrink-0 font-bold text-gold">+{row.amount} XP</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         </section>

@@ -16212,6 +16212,19 @@ export type Database = {
         Returns: Json
       }
       resolve_former_username: { Args: { _username: string }; Returns: string }
+      reward_bump_quest: {
+        Args: { _delta?: number; _slug: string; _user_id: string }
+        Returns: undefined
+      }
+      reward_grant_xp: {
+        Args: {
+          _amount: number
+          _reason: string
+          _ref_id?: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
       run_financial_reconciliation: {
         Args: { _since?: string }
         Returns: {

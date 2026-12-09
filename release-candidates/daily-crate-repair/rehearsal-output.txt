@@ -1,0 +1,30 @@
+PASS sql  the crate step matches the live source hash before rehearsal
+PASS sql  live fault reproduced: badge, title, frame and theme prizes fail with an error
+PASS sql  the failed opening saved nothing
+PASS sql  every other database step is unchanged
+PASS sql  prize list, weights and XP are unchanged
+PASS sql  who may open a crate is unchanged
+PASS sql  300 fixed draws pick exactly the prize the unchanged rule picks (same probabilities)
+PASS visitor cannot open a crate -> ERROR: permission denied for function open_daily_crate
+PASS badge prize opens without an error -> badge_collector:Collector Badge:badge:common:10:false:true
+PASS the badge is in the inventory once -> badge_collector:1
+PASS cooldown and count recorded -> true:1
+PASS reward history holds the opening with its XP -> crate:badge_collector:10:2026-12-09
+PASS second opening the same day is refused and shows today's prize again -> badge_collector:10:true:false
+PASS the repeat granted nothing -> 1:1:1:10
+PASS next day opens again; a duplicate is not new -> badge_collector:false:false
+PASS duplicate counted, opened twice in total -> 2:2
+PASS title prize -> title_whale:title:Vault Whale:40:true
+PASS frame prize -> frame_gold:frame:30:true
+PASS theme prize -> theme_sunset:theme:true
+PASS XP prize gives its XP and no inventory item -> xp_large:xp:200:false
+PASS XP prize: 200 XP, nothing in inventory -> 200:0
+PASS a member sees only their own prize on a repeat -> theme_sunset:true
+PASS no prizes configured is refused -> ERROR: No rewards configured
+PASS and today's opening is not used up -> 0
+PASS lifetime XP equals the XP history -> 0
+PASS 18 exact database assertions
+PASS sql  eight simultaneous openings give one prize, one XP grant and one count
+PASS sql  rehearsal rollback restores the live step exactly
+PASS rehearsal rollback and reapply
+ALL DAILY CRATE REHEARSAL CHECKS PASSED
