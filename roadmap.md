@@ -1034,3 +1034,11 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] P2-04: Home reorder/hide and desktop-link order verified across two test devices; failed-save retry preserves local edits and confirms the recovery on the other device. Native acceptance and remaining customization remain open.
 - [x] P2-06 automatic Community activity: approved database update live as 0156 plus deleted-post fix 0157; newest daily backup confirmed Dec 9 12:20:48 UTC. 54 isolated checks and real two-member feed/link/reaction/comment/repost/share/opt-out/privacy/deletion/duplicate checks passed. Test records cleaned, invitation off; native verification remains. Do not publish.
 - [ ] Continue all authorized A–E leftovers and isolated draft/media/call preparation; no production release, financial activation or publication without separate approval. Reconcile finalized request costs before continuing; stop at 150 cumulative credits.
+
+## Dec 9 2026, 16:50 UTC — Package 1 results and corrections
+- Fixed: a conversation whose messages the database let through without a request (staff, order partners) was hidden from the Chats list; now listed (rule tested, seen on screen).
+- Added: owner control for who sees each Vault item (Vault page). Root cause of "my public Vault does not appear": every real item is still set to Only me; no database rule was changed.
+- Added: GIFs in Live Chat (not yet tried in a running show).
+- Verified already working (earlier reports were wrong): Create Group Chat in Create menu; all six Saved Center sections (PB Hub, PB Bazaar, Vault, PB Trade, Community posts, Reels); account-saved layout; Sign out of other devices; Muted accounts.
+- Isolated draft "Offer and payment screen runs": 7 of 8 runs passed; test payment cannot mark a Marketplace order paid by design. Report lives in the draft (docs/development/commerce-screen-runs.md), not yet accepted into the main project.
+- Still open: shipping shortfall recovery at payout (database rehearsal + approval), Settings entries Unfamiliar login alerts / Flex Live preferences / Account deactivation, mid-call Flex audience change, catalogue-wide typo search, Saved alerts for price drops and restocks, international address check, Live Smart Checkout full run, native app acceptance, final regression pass.
