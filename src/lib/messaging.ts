@@ -157,6 +157,11 @@ export function isMissingSchema(error: { code?: string; message?: string } | nul
 }
 export const NOT_READY_MSG = "This feature turns on after the pending database update is approved.";
 
+/** A group file may be opened only by a member who is active in a group that is still open. */
+export function groupFileAllowed(memberStatus: string | null | undefined, closedAt: string | null | undefined): boolean {
+  return memberStatus === "active" && closedAt === null;
+}
+
 /** A private show's chat photo may be opened only by its host or a currently admitted co-host while the show is live. */
 export function privateShowPhotoAllowed(
   show: { is_private?: boolean | null; seller_id?: string | null; status?: string | null; is_active?: boolean | null } | null | undefined,

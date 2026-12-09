@@ -16,6 +16,10 @@ import { EmojiPicker, insertAtCursor } from "@/components/EmojiPicker";
 import { ReportDialog } from "@/components/ReportDialog";
 import { GROUPS_OFF_TEXT, groupOutcome, PeoplePicker } from "@/components/messaging/GroupInbox";
 import { groupDb } from "@/hooks/useGroupChat";
+import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
+import { ATTACHMENT_ACCEPT, attachmentProblem } from "@/lib/messaging";
+import { groupMediaAvailable, groupMediaFolder, sendGroupMedia, type GroupAttachment } from "@/lib/groupChat";
+import { Paperclip } from "lucide-react";
 import { GroupMessageSearch } from "@/components/messaging/GroupMessageSearch";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { notifyGroupMessageFn } from "@/lib/commNotify.functions";
@@ -65,6 +69,10 @@ function GroupChat() {
   const { hidden, hide } = useHiddenMessages(user?.id, "group");
   const press = usePressMenu(setMenuId);
   const [sending, setSending] = useState(false);
+  // File controls appear only after a read proved the approved file step is on; otherwise the chat stays text-only.
+  const [mediaReady, setMediaReady] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const filePicker = useRef<HTMLInputElement>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -96,6 +104,7 @@ function GroupChat() {
     const version = run.current;
     const [m, rx, pins, marks] = await Promise.all([loadGroupMessages(groupDb, groupId), loadGroupReactions(groupDb, groupId), loadPinnedGroupMessages(groupDb, groupId), loadGroupReceipts(groupDb, groupId)]);
     if (version !== run.current) return false;
+    setMediaReady(groupMediaAvailable() === true);
     if (m.status !== "ok") { setMessages([]); setPinned([]); setReactions([]); setReceipts(null); setState(m.status === "unavailable" ? "unavailable" : m.status === "error" ? "error" : "gone"); return false; }
     // Delivery and read marks are shown only from recorded events; while that record is not available no mark is drawn.
     setReceipts(marks.status === "ok" ? marks.value ?? [] : null);
@@ -195,6 +204,27 @@ function GroupChat() {
     setText(""); setReplyTo(null); setEditing(null);
     await loadThread();
   }
+  /** Uploads into the member's own private folder, then posts it; the database rechecks everything. */
+  async function sendMedia(blob: Blob, mime: string, extra: Pick<GroupAttachment, "name" | "duration">) {
+    if (!me || sending || !mediaReady) return;
+    setSending(true);
+    try {
+      const path = await uploadMessageFile(groupMediaFolder(me, groupId), blob, mime);
+      const r = await sendGroupMedia(groupDb, groupId, { path, mime, size: blob.size, ...extra }, replyTo?.id ?? null);
+      if (!groupOutcome(r)) return;
+      const sentId = r.status === "ok" ? (r.value as { id?: string }).id : undefined;
+      if (sentId) void notifyGroup({ data: { messageId: sentId } }).catch(() => {});
+      setReplyTo(null);
+      await loadThread();
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : tx("The file could not be sent. Please try again."));
+    } finally { setSending(false); }
+  }
+  async function sendFile(file: File) {
+    const problem = attachmentProblem(file);
+    if (problem) return void toast.error(problem);
+    await sendMedia(file, file.type, { name: file.name.slice(0, 120) });
+  }
   async function loadOlder() {
     const first = messages[0];
     if (!first) return;
@@ -286,7 +316,7 @@ function GroupChat() {
               const own = m.sender_id === me;
               const parent = m.reply_to_id ? byId.get(m.reply_to_id) : null;
               const rx = reactionsFor.get(m.id);
-              const actions = messageActions({ created_at: m.created_at, deleted_at: m.deleted_at, kind: m.kind, own, text: m.deleted_at ? "" : m.content, canPin: canPin(role), canModerate: canPin(role), canReply: !!role }, now);
+              const actions = messageActions({ created_at: m.created_at, deleted_at: m.deleted_at, kind: m.kind, own, text: m.deleted_at || m.attachment ? "" : m.content, canPin: canPin(role), canModerate: canPin(role), canReply: !!role }, now);
               const mark = own && receipts ? groupReceipt(m.created_at, receipts) : null;
               const gone = (x: GroupMessage) => x.deleted_by && x.deleted_by !== x.sender_id ? tx("This message was removed by a group administrator") : tx("This message was unsent");
               return (
@@ -301,7 +331,9 @@ function GroupChat() {
                         <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
                           className={`min-w-0 max-w-[80%] select-text rounded-2xl px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}>
                           {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${parent.content}`}</span>}
-                          <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, k) => p.mention ? <strong key={k} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={k}>{p.text}</span>)}</span>
+                          {m.attachment && (m.kind === "attachment" || m.kind === "voice")
+                            ? <MessageAttachment message={m} scope="group" />
+                            : <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, k) => p.mention ? <strong key={k} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={k}>{p.text}</span>)}</span>}
                           <MessagePostCard content={m.content} />
                           {(() => { const id = groupSharedListing(m.content, typeof window === "undefined" ? null : window.location.host); return id ? <ContextCard context={{ type: "listing", id }} compact /> : null; })()}
                           {m.pinned_at && <Pin className="ml-1 inline h-3 w-3 opacity-70" aria-label={tx("Pinned")} />}
@@ -339,11 +371,23 @@ function GroupChat() {
                 {suggestions.map((p) => <li key={p.id}><button type="button" onClick={() => { setText(text.replace(/@([A-Za-z0-9_.]{0,30})$/, `@${p.username} `)); box.current?.focus(); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-muted">@{p.username}</button></li>)}
               </ul>
             )}
+            {mediaReady && !editing && (
+              <div className="mb-1.5 flex min-w-0 items-center gap-1.5" data-testid="group-media-controls">
+                <input ref={filePicker} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" aria-hidden="true" tabIndex={-1}
+                  onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void sendFile(file); }} />
+                {!recording && (
+                  <Button type="button" variant="outline" size="sm" disabled={sending} onClick={() => filePicker.current?.click()} className="border-gold/50">
+                    <Paperclip className="h-4 w-4" aria-hidden="true" />{sending ? tx("Sending…") : tx("Photo, video or file")}
+                  </Button>
+                )}
+                <VoiceRecorder disabled={sending} onRecordingChange={setRecording} onSend={(blob, mime, seconds) => sendMedia(blob, mime, { duration: Math.round(seconds * 10) / 10 })} />
+              </div>
+            )}
             <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1.5">
               <EmojiPicker onPick={(emoji) => { const el = box.current; const next = insertAtCursor(text, emoji, el?.selectionStart ?? null, el?.selectionEnd ?? null, GROUP_MESSAGE_MAX); setText(next.text); requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); }); }} />
               <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={GROUP_MESSAGE_MAX} placeholder={tx("Message the group")} aria-label={tx("Message the group")}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
-                onPaste={(e) => { if (pastedImage(e)) { e.preventDefault(); toast.message(tx("Photos can't be sent in group chats yet. Text and links can be pasted.")); } }}
+                onPaste={(e) => { const photo = pastedImage(e); if (!photo) return; e.preventDefault(); if (mediaReady && !editing) void sendFile(photo); else toast.message(tx("Photos can't be sent in group chats yet. Text and links can be pasted.")); }}
                 className="max-h-32 min-h-10 w-full min-w-0 resize-none rounded-xl bg-input px-3 py-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
               <Button type="submit" size="icon" disabled={sending || !text.trim()} aria-label={editing ? tx("Save edit") : tx("Send")}><Send /></Button>
             </div>
@@ -432,7 +476,7 @@ function EditDetails({ info, onSaved }: { info: GroupInfo; onSaved: (next: { nam
   const problem = groupNameProblem(name, description);
   const changed = name.trim() !== info.name || description.trim() !== info.description;
   return (
-    <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (problem) return toast.error(tx(problem)); if (groupOutcome(await updateGroup(groupDb, info.id, name.trim(), description.trim()), "Group updated")) onSaved({ name: name.trim(), description: description.trim() }); }}>
+    <form className="space-y-2" onSubmit={async (e) => { e.preventDefault(); if (problem) return toast.error(problem); if (groupOutcome(await updateGroup(groupDb, info.id, name.trim(), description.trim()), "Group updated")) onSaved({ name: name.trim(), description: description.trim() }); }}>
       <h3 className="text-xs font-bold uppercase tracking-wide text-gold">{tx("Group details")}</h3>
       <input value={name} onChange={(e) => setName(e.target.value)} maxLength={GROUP_NAME_MAX} aria-label={tx("Group name")} className="w-full min-w-0 rounded-lg bg-input px-3 py-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
       <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={GROUP_DESCRIPTION_MAX} rows={2} aria-label={tx("Description (optional)")} placeholder={tx("Description (optional)")} className="w-full min-w-0 resize-none rounded-lg bg-input px-3 py-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />

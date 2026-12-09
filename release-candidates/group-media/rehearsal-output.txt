@@ -1,0 +1,44 @@
+psql:../group-messaging/setup.sql:7: WARNING:  "wal_level" is insufficient to publish logical changes
+HINT:  Set "wal_level" to "logical" before creating subscriptions.
+PASS sql  before: the group steps in the rehearsal are byte-for-byte the ones live today
+PASS sql  existing tables, permissions, rules, triggers and every existing step are unchanged
+PASS sql  existing messages are untouched
+PASS sql  guests cannot call the new step
+PASS guest cannot send -> ERROR: permission denied for function send_chat_group_media
+PASS no session refused -> ERROR: Sign in first
+PASS outsider refused -> ERROR: Only members of this group can do that
+PASS removed member refused -> ERROR: Only members of this group can do that
+PASS suspended account refused -> ERROR: Your account cannot use group chats right now
+PASS closed group refused -> ERROR: Group not found
+PASS not an object refused -> ERROR: That file cannot be sent here
+PASS text size refused -> ERROR: That file cannot be sent here
+PASS another member's file refused -> ERROR: That file is not in your own folder
+PASS path outside the group folder refused -> ERROR: That file is not in your own folder
+PASS program file refused -> ERROR: Photos, videos, PDF documents and voice messages only
+PASS oversized photo refused -> ERROR: That file is too large
+PASS file that was never uploaded refused -> ERROR: Upload the file before sending it
+PASS long voice message refused -> ERROR: A voice message lasts up to 2 minutes
+PASS voice without a length refused -> ERROR: A voice message lasts up to 2 minutes
+PASS reply to another group refused -> ERROR: That message is not in this group
+PASS member sends a photo -> true
+PASS the same file cannot be sent twice -> ERROR: That file was already sent
+PASS stored record keeps only the approved fields -> attachment|📷 Photo|{"mime": "image/png", "name": "card.png", "path": "aaaaaaaa-0000-4000-8000-0000000000aa/
+PASS member sends a voice message as a reply -> true
+PASS voice record -> voice|12.3|audio/webm|91000000-0000-4000-8000-000000000001
+PASS removed member reads no group file -> 0
+PASS outsider reads no group file -> 0
+PASS guest reads no group file -> ERROR: permission denied for table chat_group_messages
+PASS member cannot add a file row directly -> ERROR: permission denied for table chat_group_messages
+PASS member cannot repoint a stored file -> ERROR: permission denied for table chat_group_messages
+PASS a file message cannot be edited into text -> ERROR: You can edit only your own text messages
+PASS text messages still send -> true
+PASS sender removes the photo -> true
+PASS removed photo is marked removed and keeps its record -> true||true
+PASS 30 exact database assertions
+PASS sql  two simultaneous sends of one file make exactly one message
+PASS sql  after switch-off members cannot send files
+PASS sql  switch-off kept every message and file record
+PASS sql  undo restores sending
+PASS sql  rehearsal rollback refuses while file messages exist
+PASS sql  with no file messages the rollback restores the original structure
+ALL GROUP MEDIA REHEARSAL CHECKS PASSED

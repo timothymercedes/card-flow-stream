@@ -27,9 +27,11 @@ export type GroupSummary = {
 export type GroupMember = { group_id: string; user_id: string; role: GroupRole; status: GroupStatus; joined_at: string | null; invited_by: string | null };
 export type GroupShare = { type: string; id: string };
 export type GroupMessage = {
-  id: string; group_id: string; sender_id: string; sender_username: string; kind: "text" | "share" | "system"; content: string; share: GroupShare | null;
+  id: string; group_id: string; sender_id: string; sender_username: string; kind: "text" | "share" | "system" | "attachment" | "voice"; content: string; share: GroupShare | null; attachment?: GroupAttachment | null;
   reply_to_id: string | null; mentions: string[]; pinned_at: string | null; edited_at: string | null; deleted_at: string | null; deleted_by?: string | null; created_at: string;
 };
+/** A photo, video, PDF document or voice message stored in the sender's own private folder. */
+export type GroupAttachment = { path: string; mime: string; size: number; name?: string; duration?: number };
 export type GroupReaction = { message_id: string; user_id: string; emoji: string };
 export type GroupInfo = { id: string; name: string; description: string; owner_id: string; closed_at: string | null };
 
@@ -170,15 +172,37 @@ export async function loadGroup(db: GroupDb, groupId: string): Promise<GroupResu
 export const loadGroupMembers = (db: GroupDb, groupId: string) =>
   read<GroupMember[]>(db.from("chat_group_members").select("group_id,user_id,role,status,joined_at,invited_by").eq("group_id", groupId).in("status", ["active", "invited"]).order("joined_at", { ascending: true, nullsFirst: false }));
 const MESSAGE_COLUMNS = "id,group_id,sender_id,sender_username,kind,content,share,reply_to_id,mentions,pinned_at,edited_at,deleted_at,deleted_by,created_at";
+// Group files (photos, videos, documents, voice) need the separately approved database step. Until a read
+// proves the file column exists, messages are read without it and the screens offer no file controls.
+let mediaColumn: boolean | null = null;
+/** True only after a read returned the file column; null while unknown. */
+export const groupMediaAvailable = (): boolean | null => mediaColumn;
+/** Forget what was learned (a different account signed in, or a test). */
+export const resetGroupMediaAvailability = (): void => { mediaColumn = null; };
+async function readMessages(db: GroupDb, build: (columns: string) => Answer): Promise<GroupResult<GroupMessage[]>> {
+  if (mediaColumn !== false) {
+    const { data, error } = await build(`${MESSAGE_COLUMNS},attachment`);
+    if (!error) { mediaColumn = true; return { status: "ok", value: data as GroupMessage[] }; }
+    if (error.code !== "42703" && !/attachment/i.test(error.message ?? "")) return failure(error);
+    mediaColumn = false;
+  }
+  return read<GroupMessage[]>(build(MESSAGE_COLUMNS));
+}
+/** The sender's own private folder for one group; the database refuses any other path. */
+export const groupMediaFolder = (userId: string, groupId: string): string => `${userId}/groups/${groupId}`;
+/** Posts an already uploaded file as a group message. The database rechecks membership, folder, type and size. */
+export const sendGroupMedia = (db: GroupDb, groupId: string, attachment: GroupAttachment, replyTo: string | null = null) =>
+  step<{ id: string }>(db, "send_chat_group_media", { _group_id: groupId, _attachment: attachment, _reply_to_id: replyTo });
 /** The newest messages, oldest first. `before` loads the page above what is on screen. */
 export async function loadGroupMessages(db: GroupDb, groupId: string, before: string | null = null, limit = 60): Promise<GroupResult<GroupMessage[]>> {
-  let q = db.from("chat_group_messages").select(MESSAGE_COLUMNS).eq("group_id", groupId).order("created_at", { ascending: false }).limit(limit);
-  if (before) q = q.lt("created_at", before);
-  const r = await read<GroupMessage[]>(q);
+  const r = await readMessages(db, (columns) => {
+    const q = db.from("chat_group_messages").select(columns).eq("group_id", groupId).order("created_at", { ascending: false }).limit(limit);
+    return before ? q.lt("created_at", before) : q;
+  });
   return r.status === "ok" ? { status: "ok", value: [...r.value].reverse() } : r;
 }
 export const loadPinnedGroupMessages = (db: GroupDb, groupId: string) =>
-  read<GroupMessage[]>(db.from("chat_group_messages").select(MESSAGE_COLUMNS).eq("group_id", groupId).not("pinned_at", "is", null).order("pinned_at", { ascending: false }).limit(20));
+  readMessages(db, (columns) => db.from("chat_group_messages").select(columns).eq("group_id", groupId).not("pinned_at", "is", null).order("pinned_at", { ascending: false }).limit(20));
 export const loadGroupReactions = (db: GroupDb, groupId: string) =>
   read<GroupReaction[]>(db.from("chat_group_reactions").select("message_id,user_id,emoji").eq("group_id", groupId).limit(2000));
 export async function loadGroupMemberLimit(db: GroupDb): Promise<GroupResult<number>> {

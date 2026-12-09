@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
 import { sendSms } from "@/server/sms.server";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
-import { eventChannelOn, mentionedUsernames, privateShowPhotoAllowed, type NotifyEvent } from "@/lib/messaging";
+import { eventChannelOn, groupFileAllowed, mentionedUsernames, privateShowPhotoAllowed, type NotifyEvent } from "@/lib/messaging";
 
 const db = supabaseAdmin as any;
 const FRESH_MS = 3 * 60_000;
@@ -218,6 +218,19 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
     if (!m || m.deleted_at || !m.attachment?.path || ![m.sender_id, m.recipient_id].includes(viewerId)) return null;
     if (await blockedEitherWay(m.sender_id, m.recipient_id)) return null;
     return { path: String(m.attachment.path), mime: String(m.attachment.mime || ""), name: m.attachment.name ? String(m.attachment.name) : null };
+  }
+  if (scope === "group") {
+    // Group files: only a member who is in the group right now, never after leaving or being removed, and never
+    // once the message was unsent or removed. A missing file column (step not approved) reads as "not found".
+    if (!viewerId) return null;
+    const { data: g, error } = await db.from("chat_group_messages").select("group_id, kind, attachment, deleted_at").eq("id", messageId).maybeSingle();
+    if (error || !g || g.deleted_at || !["attachment", "voice"].includes(String(g.kind)) || !g.attachment?.path) return null;
+    const [{ data: member }, { data: group }] = await Promise.all([
+      db.from("chat_group_members").select("status").eq("group_id", g.group_id).eq("user_id", viewerId).maybeSingle(),
+      db.from("chat_groups").select("closed_at").eq("id", g.group_id).maybeSingle(),
+    ]);
+    if (!groupFileAllowed(member?.status, group ? group.closed_at : undefined)) return null;
+    return { path: String(g.attachment.path), mime: String(g.attachment.mime || ""), name: g.attachment.name ? String(g.attachment.name) : null };
   }
   if (scope === "live") {
     const { data: c } = await db.from("chat_messages").select("user_id, stream_id, image_path, deleted_at, audience").eq("id", messageId).maybeSingle();

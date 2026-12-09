@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { departmentPhotography, departmentDisplayLabel } from "@/lib/departmentPhotography";
 import { MARKET_DEPARTMENTS } from "@/lib/marketplaceDepartments";
 import { LAUNCH_CHECKLIST, LAUNCH_COPY, STORE_LABELS, storeCtas, storeLinksActive, type LaunchCampaign } from "@/lib/launchCampaign";
+import { tx } from "@/lib/phase2Text";
 import { CREATIVE_SIZES, LaunchCreative, type CreativeFormat } from "./LaunchCreative";
 
 const PILLAR_ICONS = [Radio, Gavel, Search, Sparkles, Users, Layers] as const;
@@ -89,7 +90,7 @@ export function LaunchPage({ campaign, review }: { campaign: LaunchCampaign; rev
       </section>
 
       <section className="my-8 rounded-2xl border border-border bg-card p-6 text-center sm:p-10">
-        <p className="text-sm font-bold uppercase tracking-widest text-primary">{LAUNCH_COPY.tagline}</p>
+        <p className="text-sm font-bold uppercase tracking-widest text-primary">{tx(LAUNCH_COPY.tagline)}</p>
         <h2 className="mt-2 text-3xl font-black">{LAUNCH_COPY.eyebrow}</h2>
         <div className="mt-6 flex justify-center"><StoreButtons campaign={campaign} /></div>
       </section>

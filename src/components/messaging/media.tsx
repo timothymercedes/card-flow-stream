@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { attachmentKindOf, attachmentObjectName, MAX_VOICE_SECONDS } from "@/lib/messaging";
 
 /** Loads one attachment through the authorization check and exposes it as a temporary in-memory link. */
-export function useMessageMedia(messageId: string | null | undefined, scope: "dm" | "live", enabled = true) {
+export function useMessageMedia(messageId: string | null | undefined, scope: "dm" | "live" | "group", enabled = true) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -67,7 +67,7 @@ export function VoicePlayer({ src, duration }: { src: string | null; duration?: 
   );
 }
 
-export function MessageAttachment({ message, scope = "dm" }: { message: { id: string; kind?: string | null; attachment?: any; _optimistic?: boolean }; scope?: "dm" | "live" }) {
+export function MessageAttachment({ message, scope = "dm" }: { message: { id: string; kind?: string | null; attachment?: any; _optimistic?: boolean }; scope?: "dm" | "live" | "group" }) {
   const att = message.attachment ?? {};
   const kind = message.kind === "voice" ? "voice" : attachmentKindOf(String(att.mime || "image/jpeg"));
   const { url, failed } = useMessageMedia(message._optimistic ? null : message.id, scope);

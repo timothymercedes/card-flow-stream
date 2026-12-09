@@ -188,3 +188,6 @@
 - Account draft metadata uses caller-derived revision-checked RPCs in memberDrafts, never the preferences table or published content; its unapplied candidate keeps removal tombstones and record-preserving recovery, and private media/composer integration must be completed before claiming cross-device draft recovery.
 
 - Universal Create links reuse existing composers through optional one-time intents and real route parameters; scheduled-show parent renders Outlet and only mounts detail at an exact match, so creation/edit pages cannot be hidden by a missing-detail loading screen.
+- The one official slogan lives in src/lib/brandSlogan.ts and every screen reads it from there; brandSlogan.test.ts fails when a retired or division tagline returns, because the owner allows a single slogan.
+- Page sentences used with tx() are translated in src/i18n/p2/<language>.json (DISCOVERY_TEXT entries win); src/test/phase2Text.test.ts fails when a literal tx() sentence lacks any of the six languages, so new wording cannot ship English-only.
+- Group chat files go only through sendGroupMedia (database step send_chat_group_media) and are opened only through /api/message-media scope "group", which rechecks current membership per request; the screens show file controls only after a read returned the file column, so the chat stays text-only wherever the step is not applied.

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SellMenu } from "@/components/SellMenu";
 import wordmark from "@/assets/hero/wordmark.webp";
+import { BRAND_SLOGAN } from "@/lib/brandSlogan";
+import { tx } from "@/lib/phase2Text";
 import { HERO_AUCTIONS_SEARCH, HERO_BID_SEARCH, HERO_BUY_NOW_SEARCH, HERO_TILES, type HeroTile, type HeroTileKey } from "@/lib/homeHeroLinks";
 import displayLeft from "@/assets/hero/display-left.webp";
 import displayRight from "@/assets/hero/display-right.webp";
@@ -174,8 +176,8 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
 
       <div className="relative mx-auto mt-7 flex w-full max-w-3xl items-center gap-3 px-4 lg:mt-8">
         <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-linear-to-r from-transparent to-gold/60" />
-        <p className="shrink-0 pl-[0.25em] text-center text-xs font-black uppercase italic tracking-[0.25em] sm:text-sm lg:text-base">
-          {t("home.hero_tagline_start", "Where")} <span className="text-live">{t("home.hero_tagline_accent", "every")}</span> {t("home.hero_tagline_end", "bid can hit")}
+        <p data-testid="brand-slogan" className="min-w-0 max-w-[80%] text-balance text-center text-xs font-black uppercase italic tracking-[0.12em] text-gold sm:text-sm sm:tracking-[0.2em] lg:text-base">
+          {tx(BRAND_SLOGAN)}
         </p>
         <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-linear-to-l from-transparent to-gold/60" />
       </div>

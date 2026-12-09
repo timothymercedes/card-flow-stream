@@ -5,9 +5,19 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { DISCOVERY_TEXT } from "./discoveryText";
 
+import es from "@/i18n/p2/es.json";
+import fr from "@/i18n/p2/fr.json";
+import de from "@/i18n/p2/de.json";
+import pt from "@/i18n/p2/pt.json";
+import ja from "@/i18n/p2/ja.json";
+import zh from "@/i18n/p2/zh.json";
+
 const languages = ["es", "fr", "de", "pt", "ja", "zh"] as const;
+/** Page wording per language (src/i18n/p2); DISCOVERY_TEXT entries are added on top and win. */
+const PAGE_TEXT: Record<(typeof languages)[number], Record<string, string>> = { es, fr, de, pt, ja, zh };
 for (const [index, language] of languages.entries()) {
-  i18n.addResourceBundle(language, "p2", Object.fromEntries(Object.entries(DISCOVERY_TEXT).map(([key, values]) => [key, values[index]])), true, false);
+  i18n.addResourceBundle(language, "p2", PAGE_TEXT[language], true, false);
+  i18n.addResourceBundle(language, "p2", Object.fromEntries(Object.entries(DISCOVERY_TEXT).map(([key, values]) => [key, values[index]])), true, true);
 }
 i18n.addResourceBundle("en", "p2", Object.fromEntries(Object.keys(DISCOVERY_TEXT).map(key => [key, key])), true, false);
 

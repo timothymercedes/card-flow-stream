@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Play, UserPlus } from "lucide-react";
 import wordmark from "@/assets/hero/wordmark.webp";
+import { BRAND_SLOGAN } from "@/lib/brandSlogan";
+import { tx } from "@/lib/phase2Text";
 
 /**
  * Signed-out homepage introduction: a compact branded welcome. The large black-and-gold hero with its
@@ -17,6 +19,7 @@ export function HomeIntro() {
         <img src={wordmark} alt="PullBid Live" width={908} height={621} fetchPriority="high" className="mx-auto h-24 w-auto object-contain mix-blend-screen sm:h-32" />
         <div className="min-w-0">
           <h1 className="text-2xl font-black leading-tight sm:text-3xl">{t("home.headline_part_1")} {cut > 0 ? <>{part2.slice(0, cut)} <span className="text-gold">{part2.slice(cut + 1)}</span></> : <span className="text-gold">{part2}</span>}</h1>
+          <p data-testid="brand-slogan" className="mt-2 text-sm font-black uppercase italic tracking-[0.08em] text-gold">{tx(BRAND_SLOGAN)}</p>
           <p className="mt-2 text-sm text-foreground/85">{t("home.subheadline")}</p>
           <p className="mt-2 text-xs text-muted-foreground">Watch live shows, shop the Marketplace, PB Hub and PB Bazaar, keep your collection in the Vault and join the community — all with one account.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">

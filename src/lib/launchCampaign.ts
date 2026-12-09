@@ -1,3 +1,4 @@
+import { BRAND_SLOGAN } from "./brandSlogan";
 // PullBid Live app-launch campaign: the single place to edit its status, store links, copy and checklist.
 // Nothing here reads or writes the database. See docs/app-launch/README.md.
 
@@ -61,7 +62,7 @@ export const LAUNCH_COPY = {
   headline: "Live shopping, auctions and a whole marketplace. Soon in your pocket.",
   shortHeadline: "The live marketplace, in your pocket.",
   sub: "PullBid Live brings live shows, real-time auctions and marketplace discovery across many product categories to iPhone and Android. The apps are not in the stores yet.",
-  tagline: "Discover. Collect. Shop. Connect.",
+  tagline: BRAND_SLOGAN,
   webCta: "Explore PullBid Live on the web",
   pillars: [
     { title: "Live shopping", body: "Watch hosts present items live, ask questions in chat and shop while the show is on." },
