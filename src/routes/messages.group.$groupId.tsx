@@ -323,7 +323,7 @@ function GroupChat() {
                 {(["muted", "archived"] as const).map((k) => (
                   <label key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
                     <span>{k === "muted" ? tx("Mute this group") : tx("Archive this group")}<span className="block text-xs text-muted-foreground">{k === "muted" ? tx("No unread count or mention alerts from it.") : tx("Moves it out of your main list.")}</span></span>
-                    <input type="checkbox" className="h-5 w-5 accent-[var(--gold)]" checked={prefs[k]} onChange={async (e) => { const v = e.target.checked; if (groupOutcome(await setGroupPrefs(groupDb, groupId, { [k]: v }))) setPrefs((p) => ({ ...p, [k]: v })); }} />
+                    <input type="checkbox" className="h-5 w-5 accent-[var(--gold)]" checked={prefs[k]} onChange={async (e) => { const v = e.target.checked; setPrefs((p) => ({ ...p, [k]: v })); if (!groupOutcome(await setGroupPrefs(groupDb, groupId, { [k]: v }))) setPrefs((p) => ({ ...p, [k]: !v })); }} />
                   </label>
                 ))}
                 <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setConfirm({

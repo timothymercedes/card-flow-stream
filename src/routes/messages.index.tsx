@@ -18,9 +18,9 @@ import { usePresence } from "@/hooks/useConversationSignals";
 import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
 
 export const Route = createFileRoute("/messages/")({
-  validateSearch: (search: Record<string, unknown>): { tab?: "groups" | "requests"; new?: "1" } => ({
+  validateSearch: (search: Record<string, unknown>): { tab?: "groups" | "requests"; new?: "group" } => ({
     ...(search["tab"] === "groups" || search["tab"] === "requests" ? { tab: search["tab"] } : {}),
-    ...(search["new"] === "1" ? { new: "1" as const } : {}),
+    ...(search["new"] === "group" ? { new: "group" as const } : {}),
   }),
   component: Messages,
 });
@@ -38,7 +38,7 @@ function Messages() {
   useEffect(() => { if (!user) return setIsOwner(false); let live = true; void memberRoles(user.id).then((r) => { if (live) setIsOwner(r.includes("owner")); }); return () => { live = false; }; }, [user]);
   const [groupCreate, setGroupCreate] = useState(false);
   // The Create menu opens Messages with the new-group form already showing.
-  useEffect(() => { if (search.new === "1" && groups.status === "ok") { setGroupCreate(true); void nav({ to: "/messages", search: { tab: "groups" }, replace: true }); } }, [search.new, groups.status, nav]);
+  useEffect(() => { if (search.new === "group" && groups.status === "ok") { setGroupCreate(true); void nav({ to: "/messages", search: { tab: "groups" }, replace: true }); } }, [search.new, groups.status, nav]);
   const { threads, requests, reload: load } = useInbox(user?.id, "dm-list");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);

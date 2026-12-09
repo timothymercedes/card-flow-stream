@@ -979,7 +979,7 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] 11 live protections: 21/21 forbidden attempts refused on the live database (self-undoing test); Preview screens read against each rule; old in-browser draw/spin code removed
 - [ ] Legitimate offer, bid, tip, giveaway, wheel and Break runs on screen with test members in a private test show (beta invite screen blocks new test members: needs an invite code for the test member)
 - [x] Group Messaging (P2-8) database candidate (131 checks) + screens + Create Group Chat built Dec 9 01:45; off-state verified on screen
-- [ ] Group Messaging: owner approval of the database step, then on-screen run with test members; then group picture, Share-to-group, media messages, GIF library (provider decision)
+- [ ] Group Messaging remaining: group picture, Share-to-group from the Share sheet, photo/video/voice messages, GIF library (provider decision), @mention alert on-screen check with ordinary usernames
 - [ ] Remaining Settings entries (login alerts, Flex Live preferences, deactivation)
 - [ ] P2-6, P2-9, P2-11, P2-13, P2-16 drafts, P2-17, P2-18, P2-19; Phase 1 leftovers (P1-1, 6, 9, 10, 14, 15)
 - [ ] Black-and-gold pass (gold prices/headings/selected navigation, green transactional), then seven languages
@@ -987,4 +987,4 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 
 
 - [ ] Owner approved (Dec 9, 01:40 UTC): create one beta invite code for temporary test members; run real offers, bids, tips, giveaway draw, prize wheel and Break Wheel on a private test show with test payments only; remove everything the tests create and retire the code afterwards.
-- [ ] Owner approved (Dec 9, 01:45 UTC): apply the Group Messaging database step to the live database; confirm existing records unchanged; then run group chats on screen with the two test members.
+- [x] Dec 9 01:48–02:00: Group Messaging database step applied (0152, identical to rehearsal, existing records unchanged) and group chats run on screen with two test members (12 checks pass; test groups removed).

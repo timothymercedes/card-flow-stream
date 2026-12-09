@@ -25,7 +25,7 @@ describe("universal Create menu", () => {
   it("opens the new-group form in Messages once group chats are switched on", () => {
     const g = createOptions({ signedIn: true, isSeller: false, groupChats: true }).find((o) => o.key === "group");
     expect(g?.to).toBe("/messages");
-    expect(g?.search).toEqual({ tab: "groups", new: "1" });
+    expect(g?.search).toEqual({ tab: "groups", new: "group" });
   });
   it("hides during checkout, full-screen content and live streaming only", () => {
     for (const p of ["/cart", "/checkout/return", "/bazaar/checkout", "/live/abc", "/reels", "/showoff", "/stories"]) expect(createHiddenOn(p)).toBe(true);

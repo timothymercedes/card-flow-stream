@@ -19,7 +19,7 @@ const ALL: readonly (CreateOption & { sellerOnly?: true })[] = [
   { key: "flex", label: "Start Flex Live", hint: "Show off and chat, no selling", to: "/showoff" },
   { key: "auction", label: "Start Live Auction", hint: "Sell live and take bids", to: "/sell", sellerOnly: true },
   { key: "schedule", label: "Schedule a Show", hint: "Plan an upcoming live show", to: "/shows", sellerOnly: true },
-  { key: "group", label: "Create Group Chat", hint: "Private chat with several members", to: "/messages", search: { tab: "groups", new: "1" } },
+  { key: "group", label: "Create Group Chat", hint: "Private chat with several members", to: "/messages", search: { tab: "groups", new: "group" } },
 ];
 
 /** The options this member is allowed to see. Selling, auctions and show scheduling need an approved seller. */
