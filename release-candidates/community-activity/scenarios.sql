@@ -31,7 +31,7 @@ SELECT public.t('ordinary text posting still works','authenticated','aaaaaaaa-00
 SELECT public.t('owner deletes only the automatic item post','authenticated','aaaaaaaa-0000-4000-8000-000000000001','select public.soft_delete_post((select id from public.posts where activity_kind=''vault_item''))','');
 SELECT public.t('deleting the post does not change the public Vault item','authenticated','aaaaaaaa-0000-4000-8000-000000000001','select visibility from public.vault_cards where id=''30000000-0000-4000-8000-000000000001''','public');
 UPDATE public.vault_cards SET visibility='private' WHERE id='30000000-0000-4000-8000-000000000001';
-UPDATE public.vault_cards SET visibility='public' WHERE id='30000000-0000-4000-8000-000000000001';
+SELECT public.t('deleted automatic post does not block public Vault restoration','postgres',NULL,'update public.vault_cards set visibility=''public'' where id=''30000000-0000-4000-8000-000000000001'' returning visibility','public');
 SELECT public.t('privacy retries never recreate a deleted automatic post','anon',NULL,'select count(*) from public.posts where activity_kind=''vault_item''','0');
 SELECT public.t('the independent Vault announcement remains','anon',NULL,'select count(*) from public.posts where activity_kind=''vault_announcement''','1');
 
@@ -81,6 +81,9 @@ SELECT public.t('secret achievement never becomes activity','anon',NULL,'select 
 SELECT public.t('retired Arena achievement never becomes activity','anon',NULL,'select count(*) from public.posts where activity_source_id=''60000000-0000-4000-8000-000000000003''','0');
 UPDATE public.achievements SET is_secret=true WHERE id='20000000-0000-4000-8000-000000000001';
 SELECT public.t('achievement later marked secret loses public activity','anon',NULL,'select count(*) from public.posts where activity_source_id=''60000000-0000-4000-8000-000000000001''','0');
+SELECT public.t('owner deletes achievement automatic post','authenticated','aaaaaaaa-0000-4000-8000-000000000001','select public.soft_delete_post((select id from public.posts where activity_source_id=''60000000-0000-4000-8000-000000000001''))','');
+UPDATE public.achievements SET is_secret=false WHERE id='20000000-0000-4000-8000-000000000001';
+SELECT public.t('deleted achievement post does not block definition privacy changes','postgres',NULL,'select count(*) from public.posts where activity_source_id=''60000000-0000-4000-8000-000000000001'' and deleted_at is not null','1');
 
 INSERT INTO public.listings(id,seller_id,title,image_url,visibility,is_demo,closed_at,expires_at,quantity,auction_status,channel,category,department) VALUES
  ('50000000-0000-4000-8000-000000000001','aaaaaaaa-0000-4000-8000-000000000001','Vintage Camera Body','https://images.test/listing.jpg','public',false,NULL,now()+interval '5 days',1,'active','marketplace','photography','electronics'),
@@ -93,6 +96,11 @@ UPDATE public.listings SET visibility='public' WHERE id='50000000-0000-4000-8000
 SELECT public.t('merchandise privacy flip does not duplicate the post','anon',NULL,'select count(*) from public.posts where activity_source_id=''50000000-0000-4000-8000-000000000001''','1');
 UPDATE public.listings SET closed_at=now() WHERE id='50000000-0000-4000-8000-000000000001';
 SELECT public.t('closed merchandise loses activity','anon',NULL,'select count(*) from public.posts where activity_source_id=''50000000-0000-4000-8000-000000000001''','0');
+
+INSERT INTO public.listings(id,seller_id,title,visibility,is_demo,closed_at,expires_at,quantity,auction_status,channel,category,department)
+SELECT ('50000000-0000-4000-8000-'||lpad((100+d.n)::text,12,'0'))::uuid,'aaaaaaaa-0000-4000-8000-000000000001','Eligible '||d.department,'public',false,NULL,now()+interval '5 days',1,'active',CASE WHEN d.n%2=0 THEN 'pb_store' ELSE 'marketplace' END,'category-'||d.n,d.department
+FROM unnest(ARRAY['Automotive','Electronics','Trading Cards & Collectibles','Fashion','Tools & Equipment','Home & Furniture','Sports & Outdoors','Gaming','Business & Industrial','Music & Entertainment','Garden & Outdoors']) WITH ORDINALITY AS d(department,n);
+SELECT public.t('every approved merchandise department becomes activity across Marketplace and PB Hub','anon',NULL,'select count(*) from public.posts p join public.listings l on l.id=p.activity_source_id where p.activity_kind=''merchandise'' and l.title like ''Eligible %''','11');
 
 UPDATE public.member_synced_state SET payload=jsonb_set(payload,'{communityActivity}','{"enabled":"invalid","kinds":{"vault":7}}'::jsonb) WHERE user_id='aaaaaaaa-0000-4000-8000-000000000001' AND kind='activity';
 SELECT public.t('malformed member choices fail open to the approved default without breaking source writes','anon',NULL,'select count(*) from public.posts where activity_kind=''vault_announcement''','1');

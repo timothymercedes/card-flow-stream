@@ -21,6 +21,7 @@ PASS ordinary member cannot call the publisher directly -> ERROR: permission den
 PASS ordinary text posting still works -> 1
 PASS owner deletes only the automatic item post -> 
 PASS deleting the post does not change the public Vault item -> public
+PASS deleted automatic post does not block public Vault restoration -> public
 PASS privacy retries never recreate a deleted automatic post -> 0
 PASS the independent Vault announcement remains -> 1
 PASS master opt-out immediately hides automatic activity from visitors -> 0
@@ -44,14 +45,17 @@ PASS eligible achievement becomes activity with the Rewards destination -> achie
 PASS secret achievement never becomes activity -> 0
 PASS retired Arena achievement never becomes activity -> 0
 PASS achievement later marked secret loses public activity -> 0
+PASS owner deletes achievement automatic post ->
+PASS deleted achievement post does not block definition privacy changes -> 1
 PASS public multi-category merchandise becomes activity -> New public merchandise: Vintage Camera Body|/market/50000000-0000-4000-8000-000000000001
 PASS draft merchandise never becomes activity -> 0
 PASS private merchandise loses activity -> 0
 PASS merchandise privacy flip does not duplicate the post -> 1
 PASS closed merchandise loses activity -> 0
+PASS every approved merchandise department becomes activity across Marketplace and PB Hub -> 11
 PASS malformed member choices fail open to the approved default without breaking source writes -> 1
 PASS all ordinary posts remain visible beside activity -> 2
-PASS 50 exact database assertions
+PASS 54 exact database assertions
 PASS sql  simultaneous retries make exactly one automatic post
 PASS sql  recovery hides every automatic post from visitors
 PASS sql  recovery keeps ordinary Community posts public

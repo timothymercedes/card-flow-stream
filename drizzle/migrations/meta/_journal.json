@@ -1093,6 +1093,20 @@
       "when": 1796800391155,
       "tag": "0155_group_chat_media",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796819496533,
+      "tag": "0156_community_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796820121283,
+      "tag": "0157_community_activity_deleted_posts",
+      "breakpoints": true
     }
   ]
 }

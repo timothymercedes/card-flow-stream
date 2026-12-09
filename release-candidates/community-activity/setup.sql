@@ -10,3 +10,5 @@ CREATE POLICY "Authorized users comment" ON public.post_comments FOR INSERT TO a
 CREATE POLICY "Reactions respect parent access" ON public.post_reactions FOR SELECT TO anon,authenticated USING(public.social_post_visible(post_id));
 CREATE POLICY "Authorized users react" ON public.post_reactions FOR INSERT TO authenticated WITH CHECK(auth.uid()=user_id AND public.social_post_interactable(post_id,false));
 CREATE POLICY "Authorized users update own reaction" ON public.post_reactions FOR UPDATE TO authenticated USING(auth.uid()=user_id AND public.social_post_interactable(post_id,false)) WITH CHECK(auth.uid()=user_id AND public.social_post_interactable(post_id,false));
+-- The structure snapshot omits this live trigger; recreate it so deleted automatic posts prove they never block source/preference changes.
+CREATE TRIGGER posts_guard_soft_delete BEFORE UPDATE ON public.posts FOR EACH ROW EXECUTE FUNCTION public.guard_social_soft_delete();

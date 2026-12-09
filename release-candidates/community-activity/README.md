@@ -1,6 +1,6 @@
-# Automatic Community activity — review candidate
+# Automatic Community activity — live reference
 
-P2-06. Not applied to the shared database and not registered as a migration.
+P2-06. Applied Dec 9 2026 as migration 0156 with owner approval; migration 0157 makes every automatic timestamp writer skip deleted posts. This folder retains the reviewed final reference, rehearsal and record-preserving recovery.
 
 ## Member experience
 
@@ -23,4 +23,4 @@ Settings → Community activity sharing stores a master switch and six family sw
 
 `recovery.sql` switches off generation and hides automatic posts from other members without deleting anything; owners can still manage their own posts and ordinary posts remain unaffected. `recovery-undo.sql` restores the reviewed source checks and triggers. `rollback.sql` is rehearsal-only and refuses while activity posts or preferences exist.
 
-Release requires separate owner approval. After approval, copy the reviewed schema to the next migration, regenerate types, then run a signed-in two-account activity → feed → reaction/comment/repost/share → privacy revocation → deletion test with only test records.
+The live two-account activity → feed → reaction/comment/repost/share → opt-out/privacy revocation → deletion/restoration check passed and its test records were removed. Use `recovery.sql` to switch off generation and hide automatic posts without deleting anything; `recovery-undo.sql` restores the reviewed source checks and triggers. Never use the destructive rehearsal rollback once records exist.

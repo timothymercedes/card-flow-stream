@@ -6160,8 +6160,9 @@ export type Database = {
           visibility: string
           weight_oz: number | null
           width_in: number | null
+          community_listing_public: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "community_listing_public"
         Insert: {
           accepts_offers?: boolean
           accepts_trades?: boolean
@@ -9038,6 +9039,10 @@ export type Database = {
       }
       posts: {
         Row: {
+          activity_href: string | null
+          activity_kind: string | null
+          activity_source_id: string | null
+          activity_updated_at: string | null
           allow_comments: boolean
           caption: string
           created_at: string
@@ -9053,9 +9058,14 @@ export type Database = {
           user_id: string
           username: string
           visibility: string
+          community_activity_current: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "community_activity_current"
         Insert: {
+          activity_href?: string | null
+          activity_kind?: string | null
+          activity_source_id?: string | null
+          activity_updated_at?: string | null
           allow_comments?: boolean
           caption: string
           created_at?: string
@@ -9073,6 +9083,10 @@ export type Database = {
           visibility?: string
         }
         Update: {
+          activity_href?: string | null
+          activity_kind?: string | null
+          activity_source_id?: string | null
+          activity_updated_at?: string | null
           allow_comments?: boolean
           caption?: string
           created_at?: string
@@ -14982,6 +14996,28 @@ export type Database = {
       comm_receipts_on: { Args: { _user: string }; Returns: boolean }
       comm_safety_flag: { Args: { _content: string }; Returns: string }
       comm_users_blocked: { Args: { _a: string; _b: string }; Returns: boolean }
+      community_activity_current: {
+        Args: {
+          _post: Omit<
+            Database["public"]["Tables"]["posts"]["Row"],
+            Database["public"]["Tables"]["posts"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      community_activity_preference: {
+        Args: { _kind: string; _owner: string }
+        Returns: boolean
+      }
+      community_listing_public: {
+        Args: {
+          _row: Omit<
+            Database["public"]["Tables"]["listings"]["Row"],
+            Database["public"]["Tables"]["listings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       complete_payout: {
         Args: { _id: string; _transfer_id: string }
         Returns: {
@@ -15820,6 +15856,16 @@ export type Database = {
           username: string
         }[]
       }
+      publish_community_activity: {
+        Args: {
+          _caption: string
+          _image_url: string
+          _kind: string
+          _owner: string
+          _source: string
+        }
+        Returns: undefined
+      }
       purge_expired_message_evidence: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -16515,6 +16561,10 @@ export type Database = {
           p_stripe_status: string
         }
         Returns: string
+      }
+      touch_community_activity: {
+        Args: { _owner: string; _source: string }
+        Returns: undefined
       }
       touch_live_stream_activity: {
         Args: { _activity_type?: string; _stream_id: string }
