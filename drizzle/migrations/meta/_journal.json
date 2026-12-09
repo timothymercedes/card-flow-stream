@@ -1128,6 +1128,104 @@
       "when": 1796826811741,
       "tag": "0160_private_call_follower_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796828236592,
+      "tag": "0161_mp01_vault_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796828304111,
+      "tag": "0162_mp02_vault_hearts",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796828428937,
+      "tag": "0163_mp03_vault_offers",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796828523937,
+      "tag": "0164_mp04_recently_sold_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796828637230,
+      "tag": "0165_mp05_protection_reserve",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796828695367,
+      "tag": "0166_mp06_selling_locks",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796828753057,
+      "tag": "0167_mp07_seller_processing_payout",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796828802206,
+      "tag": "0168_mp08_marketplace_counteroffers",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796828979326,
+      "tag": "0169_mp08b_payment_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796829076873,
+      "tag": "0170_mp09_vault_offer_payment",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796829150308,
+      "tag": "0171_mp10_offer_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796829210572,
+      "tag": "0172_mp11_trade_value_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796829245446,
+      "tag": "0173_mp12_auction_bid_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796829313201,
+      "tag": "0174_mp13_vault_refund_restore",
+      "breakpoints": true
     }
   ]
 }

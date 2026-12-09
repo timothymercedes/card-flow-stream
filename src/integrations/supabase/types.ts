@@ -7744,11 +7744,56 @@ export type Database = {
         }
         Relationships: []
       }
+      offer_history: {
+        Row: {
+          amount_cents: number | null
+          buyer_id: string
+          by_role: string
+          created_at: string
+          event: string
+          expires_at: string | null
+          id: number
+          offer_id: string
+          offer_kind: string
+          previous_cents: number | null
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number | null
+          buyer_id: string
+          by_role: string
+          created_at?: string
+          event: string
+          expires_at?: string | null
+          id?: never
+          offer_id: string
+          offer_kind: string
+          previous_cents?: number | null
+          seller_id: string
+        }
+        Update: {
+          amount_cents?: number | null
+          buyer_id?: string
+          by_role?: string
+          created_at?: string
+          event?: string
+          expires_at?: string | null
+          id?: never
+          offer_id?: string
+          offer_kind?: string
+          previous_cents?: number | null
+          seller_id?: string
+        }
+        Relationships: []
+      }
       offers: {
         Row: {
           amount: number
+          buyer_agreed_at: string | null
           buyer_id: string
           buyer_username: string
+          counter_amount: number | null
           created_at: string
           expires_at: string
           id: string
@@ -7759,8 +7804,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          buyer_agreed_at?: string | null
           buyer_id: string
           buyer_username: string
+          counter_amount?: number | null
           created_at?: string
           expires_at?: string
           id?: string
@@ -7770,8 +7817,10 @@ export type Database = {
         }
         Update: {
           amount?: number
+          buyer_agreed_at?: string | null
           buyer_id?: string
           buyer_username?: string
+          counter_amount?: number | null
           created_at?: string
           expires_at?: string
           id?: string
@@ -7948,6 +7997,7 @@ export type Database = {
           title: string
           tracking_number: string | null
           tracking_url: string | null
+          vault_offer_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -8059,6 +8109,7 @@ export type Database = {
           title: string
           tracking_number?: string | null
           tracking_url?: string | null
+          vault_offer_id?: string | null
         }
         Update: {
           amount?: number
@@ -8169,6 +8220,7 @@ export type Database = {
           title?: string
           tracking_number?: string | null
           tracking_url?: string | null
+          vault_offer_id?: string | null
         }
         Relationships: [
           {
@@ -8176,6 +8228,122 @@ export type Database = {
             columns: ["listing_id"]
             isOneToOne: false
             referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_vault_offer_id_fkey"
+            columns: ["vault_offer_id"]
+            isOneToOne: false
+            referencedRelation: "vault_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_recovery_cases: {
+        Row: {
+          amount_cents: number
+          buyer_id: string
+          created_at: string
+          currency: string
+          detail: NonNullable<Json>
+          environment: string
+          id: string
+          kind: string
+          listing_id: string | null
+          offer_id: string | null
+          order_id: string | null
+          payment_intent_id: string
+          refund_id: string | null
+          refunded_cents: number | null
+          resolution_note: string | null
+          resolved_at: string | null
+          seller_id: string | null
+          status: string
+          updated_at: string
+          vault_offer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          buyer_id: string
+          created_at?: string
+          currency?: string
+          detail?: NonNullable<Json>
+          environment: string
+          id?: string
+          kind: string
+          listing_id?: string | null
+          offer_id?: string | null
+          order_id?: string | null
+          payment_intent_id: string
+          refund_id?: string | null
+          refunded_cents?: number | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          seller_id?: string | null
+          status?: string
+          updated_at?: string
+          vault_offer_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          buyer_id?: string
+          created_at?: string
+          currency?: string
+          detail?: NonNullable<Json>
+          environment?: string
+          id?: string
+          kind?: string
+          listing_id?: string | null
+          offer_id?: string | null
+          order_id?: string | null
+          payment_intent_id?: string
+          refund_id?: string | null
+          refunded_cents?: number | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          seller_id?: string | null
+          status?: string
+          updated_at?: string
+          vault_offer_id?: string | null
+        }
+        Relationships: []
+      }
+      payment_recovery_events: {
+        Row: {
+          case_id: string
+          created_at: string
+          from_status: string | null
+          id: number
+          note: string | null
+          refund_id: string | null
+          to_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          case_id: string
+          created_at?: string
+          from_status?: string | null
+          id?: never
+          note?: string | null
+          refund_id?: string | null
+          to_status: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          from_status?: string | null
+          id?: never
+          note?: string | null
+          refund_id?: string | null
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_recovery_events_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "payment_recovery_cases"
             referencedColumns: ["id"]
           },
         ]
@@ -9692,6 +9860,111 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      protection_reserve_ledger: {
+        Row: {
+          accrued_cents: number
+          allocation_bps: number | null
+          category: string | null
+          created_at: string
+          created_by: string | null
+          entry_kind: string
+          funded_cents: number
+          id: string
+          note: string | null
+          order_id: string | null
+          reference: string | null
+          source_revenue_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accrued_cents?: number
+          allocation_bps?: number | null
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          entry_kind: string
+          funded_cents?: number
+          id?: string
+          note?: string | null
+          order_id?: string | null
+          reference?: string | null
+          source_revenue_id?: string | null
+        }
+        Update: {
+          accrued_cents?: number
+          allocation_bps?: number | null
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          entry_kind?: string
+          funded_cents?: number
+          id?: string
+          note?: string | null
+          order_id?: string | null
+          reference?: string | null
+          source_revenue_id?: string | null
+        }
+        Relationships: []
+      }
+      protection_reserve_settings: {
+        Row: {
+          active_from: string | null
+          allocation_bps: number
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_from?: string | null
+          allocation_bps?: number
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active_from?: string | null
+          allocation_bps?: number
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      protection_reserve_settings_history: {
+        Row: {
+          changed_at: string
+          changed_by: string
+          id: string
+          new_active_from: string | null
+          new_bps: number | null
+          old_active_from: string | null
+          old_bps: number | null
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by: string
+          id?: string
+          new_active_from?: string | null
+          new_bps?: number | null
+          old_active_from?: string | null
+          old_bps?: number | null
+          reason: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string
+          id?: string
+          new_active_from?: string | null
+          new_bps?: number | null
+          old_active_from?: string | null
+          old_bps?: number | null
+          reason?: string
+        }
+        Relationships: []
       }
       push_subscriptions: {
         Row: {
@@ -13408,6 +13681,33 @@ export type Database = {
         }
         Relationships: []
       }
+      vault_card_hearts: {
+        Row: {
+          card_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_card_hearts_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "vault_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vault_cards: {
         Row: {
           accept_offers: boolean
@@ -13475,6 +13775,7 @@ export type Database = {
           purchased_from: string | null
           rarity: string | null
           recent_sales_avg: number | null
+          reserved_offer_id: string | null
           review_reason: string | null
           showcase_order: number | null
           sold_at: string | null
@@ -13487,6 +13788,7 @@ export type Database = {
           user_id: string
           variant: string | null
           visibility: string
+          whole_offer_excluded: boolean
           wrong_match_reported_at: string | null
         }
         ComputedFields: never
@@ -13556,6 +13858,7 @@ export type Database = {
           purchased_from?: string | null
           rarity?: string | null
           recent_sales_avg?: number | null
+          reserved_offer_id?: string | null
           review_reason?: string | null
           showcase_order?: number | null
           sold_at?: string | null
@@ -13568,6 +13871,7 @@ export type Database = {
           user_id: string
           variant?: string | null
           visibility?: string
+          whole_offer_excluded?: boolean
           wrong_match_reported_at?: string | null
         }
         Update: {
@@ -13636,6 +13940,7 @@ export type Database = {
           purchased_from?: string | null
           rarity?: string | null
           recent_sales_avg?: number | null
+          reserved_offer_id?: string | null
           review_reason?: string | null
           showcase_order?: number | null
           sold_at?: string | null
@@ -13648,6 +13953,7 @@ export type Database = {
           user_id?: string
           variant?: string | null
           visibility?: string
+          whole_offer_excluded?: boolean
           wrong_match_reported_at?: string | null
         }
         Relationships: [
@@ -13673,6 +13979,190 @@ export type Database = {
             referencedColumns: ["user_id"]
           },
         ]
+      }
+      vault_heart_notices: {
+        Row: {
+          card_id: string
+          kind: string
+          sent_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          kind: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          card_id?: string
+          kind?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_heart_notices_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "vault_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_offer_items: {
+        Row: {
+          card_id: string
+          card_name: string
+          offer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_id: string
+          card_name: string
+          offer_id: string
+        }
+        Update: {
+          card_id?: string
+          card_name?: string
+          offer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_offer_items_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "vault_cards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vault_offer_items_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "vault_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_offer_settings: {
+        Row: {
+          updated_at: string
+          user_id: string
+          whole_vault_offers: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          updated_at?: string
+          user_id: string
+          whole_vault_offers?: boolean
+        }
+        Update: {
+          updated_at?: string
+          user_id?: string
+          whole_vault_offers?: boolean
+        }
+        Relationships: []
+      }
+      vault_offers: {
+        Row: {
+          accepted_at: string | null
+          amount_cents: number
+          buyer_id: string
+          counter_cents: number | null
+          created_at: string
+          expires_at: string
+          id: string
+          kind: string
+          owner_id: string
+          paid_at: string | null
+          payment_due_at: string | null
+          status: string
+          turn: string
+          updated_at: string
+          window_hours: number
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          amount_cents: number
+          buyer_id: string
+          counter_cents?: number | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          kind: string
+          owner_id: string
+          paid_at?: string | null
+          payment_due_at?: string | null
+          status?: string
+          turn?: string
+          updated_at?: string
+          window_hours?: number
+        }
+        Update: {
+          accepted_at?: string | null
+          amount_cents?: number
+          buyer_id?: string
+          counter_cents?: number | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          owner_id?: string
+          paid_at?: string | null
+          payment_due_at?: string | null
+          status?: string
+          turn?: string
+          updated_at?: string
+          window_hours?: number
+        }
+        Relationships: []
+      }
+      vault_restore_cases: {
+        Row: {
+          basis: string | null
+          buyer_id: string
+          card_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          note: string | null
+          order_id: string
+          owner_id: string
+          status: string
+          vault_offer_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          basis?: string | null
+          buyer_id: string
+          card_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          note?: string | null
+          order_id: string
+          owner_id: string
+          status?: string
+          vault_offer_id?: string | null
+        }
+        Update: {
+          basis?: string | null
+          buyer_id?: string
+          card_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          note?: string | null
+          order_id?: string
+          owner_id?: string
+          status?: string
+          vault_offer_id?: string | null
+        }
+        Relationships: []
       }
       vault_settings: {
         Row: {
@@ -14587,6 +15077,16 @@ export type Database = {
         Args: { _buyer: string; _notes?: string }
         Returns: undefined
       }
+      advance_payment_recovery: {
+        Args: {
+          _case_id: string
+          _note?: string
+          _refund_id?: string
+          _refunded_cents?: number
+          _to: string
+        }
+        Returns: Json
+      }
       allocate_payout_to_orders: {
         Args: {
           _amount_cents: number
@@ -14848,6 +15348,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      buyer_answer_listing_counter: {
+        Args: { _agree: boolean; _expected_amount?: number; _offer_id: string }
+        Returns: Json
       }
       buyer_can_purchase: {
         Args: { _amount_cents?: number; _user_id: string }
@@ -15134,6 +15638,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_vault_offer: {
+        Args: {
+          _amount_cents: number
+          _card_id: string
+          _hours?: number
+          _owner: string
+        }
+        Returns: Json
+      }
       decide_giveaway_redraw: {
         Args: { _approve: boolean; _note: string; _request_id: string }
         Returns: Json
@@ -15223,6 +15736,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      expire_unpaid_vault_offers: { Args: { _limit?: number }; Returns: Json }
       extend_flex_live_session: {
         Args: { _stream_id: string }
         Returns: string
@@ -15342,6 +15856,20 @@ export type Database = {
           badge: string
           label: string
           tier: string
+        }[]
+      }
+      get_public_recently_sold_v2: {
+        Args: { _category?: string; _channel?: string; _limit?: number }
+        Returns: {
+          category: string
+          channel: string
+          image_url: string
+          item_condition: string
+          purchasable: boolean
+          sale_ref: string
+          sold_at: string
+          sold_price_cents: number
+          title: string
         }[]
       }
       get_seller_badges: {
@@ -15504,6 +16032,8 @@ export type Database = {
         }[]
       }
       listing_has_bids: { Args: { _listing_id: string }; Returns: boolean }
+      listing_has_live_bid: { Args: { _listing_id: string }; Returns: boolean }
+      listing_units_free: { Args: { _listing_id: string }; Returns: number }
       live_evidence_approve_video_deletion: {
         Args: { _justification: string; _request_id: string }
         Returns: string
@@ -15703,6 +16233,97 @@ export type Database = {
         Args: { _message_id: string; _scope: string }
         Returns: boolean
       }
+      my_vault_cards: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accept_offers: boolean
+          accept_trades: boolean
+          ai_image_url: string | null
+          ai_suggested_at: string | null
+          ai_suggestion: Json | null
+          back_image_url: string | null
+          card_identity_id: string | null
+          category: string | null
+          collection_only: boolean
+          condition: Database["public"]["Enums"]["card_condition"] | null
+          condition_prices: Json | null
+          confidence_score: number | null
+          confirmed_by: string | null
+          created_at: string
+          custom_price: number | null
+          custom_price_source: string | null
+          description: string | null
+          enrichment_status: string
+          estimated_value: number | null
+          grade: string | null
+          grade_values: NonNullable<Json>
+          graded_price: number | null
+          grader: string | null
+          grading_cert: string | null
+          id: string
+          identification_details: NonNullable<Json>
+          image_gallery: NonNullable<Json>
+          image_source: string | null
+          image_url: string | null
+          incorrect_price_reported: boolean
+          incorrect_price_reported_at: string | null
+          is_demo: boolean
+          is_graded: boolean
+          is_sealed: boolean
+          is_sold: boolean
+          language: string | null
+          last_rescan_at: string | null
+          last_sold_price: number | null
+          last_valued_at: string | null
+          listed_listing_id: string | null
+          market_price: number | null
+          master_identity_id: string | null
+          match_history: NonNullable<Json>
+          match_score: number | null
+          name: string
+          needs_review: boolean
+          original_image_url: string | null
+          price: number | null
+          price_confidence: string | null
+          price_high: number | null
+          price_is_ai: boolean
+          price_locked: boolean
+          price_low: number | null
+          price_range_high: number | null
+          price_range_low: number | null
+          price_source: string | null
+          price_source_url: string | null
+          price_tier: string | null
+          price_updated_at: string | null
+          pricing_details: NonNullable<Json>
+          purchase_date: string | null
+          purchase_price: number | null
+          purchased_from: string | null
+          rarity: string | null
+          recent_sales_avg: number | null
+          reserved_offer_id: string | null
+          review_reason: string | null
+          showcase_order: number | null
+          sold_at: string | null
+          sold_stream_id: string | null
+          status: string
+          tcg_number: string | null
+          tcg_set: string | null
+          tcg_year: string | null
+          trade_plus_cash: boolean
+          user_id: string
+          variant: string | null
+          visibility: string
+          whole_offer_excluded: boolean
+          wrong_match_reported_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "vault_cards"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       notify_payout_reviewers: {
         Args: { _body: string; _link: string }
         Returns: undefined
@@ -15749,6 +16370,77 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string
       }
+      owner_reserve_adjust: {
+        Args: { _amount_cents: number; _note: string }
+        Returns: string
+      }
+      owner_reserve_entries: {
+        Args: { _before?: string; _limit?: number }
+        Returns: {
+          accrued_cents: number
+          allocation_bps: number | null
+          category: string | null
+          created_at: string
+          created_by: string | null
+          entry_kind: string
+          funded_cents: number
+          id: string
+          note: string | null
+          order_id: string | null
+          reference: string | null
+          source_revenue_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "protection_reserve_ledger"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      owner_reserve_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      owner_reserve_reconcile: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      owner_reserve_record_funding: {
+        Args: { _amount_cents: number; _note?: string; _reference: string }
+        Returns: string
+      }
+      owner_reserve_record_use: {
+        Args: {
+          _amount_cents: number
+          _category: string
+          _note: string
+          _order_id: string
+        }
+        Returns: string
+      }
+      owner_reserve_set_allocation: {
+        Args: { _bps: number; _reason: string; _switch_on?: boolean }
+        Returns: Json
+      }
+      owner_reserve_settings_history: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          changed_at: string
+          changed_by: string
+          id: string
+          new_active_from: string | null
+          new_bps: number | null
+          old_active_from: string | null
+          old_bps: number | null
+          reason: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "protection_reserve_settings_history"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       owner_time_corrections: { Args: { _status?: string }; Returns: Json[] }
       owner_time_decide: {
         Args: { _approve: boolean; _correction: string; _note: string }
@@ -15766,6 +16458,10 @@ export type Database = {
       owner_time_shifts: {
         Args: { _from: string; _to: string }
         Returns: Json[]
+      }
+      payment_recovery_notify: {
+        Args: { _body: string; _user: string }
+        Returns: undefined
       }
       payout_tier_pct: { Args: { _deliveries: number }; Returns: number }
       perf_slow_routes: {
@@ -15817,6 +16513,10 @@ export type Database = {
       platform_revenue_kind_is_tax: {
         Args: { _kind: Database["public"]["Enums"]["platform_revenue_kind"] }
         Returns: boolean
+      }
+      protection_reserve_record: {
+        Args: { _revenue_id: string }
+        Returns: number
       }
       public_boost_feed_percent: {
         Args: Record<PropertyKey, never>
@@ -15983,6 +16683,22 @@ export type Database = {
         }
         Returns: string
       }
+      record_payment_recovery: {
+        Args: {
+          _amount_cents: number
+          _buyer_id: string
+          _detail?: Json
+          _environment: string
+          _kind: string
+          _listing_id?: string
+          _offer_id?: string
+          _order_id?: string
+          _payment_intent_id: string
+          _seller_id?: string
+          _vault_offer_id?: string
+        }
+        Returns: Json
+      }
       record_reward_progress: {
         Args: {
           _context_key?: string
@@ -16133,6 +16849,15 @@ export type Database = {
         Args: { _seller_id: string; _week_start: string }
         Returns: number
       }
+      release_vault_offer: {
+        Args: {
+          _buyer_id?: string
+          _expected_intent?: string
+          _offer_id: string
+          _reason: string
+        }
+        Returns: Json
+      }
       remove_chat_group_member: {
         Args: { _group_id: string; _user_id: string }
         Returns: Json
@@ -16212,6 +16937,14 @@ export type Database = {
         Returns: Json
       }
       resolve_former_username: { Args: { _username: string }; Returns: string }
+      resolve_vault_restore: {
+        Args: { _basis: string; _case_id: string; _note: string }
+        Returns: Json
+      }
+      respond_vault_offer: {
+        Args: { _action: string; _amount_cents?: number; _offer_id: string }
+        Returns: Json
+      }
       reward_bump_quest: {
         Args: { _delta?: number; _slug: string; _user_id: string }
         Returns: undefined
@@ -16314,6 +17047,10 @@ export type Database = {
         Args: { _stream: string }
         Returns: boolean
       }
+      seller_counter_listing_offer: {
+        Args: { _amount: number; _offer_id: string }
+        Returns: Json
+      }
       seller_country: { Args: { _seller_id: string }; Returns: string }
       seller_payout_breakdown: { Args: { _seller: string }; Returns: Json }
       seller_release_pct: { Args: { _seller: string }; Returns: number }
@@ -16363,6 +17100,10 @@ export type Database = {
           _tracking_status?: string
         }
         Returns: undefined
+      }
+      set_vault_heart: {
+        Args: { _card_id: string; _on: boolean }
+        Returns: Json
       }
       settle_break_wheel: {
         Args: { _draw_id: string; _stream_id: string }
@@ -16673,6 +17414,37 @@ export type Database = {
       username_change_eligibility: { Args: { _user_id: string }; Returns: Json }
       validate_dispute_evidence_objects: {
         Args: { p_dispute_id: string; p_keys: string[]; p_user_id: string }
+        Returns: boolean
+      }
+      vault_card_visible_to: {
+        Args: { _owner: string; _viewer: string; _visibility: string }
+        Returns: boolean
+      }
+      vault_heart_summary: {
+        Args: { _card_ids: string[] }
+        Returns: {
+          card_id: string
+          hearts: number
+          mine: boolean
+        }[]
+      }
+      vault_offer_card_ok: {
+        Args: {
+          _buyer: string
+          _whole: boolean
+          c: Omit<
+            Database["public"]["Tables"]["vault_cards"]["Row"],
+            Database["public"]["Tables"]["vault_cards"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      vault_offer_notify: {
+        Args: { _body: string; _link: string; _user: string }
+        Returns: undefined
+      }
+      vault_restore_apply: {
+        Args: { _card_id: string; _owner_id: string }
         Returns: boolean
       }
       wheel_settle_open_draw: { Args: { _wheel_id: string }; Returns: Json }
