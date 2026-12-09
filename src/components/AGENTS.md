@@ -70,3 +70,4 @@
 - Chat call cards show an accepted member "not live right now" (view `offline`) when the room is unreadable, and enter the room only when it is readable: invited members can read a private room only while it is live, so an unreadable room is never proof that a call ended.
 - Grouped Vault activity, Public Vault discovery on Home and promoted Marketplace items all render through CompactAnnouncement (one sentence, at most three small pictures, "+N", one action); promotions show one announcement per seller, paid before free and the soonest to end first.
 - Seller Hub order tabs come from orderTabOf in store.tsx: an order is under Needs Shipping only once paid; unpaid ones sit under Awaiting Payment.
+- Home sections scroll sideways through the home-rail marker (HOME_RAIL/HOME_ROW constants); HomeSection finds the rail and shows the arrow buttons, so a new section only needs those classes and must never wrap into a grid.
