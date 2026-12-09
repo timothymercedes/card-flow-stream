@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { SaveItemButton } from "@/components/SaveItemButton";
 
 /** Safe-column, caller-scoped reads: public cards still obey owner privacy and block RLS. */
 export function OpenTradeCards({ viewerId }: { viewerId?: string }) {
@@ -28,7 +29,8 @@ export function OpenTradeCards({ viewerId }: { viewerId?: string }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {query.data?.map(card => (
           <article key={card.id} className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex aspect-[3/4] items-center justify-center bg-muted">
+            <div className="relative flex aspect-[3/4] items-center justify-center bg-muted">
+              {viewerId && card.user_id !== viewerId && <SaveItemButton rail source="trade" itemId={card.id} className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-background/90 shadow-sm disabled:opacity-60" />}
               {card.image_url ? <img src={card.image_url} alt={card.name} className="h-full w-full object-contain" loading="lazy" /> : <ArrowLeftRight className="h-8 w-8 text-muted-foreground" />}
             </div>
             <div className="space-y-2 p-3">

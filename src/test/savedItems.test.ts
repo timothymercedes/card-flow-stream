@@ -10,9 +10,12 @@ describe("Saved Center private bookmarks", () => {
     expect(savedItemLink("reel", "r1")).toEqual({ to: "/reels", search: { reel: "r1" } });
     expect(savedItemLink("post", "p1")).toEqual({ to: "/feed", hash: "post-p1" });
     expect(savedItemLink("vault", "v1")).toBeNull();
+    expect(savedItemLink("vault", "v1", { id: "u1", username: "ana" })).toEqual({ to: "/@{$username}", params: { username: "ana" } });
+    expect(savedItemLink("vault", "v1", { id: "u1", username: null })).toBeNull();
+    expect(savedItemLink("trade", "v1", { id: "u1", username: null })).toEqual({ to: "/trades", search: { to: "u1", card: "v1" } });
   });
   it("only offers a Save button where the saved item can be opened again", () => {
-    for (const s of SAVE_BUTTON_SOURCES) expect(savedItemLink(s, "x")).not.toBeNull();
+    for (const s of SAVE_BUTTON_SOURCES) expect(savedItemLink(s, "x", { id: "u1", username: "ana" })).not.toBeNull();
   });
   it("lists newest first without repeats, per division", () => {
     const rows = [

@@ -71,3 +71,22 @@ export async function readProfileVault(request: Request, admin: Db, username: st
   const settings = await db.from("vault_offer_settings").select("whole_vault_offers").eq("user_id", owner.id).maybeSingle();
   return { ok: true, found: true, mine: viewer === owner.id, signedIn, items, heartsOn, wholeVaultOffers: settings.error ? null : settings.data?.whole_vault_offers === true };
 }
+
+export type SavedVaultItem = { id: string; name: string; imageUrl: string | null; ownerId: string; ownerName: string | null; openForTrade: boolean };
+
+/**
+ * Names and pictures for Vault items a member bookmarked. Read as a signed-out visitor, so an item its
+ * owner has since made private, sold or removed simply is not returned and the bookmark shows as gone.
+ */
+export async function readSavedVaultItems(ids: string[]): Promise<SavedVaultItem[]> {
+  if (ids.length === 0) return [];
+  const { db } = callerClient(null);
+  const { data, error } = await db.from("vault_cards").select("id,user_id,name,image_url,accept_trades,collection_only")
+    .in("id", ids).eq("visibility", "public").eq("is_demo", false).eq("is_sold", false);
+  if (error) throw new Error("Vault is unavailable.");
+  const rows = (data ?? []) as Array<{ id: string; user_id: string; name: string | null; image_url: string | null; accept_trades: boolean | null; collection_only: boolean | null }>;
+  const owners = [...new Set(rows.map((r) => r.user_id))];
+  const names = owners.length ? await db.rpc("public_profiles_by_ids", { _ids: owners }) : { data: [] };
+  const nameOf = new Map(((names.data ?? []) as Array<{ id: string; username: string | null }>).map((p) => [p.id, p.username]));
+  return rows.map((r) => ({ id: r.id, name: r.name ?? "", imageUrl: r.image_url, ownerId: r.user_id, ownerName: nameOf.get(r.user_id) ?? null, openForTrade: r.accept_trades === true && r.collection_only !== true }));
+}

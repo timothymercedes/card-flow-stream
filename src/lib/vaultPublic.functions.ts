@@ -30,3 +30,11 @@ export const setVaultHeart = createServerFn({ method: "POST" }).middleware([requ
     if (r?.ok !== true) return { ok: false as const, message: r?.reason === "not_visible" ? "This item is not available to you." : "That did not go through. Please try again." };
     return { ok: true as const, hearts: Number(r.hearts ?? 0), hearted: r.hearted === true };
   });
+
+/** Public details of Vault items the signed-in member bookmarked; items no longer public are left out. */
+export const getSavedVaultItems = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ ids: z.array(z.string().uuid()).max(100) }).parse(i))
+  .handler(async ({ data }) => {
+    const { readSavedVaultItems } = await import("./vaultPublic.server");
+    return readSavedVaultItems(data.ids);
+  });

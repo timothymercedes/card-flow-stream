@@ -2,6 +2,7 @@ import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, re
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
+import { SaveItemButton } from "@/components/SaveItemButton";
 import { availabilityNotice } from "@/lib/listingAvailability";
 import { recordViewed } from "@/hooks/useActivityHistory";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
@@ -351,6 +352,7 @@ function ListingDetail() {
           <span className="min-w-0 flex-1 break-words">{listing.title}</span>
           <InternationalBadge enabled={listing.ships_internationally} />
           {(!listing.channel || listing.channel === "marketplace") && <ListingFavoriteButton listingId={listing.id} />}
+          {listing.channel === "pb_store" && <SaveItemButton source="hub" itemId={listing.id} />}
           <ShareButton
             entity={{ kind: "listing", id: listing.id, title: listing.title, price: listing.buy_now_price ?? listing.current_bid ?? listing.starting_bid, image: listing.image_url }}
             variant="icon"

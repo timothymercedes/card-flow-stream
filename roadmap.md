@@ -34,9 +34,12 @@
   - [ ] Waiting on owner: Break Wheel approval card inside the isolated draft; In the draft still to verify: homepage sections with eligible test activity, bids list with real test bids, two-device layout sync, Reel picture in real browsers/native.
   - [ ] Isolated draft is waiting on the owner's approval card for the Break Wheel step on its own test data.
 - [ ] Owner priority Dec 9 00:06 UTC: functional implementations, backend integrations, database requirements and security protections FIRST; translations after core functionality works (existing seven languages preserved; Phase 2 wording is prepared with tx() in src/lib/phase2Text.ts and falls back to English until the six translation files are added). Website readiness for beta testers first; native iOS/Android verification tracked separately.
-  - [ ] Settings & Privacy: sign out of other devices, muted accounts, privacy dashboard, data request, deactivation
-  - [ ] Notification Center: Do Not Disturb
-  - [ ] Saved Center: verify post and Reel saves; PB Hub, Vault, PB Trade saves
+  - [x] Settings & Privacy: sign out of other devices, muted accounts, privacy dashboard, data request (Dec 9 00:20)
+  - [ ] Settings & Privacy: account deactivation, unfamiliar login alerts, Flex Live preferences (need database candidates)
+  - [x] Notification Center: Do Not Disturb (verified signed in)
+  - [x] Saved Center: Save on all six divisions; post save verified
+  - [ ] Saved Center: see Reel, PB Hub, Vault and trade saves with real items (none exist in live data)
+  - [ ] Translation follow-up: wording held in module-level lists (favorites UNSUPPORTED, MyListingOffers, VaultOffersPanel) must be read at render time
   - [ ] Group Messaging (database candidate, isolated test, approval package)
   - [ ] Translations of Phase 2 pages (six languages) + test that every tx() sentence is translated
 - [ ] Stages 4–7: feature freeze, final security audit, full QA, documentation/native/launch packages.

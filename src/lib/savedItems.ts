@@ -9,18 +9,22 @@ export const TAB_SOURCE: Partial<Record<SavedSource, SavedItemSource>> = {
 };
 
 /** Divisions whose items already carry a Save button; the others say so instead of pretending. */
-export const SAVE_BUTTON_SOURCES: readonly SavedItemSource[] = ["bazaar", "post", "reel"];
+export const SAVE_BUTTON_SOURCES: readonly SavedItemSource[] = ["hub", "bazaar", "vault", "trade", "post", "reel"];
 
 export type SavedLink = { to: string; params?: Record<string, string>; search?: Record<string, string>; hash?: string };
 
-/** Where a saved item opens, or null when its division has no page that can be opened from an id alone. */
-export function savedItemLink(source: SavedItemSource, itemId: string): SavedLink | null {
+/**
+ * Where a saved item opens. A Vault item opens on its owner's profile and a trade item starts a trade
+ * with its owner, so both need the owner, which only a fresh public read of the item provides.
+ */
+export function savedItemLink(source: SavedItemSource, itemId: string, owner?: { id: string; username: string | null }): SavedLink | null {
   switch (source) {
     case "hub": return { to: "/market/$id", params: { id: itemId } };
     case "bazaar": return { to: "/bazaar/products/$id", params: { id: itemId } };
     case "reel": return { to: "/reels", search: { reel: itemId } };
     case "post": return { to: "/feed", hash: `post-${itemId}` };
-    case "vault": case "trade": return null;
+    case "vault": return owner?.username ? { to: "/@{$username}", params: { username: owner.username } } : null;
+    case "trade": return owner ? { to: "/trades", search: { to: owner.id, card: itemId } } : null;
   }
 }
 

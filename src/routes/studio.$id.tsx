@@ -11,7 +11,7 @@ import {
   Plus, ChevronDown, AlertCircle, Loader2, StopCircle, Users,
   Move, Maximize2, Minimize2, RotateCcw, Lock, Unlock, Pencil,
   Save, Magnet, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen,
-  Wand2, Gift, Scan, Repeat, ExternalLink, Smartphone, Copy, X, RefreshCw,
+  Wand2, Repeat, ExternalLink, Smartphone, Copy, X, RefreshCw,
 } from "lucide-react";
 import { FreeformOverlay } from "@/components/FreeformOverlay";
 import { CameraSettingsPopover } from "@/components/CameraSettingsPopover";
@@ -664,9 +664,8 @@ function Studio() {
             />
             <BottomBtn icon={Repeat} onClick={cycleCamera} label="Switch cam" disabled={cameras.length < 2} />
             <Divider />
-            <BottomBtn icon={Wand2} onClick={() => toast.info("Open Auctions queue (coming soon)")} label="Auction" />
-            <BottomBtn icon={Gift} onClick={() => toast.info("Open Giveaway (coming soon)")} label="Giveaway" />
-            <BottomBtn icon={Scan} onClick={() => toast.info("Open Card scanner (coming soon)")} label="Scanner" />
+            {/* Auction and giveaway controls live in the show room; a new tab keeps this camera on air. */}
+            <BottomBtn icon={Wand2} onClick={() => { window.open(`/live/${id}`, "_blank", "noopener"); }} label="Auction & Giveaway" />
             <Divider />
             <button
               onClick={endLive}

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Heart, HandCoins } from "lucide-react";
 import { toast } from "sonner";
+import { SaveItemButton } from "@/components/SaveItemButton";
 import { setVaultHeart } from "@/lib/vaultPublic.functions";
 import { canShowOfferButton, vaultCategoryLabel, type PublicVaultItem } from "@/lib/vaultPublic";
 
@@ -38,6 +39,7 @@ export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true, onOf
           </button>
         )}
         {heartsOn && mine && <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-1 text-[11px] font-bold"><Heart className="h-3.5 w-3.5" /><span className="tabular-nums">{hearts}</span></span>}
+        {!mine && viewerId && <SaveItemButton rail source="vault" itemId={item.id} className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-background/90 shadow-sm disabled:opacity-60" />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5">
         <h3 className="truncate text-sm font-bold">{item.name}</h3>
