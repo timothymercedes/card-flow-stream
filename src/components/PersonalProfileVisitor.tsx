@@ -15,7 +15,11 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { PERSONAL_PROFILE_TABS, type PersonalProfileTab } from '@/lib/personalProfilePreview';
+import { type PersonalProfileTab } from '@/lib/personalProfilePreview';
+import { ProfileSections } from './ProfileSections';
+import { ProfileSharePanel } from './ProfileSharePanel';
+import { tx, useTxLanguage } from '@/lib/phase2Text';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
 import { loadPersonalVisitor, interactPersonalVisitor, staffOpenPrivateProfile } from '@/lib/personalProfileVisitor.functions';
 import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
 import { ProfileReposts } from './PostShare';
@@ -28,6 +32,7 @@ import { StoryHighlights } from './StoryHighlights';
 
 const LABELS: Record<string, string> = { public: 'Public', followers: 'Followers', friends: 'Close friends', only_me: 'Only me' };
 export function PersonalProfileVisitor({ username }: { username: string }) {
+  useTxLanguage();
   const { session } = useAuth();
   const viewer = session?.user.id;
   const load = useServerFn(loadPersonalVisitor), interact = useServerFn(interactPersonalVisitor), staffOpen = useServerFn(staffOpenPrivateProfile);
@@ -43,8 +48,9 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [following, setFollowing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [followDelta, setFollowDelta] = useState(0);
-  useEffect(() => { setOpen(null); setComment(''); setError(''); setTab('Posts'); setStaffView(null); setStaffReason(''); }, [viewer, username]);
+  useEffect(() => { setOpen(null); setComment(''); setError(''); setTab('Posts'); setStaffView(null); setStaffReason(''); setSharing(false); }, [viewer, username]);
   const ownerId = q.data?.pages[0]?.extras?.profile_id;
   useEffect(() => {
     setFollowDelta(0);
@@ -69,10 +75,6 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
     if (following) { const { error: e } = await supabase.from('follows').delete().eq('follower_id', viewer).eq('followee_id', extras.profile_id); if (e) return toast.error(e.message); setFollowing(false); setFollowDelta(d => d - 1); }
     else { const { error: e } = await supabase.from('follows').insert({ follower_id: viewer, followee_id: extras.profile_id }); if (e) return toast.error(e.message); setFollowing(true); setFollowDelta(d => d + 1); }
   };
-  const share = async () => {
-    const url = `${window.location.origin}/@${identity.username}`;
-    try { if (navigator.share) await navigator.share({ title: `@${identity.username} on PullBid Live`, url }); else { await navigator.clipboard.writeText(url); toast.success('Profile link copied'); } } catch { /* dismissed */ }
-  };
   const avatar = slot('avatar');
   const photos = profilePhotos(media, posts);
   return <main className="personal-page personal-page--approved" data-profile-view="visitor">
@@ -86,7 +88,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
         <div className="personal-identity-actions">
           {extras && viewer !== extras.profile_id && <Button onClick={() => void toggleFollow()} variant={following ? 'outline' : 'default'}>{following ? <><UserCheck />Following</> : <><UserPlus />Follow</>}</Button>}
           {extras && viewer && viewer !== extras.profile_id && <Button asChild variant="outline"><Link to="/messages/$userId" params={{ userId: extras.profile_id }}><MessageCircle />Message</Link></Button>}
-          <Button variant="outline" onClick={() => void share()}><Share2 />Share</Button>
+          <Button variant="outline" onClick={() => setSharing(true)}><Share2 />{tx('Share profile')}</Button>
         </div>
       </div>
       <div className="personal-cover">{(['cover0', 'cover1', 'cover2'] as const).map(s => { const m = slot(s); return <div key={s} className="personal-candidate-panel">{m ? <VisitorMedia id={m.id} kind="image" viewer={viewer} /> : <div className="personal-empty"><Gem /></div>}</div>; })}<div className="personal-cover-caption"><span>COLLECTOR JOURNAL / 01</span><h2>Stories worth keeping.</h2></div></div>
@@ -99,7 +101,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
       {staffReason.trim().length > 0 && staffReason.trim().length < 10 && <p className="mt-2 text-xs text-muted-foreground">Please write at least 10 characters.</p>}
     </section>}
     {staffView && <p className="mx-auto my-3 max-w-2xl rounded-lg border border-primary/40 bg-card px-3 py-2 text-sm" role="status"><ShieldCheck className="mr-1 inline h-4 w-4 text-primary" />Staff view · visit #{staffView.visits} to this profile is on record.</p>}
-    <nav className="personal-tabs" aria-label="Personal profile sections">{PERSONAL_PROFILE_TABS.map((t, i) => <Button key={t} variant="ghost" className={tab === t ? 'active' : ''} aria-pressed={tab === t} onClick={() => setTab(t)}><span>0{i + 1}</span>{t}</Button>)}</nav>
+    <ProfileSections value={tab} onChange={setTab} />
     <div className="personal-body"><section className="personal-timeline">
       {tab === 'Posts' && <><div className="personal-section-heading"><h2>Latest posts</h2><span>{posts.length} stories</span></div><div className="personal-post-grid">{posts.map((p, i) => { const mine = reactions.some(r => r.post_id === p.id && r.mine); return <article id={`post-${p.id}`} key={p.id} className={`personal-post ${media.some(m => m.post_id === p.id) ? 'photo-story' : 'note-story'} ${p.collectible_id ? 'collectible-story' : ''} ${i === 0 ? 'lead-story' : ''}`}>
         <div className="personal-post-meta"><span>{p.pinned && <Pin size={13} />}{LABELS[p.audience]}</span></div><p className="personal-author">@{identity.username}<span>{new Date(p.created_at).toLocaleDateString()}</span></p><p className="personal-story-caption">{p.caption}</p>
@@ -109,15 +111,16 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
         <SocialEngagement source={p.source} postId={p.id} allowComments={p.allow_comments} />
 
       </article>; })}{!posts.length && <div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary" /><h3 className="mt-2 font-bold">No posts yet</h3><p className="text-sm text-muted-foreground">When @{identity.username} shares something, it'll show up here.</p></div>}</div><CommunityProfilePosts posts={first.communityPosts ?? []} username={identity.username} />{ownerId && <ProfileReposts userId={ownerId} />}{q.hasNextPage && <Button variant="outline" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>Load more stories</Button>}</>}
-      {((tab === 'Photos' && !photos.length && !extras?.avatar_url || tab === 'Videos' && !media.some(m => m.slot === 'post' && m.kind === 'video')) || tab === 'Collectibles' && !posts.some(p => p.collectible_id) || tab === 'Activity' && first.activity_visible && !posts.length) && <div className="personal-empty"><Gem /><h3>No shared {tab.toLowerCase()} yet.</h3><p>Only content available to you appears here.</p></div>}
+      {((tab === 'Photos' && !photos.length && !extras?.avatar_url) || tab === 'Collectibles' && !posts.some(p => p.collectible_id) || tab === 'Activity' && first.activity_visible && !posts.length) && <div className="personal-empty"><Gem /><h3>No shared {tab.toLowerCase()} yet.</h3><p>Only content available to you appears here.</p></div>}
       {tab === 'Vault' && <ProfileVault username={username} viewerId={viewer ?? null} />}
       {tab === 'About' && <section className="personal-about"><h2>The person behind the pulls.</h2><p>{identity.bio || 'No public biography.'}</p></section>}
-      {tab === 'Videos' && extras && media.some(m => m.slot === 'post' && m.kind === 'video') && <ProfileVideos mine={false} userId={extras.profile_id} username={identity.username} viewer={viewer} videos={media.filter(m => m.slot === 'post' && m.kind === 'video').flatMap(m => { if (!m.post_id) return []; const p = posts.find(p => p.id === m.post_id); return [{ mediaId: m.id, postId: m.post_id, caption: p?.caption ?? '', createdAt: p?.created_at ?? '', allowComments: p?.allow_comments !== false }]; })} />}
+      {tab === 'Videos' && extras && <ProfileVideos mine={false} header={false} userId={extras.profile_id} username={identity.username} viewer={viewer} videos={media.filter(m => m.slot === 'post' && m.kind === 'video').flatMap(m => { if (!m.post_id) return []; const p = posts.find(p => p.id === m.post_id); return [{ mediaId: m.id, postId: m.post_id, caption: p?.caption ?? '', createdAt: p?.created_at ?? '', allowComments: p?.allow_comments !== false }]; })} />}
       {tab === 'Photos' && <div className="personal-gallery personal-photo-gallery">{tab === 'Photos' && !avatar && extras?.avatar_url && <article><PersonalPhotoViewer src={extras.avatar_url} alt="Profile picture" /></article>}{(tab === 'Photos' ? photos : media.filter(m => m.slot === 'post' && m.kind === 'video')).map(m => <article key={m.id}><VisitorMedia id={m.id} kind={m.kind} viewer={viewer} />{m.kind === 'image' && m.post_id && <PhotoHeart source="personal" postId={m.post_id} photoId={m.id} />}{m.post_id && <p className="p-3 text-sm">{posts.find(p => p.id === m.post_id)?.caption}</p>}</article>)}</div>}{tab === 'Photos' && posts.filter(p => p.source === 'feed' && p.image_url && !isFeedVideoUrl(p.image_url)).map(p => <article key={p.id} className="personal-photo-gallery mt-3"><PersonalPhotoViewer src={p.image_url ?? ''} alt="Feed photograph" caption={p.caption} /><PhotoHeart source="feed" postId={p.id} photoId={p.id} /><SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} /></article>)}
       {tab === 'Collectibles' && <div className="personal-gallery">{posts.filter(p => p.collectible_id).map(p => <article key={p.id}><Gem /><h3>{cards.find(c => c.id === p.collectible_id)?.name ?? 'Private collectible'}</h3><p>{p.caption}</p></article>)}</div>}
       {tab === 'Activity' && !first.activity_visible && <div className="personal-empty"><Lock /><h3>Activity is private.</h3><p>This member chose who can see their activity.</p></div>}
       {tab === 'Activity' && first.activity_visible && posts.map(p => <p key={p.id} className="personal-activity">Shared a story · {new Date(p.created_at).toLocaleDateString()}</p>)}
       {error && <p role="alert" className="text-destructive">{error}</p>}
     </section><aside className="personal-aside"><span className="personal-eyebrow">ABOUT</span><h3>The collector.</h3><p>{identity.bio || "No public biography."}</p>{media.some(m => m.slot === "post" && m.kind === "image") && <><h3>Photographs.</h3><div className="personal-sidebar-photos">{media.filter(m => m.slot === "post" && m.kind === "image").slice(0, 3).map(m => <VisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={viewer} />)}</div></>}{extras?.has_store && <div className="personal-separate-links"><Button asChild><Link to="/seller/$username" params={{ username }}>Open store →</Link></Button></div>}</aside></div>
+    <Sheet open={sharing} onOpenChange={setSharing}><SheetContent side="bottom" className="max-h-[90dvh] overflow-auto"><SheetTitle>{tx('Share profile')}</SheetTitle><SheetDescription>@{identity.username}</SheetDescription><ProfileSharePanel key={`${viewer ?? 'guest'}:${identity.username}`} username={identity.username} /></SheetContent></Sheet>
   </main>;
 }

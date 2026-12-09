@@ -13,6 +13,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { getBazaarShoppingProducts } from "@/lib/bazaarShopping.functions";
 import { getSavedVaultItems } from "@/lib/vaultPublic.functions";
 import { SAVE_BUTTON_SOURCES, savedIds, savedItemLink } from "@/lib/savedItems";
+import { useAuth } from '@/hooks/useAuth';
+import { useSavedCollections } from '@/hooks/useSavedCollections';
+import { savedItemKey, toggleSavedCollectionItem } from '@/lib/savedCenter';
+import { SavedCollectionPicker } from './SavedCollectionPicker';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,6 +34,8 @@ export function SavedDivisionCount({ source }: { source: SavedItemSource }) {
  */
 export function SavedDivision({ source, label, fallback }: { source: SavedItemSource; label: string; fallback: ReactNode }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const { collections, setCollections, ready } = useSavedCollections(user?.id ?? null);
   const { status, items, toggle } = useSavedItems();
   const rows = savedIds(items, source);
   const loadProducts = useServerFn(getBazaarShoppingProducts);
@@ -97,6 +103,7 @@ export function SavedDivision({ source, label, fallback }: { source: SavedItemSo
                   {link && !gone && <Button asChild size="sm" variant="outline"><Link to={link.to as never} params={(link.params ?? {}) as never} search={(link.search ?? {}) as never} {...(link.hash ? { hash: link.hash } : {})}>{t("saved.open")}</Link></Button>}
                   <Button size="sm" variant="ghost" onClick={() => void remove(row.item_id)} aria-label={t("saved.remove")}><Trash2 className="size-4" aria-hidden="true" />{t("saved.removeShort")}</Button>
                 </div>
+                <SavedCollectionPicker itemKey={savedItemKey(source, row.item_id)} label={name ?? t(`saved.item.${source}`)} collections={collections} ready={ready} onToggle={(id, key) => setCollections(current => toggleSavedCollectionItem(current, id, key))} />
               </div>
             </li>
           );

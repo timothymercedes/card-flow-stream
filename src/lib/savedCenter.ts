@@ -27,7 +27,10 @@ export type SavedCollection = { id: string; name: string; itemKeys: string[] };
 export const MAX_COLLECTIONS = 30;
 export const MAX_COLLECTION_ITEMS = 500;
 
-export function savedItemKey(kind: "marketplace" | "show" | "search", id: string): string {
+export const COLLECTION_ITEM_KINDS = ['marketplace', 'show', 'search', 'hub', 'bazaar', 'vault', 'trade', 'post', 'reel'] as const;
+export type CollectionItemKind = typeof COLLECTION_ITEM_KINDS[number];
+
+export function savedItemKey(kind: CollectionItemKind, id: string): string {
   return `${kind}:${id}`;
 }
 
@@ -72,7 +75,7 @@ export function normalizeSavedCollections(value: unknown): SavedCollection[] {
     result.push({
       id,
       name,
-      itemKeys: [...new Set(row.itemKeys.filter((key): key is string => typeof key === "string" && /^(marketplace|show|search):[A-Za-z0-9-]{1,80}$/.test(key)))].slice(0, MAX_COLLECTION_ITEMS),
+      itemKeys: [...new Set(row.itemKeys.filter((key): key is string => typeof key === "string" && /^(marketplace|show|search|hub|bazaar|vault|trade|post|reel):[A-Za-z0-9-]{1,80}$/.test(key)))].slice(0, MAX_COLLECTION_ITEMS),
     });
   }
   return result;

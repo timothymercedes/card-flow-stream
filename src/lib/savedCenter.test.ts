@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createSavedCollection, normalizeSavedCollections, removeSavedCollection, savedItemKey, toggleSavedCollectionItem, MAX_COLLECTION_ITEMS } from "./savedCenter";
 
 describe("private saved collections", () => {
+  it('keeps each approved division separate when collections are saved and read on another device', () => {
+    const id = '2b6a8bb0-55a8-4ea5-a3be-c8a2b3d59b30';
+    const keys = ['marketplace', 'show', 'search', 'hub', 'bazaar', 'vault', 'trade', 'post', 'reel'].map(kind => `${kind}:${id}`);
+    expect(normalizeSavedCollections([{ id: 'c1', name: 'All saved divisions', itemKeys: keys }])[0]?.itemKeys).toEqual(keys);
+  });
   it("creates a trimmed collection and rejects duplicate names", () => {
     const rows = createSavedCollection([], "  Weekend   finds  ", "c1");
     expect(rows[0]).toEqual({ id: "c1", name: "Weekend finds", itemKeys: [] });

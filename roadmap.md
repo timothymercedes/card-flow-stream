@@ -1010,3 +1010,9 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Dec 9 01:57: real offers, Marketplace bids, giveaway draw and prize wheel spin run as two test members (40/40); everything removed, invite code switched off.
 - [ ] Still to run with test payments: Live tips, Break Wheel reveal, insurance claim, Live sale receipt, cancellation request on a paid order; and click-through of Offer/Bid/Draw/Spin buttons on screen.
 - [x] Dec 9 01:48–02:00: Group Messaging database step applied (0152, identical to rehearsal, existing records unchanged) and group chats run on screen with two test members (12 checks pass; test groups removed).
+
+## Authorized continuation — profile, collections and layout recovery
+- [x] P2-13: real-account profile section organization and owner QR/link sharing; desktop/phone navigation and seven language displays verified. Requirement remains partial; remaining profile content/privacy/customization acceptance stays open.
+- [x] P2-12: existing private collection creation/removal synchronized across two test devices. Extend collection identifiers/selectors to all existing saved divisions; real eligible-item acceptance remains open where public inventory is unavailable.
+- [x] P2-04: Home reorder/hide and desktop-link order verified across two test devices; failed-save retry preserves local edits and confirms the recovery on the other device. Native acceptance and remaining customization remain open.
+- [ ] Continue all authorized A–E leftovers and isolated draft/media/call preparation; no production release, financial activation or publication without separate approval. Reconcile finalized request costs before continuing; stop at 150 cumulative credits.

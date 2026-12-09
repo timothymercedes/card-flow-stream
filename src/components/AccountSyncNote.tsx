@@ -1,10 +1,12 @@
-import { useAccountSyncStatus } from "@/hooks/useAccountSync";
+import { retryAccountSync, useAccountSyncStatus } from "@/hooks/useAccountSync";
+import { Button } from './ui/button';
+import { tx, useTxLanguage } from '@/lib/phase2Text';
 
 /** Says truthfully where a member's choices are kept: the account only when the database confirmed it. */
-export function AccountSyncNote({ what, className = "text-xs text-muted-foreground" }: { what: string; className?: string }) {
+export function AccountSyncNote({ className = "text-xs text-muted-foreground" }: { what: string; className?: string }) {
+  useTxLanguage();
   const status = useAccountSyncStatus();
   if (status === "checking") return null;
-  return <p className={className} data-testid="account-sync-note">{status === "on"
-    ? `${what} saved to your account and stay the same on your other devices.`
-    : `${what} saved on this device. Saving to your account is built and waits for approval to be switched on.`}</p>;
+  if (status === 'error') return <div className={className} data-testid="account-sync-note" role="alert"><p>{tx('Your latest changes are only on this device. Account saving failed.')}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => void retryAccountSync()}>{tx('Retry account saving')}</Button></div>;
+  return <p role="status" className={className} data-testid="account-sync-note">{status === 'saving' ? tx('Saving your changes to your account…') : status === 'on' ? tx('Your changes are saved to your account and synchronized across devices.') : tx('Account saving is not available. Your changes remain on this device.')}</p>;
 }

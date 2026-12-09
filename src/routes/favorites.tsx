@@ -19,6 +19,7 @@ import { listingAvailability, AVAILABILITY_LABEL, type AvailabilityListing } fro
 import { listSavedListings } from "@/lib/listingFavorites.functions";
 import { createSavedCollection, isSavedSource, removeSavedCollection, SAVED_SOURCE_LABEL, SAVED_SOURCES, savedItemKey, toggleSavedCollectionItem, type SavedCollection, type SavedSource } from "@/lib/savedCenter";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { SavedCollectionPicker as CollectionPicker } from '@/components/SavedCollectionPicker';
 
 export const Route = createFileRoute("/favorites")({
   validateSearch: (search: Record<string, unknown>): { tab?: SavedSource } => isSavedSource(search.tab) ? { tab: search.tab } : {},
@@ -165,17 +166,6 @@ function QueryState({ pending, failed, retry, children }: { pending: boolean; fa
   return children;
 }
 
-function CollectionPicker({ itemKey, label, collections, ready, onToggle }: { itemKey: string; label: string; collections: SavedCollection[]; ready: boolean; onToggle: (id: string, key: string) => void }) {
-  if (!ready) return null;
-  return <label className="mt-3 block text-[10px] font-semibold text-muted-foreground">Private collection
-    <select aria-label={tx("Organize {{label}} in a private collection", { label })} value="" disabled={collections.length === 0} onChange={(event) => { if (event.target.value) onToggle(event.target.value, itemKey); event.target.value = ""; }}
-      className="mt-1 min-h-9 w-full rounded-lg border border-border bg-input px-2 text-xs text-foreground disabled:opacity-60">
-      <option value="">{collections.length === 0 ? tx("Create a collection first") : tx("Add to or remove from a collection")}</option>
-      {collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.itemKeys.includes(itemKey) ? tx("Remove from {{label}}", { label: collection.name }) : tx("Add to {{label}}", { label: collection.name })}</option>)}
-    </select>
-  </label>;
-}
-
 function MarketplaceSaved({ query, page, setPage, collections, collectionsReady, onToggle }: {
   query: { data?: { total: number; items: SavedListingEntry[] }; isPending: boolean; isError: boolean; refetch: () => void };
   page: number; setPage: (page: number) => void; collections: SavedCollection[]; collectionsReady: boolean; onToggle: (id: string, key: string) => void;
@@ -266,9 +256,10 @@ function CollectionsPanel({ collections, setCollections, ready, storageError, li
     const [kind, id] = key.split(":");
     if (kind === "marketplace") return listings.find((item) => item.id === id)?.listing?.title ?? tx("Saved Marketplace item");
     if (kind === "show") return shows.find((item) => item.show_id === id)?.scheduled_shows?.title ?? tx("Saved Live show");
+    if (kind && kind !== 'search') return tx(SAVED_SOURCE_LABEL[kind === 'post' ? 'posts' : kind === 'reel' ? 'reels' : isSavedSource(kind) ? kind : 'all']);
     return searches.find((item) => item.id === id)?.query || "Saved Marketplace search";
   }
-  return <section className="mt-5 space-y-4"><div className="pb-panel p-4"><div className="flex items-start gap-3"><FolderHeart className="mt-1 size-5 text-primary" /><div><h2 className="text-lg font-bold">{tx("Private custom collections")}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tx("Organize saved Marketplace items, shows and searches.")}</p><AccountSyncNote what="Your collections are" className="mt-1 text-xs text-muted-foreground" /></div></div>
+  return <section className="mt-5 space-y-4"><div className="pb-panel p-4"><div className="flex items-start gap-3"><FolderHeart className="mt-1 size-5 text-primary" /><div><h2 className="text-lg font-bold">{tx("Private custom collections")}</h2><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tx('Organize saved items, shows, posts, Reels and searches.')}</p><AccountSyncNote what="Your collections are" className="mt-1 text-xs text-muted-foreground" /></div></div>
     {storageError && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">{tx("This browser couldn’t read or save collections. Check private-browsing or storage settings before relying on them.")}</p>}
     <form onSubmit={create} className="mt-4 flex flex-col gap-2 sm:flex-row"><label className="min-w-0 flex-1"><span className="sr-only">{tx("New collection name")}</span><input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder={tx("Collection name")} className="min-h-11 w-full rounded-lg border border-border bg-input px-3 text-sm" /></label><Button type="submit" disabled={!ready || !name.trim()}><Plus className="mr-1.5 size-4" />{tx("Create collection")}</Button></form>
   </div>
@@ -285,6 +276,12 @@ function CollectionItemLink({ itemKey, title }: { itemKey: string; title: string
   const id = itemKey.slice(separator + 1);
   if (kind === "marketplace") return <Link to="/market/$id" params={{ id }} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
   if (kind === "show") return <Link to="/shows/$id" params={{ id }} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
+  if (kind === 'hub') return <Link to="/market/$id" params={{ id }} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
+  if (kind === 'bazaar') return <Link to="/bazaar/products/$id" params={{ id }} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
+  if (kind === 'post') return <Link to="/feed" hash={`post-${id}`} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
+  if (kind === 'reel') return <Link to="/reels" search={{ reel: id }} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
+  // Resolve the current owner and audience through the existing saved-division read, never stored profile ids.
+  if (kind === 'vault' || kind === 'trade') return <Link to="/favorites" search={{ tab: kind }} className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
   return <Link to="/saved-searches" className="min-w-0 flex-1 truncate text-sm hover:text-primary">{title}</Link>;
 }
 

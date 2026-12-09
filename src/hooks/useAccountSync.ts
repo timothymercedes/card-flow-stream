@@ -8,6 +8,8 @@ const listeners = new Set<() => void>();
 function setStatus(next: AccountSyncStatus) { if (status !== next) { status = next; listeners.forEach((l) => l()); } }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAccountSyncStatus = () => useSyncExternalStore(subscribe, () => status, () => "checking" as const);
+let retryCurrent: (() => Promise<void>) | null = null;
+export const retryAccountSync = () => retryCurrent?.() ?? Promise.resolve();
 
 const REFRESH_MS = 30_000;
 
@@ -19,10 +21,12 @@ const REFRESH_MS = 30_000;
 export function useAccountSync(userId: string | undefined) {
   useEffect(() => {
     if (!userId) { setStatus("checking"); return; }
+    setStatus('checking');
     const sync = startAccountSync({ client: supabase, userId, storage: localStorage, events: window, onStatus: setStatus });
+    const retry = () => sync.refresh(); retryCurrent = retry;
     let last = Date.now();
     const onVisible = () => { if (document.visibilityState === "visible" && Date.now() - last > REFRESH_MS) { last = Date.now(); void sync.refresh(); } };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { sync.stop(); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { sync.stop(); if (retryCurrent === retry) retryCurrent = null; document.removeEventListener("visibilitychange", onVisible); };
   }, [userId]);
 }
