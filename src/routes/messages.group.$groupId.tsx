@@ -380,7 +380,7 @@ function GroupChat() {
                     <Paperclip className="h-4 w-4" aria-hidden="true" />{sending ? tx("Sending…") : tx("Photo, video or file")}
                   </Button>
                 )}
-                <VoiceRecorder disabled={sending} onRecordingChange={setRecording} onSend={(blob, mime, seconds) => sendMedia(blob, mime, { duration: Math.round(seconds * 10) / 10 })} />
+                <VoiceRecorder disabled={sending} onBusyChange={setRecording} onSend={(blob, mime, seconds) => sendMedia(blob, mime, { duration: Math.round(seconds * 10) / 10 })} />
               </div>
             )}
             <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1.5">

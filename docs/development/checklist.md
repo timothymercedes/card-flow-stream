@@ -436,4 +436,5 @@ The owner authorized ALL five packages, not Package A alone. Verbatim documents:
 ## Group chat files — live (Dec 9 2026)
 - Owner approved; applied as migration 0155_group_chat_media (identical to the candidate that passed 41 private checks; live function fingerprints matched before applying).
 - VERIFIED on screen (phone width, owner account, own one-member group): controls appear, photo sends, displays, persists after reopening, no overflow or page errors; signed-out request refused (404). Test message and file removed.
-- NOT VERIFIED on screen: video, PDF, voice recording, second-member viewing, removed-member refusal (covered only by the private database checks and unit tests).
+- VERIFIED on screen 07:35 (two phone-width browsers, owner + temporary test member in a temporary group): video, PDF and voice recording send, reopen and load for sender and second member; signed-out and removed member refused (404) for all three. FIXED: voice preview overflowed at 390px (Send covered, Replay off-screen) — attach button now hides during recording and preview. Test group, messages, notices, follow and all four stored files removed.
+- NOT VERIFIED: real phone microphone/camera hardware (browser used a simulated microphone), files near the size limits.
