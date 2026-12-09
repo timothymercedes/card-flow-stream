@@ -37,7 +37,7 @@ function PublicVaultDiscovery() {
           <div className="flex shrink-0 flex-wrap justify-end gap-2">{owner && <Button asChild size="sm" variant="ghost"><Link to="/vault/discover">{tx("View all public Vaults")}</Link></Button>}<Button asChild size="sm" variant="outline" className="shrink-0"><Link to="/vault">{tx("My Vault")}</Link></Button></div>
         </header>
       </div>
-      <HomeVaultDiscovery viewerId={user?.id ?? null} to={undefined} {...(owner ? { owner } : {})} {...(item ? { item } : {})} />
+      <HomeVaultDiscovery viewerId={user?.id ?? null} to={null} {...(owner ? { owner } : {})} {...(item ? { item } : {})} />
     </AppShell>
   );
 }

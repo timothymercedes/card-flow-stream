@@ -579,5 +579,18 @@
  "{{label}} pinned": "已置顶 {{label}}",
  "{{label}} unpinned": "已取消置顶 {{label}}",
  "{{label}} unread": "{{label}} 条未读",
- "{{remaining}} XP to level {{next}}": "距离 {{next}} 级还差 {{remaining}} XP"
+ "{{remaining}} XP to level {{next}}": "距离 {{next}} 级还差 {{remaining}} XP",
+ "All items": "全部物品",
+ "No public Vault items here yet.": "这里还没有公开的 Vault 物品。",
+ "All categories": "全部分类",
+ "Trading Cards & Collectibles": "集换式卡牌与收藏品",
+ "Fashion": "时尚",
+ "Electronics": "电子产品",
+ "Gaming": "游戏",
+ "Music & Entertainment": "音乐与娱乐",
+ "Sports & Outdoors": "运动与户外",
+ "Home & Furniture": "家居与家具",
+ "Tools & Equipment": "工具与设备",
+ "Automotive": "汽车",
+ "Business & Industrial": "商业与工业"
 }

@@ -59,3 +59,23 @@ describe("Vault discovery", () => {
     expect(canShowOfferButton(b!, "viewer")).toBe(false);
   });
 });
+
+describe("Vault departments", () => {
+  it("places every kind of item, not only cards", async () => {
+    const { vaultDepartment } = await import("./vaultPublic");
+    expect(vaultDepartment("Pokémon")).toBe("collectibles");
+    expect(vaultDepartment("sports cards")).toBe("collectibles");
+    expect(vaultDepartment("Sneakers")).toBe("fashion");
+    expect(vaultDepartment("Watches")).toBe("fashion");
+    expect(vaultDepartment("Electronics")).toBe("electronics");
+    expect(vaultDepartment("sports_outdoors")).toBe("sports_outdoors");
+    expect(vaultDepartment("Vinyl records")).toBe("music");
+    expect(vaultDepartment("Comics")).toBe("collectibles");
+    expect(vaultDepartment(null)).toBe("collectibles");
+  });
+  it("returns every public item when the full page asks", () => {
+    const many = Array.from({ length: 34 }, (_, i) => toPublicVaultItem({ id: `i${i}`, user_id: "u1", name: `Item ${i}`, visibility: "public", created_at: `2026-12-0${(i % 9) + 1}T00:00:00Z` }, { ownerName: "ash" })!);
+    expect(buildVaultDiscovery(many).recent).toHaveLength(10);
+    expect(buildVaultDiscovery(many, 300).recent).toHaveLength(34);
+  });
+});

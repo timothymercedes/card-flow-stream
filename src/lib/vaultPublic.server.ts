@@ -47,13 +47,16 @@ async function decorate(db: Db, rows: Record<string, unknown>[], viewerId: strin
   return { items, heartsOn };
 }
 
+/** The most items the full Public Vault page reads at once; Home previews keep their short groups. */
+export const FULL_VAULT_LIMIT = 300;
+
 /** Public Vault items for the homepage. Always read as a signed-out visitor, so only truly public items qualify. */
-export async function readVaultDiscovery(): Promise<{ ok: boolean; discovery: VaultDiscovery; heartsOn: boolean }> {
+export async function readVaultDiscovery(full = false): Promise<{ ok: boolean; discovery: VaultDiscovery; heartsOn: boolean }> {
   const { db } = callerClient(null);
-  const { data, error } = await db.from("vault_cards").select(VAULT_PUBLIC_COLUMNS).eq("visibility", "public").eq("is_demo", false).eq("is_sold", false).order("created_at", { ascending: false }).limit(120);
+  const { data, error } = await db.from("vault_cards").select(VAULT_PUBLIC_COLUMNS).eq("visibility", "public").eq("is_demo", false).eq("is_sold", false).order("created_at", { ascending: false }).limit(full ? FULL_VAULT_LIMIT : 120);
   if (error) return { ok: false, discovery: buildVaultDiscovery([]), heartsOn: false };
   const { items, heartsOn } = await decorate(db, (data ?? []) as unknown as Record<string, unknown>[], null);
-  return { ok: true, discovery: buildVaultDiscovery(items), heartsOn };
+  return { ok: true, discovery: buildVaultDiscovery(items, full ? FULL_VAULT_LIMIT : undefined), heartsOn };
 }
 
 export type ProfileVault = { ok: boolean; found: boolean; mine: boolean; signedIn: boolean; items: PublicVaultItem[]; heartsOn: boolean; wholeVaultOffers: boolean | null };

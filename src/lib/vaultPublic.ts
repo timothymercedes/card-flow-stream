@@ -59,6 +59,34 @@ export function vaultCategoryLabel(category: string | null): string {
   if (!raw) return "Other";
   return raw.split(/\s+/).map((w) => (w.length <= 3 && w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 }
+/** The site-wide departments a Vault item can belong to: the Vault holds every kind of item, not only cards. */
+export const VAULT_DEPARTMENTS = [
+  { key: "collectibles", label: "Trading Cards & Collectibles" }, { key: "fashion", label: "Fashion" }, { key: "electronics", label: "Electronics" },
+  { key: "gaming", label: "Gaming" }, { key: "music", label: "Music & Entertainment" }, { key: "sports_outdoors", label: "Sports & Outdoors" },
+  { key: "home", label: "Home & Furniture" }, { key: "tools", label: "Tools & Equipment" }, { key: "automotive", label: "Automotive" }, { key: "business", label: "Business & Industrial" },
+] as const;
+export type VaultDepartment = (typeof VAULT_DEPARTMENTS)[number]["key"];
+const DEPARTMENT_WORDS: [VaultDepartment, RegExp][] = [
+  ["collectibles", /card|tcg|pokemon|magic|yu gi oh|one piece|lorcana|comic|coin|stamp|figure|toy|funko|memorabilia|autograph|collectible|antique|art/],
+  ["fashion", /fashion|sneaker|shoe|cloth|apparel|watch|jewel|handbag|bag|streetwear|accessor/],
+  ["electronics", /electronic|phone|laptop|computer|tablet|camera|audio|headphone|tv/],
+  ["gaming", /gaming|video game|console|controller|playstation|xbox|nintendo/],
+  ["music", /music|instrument|guitar|vinyl|record|movie|film|entertainment/],
+  ["sports_outdoors", /sport|outdoor|camping|fitness|golf|bike|fishing|hunting/],
+  ["home", /home|furniture|decor|kitchen|garden/],
+  ["tools", /tool|equipment|hardware/],
+  ["automotive", /auto|car|truck|vehicle|motorcycle/],
+  ["business", /business|industrial|office/],
+];
+/** Which department an item's own category belongs to. An unrecognised category counts as a collectible. */
+export function vaultDepartment(category: string | null): VaultDepartment {
+  const key = vaultCategoryKey(category);
+  const exact = VAULT_DEPARTMENTS.find((d) => d.key.replace(/_/g, " ") === key || vaultCategoryKey(d.label) === key);
+  if (exact) return exact.key;
+  const words = ` ${key} `;
+  return DEPARTMENT_WORDS.find(([, re]) => new RegExp(`\\b(?:${re.source})`).test(words))?.[0] ?? "collectibles";
+}
+
 /** Categories that exist in these items, most items first; never a fixed list. */
 export function vaultCategories(items: PublicVaultItem[]): { key: string; label: string; count: number }[] {
   const m = new Map<string, { key: string; label: string; count: number }>();

@@ -579,5 +579,18 @@
  "{{label}} pinned": "{{label}}件をピン留めしました",
  "{{label}} unpinned": "{{label}}件のピン留めを解除しました",
  "{{label}} unread": "{{label}}件の未読",
- "{{remaining}} XP to level {{next}}": "レベル{{next}}まであと{{remaining}} XP"
+ "{{remaining}} XP to level {{next}}": "レベル{{next}}まであと{{remaining}} XP",
+ "All items": "すべてのアイテム",
+ "No public Vault items here yet.": "ここにはまだ公開中のVaultアイテムがありません。",
+ "All categories": "すべてのカテゴリー",
+ "Trading Cards & Collectibles": "トレカ・コレクティブル",
+ "Fashion": "ファッション",
+ "Electronics": "電子機器",
+ "Gaming": "ゲーム",
+ "Music & Entertainment": "音楽・エンタメ",
+ "Sports & Outdoors": "スポーツ・アウトドア",
+ "Home & Furniture": "ホーム・家具",
+ "Tools & Equipment": "工具・機器",
+ "Automotive": "自動車",
+ "Business & Industrial": "ビジネス・産業"
 }

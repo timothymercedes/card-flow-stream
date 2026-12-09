@@ -579,5 +579,18 @@
  "{{label}} pinned": "{{label}} angepinnt",
  "{{label}} unpinned": "{{label}} losgelöst",
  "{{label}} unread": "{{label}} ungelesen",
- "{{remaining}} XP to level {{next}}": "Noch {{remaining}} XP bis Level {{next}}"
+ "{{remaining}} XP to level {{next}}": "Noch {{remaining}} XP bis Level {{next}}",
+ "All items": "Alle Artikel",
+ "No public Vault items here yet.": "Hier gibt es noch keine öffentlichen Vault-Artikel.",
+ "All categories": "Alle Kategorien",
+ "Trading Cards & Collectibles": "Sammelkarten & Sammlerstücke",
+ "Fashion": "Mode",
+ "Electronics": "Elektronik",
+ "Gaming": "Gaming",
+ "Music & Entertainment": "Musik & Unterhaltung",
+ "Sports & Outdoors": "Sport & Outdoor",
+ "Home & Furniture": "Haus & Möbel",
+ "Tools & Equipment": "Werkzeuge & Ausrüstung",
+ "Automotive": "Fahrzeuge",
+ "Business & Industrial": "Gewerbe & Industrie"
 }

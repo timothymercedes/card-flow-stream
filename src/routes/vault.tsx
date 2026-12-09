@@ -2271,7 +2271,7 @@ function Vault() {
                 </div>
               </div>
             )}
-            <input className="w-full rounded-lg bg-input px-3 py-2 text-sm" placeholder="Category (Pokémon, MTG, ...)" value={category} onChange={(e) => setCategory(e.target.value)} />
+            <input className="w-full rounded-lg bg-input px-3 py-2 text-sm" placeholder="Category (Pokémon, Sneakers, Watches, Comics, Electronics…)" value={category} onChange={(e) => setCategory(e.target.value)} />
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <p className="mb-1 text-[10px] text-muted-foreground">Edition</p>

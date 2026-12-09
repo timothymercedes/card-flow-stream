@@ -33,7 +33,11 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   const items = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
     .filter(item => discoveryAllowed(preferences, item.post.caption))
     .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,8);
-  const settled = !feed.isPending && !feed.isError && !profiles.isPending;
+  // A burst of one member's Vault posts folds into a single card, so read further until the row is filled.
+  const short = items.length < 8 && feed.hasNextPage && !feed.isFetching && !feed.isError && (feed.data?.pages.length ?? 0) < 6;
+  const fetchMore = feed.fetchNextPage;
+  useEffect(() => { if (short) void fetchMore(); }, [short, fetchMore]);
+  const settled = !feed.isPending && !feed.isError && !profiles.isPending && !short && !feed.isFetchingNextPage;
   const none = settled && items.length === 0;
   useEffect(() => { if (settled) onEmpty?.(none); }, [settled, none, onEmpty]);
   const shownKeys = items.flatMap(({kind,post}) => kind === 'feed' && vaultGroups.has(post.id) ? [`vault:${post.username.toLowerCase()}`] : []).join('\n');
