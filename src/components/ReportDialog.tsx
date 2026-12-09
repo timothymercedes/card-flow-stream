@@ -72,6 +72,8 @@ export function ReportDialog({
   trigger,
   size = "sm",
   messageScope,
+  open: openProp,
+  onOpenChange,
 }: {
   targetType: TargetType;
   targetId?: string | null;
@@ -80,9 +82,15 @@ export function ReportDialog({
   size?: "sm" | "icon";
   /** For a private message or live comment: files the report and keeps a copy of the message for review. */
   messageScope?: "dm" | "live";
+  /** When given, the window is opened by its caller (for example from a message's action menu) and shows no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { user, profile } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => { if (!controlled) setOpenState(v); onOpenChange?.(v); };
   const [category, setCategory] = useState(CATEGORIES[targetType][0].value);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -130,7 +138,7 @@ export function ReportDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger || defaultTrigger}</DialogTrigger>
+      {!controlled && <DialogTrigger asChild>{trigger || defaultTrigger}</DialogTrigger>}
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">

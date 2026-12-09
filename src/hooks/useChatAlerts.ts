@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useRealtimeChannel } from "@/lib/realtime";
+import { useGroupInbox } from "@/hooks/useGroupChat";
+import { splitInbox } from "@/lib/groupChat";
+import { chatBadge, messageSoundAllowed, type SoundPrefs } from "@/lib/messageRules";
+import { playMessageSound } from "@/lib/messageSound";
+
+export type ChatAlert = { id: string; type: string; body: string; link: string | null; created_at: string };
+
+/**
+ * Messaging has its own alerts, apart from the notification bell: unread private messages, unread group
+ * messages, waiting group invitations, and reactions or replies to the member's messages. Everything is read
+ * from the account, so the count is the same on every device and updates as it happens.
+ * `channel` must differ between places mounted at the same time.
+ */
+export function useChatAlerts(userId: string | undefined, dmUnread: number, channel: string) {
+  const groups = useGroupInbox(userId, `${channel}-groups`);
+  const [alerts, setAlerts] = useState<ChatAlert[]>([]);
+  const load = useCallback(async () => {
+    if (!userId) return setAlerts([]);
+    const { data } = await supabase.from("notifications").select("id,type,body,link,created_at")
+      .eq("user_id", userId).eq("read", false).like("link", "/messages%").in("type", ["like", "reaction", "reply"])
+      .order("created_at", { ascending: false }).limit(20);
+    setAlerts((data ?? []) as ChatAlert[]);
+  }, [userId]);
+  useEffect(() => { void load(); }, [load]);
+  useRealtimeChannel({ name: `${channel}-alerts-${userId ?? "anon"}`, enabled: !!userId }, (ch) => ch
+    .on("postgres_changes" as never, { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId ?? ""}` } as never, () => void load()));
+  const split = splitInbox(groups.rows);
+  return {
+    total: chatBadge({ dm: dmUnread, groups: split.unread, invitations: split.invitations.length, alerts: alerts.length }),
+    groupUnread: split.unread, invitations: split.invitations.length, alerts, reload: load,
+  };
+}
+
+/** Plays the message chime when the Chat count rises while the page is open. Mount once (the app shell). */
+export function useMessageSound(userId: string | undefined, total: number) {
+  const prefs = useRef<SoundPrefs | null>(null);
+  const before = useRef<number | null>(null);
+  useEffect(() => {
+    before.current = null; prefs.current = null;
+    if (!userId) return;
+    const read = () => void (supabase as unknown as { from: (t: string) => any }).from("notification_preferences") // eslint-disable-line @typescript-eslint/no-explicit-any
+      .select("event_prefs, quiet_start, quiet_end, timezone").eq("user_id", userId).maybeSingle()
+      .then(({ data }: { data: SoundPrefs | null }) => { prefs.current = data ?? {}; });
+    read();
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [userId]);
+  useEffect(() => {
+    const was = before.current;
+    before.current = total;
+    // The first count after opening the page is what was already waiting, not a new arrival.
+    if (was === null || total <= was || !prefs.current || document.visibilityState !== "visible") return;
+    if (messageSoundAllowed(prefs.current)) playMessageSound();
+  }, [total]);
+}

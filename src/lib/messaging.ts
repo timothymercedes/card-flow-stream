@@ -1,3 +1,4 @@
+import { canEditOwn } from "@/lib/messageRules";
 // Client-safe messaging rules shared by private messages and live chat.
 // The database enforces the same limits; these only give instant feedback.
 
@@ -119,14 +120,15 @@ export function lastActiveLabel(p: { online?: boolean; last_active_at?: string |
   return `Active ${Math.round(mins / 1440)}d ago`;
 }
 
-export const EDIT_WINDOW_MINUTES = 15;
+/** Three minutes from the original sent time (owner rule, Dec 9 2026); one rule for private and group messages in messageRules.ts. */
 export function canEdit(m: { created_at: string; kind?: string | null; deleted_at?: string | null }, now = Date.now()): boolean {
-  return !m.deleted_at && (!m.kind || m.kind === "text" || m.kind === "emoji") && now - new Date(m.created_at).getTime() < EDIT_WINDOW_MINUTES * 60000;
+  return canEditOwn(m, now);
 }
 
 /** Events a member can tune per channel in notification settings. */
 export const NOTIFY_EVENTS = [
   { key: "dm", label: "New private messages" },
+  { key: "group", label: "New group messages" },
   { key: "reply", label: "Replies to you" },
   { key: "mention", label: "Mentions (@you)" },
   { key: "comment", label: "Comments on your posts" },

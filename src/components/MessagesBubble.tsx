@@ -47,7 +47,7 @@ export function MessagesBubble({ threads, unread, requestCount }: { threads: Inb
             </span>
             <span className="min-w-0">
               <span className={`block truncate text-sm ${t.unread ? "font-bold" : "font-semibold"}`}>@{t.profile?.username || "user"}{t.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</span>
-              <span className={`block truncate text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? "Message unsent" : t.msg.content}</span>
+              <span className={`block truncate text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? "This message was unsent" : t.msg.content}</span>
             </span>
             {t.unread > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${t.unread} unread`}>{t.unread}</span>}
           </Link>

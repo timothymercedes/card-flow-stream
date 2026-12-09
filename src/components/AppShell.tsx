@@ -32,6 +32,7 @@ import { AccountHoldBanner } from "@/components/AccountHoldBanner";
 import { HelpBubble, openHelp } from "@/components/HelpBubble";
 import { MessagesBubble } from "@/components/MessagesBubble";
 import { useInbox } from "@/hooks/useInbox";
+import { useChatAlerts, useMessageSound } from "@/hooks/useChatAlerts";
 import { ReturnToLiveBadge } from "@/components/ReturnToLiveBadge";
 import { FeedbackWidget, openFeedback } from "@/components/FeedbackWidget";
 import { SellMenu } from "@/components/SellMenu";
@@ -47,7 +48,6 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
 import { brandHeaderLogo as logo } from "@/lib/brand";
-import { CategoryMenu } from '@/components/CategoryMenu';
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
 import { AdministrationLegacyShell } from '@/components/admin/AdministrationLegacyShell';
 import { tx } from "@/lib/phase2Text";
@@ -65,8 +65,6 @@ const PRIMARY = [
 ] as const;
 
 const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "PB Bazaar", "nav.community": "Community" };
-// These three always show their name beside the icon on computers, so members never have to guess the division.
-const ALWAYS_LABELLED = new Set(["/shop", "/bazaar", "/feed"]);
 
 export function AppShell({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) {
   const headerRef = useRef<HTMLElement>(null);
@@ -94,6 +92,10 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const tutorial = useTutorialMode();
   const { t } = useTranslation();
   const inbox = useInbox(user?.id, "dm-shell", !tutorial);
+  // Chat has its own count, apart from the notification bell: private and group messages, group invitations and message reactions.
+  const chat = useChatAlerts(tutorial ? undefined : user?.id, inbox.unread, "shell");
+  const chatUnread = chat.total;
+  useMessageSound(tutorial ? undefined : user?.id, chatUnread);
   // The profile the header already loaded carries the seller status; no second read.
   const isSeller = tutorial || (!!user && (profile as { seller_status?: string } | null)?.seller_status === "approved");
   const [isStaff, setIsStaff] = useState(false);
@@ -152,6 +154,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   // The homepage hero carries the one Sign Up button, so the top bar keeps only Sign In there.
   const onHome = loc.pathname === "/";
   const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to)).sort((a, b) => DESKTOP_VISIBLE.indexOf(a.to) - DESKTOP_VISIBLE.indexOf(b.to));
+  const chatInBar = DESKTOP_VISIBLE.includes("/messages");
   const desktopMore = [
     ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to)),
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
@@ -176,8 +179,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
           </Link>
 
           {/* Desktop nav links */}
-          <nav aria-label={t("nav.primary", "Primary")} className="ml-2 hidden min-w-0 flex-1 flex-nowrap items-center gap-0.5 lg:flex xl:gap-1">
-            <CategoryMenu className="px-2 xl:px-4" />
+          <nav aria-label={t("nav.primary", "Primary")} className="ml-2 hidden min-w-0 flex-1 flex-nowrap items-center gap-0.5 lg:flex xl:gap-1.5" data-testid="desktop-nav">
             {desktopNav.map((tab) => {
               const active = isActive(tab.to);
               const Icon = tab.icon;
@@ -186,24 +188,25 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                 <Link
                   key={tab.to}
                   to={tab.to}
-                  aria-label={label}
+                  aria-label={tab.to === "/messages" && chatUnread > 0 ? tx("Chat, {{label}} unread", { label: chatUnread }) : label}
                   title={label}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-medium transition-colors ${
+                  className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-medium leading-none transition-colors xl:px-3 xl:text-sm ${
                     active
                       ? "bg-gold/15 text-gold"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {/* Icons only until the screen is wide enough for every label; the full name stays as the link's name and tooltip. */}
-                  <span className={ALWAYS_LABELLED.has(tab.to) ? "whitespace-nowrap" : "hidden xl:inline"}>{label}</span>
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {/* Every link shows its name beside its icon at every computer width (owner rule). */}
+                  <span className="whitespace-nowrap">{label}</span>
+                  {tab.to === "/messages" && chatUnread > 0 && <span data-testid="chat-unread" className="flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{chatUnread > 99 ? "99+" : chatUnread}</span>}
                 </Link>
               );
             })}
             {desktopMore.length > 0 && (
               <DropdownMenu>
-                <DropdownMenuTrigger className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                <DropdownMenuTrigger className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[13px] font-medium leading-none text-muted-foreground hover:bg-muted hover:text-foreground xl:px-3 xl:text-sm">
                   {t("nav.more", "More")} <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-52">
@@ -225,9 +228,9 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {user && !tutorial ? (!createHiddenOn(loc.pathname) && <CreateMenu isSeller={isSeller} />) : <SellMenu />}
             {!tutorial && user && isStaff && <AdminAlertBadge />}
             {!tutorial && user && (
-              <Link to="/messages" aria-label={inbox.unread > 0 ? tx("Messages, {{label}} unread", { label: inbox.unread }) : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 lg:hidden xl:inline-flex ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
+              <Link to="/messages" aria-label={chatUnread > 0 ? tx("Messages, {{label}} unread", { label: chatUnread }) : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 ${chatInBar ? "lg:hidden" : ""} ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                {inbox.unread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground sm:right-0 sm:top-0">{inbox.unread > 99 ? "99+" : inbox.unread}</span>}
+                {chatUnread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground sm:right-0 sm:top-0">{chatUnread > 99 ? "99+" : chatUnread}</span>}
               </Link>
             )}
             {!tutorial && user && <NotificationBell />}
@@ -314,7 +317,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
-                  <Link to="/messages"><MessageCircle className="mr-2 h-4 w-4 text-primary" />{t("nav.chat", "Messages")}{inbox.unread > 0 && <span className="ml-auto rounded-full bg-live px-1.5 text-[10px] font-bold text-live-foreground">{inbox.unread}</span>}</Link>
+                  <Link to="/messages"><MessageCircle className="mr-2 h-4 w-4 text-primary" />{t("nav.chat", "Messages")}{chatUnread > 0 && <span className="ml-auto rounded-full bg-live px-1.5 text-[10px] font-bold text-live-foreground">{chatUnread}</span>}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/vault"><Lock className="mr-2 h-4 w-4 text-primary" />{t("nav.myVault", "My Vault")}</Link>
@@ -392,10 +395,9 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
         </div>
 
         {/* Second row — categories + search + Flex (mobile/tablet only) */}
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 pb-2 sm:flex sm:px-4 lg:hidden">
-          <div className="flex shrink-0 items-center gap-1 [&>button]:h-11 [&>button]:w-11"><CategoryMenu compact className="h-11 w-11 px-0 text-xs sm:w-auto sm:px-2" /></div>
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-2 px-3 pb-2 sm:flex sm:px-4 lg:hidden">
           <HeaderSearch className="min-w-0 flex-1" />
-          <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:shrink-0 sm:gap-1 [&>a]:flex-1 sm:[&>a]:flex-none">
+          <div className="flex items-center gap-2 sm:shrink-0 sm:gap-1 [&>a]:flex-1 sm:[&>a]:flex-none">
           {isSeller && (
             <Link
               to="/my-listings"
@@ -411,19 +413,17 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             to="/sell"
             aria-label="Live Auction: host a live show to sell items and take bids"
             title="Live Auction — sell items and take real-time bids"
-            className="flex h-11 shrink-0 flex-col items-center justify-center rounded-full bg-live px-2.5 leading-none text-live-foreground shadow-sm"
+            className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-live px-3 text-xs font-bold leading-none text-live-foreground shadow-sm sm:h-9"
           >
-            <span className="flex items-center gap-1 text-[11px] font-bold"><Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />Auction</span>
-            <span className="mt-0.5 text-[9px] font-medium opacity-90">Sell &amp; bid</span>
+            <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" /><span className="whitespace-nowrap">Live Auction</span>
           </Link>
           <Link
             to="/showoff"
             aria-label="Flex Live: hang out and show off your collection, no selling"
             title="Flex Live — show off your collection and chat, no selling"
-            className="flex h-11 shrink-0 flex-col items-center justify-center rounded-full bg-[image:var(--gradient-flex)] px-2.5 leading-none text-primary-foreground shadow-sm"
+            className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[image:var(--gradient-flex)] px-3 text-xs font-bold leading-none text-primary-foreground shadow-sm sm:h-9"
           >
-            <span className="flex items-center gap-1 text-[11px] font-bold"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />{t("nav.flexLive")}</span>
-            <span className="mt-0.5 text-[9px] font-medium opacity-90">Hang out · no sales</span>
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /><span className="whitespace-nowrap">{t("nav.flexLive")}</span>
           </Link>
           </div>
         </div>
@@ -445,21 +445,19 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             to="/sell"
             aria-label="Live Auction: host a live show to sell items and take bids"
             title="Live Auction — sell items and take real-time bids"
-            className={`${isSeller ? "" : "ml-auto"} inline-flex h-9 items-center gap-1.5 rounded-full bg-live px-3 text-live-foreground shadow-sm`}
+            className={`${isSeller ? "" : "ml-auto"} inline-flex h-8 items-center gap-1.5 rounded-full bg-live px-2.5 text-live-foreground shadow-sm`} data-testid="live-auction-button"
           >
             <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-            <span className="text-xs font-bold">Live Auction</span>
-            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px] font-medium">Sell &amp; bid</span>
+            <span className="whitespace-nowrap text-xs font-bold">Live Auction</span>
           </Link>
           <Link
             to="/showoff"
             aria-label="Flex Live: hang out and show off your collection, no selling"
             title="Flex Live — show off your collection and chat, no selling"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[image:var(--gradient-flex)] px-3 text-primary-foreground shadow-sm"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[image:var(--gradient-flex)] px-2.5 text-primary-foreground shadow-sm" data-testid="flex-live-button"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="text-xs font-bold">{t("nav.flexLive")}</span>
-            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px] font-medium">Hang out · no sales</span>
+            <span className="whitespace-nowrap text-xs font-bold">{t("nav.flexLive")}</span>
           </Link>
         </div>
       </header>
@@ -478,7 +476,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       {/* Reels fill the screen and keep their buttons bottom-right, so the floating help and message buttons stay off that page. */}
       {!tutorial && !onReels && !onCart && <HelpBubble />}
       {/* Phones reach chat from the bottom bar, so the floating chat button is for wide screens only. */}
-      {!tutorial && user && !onMessages && !onReels && !onCart && <div className="hidden lg:block"><MessagesBubble threads={inbox.threads} unread={inbox.unread} requestCount={inbox.requests.length} /></div>}
+      {!tutorial && user && !onMessages && !onReels && !onCart && <div className="hidden lg:block"><MessagesBubble threads={inbox.threads} unread={chatUnread} requestCount={inbox.requests.length} /></div>}
       {!tutorial && <NotifyPrompt />}
       {!tutorial && <ReturnToLiveBadge />}
       {!tutorial && <FeedbackWidget />}
@@ -512,7 +510,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               >
                 <span className="relative">
                   <Icon className="h-5 w-5" aria-hidden="true" />
-                  {tab.to === "/messages" && inbox.unread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{inbox.unread > 99 ? "99+" : inbox.unread}<span className="sr-only"> unread messages</span></span>}
+                  {tab.to === "/messages" && chatUnread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{chatUnread > 99 ? "99+" : chatUnread}<span className="sr-only"> unread messages</span></span>}
                 </span>
                 <span className="max-w-full truncate px-0.5">{tx(tab.label)}</span>
               </Link>

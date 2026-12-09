@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeChannel } from "@/lib/realtime";
-import { loadGroupInbox, loadGroupMemberLimit, type GroupDb, type GroupSummary } from "@/lib/groupChat";
+import { loadGroupInbox, loadGroupMemberLimit, markGroupsDelivered, type GroupDb, type GroupSummary } from "@/lib/groupChat";
 
 export const groupDb = supabase as unknown as GroupDb;
 export type GroupInboxState = { status: "loading" | "ok" | "unavailable" | "error"; rows: GroupSummary[] };
@@ -19,6 +19,8 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
     const run = ++latest.current;
     const r = await loadGroupInbox(groupDb);
     if (run !== latest.current) return;
+    // This device now holds the waiting messages: record delivery (changes a row only when something new arrived).
+    if (r.status === "ok" && (r.value ?? []).some((g) => g.status === "active")) void markGroupsDelivered(groupDb);
     setState(r.status === "ok" ? { status: "ok", rows: r.value ?? [] } : r.status === "unavailable" ? { status: "unavailable", rows: [] } : (prev) => ({ status: "error", rows: prev.rows }));
   }, [userId]);
   useEffect(() => { if (userId) void reload(); else setState({ status: "loading", rows: [] }); }, [userId, reload]);

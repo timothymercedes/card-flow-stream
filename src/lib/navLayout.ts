@@ -23,7 +23,8 @@ export const DESKTOP_LINK_KEYS = ["live", "market", "store", "bazaar", "communit
 export type DesktopLinkKey = (typeof DESKTOP_LINK_KEYS)[number];
 export const DESKTOP_LINK_TO: Record<DesktopLinkKey, string> = { live: "/live", market: "/market", store: "/shop", bazaar: "/bazaar", community: "/feed", vault: "/vault", chat: "/messages" };
 export const DESKTOP_LINK_LABEL: Record<DesktopLinkKey, string> = { live: "Live", market: "Market", store: "PB Hub", bazaar: "PB Bazaar", community: "Community", vault: "Vault", chat: "Chat" };
-export const DEFAULT_DESKTOP_LINKS: readonly DesktopLinkKey[] = ["live", "market", "store", "bazaar", "community"];
+// Owner order (Dec 9 2026): Home, Live, Market, PB Hub, PB Bazaar, Community, Chat, More. A member's own saved choice is never reset.
+export const DEFAULT_DESKTOP_LINKS: readonly DesktopLinkKey[] = ["live", "market", "store", "bazaar", "community", "chat"];
 export const MAX_DESKTOP_LINKS = 6;
 
 // More menu: the approved groups, in the member's order. No group can be removed.

@@ -8,7 +8,9 @@ export type GroupStatus = "invited" | "active";
 export const GROUP_NAME_MAX = 60;
 export const GROUP_DESCRIPTION_MAX = 300;
 export const GROUP_MESSAGE_MAX = 2000;
-export const GROUP_EDIT_MINUTES = 15;
+/** Edit and unsend limits, in seconds from the original sent time (owner rule, Dec 9 2026). Same values as messageRules.ts. */
+export const GROUP_EDIT_SECONDS = 180;
+export const GROUP_UNSEND_SECONDS = 180;
 export const GROUP_ADD_CHOICES = ["everyone", "following", "mutual", "nobody"] as const;
 export type GroupAddChoice = (typeof GROUP_ADD_CHOICES)[number];
 export const GROUP_ADD_LABEL: Record<GroupAddChoice, string> = {
@@ -26,7 +28,7 @@ export type GroupMember = { group_id: string; user_id: string; role: GroupRole; 
 export type GroupShare = { type: string; id: string };
 export type GroupMessage = {
   id: string; group_id: string; sender_id: string; sender_username: string; kind: "text" | "share" | "system"; content: string; share: GroupShare | null;
-  reply_to_id: string | null; mentions: string[]; pinned_at: string | null; edited_at: string | null; deleted_at: string | null; created_at: string;
+  reply_to_id: string | null; mentions: string[]; pinned_at: string | null; edited_at: string | null; deleted_at: string | null; deleted_by?: string | null; created_at: string;
 };
 export type GroupReaction = { message_id: string; user_id: string; emoji: string };
 export type GroupInfo = { id: string; name: string; description: string; owner_id: string; closed_at: string | null };
@@ -50,11 +52,13 @@ export function canRemoveMember(actor: GroupRole | null | undefined, target: Gro
 }
 export const canChangeRoles = (role: GroupRole | null | undefined) => role === "owner";
 export function canEditMessage(m: Pick<GroupMessage, "sender_id" | "kind" | "deleted_at" | "created_at">, me: string, now = Date.now()): boolean {
-  return m.sender_id === me && m.kind === "text" && !m.deleted_at && now - new Date(m.created_at).getTime() < GROUP_EDIT_MINUTES * 60_000;
+  return m.sender_id === me && m.kind === "text" && !m.deleted_at && now - new Date(m.created_at).getTime() < GROUP_EDIT_SECONDS * 1000;
 }
-export function canDeleteMessage(m: Pick<GroupMessage, "sender_id" | "kind" | "deleted_at">, me: string, role: GroupRole | null | undefined): boolean {
+/** A member unsends their own message within three minutes; owners and administrators remove other members' messages at any time. */
+export function canDeleteMessage(m: Pick<GroupMessage, "sender_id" | "kind" | "deleted_at" | "created_at">, me: string, role: GroupRole | null | undefined, now = Date.now()): boolean {
   if (m.kind === "system" || m.deleted_at) return false;
-  return m.sender_id === me || role === "owner" || role === "admin";
+  if (m.sender_id === me) return now - new Date(m.created_at).getTime() < GROUP_UNSEND_SECONDS * 1000;
+  return role === "owner" || role === "admin";
 }
 /** Chats the member sees in the main list: joined, not archived (unless asked). Invitations are listed apart. */
 export function splitInbox(rows: readonly GroupSummary[], showArchived = false) {
@@ -76,7 +80,8 @@ const REASON_TEXT: Record<string, string> = {
   transfer_first: "Make another member the owner before you leave",
   slow_down: "You're going too fast. Try again in a moment",
   too_many_groups: "You've created the most groups allowed for today",
-  too_late: `Messages can be edited for ${GROUP_EDIT_MINUTES} minutes`,
+  too_late: "Messages can be edited for 3 minutes",
+  unsend_too_late: "Messages can be unsent for 3 minutes. You can still delete it for yourself.",
   too_many_pins: "This group already has 20 pinned messages",
   too_many_reactions: "You've added the most reactions allowed on one message",
 };
@@ -164,7 +169,7 @@ export async function loadGroup(db: GroupDb, groupId: string): Promise<GroupResu
 }
 export const loadGroupMembers = (db: GroupDb, groupId: string) =>
   read<GroupMember[]>(db.from("chat_group_members").select("group_id,user_id,role,status,joined_at,invited_by").eq("group_id", groupId).in("status", ["active", "invited"]).order("joined_at", { ascending: true, nullsFirst: false }));
-const MESSAGE_COLUMNS = "id,group_id,sender_id,sender_username,kind,content,share,reply_to_id,mentions,pinned_at,edited_at,deleted_at,created_at";
+const MESSAGE_COLUMNS = "id,group_id,sender_id,sender_username,kind,content,share,reply_to_id,mentions,pinned_at,edited_at,deleted_at,deleted_by,created_at";
 /** The newest messages, oldest first. `before` loads the page above what is on screen. */
 export async function loadGroupMessages(db: GroupDb, groupId: string, before: string | null = null, limit = 60): Promise<GroupResult<GroupMessage[]>> {
   let q = db.from("chat_group_messages").select(MESSAGE_COLUMNS).eq("group_id", groupId).order("created_at", { ascending: false }).limit(limit);
@@ -189,3 +194,10 @@ export async function saveGroupAddChoice(db: GroupDb, userId: string, choice: Gr
   const { error } = await db.from("chat_group_privacy").upsert({ user_id: userId, who_can_add: choice, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   return error ? failure(error) : { status: "ok", value: choice };
 }
+
+// ---- Delivery and read marks (recorded events only) --------------------------------------------------------
+export type GroupReceiptRow = { user_id: string; delivered_at: string | null; read_at: string | null };
+/** What the other current members' devices received and, where both sides share read receipts, read. */
+export const loadGroupReceipts = (db: GroupDb, groupId: string) => read<GroupReceiptRow[]>(db.rpc("chat_group_receipts", { _group_id: groupId }));
+/** Records that this member's device has received the messages waiting in their groups. */
+export const markGroupsDelivered = (db: GroupDb) => read<number>(db.rpc("mark_chat_groups_delivered"));

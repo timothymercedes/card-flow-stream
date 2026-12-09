@@ -12,6 +12,8 @@ import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
 import { useInbox } from "@/hooks/useInbox";
 import { memberRoles } from "@/lib/memberRoles";
 import { useGroupInbox } from "@/hooks/useGroupChat";
+import { tx } from "@/lib/phase2Text";
+import { useChatAlerts } from "@/hooks/useChatAlerts";
 import { GroupInbox } from "@/components/messaging/GroupInbox";
 import { fetchMutualFollowIds } from "@/lib/inbox";
 import { usePresence } from "@/hooks/useConversationSignals";
@@ -34,6 +36,12 @@ function Messages() {
   const setTab = (next: "chats" | "requests" | "groups") => void nav({ to: "/messages", search: next === "chats" ? {} : { tab: next }, replace: true });
   const groups = useGroupInbox(user?.id, "group-list");
   const groupAlerts = groups.rows.reduce((n, g) => n + (g.status === "invited" ? 1 : g.muted ? 0 : g.unread), 0);
+  // Opening the Groups tab clears the invitation alerts; the invitations themselves stay until answered.
+  useEffect(() => {
+    if (!user || tab !== "groups") return;
+    void supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false).like("link", "/messages?tab=groups%").then(() => {});
+  }, [user, tab, groups.rows.length]);
+  const chatAlerts = useChatAlerts(user?.id, 0, "messages-page");
   const [isOwner, setIsOwner] = useState(false);
   useEffect(() => { if (!user) return setIsOwner(false); let live = true; void memberRoles(user.id).then((r) => { if (live) setIsOwner(r.includes("owner")); }); return () => { live = false; }; }, [user]);
   const [groupCreate, setGroupCreate] = useState(false);
@@ -170,6 +178,17 @@ function Messages() {
           <GroupInbox userId={user.id} isOwner={isOwner} inbox={groups} reload={groups.reload} createOpen={groupCreate} onCreateOpen={setGroupCreate} />
         ) : tab === "chats" ? (
           <>
+            {chatAlerts.alerts.length > 0 && (
+              <ul data-testid="message-alerts" aria-label={tx("Message alerts")} className="mb-3 space-y-1">
+                {chatAlerts.alerts.slice(0, 5).map((a) => (
+                  <li key={a.id}>
+                    <Link to={(a.link ?? "/messages") as never} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-gold/10 px-3 py-2 text-xs ring-1 ring-gold/30 hover:bg-gold/15">
+                      <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" /><span className="truncate">{a.body}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="mb-3">
               <button onClick={() => { setFindOpen((v) => !v); setFound(null); }} className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border hover:text-foreground">
                 <Search className="h-3.5 w-3.5" /> {findOpen ? "Close search" : "Search message history"}
@@ -216,7 +235,7 @@ function Messages() {
                   </div>
                   <div className="min-w-0">
                     <p className={`truncate text-sm ${t.unread ? "font-bold" : "font-semibold"}`}>@{t.profile?.username || "user"}{t.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</p>
-                    <p className={`line-clamp-1 text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? "Message unsent" : t.msg.content}</p>
+                    <p className={`line-clamp-1 text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? tx("This message was unsent") : t.msg.content}</p>
                   </div>
                   {t.pending && !t.unread && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Request sent</span>}
                   {t.unread > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${t.unread} unread`}>{t.unread}</span>}

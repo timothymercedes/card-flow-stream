@@ -1,12 +1,11 @@
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  AlertTriangle, ArrowLeft, BellOff, Check, CheckCheck, CornerUpLeft, Flag, Lock, MoreVertical, Palette, Paperclip,
-  Pencil, Search, Send, Undo2, UserX, X,
+  AlertTriangle, ArrowLeft, BellOff, Check, Lock, MoreVertical, Palette, Paperclip, Search, Send, Undo2, UserX, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
@@ -21,11 +20,14 @@ import { parseSharedPostLink } from "@/lib/postShare";
 import { useConversationSignals, usePresence } from "@/hooks/useConversationSignals";
 import { notifyDirectMessageFn, notifyReactionFn } from "@/lib/commNotify.functions";
 import {
-  ATTACHMENT_ACCEPT, CONVERSATION_THEMES, NOT_READY_MSG, QUICK_REACTIONS, attachmentKindOf, attachmentProblem, canEdit,
+  ATTACHMENT_ACCEPT, CONVERSATION_THEMES, NOT_READY_MSG, attachmentKindOf, attachmentProblem,
   isEmojiOnly, isMissingSchema, lastActiveLabel, outsideLinks, receiptState, safetyNotice, themeFor, type ThemeKey,
   requestState,
 } from "@/lib/messaging";
 import { fetchMutualFollowIds } from "@/lib/inbox";
+import { canEditOwn, canUnsendOwn, messageActions, startsNewDay, type MessageAction } from "@/lib/messageRules";
+import { DaySeparator, ForwardDialog, MessageMenu, MessageMeta, PastedPhoto, copyText, hideForMe, pastedImage, useHiddenMessages, useMessageClock, usePressMenu } from "@/components/messaging/MessageParts";
+import { tx } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/messages/$userId")({
   validateSearch: (s: Record<string, unknown>): { ctx?: string } => (typeof s["ctx"] === "string" ? { ctx: s["ctx"] } : {}),
@@ -53,7 +55,14 @@ function ChatThread() {
   const [accepted, setAccepted] = useState<boolean | null>(null);
   const [blockedByMe, setBlockedByMe] = useState(false);
   const [settings, setSettings] = useState<{ muted: boolean; theme: string | null }>({ muted: false, theme: null });
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const [forwardText, setForwardText] = useState<string | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [pasted, setPasted] = useState<File | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { hidden, hide } = useHiddenMessages(user?.id, "dm");
+  const press = usePressMenu(setMenuId);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [context, setContext] = useState(() => parseContext(ctx));
@@ -119,8 +128,12 @@ function ChatThread() {
   useEffect(() => {
     if (!user || !lastIncoming) return;
     (supabase.rpc as any)("dm_mark_read", { _other: userId }).then(() => {});
-    supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("type", "message").eq("read", false).like("link", `%/messages/${userId}%`).then(() => {});
   }, [user, userId, lastIncoming]);
+  // Opening the conversation clears its own message alerts (messages, replies, reactions). General notifications are never touched here.
+  useEffect(() => {
+    if (!user) return;
+    supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false).like("link", `/messages/${userId}%`).then(() => {});
+  }, [user, userId, messages.length, reactions.length]);
 
   useRealtimeChannel({ name: `dm-${user?.id ?? "anon"}-${userId}`, enabled: !!user }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "direct_messages" } as any, (p: any) => {
@@ -184,6 +197,7 @@ function ChatThread() {
     try {
       if (editing) {
         const target = editing; setEditing(null);
+        if (!canEditOwn(target)) { toast.error(tx("Messages can be edited for 3 minutes")); return; }
         const { error } = await (supabase.rpc as any)("dm_edit", { _id: target.id, _content: content });
         if (error) { setInput(content); return toast.error(isMissingSchema(error) ? NOT_READY_MSG : error.message); }
         setMessages((prev) => prev.map((m) => (m.id === target.id ? { ...m, content, edited_at: new Date().toISOString() } : m)));
@@ -221,17 +235,31 @@ function ChatThread() {
   }
 
   async function unsend(m: Msg) {
-    if (!window.confirm("Unsend this message? It disappears for both of you. A copy is kept privately for safety and dispute reviews.")) return;
+    if (!canUnsendOwn(m)) return toast.error(tx("Messages can be unsent for 3 minutes. You can still delete it for yourself."));
+    if (!window.confirm(tx("Unsend this message for everyone? It disappears for both of you. A copy is kept privately for safety and dispute reviews."))) return;
     const { error } = await (supabase.rpc as any)("dm_unsend", { _id: m.id });
     if (error) return toast.error(isMissingSchema(error) ? NOT_READY_MSG : error.message);
     setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, content: "", attachment: null, deleted_at: new Date().toISOString() } : x)));
-    setActiveId(null);
+    setMenuId(null);
+  }
+
+  function onAction(m: Msg, a: MessageAction) {
+    setMenuId(null);
+    if (a === "reply") { setReplyTo(m); setEditing(null); inputRef.current?.focus(); }
+    else if (a === "copy") void copyText(m.content);
+    else if (a === "edit") { setEditing(m); setInput(m.content); setReplyTo(null); inputRef.current?.focus(); }
+    else if (a === "forward") setForwardText(m.content);
+    // The menu hands focus back to its button as it closes; the small information popover opens just after.
+    else if (a === "info") setTimeout(() => setInfoId(m.id), 180);
+    else if (a === "delete_for_me") void hideForMe(hide, m.id);
+    else if (a === "unsend") void unsend(m);
+    else if (a === "report") setReportId(m.id);
   }
 
   async function react(m: Msg, emoji: string) {
     if (!user) return;
     const mine = reactions.some((r) => r.message_id === m.id && r.user_id === user.id && r.emoji === emoji);
-    setActiveId(null);
+    setMenuId(null);
     if (mine) {
       setReactions((prev) => prev.filter((r) => !(r.message_id === m.id && r.user_id === user.id && r.emoji === emoji)));
       await db.from("message_reactions").delete().eq("scope", "dm").eq("message_id", m.id).eq("user_id", user.id).eq("emoji", emoji);
@@ -293,7 +321,9 @@ function ChatThread() {
     });
   }, [messages, searching, q, from, to, typeFilter]);
 
-  const lastMine = [...messages].reverse().find((m) => m.sender_id === user?.id && !m.deleted_at);
+  // Messages this member deleted for themself stay hidden on every device; nobody else's copy changes.
+  const visible = useMemo(() => shown.filter((m) => !hidden.has(m.id)), [shown, hidden]);
+  const now = useMessageClock(useMemo(() => messages.filter((m) => m.sender_id === user?.id && !m.deleted_at).slice(-20).map((m) => m.created_at), [messages, user?.id]));
   const status = signal === "typing" ? "typing…" : signal === "recording" ? "recording a voice message…" : lastActiveLabel(presence);
 
   if (!user) return <AppShell><div className="flex min-h-[50vh] items-center justify-center bg-background text-sm text-muted-foreground">Sign in to chat</div></AppShell>;
@@ -347,57 +377,48 @@ function ChatThread() {
         )}
       </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3" style={{ WebkitOverflowScrolling: "touch" }} onClick={() => setActiveId(null)}>
-        {shown.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">{searching ? "No messages match" : "Say hi 👋"}</p>}
-        {shown.map((m) => {
+      <div className="flex-1 space-y-2 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3" style={{ WebkitOverflowScrolling: "touch" }}>
+        {visible.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">{searching ? "No messages match" : "Say hi 👋"}</p>}
+        {visible.map((m, i) => {
           const mine = m.sender_id === user.id;
           const parent = m.reply_to_id ? byId.get(m.reply_to_id) : null;
+          const plain = !m.kind || m.kind === "text" || m.kind === "emoji";
           const emojiOnly = !m.deleted_at && (m.kind === "emoji" || (!m.kind || m.kind === "text") && isEmojiOnly(m.content));
           const notice = !mine ? safetyNotice(m.safety_flag ?? (outsideLinks(m.content).length ? "link" : null)) : null;
           const rx = reactionsFor.get(m.id);
           const linked = m.context_type && m.context_id ? parseContext(`${m.context_type}:${m.context_id}`) : null;
+          const actions = messageActions({ created_at: m.created_at, deleted_at: m.deleted_at ?? null, kind: m.kind ?? null, _optimistic: !!m._optimistic, own: mine, text: plain && !m.deleted_at ? m.content : "", canReply: canSend }, now);
           return (
-            <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-              {linked && <div className="mb-1 w-full max-w-[85%]"><ContextCard context={linked} /></div>}
-              {!m.deleted_at && (!m.kind || m.kind === "text") && parseSharedPostLink(m.content, typeof window === "undefined" ? null : window.location.host) && <div className="mb-1 w-full max-w-[85%]"><MessagePostCard content={m.content} /></div>}
-              {m.deleted_at ? (
-                <div className="max-w-[75%] rounded-2xl border border-dashed border-border px-3 py-2 text-xs italic text-muted-foreground">{mine ? "You unsent a message" : "Message unsent"}</div>
-              ) : (
-                <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setActiveId(activeId === m.id ? null : m.id); }}
-                  onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setActiveId(activeId === m.id ? null : m.id); } }}
-                  className={`min-w-0 max-w-[80%] cursor-pointer text-left [overflow-wrap:anywhere] ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-2 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
-                  {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? "Unsent message" : parent.content}</span>}
-                  {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
-                  {m.edited_at && <span className="ml-1 text-[10px] opacity-60">edited</span>}
+            <Fragment key={m.id}>
+              {!searching && startsNewDay(m.created_at, visible[i - 1]?.created_at) && <DaySeparator iso={m.created_at} />}
+              <div data-message-id={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                {linked && <div className="mb-1 w-full max-w-[85%]"><ContextCard context={linked} /></div>}
+                {!m.deleted_at && (!m.kind || m.kind === "text") && parseSharedPostLink(m.content, typeof window === "undefined" ? null : window.location.host) && <div className="mb-1 w-full max-w-[85%]"><MessagePostCard content={m.content} /></div>}
+                <div className={`flex w-full items-end gap-0.5 ${mine ? "flex-row-reverse" : ""}`}>
+                  {m.deleted_at ? (
+                    <div tabIndex={0} {...press(m.id)} data-testid="unsent-message" className="max-w-[75%] rounded-2xl border border-dashed border-border px-3 py-1.5 text-xs italic text-muted-foreground">{tx("This message was unsent")}</div>
+                  ) : (
+                    <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
+                      className={`min-w-0 max-w-[80%] select-text text-left [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${emojiOnly ? "text-4xl leading-tight" : `rounded-2xl px-3 py-1.5 text-sm ${mine ? theme.mine : theme.theirs}`} ${m._optimistic ? "opacity-60" : ""}`}>
+                      {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? tx("This message was unsent") : parent.content}</span>}
+                      {(m.kind === "attachment" || m.kind === "voice") && m.attachment ? <MessageAttachment message={m} /> : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.content}</span>}
+                      <MessageMeta sent={m.created_at} edited={m.edited_at} receipt={mine ? receiptState(m) : null} delivered={mine ? m.delivered_at : null} read={mine && m.read ? m.read_at : null}
+                        open={infoId === m.id} onOpenChange={(v) => setInfoId(v ? m.id : null)} />
+                    </div>
+                  )}
+                  <MessageMenu open={menuId === m.id} onOpenChange={(v) => setMenuId(v ? m.id : null)} actions={actions} own={mine} onReact={(e) => void react(m, e)} onAction={(a) => onAction(m, a)}
+                    extraReaction={<EmojiPicker onPick={(e) => void react(m, e)} label="More reactions" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted" />} />
                 </div>
-              )}
-              {notice && <p className="mt-1 flex max-w-[80%] items-start gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />{notice}</p>}
-              {rx && rx.size > 0 && (
-                <div className="mt-0.5 flex flex-wrap gap-1">
-                  {[...rx.entries()].map(([emoji, v]) => (
-                    <button key={emoji} onClick={() => react(m, emoji)} aria-label={`${emoji} ${v.count}`} className={`rounded-full px-1.5 py-0.5 text-xs ring-1 ${v.mine ? "bg-primary/20 ring-primary" : "bg-card ring-border"}`}>{emoji}{v.count > 1 ? ` ${v.count}` : ""}</button>
-                  ))}
-                </div>
-              )}
-              {activeId === m.id && !m.deleted_at && !m._optimistic && (
-                <div className="mt-1 flex max-w-full flex-wrap items-center gap-1 rounded-2xl bg-card p-1 shadow-md ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
-                  {QUICK_REACTIONS.map((e) => <button key={e} onClick={() => react(m, e)} aria-label={`React ${e}`} className="rounded-full p-1 text-lg hover:bg-muted">{e}</button>)}
-                  <EmojiPicker onPick={(e) => react(m, e)} label="More reactions" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted" />
-                  <button onClick={() => { setReplyTo(m); setEditing(null); setActiveId(null); }} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold hover:bg-muted"><CornerUpLeft className="h-3.5 w-3.5" /> Reply</button>
-                  {mine && canEdit(m) && <button onClick={() => { setEditing(m); setInput(m.content); setReplyTo(null); setActiveId(null); }} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold hover:bg-muted"><Pencil className="h-3.5 w-3.5" /> Edit</button>}
-                  {mine && <button onClick={() => unsend(m)} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-rose-500 hover:bg-muted"><Undo2 className="h-3.5 w-3.5" /> Unsend</button>}
-                  {!mine && <ReportDialog targetType="message" targetId={m.id} messageScope="dm" targetLabel={`@${other?.username || "user"} (private message)`}
-                    trigger={<button className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted"><Flag className="h-3.5 w-3.5" /> Report</button>} />}
-                </div>
-              )}
-              {mine && lastMine?.id === m.id && !searching && (() => {
-                const s = receiptState(m);
-                return <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
-                  {s === "read" ? <CheckCheck className="h-3 w-3 text-primary" /> : s === "delivered" ? <CheckCheck className="h-3 w-3" /> : s === "sent" ? <Check className="h-3 w-3" /> : null}
-                  {s === "read" ? "Read" : s === "delivered" ? "Delivered" : s === "sent" ? "Sent" : "Sending…"}
-                </p>;
-              })()}
-            </div>
+                {notice && <p className="mt-1 flex max-w-[80%] items-start gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />{notice}</p>}
+                {rx && rx.size > 0 && (
+                  <div className="mt-0.5 flex flex-wrap gap-1">
+                    {[...rx.entries()].map(([emoji, v]) => (
+                      <button key={emoji} onClick={() => react(m, emoji)} aria-label={`${emoji} ${v.count}`} className={`rounded-full px-1.5 py-0.5 text-xs ring-1 ${v.mine ? "bg-primary/20 ring-primary" : "bg-card ring-border"}`}>{emoji}{v.count > 1 ? ` ${v.count}` : ""}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Fragment>
           );
         })}
         <div ref={endRef} />
@@ -426,12 +447,14 @@ function ChatThread() {
               )}
             </div>
           )}
+          {pasted && <PastedPhoto file={pasted} busy={sending} onSend={() => { const f = pasted; setPasted(null); void sendFile(f); }} onCancel={() => setPasted(null)} />}
           <form onSubmit={send} className="flex items-center gap-1 max-sm:pr-14">
             <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void sendFile(f); }} />
             {!editing && <button type="button" onClick={() => fileRef.current?.click()} disabled={sending} aria-label="Attach photo, video or document" className="rounded-full p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>}
             <EmojiPicker onPick={(e) => setInput((v) => v + e)} />
             {!recBusy && (
-              <input value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}
+              <input ref={inputRef} value={input} onChange={(e) => { setInput(e.target.value); sendSignal(e.target.value ? "typing" : "idle"); }} onBlur={() => sendSignal("idle")}
+                onPaste={(e) => { const f = editing ? null : pastedImage(e); if (f) { e.preventDefault(); setPasted(f); } }}
                 placeholder="Message..." aria-label="Message" enterKeyHint="send" autoComplete="off" autoCorrect="on" className="min-w-0 flex-1 rounded-full bg-input px-4 py-2 text-base outline-hidden sm:text-sm" />
             )}
             {input.trim() || editing ? (
@@ -443,6 +466,8 @@ function ChatThread() {
         </div>
       )}
     </div>
+    <ForwardDialog userId={user.id} username={profile?.username} text={forwardText} onClose={() => setForwardText(null)} />
+    <ReportDialog targetType="message" targetId={reportId} messageScope="dm" targetLabel={`@${other?.username || "user"} (private message)`} open={!!reportId} onOpenChange={(v) => { if (!v) setReportId(null); }} />
     </AppShell>
   );
 }

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getSmsAvailability } from "@/lib/commNotify.functions";
 import { NOTIFY_EVENTS, eventChannelOn, isMissingSchema, type NotifyChannel, type NotifyEvent } from "@/lib/messaging";
+import { messageSoundOn } from "@/lib/messageRules";
 
 const CHANNELS: { key: NotifyChannel; label: string }[] = [{ key: "push", label: "Push" }, { key: "email", label: "Email" }, { key: "sms", label: "Text" }];
 
@@ -55,6 +56,12 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
     if (channel === "email" && next[event][channel] && !emailOn) onEmailMaster(true);
     if (!(await savePrefs({ event_prefs: next }))) setEvents(before);
   }
+  const soundOn = messageSoundOn(events);
+  async function toggleSound() {
+    const next = { ...events, chat: { ...(events["chat"] ?? {}), sound: !soundOn } };
+    const before = events; setEvents(next);
+    if (!(await savePrefs({ event_prefs: next }))) setEvents(before);
+  }
   async function toggleSms() {
     if (!sms.enabled) {
       if (!window.confirm("Turn on text message alerts? Message and data rates may apply. You can turn this off here any time, or reply STOP to any text.")) return;
@@ -81,7 +88,7 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
     <>
       <div className="rounded-xl bg-card p-4">
         <p className="text-sm font-bold">Choose alerts for each activity</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">The bell always shows these. Pick which ones also reach you by push, email or text. Quiet hours apply to all three.</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Messages alert you in Chat with their own count; everything else shows in the bell. Pick which ones also reach you by push, email or text. Quiet hours and Do Not Disturb apply to all three.</p>
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_repeat(3,3rem)] items-center gap-y-2 text-xs">
           <span />
           {CHANNELS.map((c) => <span key={c.key} className="text-center font-bold text-muted-foreground">{c.label}</span>)}
@@ -102,6 +109,15 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
           ))}
         </div>
         {!emailOn && <p className="mt-3 text-[11px] text-muted-foreground">Email alerts are off. Ticking an email box turns them on; every email includes how to stop them.</p>}
+      </div>
+
+      <div className="rounded-xl bg-card p-2">
+        <button onClick={toggleSound} role="switch" aria-checked={soundOn} className="flex w-full items-start justify-between gap-3 p-3 text-left">
+          <span className="flex-1"><span className="block text-sm font-bold">Message sound</span><span className="mt-0.5 block text-[11px] text-muted-foreground">A short chime when a new message arrives while PullBid Live is open. It is separate from other alerts and stays silent in quiet hours and Do Not Disturb.</span></span>
+          <span className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full transition ${soundOn ? "bg-primary" : "bg-muted-foreground/30"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${soundOn ? "left-[18px]" : "left-0.5"}`} />
+          </span>
+        </button>
       </div>
 
       <div className="rounded-xl bg-card p-4">

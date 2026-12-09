@@ -92,6 +92,39 @@ export async function notifyDirectMessage(callerId: string, messageId: string) {
   return { ok: true as const, ...r };
 }
 
+/**
+ * Tells the other current members about a group message the caller just sent. Message alerts never go to the
+ * general bell: unread group messages are counted by Chat itself, so this sends push only, to members who
+ * have not muted the group, and never email or text for each message.
+ */
+export async function notifyGroupMessage(callerId: string, messageId: string) {
+  const { data: m } = await db.from("chat_group_messages").select("id, group_id, sender_id, sender_username, kind, content, deleted_at, created_at, mentions").eq("id", messageId).maybeSingle();
+  if (!m || m.sender_id !== callerId || m.deleted_at || m.kind === "system") return { ok: false as const, reason: "not_found" };
+  if (Date.now() - new Date(m.created_at).getTime() > FRESH_MS) return { ok: false as const, reason: "stale" };
+  const { data: g } = await db.from("chat_groups").select("name, closed_at").eq("id", m.group_id).maybeSingle();
+  if (!g || g.closed_at) return { ok: false as const, reason: "not_found" };
+  const { data: members } = await db.from("chat_group_members").select("user_id, muted").eq("group_id", m.group_id).eq("status", "active").neq("user_id", callerId).limit(200);
+  const targets = ((members ?? []) as { user_id: string; muted: boolean }[]).filter((x) => !x.muted).map((x) => x.user_id);
+  if (!targets.length) return { ok: true as const, push: 0 };
+  const list = targets.join(",");
+  const { data: blocks } = await db.from("user_blocks").select("blocker_id, blocked_id")
+    .or(`and(blocker_id.eq.${callerId},blocked_id.in.(${list})),and(blocked_id.eq.${callerId},blocker_id.in.(${list}))`);
+  const blocked = new Set(((blocks ?? []) as { blocker_id: string; blocked_id: string }[]).map((b) => (b.blocker_id === callerId ? b.blocked_id : b.blocker_id)));
+  const name = m.sender_username || "Someone";
+  const preview = m.kind === "text" ? String(m.content || "").slice(0, 80) : "sent a message";
+  const link = `/messages/group/${m.group_id}`;
+  const mentions = new Set<string>((m.mentions ?? []) as string[]);
+  let push = 0;
+  for (const t of targets.filter((x) => !blocked.has(x)).slice(0, 100)) {
+    const r = await deliver(t, mentions.has(t) ? "mention" : "group", {
+      type: "message", link, body: `@${name} in ${g.name}: ${preview}`, title: String(g.name).slice(0, 60),
+      pushBody: `@${name}: ${preview}`, emailHeadline: `New message in ${g.name}`,
+    }, { skipBell: true, batched: true });
+    push += r.push;
+  }
+  return { ok: true as const, push };
+}
+
 /** Tells the other person about a message request the caller just sent or answered. The request row decides who is told and what. */
 export async function notifyMessageRequest(callerId: string, otherId: string) {
   const { data: rows } = await db.from("message_requests").select("sender_id, recipient_id, status")

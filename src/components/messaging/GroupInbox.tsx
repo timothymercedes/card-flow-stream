@@ -212,7 +212,7 @@ export function GroupInbox({ userId, isOwner, inbox, reload, createOpen, onCreat
                 <span className="min-w-0">
                   <span className={`block truncate text-sm ${g.unread ? "font-bold" : "font-semibold"}`}>{g.name}{g.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label={tx("Muted")} />}</span>
                   <span className={`block truncate text-xs ${g.unread ? "text-foreground" : "text-muted-foreground"}`}>
-                    {g.last_message === "" ? tx("Message removed") : g.last_message ? `${g.last_sender ? `@${g.last_sender}: ` : ""}${g.last_message}` : tx("{{label}} members", { label: g.member_count })}
+                    {g.last_message === "" ? tx("This message was unsent") : g.last_message ? `${g.last_sender ? `@${g.last_sender}: ` : ""}${g.last_message}` : tx("{{label}} members", { label: g.member_count })}
                   </span>
                 </span>
                 {g.unread > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={tx("{{label}} unread", { label: g.unread })}>{g.unread > 99 ? "99+" : g.unread}</span>}

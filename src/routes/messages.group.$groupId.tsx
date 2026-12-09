@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BellOff, CornerUpLeft, Info, Pencil, Pin, Send, Trash2, Users, X as XIcon } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, BellOff, Info, Pin, Send, Users, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
@@ -13,13 +14,15 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { GROUPS_OFF_TEXT, groupOutcome, PeoplePicker } from "@/components/messaging/GroupInbox";
 import { groupDb } from "@/hooks/useGroupChat";
 import { useRealtimeChannel } from "@/lib/realtime";
-import { QUICK_REACTIONS } from "@/lib/messaging";
+import { notifyGroupMessageFn } from "@/lib/commNotify.functions";
+import { canEditOwn, groupReceipt, messageActions, startsNewDay, type MessageAction } from "@/lib/messageRules";
+import { DaySeparator, ForwardDialog, MessageMenu, MessageMeta, copyText, hideForMe, pastedImage, useHiddenMessages, useMessageClock, usePressMenu } from "@/components/messaging/MessageParts";
 import {
-  answerGroupInvite, canChangeRoles, canDeleteMessage, canEditGroup, canEditMessage, canInvite, canPin, canRemoveMember, deleteGroupMessage, editGroupMessage,
-  groupNameProblem, groupReasonText, inviteToGroup, leaveGroup, loadGroup, loadGroupMemberLimit, loadGroupMembers, loadGroupMessages, loadGroupReactions,
+  answerGroupInvite, canChangeRoles, canEditGroup, canInvite, canPin, canRemoveMember, deleteGroupMessage, editGroupMessage,
+  groupNameProblem, groupReasonText, inviteToGroup, leaveGroup, loadGroup, loadGroupMemberLimit, loadGroupMembers, loadGroupMessages, loadGroupReactions, loadGroupReceipts,
   loadPinnedGroupMessages, markGroupRead, mentionParts, pinGroupMessage, reactToGroupMessage, removeGroupMember, sendGroupMessage, setGroupPrefs, setGroupRole,
   transferGroup, updateGroup, GROUP_DESCRIPTION_MAX, GROUP_MESSAGE_MAX, GROUP_NAME_MAX,
-  type GroupInfo, type GroupMember, type GroupMessage, type GroupReaction, type GroupRole,
+  type GroupInfo, type GroupMember, type GroupMessage, type GroupReaction, type GroupReceiptRow, type GroupRole,
 } from "@/lib/groupChat";
 import { tx } from "@/lib/phase2Text";
 
@@ -34,8 +37,9 @@ const ROLE_LABEL: Record<GroupRole, string> = { owner: "Owner", admin: "Administ
 
 function GroupChat() {
   const { groupId } = Route.useParams();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const nav = useNavigate();
+  const notifyGroup = useServerFn(notifyGroupMessageFn);
   const me = user?.id;
   const [state, setState] = useState<"loading" | "ok" | "gone" | "unavailable">("loading");
   const [info, setInfo] = useState<GroupInfo | null>(null);
@@ -49,7 +53,13 @@ function GroupChat() {
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
   const [editing, setEditing] = useState<GroupMessage | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const [forwardText, setForwardText] = useState<string | null>(null);
+  const [report, setReport] = useState<GroupMessage | null>(null);
+  const [receipts, setReceipts] = useState<GroupReceiptRow[] | null>(null);
+  const { hidden, hide } = useHiddenMessages(user?.id, "group");
+  const press = usePressMenu(setMenuId);
   const [sending, setSending] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -75,7 +85,9 @@ function GroupChat() {
     return r.status;
   }, [groupId, loadPeople]);
   const loadThread = useCallback(async () => {
-    const [m, rx, pins] = await Promise.all([loadGroupMessages(groupDb, groupId), loadGroupReactions(groupDb, groupId), loadPinnedGroupMessages(groupDb, groupId)]);
+    const [m, rx, pins, marks] = await Promise.all([loadGroupMessages(groupDb, groupId), loadGroupReactions(groupDb, groupId), loadPinnedGroupMessages(groupDb, groupId), loadGroupReceipts(groupDb, groupId)]);
+    // Delivery and read marks are shown only from recorded events; while that record is not available no mark is drawn.
+    setReceipts(marks.status === "ok" ? marks.value ?? [] : null);
     if (m.status === "ok") { setMessages((prev) => { const older = prev.filter((p) => m.value.length && p.created_at < m.value[0]!.created_at); return [...older, ...m.value]; }); setHasOlder((h) => h || m.value.length === 60); }
     if (rx.status === "ok") setReactions(rx.value ?? []);
     if (pins.status === "ok") setPinned(pins.value ?? []);
@@ -103,7 +115,9 @@ function GroupChat() {
       if (row) setPrefs({ muted: row.muted, archived: row.archived });
     });
     void markGroupRead(groupDb, groupId);
-  }, [state, role, groupId]);
+    // Reading the group clears its own message alerts (mentions); general notifications are never touched here.
+    if (me) void supabase.from("notifications").update({ read: true }).eq("user_id", me).eq("read", false).eq("link", `/messages/group/${groupId}`).then(() => {});
+  }, [state, role, groupId, me]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soon = useCallback(() => {
@@ -114,6 +128,7 @@ function GroupChat() {
   useRealtimeChannel({ name: `group-${groupId}-${me ?? "anon"}`, enabled: !!me && state === "ok" }, (ch) => ch
     .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_messages", filter: `group_id=eq.${groupId}` } as never, soon)
     .on("postgres_changes" as never, { event: "*", schema: "public", table: "chat_group_members", filter: `group_id=eq.${groupId}` } as never, () => {
+      void loadGroupReceipts(groupDb, groupId).then((r) => { if (r.status === "ok") setReceipts(r.value ?? []); });
       void loadMembers().then(() => loadGroup(groupDb, groupId)).then((g) => { if (g.status === "ok") { if (!g.value || g.value.closed_at) setState("gone"); else setInfo(g.value); } });
     }));
 
@@ -132,6 +147,9 @@ function GroupChat() {
     return map;
   }, [reactions, me]);
   const active = members.filter((m) => m.status === "active");
+  // Messages this member deleted for themself stay hidden on every device; nobody else's copy changes.
+  const visible = useMemo(() => messages.filter((m) => !hidden.has(m.id)), [messages, hidden]);
+  const now = useMessageClock(useMemo(() => messages.filter((m) => m.sender_id === me && !m.deleted_at && m.kind !== "system").slice(-20).map((m) => m.created_at), [messages, me]));
   const mentionQuery = /(?:^|\s)@([A-Za-z0-9_.]{0,30})$/.exec(text)?.[1];
   const suggestions = mentionQuery === undefined ? [] : active.map((m) => people[m.user_id]).filter((p): p is Person => !!p && p.id !== me && p.username.toLowerCase().startsWith(mentionQuery.toLowerCase())).slice(0, 5);
 
@@ -140,10 +158,13 @@ function GroupChat() {
     const body = text.trim();
     if (!body || sending) return;
     if (body.length > GROUP_MESSAGE_MAX) return toast.error(tx("A message has up to {{label}} characters", { label: GROUP_MESSAGE_MAX }));
+    if (editing && !canEditOwn(editing)) { setEditing(null); setText(""); return void toast.error(tx("Messages can be edited for 3 minutes")); }
     setSending(true);
     const r = editing ? await editGroupMessage(groupDb, editing.id, body) : await sendGroupMessage(groupDb, groupId, body, replyTo?.id ?? null);
     setSending(false);
     if (!groupOutcome(r)) return;
+    const sentId = !editing && r.status === "ok" ? (r.value as { id?: string }).id : undefined;
+    if (sentId) void notifyGroup({ data: { messageId: sentId } }).catch(() => {});
     setText(""); setReplyTo(null); setEditing(null);
     await loadThread();
   }
@@ -155,7 +176,21 @@ function GroupChat() {
     setHasOlder(r.value.length === 60);
     setMessages((prev) => [...r.value, ...prev]);
   }
-  async function act(r: ReturnType<typeof pinGroupMessage>, done?: string) { if (groupOutcome(await r, done)) { setActiveId(null); await loadThread(); } }
+  async function act(r: ReturnType<typeof pinGroupMessage>, done?: string) { if (groupOutcome(await r, done)) { setMenuId(null); await loadThread(); } }
+  function onAction(m: GroupMessage, a: MessageAction) {
+    setMenuId(null);
+    const own = m.sender_id === me;
+    if (a === "reply") { setReplyTo(m); setEditing(null); box.current?.focus(); }
+    else if (a === "copy") void copyText(m.content);
+    else if (a === "edit") { setEditing(m); setReplyTo(null); setText(m.content); box.current?.focus(); }
+    else if (a === "forward") setForwardText(m.content);
+    else if (a === "pin") void act(pinGroupMessage(groupDb, m.id, !m.pinned_at), m.pinned_at ? "Unpinned" : "Pinned");
+    // The menu hands focus back to its button as it closes; the small information popover opens just after.
+    else if (a === "info") setTimeout(() => setInfoId(m.id), 180);
+    else if (a === "delete_for_me") void hideForMe(hide, m.id);
+    else if (a === "unsend" || a === "remove") void act(deleteGroupMessage(groupDb, m.id), own ? "Message unsent for everyone" : "Message removed");
+    else if (a === "report") setReport(m);
+  }
   async function memberAct(r: ReturnType<typeof removeGroupMember>, done: string) { if (groupOutcome(await r, done)) await loadMembers(); }
   const nameOf = (id: string) => people[id]?.username ?? "member";
 
@@ -211,50 +246,49 @@ function GroupChat() {
               </ul>
             </details>
           )}
-          <div className="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-1 py-2" onClick={() => setActiveId(null)} aria-live="polite">
+          <div className="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-1 py-2" aria-live="polite">
             {hasOlder && <div className="text-center"><button onClick={loadOlder} className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-muted-foreground ring-1 ring-border hover:text-foreground">{tx("Show earlier messages")}</button></div>}
-            {messages.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{tx("No messages yet. Say hello.")}</p>}
-            {messages.map((m) => {
-              if (m.kind === "system") return <p key={m.id} className="text-center text-[11px] text-muted-foreground">@{m.sender_username} {m.content}</p>;
+            {visible.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{tx("No messages yet. Say hello.")}</p>}
+            {visible.map((m, i) => {
+              const day = startsNewDay(m.created_at, visible[i - 1]?.created_at) ? <DaySeparator iso={m.created_at} /> : null;
+              if (m.kind === "system") return <Fragment key={m.id}>{day}<p className="text-center text-[11px] text-muted-foreground">@{m.sender_username} {m.content}</p></Fragment>;
               const own = m.sender_id === me;
               const parent = m.reply_to_id ? byId.get(m.reply_to_id) : null;
               const rx = reactionsFor.get(m.id);
-              const open = activeId === m.id;
+              const actions = messageActions({ created_at: m.created_at, deleted_at: m.deleted_at, kind: m.kind, own, text: m.deleted_at ? "" : m.content, canPin: canPin(role), canModerate: canPin(role), canReply: !!role }, now);
+              const mark = own && receipts ? groupReceipt(m.created_at, receipts) : null;
+              const gone = (x: GroupMessage) => x.deleted_by && x.deleted_by !== x.sender_id ? tx("This message was removed by a group administrator") : tx("This message was unsent");
               return (
-                <div key={m.id} className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
-                  {!own && <span className="mb-0.5 px-1 text-[11px] font-semibold text-muted-foreground">@{m.sender_username}</span>}
-                  {m.deleted_at ? (
-                    <div className="max-w-[80%] rounded-2xl border border-dashed border-border px-3 py-2 text-xs italic text-muted-foreground">{tx("Message removed")}</div>
-                  ) : (
-                    <div role="button" tabIndex={0} aria-expanded={open}
-                      onClick={(e) => { e.stopPropagation(); setActiveId(open ? null : m.id); }}
-                      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setActiveId(open ? null : m.id); } }}
-                      className={`min-w-0 max-w-[80%] cursor-pointer rounded-2xl px-3 py-2 text-left text-sm [overflow-wrap:anywhere] ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}>
-                      {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? tx("Message removed") : `@${parent.sender_username}: ${parent.content}`}</span>}
-                      <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, i) => p.mention ? <strong key={i} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={i}>{p.text}</span>)}</span>
-                      {m.edited_at && <span className="ml-1 text-[10px] opacity-60">{tx("edited")}</span>}
-                      {m.pinned_at && <Pin className="ml-1 inline h-3 w-3 opacity-70" aria-label={tx("Pinned")} />}
+                <Fragment key={m.id}>
+                  {day}
+                  <div data-message-id={m.id} className={`flex flex-col ${own ? "items-end" : "items-start"}`}>
+                    {!own && <span className="mb-0.5 px-1 text-[11px] font-semibold text-muted-foreground">@{m.sender_username}</span>}
+                    <div className={`flex w-full items-end gap-0.5 ${own ? "flex-row-reverse" : ""}`}>
+                      {m.deleted_at ? (
+                        <div tabIndex={0} {...press(m.id)} data-testid="unsent-message" className="max-w-[80%] rounded-2xl border border-dashed border-border px-3 py-1.5 text-xs italic text-muted-foreground">{gone(m)}</div>
+                      ) : (
+                        <div tabIndex={0} {...press(m.id)} data-testid="message-bubble"
+                          className={`min-w-0 max-w-[80%] select-text rounded-2xl px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring ${own ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-border"} ${m.mentions.includes(me ?? "") ? "ring-2 ring-gold" : ""}`}>
+                          {parent && <span className="mb-1 block truncate border-l-2 border-current/40 pl-2 text-[11px] opacity-75">{parent.deleted_at ? gone(parent) : `@${parent.sender_username}: ${parent.content}`}</span>}
+                          <span className="whitespace-pre-wrap">{mentionParts(m.content).map((p, k) => p.mention ? <strong key={k} className={own ? "" : "text-gold"}>{p.text}</strong> : <span key={k}>{p.text}</span>)}</span>
+                          {m.pinned_at && <Pin className="ml-1 inline h-3 w-3 opacity-70" aria-label={tx("Pinned")} />}
+                          <MessageMeta sent={m.created_at} edited={m.edited_at} receipt={mark} open={infoId === m.id} onOpenChange={(v) => setInfoId(v ? m.id : null)}
+                            note={mark === "read" ? "Read by all members" : mark === "delivered" ? "Delivered to all members" : null} />
+                        </div>
+                      )}
+                      <MessageMenu open={menuId === m.id} onOpenChange={(v) => setMenuId(v ? m.id : null)} actions={actions} own={own} pinned={!!m.pinned_at}
+                        onReact={(e) => void act(reactToGroupMessage(groupDb, m.id, e, !rx?.get(e)?.mine))} onAction={(a) => onAction(m, a)} />
                     </div>
-                  )}
-                  {rx && rx.size > 0 && (
-                    <div className="mt-0.5 flex flex-wrap gap-1">
-                      {[...rx.entries()].map(([emoji, v]) => (
-                        <button key={emoji} onClick={() => act(reactToGroupMessage(groupDb, m.id, emoji, !v.mine))} aria-label={`${emoji} ${v.count}`} aria-pressed={v.mine}
-                          className={`rounded-full px-1.5 py-0.5 text-xs ring-1 ${v.mine ? "bg-gold/20 ring-gold" : "bg-card ring-border"}`}>{emoji}{v.count > 1 ? ` ${v.count}` : ""}</button>
-                      ))}
-                    </div>
-                  )}
-                  {open && !m.deleted_at && (
-                    <div className="mt-1 flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-card p-1 ring-1 ring-border" onClick={(e) => e.stopPropagation()}>
-                      {QUICK_REACTIONS.map((e) => <button key={e} onClick={() => act(reactToGroupMessage(groupDb, m.id, e, !rx?.get(e)?.mine))} aria-label={tx("React {{label}}", { label: e })} className="rounded-lg px-1.5 py-1 text-base hover:bg-muted">{e}</button>)}
-                      <button onClick={() => { setReplyTo(m); setEditing(null); setActiveId(null); box.current?.focus(); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold hover:bg-muted"><CornerUpLeft className="h-3.5 w-3.5" />{tx("Reply")}</button>
-                      {me && canEditMessage(m, me) && <button onClick={() => { setEditing(m); setReplyTo(null); setText(m.content); setActiveId(null); box.current?.focus(); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold hover:bg-muted"><Pencil className="h-3.5 w-3.5" />{tx("Edit")}</button>}
-                      {canPin(role) && <button onClick={() => act(pinGroupMessage(groupDb, m.id, !m.pinned_at), m.pinned_at ? "Unpinned" : "Pinned")} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold hover:bg-muted"><Pin className="h-3.5 w-3.5" />{m.pinned_at ? tx("Unpin") : tx("Pin")}</button>}
-                      {me && canDeleteMessage(m, me, role) && <button onClick={() => act(deleteGroupMessage(groupDb, m.id), own ? "Message unsent" : "Message removed")} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-destructive hover:bg-muted"><Trash2 className="h-3.5 w-3.5" />{own ? tx("Unsend") : tx("Remove")}</button>}
-                      {!own && <ReportDialog targetType="message" targetId={m.id} targetLabel={`Group "${info.name}" · @${m.sender_username}`} />}
-                    </div>
-                  )}
-                </div>
+                    {rx && rx.size > 0 && (
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        {[...rx.entries()].map(([emoji, v]) => (
+                          <button key={emoji} onClick={() => act(reactToGroupMessage(groupDb, m.id, emoji, !v.mine))} aria-label={`${emoji} ${v.count}`} aria-pressed={v.mine}
+                            className={`rounded-full px-1.5 py-0.5 text-xs ring-1 ${v.mine ? "bg-gold/20 ring-gold" : "bg-card ring-border"}`}>{emoji}{v.count > 1 ? ` ${v.count}` : ""}</button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </Fragment>
               );
             })}
             <div ref={bottom} />
@@ -276,6 +310,7 @@ function GroupChat() {
               <EmojiPicker onPick={(emoji) => { const el = box.current; const next = insertAtCursor(text, emoji, el?.selectionStart ?? null, el?.selectionEnd ?? null, GROUP_MESSAGE_MAX); setText(next.text); requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); }); }} />
               <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={GROUP_MESSAGE_MAX} placeholder={tx("Message the group")} aria-label={tx("Message the group")}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
+                onPaste={(e) => { if (pastedImage(e)) { e.preventDefault(); toast.message(tx("Photos can't be sent in group chats yet. Text and links can be pasted.")); } }}
                 className="max-h-32 min-h-10 w-full min-w-0 resize-none rounded-xl bg-input px-3 py-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
               <Button type="submit" size="icon" disabled={sending || !text.trim()} aria-label={editing ? tx("Save edit") : tx("Send")}><Send /></Button>
             </div>
@@ -335,6 +370,9 @@ function GroupChat() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <ForwardDialog userId={user.id} username={(profile as { username?: string | null } | null)?.username} text={forwardText} onClose={() => setForwardText(null)} />
+      <ReportDialog targetType="message" targetId={report?.id ?? null} targetLabel={`Group "${info.name}" · @${report?.sender_username ?? "member"}`} open={!!report} onOpenChange={(v) => { if (!v) setReport(null); }} />
 
       <AlertDialog open={!!confirm} onOpenChange={(v) => { if (!v) setConfirm(null); }}>
         <AlertDialogContent>
