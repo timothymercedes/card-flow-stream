@@ -1081,7 +1081,8 @@ Observed: audit reports one invalid language (`auto`) and zero duplicate groups;
 - [x] Dedicated pages: /trending, /sold; Public Vault collections; PB Hub banner; Live page actions under the tabs.
 - [x] Negotiation rules live (migration 0179) with shared negotiation and payment views.
 - [x] Recently Sold: owner confirmed paid-and-verified (Dec 9 2026 22:40 UTC); no change needed.
-- [ ] Old contradictory orders (PB-001000, 001005, 001015, 001045, 001069) and the Dark Dugtrio hold from Dec 7: waiting for the owner's decision before any record is changed.
+- [x] Dark Dugtrio: owner chose to put it back on sale (Dec 9 2026 22:42 UTC). Done by hand because the old failed order blocks the automatic release: offer marked expired, open unpaid order PB-001072 marked cancelled (kept), listing reopened at $94.33, both members told; payment provider showed no payment page for the buyer. PB-001069 untouched.
+- [ ] Old contradictory orders (PB-001000, 001005, 001015, 001045, 001069): waiting for the owner's decision before any record is changed.
 - [ ] Live show ranking by paid, free, then organic: no live-show promotion exists yet to rank by; needs the owner's promotion rules.
 - [ ] Vault ownership for PB Bazaar orders, untracked and local-pickup receipt, and return-based reconciliation: not built.
 - [ ] GIFs in the post composer; shared-message sync and staff code recovery need the exact fault the owner saw (existing parts found working in code, not re-tested on screen).
