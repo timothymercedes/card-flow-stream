@@ -1,0 +1,32 @@
+PASS  1  applying it (twice) changes no existing table, rule or function
+PASS  2  a signed-in member cannot run the delete step directly -> ERROR 42501
+PASS  3  a visitor cannot run the delete step -> ERROR 42501
+PASS  4  the server cannot delete a post for someone who is not its author -> false
+PASS  5  that refused attempt left the post in place -> 1
+PASS  6  a post that does not exist answers no, without an error -> false
+PASS  7  the author's photo post is deleted -> true
+PASS  8  the author no longer sees it -> 0
+PASS  9  its photo records are gone for the author -> 0
+PASS 10  its comments and likes are gone from the live tables -> 0/0
+PASS 11  the staff copy keeps the words, audience, pin and original time -> Logo|public|true|2026-12-09 10:00:00
+PASS 12  the staff copy lists both photos at their staff-only place, in order -> retained/a1/x/one.jpg,retained/a1/x/two.jpg
+PASS 13  the staff copy remembers where each photo was -> a1/p/one.jpg
+PASS 14  the staff copy keeps the comment and who wrote it -> Nice logo|00000000-0000-0000-0000-0000000000b1
+PASS 15  the staff copy keeps the like count and who deleted it -> 2|00000000-0000-0000-0000-0000000000a1
+PASS 16  deleting the same post again answers no -> false
+PASS 17  and adds no second copy -> 1
+PASS 18  the author's other photo post and its photo stay -> 2/1
+PASS 19  the profile picture record stays -> 1
+PASS 20  another member's post and the comment on the other post stay -> 1/1
+PASS 21  a words-only post is deleted -> true
+PASS 22  its staff copy has an empty photo list -> []
+PASS 23  the author cannot read the staff copies -> ERROR 42501
+PASS 24  another member cannot read the staff copies -> ERROR 42501
+PASS 25  a visitor cannot read the staff copies -> ERROR 42501
+PASS 26  the server reads both copies -> 2
+PASS 27  even the server cannot edit a copy -> ERROR 42501
+PASS 28  even the server cannot erase a copy -> ERROR 42501
+PASS 29  even the server cannot write a copy except through the delete step -> ERROR 42501
+PASS 30  switch-off removes the delete step and keeps both staff copies -> 2 kept, 0 step
+PASS 31  applies cleanly again after a switch-off, copies intact -> 2
+ALL 31 CHECKS PASSED

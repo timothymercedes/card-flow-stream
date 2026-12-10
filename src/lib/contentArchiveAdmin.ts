@@ -3,6 +3,7 @@ export const ARCHIVE_FOLDERS = [
   { key: "removed_posts", label: "Removed Posts", recorded: true },
   { key: "removed_photos", label: "Removed Photos", recorded: true },
   { key: "removed_videos", label: "Removed Videos", recorded: true },
+  { key: "removed_profile_posts", label: "Removed Profile Posts", recorded: true },
   { key: "removed_stories", label: "Removed Stories", recorded: true },
   { key: "edited_history", label: "Edited Content History", recorded: true },
   { key: "restored", label: "Restored Content", recorded: true },
@@ -24,7 +25,7 @@ export type ArchiveRecord = {
   id: string; folder: ArchiveFolder; type: "post" | "story" | "edit" | "action";
   author_id: string | null; author_username: string | null;
   content: string | null; previous_content: string | null;
-  media_url: string | null; previous_media_url: string | null; is_video: boolean; protected_media: boolean;
+  media_url: string | null; media_urls: string[]; previous_media_url: string | null; is_video: boolean; protected_media: boolean;
   parent_id: string | null; parent_type: "post" | "story" | null;
   created_at: string | null; edited_at: string | null; removed_at: string | null;
   removed_by: string | null; reason: string | null; retain_until: string | null;

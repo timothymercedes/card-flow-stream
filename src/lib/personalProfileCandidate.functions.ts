@@ -5,7 +5,8 @@ import { candidateIdentity, candidatePost, candidateMedia } from './personalProf
 import { z } from 'zod';
 import { assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomization';
 import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
-import { PHOTO_POST_DELETE_MESSAGE } from './personalPostPhoto';
+import { PHOTO_POST_DELETE_MESSAGE, POST_PHOTO_BUCKET } from './personalPostPhoto';
+import { notInDatabase, removePersonalPost } from './personalPostRemoval.server';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -94,10 +95,19 @@ export const controlPersonalPost = createServerFn({ method: 'POST' }).middleware
     const { supabase, userId } = context;
     checked(await supabase.from('personal_social_posts').select('id').eq('id', data.id).eq('user_id', userId).single());
     if (data.action === 'delete') {
-      const media = checked(await supabase.from('personal_social_media').select('object_path').eq('post_id', data.id).eq('user_id', userId));
-      // Removing stored photos waits for the kept-history rule; until then a photo post is hidden, not deleted.
-      if (media.length) throw new Error(PHOTO_POST_DELETE_MESSAGE);
-      checked(await supabase.from('personal_social_posts').delete().eq('id', data.id).eq('user_id', userId).select('id'));
+      // Ownership was confirmed above with the member's own session; the copy and the delete step run on the server.
+      const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+      const admin = supabaseAdmin as any, bucket = admin.storage.from(POST_PHOTO_BUCKET);
+      const outcome = await removePersonalPost({
+        async ready() { const r = await admin.rpc('remove_personal_post', { _post_id: crypto.randomUUID(), _user_id: userId, _media: {} }); if (notInDatabase(r.error)) return false; if (r.error) throw new Error('This post could not be deleted. Please try again.'); return true; },
+        async photos(id) { return (checked(await supabase.from('personal_social_media').select('object_path').eq('post_id', id).eq('user_id', userId)) as { object_path: string }[]).map(m => m.object_path); },
+        async copy(from, to) { const r = await bucket.copy(from, to); return !r.error || /exists/i.test(r.error.message ?? ''); },
+        async discard(paths) { if (paths.length) await bucket.remove(paths); },
+        async archive(id, moved) { const r = await admin.rpc('remove_personal_post', { _post_id: id, _user_id: userId, _media: moved }); return !r.error && r.data === true; },
+        async eraseTextPost(id) { checked(await supabase.from('personal_social_posts').delete().eq('id', id).eq('user_id', userId).select('id')); },
+      }, userId, data.id);
+      if (outcome === 'not_ready') throw new Error(PHOTO_POST_DELETE_MESSAGE);
+      if (outcome === 'failed') throw new Error('This post could not be deleted. Nothing was changed — please try again.');
     } else if (data.action === 'react') {
       if (data.value) checked(await supabase.from('personal_social_reactions').upsert({ post_id: data.id, user_id: userId }).select('post_id'));
       else checked(await supabase.from('personal_social_reactions').delete().eq('post_id', data.id).eq('user_id', userId).select('post_id'));

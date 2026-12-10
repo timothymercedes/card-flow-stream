@@ -10,7 +10,7 @@ describe("Content Archive access", () => {
   });
   it("lists every requested folder", () => {
     const labels = ARCHIVE_FOLDERS.map((f) => f.label);
-    for (const l of ["Removed Posts", "Removed Photos", "Removed Videos", "Removed Reels", "Removed Stories", "Removed Comments", "Removed Messages", "Removed Profile Photos", "Removed Cover Photos", "Edited Content History", "Restored Content", "Moderation Actions"]) expect(labels).toContain(l);
+    for (const l of ["Removed Posts", "Removed Profile Posts", "Removed Photos", "Removed Videos", "Removed Reels", "Removed Stories", "Removed Comments", "Removed Messages", "Removed Profile Photos", "Removed Cover Photos", "Edited Content History", "Restored Content", "Moderation Actions"]) expect(labels).toContain(l);
   });
 });
 describe("Content Archive Eastern Time", () => {

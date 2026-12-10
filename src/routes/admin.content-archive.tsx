@@ -166,6 +166,7 @@ function Page() {
                           {r.retain_until && <div><dt className="inline font-bold">Kept until: </dt><dd className="inline">{stamp(r.retain_until)}</dd></div>}
                           {r.comment_count !== null && <div><dt className="inline font-bold">Comments still attached: </dt><dd className="inline">{r.comment_count}</dd></div>}
                         </dl>
+                        {r.media_urls.length > 1 && <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">{r.media_urls.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="text-primary underline">Photo {i + 1}</a>)}</p>}
                         {r.can_restore && <button type="button" onClick={() => void restore(r)} className="mt-3 min-h-11 rounded-full bg-muted px-4 text-xs font-bold">Restore to author (private)</button>}
                       </div>
                     </li>

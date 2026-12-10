@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mediaReference } from "./securityMediaPolicy";
+import { POST_PHOTO_BUCKET } from "./personalPostPhoto";
+import { notInDatabase } from "./personalPostRemoval.server";
 import { ARCHIVE_PAGE_SIZE, RECORDED_FOLDERS, canOpenArchive, easternDayBounds, isVideoUrl, type ArchiveFolder, type ArchiveRecord } from "./contentArchiveAdmin";
 
 // Owner and Admin only. The check runs on the server for every request, so hiding the
@@ -26,7 +28,7 @@ const input = z.object({
 });
 
 const blank = (folder: ArchiveFolder, type: ArchiveRecord["type"], id: string): ArchiveRecord => ({
-  id, folder, type, author_id: null, author_username: null, content: null, previous_content: null, media_url: null, previous_media_url: null,
+  id, folder, type, author_id: null, author_username: null, content: null, previous_content: null, media_url: null, media_urls: [], previous_media_url: null,
   is_video: false, protected_media: false, parent_id: null, parent_type: null, created_at: null, edited_at: null, removed_at: null,
   removed_by: null, reason: null, retain_until: null, action: null, actor_username: null, action_at: null, comment_count: null, can_restore: false,
 });
@@ -71,6 +73,23 @@ export const listAdminContentArchive = createServerFn({ method: "POST" })
       const lastEdit = new Map<string, string>(); for (const e of (edits.data ?? []) as any[]) if (!lastEdit.has(e.post_id)) lastEdit.set(e.post_id, e.edited_at);
       records = rows.map((r) => ({ ...blank(data.folder, "post", r.id), author_id: r.user_id, author_username: r.username, content: r.caption, media_url: r.image_url, is_video: isVideoUrl(r.image_url),
         created_at: r.created_at, edited_at: lastEdit.get(r.id) ?? null, removed_at: r.deleted_at, removed_by: r.deleted_by, reason: r.deletion_reason, retain_until: r.retain_until, comment_count: count.get(r.id) ?? 0, can_restore: true }));
+    } else if (data.folder === "removed_profile_posts") {
+      let q = db.from("personal_social_removed_posts").select("*", { count: "exact" });
+      if (subject) q = q.eq("user_id", subject);
+      const res = await window(q, "removed_at");
+      if (res.error) throw new Error(notInDatabase(res.error) ? "Deleted profile posts are not kept yet. Keeping them needs a database change that waits for your approval." : "Archive could not be read.");
+      total = res.count ?? 0;
+      const rows = (res.data ?? []) as any[];
+      const people = [...new Set(rows.map((r) => r.user_id))];
+      const { data: profs } = people.length ? await db.from("profiles").select("id,username").in("id", people) : { data: [] };
+      const nameOf = new Map(((profs ?? []) as any[]).map((p) => [p.id, p.username as string]));
+      // Short-lived links to the staff-only copies; they stop working after five minutes.
+      const paths = rows.flatMap((r) => ((r.media ?? []) as any[]).map((m) => m.object_path as string));
+      const signed = paths.length ? await db.storage.from(POST_PHOTO_BUCKET).createSignedUrls(paths, 300) : { data: [] };
+      const urlOf = new Map(((signed.data ?? []) as any[]).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl as string]));
+      records = rows.map((r) => { const urls = ((r.media ?? []) as any[]).map((m) => urlOf.get(m.object_path)).filter(Boolean) as string[];
+        return { ...blank(data.folder, "post", r.id), author_id: r.user_id, author_username: nameOf.get(r.user_id) ?? null, content: r.caption, media_url: urls[0] ?? null, media_urls: urls,
+          created_at: r.created_at, removed_at: r.removed_at, removed_by: r.removed_by === r.user_id ? "owner" : r.removed_by, comment_count: ((r.comments ?? []) as any[]).length }; });
     } else if (data.folder === "removed_stories") {
       let q = db.from("stories").select("*", { count: "exact" }).not("deleted_at", "is", null);
       if (subject) q = q.eq("user_id", subject);
