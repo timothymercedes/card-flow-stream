@@ -672,5 +672,7 @@
  "{{label}} pinned": "{{label}} épinglé",
  "{{label}} unpinned": "{{label}} désépinglé",
  "{{label}} unread": "{{label}} non lu",
- "{{remaining}} XP to level {{next}}": "Plus que {{remaining}} XP pour le niveau {{next}}"
+ "{{remaining}} XP to level {{next}}": "Plus que {{remaining}} XP pour le niveau {{next}}",
+ "You save": "Vous économisez",
+ "Buyer saves": "L'acheteur économise"
 }

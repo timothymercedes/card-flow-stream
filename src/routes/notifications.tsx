@@ -1,3 +1,4 @@
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Bell, BellRing, Check, ChevronDown, ChevronUp, Settings2, ShieldCheck, Trash2 } from "lucide-react";
@@ -100,7 +101,7 @@ function NotificationCenterPage() {
                 : groups.length === 0 && !error ? <div className="pb-panel p-10 text-center"><Bell className="mx-auto size-8 text-muted-foreground" /><h2 className="mt-3 font-bold">{hasMore ? tx("No matching notices in the loaded history.") : tab === "unread" ? tx("You’re all caught up") : tx("No {{label}} notices", { label: tx(NOTICE_TABS.find((entry) => entry.key === tab)?.label ?? "") })}</h2><p className="mt-1 text-sm text-muted-foreground">{tx("New activity will appear here automatically.")}</p></div>
                   : <div className="space-y-2">{groups.map((group) => <NoticeCard key={group.key} group={group} personalLinks={personalLinks} disabled={busy}
                     onRead={(ids) => void run(() => markRead(ids))} onClear={(id) => void run(() => clearNotice(id))} />)}</div>}
-            {hasMore && <div className="mt-5 flex flex-col items-center gap-2"><p className="text-xs text-muted-foreground">{tx("{{count}} loaded notices", { count: items.length })}</p><Button variant="outline" disabled={loadingMore || loading} onClick={() => void loadMore()}><ChevronDown className="mr-1.5 size-4" />{loadingMore ? tx("Loading older notices…") : tx("Older notices")}</Button></div>}
+            {hasMore && <div className="mt-5 flex flex-col items-center gap-2"><p className="text-xs text-muted-foreground">{tx("{{count}} loaded notices", { count: items.length })}</p><AutoLoadMore hasMore={hasMore} loading={loadingMore || loading} onLoad={() => loadMore()} label={tx("Loading older notices…")} /></div>}
           </div>
         </> : <p role="status" className="pb-panel mt-5 p-8 text-center text-sm text-muted-foreground">{tx("Opening your Notification Center…")}</p>}
       </main>

@@ -1105,3 +1105,20 @@ Original approved scope retained verbatim in docs/development/emergency-continua
 - Home desktop 560×320 and phone 94%-rail rich cards checked; canonical My Store links and exact trade details implemented. Marketplace-only preselection remains incomplete.
 - GIPHY composer posted successfully; two test members verified private shared feed post delivery, edit synchronization and deletion revocation. 85 tests pass; no native/physical device proof.
 - Historical status changes blocked: PB-001000 paid/shipment/event evidence and PB-001045 captured sandbox charge contradict prior uncaptured claims. All records unchanged. See docs/development/emergency-continuation-status.md for every open requirement and limits.
+
+## Complete consolidated emergency work list — approved Dec 9 23:47 UTC
+Scope kept verbatim in docs/development/emergency-complete-work-list.md. Nothing is removed from earlier lists.
+- [x] No visible sideways scrollbars on browsing rows; Home announcement pictures fit on desktop (checked on screen at 1280px).
+- [x] Automatic loading replaces every Load More button found (Community, Reels, PB Bazaar, notices, follower lists, profile posts). Marketplace, Vault, storefront and Saved load their full result in one go and had no button.
+- [x] Cart redesign: 96–112px pictures, seller picture and name linked to the store, one Back, order summary with the exact total the payment page charges (checked on screen at 1280px and 390px with a temporary test order, then removed).
+- [x] Accepted offers in the cart: asking price, agreed price, savings, reserved badge, live countdown with bar, Pay Now, Cancel Offer (built; not seen on screen with a real accepted offer).
+- [x] Reposts: top of the profile Posts tab and in Community with the reposter's picture, full original, undo (checked on screen with a test member).
+- [x] Historical orders PB-001005, PB-001015, PB-001069 corrected to cancelled/failed with audit entries; PB-001000 and PB-001045 untouched.
+- [ ] Sales tax by destination: BLOCKED — Stripe Tax answers "not collecting" in every state because no tax registrations are entered in Stripe; switching now would charge $0 tax. Needs the owner's registrations (with their accountant), then the test checkout can switch.
+- [ ] Shared Admin/Owner codes: none found in the app or database; personal staff codes are built but their database step was never turned on. Needs the owner to say where the shared code appears, and whether to turn personal codes on.
+- [ ] Persistent Stories, profile Stories tab and Story Collections (needs a rehearsed database step).
+- [ ] Private multiparty group video calls (needs a rehearsed security step for group membership).
+- [ ] Automatic Vault ownership for PB Hub and PB Bazaar, untracked and local-pickup receipt, possession-based reconciliation.
+- [ ] Live show ranking paid, free, organic; AI presentation covers on listings; Recently Sold delivery-or-receipt rule.
+- [ ] Two-account negotiation and payment run on screen; real phone testing.
+

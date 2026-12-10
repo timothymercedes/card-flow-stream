@@ -111,24 +111,27 @@ export function NegotiationCard({ offerId, viewer, status, listedCents, offeredC
  * An accepted offer waiting for payment. The buyer sees what they will pay and how long is left; the seller
  * sees that the item is reserved, not sold. The time comes from when the item was held, never from this screen.
  */
-export function AcceptedOfferCard({ viewer, offerId, listedCents, agreedCents, payBy, onExpire, children }: {
+export function AcceptedOfferCard({ viewer, offerId, listedCents, agreedCents, payBy, onExpire, children, showTotal = true }: {
   viewer: "buyer" | "seller"; offerId: string | null; listedCents: number | null; agreedCents: number | null; payBy: string | null; onExpire?: () => void; children?: ReactNode;
+  /** The cart lists the full total itself, so it leaves this card's own breakdown out. */ showTotal?: boolean;
 }) {
   const load = useServerFn(getAcceptedOfferSummary);
-  const summary = useQuery({ queryKey: ["accepted-offer-summary", offerId], enabled: viewer === "buyer" && !!offerId, staleTime: 30_000, queryFn: () => load({ data: { offerId: offerId! } }) });
+  const summary = useQuery({ queryKey: ["accepted-offer-summary", offerId], enabled: viewer === "buyer" && !!offerId && showTotal, staleTime: 30_000, queryFn: () => load({ data: { offerId: offerId! } }) });
   const start = payBy ? new Date(Date.parse(payBy) - OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString() : null;
   const s = summary.data?.ready ? summary.data : null;
+  const savedCents = listedCents != null && agreedCents != null && listedCents > agreedCents ? listedCents - agreedCents : null;
   return (
     <div data-testid="accepted-offer-card" className="mt-2 space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
       <p className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold ring-1 ${viewer === "buyer" ? "bg-primary/15 text-primary ring-primary/30" : "bg-warning/15 text-warning ring-warning/30"}`} data-testid="accepted-offer-status">
         {viewer === "buyer" ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Hourglass className="h-4 w-4 shrink-0" aria-hidden="true" />}
         <span className="min-w-0">{viewer === "buyer" ? tx("Offer accepted — the item is reserved for you") : tx("Awaiting payment — reserved for the buyer, not sold yet")}</span>
       </p>
-      <dl className="grid grid-cols-2 gap-2 text-xs">
-        <div><dt className="text-muted-foreground">{tx("Asking price")}</dt><dd className="font-semibold tabular-nums">{money(listedCents)}</dd></div>
+      <dl className={`grid gap-2 text-xs ${savedCents ? "grid-cols-3" : "grid-cols-2"}`}>
+        <div><dt className="text-muted-foreground">{tx("Asking price")}</dt><dd className={`font-semibold tabular-nums ${savedCents ? "line-through" : ""}`}>{money(listedCents)}</dd></div>
         <div><dt className="text-muted-foreground">{tx("Agreed price")}</dt><dd className="text-base font-black tabular-nums text-primary" data-testid="accepted-offer-price">{money(agreedCents)}</dd></div>
+        {savedCents ? <div><dt className="text-muted-foreground">{viewer === "buyer" ? tx("You save") : tx("Buyer saves")}</dt><dd className="font-bold tabular-nums text-success" data-testid="accepted-offer-savings">{money(savedCents)}</dd></div> : null}
       </dl>
-      {viewer === "buyer" && (
+      {viewer === "buyer" && showTotal && (
         <dl className="space-y-1 rounded-lg bg-background/60 p-2.5 text-xs" data-testid="accepted-offer-total">
           <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{tx("Item")}</dt><dd className="tabular-nums">{money(s ? s.itemCents : agreedCents)}</dd></div>
           <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{tx("Shipping")}</dt><dd className="tabular-nums">{s ? money(s.shippingCents) : tx("Shown in your cart")}</dd></div>

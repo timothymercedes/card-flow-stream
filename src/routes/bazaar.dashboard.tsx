@@ -1,3 +1,4 @@
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { managedStorageUpload } from "@/lib/uploadTasks";
 import { BazaarImage } from "@/components/bazaar/BazaarImage";
@@ -108,7 +109,7 @@ function Dashboard() {
                     );
                   })}</ul>
                 )}
-                {products.hasNextPage && <div className="flex justify-center"><Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Loading more…" : "Load more products"}</Button></div>}
+                <AutoLoadMore hasMore={!!products.hasNextPage} loading={products.isFetchingNextPage} onLoad={() => products.fetchNextPage()} label="Loading more products…" />
               </div>
             )}
             {tab === "profile" && <ProfileForm store={store} onSaved={() => qc.invalidateQueries({ queryKey: ["bazaar"] })} />}

@@ -672,5 +672,7 @@
  "{{label}} pinned": "{{label}} fixado",
  "{{label}} unpinned": "{{label}} desfixado",
  "{{label}} unread": "{{label}} não lidas",
- "{{remaining}} XP to level {{next}}": "Faltam {{remaining}} XP para o nível {{next}}"
+ "{{remaining}} XP to level {{next}}": "Faltam {{remaining}} XP para o nível {{next}}",
+ "You save": "Você economiza",
+ "Buyer saves": "O comprador economiza"
 }

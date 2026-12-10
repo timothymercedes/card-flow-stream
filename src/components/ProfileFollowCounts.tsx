@@ -1,3 +1,4 @@
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -55,7 +56,7 @@ function FollowCounts({ userId, viewerId, followers, following }: {
               </Link> : <p className="px-2 py-3 text-sm text-muted-foreground">Profile unavailable</p>}
             </li>)}
           </ul>
-          {query.hasNextPage && <Button variant="outline" className="mt-3 w-full" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? 'Loading…' : 'Show more'}</Button>}
+          <AutoLoadMore hasMore={!!query.hasNextPage} loading={query.isFetchingNextPage} onLoad={() => query.fetchNextPage()} />
         </div>
       </DialogContent>
     </Dialog>

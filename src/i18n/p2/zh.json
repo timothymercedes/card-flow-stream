@@ -672,5 +672,7 @@
  "{{label}} pinned": "已置顶 {{label}}",
  "{{label}} unpinned": "已取消置顶 {{label}}",
  "{{label}} unread": "{{label}} 条未读",
- "{{remaining}} XP to level {{next}}": "距离 {{next}} 级还差 {{remaining}} XP"
+ "{{remaining}} XP to level {{next}}": "距离 {{next}} 级还差 {{remaining}} XP",
+ "You save": "您节省",
+ "Buyer saves": "买家节省"
 }

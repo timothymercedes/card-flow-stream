@@ -84,3 +84,6 @@
 - Home rich rails scale announcements through scoped classes; Feed/SocialEngagement retain their original controls and privacy adapters, so Home sizing does not change other feeds or permissions.
 - Storefront trade previews use the reviewed public Vault projection plus active Marketplace listings and the shared category-descriptive presenter; exact Vault proposals pass the item id to the existing builder.
 - Shared message post cards reauthorize on source hints, focus and bounded intervals; hidden/failed reads never retain stale preview content, and personal sources use personal_social_posts.
+- Lists fetch their next page through AutoLoadMore (asks once per page, Retry after a failure), never a "Load more" button (owner rule Dec 9 2026); Home rows keep their arrows and View All.
+- Rows that scroll sideways never show a scrollbar (rule at the end of the rich-Home block in src/styles.css; tables are exempt); on desktop Home announcement pictures are sized to fit so nothing scrolls inside a card.
+- Reposts render through RepostItemView (reposter's picture and name above the full original via SharedPostCardView large) at the top of the profile Posts tab and merged into the feed; post_reposts has no browser access, so freshness comes from invalidating and refetching ["post-reposts"], not a live subscription.

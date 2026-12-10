@@ -672,5 +672,7 @@
  "{{label}} pinned": "{{label}}件をピン留めしました",
  "{{label}} unpinned": "{{label}}件のピン留めを解除しました",
  "{{label}} unread": "{{label}}件の未読",
- "{{remaining}} XP to level {{next}}": "レベル{{next}}まであと{{remaining}} XP"
+ "{{remaining}} XP to level {{next}}": "レベル{{next}}まであと{{remaining}} XP",
+ "You save": "節約額",
+ "Buyer saves": "購入者の節約額"
 }

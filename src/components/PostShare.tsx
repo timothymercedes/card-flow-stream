@@ -18,6 +18,7 @@ import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 import { readFeedGif } from '@/lib/feedGif';
 import { GifMessage } from '@/components/messaging/GifPicker';
 import { gifMessage } from '@/lib/gifs';
+import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 
 type Recipient = { id: string; username: string; avatar_url: string | null };
 type SendStatus = "sending" | "sent" | "failed";
@@ -46,12 +47,29 @@ function MediaThumb({ id, viewer }: { id: string; viewer: string | undefined }) 
 }
 
 /** The post as the current reader may see it. Nothing is shown for a post they cannot open. */
-export function SharedPostCardView({ card, source, postId, compact = false }: { card: SharedPostCard | undefined; source: ShareSource; postId: string; compact?: boolean }) {
+export function SharedPostCardView({ card, source, postId, compact = false, large = false }: { card: SharedPostCard | undefined; source: ShareSource; postId: string; compact?: boolean; /** The full original post, as a repost shows it: author, whole caption and large media. */ large?: boolean }) {
   const { user } = useAuth();
   if (!card) return <div role="status" className="rounded-xl bg-card/80 p-3 text-xs text-muted-foreground ring-1 ring-border">Loading post…</div>;
   if (!card.available) return <div data-testid="shared-post-unavailable" className="rounded-xl border border-dashed border-border bg-card/60 p-3 text-xs text-muted-foreground">This post is no longer available.</div>;
   const first = card.media[0];
   const gif = source === 'feed' ? readFeedGif(card.caption) : { text: card.caption, gifId: null };
+  if (large) return (
+    <div data-testid="shared-post-card" className="min-w-0 rounded-xl bg-card p-3 text-left text-foreground ring-1 ring-border">
+      <div className="flex min-w-0 items-center gap-2">
+        <FeedAuthorAvatar userId={card.authorId} username={card.authorUsername} sizeClass="h-9 w-9" />
+        <div className="min-w-0"><Link to="/@{$username}" params={{ username: card.authorUsername }} className="block truncate text-sm font-bold hover:underline">@{card.authorUsername}</Link><span className="block text-[11px] text-muted-foreground">{new Date(card.createdAt).toLocaleDateString()} · Original post</span></div>
+      </div>
+      <Link to="/post/$kind/$id" params={{ kind: shareKind(source), id: postId }} data-testid="shared-post-open" className="mt-2 block rounded-lg hover:opacity-95 focus-visible:outline-2 focus-visible:outline-primary">
+        {gif.text ? <span className="line-clamp-6 block whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{gif.text}</span> : null}
+        {gif.gifId ? <span className="mt-2 block"><GifMessage content={gifMessage(gif.gifId)} /></span>
+          : card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="mt-2 flex h-40 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-8 w-8" /></span>
+          : card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="mt-2 max-h-96 w-full rounded-lg bg-muted object-contain" />
+          : first?.kind === "image" ? <span className="mt-2 block"><MediaThumb id={first.id} viewer={user?.id} /></span>
+          : first?.kind === "video" ? <span className="mt-2 flex h-40 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-8 w-8" /></span> : null}
+        <span className="mt-2 block text-xs font-bold text-primary">Open original post</span>
+      </Link>
+    </div>
+  );
   return (
     <Link to="/post/$kind/$id" params={{ kind: shareKind(source), id: postId }} data-testid="shared-post-card" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-card p-3 text-left text-foreground ring-1 ring-border hover:ring-primary/60">
       <span className="min-w-0">
@@ -100,7 +118,8 @@ export function useRepost(source: ShareSource, postId: string, enabled = true) {
       const next = await save({ data: { source, postId, on } });
       client.setQueryData(key, (old: ShareData | undefined) => old ? { ...old, state: next } : old);
       void client.invalidateQueries({ queryKey: ["post-reposts"] });
-      toast.success(on ? "Reposted to your profile" : "Repost removed");
+      void client.refetchQueries({ queryKey: ["post-reposts"] });
+      toast.success(on ? "Reposted to your profile and the Community feed" : "Repost removed");
     } catch (e) {
       client.setQueryData(key, (old: ShareData | undefined) => old ? { ...old, state } : old);
       toast.error(e instanceof Error ? e.message : "The repost could not be saved.");
@@ -305,7 +324,7 @@ function SendInMessage({ senderId, senderName, url, onSent }: { senderId: string
 /** Reposts by the people the viewer follows (feed) or by one member (their profile). Empty until reposting is turned on. */
 export function useReposts(viewer: string | undefined, userId?: string) {
   const load = useServerFn(listPostReposts);
-  return useQuery({ queryKey: ["post-reposts", viewer, userId ?? "feed"], queryFn: () => load({ data: userId ? { userId } : {} }), enabled: !!viewer, staleTime: 30_000, retry: false });
+  return useQuery({ queryKey: ["post-reposts", viewer, userId ?? "feed"], queryFn: () => load({ data: userId ? { userId } : {} }), enabled: !!viewer, staleTime: 0, refetchInterval: 20_000, refetchOnWindowFocus: "always", retry: 1 });
 }
 
 /** A repost always names both people and links to the original; it never looks like the reposter's own post. */
@@ -316,10 +335,10 @@ export function RepostItemView({ entry }: { entry: RepostEntry }) {
   return (
     <div data-testid="repost-item" className="pb-panel relative p-4">
       <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"><Repeat2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">Reposted by <Link to="/@{$username}" params={{ username: entry.reposterUsername }} className="font-bold text-foreground hover:underline">@{entry.reposterUsername}</Link> · {new Date(entry.createdAt).toLocaleDateString()}</span></p>
+        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><FeedAuthorAvatar userId={entry.reposterId} username={entry.reposterUsername} sizeClass="h-8 w-8" /><Repeat2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">Reposted by <Link to="/@{$username}" params={{ username: entry.reposterUsername }} className="font-bold text-foreground hover:underline">@{entry.reposterUsername}</Link> · {new Date(entry.createdAt).toLocaleDateString()}</span></div>
         {entry.mine && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={async () => { setBusy(true); try { await undo({ data: { source: entry.source, postId: entry.postId, on: false } }); await client.invalidateQueries({ queryKey: ["post-reposts"] }); await client.invalidateQueries({ queryKey: ["post-share"] }); toast.success("Repost removed"); } catch (e) { toast.error(e instanceof Error ? e.message : "The repost could not be removed."); } finally { setBusy(false); } }}><RotateCcw className="size-3.5" />Undo repost</Button>}
       </div>
-      <SharedPostCardView card={entry.card} source={entry.source} postId={entry.postId} />
+      <SharedPostCardView card={entry.card} source={entry.source} postId={entry.postId} large />
     </div>
   );
 }
@@ -328,5 +347,5 @@ export function ProfileReposts({ userId }: { userId: string }) {
   const { user } = useAuth();
   const query = useReposts(user?.id, userId);
   if (!query.data?.enabled || !query.data.items.length) return null;
-  return <section aria-label="Reposts" className="mt-6 space-y-3"><h3 className="text-sm font-bold">Reposts</h3>{query.data.items.map((entry) => <RepostItemView key={entry.id} entry={entry} />)}</section>;
+  return <section aria-label="Reposts" data-testid="profile-reposts" className="mb-6 space-y-3"><h3 className="text-sm font-bold">Reposts</h3>{query.data.items.map((entry) => <RepostItemView key={entry.id} entry={entry} />)}</section>;
 }

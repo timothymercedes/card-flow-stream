@@ -1,3 +1,4 @@
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -150,10 +151,10 @@ function BazaarHome() {
           {searchUpdating ? <p role="status" className="text-sm text-muted-foreground">Searching products…</p> : products.isError ? <div role="alert" className="py-6"><p className="text-sm text-muted-foreground">Products could not load.</p><Button variant="outline" className="mt-2" onClick={() => products.refetch()}>Retry products</Button></div> : products.isPending ? <p className="text-sm text-muted-foreground">Loading products…</p> : productList.length ? (
             <>
               <div className="pb-product-grid">{productList.map((p) => <ProductCard key={p.id} p={p} />)}</div>
-              {products.hasNextPage && <div className="mt-4 flex justify-center"><Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Loading more…" : "Load more products"}</Button></div>}
+              <AutoLoadMore hasMore={!!products.hasNextPage} loading={products.isFetchingNextPage} onLoad={() => products.fetchNextPage()} label="Loading more products…" />
             </>
           ) : products.hasNextPage ? (
-            <div className="pb-panel p-6 text-center ring-1 ring-border"><p className="text-sm text-muted-foreground">No matches in this batch.</p><Button variant="outline" className="mt-3" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>{products.isFetchingNextPage ? "Searching…" : "Search more products"}</Button></div>
+            <div className="pb-panel p-6 text-center ring-1 ring-border"><p className="text-sm text-muted-foreground">No matches in this batch.</p><AutoLoadMore hasMore={!!products.hasNextPage} loading={products.isFetchingNextPage} onLoad={() => products.fetchNextPage()} label="Searching more products…" /></div>
           ) : term ? (
             <div className="pb-panel p-6 text-center ring-1 ring-border"><p className="text-sm font-semibold">No products match “{q.trim()}”.</p><Button variant="outline" className="mt-3" onClick={() => { setQ(""); setOpen(false); }}>Clear search</Button></div>
           ) : activeFilters > 0 ? (

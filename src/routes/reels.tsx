@@ -1,3 +1,4 @@
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { useHidePost } from "@/hooks/useHidePost";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -137,7 +138,7 @@ function ReelsPage() {
   }, [ordered, all, search.reel]);
   const trending = useMemo(() => trendingTopics(all.filter(r => discoveryAllowed(preferences, r.caption))), [all, preferences]);
   const more = () => { if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage(); };
-  const loadMore = query.hasNextPage ? <button type="button" disabled={query.isFetchingNextPage} onClick={more} className="mx-auto mt-3 block min-h-11 rounded-full bg-muted px-5 text-sm font-bold">{query.isFetchingNextPage ? "Loading…" : "Load more reels"}</button> : null;
+  const loadMore = <AutoLoadMore hasMore={!!query.hasNextPage} loading={query.isFetchingNextPage} onLoad={() => query.fetchNextPage()} label="Loading more reels…" />;
 
   const addReel = profile?.username
     ? <Link to="/reels/new" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-black text-primary-foreground"><Video className="h-4 w-4" />Add Reel</Link>

@@ -1,3 +1,4 @@
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -663,7 +664,7 @@ function Feed() {
             );
           })}
         </div>
-        {feed.hasNextPage && <div className="text-center"><Button variant="outline" className="min-h-11" disabled={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>{feed.isFetchingNextPage ? 'Loading…' : 'Load more posts'}</Button></div>}
+        <AutoLoadMore hasMore={!!feed.hasNextPage} loading={feed.isFetchingNextPage} onLoad={() => feed.fetchNextPage()} label="Loading more posts…" />
         </div>
 
         {/* Right: discovery panels (inside the Discover drawer on smaller screens) */}

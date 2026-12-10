@@ -672,5 +672,7 @@
  "{{label}} pinned": "{{label}} angepinnt",
  "{{label}} unpinned": "{{label}} losgelöst",
  "{{label}} unread": "{{label}} ungelesen",
- "{{remaining}} XP to level {{next}}": "Noch {{remaining}} XP bis Level {{next}}"
+ "{{remaining}} XP to level {{next}}": "Noch {{remaining}} XP bis Level {{next}}",
+ "You save": "Du sparst",
+ "Buyer saves": "Käufer spart"
 }
