@@ -102,4 +102,9 @@ describe('profile photo posts', () => {
     expect(postPhotoProblem(Array(MAX_POST_PHOTOS + 1).fill(ok))).toMatch(/up to/);
     expect(postPhotoProblem([ok], MAX_POST_PHOTOS)).toMatch(/up to/);
   });
+  it('a photo post needs no words, but a words-only post does', async () => {
+    const { candidatePost } = await import('./personalProfileCandidate');
+    expect(personalPhotoPostInput.safeParse({ caption: '   ', audience: 'public', paths: [`${ME}/post-11111111-1111-4111-8111-111111111111.jpg`] }).success).toBe(true);
+    expect(candidatePost.safeParse({ caption: '   ', audience: 'public' }).success).toBe(false);
+  });
 });

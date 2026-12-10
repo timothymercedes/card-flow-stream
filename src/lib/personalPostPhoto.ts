@@ -1,4 +1,4 @@
-import { candidatePost } from './personalProfileCandidate';
+import { candidateMediaPost } from './personalProfileCandidate';
 import { z } from 'zod';
 
 // Client-safe rules for photos on a personal profile post. Each photo is uploaded to the member's
@@ -18,7 +18,7 @@ export function postPhotoPath(userId: string, fileId: string, extension: 'jpg' |
 export function postPhotoPathOwned(path: string, userId: string) {
   return PATH.test(path) && path.startsWith(`${userId}/`);
 }
-export const personalPhotoPostInput = candidatePost.extend({
+export const personalPhotoPostInput = candidateMediaPost.extend({
   paths: z.array(z.string().max(120).regex(PATH)).min(1).max(MAX_POST_PHOTOS),
 }).strict();
 export type PersonalPhotoPostInput = z.infer<typeof personalPhotoPostInput>;

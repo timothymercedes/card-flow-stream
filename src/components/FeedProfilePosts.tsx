@@ -1,3 +1,4 @@
+import { FeedCaption } from './FeedCaption';
 import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { FeedVideoItem } from './FeedPhotoItem';
 import { isFeedVideoUrl } from '@/lib/feedVideo';
@@ -75,7 +76,7 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
               </div>
             </div>
           ) : (
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm">{p.caption}</p>
+            <FeedCaption text={p.caption ?? ''} />
           )}
           {layout === 'posts' && p.image_url && (isFeedVideoUrl(p.image_url) ? <FeedVideoItem src={p.image_url} caption={p.caption ?? ''} /> : <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} />)}
           {p.image_url && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}

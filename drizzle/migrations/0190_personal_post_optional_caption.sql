@@ -1,0 +1,2 @@
+ALTER TABLE public.personal_social_posts DROP CONSTRAINT personal_social_posts_caption_check;
+ALTER TABLE public.personal_social_posts ADD CONSTRAINT personal_social_posts_caption_check CHECK (length(caption) <= 5000);

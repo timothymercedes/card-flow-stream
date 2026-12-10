@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { candidateIdentity, candidatePost, candidateMedia } from './personalProfileCandidate';
+import { candidateIdentity, candidateMediaPost, candidateMedia, POST_NEEDS_CONTENT } from './personalProfileCandidate';
 import { z } from 'zod';
 import { assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomization';
 import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
@@ -81,10 +81,16 @@ export const savePersonalIdentity = createServerFn({ method: 'POST' }).middlewar
     if (saved.username !== data.username || saved.display_name !== data.display_name || saved.bio !== data.bio || saved.audience !== data.audience) throw new Error('Saved identity could not be verified.');
     return saved;
   });
-export const savePersonalPost = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidatePost.parse(input))
+export const savePersonalPost = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateMediaPost.parse(input))
   .handler(async ({ data, context }) => {
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
     const { id, ...fields } = data;
+    // Words may be left out only on the caller's own post that already holds a photo or video.
+    if (!fields.caption) {
+      if (!id) throw new Error(POST_NEEDS_CONTENT);
+      const held = await context.supabase.from('personal_social_media').select('id', { count: 'exact', head: true }).eq('post_id', id).eq('user_id', context.userId);
+      if (held.error || !held.count) throw new Error(POST_NEEDS_CONTENT);
+    }
     if (id) return checked(await context.supabase.from('personal_social_posts').update(fields).eq('id', id).eq('user_id', context.userId).select('id').single());
     return checked(await context.supabase.from('personal_social_posts').insert({ ...fields, user_id: context.userId }).select('id').single());
   });
