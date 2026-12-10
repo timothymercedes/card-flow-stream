@@ -91,3 +91,5 @@
 - Private calls are one root-level PrivateCallProvider (src/components/calls): pages only call usePrivateCall().start or render CallButtons, so a call survives navigation and there is never more than one. It shows what the private_call_* functions report (countdown from the server clock, cooldown, who may be called) and never decides a limit itself. A chat call must never create a live show; the old Flex-room call button was removed for that reason (ChatCallCard stays only to render old call messages).
 
 - Long client-side lists (My Vault, storefront Shop) draw a batch and extend it with AutoLoadMore, never a Load/Show more button (owner rule); totals, search and filters always use the full list.
+
+- Post timestamps use PostTime from PageKit with date and local clock time, so mobile users never need hover to read when a post was published.

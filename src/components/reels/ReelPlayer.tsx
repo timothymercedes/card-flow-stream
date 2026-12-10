@@ -1,4 +1,5 @@
 import { SaveItemButton } from "@/components/SaveItemButton";
+import { PostTime } from "@/components/PageKit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, EyeOff, Loader2, MessageCircle, Pause, Play, Share2, Volume2, VolumeX, X } from "lucide-react";
@@ -77,6 +78,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, onHi
             {!reel.mine && <FollowButton userId={reel.userId} />}
             {reel.mine && <Link to="/post/$kind/$id" params={{ kind: "profile", id: reel.postId }} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-background/70 px-3 text-xs font-bold backdrop-blur hover:underline">Edit caption</Link>}
           </div>
+          <PostTime iso={reel.createdAt} className="mt-1 block text-xs text-foreground" />
           {reel.caption && <p className="pointer-events-auto mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-sm">{captionParts(reel.caption).map((p, i) => p.tag ? <Link key={i} to="/reels" search={{ tab: "categories", topic: `#${p.tag}` }} className="font-bold text-primary hover:underline">{p.text}</Link> : <span key={i}>{p.text}</span>)}</p>}
         </div>
         <div className="absolute bottom-6 right-2 flex flex-col items-center gap-2">

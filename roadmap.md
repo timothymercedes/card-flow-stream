@@ -1209,3 +1209,5 @@ The full profile/community corrections and private-calling roadmap remain author
 
 ### Post timestamps — Dec 10 2026
 - [ ] Show date and clock time across profile, feed, Community, shared posts and video previews; verify desktop and phone.
+
+- [ ] Configure @timmy013120 as the preferred testing account with admin, buyer and seller access and the same safe onboarding bypass; preserve payment and identity safeguards.

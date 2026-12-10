@@ -59,4 +59,3 @@
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI-install: src/lib/AGENTS.md
 
-- Post timestamps use PostTime from PageKit with date and local clock time, so mobile users never need hover to read when a post was published.
