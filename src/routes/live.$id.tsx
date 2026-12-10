@@ -96,6 +96,7 @@ import { UserActionsMenu } from "@/components/UserActionsMenu";
 import { TipCheckout } from "@/components/TipCheckout";
 import { PromoteCheckout } from "@/components/PromoteCheckout";
 import { PromotionCountdown } from "@/components/PromotionCountdown";
+import { PromoCountdown } from "@/components/PromoCountdown";
 import { AnimatedViewerCount } from "@/components/AnimatedViewerCount";
 import { SoldBanner } from "@/components/SoldBanner";
 import { HypeBurst } from "@/components/HypeBurst";
@@ -5058,6 +5059,7 @@ function LiveDetail() {
               </span>
             )}
             <PromotionCountdown activeUntil={(stream as any).promotion_active_until} />
+            {(stream as any).free_promotion_until && <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold">Free boost <PromoCountdown endsAt={(stream as any).free_promotion_until} short /></span>}
             {stream.current_condition && (
               <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
                 {stream.current_condition}

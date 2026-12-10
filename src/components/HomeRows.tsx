@@ -17,32 +17,37 @@ import { AVAILABILITY_COLUMNS, listingBuyable, type AvailabilityListing } from "
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useShuffleBucket } from "@/lib/shuffle";
 import { tx } from "@/lib/phase2Text";
+import { presentationCover, withPresentationCovers } from "@/lib/listingPresentation";
+import { PresentationCoverLabel } from "@/components/PresentationCover";
 
 export type HomeListingRow = AvailabilityListing & {
   id: string; title: string; category?: string | null; department?: string | null; image_url: string | null; seller_id: string | null; channel: string | null; created_at: string;
   price: number | null; buy_now_price: number | null; current_bid: number | null; starting_bid: number | null;
   is_auction: boolean | null; listing_type: string | null; accepts_offers: boolean | null; is_demo: boolean | null;
+  back_image_url?: string | null; product_details?: unknown; presentation_image_url?: string | null;
 };
 type Row = HomeListingRow;
-const COLUMNS = `${AVAILABILITY_COLUMNS},title,image_url,seller_id,channel,created_at,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,is_demo,category,department`;
+const COLUMNS = `${AVAILABILITY_COLUMNS},title,image_url,back_image_url,product_details,vault_card_id,seller_id,channel,created_at,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,is_demo,category,department`;
 /** Only what any visitor may see and buy right now: public, not a demo, not sold, closed or expired. */
 const shoppable = (rows: Row[], channel: string) => rows.filter((l) => l.channel === channel && l.is_demo !== true && isPublicListingVisible(l as never) && listingBuyable(l));
 
-function Picture({ src, alt }: { src: string | null; alt: string }) {
+function Picture({ src, alt, presentation = false }: { src: string | null; alt: string; presentation?: boolean }) {
   return (
-    <div className="aspect-square overflow-hidden bg-muted">
-      {src ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
+    <div className="relative aspect-square overflow-hidden bg-muted">
+      {src ? <img src={src} alt={presentation ? `${alt} — AI presentation` : alt} loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
         : <div className="flex h-full items-center justify-center"><Package className="h-7 w-7 text-primary/70" aria-hidden="true" /></div>}
+      {presentation && <PresentationCoverLabel />}
     </div>
   );
 }
 
 export function ListingCard({ l, promoted = false, methods = false, inert = false }: { l: Row & { boost_ends_at?: string }; promoted?: boolean; methods?: boolean; /** Sample cards open nothing. */ inert?: boolean }) {
   const display = getListingPriceDisplay(l as never, true);
+  const cover = presentationCover(l);
   const cls = "home-card group relative flex h-full min-w-0 flex-col overflow-hidden";
   const body = (
     <>
-      <Picture src={l.image_url} alt={l.title} />
+      <Picture src={cover?.url ?? l.image_url} alt={l.title} presentation={!!cover} />
       {promoted && <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-bold text-highlight ring-1 ring-highlight/50">{tx("Promoted")}</span>}
       <div className="flex flex-1 flex-col gap-1 p-3">
         <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{l.title}</p>
@@ -85,7 +90,8 @@ export function useTrendingMarket(enabled = true) {
       if (!ids.length) return { organic: [], paid: [], free: [] };
       const { data, error } = await supabase.from("listings").select(COLUMNS as "*").in("id", ids);
       if (error) throw new Error("Trending is unavailable.");
-      const byId = new Map(shoppable((data ?? []) as unknown as Row[], "marketplace").map((l) => [l.id, l]));
+      const rows = await withPresentationCovers(shoppable((data ?? []) as unknown as Row[], "marketplace"));
+      const byId = new Map(rows.map((l) => [l.id, l]));
       const pick = (list: string[]): PromotedRow[] => list.flatMap((id) => { const l = byId.get(id), end = ends.get(id); return l ? [end ? { ...l, boost_ends_at: end } : l] : []; });
       const paid = pick(paidIds), free = pick(freeIds);
       // The promoting sellers' own names and pictures, from the public profile projection only.
@@ -172,7 +178,7 @@ export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | und
       if (error) throw new Error("Listings are unavailable.");
       // Identical listings from one seller show once, at the earliest date. Cancelled history is not readable here yet
       // (see docs/development/recently-added-repost-investigation.md), so a cancel-and-repost needs the database step.
-      const rows = shoppable((data ?? []) as unknown as Row[], "marketplace");
+      const rows = await withPresentationCovers(shoppable((data ?? []) as unknown as Row[], "marketplace"));
       const keep = new Set(dropActiveDuplicates(rows.map((l) => ({ id: l.id, sellerId: l.seller_id, title: l.title, imageUrl: l.image_url, created_at: l.created_at }))).map((r) => r.id));
       return recentlyAdded(rows.filter((l) => keep.has(l.id)), 40);
     },
@@ -199,7 +205,8 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
         .gt("expires_at", new Date().toISOString()).eq("auction_status", "active")
         .order("created_at", { ascending: false }).limit(30);
       if (error) throw new Error("PB Hub is unavailable.");
-      return shoppable((data ?? []) as unknown as Row[], "pb_store").filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0);
+      const rows = await withPresentationCovers(shoppable((data ?? []) as unknown as Row[], "pb_store"));
+      return rows.filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0);
     },
   });
   const eligibleHub = (sample ?? q.data)?.filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department]));
@@ -213,9 +220,10 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
   return (
     <div className={HOME_ROW} data-testid="home-pb-hub">
       {items.map((p) => {
+        const cover = presentationCover(p);
         const body = (
           <>
-            <Picture src={p.image_url} alt={p.title} />
+            <Picture src={cover?.url ?? p.image_url} alt={p.title} presentation={!!cover} />
             <div className="flex flex-1 flex-col gap-1 p-3">
               <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5">{p.title}</p>
               <p className="text-sm font-black text-primary">${Number(p.buy_now_price ?? p.price ?? 0).toFixed(2)}</p>

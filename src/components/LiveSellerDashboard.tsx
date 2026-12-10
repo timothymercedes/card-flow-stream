@@ -23,6 +23,7 @@ import {
 import { BuyerOrderPopover } from "@/components/BuyerOrderPopover";
 import { useStreamPresence } from "@/hooks/useStreamPresence";
 import { toast } from "sonner";
+import { FreeLiveShowBoost } from "@/components/FreeLiveShowBoost";
 
 type Stats = {
   grossSales: number;
@@ -359,6 +360,8 @@ export function LiveSellerDashboard({
         <StatTile icon={Bookmark} label="Saves" value={String(stats.bookmarks)} onClick={() => setOpenStat("saves")} />
         <StatTile icon={CreditCard} label="Pending" value={String(stats.pendingPayments)} accent={stats.pendingPayments > 0 ? "ring-rose-500/30" : ""} onClick={() => { setCollapsed(false); setTab("pending"); }} />
       </div>
+
+      <FreeLiveShowBoost streamId={streamId} />
 
       {!collapsed && (
         <>

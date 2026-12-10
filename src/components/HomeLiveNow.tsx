@@ -1,5 +1,6 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
-import { rankLiveShows } from "@/lib/liveShowRanking";
+import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
+import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -13,9 +14,9 @@ import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from "@/lib/liveStreamAccess";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
-import { tx } from "@/lib/phase2Text";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null; promotion_active_until?: string | null };
+export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null; promotion_active_until?: string | null; free_promotion_until?: string | null };
 
 function Thumb({ src, alt }: { src: string | null; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -31,11 +32,13 @@ function Thumb({ src, alt }: { src: string | null; alt: string }) {
 /** Homepage Live Now: public Live Auctions and Flex Live sessions streaming right now, the member's interests first. */
 export type LiveSample = { streams: Stream[]; viewers: Record<string, number>; hosts: Record<string, string> };
 export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { interests: string[]; limit?: number; onEmpty?: (empty: boolean) => void; /** Development-only sample content for layout review. */ sample?: LiveSample | undefined }) {
+  useTxLanguage();
   const { preferences } = useDiscoveryPreferences();
   const [all, setAll] = useState<Stream[]>([]);
   const [state, setState] = useState<"pending" | "ready" | "error">("pending");
   const [tick, setTick] = useState(0);
   const bucket = useShuffleBucket();
+  const promotionNow = useExpiryTick(all.flatMap(s => [s.promotion_active_until, s.free_promotion_until]));
   const interestKey = interests.join(",");
   useEffect(() => {
     let cancelled = false;
@@ -56,8 +59,8 @@ export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { intere
     const wanted = preferences.enabled && interestKey ? interestKey.split(",") : [];
     const shuffled = shuffleBy(all.filter(s => discoveryAllowed(preferences, s.title, [s.category])), bucket);
     // Running paid promotions first, then free ones; the member's interests order the unpromoted shows.
-    return rankLiveShows(shuffled, Date.now(), (a, b) => Number(wanted.includes(b.category ?? "")) - Number(wanted.includes(a.category ?? ""))).slice(0, limit);
-  }, [all, bucket, interestKey, limit, preferences]);
+    return rankLiveShows(shuffled, promotionNow, (a, b) => Number(wanted.includes(b.category ?? "")) - Number(wanted.includes(a.category ?? ""))).slice(0, limit);
+  }, [all, bucket, interestKey, limit, preferences, promotionNow]);
   const ids = streams.map((s) => s.id).join(",");
   const viewers = useQuery({ queryKey: ["home-live-viewers", ids], enabled: streams.length > 0 && !sample, refetchInterval: 30_000, queryFn: async () => {
     const result = await supabase.rpc("live_stream_viewer_counts", { _stream_ids: ids.split(",") });
@@ -81,6 +84,7 @@ export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { intere
             <div className="relative aspect-video overflow-hidden bg-muted">
               <Thumb src={s.thumbnail_url} alt={s.title} />
               <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />{flex ? tx("FLEX LIVE") : tx("LIVE AUCTION")}</span>
+              {showTier(s, promotionNow) !== "organic" && <PromoCountdown endsAt={showTier(s, promotionNow) === "paid" ? s.promotion_active_until : s.free_promotion_until} prefix={showTier(s, promotionNow) === "paid" ? tx("Paid boost") : tx("Free boost")} className="absolute bottom-2 left-2 rounded-full bg-background/90 px-2 py-1" />}
               <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold"><Users className="h-3 w-3" aria-hidden="true" />{watching(s.id)}</span>
             </div>
             <div className="flex flex-1 flex-col gap-1.5 p-3">

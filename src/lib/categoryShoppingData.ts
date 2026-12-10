@@ -2,9 +2,10 @@ import { queryOptions } from '@tanstack/react-query';
 import { departmentStreamsMatch, shoppingDepartment, subcategoryFilters } from './categoryShoppingConfig';
 import type { ProductDetails } from './marketplaceDepartments';
 import { AVAILABILITY_COLUMNS, keepBuyable, type AvailabilityListing } from './listingAvailability';
+import { mergePresentationCovers, presentationMap } from './listingPresentation';
 
 export type ShoppingListing = {
-  id: string; title: string; description: string | null; image_url: string | null; seller_id: string;
+  id: string; title: string; description: string | null; image_url: string | null; presentation_image_url?: string | null; seller_id: string;
   category: string; department: string; product_details: ProductDetails;
   price: number | null; starting_bid: number | null; current_bid: number | null; buy_now_price: number | null;
   is_auction: boolean; listing_type: string; accepts_offers: boolean; created_at: string;
@@ -41,7 +42,13 @@ async function buyableCatalog(department: string, search: ShoppingSearch, limit 
   if (!result.items.length) return result;
   const ids = result.items.map(l => `"${l.id}"`).join(',');
   const states = await publicRead<AvailabilityListing[]>(`listings?select=${AVAILABILITY_COLUMNS}&id=in.(${ids})`);
-  const items = keepBuyable(result.items, states);
+  const available = keepBuyable(result.items, states);
+  // Optional presentation covers never block shopping; the authentic-photo listings remain if this read fails.
+  let items = available;
+  try {
+    const covers = await publicRead<Array<{ listing_id: string; image_url: string }>>('rpc/public_listing_presentation', { _listing_ids: available.map(l => l.id) });
+    items = mergePresentationCovers(available, presentationMap(covers));
+  } catch { /* authentic photos already loaded */ }
   return { items, total: Math.max(items.length, result.total - (result.items.length - items.length)) };
 }
 

@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { ProductDetails } from './marketplaceDepartments';
 import { AVAILABILITY_COLUMNS, keepBuyable, type AvailabilityListing } from './listingAvailability';
+import { withPresentationCovers } from './listingPresentation';
 
 /** Fresh availability for a page of results; a failed read hides the page rather than showing items that may be gone. */
 export async function readAvailability(ids: string[]): Promise<AvailabilityListing[]> {
@@ -18,6 +19,7 @@ export async function searchMarketplace(q = '', department = 'all', filters: Pro
   const result = data as unknown as { items: Record<string, any>[]; total: number };
   // The search itself does not yet leave out closed or sold-out listings (database correction prepared in
   // release-candidates/listing-availability); until it is applied every result is rechecked here.
-  const items: Record<string, any>[] = keepBuyable(result.items as Array<Record<string, any> & { id: string }>, await readAvailability(result.items.map((i) => String(i['id']))));
-  return { items, total: Math.max(items.length, result.total - (result.items.length - items.length)) };
+  const available: Array<Record<string, any> & { id: string }> = keepBuyable(result.items as Array<Record<string, any> & { id: string }>, await readAvailability(result.items.map((i) => String(i['id']))));
+  const items = await withPresentationCovers(available);
+  return { items: items as any[], total: Math.max(items.length, result.total - (result.items.length - items.length)) };
 }

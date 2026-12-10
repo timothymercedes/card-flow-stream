@@ -6728,6 +6728,65 @@ export type Database = {
           },
         ]
       }
+      live_show_boost_settings: {
+        Row: {
+          allowance_per_week: number
+          duration_minutes: number
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allowance_per_week?: number
+          duration_minutes?: number
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allowance_per_week?: number
+          duration_minutes?: number
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      live_show_free_boosts: {
+        Row: {
+          created_at: string
+          duration_minutes: number
+          ends_at: string
+          id: string
+          seller_id: string
+          starts_at: string
+          stream_id: string
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          duration_minutes: number
+          ends_at: string
+          id?: string
+          seller_id: string
+          starts_at: string
+          stream_id: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          duration_minutes?: number
+          ends_at?: string
+          id?: string
+          seller_id?: string
+          starts_at?: string
+          stream_id?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       live_stage_layouts: {
         Row: {
           h: number
@@ -6897,6 +6956,7 @@ export type Database = {
           ended_at: string | null
           ends_at: string | null
           flex_extended_until: string | null
+          free_promotion_until: string | null
           id: string
           inactivity_auto_end_after: string | null
           inactivity_warning_at: string | null
@@ -7007,6 +7067,7 @@ export type Database = {
           ended_at?: string | null
           ends_at?: string | null
           flex_extended_until?: string | null
+          free_promotion_until?: string | null
           id?: string
           inactivity_auto_end_after?: string | null
           inactivity_warning_at?: string | null
@@ -7116,6 +7177,7 @@ export type Database = {
           ended_at?: string | null
           ends_at?: string | null
           flex_extended_until?: string | null
+          free_promotion_until?: string | null
           id?: string
           inactivity_auto_end_after?: string | null
           inactivity_warning_at?: string | null
@@ -14891,6 +14953,7 @@ export type Database = {
     }
     Functions: {
       _assert_owner: { Args: Record<PropertyKey, never>; Returns: undefined }
+      _bazaar_vault_acquire: { Args: { _order_id: string }; Returns: number }
       _buyer_signal_weight: { Args: { _kind: string }; Returns: number }
       _chat_group_actor: { Args: Record<PropertyKey, never>; Returns: string }
       _chat_group_invite: {
@@ -15513,6 +15576,10 @@ export type Database = {
         Args: { _roles: string[]; _store: string; _uid: string }
         Returns: boolean
       }
+      bazaar_vault_ownership_repair: {
+        Args: { _order_id: string }
+        Returns: number
+      }
       bump_combo_streak: {
         Args: { _stream_id: string }
         Returns: {
@@ -15646,6 +15713,25 @@ export type Database = {
           streak: number
           xp_awarded: number
         }[]
+      }
+      claim_free_live_show_boost: {
+        Args: { _stream_id: string }
+        Returns: {
+          created_at: string
+          duration_minutes: number
+          ends_at: string
+          id: string
+          seller_id: string
+          starts_at: string
+          stream_id: string
+          week_start: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "live_show_free_boosts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       claim_reward: {
         Args: {
@@ -16345,6 +16431,10 @@ export type Database = {
         Args: { _order_id: string; _viewer: string }
         Returns: string
       }
+      live_show_free_boost_status: {
+        Args: { _stream_id: string }
+        Returns: Json
+      }
       live_stream_viewer_counts: {
         Args: { _stream_ids: string[] }
         Returns: {
@@ -16674,6 +16764,22 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      owner_set_live_show_boost_settings: {
+        Args: { _allowance: number; _duration_minutes: number }
+        Returns: {
+          allowance_per_week: number
+          duration_minutes: number
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "live_show_boost_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       owner_time_corrections: { Args: { _status?: string }; Returns: Json[] }
       owner_time_decide: {
         Args: { _approve: boolean; _correction: string; _note: string }
@@ -16756,6 +16862,13 @@ export type Database = {
         Returns: number
       }
       public_listing_boosts: { Args: { _department?: string }; Returns: Json }
+      public_listing_presentation: {
+        Args: { _listing_ids: string[] }
+        Returns: {
+          image_url: string
+          listing_id: string
+        }[]
+      }
       public_profile_by_username: {
         Args: { _username: string }
         Returns: {

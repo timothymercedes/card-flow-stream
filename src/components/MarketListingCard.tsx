@@ -4,6 +4,8 @@ import { ArrowLeftRight, Clock, Eye, ImageIcon } from "lucide-react";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { listingChips } from "@/lib/listingChips";
+import { presentationCover } from "@/lib/listingPresentation";
+import { PresentationCoverLabel } from "@/components/PresentationCover";
 
 export function timeLeft(iso: string | null | undefined) {
   if (!iso) return null;
@@ -25,16 +27,18 @@ export function MarketListingCard({ listing: l, onQuickView }: { listing: any; o
   const chips = listingChips(l, 2);
   const seller = l.storefront_name || (l.storefront_username ? `@${l.storefront_username}` : null);
   const kind = l.is_auction ? "Auction" : display.kind === "trade" ? "Trade" : display.kind === "offer" ? "Offers" : "Buy now";
+  const cover = presentationCover(l);
 
   return (
     <div className="group relative min-w-0 overflow-hidden rounded-xl bg-card shadow-[var(--shadow-card)] ring-1 ring-border/60 transition hover:ring-primary/50">
       <Link to="/market/$id" params={{ id: l.id }} className="block focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
         <div className="relative aspect-[4/5] overflow-hidden bg-muted/60">
-          {l.image_url ? (
-            <img src={l.image_url} loading="lazy" decoding="async" alt={l.title} className="h-full w-full object-contain p-2" />
+          {cover || l.image_url ? (
+            <img src={cover?.url ?? l.image_url} loading="lazy" decoding="async" alt={cover ? `${l.title} — AI presentation` : l.title} className="h-full w-full object-contain p-2" />
           ) : (
             <div className="flex h-full items-center justify-center"><ImageIcon className="h-8 w-8 text-muted-foreground" /></div>
           )}
+          {cover && <PresentationCoverLabel />}
           <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
             {(l.sponsored || l.promoted) && <span data-testid="promoted-label" className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">{l.promoted ? "Promoted" : "Sponsored"}</span>}
             <span className="rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-bold text-foreground ring-1 ring-border/60">{kind}</span>

@@ -14,7 +14,8 @@ import { MoreFromSeller } from "@/components/MoreFromSeller";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
 import { timeLeft } from "@/components/MarketListingCard";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
-import { listingGallery } from "@/lib/listingPhotos";
+import { galleryWithPresentation } from "@/lib/listingPresentation";
+import { PresentationCoverLabel } from "@/components/PresentationCover";
 import { listingChips } from "@/lib/listingChips";
 import { categoryLabel } from "@/lib/listingCategories";
 
@@ -36,7 +37,8 @@ export function MarketQuickView({ listing, open, onOpenChange }: {
 
 function QuickViewBody({ listing, close }: { listing: any; close: () => void }) {
   const [photoIdx, setPhotoIdx] = useState(0);
-  const gallery = listingGallery(listing);
+  const galleryView = galleryWithPresentation(listing);
+  const gallery = galleryView.entries;
   const display = getListingPriceDisplay(listing);
   const remain = timeLeft(listing.is_auction ? listing.auction_ends_at : listing.expires_at);
   const soldOut = !listing.is_auction && Number(listing.sold_count ?? 0) >= Number(listing.quantity ?? 1);
@@ -44,7 +46,8 @@ function QuickViewBody({ listing, close }: { listing: any; close: () => void }) 
   const hasPrice = display.kind === "price";
   const primary = soldOut ? "View listing" : listing.is_auction ? "Place a bid" : hasPrice ? "Buy now" : display.kind === "trade" ? "Propose a trade" : "Make an offer";
   const offerToo = !soldOut && !listing.is_auction && hasPrice && listing.accepts_offers;
-  const shown = gallery[Math.min(photoIdx, Math.max(gallery.length - 1, 0))];
+  const shownIndex = Math.min(photoIdx, Math.max(gallery.length - 1, 0));
+  const shown = gallery[shownIndex];
 
   return (
     <div className="overflow-y-auto overscroll-contain">
@@ -52,10 +55,11 @@ function QuickViewBody({ listing, close }: { listing: any; close: () => void }) 
         <div className="bg-muted/60 p-3">
           <div className="relative aspect-[4/5] overflow-hidden rounded-lg">
             {shown ? (
-              <img src={shown} alt={listing.title} className="h-full w-full object-contain" />
+              <img src={shown} alt={shownIndex === galleryView.coverIndex ? `${listing.title} — AI presentation` : `${listing.title} — authentic item photo ${shownIndex + 1}`} className="h-full w-full object-contain" />
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No photo yet</div>
             )}
+            {shownIndex === galleryView.coverIndex && <PresentationCoverLabel />}
             {soldOut && (
               <div className="absolute inset-0 flex items-center justify-center bg-background/70">
                 <span className="rounded-full bg-destructive px-4 py-1.5 text-sm font-extrabold text-destructive-foreground">Sold out</span>
@@ -65,7 +69,7 @@ function QuickViewBody({ listing, close }: { listing: any; close: () => void }) 
           {gallery.length > 1 && (
             <div className="mt-2 flex gap-2 overflow-x-auto" role="list" aria-label="Listing photos">
               {gallery.map((g, i) => (
-                <button key={g} type="button" role="listitem" aria-label={`Show photo ${i + 1}`} onClick={() => setPhotoIdx(i)}
+                <button key={g} type="button" role="listitem" aria-label={i === galleryView.coverIndex ? 'Show AI presentation cover' : `Show authentic photo ${i + 1}`} onClick={() => setPhotoIdx(i)}
                   className={`h-14 w-14 shrink-0 overflow-hidden rounded-md bg-card ring-2 ${i === photoIdx ? "ring-primary" : "ring-transparent"}`}>
                   <img src={g} alt="" loading="lazy" className="h-full w-full object-cover" />
                 </button>

@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Rocket as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
+import { LiveShowBoostSettings } from "@/components/LiveShowBoostSettings";
 
 export const Route = createFileRoute("/admin/boosts")({
-  head: () => ({ meta: [{ title: "Listing Boosts — Admin" }, { name: "description", content: "Configure listing boost packages and feed limits." }] }),
+  head: () => ({ meta: [{ title: "Promotion Boosts — Admin" }, { name: "description", content: "Configure listing packages and the Owner's weekly live-show boost allowance." }, { property: "og:title", content: "Promotion Boosts — Admin" }, { property: "og:description", content: "Review listing and live-show promotion settings." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Page,
 });
 
@@ -20,6 +21,7 @@ type Pkg = { key: string; hours: number; cents: number; weight: number };
 function Page() {
   const { user } = useAuth();
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [owner, setOwner] = useState(false);
   const [s, setS] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
@@ -34,7 +36,7 @@ function Page() {
   useEffect(() => {
     if (!user) return;
     void Promise.all([supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }), supabase.rpc("has_role", { _user_id: user.id, _role: "owner" })])
-      .then(([a, o]) => { const ok = !!(a.data || o.data); setAllowed(ok); if (ok) void load(); });
+      .then(([a, o]) => { const ok = !!(a.data || o.data); setOwner(!!o.data); setAllowed(ok); if (ok) void load(); });
   }, [user?.id]);
 
   async function save() {
@@ -90,8 +92,9 @@ function Page() {
           </div>
           <Button onClick={() => void save()} disabled={saving}>Save settings</Button>
         </Card>
+        <LiveShowBoostSettings owner={owner} />
         <Card className="p-4">
-          <h2 className="mb-2 text-sm font-bold">Recent boosts</h2>
+          <h2 className="mb-2 text-sm font-bold">Recent listing boosts</h2>
           {rows.length === 0 ? <p className="text-xs text-muted-foreground">No boosts yet.</p> : (
             <ul className="divide-y divide-border text-xs">
               {rows.map((r) => {

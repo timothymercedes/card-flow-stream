@@ -1282,6 +1282,41 @@
       "when": 1796865685370,
       "tag": "0182_live_test_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796866946269,
+      "tag": "0183_bazaar_vault_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1796867188526,
+      "tag": "0184_listing_presentation_covers",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1796867553124,
+      "tag": "0185_weekly_free_live_show_boosts",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1796867599965,
+      "tag": "0186_optimize_live_show_boost_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796867847243,
+      "tag": "0187_restrict_presentation_covers_to_ai",
+      "breakpoints": true
     }
   ]
 }

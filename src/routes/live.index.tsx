@@ -1,5 +1,6 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
-import { rankLiveShows } from "@/lib/liveShowRanking";
+import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
+import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -19,10 +20,11 @@ import { BookmarkButton } from "@/components/BookmarkButton";
 import { InternationalBadge } from "@/components/InternationalBadge";
 import { Button } from '@/components/ui/button';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
+import { tx, useTxLanguage } from '@/lib/phase2Text';
 
 export const Route = createFileRoute("/live/")({ component: LiveList,head:()=>({meta:[{title:'Discover Live — PullBid Live'},{name:'description',content:'Watch, shop, bid and connect in real time: live shows and upcoming streams on PullBid Live.'},{property:'og:title',content:'Discover Live — PullBid Live'},{property:'og:description',content:'Browse live auctions and upcoming shows without demo activity counted as real broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
 
-type Stream = { id: string; title: string; thumbnail_url: string | null; current_bid: number; ends_at: string | null; category: string | null; seller_id: string; stream_type?: string | null; tcg_tags?: string[] | null; ships_internationally?: boolean | null; promotion_active_until?: string | null };
+type Stream = { id: string; title: string; thumbnail_url: string | null; current_bid: number; ends_at: string | null; category: string | null; seller_id: string; stream_type?: string | null; tcg_tags?: string[] | null; ships_internationally?: boolean | null; promotion_active_until?: string | null; free_promotion_until?: string | null };
 type Show = {
   id: string; seller_id: string; seller_username: string; title: string;
   description: string | null; thumbnail_url: string | null; category: string | null;
@@ -58,12 +60,14 @@ function StreamCountdown({ endsAt }: { endsAt: string }) {
 }
 
 function LiveList() {
+  useTxLanguage();
   const { user, profile } = useAuth();
   const { preferences } = useDiscoveryPreferences();
   const [tab, setTab] = useState<"live" | "scheduled" | "following" | "popular">("live");
   const [streams, setStreams] = useState<Stream[]>([]);
   const [liveLoading, setLiveLoading] = useState(true);
   const [liveError, setLiveError] = useState(false);
+  const promotionNow = useExpiryTick(streams.flatMap(s => [s.promotion_active_until, s.free_promotion_until]));
   const [viewerCounts, setViewerCounts] = useState<Record<string, number>>({});
   const [shows, setShows] = useState<Show[]>([]);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -134,8 +138,8 @@ function LiveList() {
     if (tab === "following") return filteredStreams.filter((s) => followingIds?.includes(s.seller_id));
     const byViewers = (a: Stream, b: Stream) => (viewerCounts[b.id] || 0) - (viewerCounts[a.id] || 0);
     // Running paid promotions first, then free ones, then the rest; an ended promotion ranks nothing.
-    return rankLiveShows(filteredStreams, Date.now(), tab === "popular" ? byViewers : undefined);
-  }, [tab, filteredStreams, followingIds, viewerCounts]);
+    return rankLiveShows(filteredStreams, promotionNow, tab === "popular" ? byViewers : undefined);
+  }, [tab, filteredStreams, followingIds, viewerCounts, promotionNow]);
   const liveByCategory = useMemo(() => {
     const m = new Map<string, number>();
     streams.forEach((s) => { if (s.category) m.set(s.category, (m.get(s.category) ?? 0) + 1); });
@@ -205,6 +209,7 @@ function LiveList() {
           <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold tabular-nums backdrop-blur">
             <Users className="h-2.5 w-2.5" />{viewerCounts[s.id] || 0}
           </div>
+          {showTier(s, promotionNow) !== "organic" && <PromoCountdown endsAt={showTier(s, promotionNow) === "paid" ? s.promotion_active_until : s.free_promotion_until} prefix={showTier(s, promotionNow) === "paid" ? tx("Paid boost") : tx("Free boost")} className="absolute bottom-2 left-2 rounded-full bg-background/90 px-2 py-1" />}
           {s.ends_at && (
             <div className="absolute bottom-2 right-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold tabular-nums backdrop-blur">
               <StreamCountdown endsAt={s.ends_at} />
@@ -390,6 +395,7 @@ function LiveList() {
                     <div className="relative aspect-video overflow-hidden rounded-xl bg-muted ring-1 ring-highlight/50">
                       {featured.thumbnail_url ? <img src={featured.thumbnail_url} fetchPriority="high" className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-primary/25 via-card to-highlight/25"><Radio className="h-12 w-12 text-live" /></div>}
                       <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-1 text-xs font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />LIVE</span>
+                      {showTier(featured, promotionNow) !== "organic" && <PromoCountdown endsAt={showTier(featured, promotionNow) === "paid" ? featured.promotion_active_until : featured.free_promotion_until} prefix={showTier(featured, promotionNow) === "paid" ? tx("Paid boost") : tx("Free boost")} className="absolute bottom-2 left-2 rounded-full bg-background/90 px-2 py-1" />}
                     </div>
                     <div className="min-w-0 space-y-2">
                       <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-highlight">Featured stream</p>

@@ -40,7 +40,8 @@ import { ShareButton } from "@/components/ShareButton";
 import { Button } from '@/components/ui/button';
 import { detailReadState, detailRefreshState, type DetailReadState } from '@/lib/stabilization';
 import { marketplaceMethods } from '@/lib/marketplaceMethods';
-import { listingGallery } from "@/lib/listingPhotos";
+import { galleryWithPresentation, readPresentationCovers } from "@/lib/listingPresentation";
+import { PresentationCoverLabel } from "@/components/PresentationCover";
 import { CertificateVerification } from '@/components/CertificateVerification';
 import { CERT_GRADERS, type CertificateGrader } from '@/lib/grading';
 
@@ -159,14 +160,15 @@ function ListingDetail() {
       return;
     }
     {
-      const [{ data: sRows }, { data: bs }, { data: os }, { data: sc }] = await Promise.all([
+      const [{ data: sRows }, { data: bs }, { data: os }, { data: sc }, covers] = await Promise.all([
         (supabase.rpc as any)("public_profiles_by_ids", { _ids: [l.seller_id] }),
         l.saved_sold_detail ? Promise.resolve({ data: [] }) : supabase.from("listing_bids").select("*").eq("listing_id", id).order("created_at", { ascending: false }),
         l.saved_sold_detail ? Promise.resolve({ data: [] }) : supabase.from("offers").select("*").eq("listing_id", id).order("created_at", { ascending: false }),
         (supabase.rpc as any)("seller_country", { _seller_id: l.seller_id }),
+        readPresentationCovers([l.id]).catch(() => ({} as Record<string, string>)),
       ]);
       if (version !== loadVersion.current) return;
-      setListing(l);
+      setListing(covers[l.id] ? { ...l, presentation_image_url: covers[l.id] } : l);
       if (l?.id && l.title) recordViewed(user?.id, { kind: "product", id: String(l.id), title: String(l.title), image: typeof l.image_url === "string" ? l.image_url : null });
       setReadState('ready');
       setSeller((sRows && sRows[0]) || null);
@@ -357,7 +359,9 @@ function ListingDetail() {
   useHashHighlight(readState === 'ready' && listing ? offers : null, offerTarget);
   if (readState !== 'ready' || !listing || listing.id !== id) return <div className="flex min-h-screen items-center justify-center bg-background px-4 text-center"><div aria-live="polite"><h1 className="text-xl font-bold">{readState === 'pending' ? 'Loading listing…' : readState === 'error' ? 'Listing could not be loaded' : 'Listing unavailable'}</h1>{readState !== 'pending' && <><p className="mt-2 text-sm text-muted-foreground">{readState === 'error' ? 'Please try again.' : 'This item is not available for public shopping.'}</p>{readState === 'error' && <Button className="mt-4" onClick={() => void load()}>Try again</Button>}<Button asChild variant="outline" className="mt-4 ml-2"><Link to="/market">Browse Marketplace</Link></Button></>}</div></div>;
 
-  const gallery = listingGallery(listing);
+  const galleryView = galleryWithPresentation(listing);
+  const gallery = galleryView.entries;
+  const shownPhotoIndex = Math.min(photoIdx, Math.max(gallery.length - 1, 0));
   const isSeller = user?.id === listing.seller_id;
   const methodState = marketplaceMethods(listing, bids.length, now);
   const hasBuyNowPrice = methodState.buyPrice > 0;
@@ -375,9 +379,10 @@ function ListingDetail() {
     <div className="mx-auto min-h-screen max-w-md bg-background pb-8">
       {ackHook.modal}
       <div className="relative aspect-square bg-muted">
-        {gallery.length ? <img src={gallery[Math.min(photoIdx, gallery.length - 1)]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-contain" alt={listing.title} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
+        {gallery.length ? <img src={gallery[shownPhotoIndex]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-contain" alt={shownPhotoIndex === galleryView.coverIndex ? `${listing.title} — AI presentation` : `${listing.title} — authentic item photo ${shownPhotoIndex + 1}`} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
+        {shownPhotoIndex === galleryView.coverIndex && <PresentationCoverLabel />}
       </div>
-      {gallery.length > 1 && <div className="flex gap-2 overflow-x-auto px-4 pt-3" role="list" aria-label="Listing photos">{gallery.map((g, i) => <button key={g} type="button" role="listitem" aria-label={`Show photo ${i + 1}`} onClick={() => setPhotoIdx(i)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md ring-2 ${i === photoIdx ? "ring-primary" : "ring-transparent"}`}><img src={g} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
+      {gallery.length > 1 && <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-3" role="list" aria-label="Item photos and presentation cover">{gallery.map((g, i) => <button key={g} type="button" role="listitem" aria-label={i === galleryView.coverIndex ? 'Show AI presentation cover' : `Show authentic photo ${i + 1}`} onClick={() => setPhotoIdx(i)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md ring-2 ${i === shownPhotoIndex ? "ring-primary" : "ring-transparent"}`}><img src={g} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
       <div className="px-4 py-4">
         <h1 className="text-xl font-bold flex items-center gap-2">
           <span className="min-w-0 flex-1 break-words">{listing.title}</span>
