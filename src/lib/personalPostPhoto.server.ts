@@ -16,6 +16,8 @@ export type PhotoPostPorts = {
   savePost(fields: { caption: string; audience: string; collectible_id: string | null }, id?: string): Promise<string>;
   /** Attaches every photo in one step: all of them or none. */
   attach(postId: string, paths: string[]): Promise<boolean>;
+  /** Roll back only this attempt's new photo bindings, never existing photos. */
+  detach(postId: string, paths: string[]): Promise<boolean>;
   removePost(id: string): Promise<void>;
 };
 export type PhotoPostResult = { ok: true; id: string } | { ok: false; reason: string };
@@ -44,7 +46,10 @@ export async function publishPhotoPost(ports: PhotoPostPorts, userId: string, da
   const fields = { caption: data.caption, audience: data.audience, collectible_id: data.collectible_id };
   if (data.id) {
     if (!(await ports.attach(data.id, paths))) return refuse("Your photos couldn't be added. Nothing was changed — please try again.");
-    await ports.savePost(fields, data.id);
+    try { await ports.savePost(fields, data.id); } catch {
+      if (await ports.detach(data.id, paths)) return refuse("Your post changes couldn't be saved. Your new photos were not added — please try again.");
+      return { ok: false, reason: "Your post changes couldn't be confirmed. Refresh the post before trying again." };
+    }
     return { ok: true, id: data.id };
   }
   let id: string;

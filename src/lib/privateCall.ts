@@ -8,6 +8,26 @@ export type CallHistoryRow = {
 };
 export type CallOutcome = 'outgoing' | 'incoming' | 'missed' | 'declined' | 'cancelled' | 'unanswered' | 'completed' | 'ongoing';
 
+/** An invitation is displayable only while the server-stamped ring window is open. */
+export function currentCallInvitation(ring: { my_status: string; silenced: boolean; ring_expires_at: string | null }, nowMs: number): boolean {
+  if (ring.my_status === 'joined') return true;
+  return ring.my_status === 'ringing' && !ring.silenced && (secondsLeft(ring.ring_expires_at, nowMs) ?? 0) > 0;
+}
+
+/** A slow read from another account, or an older read, must never reopen a dismissed invitation. */
+export function currentCallRead(owner: string | null, viewer: string | null, request: number, latest: number): boolean {
+  return owner !== null && owner === viewer && request === latest;
+}
+
+/** Push delivery must expire with the invitation, or sooner if the call's own clock ends. */
+export function privateCallPushExpiry(status: string, endsAt: string | null, ringExpiresAt: string | null, nowMs: number): string | null {
+  if (status !== 'ringing' && status !== 'active') return null;
+  const ringEnd = ringExpiresAt ? Date.parse(ringExpiresAt) : NaN;
+  const callEnd = endsAt ? Date.parse(endsAt) : Infinity;
+  const end = Math.min(ringEnd, callEnd);
+  return Number.isFinite(end) && end > nowMs ? new Date(end).toISOString() : null;
+}
+
 /** Seconds left on a call, by the server's clock; never negative. */
 export function secondsLeft(endsAt: string | null | undefined, serverNowMs: number): number | null {
   if (!endsAt) return null;

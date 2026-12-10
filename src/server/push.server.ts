@@ -31,7 +31,7 @@ async function configure(): Promise<boolean> {
   }
 }
 
-type Payload = { title: string; body: string; url?: string; tag?: string };
+type Payload = { title: string; body: string; url?: string; tag?: string; callId?: string; expiresAt?: string };
 export type NotifyCategory = "live" | "bids" | "orders" | "social" | "seller" | "system";
 
 /**
@@ -84,9 +84,12 @@ export async function sendPushToUsers(
 
   await Promise.all(webSubs.map(async (s) => {
     try {
+      const ttl = payload.expiresAt ? Math.ceil((Date.parse(payload.expiresAt) - Date.now()) / 1000) : null;
+      if (ttl !== null && (!Number.isFinite(ttl) || ttl <= 0)) return;
       await webpushMod.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth_key } },
         JSON.stringify(payload),
+        ...(ttl === null ? [] : [{ TTL: ttl, urgency: 'high' }]),
       );
       sent++;
       successEndpoints.push(s.endpoint);

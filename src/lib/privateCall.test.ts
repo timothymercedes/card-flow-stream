@@ -1,8 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { callMessage, callOutcome, clampToScreen, clock, cooldownParts, gridColumns, secondsLeft, warningAt } from './privateCall';
+import { callMessage, callOutcome, clampToScreen, clock, cooldownParts, currentCallInvitation, currentCallRead, gridColumns, privateCallPushExpiry, secondsLeft, warningAt } from './privateCall';
 
 const ME = 'me', OTHER = 'other';
 const row = (over: Partial<Parameters<typeof callOutcome>[0]>) => ({ status: 'ended', end_reason: 'completed' as const, created_by: ME, my_status: 'left', i_joined: true, connected_at: '2026-12-10T00:00:00Z', ...over });
+
+describe('private call invitation freshness', () => {
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  const ring = { my_status: 'ringing', silenced: false, ring_expires_at: '2026-12-10T00:00:45Z' };
+  it('stops displaying the incoming call after its 45-second window', () => {
+    expect(currentCallInvitation(ring, now + 44_000)).toBe(true);
+    expect(currentCallInvitation(ring, now + 45_000)).toBe(false);
+  });
+  it('does not ring silenced or already declined invitations', () => {
+    expect(currentCallInvitation({ ...ring, silenced: true }, now)).toBe(false);
+    expect(currentCallInvitation({ ...ring, my_status: 'declined' }, now)).toBe(false);
+    expect(currentCallInvitation({ ...ring, ring_expires_at: null }, now)).toBe(false);
+  });
+  it('keeps a joined call available for rejoining without restarting its ring', () => {
+    expect(currentCallInvitation({ ...ring, my_status: 'joined' }, now + 46_000)).toBe(true);
+  });
+  it('ignores a late result from another account', () => {
+    expect(currentCallRead(ME, OTHER, 1, 1)).toBe(false);
+    expect(currentCallRead(ME, null, 1, 1)).toBe(false);
+    expect(currentCallRead(ME, ME, 1, 1)).toBe(true);
+  });
+  it('ignores a late result superseded by an answer or cancellation read', () => {
+    expect(currentCallRead(ME, ME, 1, 2)).toBe(false);
+    expect(currentCallRead(ME, ME, 2, 2)).toBe(true);
+  });
+  it('never sends a push for an ended call or expired invitation', () => {
+    expect(privateCallPushExpiry('ended', null, ring.ring_expires_at, now)).toBeNull();
+    expect(privateCallPushExpiry('ringing', null, ring.ring_expires_at, now + 45_000)).toBeNull();
+    expect(privateCallPushExpiry('ringing', null, 'invalid', now)).toBeNull();
+  });
+  it('expires delivery at the earlier of the invitation and call deadline', () => {
+    expect(privateCallPushExpiry('ringing', null, ring.ring_expires_at, now)).toBe('2026-12-10T00:00:45.000Z');
+    expect(privateCallPushExpiry('active', '2026-12-10T00:00:30Z', ring.ring_expires_at, now)).toBe('2026-12-10T00:00:30.000Z');
+  });
+});
 
 describe('private call countdown', () => {
   it('counts down from the server clock and never below zero', () => {

@@ -40,6 +40,10 @@ export const publishPersonalPhotoPost = createServerFn({ method: 'POST' }).middl
         const r = await supabase.from('personal_social_media').insert(paths.map(object_path => ({ user_id: userId, post_id: postId, slot: 'post', kind: 'image', object_path }))).select('id');
         return !r.error && r.data?.length === paths.length;
       },
+      async detach(postId, paths) {
+        const r = await supabase.from('personal_social_media').delete().eq('post_id', postId).eq('user_id', userId).in('object_path', paths);
+        return !r.error;
+      },
       async removePost(id) { await supabase.from('personal_social_posts').delete().eq('id', id).eq('user_id', userId); },
     };
     return publishPhotoPost(ports, userId, data);

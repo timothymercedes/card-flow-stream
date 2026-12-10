@@ -17,6 +17,7 @@ function world(over: Partial<PhotoPostPorts> = {}) {
     photosOn: async () => 0,
     savePost: async (_f, id) => { const saved = id ?? 'new-post'; log.posts.push(saved); return saved; },
     attach: async (_id, paths) => { log.attached.push(...paths); return true; },
+    detach: async (_id, paths) => { log.attached = log.attached.filter(path => !paths.includes(path)); return true; },
     removePost: async id => { log.removedPosts.push(id); },
     ...over,
   };
@@ -60,6 +61,22 @@ describe('profile photo posts', () => {
     const { ports, log } = world({ attach: async () => false });
     expect((await publishPhotoPost(ports, ME, post([file(1)]))).ok).toBe(false);
     expect(log.removedPosts).toEqual(['new-post']); expect(log.discarded).toEqual([file(1)]);
+  });
+  it('rolls back only newly added photos if an existing post edit fails', async () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    const { ports, log } = world({ savePost: async () => { throw new Error('save failed'); } });
+    log.attached.push('original-photo.jpg');
+    expect((await publishPhotoPost(ports, ME, post([file(1)], id))).ok).toBe(false);
+    expect(log.attached).toEqual(['original-photo.jpg']);
+    expect(log.discarded).toEqual([file(1)]);
+    expect(log.removedPosts).toEqual([]);
+  });
+  it('keeps bound photo files when rollback cannot be confirmed', async () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    const { ports, log } = world({ savePost: async () => { throw new Error('save failed'); }, detach: async () => false });
+    expect((await publishPhotoPost(ports, ME, post([file(1)], id))).ok).toBe(false);
+    expect(log.discarded).toEqual([]);
+    expect(log.removedPosts).toEqual([]);
   });
   it(`keeps a post to ${MAX_POST_PHOTOS} photos and refuses a post that is not the caller's`, async () => {
     const id = '33333333-3333-4333-8333-333333333333';

@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRealtimeChannel } from '@/lib/realtime';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
 import { PrivateCallMedia } from '@/lib/privateCallMedia';
-import { callMessage, cooldownParts, secondsLeft, warningAt, type CallKind } from '@/lib/privateCall';
+import { callMessage, cooldownParts, currentCallRead, secondsLeft, warningAt, type CallKind } from '@/lib/privateCall';
 import { notifyPrivateCallFn } from '@/lib/privateCallNotify.functions';
 import { CallScreen, FloatingCall, IncomingCalls, RemoteAudio } from './CallViews';
 
@@ -98,12 +98,15 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
   const facing = useRef<'user' | 'environment'>('user');
   const busy = useRef(false);
   const rebuilding = useRef(false);
+  const viewerRef = useRef(me); viewerRef.current = me;
+  const statusRead = useRef(0);
   callRef.current = call; peopleRef.current = people;
 
   const refresh = useCallback(async () => {
+    const request = ++statusRead.current;
     if (!me) { setStatus(null); return; }
     const { data, error } = await db.rpc('private_call_status');
-    if (error || !data) return;
+    if (!currentCallRead(me, viewerRef.current, request, statusRead.current) || error || !data) return;
     offset.current = Date.parse(data.now) - Date.now();
     setStatus(data as CallStatus);
   }, [me]);
@@ -111,10 +114,12 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     if (!me) return;
-    const again = () => { if (document.visibilityState === 'visible') void refresh(); };
-    const timer = window.setInterval(again, 60_000);
+    const again = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) void refresh(); };
+    // Realtime is a hint, not the only delivery path: reconnects can miss an invitation or its cancellation.
+    const timer = window.setInterval(again, 5_000);
     document.addEventListener('visibilitychange', again); window.addEventListener('focus', again);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); };
+    window.addEventListener('online', again);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); window.removeEventListener('online', again); };
   }, [me, refresh]);
   // A new ring, an answer on another device or a cancelled call reaches this member's own row.
   useRealtimeChannel({ name: `private-call-ring-${me ?? 'none'}`, enabled: !!me }, ch =>
@@ -235,7 +240,7 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
       if (error || !data?.call_id) { stream.getTracks().forEach(t => t.stop()); fail(error, tx('The call could not be started. Please try again.')); void refresh(); return; }
       void notify({ data: { callId: data.call_id } }).catch(() => null);
       if (group && Array.isArray(data.refused) && data.refused.length) toast(tx('{{count}} people in this group could not be called right now.', { count: data.refused.length }));
-      await enter({ id: data.call_id, kind, groupId: group?.id ?? null, title: group ? group.name : `@${peer!.username}`, status: 'ringing', endsAt: null,
+      await enter({ id: data.call_id, kind, groupId: group?.id ?? null, title: group ? group.name : `@${peer?.username ?? 'member'}`, status: 'ringing', endsAt: null,
         createdBy: me, videoRequestedBy: null, maxParticipants: status?.max_participants ?? 8 }, stream);
     } finally { busy.current = false; }
   }, [enter, me, notify, refresh, status?.max_participants]);
@@ -257,16 +262,25 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
   }, [enter, me, refresh]);
 
   const decline = useCallback(async (ring: Ring) => {
-    await db.rpc(ring.my_status === 'joined' ? 'private_call_leave' : 'private_call_answer', ring.my_status === 'joined' ? { _call: ring.call_id } : { _call: ring.call_id, _accept: false });
-    void refresh();
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const { error } = await db.rpc(ring.my_status === 'joined' ? 'private_call_leave' : 'private_call_answer', ring.my_status === 'joined' ? { _call: ring.call_id } : { _call: ring.call_id, _accept: false });
+      if (error) fail(error, tx('That could not be saved. Please try again.'));
+      await refresh();
+    } finally { busy.current = false; }
   }, [refresh]);
 
   const hangUp = useCallback(async () => {
     const current = callRef.current;
-    if (!current) return;
-    clear();
-    await db.rpc('private_call_leave', { _call: current.id });
-    void refresh();
+    if (!current || busy.current) return;
+    busy.current = true;
+    try {
+      const { error } = await db.rpc('private_call_leave', { _call: current.id });
+      if (error) { fail(error, tx('That could not be saved. Please try again.')); return; }
+      clear();
+      await refresh();
+    } finally { busy.current = false; }
   }, [clear, refresh]);
 
   const flags = useCallback(async (audioOn: boolean, videoOn: boolean) => {
@@ -308,13 +322,13 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
     const stream = localRef.current, link = media.current, old = stream?.getVideoTracks()[0];
     if (!stream || !link || !old) return;
     const want = facing.current === 'user' ? 'environment' : 'user';
-    old.stop();
     const extra = await getMedia('video', want);
     const track = extra?.getVideoTracks()[0];
     extra?.getAudioTracks().forEach(t => t.stop());
     if (!track) return;
-    facing.current = want; track.enabled = cameraOn;
-    await link.replaceVideo(track);
+    track.enabled = cameraOn;
+    try { await link.replaceVideo(track); } catch { track.stop(); toast.error(tx('Your camera could not be added to the call.')); return; }
+    old.stop(); facing.current = want;
     const merged = new MediaStream([...stream.getAudioTracks(), track]);
     localRef.current = merged; setLocal(merged);
   }, [cameraOn]);
@@ -360,9 +374,9 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
     .on('postgres_changes' as never, { event: 'UPDATE', schema: 'public', table: 'private_calls', filter: `id=eq.${callId}` } as never, () => { void beat(); }));
   useEffect(() => {
     if (!callId) return;
-    const timer = window.setInterval(() => { void beat(); }, 15_000);
+    const timer = window.setInterval(() => { void beat(); void loadPeople(callId); }, 15_000);
     return () => window.clearInterval(timer);
-  }, [beat, callId]);
+  }, [beat, callId, loadPeople]);
   const endsAt = call?.endsAt ?? null;
   const previous = useRef<number | null>(null);
   useEffect(() => {
@@ -382,7 +396,14 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
   }, [beat, callId, endsAt]);
   // Signing out or switching account never leaves a call running.
   useEffect(() => () => { media.current?.close(); localRef.current?.getTracks().forEach(t => t.stop()); }, [me]);
-  useEffect(() => { if (!me && callRef.current) clear(); }, [clear, me]);
+  useEffect(() => {
+    ++statusRead.current;
+    names.current.clear(); setStatus(null);
+    if (callRef.current) clear();
+    void refresh();
+    // Account transitions clear all call state, including transitions directly between signed-in accounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
   // The cooldown text counts down without asking the server.
   useEffect(() => {
     if (!status?.cooldown_until) return;
@@ -399,6 +420,11 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
     : call || status.live.some(r => r.my_status === 'joined') ? tx('You are already in a call') : null;
 
   const rings = useMemo(() => (status?.live ?? []).filter(r => r.call_id !== callId), [callId, status?.live]);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator) || (me && !status)) return;
+    const callIds = (status?.live ?? []).filter(r => r.my_status === 'ringing' && !r.silenced && (secondsLeft(r.ring_expires_at, Date.now() + offset.current) ?? 0) > 0).map(r => r.call_id);
+    navigator.serviceWorker.controller?.postMessage({ type: 'private-call-notifications', callIds });
+  }, [me, status]);
   const value = useMemo<PrivateCallApi>(() => ({
     status, blocked, inCall: !!call, start, refresh, call, people, me, left, connection, local, remotes, muted, cameraOn, minimized, sinkId,
     setMinimized, toggleMute, toggleCamera, flipCamera, askForVideo, answerVideo, invite, hangUp, accept, decline, nextSpeaker,

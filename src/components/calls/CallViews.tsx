@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
-import { clampToScreen, clock, gridColumns, secondsLeft } from '@/lib/privateCall';
+import { clampToScreen, clock, currentCallInvitation, gridColumns, secondsLeft } from '@/lib/privateCall';
 import { usePrivateCall, type Person, type Ring } from './PrivateCallProvider';
 
 const db = supabase as any;
@@ -67,7 +67,7 @@ export function IncomingCalls({ rings, serverOffset, onExpire }: { rings: Ring[]
   useTxLanguage();
   const { accept, decline } = usePrivateCall();
   const [, setTick] = useState(0);
-  const shown = rings.filter(r => r.my_status === 'joined' || (!r.silenced && (secondsLeft(r.ring_expires_at, Date.now() + serverOffset) ?? 0) > 0));
+  const shown = rings.filter(r => currentCallInvitation(r, Date.now() + serverOffset));
   const ringing = shown.some(r => r.my_status === 'ringing');
   useRinging(ringing, true);
   useEffect(() => {
