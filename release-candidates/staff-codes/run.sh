@@ -23,6 +23,8 @@ for pass in 1 2; do
 done
 $P -v ON_ERROR_STOP=1 -f $S/snapshot-orders-rules.sql
 $P -v ON_ERROR_STOP=1 -f $S/harness-post.sql
+# As on the live site: the notifications table refuses unknown kinds of notice.
+$P -v ON_ERROR_STOP=1 -c "DO \$d\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.notifications'::regclass AND tgfoid = 'public.notifications_validate_insert'::regproc) THEN CREATE TRIGGER trg_notifications_validate BEFORE INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.notifications_validate_insert(); END IF; END \$d\$"
 $P -v ON_ERROR_STOP=1 -c "CREATE TABLE public.t_results(n serial, name text, ok boolean); GRANT ALL ON public.t_results, public.t_results_n_seq TO authenticator, anon, authenticated, service_role;
 CREATE FUNCTION public.t(_name text, _role text, _uid text, _sql text, _expect text) RETURNS void LANGUAGE plpgsql AS \$f\$
 DECLARE got text;
@@ -39,7 +41,11 @@ BEFORE=$($P -At -c "$FP")
 $P -v ON_ERROR_STOP=1 -f schema.sql
 AFTER=$($P -At -c "$FP")
 $P -v ON_ERROR_STOP=1 -f seed.sql
+# The invented accounts accept in-app notices, so every notice is really attempted.
+$P -c "INSERT INTO public.notification_preferences(user_id) SELECT id FROM auth.users ON CONFLICT DO NOTHING" >/dev/null 2>&1 || true
+$P -c "INSERT INTO public.notification_preferences(user_id) SELECT DISTINCT user_id FROM public.user_roles ON CONFLICT DO NOTHING" >/dev/null 2>&1 || true
 $M -f scenarios.sql >/dev/null
+$M -f notices.sql >/dev/null
 $P -c "insert into public.t_results(name, ok) values ('existing tables, columns, policies, functions, grants and triggers are unchanged by the candidate -> ' || '$BEFORE' || ' / ' || '$AFTER', '$BEFORE' = '$AFTER' and length('$BEFORE') = 32)"
 $P -v ON_ERROR_STOP=1 -f rollback.sql
 GONE=$($P -At -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname like 'staff_auth_%'")
@@ -48,5 +54,10 @@ ROLLED=$($P -At -c "$FP")
 $P -c "insert into public.t_results(name, ok) values ('rollback removes every table and function it added (left: $GONE tables, $GONEF functions) and leaves the rest as it was', $GONE = 0 and $GONEF = 0 and '$ROLLED' = '$BEFORE')"
 $P -v ON_ERROR_STOP=1 -f schema.sql
 $P -c "insert into public.t_results(name, ok) values ('the candidate applies cleanly again after a rollback', true)"
+# Production switch-off: records stay, entry points go.
+$P -v ON_ERROR_STOP=1 -c "insert into public.staff_auth_code_events(user_id, actor_id, event) values ('00000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-00000000000a','code_set')"
+$P -v ON_ERROR_STOP=1 -f recovery.sql
+KEPT=$($P -At -c "select (select count(*) from pg_tables where schemaname='public' and tablename like 'staff_auth_%') || '/' || (select count(*) from public.staff_auth_code_events) || '/' || (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'staff_code_%') || '/' || (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname = 'staff_auth_events_immutable')")
+$P -c "insert into public.t_results(name, ok) values ('the production switch-off keeps all four record sets, their rows and the history guard, and removes every entry point -> $KEPT', '$KEPT' = '4/1/0/1')"
 $P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,2) || '  ' || name from public.t_results order by n"
 $P -At -c "select case when count(*) filter (where not ok) = 0 then 'ALL ' || count(*) || ' CHECKS PASSED' else count(*) filter (where not ok) || ' OF ' || count(*) || ' CHECKS FAILED' end from public.t_results"

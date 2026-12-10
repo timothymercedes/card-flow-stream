@@ -217,6 +217,7 @@ BEGIN
   RETURN uid;
 END $$;
 
+-- Notices use the accepted 'system' kind and swallow their own failure: an undelivered notice must never block a reset.
 -- The one place a code is cancelled for someone else: old code and every unlocked session end at once,
 -- any open request is closed as approved, it is recorded and the person is told.
 CREATE FUNCTION public.staff_auth_cancel_code(_target uuid, _owner uuid, _role text, _reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -226,8 +227,8 @@ BEGIN
   DELETE FROM public.staff_auth_unlocks WHERE user_id = _target;
   UPDATE public.staff_auth_reset_requests SET status = 'approved', decided_at = now(), decided_by = _owner, decision_reason = _reason WHERE user_id = _target AND status = 'pending';
   INSERT INTO public.staff_auth_code_events(user_id, actor_id, event, staff_role) VALUES (_target, _owner, 'owner_reset', _role);
-  PERFORM public.notify_user(_user_id => _target, _type => 'security', _category => 'account',
-    _body => 'The Owner reset your staff access code. Your old code no longer works. Create a new one the next time you open the staff area.', _link => '/admin');
+  BEGIN PERFORM public.notify_user(_user_id => _target, _type => 'system', _category => 'account',
+    _body => 'The Owner reset your staff access code. Your old code no longer works. Create a new one the next time you open the staff area.', _link => '/admin'); EXCEPTION WHEN OTHERS THEN NULL; END;
 END $$;
 
 -- A staff member who forgot their code asks for a reset. Nothing changes until the Owner approves.
@@ -245,8 +246,8 @@ BEGIN
   INSERT INTO public.staff_auth_reset_requests(user_id) VALUES (uid);
   PERFORM public.staff_auth_log(uid, 'reset_requested', r);
   FOR o IN SELECT DISTINCT user_id FROM public.user_roles WHERE role::text = 'owner' LOOP
-    PERFORM public.notify_user(_user_id => o.user_id, _type => 'security', _category => 'account',
-      _body => 'A staff member asked for their staff access code to be reset. Only you can approve it.', _link => '/admin');
+    BEGIN PERFORM public.notify_user(_user_id => o.user_id, _type => 'system', _category => 'account',
+      _body => 'A staff member asked for their staff access code to be reset. Only you can approve it.', _link => '/admin'); EXCEPTION WHEN OTHERS THEN NULL; END;
   END LOOP;
   RETURN jsonb_build_object('ok', true);
 END $$;
@@ -272,8 +273,8 @@ BEGIN
   ELSE
     UPDATE public.staff_auth_reset_requests SET status = 'declined', decided_at = now(), decided_by = uid, decision_reason = btrim(_reason) WHERE id = _request;
     INSERT INTO public.staff_auth_code_events(user_id, actor_id, event, staff_role) VALUES (q.user_id, uid, 'reset_declined', r);
-    PERFORM public.notify_user(_user_id => q.user_id, _type => 'security', _category => 'account',
-      _body => 'The Owner did not approve your staff access code reset. Your current code still works.', _link => '/admin');
+    BEGIN PERFORM public.notify_user(_user_id => q.user_id, _type => 'system', _category => 'account',
+      _body => 'The Owner did not approve your staff access code reset. Your current code still works.', _link => '/admin'); EXCEPTION WHEN OTHERS THEN NULL; END;
   END IF;
   RETURN jsonb_build_object('ok', true, 'approved', (_approve IS TRUE AND r IS NOT NULL AND q.user_id <> uid));
 END $$;

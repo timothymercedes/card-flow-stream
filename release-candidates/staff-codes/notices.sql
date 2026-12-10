@@ -1,0 +1,7 @@
+-- Notices: an accepted kind reaches the right people, and a refused notice never blocks a reset.
+SELECT ta('resets, requests and refusals produced notices of an accepted kind', $$SELECT (count(*) >= 5)::text || bool_and(type = 'system')::text FROM notifications WHERE link = '/admin'$$, 'truetrue');
+SELECT ta('the Owner was told about each reset request', $$SELECT count(*)::text FROM notifications WHERE body LIKE '%asked for their staff access code%' AND user_id = '00000000-0000-0000-0000-00000000000a'$$, '2');
+SELECT ta('the staff member was told about the refusal and the approval', $$SELECT count(*)::text FROM notifications WHERE user_id = '00000000-0000-0000-0000-00000000000c' AND (body LIKE '%did not approve%' OR body LIKE '%reset your staff access code%')$$, '2');
+SELECT ta('(rehearsal: the notifications table starts refusing everything)', $$CREATE FUNCTION public.t_refuse() RETURNS trigger LANGUAGE plpgsql AS $x$ BEGIN RAISE EXCEPTION 'notifications are down'; END $x$; CREATE TRIGGER t_refuse BEFORE INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.t_refuse(); SELECT 'ok'$$, 'ok');
+SELECT tc('with notices down the Owner can still reset a code', c('00000000-0000-0000-0000-00000000000a','s-O9'), $$SELECT (staff_code_verify('730164')->>'ok') || staff_code_owner_reset('00000000-0000-0000-0000-00000000000d','Notices are down')::text$$, 'true{"ok": true}');
+SELECT ta('(rehearsal: notices work again)', $$DROP TRIGGER t_refuse ON public.notifications; DROP FUNCTION public.t_refuse(); SELECT 'ok'$$, 'ok');

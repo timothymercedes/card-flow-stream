@@ -1,7 +1,6 @@
-# Personal staff access codes (candidate, not applied; revised Dec 10 2026 to the Owner's answer)
+# Personal staff access codes (APPLIED LIVE Dec 10 2026 as migration 0180, owner-approved; body identical to schema.sql)
 
-One private code per staff account (Owner, Admin, Moderator, Support). Nothing here has been run against the
-shared database. `bash run.sh` rehearses everything on a throwaway local database built from the
+One private code per staff account (Owner, Admin, Moderator, Support). schema.sql was applied to the shared database as migration 0180 after the rehearsal below. `bash run.sh` rehearses everything on a throwaway local database built from the
 structure-only snapshot (no live rows) and prints every check.
 
 ## What applying `schema.sql` would add
@@ -41,4 +40,6 @@ There is no shared, default or fallback code anywhere.
   still rely on their existing role checks until each is passed through `assertStaffCodeUnlocked`.
 - `notify_user` decides whether the reset notice is delivered according to the person's alert settings; the
   staff area also tells them on their next visit.
-- Roll back with `rollback.sql` (rehearsed: removes everything added, leaves the rest identical).
+- `rollback.sql` is rehearsal-only now that live records exist (it deletes them). Switch off in production only with
+  `recovery.sql`: it removes the entry points and keeps every record and the history guard; the staff area then falls
+  back to the authenticator app. Notices use the accepted `system` kind and never block a reset when they fail.

@@ -11603,6 +11603,124 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_auth_code_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          event: string
+          id: number
+          lock_minutes: number | null
+          staff_role: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          event: string
+          id?: never
+          lock_minutes?: number | null
+          staff_role?: string | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          event?: string
+          id?: never
+          lock_minutes?: number | null
+          staff_role?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      staff_auth_codes: {
+        Row: {
+          code_hash: string | null
+          failed_attempts: number
+          last_failed_at: string | null
+          locked_until: string | null
+          reset_at: string | null
+          set_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash?: string | null
+          failed_attempts?: number
+          last_failed_at?: string | null
+          locked_until?: string | null
+          reset_at?: string | null
+          set_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          code_hash?: string | null
+          failed_attempts?: number
+          last_failed_at?: string | null
+          locked_until?: string | null
+          reset_at?: string | null
+          set_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      staff_auth_reset_requests: {
+        Row: {
+          decided_at: string | null
+          decided_by: string | null
+          decision_reason: string | null
+          id: number
+          requested_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          id?: never
+          requested_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          id?: never
+          requested_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      staff_auth_unlocks: {
+        Row: {
+          expires_at: string
+          session_id: string
+          unlocked_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          session_id: string
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          session_id?: string
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       staff_private_access_log: {
         Row: {
           created_at: string
@@ -17218,10 +17336,104 @@ export type Database = {
       }
       spin_live_wheel: { Args: { _wheel_id: string }; Returns: Json }
       staff_activity_ping: { Args: { _interacted: boolean }; Returns: boolean }
+      staff_auth_attempt: {
+        Args: { _code: string; _role: string; _uid: string }
+        Returns: Json
+      }
+      staff_auth_cancel_code: {
+        Args: {
+          _owner: string
+          _reason: string
+          _role: string
+          _target: string
+        }
+        Returns: undefined
+      }
+      staff_auth_code_problem: {
+        Args: { _code: string; _confirm: string }
+        Returns: string
+      }
+      staff_auth_code_valid: { Args: { _uid: string }; Returns: boolean }
+      staff_auth_lock_minutes: { Args: { _failed: number }; Returns: number }
+      staff_auth_log: {
+        Args: { _event: string; _minutes?: number; _role: string; _uid: string }
+        Returns: undefined
+      }
+      staff_auth_require_owner: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      staff_auth_role: { Args: { _uid: string }; Returns: string }
+      staff_auth_store: {
+        Args: { _code: string; _uid: string }
+        Returns: undefined
+      }
+      staff_auth_totp_age: { Args: Record<PropertyKey, never>; Returns: number }
       staff_break_end: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_break_start: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_clock_in: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_clock_out: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_code_events: {
+        Args: { _limit?: number }
+        Returns: {
+          actor_id: string
+          created_at: string
+          event: string
+          id: number
+          lock_minutes: number
+          staff_role: string
+          user_id: string
+        }[]
+      }
+      staff_code_lock: { Args: Record<PropertyKey, never>; Returns: undefined }
+      staff_code_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          has_code: boolean
+          locked_until: string
+          set_at: string
+          staff_role: string
+          user_id: string
+          was_reset: boolean
+        }[]
+      }
+      staff_code_owner_decide_reset: {
+        Args: { _approve: boolean; _reason: string; _request: number }
+        Returns: Json
+      }
+      staff_code_owner_reset: {
+        Args: { _reason: string; _target: string }
+        Returns: Json
+      }
+      staff_code_recover: {
+        Args: { _code: string; _confirm: string }
+        Returns: Json
+      }
+      staff_code_request_reset: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      staff_code_reset_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          decided_at: string
+          id: number
+          requested_at: string
+          staff_role: string
+          status: string
+          user_id: string
+        }[]
+      }
+      staff_code_set: {
+        Args: { _code: string; _confirm: string; _current?: string }
+        Returns: Json
+      }
+      staff_code_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_code_unlocked: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      staff_code_verify: { Args: { _code: string }; Returns: Json }
       staff_time_acknowledge: { Args: { _version: number }; Returns: undefined }
       staff_time_apply_decision: {
         Args: {
