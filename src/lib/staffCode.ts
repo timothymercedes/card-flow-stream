@@ -19,6 +19,11 @@ export function staffCodeProblem(code: string, confirm: string): string | null {
 export type StaffCodeStatus =
   | { installed: false }
   | { installed: true; is_staff: boolean; role?: string; has_code?: boolean; was_reset?: boolean; reset_pending?: boolean; locked_until?: string | null; unlocked?: boolean };
+/** Entry choice only; StaffCodeGate and server checks still enforce account, role and code. */
+export function staffPortalEntry(status: StaffCodeStatus | null): "personal" | "authenticator" | "unavailable" {
+  if (!status) return "unavailable";
+  return status.installed ? "personal" : "authenticator";
+}
 export type StaffCodeResult = { ok: true } | { ok: false; reason: "wrong" | "locked" | "no_code" | "invalid" | "reverify" | "owner_approval" | "pending" | "unavailable"; message?: string; locked_until?: string | null; tries_before_lock?: number };
 
 export function staffCodeFailureText(r: Extract<StaffCodeResult, { ok: false }>, now = Date.now()): string {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getStaffCodeStatus } from "@/lib/staffCode.functions";
+import { staffPortalEntry } from "@/lib/staffCode";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,29 +65,24 @@ export function TwoStepVerify({ onVerified, reason }: { onVerified: () => void; 
 
 /**
  * The staff portal's two-step entry. While personal access codes are not switched on, staff confirm an
- * authenticator app as before. Once they are, the portal asks for the personal code instead, and an
- * authenticator code is asked only from accounts that have two-step sign-in switched on themselves.
+ * authenticator app as before. Once installed, entry goes directly to StaffCodeGate regardless of
+ * account MFA. Account MFA and the Owner's authenticator recovery remain independent and unchanged.
  */
 export function StaffPortalTwoStep({ onVerified }: { onVerified: () => void }) {
   const readStatus = useServerFn(getStaffCodeStatus);
-  const [need, setNeed] = useState<"checking" | "authenticator" | "account">("checking");
+  const [need, setNeed] = useState<"checking" | "authenticator" | "unavailable">("checking");
   useEffect(() => {
     let alive = true;
     (async () => {
-      let installed = false;
-      try { installed = (await readStatus()).installed; } catch { installed = false; }
-      if (!installed) { if (alive) setNeed("authenticator"); return; }
-      const [{ data: aal }, { data: f, error }] = await Promise.all([supabase.auth.mfa.getAuthenticatorAssuranceLevel(), supabase.auth.mfa.listFactors()]);
+      let entry: ReturnType<typeof staffPortalEntry> = "unavailable";
+      try { entry = staffPortalEntry(await readStatus()); } catch { entry = "unavailable"; }
       if (!alive) return;
-      // If the account's own two-step setting cannot be read, ask rather than skip.
-      const hasFactor = !!error || !!f?.totp?.some((x) => x.status === "verified");
-      if (hasFactor && aal?.currentLevel !== "aal2") setNeed("account"); else onVerified();
+      if (entry === "personal") onVerified(); else setNeed(entry);
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (need === "checking") return <p role="status" className="text-sm text-muted-foreground">Checking staff access…</p>;
-  return <TwoStepVerify onVerified={onVerified} reason={need === "account"
-    ? "Two-step sign-in is switched on for your account, so confirm your authenticator app first. Your personal access code comes next."
-    : "Staff accounts must confirm a code from an authenticator app before opening the portal."} />;
+  if (need === "unavailable") return <p role="alert" className="text-sm text-destructive">Staff access could not be checked. Refresh to try again; the portal stays closed.</p>;
+  return <TwoStepVerify onVerified={onVerified} reason="Staff accounts must confirm a code from an authenticator app before opening the portal." />;
 }

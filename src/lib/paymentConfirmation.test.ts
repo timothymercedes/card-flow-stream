@@ -76,6 +76,16 @@ describe("controlled live-money testing", () => {
     expect(liveSalesAccess(on, { buyerId: other, sellerId: "44444444-4444-4444-8444-444444444444" })).toBe("closed");
     expect(liveSalesAccess({ ...on, released: "true" }, { buyerId: other, sellerId: seller })).toBe("open");
   });
+  it("supports both authorized Admin buyers without activating charges", () => {
+    const owner = "cebe3c3a-e2ec-4e1f-810d-da8b011da8f6";
+    const admins = ["1842c2fb-fbc4-4be1-8030-d381e446cb3a", "fb78ba86-4c33-4daf-a9b9-dfa7626ce048"];
+    const settings = { released: undefined, controlledApproved: undefined, controlledAccounts: [owner, ...admins].join(",") };
+    for (const admin of admins) {
+      expect(liveSalesAccess(settings, { buyerId: admin, sellerId: owner })).toBe("closed");
+      expect(liveSalesAccess({ ...settings, controlledApproved: "true" }, { buyerId: admin, sellerId: owner })).toBe("controlled");
+    }
+    expect(liveSalesAccess({ ...settings, controlledApproved: "true" }, { buyerId: buyer, sellerId: owner })).toBe("closed");
+  });
   it("limits a test payment to $25 unless a valid limit is set", () => {
     expect(controlledTestCapCents(undefined)).toBe(2500);
     expect(controlledTestCapCents("1000")).toBe(1000);

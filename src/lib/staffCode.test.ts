@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { lockWait, staffCodeFailureText, staffCodeLockMinutes, staffCodeProblem, STAFF_CODE_LOCK_LADDER } from "./staffCode";
+import { lockWait, staffCodeFailureText, staffCodeLockMinutes, staffCodeProblem, staffPortalEntry, STAFF_CODE_LOCK_LADDER } from "./staffCode";
 import { assertStaffCodeUnlocked, callStaffCode, ownerStaffCodeCall, readStaffCodeStatus } from "./staffCode.server";
 
 const db = (data: unknown, error: { code?: string; message?: string } | null = null) => ({ rpc: async () => ({ data, error }) });
 
 describe("personal staff codes", () => {
+  it("uses personal code entry for every staff account when installed, without an account-MFA pre-step", () => {
+    for (const role of ["owner", "admin", "moderator", "support"]) {
+      expect(staffPortalEntry({ installed: true, is_staff: true, role, unlocked: false })).toBe("personal");
+    }
+  });
+  it("keeps legacy authenticator recovery fallback only when codes are not installed and closes on unavailable status", () => {
+    expect(staffPortalEntry({ installed: false })).toBe("authenticator");
+    expect(staffPortalEntry(null)).toBe("unavailable");
+  });
   it("applies the same code rules as the database", () => {
     expect(staffCodeProblem("48291", "48291")).toBe("Use exactly 6 digits.");
     expect(staffCodeProblem("4829137", "4829137")).toBe("Use exactly 6 digits.");
