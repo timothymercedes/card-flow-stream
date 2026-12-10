@@ -1,4 +1,4 @@
-# Local pickup codes (NOT applied live)
+# Local pickup codes (APPLIED LIVE Dec 10 2026 as migration 0191, owner-approved)
 
 - `schema.sql`: one new service-only table (`order_pickup_handoffs`) and three service-only functions. Additive; changes no existing table, policy or function.
 - `run.sh`: 36 checks on a throwaway local Postgres built from the payout and envelope rehearsal bases. Never connects to the shared database.

@@ -1338,6 +1338,13 @@
       "when": 1796897888742,
       "tag": "0190_personal_post_optional_caption",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1796898832175,
+      "tag": "0191_local_pickup_handoff_codes",
+      "breakpoints": true
     }
   ]
 }

@@ -7996,6 +7996,42 @@ export type Database = {
         }
         Relationships: []
       }
+      order_pickup_handoffs: {
+        Row: {
+          code: string
+          created_at: string
+          failed_attempts: number
+          locked_until: string | null
+          order_id: string
+          picked_up_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          order_id: string
+          picked_up_at?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          order_id?: string
+          picked_up_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_pickup_handoffs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           amount: number
@@ -16342,6 +16378,10 @@ export type Database = {
         Args: { _stream_id: string }
         Returns: undefined
       }
+      confirm_pickup_handoff: {
+        Args: { _code: string; _order_id: string; _seller: string }
+        Returns: Json
+      }
       create_chat_group: {
         Args: { _description: string; _member_ids: string[]; _name: string }
         Returns: Json
@@ -17290,6 +17330,16 @@ export type Database = {
           username: string
         }[]
       }
+      pickup_handoff_status: {
+        Args: { _order_ids: string[]; _user: string }
+        Returns: {
+          code: string
+          locked_until: string
+          order_id: string
+          picked_up_at: string
+          role: string
+        }[]
+      }
       pin_chat_group_message: {
         Args: { _message_id: string; _pin: boolean }
         Returns: Json
@@ -17667,6 +17717,7 @@ export type Database = {
         Args: { _environment: string; _seller_id: string }
         Returns: number
       }
+      register_pickup_order: { Args: { _order_id: string }; Returns: Json }
       register_shipping_scan: {
         Args: { _code: string; _kind?: string }
         Returns: {

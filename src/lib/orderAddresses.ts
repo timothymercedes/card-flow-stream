@@ -26,7 +26,7 @@ export const ORDER_MEMBER_COLUMNS: string = [
   "insurance_status, insurance_provider, insurance_coverage_cents, insurance_fee_cents, insurance_paid_by, insurance_purchased_at",
   "insurance_provider_ref, insurance_added_post_purchase, carrier_delivered_at, payout_hold_reason, label_transaction_id, label_refund_status",
   "label_refund_requested_at, parcel_weight_oz, parcel_dims, signature_required, signature_waived, shipment_insured_cents",
-  "ship_address_validated_at, delivery_choice, envelope_mailed_at, buyer_received_at, shipping_settings_snapshot, auction_round",
+  "ship_address_validated_at, delivery_choice, envelope_mailed_at, buyer_received_at, shipping_settings_snapshot, auction_round, vault_offer_id",
 ].join(", ").replace(/\s+/g, "");
 
 type OrderState = { status?: string | null; payment_status?: string | null };
