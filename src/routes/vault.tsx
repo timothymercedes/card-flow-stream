@@ -35,6 +35,7 @@ import { zodValidator } from '@tanstack/zod-adapter';
 import { scannerReturnPath } from '@/lib/stabilization';
 import { isVaultItem } from '@/lib/vaultSections';
 
+const VAULT_BATCH = 48;
 export const Route = createFileRoute("/vault")({ component: Vault, validateSearch: zodValidator(z.object({scan:z.union([z.boolean(),z.enum(['true','false']).transform(v=>v==='true')]).optional(),new:z.enum(['item']).optional()})), head:()=>({meta:[{title:'Vault & Card Scanner — PullBid Live'},{name:'description',content:'Manage your collection and scan cards in your PullBid Live Vault.'},{property:'og:title',content:'Vault & Card Scanner — PullBid Live'},{property:'og:description',content:'Your collection and card scanner on PullBid Live.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
 
 type Condition = "NM" | "LP" | "MP" | "Damaged";
@@ -1336,6 +1337,9 @@ function Vault() {
 
 
 
+  // Only the drawing is batched; totals, value and the daily snapshot still use every item.
+  const [shownCount, setShownCount] = useState(VAULT_BATCH);
+  useEffect(() => { setShownCount(VAULT_BATCH); }, [query]);
   const filteredCards = useMemo(() => {
     const q = query.trim().toLowerCase();
     let base = q
@@ -2407,7 +2411,7 @@ function Vault() {
           viewMode === "large" ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" :
           "flex flex-col gap-2"
         }>
-          {filteredCards.map((c) => {
+          {filteredCards.slice(0, shownCount).map((c) => {
             const meta = [c.tcg_set, c.tcg_year, c.tcg_number && `#${c.tcg_number}`].filter(Boolean).join(" • ");
             const cv = parseVariant(c.description);
             if (viewMode === "list") {
@@ -2491,6 +2495,11 @@ function Vault() {
             );
           })}
         </div>
+        {filteredCards.length > shownCount && (
+          <div className="mt-4 flex justify-center">
+            <button type="button" className="min-h-11 rounded-md border border-border px-5 text-sm font-medium hover:bg-muted" onClick={() => setShownCount((n) => n + VAULT_BATCH)}>Show more ({filteredCards.length - shownCount} more)</button>
+          </div>
+        )}
       </div>
 
       {showAddItem && user && (
