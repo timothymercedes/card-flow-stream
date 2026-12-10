@@ -8,7 +8,7 @@ import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/li
 import { getStripe, calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
-import { assertLiveSellerSalesOpen, mayPersistMarketplacePayment } from "./paymentConfirmation";
+import { LIVE_SALES_CLOSED_MESSAGE, controlledTestCapCents, CONTROLLED_TEST_CAP_SETTING, liveSalesAccess, liveSalesSettings, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
@@ -200,7 +200,10 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     // Stage 1: real Marketplace checkout stays closed until the owner releases it.
-    if (data.environment === "live") assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]);
+    // The one exception is an owner-approved controlled test between two named test accounts.
+    const liveAccess = data.environment === "live" ? liveSalesAccess(liveSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId }) : null;
+    if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);
+    const controlledLive = liveAccess === "controlled";
     const stripe = createStripeClient(data.environment);
     data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]);
 
@@ -364,6 +367,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         buyerPostalCode: ((buyerProfile as any)?.address_zip ?? null) as string | null,
         environment: data.environment,
         orderRef: String(o.id),
+        ...(controlledLive ? { controlledLive: true } : {}),
       });
       return { orderId: o.id, quote: q };
     }));
@@ -445,6 +449,11 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
 
     const buyerChargeTotal = fees.buyerTotal + totalShippingCents + totalTaxCents + insuranceCents;
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;
+    if (controlledLive) {
+      if (liveRows.length > 0) throw new Error("Controlled testing covers Marketplace orders only. No charge was made.");
+      const cap = controlledTestCapCents(process.env[CONTROLLED_TEST_CAP_SETTING]);
+      if (buyerChargeTotal > cap) throw new Error(`Controlled test payments are limited to $${(cap / 100).toFixed(2)}. No charge was made.`);
+    }
 
     // The itemized charge: its lines must add up to exactly what is charged, or the payment does not start.
     const { itemizedCharge, stripeLineItems } = await import("./checkoutBreakdown");
@@ -502,7 +511,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         tax_jurisdiction: orderTaxQuotes[0]?.quote.jurisdiction ?? "",
       },
       },
-      metadata: { userId, buyer_id: userId, order_ids: orderIds.join(","), verification_only: String(data.environment === "sandbox") },
+      metadata: { userId, buyer_id: userId, order_ids: orderIds.join(","), verification_only: String(data.environment === "sandbox"), ...(controlledLive ? { controlled_live_test: "true" } : {}) },
     }, { idempotencyKey: `checkout:v2:${data.environment}:${idemKey}` });
     const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 

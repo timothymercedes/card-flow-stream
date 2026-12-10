@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { assertLiveSellerSalesOpen, liveSellerSalesOpen, mayPersistMarketplacePayment, paymentEnvironment, paymentState, refundConfirmed } from "./paymentConfirmation";
+import { controlledTestCapCents, liveSalesAccess, assertLiveSellerSalesOpen, liveSellerSalesOpen, mayPersistMarketplacePayment, paymentEnvironment, paymentState, refundConfirmed } from "./paymentConfirmation";
 
 describe("safe payment confirmation", () => {
   it("does not fulfill an unpaid completed checkout", () => expect(paymentState("unpaid")).toBe("pending"));
@@ -24,7 +24,8 @@ describe("real seller sales stay closed until released", () => {
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
   it("guards Marketplace checkout before any Stripe client exists", () => {
     const src = read("./stripe-connect.functions.ts");
-    const gate = src.indexOf('assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"])');
+    const gate = src.indexOf('if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);');
+    expect(src).toContain('liveSalesAccess(liveSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId })');
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(src.indexOf("const stripe = createStripeClient(data.environment)"));
   });
@@ -56,3 +57,28 @@ describe("refunds are complete only when Stripe confirms", () => {
   });
 });
 
+
+describe("controlled live-money testing", () => {
+  const buyer = "11111111-1111-4111-8111-111111111111", seller = "22222222-2222-4222-8222-222222222222", other = "33333333-3333-4333-8333-333333333333";
+  const on = { released: undefined, controlledApproved: "true", controlledAccounts: `${buyer}, ${seller.toUpperCase()}` };
+  it("stays closed without the owner's approval, whatever accounts are listed", () => {
+    for (const controlledApproved of [undefined, "", "TRUE", "1", "yes"]) expect(liveSalesAccess({ ...on, controlledApproved }, { buyerId: buyer, sellerId: seller })).toBe("closed");
+  });
+  it("opens only when both the buyer and the seller are listed test accounts", () => {
+    expect(liveSalesAccess(on, { buyerId: buyer, sellerId: seller })).toBe("controlled");
+    expect(liveSalesAccess(on, { buyerId: other, sellerId: seller })).toBe("closed");
+    expect(liveSalesAccess(on, { buyerId: buyer, sellerId: other })).toBe("closed");
+    expect(liveSalesAccess(on, { buyerId: buyer, sellerId: buyer })).toBe("closed");
+    expect(liveSalesAccess({ ...on, controlledAccounts: undefined }, { buyerId: buyer, sellerId: seller })).toBe("closed");
+    expect(liveSalesAccess({ ...on, controlledAccounts: "*, all" }, { buyerId: buyer, sellerId: seller })).toBe("closed");
+  });
+  it("does not open real sales for the public", () => {
+    expect(liveSalesAccess(on, { buyerId: other, sellerId: "44444444-4444-4444-8444-444444444444" })).toBe("closed");
+    expect(liveSalesAccess({ ...on, released: "true" }, { buyerId: other, sellerId: seller })).toBe("open");
+  });
+  it("limits a test payment to $25 unless a valid limit is set", () => {
+    expect(controlledTestCapCents(undefined)).toBe(2500);
+    expect(controlledTestCapCents("1000")).toBe(1000);
+    for (const bad of ["0", "-5", "999999", "abc", "10.5"]) expect(controlledTestCapCents(bad)).toBe(2500);
+  });
+});

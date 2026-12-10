@@ -39,6 +39,8 @@ export type TaxQuoteInput = {
   environment?: "sandbox" | "live";
   /** Order reference recorded with the provider's calculation. */
   orderRef?: string;
+  /** True only for an owner-approved controlled live test payment: tax then comes from the live provider or checkout stops. */
+  controlledLive?: boolean;
 };
 
 export type TaxQuote = {
@@ -93,17 +95,26 @@ class StateTableTaxProvider implements TaxProvider {
  */
 export class DestinationTaxProvider implements TaxProvider {
   readonly name = "stripe_tax" as const;
-  constructor(private readonly api: () => Promise<import("./stage3/stripeTaxRates").StripeTaxApi>) {}
+  constructor(
+    private readonly api: () => Promise<import("./stage3/stripeTaxRates").StripeTaxApi>,
+    /** strict: a $0 answer is accepted only when the provider gives a reason other than "not collecting there". */
+    private readonly opts: { environment?: "sandbox" | "live"; strict?: boolean; taxCode?: string } = {},
+  ) {}
 
   async quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
     const { planCheckoutTax } = await import("./stage3/checkoutTaxPlan");
     const itemCents = Math.max(0, Math.round(input.itemCents)), shippingCents = Math.max(0, Math.round(input.shippingCents));
     const plan = await planCheckoutTax(await this.api(), {
-      environment: "sandbox", orderRef: input.orderRef ?? "checkout",
+      environment: this.opts.environment ?? "sandbox", orderRef: input.orderRef ?? "checkout",
+      ...(this.opts.taxCode ? { taxCode: this.opts.taxCode } : {}),
       shipTo: { country: input.buyerCountry ?? null, state: input.buyerState ?? null, postalCode: input.buyerPostalCode ?? null },
       merchandiseCents: itemCents, shippingCents,
     });
     if (plan.kind === "stop") throw new Error(plan.buyerMessage);
+    // Never treat "no tax registration there" (or an unexplained $0) as tax-exempt on a real payment.
+    if (this.opts.strict && plan.kind === "no_tax_due" && (plan.reasons.length === 0 || plan.reasons.includes("not_collecting"))) {
+      throw new Error(TAX_NOT_SET_UP_MESSAGE);
+    }
     const taxable = itemCents + shippingCents;
     return {
       taxCents: plan.taxCents,
@@ -117,6 +128,10 @@ export class DestinationTaxProvider implements TaxProvider {
   }
 }
 
+export const TAX_NOT_SET_UP_MESSAGE = "Sales tax is not set up for this delivery address yet, so this payment cannot start. No charge was made.";
+/** Stripe's general code for physical goods; used for controlled live tests until the accountant confirms a code per department. */
+export const TANGIBLE_GOODS_TAX_CODE = "txcd_99999999";
+
 /** True only when the owner has released destination tax AND this checkout is a Test Mode one. */
 export function destinationTaxApplies(flag: string | undefined, input: Pick<TaxQuoteInput, "environment">): boolean {
   return flag === "true" && input.environment === "sandbox";
@@ -124,8 +139,16 @@ export function destinationTaxApplies(flag: string | undefined, input: Pick<TaxQ
 
 let _provider: TaxProvider | null = null;
 let _destination: TaxProvider | null = null;
+let _controlledLive: TaxProvider | null = null;
 
-export function getTaxProvider(input?: Pick<TaxQuoteInput, "environment">): TaxProvider {
+export function getTaxProvider(input?: Pick<TaxQuoteInput, "environment" | "controlledLive">): TaxProvider {
+  if (input?.controlledLive === true && input.environment === "live") {
+    _controlledLive ??= new DestinationTaxProvider(async () => {
+      const { createStripeClient } = await import("@/lib/stripe.server");
+      return createStripeClient("live").tax as unknown as import("./stage3/stripeTaxRates").StripeTaxApi;
+    }, { environment: "live", strict: true, taxCode: TANGIBLE_GOODS_TAX_CODE });
+    return _controlledLive;
+  }
   if (input && destinationTaxApplies(process.env["TAX_STAGE3_RELEASED"], input)) {
     _destination ??= new DestinationTaxProvider(async () => {
       const { getTestStripe } = await import("@/lib/stripe.server");

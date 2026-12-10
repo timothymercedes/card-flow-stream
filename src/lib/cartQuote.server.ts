@@ -42,13 +42,15 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
   }));
   const sums = cartOrderSums(priced);
 
+  const { liveSalesAccess, liveSalesSettings } = await import("./paymentConfirmation");
+  const controlledLive = input.environment === "live" && liveSalesAccess(liveSalesSettings(process.env), { buyerId: userId, sellerId: input.sellerId }) === "controlled";
   let taxCents: number | null = null, taxNote: string | null = null, taxProvider: string | null = null;
   if (!buyerState && buyerCountry === "US") taxNote = "Add your shipping address to see sales tax.";
   else {
     try {
       const quotes = await Promise.all(orders.map((o) => {
         const shippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
-        return quoteTax({ itemCents: Math.max(0, Math.round(Number(o.amount) * 100) - shippingCents), shippingCents, buyerCountry, buyerState, sellerId: input.sellerId, buyerPostalCode: (buyer?.address_zip ?? null) as string | null, environment: input.environment, orderRef: o.id });
+        return quoteTax({ itemCents: Math.max(0, Math.round(Number(o.amount) * 100) - shippingCents), shippingCents, buyerCountry, buyerState, sellerId: input.sellerId, buyerPostalCode: (buyer?.address_zip ?? null) as string | null, environment: input.environment, orderRef: o.id, ...(controlledLive ? { controlledLive: true } : {}) });
       }));
       taxCents = quotes.reduce((a, q) => a + q.taxCents, 0);
       taxProvider = quotes[0]?.provider ?? null;

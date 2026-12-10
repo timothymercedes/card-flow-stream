@@ -63,3 +63,29 @@ describe("destination tax at checkout", () => {
     await expect(new DestinationTaxProvider(async () => api(178)).quoteTax({ ...input, buyerPostalCode: null })).rejects.toThrow("shipping address");
   });
 });
+
+describe("tax on a controlled live test payment", () => {
+  const live = (tax: number, reason?: string): StripeTaxApi => ({ calculations: { create: async (p) => ({
+    id: "taxcalc_live", livemode: true, currency: "usd", tax_amount_exclusive: tax,
+    line_items: { data: [{ amount: p.line_items[0]!.amount, amount_tax: tax, reference: p.line_items[0]!.reference, tax_breakdown: tax ? [{ amount: tax, taxable_amount: p.line_items[0]!.amount, jurisdiction: { level: "state", display_name: "New York" }, tax_rate_details: { percentage_decimal: "8.875" } }] : reason ? [{ amount: 0, taxability_reason: reason }] : [] }] },
+    shipping_cost: null,
+  }) as never } });
+  const strict = (a: StripeTaxApi) => new DestinationTaxProvider(async () => a, { environment: "live", strict: true });
+  it("uses the live provider, never the state table", () => {
+    expect(getTaxProvider({ environment: "live", controlledLive: true }).name).toBe("stripe_tax");
+    expect(getTaxProvider({ environment: "sandbox", controlledLive: true }).name).toBe("state_table");
+  });
+  it("charges the provider's exact amount", async () => {
+    expect(await strict(live(178)).quoteTax(input)).toMatchObject({ taxCents: 178, provider: "stripe_tax" });
+  });
+  it("stops instead of assuming tax-exempt when no registration exists or $0 is unexplained", async () => {
+    await expect(strict(live(0, "not_collecting")).quoteTax(input)).rejects.toThrow("Sales tax is not set up");
+    await expect(strict(live(0)).quoteTax(input)).rejects.toThrow("Sales tax is not set up");
+  });
+  it("accepts $0 only when the provider says the sale is not taxable there", async () => {
+    expect(await strict(live(0, "not_subject_to_tax")).quoteTax(input)).toMatchObject({ taxCents: 0, provider: "stripe_tax" });
+  });
+  it("refuses a Test Mode answer on a real payment", async () => {
+    await expect(strict(api(178)).quoteTax(input)).rejects.toThrow("Tax could not be worked out");
+  });
+});

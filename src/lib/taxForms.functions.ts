@@ -76,3 +76,13 @@ export const getOwnerTaxOverview = createServerFn({ method: "POST" })
       csv: exp.csv,
     };
   });
+
+/** Owner only: whether controlled live-money testing is possible and what Stripe's tax setup looks like. Reads only. */
+export const getLiveTestReadiness = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isOwner, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "owner" });
+    if (error || isOwner !== true) throw new Error("forbidden: owner role required");
+    const { liveTestReadiness } = await import("./liveTestReadiness.server");
+    return liveTestReadiness(process.env);
+  });

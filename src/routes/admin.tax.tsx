@@ -6,7 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FinancialAdminGate } from "@/components/admin/FinancialAdminGate";
-import { getOwnerTaxOverview } from "@/lib/taxForms.functions";
+import { getLiveTestReadiness, getOwnerTaxOverview } from "@/lib/taxForms.functions";
 
 export const Route = createFileRoute("/admin/tax")({
   head: () => ({ meta: [{ title: "Tax — Owner" }, { name: "robots", content: "noindex" }] }),
@@ -29,6 +29,8 @@ function Page() {
   const load = useServerFn(getOwnerTaxOverview);
   const q = useQuery({ queryKey: ["owner-tax", year], retry: false, queryFn: () => load({ data: { year } }) });
   const d = q.data;
+  const loadReady = useServerFn(getLiveTestReadiness);
+  const ready = useQuery({ queryKey: ["owner-live-test-readiness"], retry: false, queryFn: () => loadReady() }).data;
   function download() {
     if (!d) return;
     const url = URL.createObjectURL(new Blob([d.csv], { type: "text/csv" }));
@@ -44,6 +46,18 @@ function Page() {
         </div>
         {q.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
         {q.isError && <p role="alert" className="text-sm text-destructive">This screen is for the owner only, or the figures could not be read.</p>}
+        {ready && <Card className="p-4" data-testid="live-test-readiness">
+          <h2 className="font-semibold">Controlled real-money testing</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Read-only. Real payments between named test accounts only; public seller sales are a separate switch.</p>
+          <ul className="mt-3 space-y-1 text-sm">
+            <li>Real seller sales for everyone: <strong>{ready.publicSalesOpen ? "open" : "closed"}</strong></li>
+            <li>Controlled testing: <strong>{ready.controlledActive ? "switched on" : ready.controlledApproved ? "approved, but fewer than two test accounts are listed" : "not approved (no real charge possible)"}</strong></li>
+            <li>Test accounts listed: <strong>{ready.testAccounts}</strong> — largest single test payment <strong>{money(ready.capCents)}</strong></li>
+            <li>Stripe tax, real account: <strong>{!ready.live.ok ? "could not be read" : ready.liveCollectingStates.length ? `collecting in ${ready.liveCollectingStates.join(", ")}` : "no state registered — every taxable test payment will be stopped"}</strong></li>
+            <li>Stripe tax, test account: <strong>{!ready.test.ok ? "could not be read" : ready.test.states.filter((x) => x.status === "active").map((x) => x.state).join(", ") || "no state registered"}</strong></li>
+            {ready.live.ok && <li>Real account default product tax code: <strong>{ready.live.defaultTaxCode ?? "none"}</strong> — test payments send the physical-goods code {ready.testTaxCode} instead</li>}
+          </ul>
+        </Card>}
         {d && <>
           <Card className="p-4">
             <h2 className="font-semibold">Status</h2>

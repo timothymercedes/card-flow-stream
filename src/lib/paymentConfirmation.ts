@@ -25,6 +25,43 @@ export function assertLiveSellerSalesOpen(flag: string | undefined): void {
   if (!liveSellerSalesOpen(flag)) throw new Error(LIVE_SALES_CLOSED_MESSAGE);
 }
 
+/**
+ * Controlled live-money testing: real Marketplace checkout for named test accounts only, while
+ * real seller sales stay closed to everyone else. It needs BOTH server settings: the approval
+ * LIVE_CONTROLLED_TESTING_APPROVED exactly "true" and the account list LIVE_CONTROLLED_TEST_ACCOUNTS
+ * (comma-separated account ids). The buyer AND the seller must both be on the list and be different
+ * accounts. Anything missing or malformed means closed.
+ */
+export const CONTROLLED_TEST_APPROVAL_SETTING = "LIVE_CONTROLLED_TESTING_APPROVED";
+export const CONTROLLED_TEST_ACCOUNTS_SETTING = "LIVE_CONTROLLED_TEST_ACCOUNTS";
+export const CONTROLLED_TEST_CAP_SETTING = "LIVE_CONTROLLED_TEST_MAX_CENTS";
+export const CONTROLLED_TEST_DEFAULT_CAP_CENTS = 2500;
+const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export type LiveSalesAccess = "open" | "controlled" | "closed";
+
+export function controlledTestAccounts(list: string | undefined): string[] {
+  return [...new Set((list ?? "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => ACCOUNT_ID.test(x)))];
+}
+export function liveSalesAccess(
+  settings: { released: string | undefined; controlledApproved: string | undefined; controlledAccounts: string | undefined },
+  parties: { buyerId: string; sellerId: string },
+): LiveSalesAccess {
+  if (liveSellerSalesOpen(settings.released)) return "open";
+  if (settings.controlledApproved !== "true") return "closed";
+  const ids = controlledTestAccounts(settings.controlledAccounts);
+  const buyer = parties.buyerId.toLowerCase(), seller = parties.sellerId.toLowerCase();
+  if (buyer === seller) return "closed";
+  return ids.includes(buyer) && ids.includes(seller) ? "controlled" : "closed";
+}
+/** Largest single controlled test payment, in cents. Default $25; a setting may move it between $0.50 and $100. */
+export function controlledTestCapCents(setting: string | undefined): number {
+  const n = Number(setting);
+  return setting && /^\d+$/.test(setting) && n >= 50 && n <= 10000 ? n : CONTROLLED_TEST_DEFAULT_CAP_CENTS;
+}
+export function liveSalesSettings(env: Record<string, string | undefined>) {
+  return { released: env["LIVE_SELLER_SALES_RELEASED"], controlledApproved: env[CONTROLLED_TEST_APPROVAL_SETTING], controlledAccounts: env[CONTROLLED_TEST_ACCOUNTS_SETTING] };
+}
+
 /** A refund counts as complete only once Stripe reports it succeeded. */
 export function refundConfirmed(status: string | null | undefined): boolean {
   return status === "succeeded";
