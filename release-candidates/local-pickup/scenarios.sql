@@ -57,7 +57,8 @@ SELECT pg_temp.check('a wrong code is refused with 4 tries left', (SELECT r->>'r
 SELECT pg_temp.check('letters or a short code count as wrong', (SELECT r->>'reason'='wrong_code' AND (r->>'attempts_left')::int=3 FROM confirm_pickup_handoff(:P1,:S,'12ab') r));
 SELECT pg_temp.check('a wrong code changes nothing on the order', (SELECT status='pending' AND delivered_at IS NULL AND payout_eligible_at IS NULL FROM orders WHERE id=:P1));
 SELECT pg_temp.check('the right code completes the pickup', (SELECT (r->>'ok')::boolean AND NOT (r->>'already')::boolean FROM confirm_pickup_handoff(:P1,:S,pg_temp.code(:P1)) r));
-SELECT pg_temp.check('the order is delivered and released now', (SELECT status='delivered' AND shipping_status='delivered' AND buyer_received_at IS NOT NULL AND payout_eligible_at <= now() AND NOT payout_held FROM orders WHERE id=:P1));
+SELECT pg_temp.check('the order is delivered and earnings wait exactly four hours', (SELECT status='delivered' AND shipping_status='delivered' AND payout_eligible_at = buyer_received_at + interval '4 hours' AND NOT payout_held FROM orders WHERE id=:P1));
+SELECT pg_temp.check('confirming again does not restart the countdown', (SELECT (confirm_pickup_handoff(:P1,:S,'000000')->>'already')::boolean) AND (SELECT payout_eligible_at = buyer_received_at + interval '4 hours' FROM orders WHERE id=:P1));
 SELECT pg_temp.check('one release record with the seller amount', (SELECT count(*)=1 AND max(amount_cents)=3600 FROM payout_ledger_events WHERE order_id=:P1 AND reason='pickup_code_confirmed'));
 SELECT pg_temp.check('one delivery event', (SELECT count(*) FROM shipment_events WHERE order_id=:P1 AND source='pickup_code') = 1);
 SELECT pg_temp.check('buyer and seller are both told', (SELECT count(*) FROM notifications WHERE body LIKE 'Pickup%' AND user_id IN (:B,:S)) = 2);

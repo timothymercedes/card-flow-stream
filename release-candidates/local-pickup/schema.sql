@@ -76,12 +76,12 @@ BEGIN
     UPDATE public.order_pickup_handoffs SET failed_attempts = _tries WHERE order_id = o.id;
     RETURN jsonb_build_object('ok', false, 'reason', 'wrong_code', 'attempts_left', 5 - _tries);
   END IF;
-  -- PAYOUT RULE (owner's choice): release right away, like a buyer-confirmed envelope.
-  _release := now();
+  -- PAYOUT RULE (owner, Dec 10 2026): four-hour countdown from the server-recorded handover; tiers, reserves and holds unchanged.
+  _release := now() + interval '4 hours';
   UPDATE public.order_pickup_handoffs SET picked_up_at = now(), failed_attempts = 0, locked_until = NULL WHERE order_id = o.id;
   UPDATE public.orders SET buyer_received_at = now(), delivered_at = COALESCE(delivered_at, now()),
     status = 'delivered', shipping_status = 'delivered',
-    payout_eligible_at = LEAST(COALESCE(payout_eligible_at, _release), _release)
+    payout_eligible_at = _release
   WHERE id = o.id;
   INSERT INTO public.shipment_events(order_id, shipping_status, source, message)
   VALUES (o.id, 'delivered', 'pickup_code', 'Handed over in person with the buyer''s pickup code');
