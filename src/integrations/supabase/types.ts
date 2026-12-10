@@ -7222,6 +7222,53 @@ export type Database = {
           },
         ]
       }
+      live_test_account_events: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_role: string
+          created_at: string
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          actor_role: string
+          created_at?: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_role?: string
+          created_at?: string
+          id?: never
+          user_id?: string
+        }
+        Relationships: []
+      }
+      live_test_accounts: {
+        Row: {
+          added_at: string
+          added_by: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          added_by: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       member_saved_items: {
         Row: {
           created_at: string
@@ -16304,6 +16351,18 @@ export type Database = {
           stream_id: string
           viewers: number
         }[]
+      }
+      live_test_account_set: {
+        Args: { _account: string; _on: boolean }
+        Returns: Json
+      }
+      live_test_accounts_list: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      live_test_actor_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       lock_order_funds: {
         Args: { _notes?: string; _order_id: string; _reason: string }

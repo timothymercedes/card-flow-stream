@@ -27,9 +27,9 @@ export function assertLiveSellerSalesOpen(flag: string | undefined): void {
 
 /**
  * Controlled live-money testing: real Marketplace checkout for named test accounts only, while
- * real seller sales stay closed to everyone else. It needs BOTH server settings: the approval
- * LIVE_CONTROLLED_TESTING_APPROVED exactly "true" and the account list LIVE_CONTROLLED_TEST_ACCOUNTS
- * (comma-separated account ids). The buyer AND the seller must both be on the list and be different
+ * real seller sales stay closed to everyone else. It needs BOTH the Owner's approval setting
+ * LIVE_CONTROLLED_TESTING_APPROVED exactly "true" and the account list, which the Owner and Admins keep in
+ * the portal (live_test_accounts, read by controlledSalesSettings; the old list setting is no longer read). The buyer AND the seller must both be on the list and be different
  * accounts. Anything missing or malformed means closed.
  */
 export const CONTROLLED_TEST_APPROVAL_SETTING = "LIVE_CONTROLLED_TESTING_APPROVED";

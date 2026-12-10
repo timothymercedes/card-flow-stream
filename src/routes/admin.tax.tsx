@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -52,7 +52,7 @@ function Page() {
           <ul className="mt-3 space-y-1 text-sm">
             <li>Real seller sales for everyone: <strong>{ready.publicSalesOpen ? "open" : "closed"}</strong></li>
             <li>Controlled testing: <strong>{ready.controlledActive ? "switched on" : ready.controlledApproved ? "approved, but fewer than two test accounts are listed" : "not approved (no real charge possible)"}</strong></li>
-            <li>Test accounts listed: <strong>{ready.testAccounts}</strong> — largest single test payment <strong>{money(ready.capCents)}</strong></li>
+            <li>Test accounts listed: <strong>{ready.testAccounts}</strong> (<Link to="/admin/test-accounts" className="underline">manage</Link>) — largest single test payment <strong>{money(ready.capCents)}</strong></li>
             <li>Stripe tax, real account: <strong>{!ready.live.ok ? "could not be read" : ready.liveCollectingStates.length ? `collecting in ${ready.liveCollectingStates.join(", ")}` : "no state registered — every taxable test payment will be stopped"}</strong></li>
             <li>Stripe tax, test account: <strong>{!ready.test.ok ? "could not be read" : ready.test.states.filter((x) => x.status === "active").map((x) => x.state).join(", ") || "no state registered"}</strong></li>
             {ready.live.ok && <li>Real account default product tax code: <strong>{ready.live.defaultTaxCode ?? "none"}</strong> — test payments send the physical-goods code {ready.testTaxCode} instead</li>}

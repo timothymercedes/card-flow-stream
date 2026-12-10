@@ -8,7 +8,7 @@ import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/li
 import { getStripe, calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
-import { LIVE_SALES_CLOSED_MESSAGE, controlledTestCapCents, CONTROLLED_TEST_CAP_SETTING, liveSalesAccess, liveSalesSettings, mayPersistMarketplacePayment } from "./paymentConfirmation";
+import { LIVE_SALES_CLOSED_MESSAGE, controlledTestCapCents, CONTROLLED_TEST_CAP_SETTING, liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
@@ -201,7 +201,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     // Stage 1: real Marketplace checkout stays closed until the owner releases it.
     // The one exception is an owner-approved controlled test between two named test accounts.
-    const liveAccess = data.environment === "live" ? liveSalesAccess(liveSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId }) : null;
+    const { controlledSalesSettings } = await import("./liveTestAccounts.server");
+    const liveAccess = data.environment === "live" ? liveSalesAccess(await controlledSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId }) : null;
     if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);
     const controlledLive = liveAccess === "controlled";
     const stripe = createStripeClient(data.environment);

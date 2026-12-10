@@ -1,0 +1,39 @@
+psql:schema.sql:17: NOTICE:  trigger "live_test_events_immutable" for relation "public.live_test_account_events" does not exist, skipping
+psql:schema.sql:5: NOTICE:  relation "live_test_accounts" already exists, skipping
+psql:schema.sql:8: NOTICE:  relation "live_test_account_events" already exists, skipping
+psql:rollback.sql:2: NOTICE:  function public.live_test_account_set(text,pg_catalog.bool) does not exist, skipping
+psql:rollback.sql:3: NOTICE:  function public.live_test_accounts_list() does not exist, skipping
+psql:schema.sql:17: NOTICE:  trigger "live_test_events_immutable" for relation "public.live_test_account_events" does not exist, skipping
+PASS  1  the seed of designated accounts adds nothing where those accounts do not exist -> 0
+PASS  2  a visitor cannot read the list -> ERROR: permission denied for function live_test_accounts_list
+PASS  3  a visitor cannot change the list -> ERROR: permission denied for function live_test_account_set
+PASS  4  a member cannot read the list -> ERROR: Owner or Admin access required
+PASS  5  a member cannot add themselves -> ERROR: Owner or Admin access required
+PASS  6  a moderator cannot change the list -> ERROR: Owner or Admin access required
+PASS  7  nobody reads the table directly, not even the Owner -> ERROR: permission denied for table live_test_accounts
+PASS  8  nobody writes the table directly -> ERROR: permission denied for table live_test_accounts
+PASS  9  nobody reads the history directly -> ERROR: permission denied for table live_test_account_events
+PASS 10  the inner role check is not callable -> ERROR: permission denied for function live_test_actor_role
+PASS 11  the list starts empty for the Owner -> 0
+PASS 12  the Owner adds an account by username -> {"ok": true, "changed": true}
+PASS 13  adding it again changes nothing -> {"ok": true, "changed": false}
+PASS 14  an Admin adds an account by its id -> {"ok": true, "changed": true}
+PASS 15  the Owner is told when an Admin changes the list -> 1
+PASS 16  the Owner changing the list sends no notice to themselves -> 1
+PASS 17  an unknown name is reported, nothing added -> {"ok": false, "reason": "not_found"}
+PASS 18  the Admin sees both accounts with names and who added them -> Member_e<Member_a,Member_f<Member_b
+PASS 19  the Admin removes an account -> {"ok": true, "changed": true}
+PASS 20  removing it again changes nothing -> {"ok": true, "changed": false}
+PASS 21  one account is left -> 1
+PASS 22  the history holds every change, newest first -> removed:admin,added:admin,added:owner
+PASS 23  the history cannot be edited, even by the service -> ERROR: Test account history cannot be changed
+PASS 24  the history cannot be deleted, even by the service -> ERROR: Test account history cannot be changed
+PASS 25  the server (service) reads the list for the payment gate -> 1
+PASS 26  accounts 2 to 10 are accepted -> 9
+PASS 27  an eleventh account is refused -> {"ok": false, "reason": "limit"}
+PASS 28  an Admin whose role was removed can no longer change the list -> ERROR: Owner or Admin access required
+PASS 29  existing tables, columns, policies, functions, grants and triggers are unchanged by the candidate
+PASS 30  the switch-off keeps the list and its history and removes both entry points -> 10/12/0
+PASS 31  the rehearsal-only rollback leaves the rest as it was
+PASS 32  applies cleanly again
+ALL 32 CHECKS PASSED

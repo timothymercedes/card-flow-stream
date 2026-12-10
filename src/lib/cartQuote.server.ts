@@ -42,8 +42,9 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
   }));
   const sums = cartOrderSums(priced);
 
-  const { liveSalesAccess, liveSalesSettings } = await import("./paymentConfirmation");
-  const controlledLive = input.environment === "live" && liveSalesAccess(liveSalesSettings(process.env), { buyerId: userId, sellerId: input.sellerId }) === "controlled";
+  const { liveSalesAccess } = await import("./paymentConfirmation");
+  const { controlledSalesSettings } = await import("./liveTestAccounts.server");
+  const controlledLive = input.environment === "live" && liveSalesAccess(await controlledSalesSettings(process.env), { buyerId: userId, sellerId: input.sellerId }) === "controlled";
   let taxCents: number | null = null, taxNote: string | null = null, taxProvider: string | null = null;
   if (!buyerState && buyerCountry === "US") taxNote = "Add your shipping address to see sales tax.";
   else {

@@ -1132,3 +1132,19 @@ Scope kept verbatim in docs/development/emergency-complete-work-list.md. Nothing
 - [x] Controlled test accounts (Owner answer Dec 10 00:44 UTC): Owner = seller; both @TheOnePieceShop and @MeekM = authorized test buyers. Verified account IDs against user_roles and saved the three-account server allowlist. Test verifies both buyers remain blocked without separate activation approval and outsiders remain blocked after approval.
 - [ ] Controlled testing activation still BLOCKED: neither Admin has a delivery address yet; live Stripe tax registration, product tax code confirmation and explicit configuration approval remain required. LIVE_CONTROLLED_TESTING_APPROVED and LIVE_SELLER_SALES_RELEASED remain unset; no charge attempted, no publication.
 - [x] Verified /admin signed in as Owner: personal-code creation form visible, zero authenticator inputs, no page errors; no code submitted. 34 targeted tests passed; build OK. Account MFA, Owner authenticator recovery, staff Owner-approved resets and server code enforcement unchanged.
+
+## Emergency continuation — Dec 10 2026 01:00 UTC (owner upload "Continue the entire consolidated emergency")
+Owner list kept in docs/development/emergency-continuation-dec10.md. Still one assignment; nothing earlier is removed.
+- [x] Saved Stories: Save to profile and private-archive switches in the Story composer and in My Story Archive, Story collections (name, cover, reorder, hide, delete), Stories tab on profiles. Database step 0181 live after a 38-check rehearsal. Seen on screen with a test member (post, archive switches, hide/show, owner profile tab) and as a signed-out visitor on a public profile at phone width. Not seen: a follower or close friend opening a saved Story after its 24 hours (rehearsed in the database only).
+- [x] Test accounts screen for the Owner and Admins (/admin/test-accounts): list, add by username, remove, history; Owner notified when an Admin changes it. Database step 0182 live after a 32-check rehearsal; payment gate now reads this list and stays closed without the Owner's approval. Seen as the Owner (three accounts, testing off) and refused for an ordinary member. Add/remove not clicked on the real list; an Admin's view not seen.
+- [x] Recently Sold: owner confirmed again (Dec 10 01:19 UTC) "as soon as paid"; no change.
+- [x] $25 limit recorded as a temporary testing restriction, not a platform rule.
+- [ ] Correction to earlier notes: automatic Vault ownership after a paid purchase IS live (step 0178, Marketplace, offers, PB Hub, live shows). Still open: PB Bazaar orders, untracked delivery and local-pickup receipt confirmation, return-based reconciliation.
+- [ ] Private multiparty group video calls.
+- [ ] Free live-show promotion (paid and organic ordering exist; no free promotion feature yet).
+- [ ] Catalog-matched presentation covers on listings.
+- [ ] On-screen two-account run: accepted offer in the cart, counteroffers, countdown, cancel, reservation; itemized totals against a real test payment.
+- [ ] Staff code: create a code, reset request, Owner approve/decline on real staff accounts (needs staff to do it, or the owner's go-ahead to use a temporary staff test account).
+- [ ] Browsing speed on pages that load everything at once (Marketplace, Vault, storefront, Saved).
+- [ ] Controlled real-money testing still waits on: Admin delivery addresses, real Stripe tax registration and product tax code, the Owner's explicit approval.
+- [ ] Physical phone app checks (cannot be done from here).

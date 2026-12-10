@@ -79,6 +79,7 @@ import { Route as AdminRefundRepaymentsRouteImport } from './routes/admin.refund
 import { Route as AdminSaleEvidenceRouteImport } from './routes/admin.sale-evidence'
 import { Route as AdminShippingHealthRouteImport } from './routes/admin.shipping-health'
 import { Route as AdminTaxRouteImport } from './routes/admin.tax'
+import { Route as AdminTestAccountsRouteImport } from './routes/admin.test-accounts'
 import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminFinanceRouteImport } from './routes/admin_.finance'
@@ -522,6 +523,11 @@ const AdminShippingHealthRoute = AdminShippingHealthRouteImport.update({
 const AdminTaxRoute = AdminTaxRouteImport.update({
   id: '/tax',
   path: '/tax',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTestAccountsRoute = AdminTestAccountsRouteImport.update({
+  id: '/test-accounts',
+  path: '/test-accounts',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminTradesRoute = AdminTradesRouteImport.update({
@@ -1072,6 +1078,7 @@ export interface FileRoutesByFullPath {
   '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/tax': typeof AdminTaxRoute
+  '/admin/test-accounts': typeof AdminTestAccountsRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
@@ -1233,6 +1240,7 @@ export interface FileRoutesByTo {
   '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/tax': typeof AdminTaxRoute
+  '/admin/test-accounts': typeof AdminTestAccountsRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
@@ -1397,6 +1405,7 @@ export interface FileRoutesById {
   '/admin/sale-evidence': typeof AdminSaleEvidenceRoute
   '/admin/shipping-health': typeof AdminShippingHealthRoute
   '/admin/tax': typeof AdminTaxRoute
+  '/admin/test-accounts': typeof AdminTestAccountsRoute
   '/admin/trades': typeof AdminTradesRoute
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin_/finance': typeof AdminFinanceRoute
@@ -1562,6 +1571,7 @@ export interface FileRouteTypes {
     | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/tax'
+    | '/admin/test-accounts'
     | '/admin/trades'
     | '/admin/vehicles'
     | '/admin/finance'
@@ -1723,6 +1733,7 @@ export interface FileRouteTypes {
     | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/tax'
+    | '/admin/test-accounts'
     | '/admin/trades'
     | '/admin/vehicles'
     | '/admin/finance'
@@ -1886,6 +1897,7 @@ export interface FileRouteTypes {
     | '/admin/sale-evidence'
     | '/admin/shipping-health'
     | '/admin/tax'
+    | '/admin/test-accounts'
     | '/admin/trades'
     | '/admin/vehicles'
     | '/admin_/finance'
@@ -2607,6 +2619,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTaxRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/test-accounts': {
+      id: '/admin/test-accounts'
+      path: '/test-accounts'
+      fullPath: '/admin/test-accounts'
+      preLoaderRoute: typeof AdminTestAccountsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/trades': {
       id: '/admin/trades'
       path: '/trades'
@@ -3266,6 +3285,7 @@ interface AdminRouteChildren {
   AdminSaleEvidenceRoute: typeof AdminSaleEvidenceRoute
   AdminShippingHealthRoute: typeof AdminShippingHealthRoute
   AdminTaxRoute: typeof AdminTaxRoute
+  AdminTestAccountsRoute: typeof AdminTestAccountsRoute
   AdminTradesRoute: typeof AdminTradesRoute
   AdminVehiclesRoute: typeof AdminVehiclesRoute
   AdminBazaarPreviewIdRoute: typeof AdminBazaarPreviewIdRoute
@@ -3291,6 +3311,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSaleEvidenceRoute: AdminSaleEvidenceRoute,
   AdminShippingHealthRoute: AdminShippingHealthRoute,
   AdminTaxRoute: AdminTaxRoute,
+  AdminTestAccountsRoute: AdminTestAccountsRoute,
   AdminTradesRoute: AdminTradesRoute,
   AdminVehiclesRoute: AdminVehiclesRoute,
   AdminBazaarPreviewIdRoute: AdminBazaarPreviewIdRoute,
