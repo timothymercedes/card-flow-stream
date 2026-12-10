@@ -8911,6 +8911,55 @@ export type Database = {
           },
         ]
       }
+      personal_social_removed_posts: {
+        Row: {
+          allow_comments: boolean
+          audience: string
+          caption: string
+          collectible_id: string | null
+          comments: NonNullable<Json>
+          created_at: string
+          id: string
+          media: NonNullable<Json>
+          pinned: boolean
+          reaction_count: number
+          removed_at: string
+          removed_by: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_comments: boolean
+          audience: string
+          caption: string
+          collectible_id?: string | null
+          comments?: NonNullable<Json>
+          created_at: string
+          id: string
+          media?: NonNullable<Json>
+          pinned: boolean
+          reaction_count?: number
+          removed_at?: string
+          removed_by: string
+          user_id: string
+        }
+        Update: {
+          allow_comments?: boolean
+          audience?: string
+          caption?: string
+          collectible_id?: string | null
+          comments?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          media?: NonNullable<Json>
+          pinned?: boolean
+          reaction_count?: number
+          removed_at?: string
+          removed_by?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       platform_accounts: {
         Row: {
           key: string
@@ -17660,6 +17709,10 @@ export type Database = {
       remove_chat_group_member: {
         Args: { _group_id: string; _user_id: string }
         Returns: Json
+      }
+      remove_personal_post: {
+        Args: { _media?: Json; _post_id: string; _user_id: string }
+        Returns: boolean
       }
       reopen_dispute_for_investigation: {
         Args: { p_dispute_id: string; p_reason: string; p_scope: string }
