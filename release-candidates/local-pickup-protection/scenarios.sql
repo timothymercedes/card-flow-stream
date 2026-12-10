@@ -75,12 +75,12 @@ SELECT pg_temp.check('while off, no wallet credit is applied to a purchase and n
   $zz$(SELECT count(*)=0 FROM seller_verification_fees)$zz$,
   $zz$pg_temp.fails($q$SELECT seller_debt_add(pg_temp.u(10),'commission',100,NULL,NULL,'off-d')$q$, '%switched off%')$zz$,
   $zz$(SELECT count(*)=0 FROM seller_debts)$zz$]);
-SELECT pg_temp.check('while off, no appointment, arrival, live check or acceptance can be recorded', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(9901),pg_temp.u(30),now()+interval '1 day')$q$, '%switched off%')$zz$,
-  $zz$pg_temp.fails($q$SELECT pickup_answer_appointment(gen_random_uuid(),pg_temp.u(24),true)$q$, '%switched off%')$zz$,
-  $zz$pg_temp.fails($q$SELECT pickup_check_in(pg_temp.u(9901),pg_temp.u(24),0,0,5,now())$q$, '%switched off%')$zz$,
-  $zz$pg_temp.fails($q$SELECT pickup_accept_item(pg_temp.u(9901),pg_temp.u(24))$q$, '%switched off%')$zz$,
-  $zz$pg_temp.fails($q$SELECT pickup_record_liveness(pg_temp.u(9901),pg_temp.u(24),'x','y')$q$, '%switched off%')$zz$,
+SELECT pg_temp.check('while off, an unprotected order cannot use the existing-pickup steps', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(9901),pg_temp.u(30),now()+interval '1 day')$q$, '%pickup is not open%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_answer_appointment(gen_random_uuid(),pg_temp.u(24),true)$q$, '%appointment not found%')$zz$,
+  $zz$(pickup_check_in(pg_temp.u(9901),pg_temp.u(24),0,0,5,now())->>'reason')='closed'$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_accept_item(pg_temp.u(9901),pg_temp.u(24))$q$, '%order is not a local pickup%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_record_liveness(pg_temp.u(9901),pg_temp.u(30),'x','y')$q$, '%no confirmed appointment%')$zz$,
   $zz$(SELECT count(*)=0 FROM order_pickup_events)$zz$]);
 SELECT pg_temp.check('an order outside the protected programme can never be completed with a code alone', ARRAY[
   $zz$(SELECT register_pickup_order(pg_temp.u(9901)) IS NOT NULL)$zz$,
@@ -545,3 +545,33 @@ SELECT pg_temp.check('a provider bill and an Owner withdrawal are each recorded 
   $zz$(SELECT (verification_fund_record_outflow(pg_temp.u(1),'provider_expense',150,'Identity check invoice','exp-1')->>'provider_expenses_cents')::int=150)$zz$,
   $zz$(SELECT (verification_fund_record_outflow(pg_temp.u(1),'owner_withdrawal',200,'Owner draw','w-1')->>'withdrawn_cents')::int=200)$zz$,
   $zz$(SELECT (verification_fund_record_outflow(pg_temp.u(1),'owner_withdrawal',200,'Owner draw','w-1')->>'balance_cents')::bigint = (SELECT b FROM f0) - 350)$zz$]);
+
+-- ── Owner's switch-off rule: no new pickups, but one already paid can complete normally
+INSERT INTO orders(id,seller_id,buyer_id,amount,shipping_amount,seller_payout_amount,payment_status,tracking_number,shipping_status,title)
+VALUES (pg_temp.u(930),pg_temp.u(10),pg_temp.u(20),40,0,36,'paid',NULL,'pending_shipment','Paid before switch-off');
+SELECT pickup_begin(pg_temp.u(930),4000,80,'v1_2026',now());
+SELECT set_pickup_protection_settings(pg_temp.u(1),'{"enabled":false}','Owner switch-off rule rehearsal');
+CREATE TEMP TABLE off_appointment AS SELECT pickup_propose_appointment(pg_temp.u(930),pg_temp.u(10),now()+interval '2 days',42.8864,-78.8784,'1 Test Plaza, Buffalo NY') id;
+SELECT pg_temp.check('while off, an already-paid pickup can still propose and confirm its appointment', ARRAY[
+  $zz$(SELECT id IS NOT NULL FROM off_appointment)$zz$,
+  $zz$(SELECT (pickup_answer_appointment(id,pg_temp.u(20),true)->>'confirmed')::boolean FROM off_appointment)$zz$]);
+SELECT pickup_record_liveness(pg_temp.u(930),pg_temp.u(10),'test','off-s');
+SELECT pickup_record_liveness(pg_temp.u(930),pg_temp.u(20),'test','off-b');
+UPDATE order_pickup_appointments SET starts_at=now()+interval '5 minutes' WHERE id=(SELECT id FROM off_appointment);
+SELECT pg_temp.check('while off, the paid pickup still does live checks, releases the address and checks both people in', ARRAY[
+  $zz$(SELECT pickup_live_checked(id,pg_temp.u(10)) AND pickup_live_checked(id,pg_temp.u(20)) FROM off_appointment)$zz$,
+  $zz$(pickup_meeting_address(pg_temp.u(930),pg_temp.u(20))->>'available')::boolean$zz$,
+  $zz$(pg_temp.arrive(pg_temp.u(930),pg_temp.u(10))->>'ok')::boolean$zz$,
+  $zz$(pg_temp.arrive(pg_temp.u(930),pg_temp.u(20))->>'ok')::boolean$zz$]);
+CREATE TEMP TABLE off_accept AS SELECT pickup_accept_item(pg_temp.u(930),pg_temp.u(20)) result;
+SELECT pg_temp.check('while off, the buyer can accept and receive a fresh 15-minute code', ARRAY[
+  $zz$(SELECT (result->>'ok')::boolean FROM off_accept)$zz$,
+  $zz$(SELECT code_expires_at BETWEEN now()+interval '14 minutes' AND now()+interval '16 minutes' FROM order_pickup_handoffs WHERE order_id=pg_temp.u(930))$zz$,
+  $zz$(SELECT code IS NOT NULL FROM pickup_handoff_status(pg_temp.u(20),ARRAY[pg_temp.u(930)]))$zz$]);
+SELECT pg_temp.check('while off, the seller can complete the paid pickup and start the four-hour eligibility countdown', ARRAY[
+  $zz$(SELECT (r->>'ok')::boolean AND NOT (r->>'already')::boolean FROM confirm_pickup_handoff(pg_temp.u(930),pg_temp.u(10),pg_temp.code(pg_temp.u(930))) r)$zz$,
+  $zz$(SELECT o.status='delivered' AND h.picked_up_at IS NOT NULL AND o.payout_eligible_at BETWEEN now()+interval '3.9 hours' AND now()+interval '4.1 hours' FROM orders o JOIN order_pickup_handoffs h ON h.order_id=o.id WHERE o.id=pg_temp.u(930))$zz$]);
+INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status) VALUES (pg_temp.u(931),pg_temp.u(10),pg_temp.u(20),40,'paid',NULL,'pending_shipment');
+SELECT pg_temp.check('while off, a new pickup still cannot start', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(931),4000,80,'v1_2026',now())$q$,'%switched off%')$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM order_pickup_details WHERE order_id=pg_temp.u(931))$zz$]);

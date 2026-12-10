@@ -12,7 +12,7 @@ function friendly(message: string | undefined): string {
   return "Couldn't confirm the pickup. Please try again.";
 }
 
-/** PGRST202 = the pickup steps are not in the database yet; 42501 = they were switched off. Screens then show nothing. */
+/** PGRST202 = the pickup steps are not installed; 42501 = temporarily unavailable. Screens then show nothing. */
 const notReady = (code: string | undefined) => code === "PGRST202" || code === "42501";
 
 /** Pickup details for the caller's own orders. The code is only ever returned to the buyer. */

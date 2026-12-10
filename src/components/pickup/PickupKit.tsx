@@ -40,8 +40,8 @@ export function useRun(onDone: () => void) {
 export function ProgrammeNotice({ state }: { state: ProgrammeState }) {
   if (state.installed && state.enabled) return null;
   return (
-    <EmptyPanel icon={ShieldAlert} tone="gold" title="Local Pickup isn't open yet" role="status" compact>
-      PullBid Live is still preparing protected Local Pickup. Nothing can be started, charged or credited until the Owner switches it on.
+    <EmptyPanel icon={ShieldAlert} tone="gold" title="Local Pickup isn't open for new orders" role="status" compact>
+      No new pickups, charges or wallet credits can start while it is off. If you already paid for a pickup, you can still finish it below.
     </EmptyPanel>
   );
 }

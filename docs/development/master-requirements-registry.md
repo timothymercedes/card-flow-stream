@@ -78,13 +78,13 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 1. Appointment liveness needs a real provider. Stripe Identity is not yet used on this account (0 checks in test and live on Dec 10 2026); Stripe's page says the first 50 checks are free; the price after that was not confirmed from Stripe and must be read from the account before switching on.
 2. Tax for a pickup must come from the exact pickup address before payment without showing it to the buyer; the live Stripe account still has no state registrations.
 3. Native geofencing, locked-screen call ringing and camera QR on phones need new iOS and Android builds.
-4. The owner still decides: code lifetime, how early check-in opens, extra reschedules, verification expiry.
+4. The owner still decides: how early check-in opens, extra reschedules, verification expiry. Confirmed Dec 10: codes last 15 minutes and are renewable; switching off blocks new pickups only, while already-paid pickups finish normally.
 5. All three test accounts have the Admin role and approved-seller status; none has a completed government ID check, so none can pass pickup checkout until they verify for real (no bypass was added).
 
 ## Update Dec 10 2026 20:30 UTC (isolated only; nothing applied live)
 | Area | Built | Proven |
 | --- | --- | --- |
-| Pickup protection database package | Single server off switch added; Owner finance totals step added | 143 database checks; before/after snapshot shows only the two handover steps differ |
+| Pickup protection database package | Single server off switch added; Owner finance totals step added; paid pickups finish while off | 148 database checks, including full switched-off handover; before/after snapshot shows only the two handover steps differ |
 | App server code for pickup, wallet, debt, staff and Owner views | src/lib/pickupCenter.* | 36 connected checks against the rehearsal copy; 6 unit/contract tests |
 | Local Pickup Center, guided pickup card | /pickup (My Pickups, Pickup Sales, Calendar; Explore Nearby empty until listings offer pickup) | Page opens signed out; signed-in flow not clicked on screen |
 | Compensation Wallet, Seller amounts owed | /compensation-wallet, /seller/debts | Reads proven connected; pages open; not clicked signed in |

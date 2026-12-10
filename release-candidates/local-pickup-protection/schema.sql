@@ -1,7 +1,8 @@
 -- Local Pickup Protection, Compensation Wallet, Seller Debt and Verification Fund (candidate, NOT applied live).
 -- Additive: new service-only tables and functions, two new columns on order_pickup_handoffs, and stricter versions
--- of the two live handover functions (pickup_handoff_status, confirm_pickup_handoff). Everything is switched off
--- until the Owner sets pickup_protection_settings.enabled. Money is whole cents. Browsers reach none of this directly.
+-- of the two live handover functions (pickup_handoff_status, confirm_pickup_handoff). New pickups and money changes are off
+-- until the Owner sets pickup_protection_settings.enabled; already-paid pickups can still finish while it is off.
+-- Money is whole cents. Browsers reach none of this directly.
 
 -- ───────────── Owner-adjustable settings (one row) ─────────────
 CREATE TABLE IF NOT EXISTS public.pickup_protection_settings (
@@ -41,7 +42,7 @@ CREATE TABLE IF NOT EXISTS public.pickup_protection_settings_history (
 CREATE OR REPLACE FUNCTION public.pickup_append_only() RETURNS trigger LANGUAGE plpgsql AS $function$
 BEGIN RAISE EXCEPTION 'this record is permanent and cannot be changed or removed'; END $function$;
 
--- The one server-side switch. While it is off nothing new can start and money steps change nothing.
+-- The one server-side switch. Off blocks new pickups and money changes; registered paid pickups can still finish.
 CREATE OR REPLACE FUNCTION public.pickup_programme_enabled() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   SELECT COALESCE((SELECT enabled FROM public.pickup_protection_settings), false) $function$;
@@ -486,7 +487,6 @@ RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $f
 DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
   s public.pickup_protection_settings%ROWTYPE; _last timestamptz; _id uuid; _used integer;
 BEGIN
-  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
@@ -519,7 +519,6 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE a public.order_pickup_appointments%ROWTYPE; o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
   s public.pickup_protection_settings%ROWTYPE;
 BEGIN
-  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO a FROM public.order_pickup_appointments WHERE id = _appointment;
   IF NOT FOUND THEN RAISE EXCEPTION 'appointment not found'; END IF;
@@ -558,7 +557,6 @@ CREATE OR REPLACE FUNCTION public.pickup_record_liveness(_order_id uuid, _user u
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE o public.orders%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
 BEGIN
-  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
   IF COALESCE(btrim(_provider),'') = '' OR COALESCE(btrim(_reference),'') = '' THEN RAISE EXCEPTION 'a provider result is required'; END IF;
@@ -606,7 +604,6 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
   s public.pickup_protection_settings%ROWTYPE; _dist double precision; _why text;
 BEGIN
-  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
@@ -704,7 +701,6 @@ CREATE OR REPLACE FUNCTION public.pickup_accept_item(_order_id uuid, _buyer uuid
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE o public.orders%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _m text[]; _exp timestamptz; _appt uuid;
 BEGIN
-  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
   IF NOT FOUND OR o.buyer_id IS DISTINCT FROM _buyer THEN RAISE EXCEPTION 'order not found'; END IF;

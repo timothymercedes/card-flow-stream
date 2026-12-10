@@ -8,8 +8,8 @@ const NOT_YET: Record<string, string> = { too_early: "It's too early for that st
 
 /**
  * Server side of Local Pickup protection. Every step is a service-only database step that takes the VERIFIED member id,
- * so a browser can never act for someone else. While the steps are not installed, or are switched off, reads return an
- * empty state and actions answer "unavailable" — nothing here decides money or outcomes itself.
+ * so a browser can never act for someone else. Missing steps return an empty state. Switching the programme off blocks
+ * new pickups and money changes, but existing paid pickups keep working — nothing here decides money or outcomes itself.
  */
 type Db = any;
 const MISSING = new Set(["PGRST202", "PGRST205", "42P01", "42883", "42501"]);

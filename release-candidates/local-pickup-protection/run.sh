@@ -57,7 +57,7 @@ q -f ../local-pickup/schema.sql >/dev/null
   FP(){ psql -X -Atc "select (select count(*) from order_pickup_details)||'/'||(select count(*) from order_pickup_events)||'/'||(select coalesce(sum(available_delta),0) from compensation_ledger)||'/'||(select coalesce(sum(amount_cents-recovered_cents),0) from seller_debts)||'/'||(select coalesce(sum(amount_cents),0) from verification_fund_ledger)||'/'||(select count(*) from order_pickup_cases)||'/'||(select count(*) from pickup_strikes)"; }
   B=$(FP); q -f recovery.sql
   [ "$B" = "$(FP)" ] && echo "PASS: switching off keeps every record ($B)" || echo "FAIL: switch-off changed records"
-  [ "$(psql -X -Atc "select has_function_privilege('service_role','public.pickup_begin(uuid,bigint,bigint,text,timestamptz)','EXECUTE') or has_function_privilege('service_role','public.confirm_pickup_handoff(uuid,uuid,text)','EXECUTE') or (select enabled from pickup_protection_settings)")" = "f" ] && echo "PASS: after switch-off nothing can start or complete a pickup" || echo "FAIL: switch-off left an entry point"
+  [ "$(psql -X -Atc "select not has_function_privilege('service_role','public.pickup_begin(uuid,bigint,bigint,text,timestamptz)','EXECUTE') and not has_function_privilege('service_role','public.register_pickup_order(uuid)','EXECUTE') and has_function_privilege('service_role','public.confirm_pickup_handoff(uuid,uuid,text)','EXECUTE') and not (select enabled from pickup_protection_settings)")" = "t" ] && echo "PASS: after switch-off no new pickup can start, but paid pickups can still complete" || echo "FAIL: switch-off entry points are wrong"
   q -f recovery-undo.sql
   [ "$(psql -X -Atc "select has_function_privilege('service_role','public.pickup_begin(uuid,bigint,bigint,text,timestamptz)','EXECUTE') and not has_function_privilege('authenticated','public.pickup_begin(uuid,bigint,bigint,text,timestamptz)','EXECUTE') and not (select enabled from pickup_protection_settings)")" = "t" ] && echo "PASS: undo reopens the server steps only and leaves the programme off" || echo "FAIL: undo"
   psql -X -q -c "select 1" >/dev/null
@@ -66,4 +66,5 @@ q -f ../local-pickup/schema.sql >/dev/null
   q -f ../local-pickup/schema.sql >/dev/null
   if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: rehearsal rollback restores the three live steps exactly"; else echo "FAIL: rollback did not restore live steps"; fi
 } 2>&1 | tee "$D/out"
-! grep -qE "FAIL|ERROR" "$D/out"; echo "$(grep -c PASS "$D/out") CHECKS PASSED"
+if grep -qE "FAIL|ERROR" "$D/out"; then echo "REHEARSAL FAILED"; exit 1; fi
+echo "$(grep -c PASS "$D/out") CHECKS PASSED"

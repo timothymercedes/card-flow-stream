@@ -10,7 +10,7 @@ const head = b64(JSON.stringify({ alg: "HS256", typ: "JWT" })), body = b64(JSON.
 const jwt = `${head}.${body}.${createHmac("sha256", process.env["PICKUP_TEST_JWT_SECRET"]!).update(`${head}.${body}`).digest("base64url")}`;
 const db: any = new PostgrestClient(process.env["PICKUP_TEST_URL"]!, { headers: { Authorization: `Bearer ${jwt}` } });
 const u = (k: number) => `00000000-0000-0000-0000-${String(k).padStart(12, "0")}`;
-const OWNER = u(1), ADMIN = u(2), SELLER = u(7001), BUYER = u(7002), OTHER = u(7003), ORDER = u(7100), ORDER2 = u(7101);
+const OWNER = u(1), ADMIN = u(2), SELLER = u(7001), BUYER = u(7002), OTHER = u(7003), ORDER = u(7100), ORDER2 = u(7101), ORDER3 = u(7102);
 let failed = 0;
 const check = (name: string, ok: unknown) => { if (ok) console.log(`PASS: app: ${name}`); else { failed++; console.log(`FAIL: app: ${name}`); } };
 const must = async (q: PromiseLike<{ error: any }>) => { const r = await q; if (r.error) throw new Error(`setup: ${r.error.message}`); return r as any; };
@@ -19,20 +19,22 @@ const place = { latitude: 42.8864, longitude: -78.8784, address: "1 Test Plaza, 
 
 await must(db.from("profiles").insert([SELLER, BUYER, OTHER].map((id) => ({ id, id_status: "approved" }))));
 const order = (id: string) => ({ id, seller_id: SELLER, buyer_id: BUYER, amount: 200, shipping_amount: 0, seller_payout_amount: 180, tracking_number: null, shipping_status: "pending_shipment", title: "Rehearsal item" });
-await must(db.from("orders").insert([order(ORDER), order(ORDER2)]));
+await must(db.from("orders").insert([order(ORDER), order(ORDER2), order(ORDER3)]));
+await must(db.rpc("set_pickup_protection_settings", { _actor: OWNER, _patch: { enabled: true }, _reason: "app-flow setup" }));
 await must(db.rpc("pickup_begin", { _order_id: ORDER, _merchandise_cents: 20000, _fee_cents: 400, _policy_version: "v1_2026", _accepted_at: new Date().toISOString() }));
+await must(db.rpc("pickup_begin", { _order_id: ORDER2, _merchandise_cents: 20000, _fee_cents: 400, _policy_version: "v1_2026", _accepted_at: new Date().toISOString() }));
 
 const st = await pc.programmeState(db);
 check("the screens see the programme as installed and on", st.installed && st.enabled);
-let mine = (await pc.listPickups(db, BUYER)).pickups;
+let mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === ORDER);
 check("the buyer sees the new pickup with the $4.00 fee and scheduling as the next step", mine.length === 1 && mine[0]!.role === "buyer" && mine[0]!.protectionFeeCents === 400 && pickupStep(mine[0]!) === "schedule");
 check("someone else sees none of it", (await pc.listPickups(db, OTHER)).pickups.length === 0);
 check("someone else cannot propose a time on it", (await pc.proposeAppointment(db, OTHER, ORDER, new Date(Date.now() + 2 * 864e5).toISOString(), place)).ok === false);
 check("the seller proposes a time and place", (await pc.proposeAppointment(db, SELLER, ORDER, new Date(Date.now() + 2 * 864e5).toISOString(), place)).ok);
-mine = (await pc.listPickups(db, BUYER)).pickups;
+mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === ORDER);
 check("the buyer is asked to answer the proposal", pickupStep(mine[0]!) === "answer" && !JSON.stringify(mine).includes("Test Plaza"));
 check("the buyer accepts it", (await pc.answerAppointment(db, BUYER, mine[0]!.proposal!.id, true, null)).ok);
-mine = (await pc.listPickups(db, BUYER)).pickups;
+mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === ORDER);
 check("the next step is the live check, and the list never carries the address", pickupStep(mine[0]!) === "live_check" && !JSON.stringify(mine).includes("Test Plaza"));
 let adr = await pc.meetingAddress(db, BUYER, ORDER);
 check("the address is refused before the live check", adr.ok && adr.available === false && adr.reason === "liveness_required");
@@ -50,7 +52,7 @@ check("the buyer cannot accept before both have arrived", (await pc.acceptItem(d
 const a1 = await pc.checkIn(db, BUYER, ORDER, near), a2 = await pc.checkIn(db, SELLER, ORDER, near);
 check("both arrive within 300 feet", a1.ok && a1.arrived && a2.ok && a2.arrived);
 check("the seller cannot press Accept Item", (await pc.acceptItem(db, SELLER, ORDER)).ok === false);
-mine = (await pc.listPickups(db, BUYER)).pickups;
+mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === ORDER);
 check("the buyer is asked to inspect", pickupStep(mine[0]!) === "inspect");
 check("no code exists before acceptance", (await readPickupHandoffs(db, BUYER, [ORDER]))[0]?.code == null);
 check("the buyer accepts the item", (await pc.acceptItem(db, BUYER, ORDER)).ok);
@@ -63,7 +65,7 @@ const done = await confirmPickupHandoff(db, SELLER, ORDER, code, Date.now());
 const o = (await must(db.from("orders").select("status,payout_eligible_at").eq("id", ORDER))).data[0];
 const hrs = (Date.parse(o.payout_eligible_at) - Date.now()) / 36e5;
 check("the right code completes it once and starts the four-hour countdown", done.ok && o.status === "delivered" && hrs > 3.9 && hrs < 4.1);
-mine = (await pc.listPickups(db, SELLER)).pickups;
+mine = (await pc.listPickups(db, SELLER)).pickups.filter((p) => p.orderId === ORDER);
 check("both people now see it complete, and the address is gone", pickupStep(mine[0]!) === "complete" && (await pc.meetingAddress(db, SELLER, ORDER) as any).available === false);
 
 const w = await pc.readWallet(db, BUYER);
@@ -85,10 +87,9 @@ check("penalty money is split with nothing lost", fin.totals["penalties_collecte
 check("the Owner cannot withdraw more than the fund holds", (await pc.ownerRecordFundOutflow(db, OWNER, "owner_withdrawal", 99999999, "too much", "app-w1")).ok === false);
 
 check("the Owner switches the programme off with a reason", (await pc.ownerSetSettings(db, OWNER, { enabled: false }, "app rehearsal")).ok);
-await must(db.rpc("register_pickup_order", { _order_id: ORDER2 }));
 const off = await pc.proposeAppointment(db, SELLER, ORDER2, new Date(Date.now() + 864e5).toISOString(), place);
-check("while off, the screens report it and every new step answers unavailable", !(await pc.programmeState(db)).enabled && off.ok === false && off.unavailable === true);
-const begin = await db.rpc("pickup_begin", { _order_id: ORDER2, _merchandise_cents: 20000, _fee_cents: 400, _policy_version: "v1_2026", _accepted_at: new Date().toISOString() });
+check("while off, an already-paid pickup can continue through the app's own server code", !(await pc.programmeState(db)).enabled && off.ok === true);
+const begin = await db.rpc("pickup_begin", { _order_id: ORDER3, _merchandise_cents: 20000, _fee_cents: 400, _policy_version: "v1_2026", _accepted_at: new Date().toISOString() });
 check("while off, no new protected pickup can be started", /switched off/.test(begin.error?.message ?? ""));
 check("the Owner switches it back on", (await pc.ownerSetSettings(db, OWNER, { enabled: true }, "app rehearsal end")).ok && fin.settingsHistory.length >= 1);
 if (failed) process.exit(1);
