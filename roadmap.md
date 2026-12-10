@@ -1168,3 +1168,12 @@ Owner list kept in docs/development/emergency-continuation-dec10.md. Still one a
 
 # Dec 10 2026 — new official logo
 - [x] Replaced public web logos, email/share files, favicons, installed-web-app icons, native icon/splash inputs and loading-screen artwork from the exact new master. Checked Home/Marketplace/sign-in at 1582px and 390px: square, loaded, no overflow or runtime errors; four slogan tests pass. PB Shield and financial settings untouched. Not published; installed native-app icons require a new distributed app build (not started).
+
+## Honest repairs — Dec 10 2026 04:57 UTC
+The full profile/community corrections and private-calling roadmap remain authoritative; completed work above is preserved.
+- [ ] Repair remaining private-call entry points, incoming alerts and expiry cleanup; preserve server limits and public broadcasting separation.
+- [ ] Unified profile/Community publishing: caption-free photos, regular video and GIPHY; preserve audience and one-source reads.
+- [ ] Safe media editing and restricted retained deletion; verify synchronization and archive access.
+- [ ] Verify follower lists and answered requests without replacing completed fixes.
+- [ ] Verify targeted tests and real browser flows; document outstanding native/device and financial prerequisites honestly.
+- [ ] Continue previously open authorized emergency items; no publication, real charges, Reserve or Rewards activation.
