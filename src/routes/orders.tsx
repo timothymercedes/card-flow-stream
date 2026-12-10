@@ -25,6 +25,7 @@ import { StripeCheckout } from "@/components/StripeCheckout";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
 import { useServerFn } from "@tanstack/react-start";
 import { confirmEnvelopeReceivedFn } from "@/lib/envelopeRelease.functions";
+import { PickupHandoffPanel, usePickupHandoffs } from "@/components/PickupHandoffPanel";
 import { getSaleEvidence, type OrderEvidence } from "@/lib/saleEvidence.functions";
 import { EvidencePhoto, LiveShowReceipt, SaleEvidencePanel, bestPhoto } from "@/components/SaleEvidence";
 
@@ -57,6 +58,7 @@ function Orders() {
   const notifyActivity = useServerFn(notifyActivityFn);
   const [orders, setOrders] = useState<any[]>([]);
   const [paying, setPaying] = useState<string | null>(null);
+  const pickups = usePickupHandoffs(orders.map((o) => String(o.id)));
   const [reviews, setReviews] = useState<Record<string, any>>({});
   const [reviewForm, setReviewForm] = useState<Record<string, { rating: number; shipping_rating: number; comment: string; photo_urls: string[] }>>({});
   const [uploadingPhoto, setUploadingPhoto] = useState<string | null>(null);
@@ -273,6 +275,7 @@ function Orders() {
                     {o.carrier && <span className="ml-1 text-muted-foreground">({o.carrier})</span>}
                   </p>
                 )}
+                <PickupHandoffPanel info={pickups[o.id]} paid={pay === "paid"} onDone={load} />
                 {pay === "awaiting_payment" && (
                   <button
                     onClick={() => payNow(o)}
@@ -301,7 +304,7 @@ function Orders() {
                     {pay === "paid" ? "Request refund / cancel" : "Request cancellation"}
                   </button>
                 )}
-                {pay === "paid" && o.status === "shipped" && (
+                {pay === "paid" && o.status === "shipped" && !pickups[o.id] && (
                   <>
                     {o.envelope_mailed_at && <p className="mt-2 text-[11px] text-muted-foreground">Mailed without tracking — allow 3–7 business days. Tell us when it arrives, or report a problem if it doesn't.</p>}
                     <button onClick={() => deliver(o)} className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">{o.envelope_mailed_at ? "I received it" : "Mark Delivered"}</button>

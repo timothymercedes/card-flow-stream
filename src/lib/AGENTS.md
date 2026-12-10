@@ -222,3 +222,4 @@
 
 - Profile posts may have an empty caption only when they hold media (candidateMediaPost; words-only posts keep candidatePost), and one photo leaves a published post only through removePostPhoto, which copies it to the retained folder and writes admin_action_log first, because the owner's rule is that deleted member content keeps a staff copy.
 - GIFs and regular videos chosen in the profile post box publish through the Community paths (publishFeedGif, queueFeedVideo), so there is one source for them and they are public; only photo and text profile posts follow the profile audience choice.
+- Local pickup screens read and confirm only through pickupHandoff.functions.ts (service-only database steps); a missing or switched-off step returns nothing, so order screens are unchanged until the pickup database step is approved and applied.

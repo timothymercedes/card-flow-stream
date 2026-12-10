@@ -27,6 +27,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { toast } from "sonner";
 import { getShippoRates, buyShippoLabel, refundShippoLabel } from "@/lib/shippo.functions";
 import { markEnvelopeMailedFn } from "@/lib/envelopeRelease.functions";
+import { PickupHandoffPanel, usePickupHandoffs } from "@/components/PickupHandoffPanel";
 import { labelRefundable } from "@/lib/shippingProtection";
 import { SignatureWaiverSetting } from "@/components/SignatureWaiverSetting";
 import { SHIPPING_PRESETS, suggestPreset, type ShippingPresetKey } from "@/lib/shippingPresets";
@@ -266,6 +267,8 @@ function SellerHub() {
 
   // Data
   const [orders, setOrders] = useState<any[]>([]);
+  // Local pickup orders are handed over with the buyer's code instead of being shipped.
+  const pickups = usePickupHandoffs(orders.map((o) => String(o.id)).filter((id) => /^[0-9a-f-]{36}$/i.test(id)));
   const [listings, setListings] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [streams, setStreams] = useState<any[]>([]);
@@ -846,7 +849,7 @@ function SellerHub() {
                     {o.label_refund_status && <p className="text-[11px] text-muted-foreground">Label refund: {String(o.label_refund_status).toLowerCase()}</p>}
                     {o.signature_required && <p className="text-[11px] text-muted-foreground">✍️ Signature required{o.shipment_insured_cents ? ` · insured $${(o.shipment_insured_cents / 100).toFixed(2)}` : ""}</p>}
 
-                    {ordersTab === "to_ship" && o.payment_status === "paid" && o.shipping_due_at && (() => {
+                    {ordersTab === "to_ship" && !pickups[o.id] && o.payment_status === "paid" && o.shipping_due_at && (() => {
                       const dueMs = new Date(o.shipping_due_at).getTime() - Date.now();
                       const hrs = Math.round(dueMs / 3_600_000);
                       if (o.is_late_shipment || dueMs < 0) {
@@ -865,10 +868,11 @@ function SellerHub() {
                       );
                     })()}
 
+                    <PickupHandoffPanel info={pickups[o.id]} paid={o.payment_status === "paid"} onDone={load} />
                     {ordersTab === "awaiting" && (
                       <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Awaiting buyer payment. Nothing to ship yet: the shipping deadline starts only once payment is confirmed.</p>
                     )}
-                    {ordersTab === "to_ship" && o.payment_status === "paid" && !o.shipment_verified_at && (
+                    {ordersTab === "to_ship" && !pickups[o.id] && o.payment_status === "paid" && !o.shipment_verified_at && (
                       <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
                         <p className="text-[11px] font-bold text-amber-300">🔍 Scan to verify item</p>
                         <p className="mb-2 text-[10px] text-amber-200/80">Scan or type the item barcode/QR to confirm you're shipping the correct item. Required before printing labels.</p>
@@ -883,12 +887,12 @@ function SellerHub() {
                         </div>
                       </div>
                     )}
-                    {ordersTab === "to_ship" && o.payment_status === "paid" && o.shipment_verified_at && (
+                    {ordersTab === "to_ship" && !pickups[o.id] && o.payment_status === "paid" && o.shipment_verified_at && (
                       <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
                         ✅ Item verified · code {String(o.shipment_verification_code || "").slice(0, 12)}
                       </p>
                     )}
-                    {ordersTab === "to_ship" && o.payment_status === "paid" && o.shipment_verified_at && (
+                    {ordersTab === "to_ship" && !pickups[o.id] && o.payment_status === "paid" && o.shipment_verified_at && (
                       <div className="mt-2 space-y-2">
                         <div className="flex gap-2">
                           <input value={tracking[o.id] || ""} onChange={(e) => setTracking({ ...tracking, [o.id]: e.target.value })} placeholder="Tracking #" aria-label="Tracking number" className="min-w-0 flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
