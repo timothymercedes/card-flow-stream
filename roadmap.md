@@ -1208,6 +1208,7 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Local Pickup Center roadmap (memory business/local-pickup.md): waits on the Owner's policy decisions and approval; not part of this budget.
 
 ### Post timestamps — Dec 10 2026
-- [ ] Show date and clock time across profile, feed, Community, shared posts and video previews; verify desktop and phone.
+- [x] Every post shows date and clock time (profile owner and visitor views, Community Feed, community pages, Home, reposts, shared-post cards, Reel player and profile video tiles). Seen in a browser: owner profile, visitor profile, feed on computer and phone width, Home. Community page, repost and Reel views were changed but not opened.
 
-- [ ] Configure @timmy013120 as the preferred testing account with admin, buyer and seller access and the same safe onboarding bypass; preserve payment and identity safeguards.
+- [x] @timmy013120: Admin role added (recorded), already an approved seller with onboarding done, added to the designated test accounts list with history. Checked signed in: feed, profiles and Home open. Seller Hub was captured before sign-in finished loading, so it is NOT confirmed. The staff portal asks this account to choose its own private six-digit code, which only the Owner may set, so staff pages were not opened.
+- [ ] Profile post (owner screenshot Dec 10 11:16 UTC): times now show; asked the Owner whether to also even out post widths and shrink automatic posts on the profile. Waits on the answer.
