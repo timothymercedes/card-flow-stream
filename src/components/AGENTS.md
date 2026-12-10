@@ -93,3 +93,4 @@
 - Long client-side lists (My Vault, storefront Shop) draw a batch and extend it with AutoLoadMore, never a Load/Show more button (owner rule); totals, search and filters always use the full list.
 
 - Post timestamps use PostTime from PageKit with date and local clock time, so mobile users never need hover to read when a post was published.
+- Posts on a personal profile (owner and visitor views) use ProfilePostHeader for picture, name, time, audience and controls, and automatic announcements go through groupProfileActivity into the CompactAnnouncement cards; member-created photo and video posts are never folded or shrunk, so every view shows one layout.

@@ -58,7 +58,7 @@ export function communityActivitySchemaMissing(error: { code?: string; message?:
 }
 
 const VAULT_GROUP_KINDS = new Set(["vault_item", "vault_announcement"]);
-export type VaultActivityGroup<P> = { anchor: P; posts: P[]; count: number; thumbs: string[]; extra: number };
+export type VaultActivityGroup<P> = { anchor: P; posts: P[]; count: number; thumbs: string[]; /** The exact Vault item behind each small picture, in the same order. */ links: (string | null)[]; extra: number };
 export type GroupedFeedItem<P> = { type: "post"; post: P } | { type: "vault"; group: VaultActivityGroup<P> };
 
 /**
@@ -71,14 +71,14 @@ export function groupVaultActivity<P extends CommunityActivityPost & { id: strin
   for (const post of posts) {
     if (!post.activity_kind || !VAULT_GROUP_KINDS.has(post.activity_kind)) { out.push({ type: "post", post }); continue; }
     let group = byOwner.get(post.user_id);
-    if (!group) { group = { anchor: post, posts: [], count: 0, thumbs: [], extra: 0 }; byOwner.set(post.user_id, group); sources.set(post.user_id, new Set()); out.push({ type: "vault", group }); }
+    if (!group) { group = { anchor: post, posts: [], count: 0, thumbs: [], links: [], extra: 0 }; byOwner.set(post.user_id, group); sources.set(post.user_id, new Set()); out.push({ type: "vault", group }); }
     group.posts.push(post);
     if (post.activity_kind !== "vault_item") continue;
     const seen = sources.get(post.user_id)!, key = post.activity_source_id ?? post.id;
     if (seen.has(key)) continue;
     seen.add(key); group.count += 1;
     const image = safeCommunityActivityImage(post.image_url);
-    if (image && group.thumbs.length < 3 && !group.thumbs.includes(image)) group.thumbs.push(image);
+    if (image && group.thumbs.length < 3 && !group.thumbs.includes(image)) { group.thumbs.push(image); group.links.push(safeCommunityActivityHref(post.activity_href)); }
   }
   for (const g of byOwner.values()) g.extra = Math.max(0, g.count - g.thumbs.length);
   return out;
@@ -88,4 +88,33 @@ export function groupVaultActivity<P extends CommunityActivityPost & { id: strin
 export function vaultGroupText(name: string, count: number): string {
   if (count <= 0) return `${name} opened their Vault to the public. Check it out!`;
   return `${name} added ${count} ${count === 1 ? "item" : "items"} to their Public Vault. Check it out!`;
+}
+
+export type MerchandiseActivityGroup<P> = { anchor: P; posts: P[]; count: number; items: { image: string | null; href: string | null }[]; extra: number };
+export type ProfileFeedItem<P> = GroupedFeedItem<P> | { type: "merchandise"; group: MerchandiseActivityGroup<P> };
+
+/**
+ * A profile's posts with every automatic announcement folded: Public Vault activity as above, and a member's
+ * shared merchandise as one entry with at most three small pictures (each to its own listing) and the rest
+ * as a number. Member-created posts are never folded. Nothing is deleted; the newest post carries engagement.
+ */
+export function groupProfileActivity<P extends CommunityActivityPost & { id: string; user_id: string; image_url: string | null }>(posts: readonly P[]): ProfileFeedItem<P>[] {
+  const out: ProfileFeedItem<P>[] = [], byOwner = new Map<string, MerchandiseActivityGroup<P>>(), sources = new Map<string, Set<string>>();
+  for (const item of groupVaultActivity(posts)) {
+    if (item.type !== "post" || item.post.activity_kind !== "merchandise") { out.push(item); continue; }
+    const post = item.post;
+    let group = byOwner.get(post.user_id);
+    if (!group) { group = { anchor: post, posts: [], count: 0, items: [], extra: 0 }; byOwner.set(post.user_id, group); sources.set(post.user_id, new Set()); out.push({ type: "merchandise", group }); }
+    group.posts.push(post);
+    const seen = sources.get(post.user_id)!, key = post.activity_source_id ?? post.id;
+    if (seen.has(key)) continue;
+    seen.add(key); group.count += 1;
+    if (group.items.length < 3) group.items.push({ image: safeCommunityActivityImage(post.image_url), href: safeCommunityActivityHref(post.activity_href) });
+  }
+  for (const g of byOwner.values()) g.extra = Math.max(0, g.count - g.items.length);
+  return out;
+}
+
+export function merchandiseGroupText(name: string, count: number): string {
+  return `${name} shared ${count} new items for sale.`;
 }

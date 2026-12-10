@@ -32,7 +32,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
       supabase.from('personal_social_media').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
       supabase.from('vault_cards').select('id,name,visibility').eq('user_id', userId).limit(100),
       supabase.from('posts').select('id,image_url,caption,created_at,visibility').eq('user_id', userId).is('deleted_at', null).not('image_url', 'is', null).order('created_at', { ascending: false }).limit(100),
-      supabase.from('posts').select('id,image_url,caption,created_at,visibility,allow_comments').eq('user_id', userId).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
+      supabase.from('posts').select('id,image_url,caption,created_at,visibility,allow_comments,activity_kind,activity_source_id,activity_href').eq('user_id', userId).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
     ]);
     if (identityResult.error) throw new Error(identityResult.error.message);
     if (profileResult.error) throw new Error(profileResult.error.message);

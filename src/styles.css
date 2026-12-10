@@ -544,8 +544,14 @@ body.kb-open [data-bottom-nav] {
 .personal-body { display:grid;grid-template-columns:minmax(0,1fr) 205px;gap:34px; }.personal-timeline { min-width:0; }
 .personal-composer { display:flex;gap:4px;align-items:center; border-bottom:1px solid var(--border);padding-bottom:22px;margin-bottom:28px; }.personal-prompt { flex:1;min-width:0;justify-content:flex-start;padding-left:0;font-size:14px;color:var(--muted-foreground);white-space:normal; }.personal-composer > button:not(.personal-prompt) { color:var(--primary); }
 .personal-section-heading { display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:23px; }.personal-section-heading h2 { font-size:31px; }.personal-section-heading > span { color:var(--muted-foreground);font-size:10px;white-space:nowrap; }
-.personal-post-grid { display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:23px;align-items:start; }
-.personal-post { min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:6px;background:var(--card);transition:transform .2s; }.personal-post:hover { transform:translateY(-2px); }.personal-post.lead-story { border-top:2px solid var(--primary);grid-row:span 2; }.personal-post:nth-child(2) { margin-top:55px; }
+.personal-post-grid { display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start; }
+.personal-post-head { padding:14px 16px 0; }
+.personal-post-head + .personal-story-caption { padding:12px 16px 14px !important; }
+.profile-post-list { display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px; }
+.profile-post-card { min-width:0;border:1px solid var(--border);border-radius:1rem;background:var(--card);padding:14px 16px;box-shadow:var(--shadow-card); }
+.profile-post-media { margin-top:12px; }
+.personal-timeline .announcement-card { border-radius:1rem;padding:14px 16px; }
+.personal-post { min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:6px;background:var(--card);transition:transform .2s; }.personal-post:hover { transform:translateY(-2px); }
 .personal-post-meta { display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding:8px 13px;gap:5px; }.personal-post-meta > span { display:flex;align-items:center;gap:6px;color:var(--primary);font-size:10px; }.personal-post-meta button { height:28px;width:28px; }
 .personal-author { padding:14px 16px 0;font-size:12px;font-weight:700;overflow-wrap:anywhere; }.personal-author span { display:block;color:var(--muted-foreground);font-size:10px;font-weight:400;margin-top:4px; }
 .personal-story-caption { padding:15px 16px 20px;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere; }.note-story .personal-story-caption { font-family:'DM Serif Display',Georgia,serif;font-size:27px;line-height:1.25; }
