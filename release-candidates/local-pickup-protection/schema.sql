@@ -1,0 +1,949 @@
+-- Local Pickup Protection, Compensation Wallet, Seller Debt and Verification Fund (candidate, NOT applied live).
+-- Additive: new service-only tables and functions, two new columns on order_pickup_handoffs, and stricter versions
+-- of the two live handover functions (pickup_handoff_status, confirm_pickup_handoff). Everything is switched off
+-- until the Owner sets pickup_protection_settings.enabled. Money is whole cents. Browsers reach none of this directly.
+
+-- ───────────── Owner-adjustable settings (one row) ─────────────
+CREATE TABLE IF NOT EXISTS public.pickup_protection_settings (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  enabled boolean NOT NULL DEFAULT false,
+  fee_bps integer NOT NULL DEFAULT 200 CHECK (fee_bps BETWEEN 0 AND 10000),
+  fee_cap_cents bigint NOT NULL DEFAULT 1000 CHECK (fee_cap_cents >= 0),
+  no_show_bps integer NOT NULL DEFAULT 500 CHECK (no_show_bps BETWEEN 0 AND 10000),
+  no_show_cap_cents bigint NOT NULL DEFAULT 1500 CHECK (no_show_cap_cents >= 0),
+  compensation_bps integer NOT NULL DEFAULT 8000 CHECK (compensation_bps BETWEEN 0 AND 10000),
+  seller_verification_fee_cents bigint NOT NULL DEFAULT 500 CHECK (seller_verification_fee_cents >= 0),
+  seller_verification_threshold_cents bigint NOT NULL DEFAULT 5000 CHECK (seller_verification_threshold_cents >= 0),
+  arrival_radius_ft integer NOT NULL DEFAULT 300 CHECK (arrival_radius_ft > 0),
+  departure_radius_ft integer NOT NULL DEFAULT 500 CHECK (departure_radius_ft > 0),
+  max_accuracy_m integer NOT NULL DEFAULT 30 CHECK (max_accuracy_m > 0),
+  max_reading_age_s integer NOT NULL DEFAULT 60 CHECK (max_reading_age_s > 0),
+  early_checkin_minutes integer NOT NULL DEFAULT 15 CHECK (early_checkin_minutes >= 0),   -- proposal, not yet an Owner decision
+  grace_minutes integer NOT NULL DEFAULT 15 CHECK (grace_minutes >= 0),
+  coordination_minutes integer NOT NULL DEFAULT 15 CHECK (coordination_minutes >= 0),
+  address_release_minutes integer NOT NULL DEFAULT 10 CHECK (address_release_minutes >= 0),
+  schedule_days integer NOT NULL DEFAULT 7 CHECK (schedule_days > 0),
+  max_extension_days integer NOT NULL DEFAULT 14 CHECK (max_extension_days > 0),
+  reschedule_notice_hours integer NOT NULL DEFAULT 12 CHECK (reschedule_notice_hours >= 0),
+  no_show_response_hours integer NOT NULL DEFAULT 24 CHECK (no_show_response_hours > 0),
+  rejection_response_hours integer NOT NULL DEFAULT 48 CHECK (rejection_response_hours > 0),
+  strike_limit integer NOT NULL DEFAULT 3 CHECK (strike_limit > 0),
+  code_ttl_minutes integer NOT NULL DEFAULT 15 CHECK (code_ttl_minutes > 0),             -- proposal, not yet an Owner decision
+  payout_hours integer NOT NULL DEFAULT 4 CHECK (payout_hours >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid
+);
+INSERT INTO public.pickup_protection_settings(id) VALUES (true) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS public.pickup_protection_settings_history (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor uuid NOT NULL, reason text NOT NULL,
+  before jsonb NOT NULL, after jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+
+CREATE OR REPLACE FUNCTION public.pickup_append_only() RETURNS trigger LANGUAGE plpgsql AS $function$
+BEGIN RAISE EXCEPTION 'this record is permanent and cannot be changed or removed'; END $function$;
+
+CREATE OR REPLACE FUNCTION public.set_pickup_protection_settings(_actor uuid, _patch jsonb, _reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE s public.pickup_protection_settings%ROWTYPE; n public.pickup_protection_settings%ROWTYPE;
+BEGIN
+  IF _actor IS NULL OR NOT public.has_role(_actor, 'owner') THEN RAISE EXCEPTION 'only the Owner can change these settings'; END IF;
+  IF COALESCE(btrim(_reason),'') = '' THEN RAISE EXCEPTION 'a reason is required'; END IF;
+  SELECT * INTO s FROM public.pickup_protection_settings FOR UPDATE;
+  n := jsonb_populate_record(s, COALESCE(_patch,'{}'::jsonb) - 'id' - 'updated_at' - 'updated_by');
+  n.id := true; n.updated_at := now(); n.updated_by := _actor;
+  DELETE FROM public.pickup_protection_settings; INSERT INTO public.pickup_protection_settings SELECT n.*;
+  INSERT INTO public.pickup_protection_settings_history(actor, reason, before, after) VALUES (_actor, _reason, to_jsonb(s), to_jsonb(n));
+  RETURN to_jsonb(n);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_protection_fee_cents(_merchandise_cents bigint) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT LEAST(s.fee_cap_cents, round(GREATEST(_merchandise_cents,0) * s.fee_bps / 10000.0)::bigint) FROM public.pickup_protection_settings s $function$;
+CREATE OR REPLACE FUNCTION public.pickup_no_show_penalty_cents(_merchandise_cents bigint) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT LEAST(s.no_show_cap_cents, round(GREATEST(_merchandise_cents,0) * s.no_show_bps / 10000.0)::bigint) FROM public.pickup_protection_settings s $function$;
+CREATE OR REPLACE FUNCTION public.pickup_distance_ft(_lat1 double precision, _lng1 double precision, _lat2 double precision, _lng2 double precision)
+RETURNS double precision LANGUAGE sql IMMUTABLE AS $function$
+  SELECT 2 * (6371008.8 / 0.3048) * asin(LEAST(1, sqrt(power(sin(radians(_lat2 - _lat1) / 2), 2)
+    + cos(radians(_lat1)) * cos(radians(_lat2)) * power(sin(radians(_lng2 - _lng1) / 2), 2)))) $function$;
+CREATE OR REPLACE FUNCTION public.pickup_notify_staff(_body text, _link text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT DISTINCT user_id FROM public.user_roles WHERE role IN ('owner','admin') LOOP
+    BEGIN PERFORM public.notify_user(_user_id => r.user_id, _type => 'system', _category => 'marketplace', _body => _body, _link => _link);
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+  END LOOP;
+END $function$;
+CREATE OR REPLACE FUNCTION public.pickup_notify(_user uuid, _body text, _link text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN PERFORM public.notify_user(_user_id => _user, _type => 'order', _category => 'marketplace', _body => _body, _link => _link);
+EXCEPTION WHEN OTHERS THEN NULL; END $function$;
+
+-- ───────────── Compensation Wallet (non-withdrawable credit, only ever issued from collected penalties) ─────────────
+CREATE TABLE IF NOT EXISTS public.compensation_ledger (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('credit','reserve','release','redeem','restore')),
+  available_delta bigint NOT NULL, reserved_delta bigint NOT NULL DEFAULT 0,
+  source_type text NOT NULL, source_id text, idempotency_key text NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS compensation_ledger_user_idx ON public.compensation_ledger(user_id, id DESC);
+CREATE TABLE IF NOT EXISTS public.compensation_reservations (
+  reference text PRIMARY KEY, user_id uuid NOT NULL, amount_cents bigint NOT NULL CHECK (amount_cents > 0),
+  status text NOT NULL DEFAULT 'held' CHECK (status IN ('held','released','settled')),
+  redeemed_cents bigint NOT NULL DEFAULT 0, restored_cents bigint NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz);
+CREATE INDEX IF NOT EXISTS compensation_reservations_user_idx ON public.compensation_reservations(user_id);
+CREATE TABLE IF NOT EXISTS public.compensation_prefs (user_id uuid PRIMARY KEY, auto_apply boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL DEFAULT now());
+
+CREATE OR REPLACE FUNCTION public.compensation_balance(_user uuid)
+RETURNS TABLE(available_cents bigint, reserved_cents bigint, credited_cents bigint, redeemed_cents bigint, restored_cents bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT COALESCE(sum(available_delta),0)::bigint, COALESCE(sum(reserved_delta),0)::bigint,
+         COALESCE(sum(available_delta) FILTER (WHERE kind='credit'),0)::bigint,
+         COALESCE(-sum(reserved_delta) FILTER (WHERE kind='redeem'),0)::bigint,
+         COALESCE(sum(available_delta) FILTER (WHERE kind='restore'),0)::bigint
+  FROM public.compensation_ledger WHERE user_id = _user $function$;
+
+-- Internal: only penalty collection calls this, so credit can never exist without collected money behind it.
+CREATE OR REPLACE FUNCTION public.compensation_credit(_user uuid, _cents bigint, _source_type text, _source_id text, _key text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  IF _cents IS NULL OR _cents <= 0 THEN RETURN; END IF;
+  INSERT INTO public.compensation_ledger(user_id, kind, available_delta, source_type, source_id, idempotency_key)
+  VALUES (_user, 'credit', _cents, _source_type, _source_id, _key) ON CONFLICT (idempotency_key) DO NOTHING;
+END $function$;
+
+-- Holds credit for one purchase or one winning bid. Never more than is available; asking again returns the same hold.
+CREATE OR REPLACE FUNCTION public.compensation_reserve(_user uuid, _cents bigint, _reference text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE r public.compensation_reservations%ROWTYPE; _avail bigint; _take bigint;
+BEGIN
+  IF _user IS NULL OR COALESCE(_reference,'') = '' THEN RAISE EXCEPTION 'a member and a reference are required'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('compensation:' || _user::text, 0));
+  SELECT * INTO r FROM public.compensation_reservations WHERE reference = _reference;
+  IF FOUND THEN
+    IF r.user_id <> _user THEN RAISE EXCEPTION 'reference belongs to another member'; END IF;
+    RETURN CASE WHEN r.status = 'held' THEN r.amount_cents ELSE 0 END;
+  END IF;
+  SELECT available_cents INTO _avail FROM public.compensation_balance(_user);
+  _take := LEAST(GREATEST(COALESCE(_cents,0),0), _avail);
+  IF _take <= 0 THEN RETURN 0; END IF;
+  INSERT INTO public.compensation_reservations(reference, user_id, amount_cents) VALUES (_reference, _user, _take);
+  INSERT INTO public.compensation_ledger(user_id, kind, available_delta, reserved_delta, source_type, source_id, idempotency_key)
+  VALUES (_user, 'reserve', -_take, _take, 'reservation', _reference, 'reserve:' || _reference);
+  RETURN _take;
+END $function$;
+
+-- Outbid, cancelled or expired: the held credit goes back. Safe to repeat.
+CREATE OR REPLACE FUNCTION public.compensation_release(_reference text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE r public.compensation_reservations%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.compensation_reservations WHERE reference = _reference FOR UPDATE;
+  IF NOT FOUND OR r.status <> 'held' THEN RETURN 0; END IF;
+  UPDATE public.compensation_reservations SET status = 'released', resolved_at = now() WHERE reference = _reference;
+  INSERT INTO public.compensation_ledger(user_id, kind, available_delta, reserved_delta, source_type, source_id, idempotency_key)
+  VALUES (r.user_id, 'release', r.amount_cents, -r.amount_cents, 'reservation', _reference, 'release:' || _reference);
+  RETURN r.amount_cents;
+END $function$;
+
+-- The purchase was paid: spend up to the final amount, return any rest. Exactly once per reference.
+CREATE OR REPLACE FUNCTION public.compensation_settle(_reference text, _final_cents bigint DEFAULT NULL)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE r public.compensation_reservations%ROWTYPE; _spend bigint;
+BEGIN
+  SELECT * INTO r FROM public.compensation_reservations WHERE reference = _reference FOR UPDATE;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  IF r.status = 'settled' THEN RETURN r.redeemed_cents; END IF;
+  IF r.status <> 'held' THEN RETURN 0; END IF;
+  _spend := LEAST(r.amount_cents, GREATEST(COALESCE(_final_cents, r.amount_cents), 0));
+  UPDATE public.compensation_reservations SET status = 'settled', redeemed_cents = _spend, resolved_at = now() WHERE reference = _reference;
+  INSERT INTO public.compensation_ledger(user_id, kind, available_delta, reserved_delta, source_type, source_id, idempotency_key)
+  VALUES (r.user_id, 'redeem', r.amount_cents - _spend, -r.amount_cents, 'reservation', _reference, 'redeem:' || _reference);
+  RETURN _spend;
+END $function$;
+
+-- A purchase paid with credit was refunded: the credit part returns to the wallet, never as cash, never more than was spent.
+CREATE OR REPLACE FUNCTION public.compensation_restore(_reference text, _cents bigint, _key text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE r public.compensation_reservations%ROWTYPE; _back bigint;
+BEGIN
+  SELECT * INTO r FROM public.compensation_reservations WHERE reference = _reference FOR UPDATE;
+  IF NOT FOUND OR r.status <> 'settled' THEN RETURN 0; END IF;
+  IF EXISTS (SELECT 1 FROM public.compensation_ledger WHERE idempotency_key = 'restore:' || _key) THEN RETURN 0; END IF;
+  _back := LEAST(GREATEST(COALESCE(_cents,0),0), r.redeemed_cents - r.restored_cents);
+  IF _back <= 0 THEN RETURN 0; END IF;
+  UPDATE public.compensation_reservations SET restored_cents = restored_cents + _back WHERE reference = _reference;
+  INSERT INTO public.compensation_ledger(user_id, kind, available_delta, source_type, source_id, idempotency_key)
+  VALUES (r.user_id, 'restore', _back, 'reservation', _reference, 'restore:' || _key);
+  RETURN _back;
+END $function$;
+
+-- ───────────── Verification Fund (company-owned; an accounting record, not a separate bank account) ─────────────
+CREATE TABLE IF NOT EXISTS public.verification_fund_ledger (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('seller_verification_fee','pickup_protection_fee','protection_fee_refund','reclassified_to_penalty','provider_expense','owner_withdrawal')),
+  amount_cents bigint NOT NULL, order_id uuid, user_id uuid, actor uuid, note text,
+  idempotency_key text NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now());
+CREATE OR REPLACE FUNCTION public.verification_fund_add(_kind text, _cents bigint, _order uuid, _user uuid, _key text, _actor uuid DEFAULT NULL, _note text DEFAULT NULL)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  IF COALESCE(_cents,0) = 0 THEN RETURN; END IF;
+  INSERT INTO public.verification_fund_ledger(kind, amount_cents, order_id, user_id, actor, note, idempotency_key)
+  VALUES (_kind, _cents, _order, _user, _actor, _note, _key) ON CONFLICT (idempotency_key) DO NOTHING;
+END $function$;
+CREATE OR REPLACE FUNCTION public.verification_fund_summary() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT jsonb_build_object('balance_cents', COALESCE(sum(amount_cents),0),
+    'seller_fees_cents', COALESCE(sum(amount_cents) FILTER (WHERE kind='seller_verification_fee'),0),
+    'protection_fees_cents', COALESCE(sum(amount_cents) FILTER (WHERE kind='pickup_protection_fee'),0),
+    'refunded_cents', COALESCE(-sum(amount_cents) FILTER (WHERE kind='protection_fee_refund'),0),
+    'reclassified_cents', COALESCE(-sum(amount_cents) FILTER (WHERE kind='reclassified_to_penalty'),0),
+    'provider_expenses_cents', COALESCE(-sum(amount_cents) FILTER (WHERE kind='provider_expense'),0),
+    'withdrawn_cents', COALESCE(-sum(amount_cents) FILTER (WHERE kind='owner_withdrawal'),0))
+  FROM public.verification_fund_ledger $function$;
+-- Records a provider bill or an Owner withdrawal. It moves no money; it can never take the fund below zero.
+CREATE OR REPLACE FUNCTION public.verification_fund_record_outflow(_actor uuid, _kind text, _cents bigint, _note text, _key text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _bal bigint;
+BEGIN
+  IF _actor IS NULL OR NOT public.has_role(_actor, 'owner') THEN RAISE EXCEPTION 'only the Owner can record this'; END IF;
+  IF _kind NOT IN ('provider_expense','owner_withdrawal') THEN RAISE EXCEPTION 'unknown entry'; END IF;
+  IF COALESCE(_cents,0) <= 0 OR COALESCE(btrim(_note),'') = '' OR COALESCE(_key,'') = '' THEN RAISE EXCEPTION 'an amount, a note and a reference are required'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('verification_fund', 0));
+  IF EXISTS (SELECT 1 FROM public.verification_fund_ledger WHERE idempotency_key = _key) THEN RETURN public.verification_fund_summary(); END IF;
+  SELECT COALESCE(sum(amount_cents),0) INTO _bal FROM public.verification_fund_ledger;
+  IF _cents > _bal THEN RAISE EXCEPTION 'the fund holds less than that'; END IF;
+  PERFORM public.verification_fund_add(_kind, -_cents, NULL, NULL, _key, _actor, _note);
+  RETURN public.verification_fund_summary();
+END $function$;
+
+-- ───────────── Penalties and Seller Debt ─────────────
+CREATE TABLE IF NOT EXISTS public.pickup_penalties (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL UNIQUE, case_id uuid,
+  responsible text NOT NULL CHECK (responsible IN ('buyer','seller')), responsible_id uuid NOT NULL, affected_id uuid NOT NULL,
+  merchandise_cents bigint NOT NULL, penalty_cents bigint NOT NULL CHECK (penalty_cents >= 0),
+  fee_offset_cents bigint NOT NULL DEFAULT 0, refund_merchandise_cents bigint NOT NULL, compensation_bps integer NOT NULL,
+  collected_cents bigint NOT NULL DEFAULT 0, compensated_cents bigint NOT NULL DEFAULT 0, revenue_cents bigint NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (collected_cents BETWEEN 0 AND penalty_cents), CHECK (compensated_cents + revenue_cents = collected_cents));
+CREATE TABLE IF NOT EXISTS public.pickup_penalty_collections (
+  idempotency_key text PRIMARY KEY, penalty_id uuid NOT NULL REFERENCES public.pickup_penalties(id), amount_cents bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS pickup_penalty_collections_penalty_idx ON public.pickup_penalty_collections(penalty_id);
+
+-- Money actually collected against a penalty is split: the affected member's share as wallet credit, the rest as company revenue.
+CREATE OR REPLACE FUNCTION public.pickup_penalty_collect(_penalty uuid, _cents bigint, _key text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE p public.pickup_penalties%ROWTYPE; _add bigint; _comp bigint;
+BEGIN
+  SELECT * INTO p FROM public.pickup_penalties WHERE id = _penalty FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'penalty not found'; END IF;
+  IF EXISTS (SELECT 1 FROM public.pickup_penalty_collections WHERE idempotency_key = _key) THEN RETURN 0; END IF;
+  _add := LEAST(GREATEST(COALESCE(_cents,0),0), p.penalty_cents - p.collected_cents);
+  IF _add <= 0 THEN RETURN 0; END IF;
+  _comp := round((p.collected_cents + _add) * p.compensation_bps / 10000.0)::bigint - p.compensated_cents;
+  INSERT INTO public.pickup_penalty_collections(idempotency_key, penalty_id, amount_cents) VALUES (_key, _penalty, _add);
+  UPDATE public.pickup_penalties SET collected_cents = collected_cents + _add, compensated_cents = compensated_cents + _comp,
+    revenue_cents = revenue_cents + (_add - _comp) WHERE id = _penalty;
+  PERFORM public.compensation_credit(p.affected_id, _comp, 'pickup_penalty', _penalty::text, 'penalty:' || _key);
+  IF _comp > 0 THEN PERFORM public.pickup_notify(p.affected_id, 'Compensation credit was added to your wallet for a confirmed pickup no-show.', '/wallet'); END IF;
+  RETURN _add;
+END $function$;
+
+CREATE TABLE IF NOT EXISTS public.seller_debts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('verification_fee','no_show_penalty','commission','processing','shipping_adjustment')),
+  amount_cents bigint NOT NULL CHECK (amount_cents > 0), recovered_cents bigint NOT NULL DEFAULT 0,
+  order_id uuid, penalty_id uuid REFERENCES public.pickup_penalties(id), note text,
+  idempotency_key text NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (recovered_cents BETWEEN 0 AND amount_cents));
+CREATE INDEX IF NOT EXISTS seller_debts_open_idx ON public.seller_debts(seller_id, created_at) WHERE recovered_cents < amount_cents;
+CREATE TABLE IF NOT EXISTS public.seller_debt_recoveries (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, debt_id uuid NOT NULL REFERENCES public.seller_debts(id), seller_id uuid NOT NULL,
+  amount_cents bigint NOT NULL CHECK (amount_cents > 0), source_order_id uuid, idempotency_key text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (idempotency_key, debt_id));
+CREATE INDEX IF NOT EXISTS seller_debt_recoveries_key_idx ON public.seller_debt_recoveries(idempotency_key);
+
+CREATE OR REPLACE FUNCTION public.seller_debt_add(_seller uuid, _kind text, _cents bigint, _order uuid, _penalty uuid, _key text, _note text DEFAULT NULL)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _id uuid;
+BEGIN
+  IF COALESCE(_cents,0) <= 0 THEN RETURN NULL; END IF;
+  INSERT INTO public.seller_debts(seller_id, kind, amount_cents, order_id, penalty_id, idempotency_key, note)
+  VALUES (_seller, _kind, _cents, _order, _penalty, _key, _note) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id INTO _id;
+  IF _id IS NULL THEN SELECT id INTO _id FROM public.seller_debts WHERE idempotency_key = _key; END IF;
+  RETURN _id;
+END $function$;
+CREATE OR REPLACE FUNCTION public.seller_debt_balance(_seller uuid) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT COALESCE(sum(amount_cents - recovered_cents),0)::bigint FROM public.seller_debts WHERE seller_id = _seller $function$;
+CREATE OR REPLACE FUNCTION public.seller_withdrawal_allowed(_seller uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$ SELECT public.seller_debt_balance(_seller) = 0 $function$;
+
+-- Takes what the seller owes PullBid Live out of earnings that are about to be released, oldest debt first.
+-- Returns what was recovered and what is left to pay out; the same reference never recovers twice.
+CREATE OR REPLACE FUNCTION public.recover_seller_debt(_seller uuid, _earnings_cents bigint, _source_order uuid, _key text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE d public.seller_debts%ROWTYPE; _left bigint := GREATEST(COALESCE(_earnings_cents,0),0); _take bigint; _total bigint := 0;
+BEGIN
+  IF _seller IS NULL OR COALESCE(_key,'') = '' THEN RAISE EXCEPTION 'a seller and a reference are required'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('seller_debt:' || _seller::text, 0));
+  IF EXISTS (SELECT 1 FROM public.seller_debt_recoveries WHERE idempotency_key = _key) THEN
+    SELECT COALESCE(sum(amount_cents),0) INTO _total FROM public.seller_debt_recoveries WHERE idempotency_key = _key;
+    RETURN jsonb_build_object('recovered_cents', _total, 'payable_cents', GREATEST(COALESCE(_earnings_cents,0) - _total, 0),
+      'debt_left_cents', public.seller_debt_balance(_seller), 'already', true);
+  END IF;
+  FOR d IN SELECT * FROM public.seller_debts WHERE seller_id = _seller AND recovered_cents < amount_cents ORDER BY created_at, id FOR UPDATE LOOP
+    EXIT WHEN _left <= 0;
+    _take := LEAST(_left, d.amount_cents - d.recovered_cents);
+    UPDATE public.seller_debts SET recovered_cents = recovered_cents + _take WHERE id = d.id;
+    INSERT INTO public.seller_debt_recoveries(debt_id, seller_id, amount_cents, source_order_id, idempotency_key) VALUES (d.id, _seller, _take, _source_order, _key);
+    IF d.kind = 'no_show_penalty' AND d.penalty_id IS NOT NULL THEN
+      PERFORM public.pickup_penalty_collect(d.penalty_id, _take, _key || ':' || d.id::text);
+    ELSIF d.kind = 'verification_fee' THEN
+      PERFORM public.verification_fund_add('seller_verification_fee', _take, _source_order, _seller, 'svf:' || _key || ':' || d.id::text);
+    END IF;
+    _left := _left - _take; _total := _total + _take;
+  END LOOP;
+  RETURN jsonb_build_object('recovered_cents', _total, 'payable_cents', _left, 'debt_left_cents', public.seller_debt_balance(_seller), 'already', false);
+END $function$;
+
+-- One-time seller verification fee: owed once combined shipped Marketplace and Live sales reach the threshold.
+-- In-person pickup sales never count, so a pickup-only seller is never charged.
+CREATE TABLE IF NOT EXISTS public.seller_verification_fees (
+  seller_id uuid PRIMARY KEY, debt_id uuid, amount_cents bigint NOT NULL, qualifying_cents bigint NOT NULL, assessed_at timestamptz NOT NULL DEFAULT now());
+CREATE OR REPLACE FUNCTION public.assess_seller_verification_fee(_seller uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE s public.pickup_protection_settings%ROWTYPE; _q bigint; _debt uuid; _n integer;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.seller_verification_fees WHERE seller_id = _seller) THEN RETURN jsonb_build_object('assessed', false, 'already', true); END IF;
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT COALESCE(sum(round(o.amount * 100)),0)::bigint INTO _q FROM public.orders o
+   WHERE o.seller_id = _seller AND o.payment_status = 'paid' AND COALESCE(o.refunded_amount,0) = 0 AND o.status NOT IN ('cancelled','refunded')
+     AND NOT EXISTS (SELECT 1 FROM public.order_pickup_handoffs h WHERE h.order_id = o.id);
+  IF _q < s.seller_verification_threshold_cents OR s.seller_verification_fee_cents <= 0 THEN
+    RETURN jsonb_build_object('assessed', false, 'already', false, 'qualifying_cents', _q);
+  END IF;
+  INSERT INTO public.seller_verification_fees(seller_id, amount_cents, qualifying_cents) VALUES (_seller, s.seller_verification_fee_cents, _q) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  IF _n = 0 THEN RETURN jsonb_build_object('assessed', false, 'already', true); END IF;
+  _debt := public.seller_debt_add(_seller, 'verification_fee', s.seller_verification_fee_cents, NULL, NULL, 'svf:' || _seller::text, 'One-time seller verification and onboarding fee');
+  UPDATE public.seller_verification_fees SET debt_id = _debt WHERE seller_id = _seller;
+  RETURN jsonb_build_object('assessed', true, 'already', false, 'qualifying_cents', _q, 'amount_cents', s.seller_verification_fee_cents);
+END $function$;
+
+-- ───────────── Strikes and Local Pickup suspension ─────────────
+CREATE TABLE IF NOT EXISTS public.pickup_strikes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, order_id uuid, case_id uuid, reason text NOT NULL,
+  confirmed_by uuid NOT NULL, voided_at timestamptz, voided_by uuid, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, case_id));
+CREATE TABLE IF NOT EXISTS public.pickup_suspensions (
+  user_id uuid PRIMARY KEY, suspended_at timestamptz NOT NULL DEFAULT now(), strike_count integer NOT NULL,
+  reviewed_by uuid, reviewed_at timestamptz, review_note text, lifted_at timestamptz);
+CREATE OR REPLACE FUNCTION public.pickup_suspended(_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT EXISTS (SELECT 1 FROM public.pickup_suspensions WHERE user_id = _user AND lifted_at IS NULL) $function$;
+CREATE OR REPLACE FUNCTION public.pickup_add_strike(_user uuid, _order uuid, _case uuid, _actor uuid, _reason text)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _n integer; _limit integer;
+BEGIN
+  INSERT INTO public.pickup_strikes(user_id, order_id, case_id, reason, confirmed_by) VALUES (_user, _order, _case, _reason, _actor) ON CONFLICT DO NOTHING;
+  SELECT count(*) INTO _n FROM public.pickup_strikes WHERE user_id = _user AND voided_at IS NULL;
+  SELECT strike_limit INTO _limit FROM public.pickup_protection_settings;
+  IF _n >= _limit THEN
+    INSERT INTO public.pickup_suspensions(user_id, strike_count) VALUES (_user, _n)
+    ON CONFLICT (user_id) DO UPDATE SET suspended_at = now(), strike_count = EXCLUDED.strike_count, lifted_at = NULL, reviewed_by = NULL, reviewed_at = NULL, review_note = NULL
+      WHERE public.pickup_suspensions.lifted_at IS NOT NULL;
+    PERFORM public.pickup_notify(_user, 'Local Pickup is suspended on your account after ' || _n || ' confirmed violations. PullBid Live will review it. Your other buying and selling is not affected.', '/pickup');
+    PERFORM public.pickup_notify_staff('A member reached ' || _n || ' confirmed Local Pickup strikes and was suspended from Local Pickup. Review required.', '/admin/pickup-protection');
+  ELSIF _n = _limit - 1 THEN
+    PERFORM public.pickup_notify(_user, 'Final warning: one more confirmed Local Pickup violation suspends Local Pickup on your account.', '/pickup');
+  ELSE
+    PERFORM public.pickup_notify(_user, 'Official warning: a Local Pickup violation was confirmed on your account.', '/pickup');
+  END IF;
+  RETURN _n;
+END $function$;
+CREATE OR REPLACE FUNCTION public.pickup_review_suspension(_actor uuid, _user uuid, _lift boolean, _note text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  IF _actor IS NULL OR NOT (public.has_role(_actor,'owner') OR public.has_role(_actor,'admin')) THEN RAISE EXCEPTION 'only the Owner or an Admin can review a suspension'; END IF;
+  IF COALESCE(btrim(_note),'') = '' THEN RAISE EXCEPTION 'a note is required'; END IF;
+  UPDATE public.pickup_suspensions SET reviewed_by = _actor, reviewed_at = now(), review_note = _note,
+    lifted_at = CASE WHEN _lift THEN now() ELSE NULL END WHERE user_id = _user AND lifted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'no active suspension'; END IF;
+  RETURN jsonb_build_object('lifted', _lift);
+END $function$;
+
+-- ───────────── Protected pickup order, appointments and evidence ─────────────
+CREATE TABLE IF NOT EXISTS public.order_pickup_details (
+  order_id uuid PRIMARY KEY REFERENCES public.orders(id) ON DELETE RESTRICT,
+  merchandise_cents bigint NOT NULL CHECK (merchandise_cents >= 0), protection_fee_cents bigint NOT NULL CHECK (protection_fee_cents >= 0),
+  policy_version text NOT NULL, policy_accepted_at timestamptz NOT NULL,
+  paid_at timestamptz NOT NULL DEFAULT now(), deadline_at timestamptz NOT NULL, max_deadline_at timestamptz NOT NULL,
+  buyer_extension_at timestamptz, seller_extension_at timestamptz,
+  buyer_reschedules integer NOT NULL DEFAULT 0, seller_reschedules integer NOT NULL DEFAULT 0,
+  hold_reason text CHECK (hold_reason IN ('safety','rejection','no_show')), held_at timestamptz, cancelled_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS public.order_pickup_appointments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.order_pickup_details(order_id) ON DELETE RESTRICT,
+  proposed_by uuid NOT NULL, starts_at timestamptz NOT NULL,
+  status text NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','confirmed','declined','superseded','expired','cancelled','completed')),
+  confirmed_at timestamptz, latitude double precision, longitude double precision, address text,
+  coordination_extended_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS order_pickup_appointments_one_confirmed ON public.order_pickup_appointments(order_id) WHERE status = 'confirmed';
+CREATE INDEX IF NOT EXISTS order_pickup_appointments_order_idx ON public.order_pickup_appointments(order_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS public.order_pickup_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id uuid NOT NULL, appointment_id uuid, user_id uuid,
+  kind text NOT NULL CHECK (kind IN ('liveness','arrival','arrival_refused','departure','address_view','coordination','accepted','code_issued','rejected','unsafe','completed','extension')),
+  latitude double precision, longitude double precision, accuracy_m numeric, distance_ft numeric, details jsonb,
+  created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS order_pickup_events_lookup_idx ON public.order_pickup_events(appointment_id, user_id, kind, id DESC);
+CREATE INDEX IF NOT EXISTS order_pickup_events_order_idx ON public.order_pickup_events(order_id, id);
+CREATE TABLE IF NOT EXISTS public.order_pickup_cases (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.order_pickup_details(order_id) ON DELETE RESTRICT,
+  appointment_id uuid, kind text NOT NULL CHECK (kind IN ('no_show_buyer','no_show_seller','rejection','safety')),
+  reported_by uuid NOT NULL, against uuid, reason text, statement text,
+  status text NOT NULL DEFAULT 'awaiting_response' CHECK (status IN ('awaiting_response','under_review','confirmed','dismissed')),
+  respond_by timestamptz, response text, responded_at timestamptz, decided_by uuid, decided_at timestamptz, decision_reason text,
+  created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS order_pickup_cases_order_idx ON public.order_pickup_cases(order_id);
+CREATE INDEX IF NOT EXISTS order_pickup_cases_open_idx ON public.order_pickup_cases(status, created_at) WHERE status IN ('awaiting_response','under_review');
+ALTER TABLE public.order_pickup_handoffs ADD COLUMN IF NOT EXISTS accepted_at timestamptz, ADD COLUMN IF NOT EXISTS code_expires_at timestamptz;
+
+DO $do$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['compensation_ledger','verification_fund_ledger','order_pickup_events','seller_debt_recoveries','pickup_penalty_collections','pickup_protection_settings_history'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_permanent', t);
+    EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.pickup_append_only()', t || '_permanent', t);
+  END LOOP;
+END $do$;
+
+CREATE OR REPLACE FUNCTION public.pickup_identity_valid(_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = _user AND p.id_status = 'approved') $function$;
+CREATE OR REPLACE FUNCTION public.pickup_arrived(_appointment uuid, _user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT COALESCE((SELECT e.kind = 'arrival' FROM public.order_pickup_events e
+    WHERE e.appointment_id = _appointment AND e.user_id = _user AND e.kind IN ('arrival','departure') ORDER BY e.id DESC LIMIT 1), false) $function$;
+CREATE OR REPLACE FUNCTION public.pickup_live_checked(_appointment uuid, _user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT EXISTS (SELECT 1 FROM public.order_pickup_events e WHERE e.appointment_id = _appointment AND e.user_id = _user AND e.kind = 'liveness') $function$;
+CREATE OR REPLACE FUNCTION public.pickup_window_close(_appointment public.order_pickup_appointments) RETURNS timestamptz
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT _appointment.starts_at + make_interval(mins => s.grace_minutes + CASE WHEN _appointment.coordination_extended_at IS NOT NULL THEN s.coordination_minutes ELSE 0 END)
+  FROM public.pickup_protection_settings s $function$;
+
+-- Called by trusted checkout code once a pickup order is paid. Identity must already be valid for both people.
+CREATE OR REPLACE FUNCTION public.pickup_begin(_order_id uuid, _merchandise_cents bigint, _fee_cents bigint, _policy_version text, _accepted_at timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _n integer;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  IF NOT s.enabled THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF o.payment_status <> 'paid' THEN RAISE EXCEPTION 'order is not paid'; END IF;
+  IF COALESCE(_merchandise_cents,-1) < 0 OR COALESCE(_fee_cents,-1) < 0 OR _fee_cents > public.pickup_protection_fee_cents(_merchandise_cents) THEN
+    RAISE EXCEPTION 'protection fee does not match the approved rate'; END IF;
+  IF COALESCE(btrim(_policy_version),'') = '' OR _accepted_at IS NULL THEN RAISE EXCEPTION 'the pickup policy was not accepted'; END IF;
+  IF NOT public.pickup_identity_valid(o.buyer_id) OR NOT public.pickup_identity_valid(o.seller_id) THEN RAISE EXCEPTION 'identity verification is required'; END IF;
+  IF public.pickup_suspended(o.buyer_id) OR public.pickup_suspended(o.seller_id) THEN RAISE EXCEPTION 'local pickup is suspended for a participant'; END IF;
+  PERFORM public.register_pickup_order(o.id);
+  INSERT INTO public.order_pickup_details(order_id, merchandise_cents, protection_fee_cents, policy_version, policy_accepted_at, deadline_at, max_deadline_at)
+  VALUES (o.id, _merchandise_cents, _fee_cents, _policy_version, _accepted_at, now() + make_interval(days => s.schedule_days), now() + make_interval(days => s.max_extension_days))
+  ON CONFLICT (order_id) DO NOTHING;
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  IF _n > 0 THEN PERFORM public.verification_fund_add('pickup_protection_fee', _fee_cents, o.id, o.buyer_id, 'ppf:' || o.id::text); END IF;
+  RETURN jsonb_build_object('already', _n = 0);
+END $function$;
+
+-- Both people agreeing moves the last possible day from 7 to 14 days after payment.
+CREATE OR REPLACE FUNCTION public.pickup_agree_extension(_order_id uuid, _user uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE;
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND OR d.cancelled_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is not open'; END IF;
+  IF _user = o.buyer_id THEN UPDATE public.order_pickup_details SET buyer_extension_at = COALESCE(buyer_extension_at, now()) WHERE order_id = _order_id;
+  ELSE UPDATE public.order_pickup_details SET seller_extension_at = COALESCE(seller_extension_at, now()) WHERE order_id = _order_id; END IF;
+  INSERT INTO public.order_pickup_events(order_id, user_id, kind) VALUES (_order_id, _user, 'extension');
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
+  RETURN jsonb_build_object('extended', d.buyer_extension_at IS NOT NULL AND d.seller_extension_at IS NOT NULL);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_propose_appointment(_order_id uuid, _user uuid, _starts_at timestamptz, _lat double precision DEFAULT NULL, _lng double precision DEFAULT NULL, _address text DEFAULT NULL)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _last timestamptz; _id uuid; _used integer;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND OR d.cancelled_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is not open'; END IF;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  IF h.picked_up_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is already complete'; END IF;
+  IF d.hold_reason IS NOT NULL THEN RAISE EXCEPTION 'pickup is paused for review'; END IF;
+  IF public.pickup_suspended(_user) THEN RAISE EXCEPTION 'local pickup is suspended on this account'; END IF;
+  _last := CASE WHEN d.buyer_extension_at IS NOT NULL AND d.seller_extension_at IS NOT NULL THEN d.max_deadline_at ELSE d.deadline_at END;
+  IF _starts_at IS NULL OR _starts_at <= now() THEN RAISE EXCEPTION 'choose a time in the future'; END IF;
+  IF _starts_at > _last THEN RAISE EXCEPTION 'the pickup must happen before the deadline'; END IF;
+  IF _user = o.seller_id AND (_lat IS NULL OR _lng IS NULL OR COALESCE(btrim(_address),'') = '') THEN RAISE EXCEPTION 'the seller must give the meeting place'; END IF;
+  IF _user = o.buyer_id AND (_lat IS NOT NULL OR _lng IS NOT NULL OR _address IS NOT NULL) THEN RAISE EXCEPTION 'only the seller sets the meeting place'; END IF;
+  SELECT * INTO c FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF FOUND THEN
+    _used := CASE WHEN _user = o.buyer_id THEN d.buyer_reschedules ELSE d.seller_reschedules END;
+    IF _used >= 1 THEN RAISE EXCEPTION 'the free reschedule was already used'; END IF;
+    IF c.starts_at - now() < make_interval(hours => s.reschedule_notice_hours) THEN RAISE EXCEPTION 'a reschedule needs at least % hours notice', s.reschedule_notice_hours; END IF;
+  END IF;
+  UPDATE public.order_pickup_appointments SET status = 'superseded' WHERE order_id = _order_id AND status = 'proposed';
+  INSERT INTO public.order_pickup_appointments(order_id, proposed_by, starts_at, latitude, longitude, address)
+  VALUES (_order_id, _user, _starts_at, _lat, _lng, NULLIF(btrim(_address),'')) RETURNING id INTO _id;
+  PERFORM public.pickup_notify(CASE WHEN _user = o.buyer_id THEN o.seller_id ELSE o.buyer_id END, 'A pickup time was proposed for "' || COALESCE(o.title,'item') || '". Please answer.', '/pickup');
+  RETURN _id;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_answer_appointment(_appointment uuid, _user uuid, _accept boolean, _lat double precision DEFAULT NULL, _lng double precision DEFAULT NULL, _address text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE a public.order_pickup_appointments%ROWTYPE; o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE id = _appointment;
+  IF NOT FOUND THEN RAISE EXCEPTION 'appointment not found'; END IF;
+  SELECT * INTO o FROM public.orders WHERE id = a.order_id;
+  IF _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) OR _user = a.proposed_by THEN RAISE EXCEPTION 'appointment not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = a.order_id FOR UPDATE;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE id = _appointment FOR UPDATE;
+  IF a.status <> 'proposed' THEN RAISE EXCEPTION 'this proposal is no longer open'; END IF;
+  IF d.cancelled_at IS NOT NULL OR d.hold_reason IS NOT NULL THEN RAISE EXCEPTION 'pickup is paused for review'; END IF;
+  IF NOT _accept THEN
+    UPDATE public.order_pickup_appointments SET status = 'declined' WHERE id = _appointment;
+    PERFORM public.pickup_notify(a.proposed_by, 'Your proposed pickup time was declined. Propose another time.', '/pickup');
+    RETURN jsonb_build_object('confirmed', false);
+  END IF;
+  IF a.starts_at <= now() THEN RAISE EXCEPTION 'that time has passed'; END IF;
+  IF _user = o.seller_id THEN
+    IF _lat IS NULL OR _lng IS NULL OR COALESCE(btrim(_address),'') = '' THEN RAISE EXCEPTION 'the seller must give the meeting place'; END IF;
+    UPDATE public.order_pickup_appointments SET latitude = _lat, longitude = _lng, address = btrim(_address) WHERE id = _appointment;
+  ELSIF a.latitude IS NULL OR a.longitude IS NULL OR a.address IS NULL THEN RAISE EXCEPTION 'the meeting place is missing';
+  END IF;
+  SELECT * INTO c FROM public.order_pickup_appointments WHERE order_id = a.order_id AND status = 'confirmed' FOR UPDATE;
+  IF FOUND THEN
+    IF c.starts_at - now() < make_interval(hours => s.reschedule_notice_hours) THEN RAISE EXCEPTION 'a reschedule needs at least % hours notice', s.reschedule_notice_hours; END IF;
+    UPDATE public.order_pickup_appointments SET status = 'superseded' WHERE id = c.id;
+    IF a.proposed_by = o.buyer_id THEN UPDATE public.order_pickup_details SET buyer_reschedules = buyer_reschedules + 1 WHERE order_id = a.order_id;
+    ELSE UPDATE public.order_pickup_details SET seller_reschedules = seller_reschedules + 1 WHERE order_id = a.order_id; END IF;
+    UPDATE public.order_pickup_handoffs SET accepted_at = NULL, code_expires_at = NULL WHERE order_id = a.order_id;
+  END IF;
+  UPDATE public.order_pickup_appointments SET status = 'confirmed', confirmed_at = now() WHERE id = _appointment;
+  PERFORM public.pickup_notify(a.proposed_by, 'Your pickup time for "' || COALESCE(o.title,'item') || '" is confirmed.', '/pickup');
+  RETURN jsonb_build_object('confirmed', true);
+END $function$;
+
+-- Recorded by trusted server code only after the identity provider reports a real liveness pass for this appointment.
+CREATE OR REPLACE FUNCTION public.pickup_record_liveness(_order_id uuid, _user uuid, _provider text, _reference text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF COALESCE(btrim(_provider),'') = '' OR COALESCE(btrim(_reference),'') = '' THEN RAISE EXCEPTION 'a provider result is required'; END IF;
+  IF NOT public.pickup_identity_valid(_user) THEN RAISE EXCEPTION 'identity verification is required'; END IF;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF NOT FOUND THEN RAISE EXCEPTION 'no confirmed appointment'; END IF;
+  IF NOT public.pickup_live_checked(a.id, _user) THEN
+    INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind, details)
+    VALUES (_order_id, a.id, _user, 'liveness', jsonb_build_object('provider', _provider, 'reference', _reference));
+  END IF;
+  RETURN jsonb_build_object('ok', true);
+END $function$;
+
+-- The exact meeting place: only to the two participants, only from 10 minutes before a confirmed appointment,
+-- only after both passed this appointment's liveness check, and never after completion, cancellation, a hold or expiry.
+CREATE OR REPLACE FUNCTION public.pickup_meeting_address(_order_id uuid, _user uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _why text;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  _why := CASE
+    WHEN d.order_id IS NULL OR d.cancelled_at IS NOT NULL THEN 'closed'
+    WHEN h.picked_up_at IS NOT NULL THEN 'completed'
+    WHEN d.hold_reason IS NOT NULL THEN 'paused'
+    WHEN a.id IS NULL THEN 'no_appointment'
+    WHEN NOT (public.pickup_identity_valid(o.buyer_id) AND public.pickup_identity_valid(o.seller_id)) THEN 'identity_required'
+    WHEN NOT (public.pickup_live_checked(a.id, o.buyer_id) AND public.pickup_live_checked(a.id, o.seller_id)) THEN 'liveness_required'
+    WHEN now() < a.starts_at - make_interval(mins => s.address_release_minutes) THEN 'too_early'
+    WHEN now() > public.pickup_window_close(a) AND NOT public.pickup_arrived(a.id, _user) THEN 'expired'
+  END;
+  IF _why IS NOT NULL THEN RETURN jsonb_build_object('available', false, 'reason', _why); END IF;
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind) VALUES (_order_id, a.id, _user, 'address_view');
+  RETURN jsonb_build_object('available', true, 'address', a.address, 'latitude', a.latitude, 'longitude', a.longitude, 'starts_at', a.starts_at);
+END $function$;
+
+-- "I've arrived", by button or by the phone app's geofence. A refused reading is recorded and explained, never punished.
+CREATE OR REPLACE FUNCTION public.pickup_check_in(_order_id uuid, _user uuid, _lat double precision, _lng double precision, _accuracy_m numeric, _reading_at timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _dist double precision; _why text;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  IF d.order_id IS NULL OR d.cancelled_at IS NOT NULL OR h.picked_up_at IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'closed', 'monitoring', false); END IF;
+  IF d.hold_reason IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'paused', 'monitoring', false); END IF;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'reason', 'no_appointment', 'monitoring', false); END IF;
+  IF _lat IS NOT NULL AND _lng IS NOT NULL THEN _dist := public.pickup_distance_ft(_lat, _lng, a.latitude, a.longitude); END IF;
+  _why := CASE
+    WHEN now() < a.starts_at - make_interval(mins => s.early_checkin_minutes) THEN 'too_early'
+    WHEN now() > public.pickup_window_close(a) AND NOT public.pickup_arrived(a.id, _user) THEN 'window_closed'
+    WHEN _dist IS NULL OR _accuracy_m IS NULL OR _accuracy_m > s.max_accuracy_m THEN 'inaccurate'
+    WHEN _reading_at IS NULL OR _reading_at < now() - make_interval(secs => s.max_reading_age_s) OR _reading_at > now() + interval '10 seconds' THEN 'stale'
+    WHEN _dist > s.arrival_radius_ft THEN 'too_far'
+  END;
+  IF _why IS NOT NULL THEN
+    INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind, latitude, longitude, accuracy_m, distance_ft, details)
+    VALUES (_order_id, a.id, _user, 'arrival_refused', _lat, _lng, _accuracy_m, _dist, jsonb_build_object('reason', _why));
+    RETURN jsonb_build_object('ok', false, 'reason', _why, 'monitoring', true);
+  END IF;
+  IF NOT public.pickup_arrived(a.id, _user) THEN
+    INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind, latitude, longitude, accuracy_m, distance_ft)
+    VALUES (_order_id, a.id, _user, 'arrival', _lat, _lng, _accuracy_m, _dist);
+    PERFORM public.pickup_notify(CASE WHEN _user = o.buyer_id THEN o.seller_id ELSE o.buyer_id END, 'The other person has arrived for your pickup.', '/pickup');
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'distance_ft', round(_dist::numeric), 'monitoring', true);
+END $function$;
+
+-- Later location readings. Leaving the area asks for a safety check and a new check-in; it is never a penalty.
+CREATE OR REPLACE FUNCTION public.pickup_location_update(_order_id uuid, _user uuid, _lat double precision, _lng double precision, _accuracy_m numeric, _reading_at timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _dist double precision;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF d.order_id IS NULL OR d.cancelled_at IS NOT NULL OR d.hold_reason IS NOT NULL OR h.picked_up_at IS NOT NULL OR a.id IS NULL THEN
+    RETURN jsonb_build_object('monitoring', false, 'departed', false); END IF;
+  IF NOT public.pickup_arrived(a.id, _user) OR _lat IS NULL OR _lng IS NULL OR _accuracy_m IS NULL OR _accuracy_m > s.max_accuracy_m
+     OR _reading_at IS NULL OR _reading_at < now() - make_interval(secs => s.max_reading_age_s) THEN
+    RETURN jsonb_build_object('monitoring', true, 'departed', false); END IF;
+  _dist := public.pickup_distance_ft(_lat, _lng, a.latitude, a.longitude);
+  IF _dist <= s.departure_radius_ft THEN RETURN jsonb_build_object('monitoring', true, 'departed', false); END IF;
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind, latitude, longitude, accuracy_m, distance_ft)
+  VALUES (_order_id, a.id, _user, 'departure', _lat, _lng, _accuracy_m, _dist);
+  UPDATE public.order_pickup_handoffs SET accepted_at = NULL, code_expires_at = NULL WHERE order_id = _order_id;
+  PERFORM public.pickup_notify(_user, 'It looks like you left the meeting place. Are you safe? Check in again when you are back.', '/pickup');
+  RETURN jsonb_build_object('monitoring', true, 'departed', true);
+END $function$;
+
+-- "Can't find each other": one 15-minute extension per appointment, for someone who has arrived.
+CREATE OR REPLACE FUNCTION public.pickup_coordination_extend(_order_id uuid, _user uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'no confirmed appointment'; END IF;
+  IF NOT public.pickup_arrived(a.id, _user) THEN RETURN jsonb_build_object('ok', false, 'reason', 'check_in_first'); END IF;
+  IF a.coordination_extended_at IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'already_used'); END IF;
+  UPDATE public.order_pickup_appointments SET coordination_extended_at = now() WHERE id = a.id;
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind) VALUES (_order_id, a.id, _user, 'coordination');
+  PERFORM public.pickup_notify(CASE WHEN _user = o.buyer_id THEN o.seller_id ELSE o.buyer_id END, 'The other person is at the meeting place and cannot find you. Open your pickup to coordinate.', '/pickup');
+  RETURN jsonb_build_object('ok', true);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_handover_blockers(_order_id uuid) RETURNS text[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; a public.order_pickup_appointments%ROWTYPE; _m text[] := '{}';
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
+  IF d.order_id IS NULL THEN RETURN ARRAY['not_protected']; END IF;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF o.payment_status <> 'paid' OR COALESCE(o.refunded_amount,0) > 0 OR o.status IN ('cancelled','refunded') OR d.cancelled_at IS NOT NULL THEN _m := _m || 'not_paid'; END IF;
+  IF d.hold_reason IS NOT NULL THEN _m := _m || 'on_hold'; END IF;
+  IF EXISTS (SELECT 1 FROM public.disputes x WHERE x.order_id = _order_id AND x.closed_at IS NULL) THEN _m := _m || 'dispute_open'; END IF;
+  IF NOT (public.pickup_identity_valid(o.buyer_id) AND public.pickup_identity_valid(o.seller_id)) THEN _m := _m || 'identity'; END IF;
+  IF a.id IS NULL THEN RETURN _m || 'appointment'; END IF;
+  IF NOT (public.pickup_live_checked(a.id, o.buyer_id) AND public.pickup_live_checked(a.id, o.seller_id)) THEN _m := _m || 'liveness'; END IF;
+  IF NOT public.pickup_arrived(a.id, o.buyer_id) THEN _m := _m || 'buyer_arrival'; END IF;
+  IF NOT public.pickup_arrived(a.id, o.seller_id) THEN _m := _m || 'seller_arrival'; END IF;
+  RETURN _m;
+END $function$;
+
+-- The buyer has inspected the item and accepts it. Only now does a fresh one-time code exist, and it expires.
+CREATE OR REPLACE FUNCTION public.pickup_accept_item(_order_id uuid, _buyer uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _m text[]; _exp timestamptz; _appt uuid;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND OR o.buyer_id IS DISTINCT FROM _buyer THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'order is not a local pickup'; END IF;
+  IF h.picked_up_at IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'completed'); END IF;
+  _m := public.pickup_handover_blockers(_order_id);
+  IF cardinality(_m) > 0 THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_ready', 'missing', to_jsonb(_m)); END IF;
+  IF h.locked_until IS NOT NULL AND h.locked_until > now() THEN RETURN jsonb_build_object('ok', false, 'reason', 'locked', 'locked_until', h.locked_until); END IF;
+  _exp := now() + make_interval(mins => s.code_ttl_minutes);
+  UPDATE public.order_pickup_handoffs SET accepted_at = COALESCE(accepted_at, now()), code_expires_at = _exp, failed_attempts = 0,
+    code = lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint) % 1000000)::text, 6, '0')
+  WHERE order_id = _order_id;
+  SELECT id INTO _appt FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind) VALUES (_order_id, _appt, _buyer, CASE WHEN h.accepted_at IS NULL THEN 'accepted' ELSE 'code_issued' END);
+  RETURN jsonb_build_object('ok', true, 'code_expires_at', _exp);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_open_case(_order_id uuid, _appointment uuid, _kind text, _reporter uuid, _against uuid, _reason text, _statement text, _hours integer, _hold text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _id uuid;
+BEGIN
+  INSERT INTO public.order_pickup_cases(order_id, appointment_id, kind, reported_by, against, reason, statement, respond_by, status)
+  VALUES (_order_id, _appointment, _kind, _reporter, _against, _reason, _statement, CASE WHEN _hours IS NULL THEN NULL ELSE now() + make_interval(hours => _hours) END,
+          CASE WHEN _hours IS NULL THEN 'under_review' ELSE 'awaiting_response' END) RETURNING id INTO _id;
+  UPDATE public.order_pickup_details SET hold_reason = _hold, held_at = now() WHERE order_id = _order_id;
+  UPDATE public.order_pickup_handoffs SET accepted_at = NULL, code_expires_at = NULL WHERE order_id = _order_id;
+  RETURN _id;
+END $function$;
+
+-- Reject the item: a reason and an explanation are required, photos are not. Handover stops and people review it.
+CREATE OR REPLACE FUNCTION public.pickup_reject_item(_order_id uuid, _buyer uuid, _reason text, _statement text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _id uuid;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND OR o.buyer_id IS DISTINCT FROM _buyer THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id FOR UPDATE;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  IF d.order_id IS NULL OR d.cancelled_at IS NOT NULL OR h.picked_up_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is not open'; END IF;
+  IF d.hold_reason IS NOT NULL THEN RAISE EXCEPTION 'pickup is paused for review'; END IF;
+  IF _reason IS NULL OR _reason NOT IN ('not_as_described','incorrect_condition','undisclosed_damage','wrong_item','suspected_counterfeit','missing_parts',
+       'incorrect_specifications','nonfunctional','safety_concerns','changed_mind','other') THEN RAISE EXCEPTION 'choose a reason'; END IF;
+  IF COALESCE(btrim(_statement),'') = '' THEN RAISE EXCEPTION 'an explanation is required'; END IF;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF NOT FOUND OR NOT public.pickup_arrived(a.id, _buyer) THEN RAISE EXCEPTION 'check in at the meeting place first'; END IF;
+  _id := public.pickup_open_case(_order_id, a.id, 'rejection', _buyer, o.seller_id, _reason, btrim(_statement), s.rejection_response_hours, 'rejection');
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind, details) VALUES (_order_id, a.id, _buyer, 'rejected', jsonb_build_object('reason', _reason, 'case', _id));
+  PERFORM public.pickup_notify(o.seller_id, 'The buyer did not accept "' || COALESCE(o.title,'item') || '" at pickup. Handover is paused and PullBid Live will review it. You can respond within ' || s.rejection_response_hours || ' hours.', '/pickup');
+  PERFORM public.pickup_notify_staff('A buyer rejected an item at a Local Pickup. Funds are held; review required.', '/admin/pickup-protection');
+  RETURN _id;
+END $function$;
+
+-- "I feel unsafe": everything stops at once. The other person is only told the appointment is paused.
+CREATE OR REPLACE FUNCTION public.pickup_report_unsafe(_order_id uuid, _user uuid, _note text DEFAULT NULL)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; _appt uuid; _id uuid; _other uuid;
+BEGIN
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id FOR UPDATE;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  IF d.order_id IS NULL OR d.cancelled_at IS NOT NULL OR h.picked_up_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is not open'; END IF;
+  SELECT id INTO _id FROM public.order_pickup_cases WHERE order_id = _order_id AND kind = 'safety' AND status IN ('awaiting_response','under_review');
+  IF _id IS NOT NULL THEN RETURN _id; END IF;
+  _other := CASE WHEN _user = o.buyer_id THEN o.seller_id ELSE o.buyer_id END;
+  SELECT id INTO _appt FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  _id := public.pickup_open_case(_order_id, _appt, 'safety', _user, _other, 'unsafe', NULLIF(btrim(_note),''), NULL, 'safety');
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind, details) VALUES (_order_id, _appt, _user, 'unsafe', jsonb_build_object('case', _id));
+  PERFORM public.pickup_notify(_other, 'Appointment paused for administrative review.', '/pickup');
+  PERFORM public.pickup_notify_staff('URGENT: a member reported feeling unsafe at a Local Pickup. Handover and funds are frozen.', '/admin/pickup-protection');
+  RETURN _id;
+END $function$;
+
+-- Report that the other person did not come. Only someone who checked in can report, and only after the grace period.
+CREATE OR REPLACE FUNCTION public.pickup_report_no_show(_order_id uuid, _reporter uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _other uuid; _id uuid;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND OR _reporter IS NULL OR _reporter NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id FOR UPDATE;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  IF d.order_id IS NULL OR d.cancelled_at IS NOT NULL OR h.picked_up_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is not open'; END IF;
+  IF d.hold_reason IS NOT NULL THEN RAISE EXCEPTION 'pickup is paused for review'; END IF;
+  SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
+  IF NOT FOUND THEN RAISE EXCEPTION 'no confirmed appointment'; END IF;
+  _other := CASE WHEN _reporter = o.buyer_id THEN o.seller_id ELSE o.buyer_id END;
+  IF NOT public.pickup_arrived(a.id, _reporter) THEN RAISE EXCEPTION 'check in at the meeting place first'; END IF;
+  IF now() < public.pickup_window_close(a) THEN RAISE EXCEPTION 'the waiting time is not over yet'; END IF;
+  IF EXISTS (SELECT 1 FROM public.order_pickup_events e WHERE e.appointment_id = a.id AND e.user_id = _other AND e.kind = 'arrival') THEN
+    RAISE EXCEPTION 'the other person checked in; report a problem instead'; END IF;
+  _id := public.pickup_open_case(_order_id, a.id, CASE WHEN _other = o.buyer_id THEN 'no_show_buyer' ELSE 'no_show_seller' END, _reporter, _other, 'no_show', NULL, s.no_show_response_hours, 'no_show');
+  PERFORM public.pickup_notify(_other, 'You were reported as not arriving for a pickup. Explain what happened within ' || s.no_show_response_hours || ' hours; nothing is decided before PullBid Live reviews it.', '/pickup');
+  PERFORM public.pickup_notify_staff('A Local Pickup no-show was reported. The other person has ' || s.no_show_response_hours || ' hours to respond.', '/admin/pickup-protection');
+  RETURN _id;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_respond_case(_case uuid, _user uuid, _response text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.order_pickup_cases%ROWTYPE;
+BEGIN
+  SELECT * INTO c FROM public.order_pickup_cases WHERE id = _case FOR UPDATE;
+  IF NOT FOUND OR _user IS NULL OR c.against IS DISTINCT FROM _user THEN RAISE EXCEPTION 'case not found'; END IF;
+  IF c.status <> 'awaiting_response' THEN RAISE EXCEPTION 'this case no longer accepts a response'; END IF;
+  IF COALESCE(btrim(_response),'') = '' THEN RAISE EXCEPTION 'an explanation is required'; END IF;
+  UPDATE public.order_pickup_cases SET response = btrim(_response), responded_at = now(), status = 'under_review' WHERE id = _case;
+  PERFORM public.pickup_notify_staff('A member responded to a Local Pickup case. Ready for review.', '/admin/pickup-protection');
+  RETURN jsonb_build_object('ok', true);
+END $function$;
+
+-- A person (Owner or Admin) decides. Nothing here is automatic: no penalty, strike or refund order exists without this step.
+CREATE OR REPLACE FUNCTION public.pickup_decide_case(_case uuid, _actor uuid, _decision text, _reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.order_pickup_cases%ROWTYPE; o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; s public.pickup_protection_settings%ROWTYPE;
+  _pen bigint; _off bigint; _pid uuid; _out jsonb := '{}'::jsonb;
+BEGIN
+  IF _actor IS NULL OR NOT (public.has_role(_actor,'owner') OR public.has_role(_actor,'admin')) THEN RAISE EXCEPTION 'only the Owner or an Admin can decide a case'; END IF;
+  IF _decision NOT IN ('confirmed','dismissed') THEN RAISE EXCEPTION 'unknown decision'; END IF;
+  IF COALESCE(btrim(_reason),'') = '' THEN RAISE EXCEPTION 'a reason is required'; END IF;
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO c FROM public.order_pickup_cases WHERE id = _case FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'case not found'; END IF;
+  IF c.status IN ('confirmed','dismissed') THEN RAISE EXCEPTION 'this case is already decided'; END IF;
+  IF _actor IN (c.reported_by, c.against) THEN RAISE EXCEPTION 'you cannot decide your own case'; END IF;
+  IF c.status = 'awaiting_response' AND now() < c.respond_by THEN RAISE EXCEPTION 'the member still has time to respond'; END IF;
+  SELECT * INTO o FROM public.orders WHERE id = c.order_id FOR UPDATE;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = c.order_id FOR UPDATE;
+  UPDATE public.order_pickup_cases SET status = _decision, decided_by = _actor, decided_at = now(), decision_reason = btrim(_reason) WHERE id = _case;
+  IF _decision = 'dismissed' THEN
+    UPDATE public.order_pickup_details SET hold_reason = NULL, held_at = NULL WHERE order_id = c.order_id
+      AND NOT EXISTS (SELECT 1 FROM public.order_pickup_cases x WHERE x.order_id = c.order_id AND x.id <> _case AND x.status IN ('awaiting_response','under_review'));
+    PERFORM public.pickup_notify(c.reported_by, 'Your Local Pickup report was reviewed and not confirmed.', '/pickup');
+    PERFORM public.pickup_notify(c.against, 'A Local Pickup report about you was reviewed and not confirmed. Nothing was charged.', '/pickup');
+    RETURN jsonb_build_object('decision', 'dismissed');
+  END IF;
+  IF c.kind IN ('no_show_buyer','no_show_seller') THEN
+    _pen := public.pickup_no_show_penalty_cents(d.merchandise_cents);
+    UPDATE public.order_pickup_details SET cancelled_at = now() WHERE order_id = c.order_id;
+    UPDATE public.order_pickup_appointments SET status = 'cancelled' WHERE order_id = c.order_id AND status IN ('confirmed','proposed');
+    IF c.kind = 'no_show_buyer' THEN
+      -- The protection fee already paid counts toward the penalty; only the rest comes out of the merchandise refund. Tax is refunded in full.
+      _off := LEAST(d.protection_fee_cents, _pen);
+      INSERT INTO public.pickup_penalties(order_id, case_id, responsible, responsible_id, affected_id, merchandise_cents, penalty_cents, fee_offset_cents, refund_merchandise_cents, compensation_bps)
+      VALUES (c.order_id, _case, 'buyer', o.buyer_id, o.seller_id, d.merchandise_cents, _pen, _off, d.merchandise_cents - (_pen - _off), s.compensation_bps) RETURNING id INTO _pid;
+      PERFORM public.verification_fund_add('reclassified_to_penalty', -_off, c.order_id, o.buyer_id, 'ppf-reclass:' || c.order_id::text);
+      PERFORM public.verification_fund_add('protection_fee_refund', -(d.protection_fee_cents - _off), c.order_id, o.buyer_id, 'ppf-refund:' || c.order_id::text);
+      _out := jsonb_build_object('refund_merchandise_cents', d.merchandise_cents - (_pen - _off), 'refund_protection_fee_cents', d.protection_fee_cents - _off, 'refund_tax', 'full');
+    ELSE
+      INSERT INTO public.pickup_penalties(order_id, case_id, responsible, responsible_id, affected_id, merchandise_cents, penalty_cents, fee_offset_cents, refund_merchandise_cents, compensation_bps)
+      VALUES (c.order_id, _case, 'seller', o.seller_id, o.buyer_id, d.merchandise_cents, _pen, 0, d.merchandise_cents, s.compensation_bps) RETURNING id INTO _pid;
+      PERFORM public.verification_fund_add('protection_fee_refund', -d.protection_fee_cents, c.order_id, o.buyer_id, 'ppf-refund:' || c.order_id::text);
+      PERFORM public.seller_debt_add(o.seller_id, 'no_show_penalty', _pen, c.order_id, _pid, 'noshow:' || c.order_id::text, 'Confirmed Local Pickup no-show');
+      _out := jsonb_build_object('refund_merchandise_cents', d.merchandise_cents, 'refund_protection_fee_cents', d.protection_fee_cents, 'refund_tax', 'full', 'refund_processing', 'full');
+    END IF;
+    _out := _out || jsonb_build_object('penalty_id', _pid, 'penalty_cents', _pen, 'strikes', public.pickup_add_strike(c.against, c.order_id, _case, _actor, 'Confirmed Local Pickup no-show'));
+  END IF;
+  -- Rejections and safety cases: the decision is recorded and the hold stays; money and any strike follow the existing dispute tools.
+  PERFORM public.pickup_notify(c.reported_by, 'Your Local Pickup report was reviewed and confirmed.', '/pickup');
+  IF c.against IS NOT NULL THEN PERFORM public.pickup_notify(c.against, 'A Local Pickup report about you was reviewed and confirmed. You can appeal.', '/pickup'); END IF;
+  RETURN _out || jsonb_build_object('decision', 'confirmed');
+END $function$;
+
+-- Trusted server code calls this once the buyer's reduced refund has really gone out; only then is the penalty "collected".
+CREATE OR REPLACE FUNCTION public.pickup_buyer_refund_recorded(_penalty uuid, _refund_reference text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE p public.pickup_penalties%ROWTYPE;
+BEGIN
+  SELECT * INTO p FROM public.pickup_penalties WHERE id = _penalty;
+  IF NOT FOUND OR p.responsible <> 'buyer' THEN RAISE EXCEPTION 'penalty not found'; END IF;
+  IF COALESCE(btrim(_refund_reference),'') = '' THEN RAISE EXCEPTION 'a refund reference is required'; END IF;
+  RETURN public.pickup_penalty_collect(_penalty, p.penalty_cents, 'buyer-refund:' || _penalty::text);
+END $function$;
+
+-- ───────────── Stricter versions of the two live handover steps ─────────────
+CREATE OR REPLACE FUNCTION public.pickup_handoff_status(_user uuid, _order_ids uuid[])
+RETURNS TABLE(order_id uuid, role text, code text, picked_up_at timestamptz, locked_until timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT h.order_id,
+         CASE WHEN o.buyer_id = _user THEN 'buyer' ELSE 'seller' END,
+         CASE WHEN o.buyer_id = _user AND h.picked_up_at IS NULL AND h.accepted_at IS NOT NULL AND h.code_expires_at > now()
+                   AND cardinality(public.pickup_handover_blockers(h.order_id)) = 0
+              THEN h.code END,
+         h.picked_up_at,
+         CASE WHEN h.locked_until > now() THEN h.locked_until END
+  FROM public.order_pickup_handoffs h JOIN public.orders o ON o.id = h.order_id
+  WHERE _user IS NOT NULL AND h.order_id = ANY(_order_ids) AND (o.buyer_id = _user OR o.seller_id = _user)
+$function$;
+
+CREATE OR REPLACE FUNCTION public.confirm_pickup_handoff(_order_id uuid, _seller uuid, _code text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _tries int; _release timestamptz; _m text[]; _appt uuid;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND OR o.seller_id IS DISTINCT FROM _seller THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = o.id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'order is not a local pickup'; END IF;
+  IF h.picked_up_at IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', true, 'already', true, 'picked_up_at', h.picked_up_at);
+  END IF;
+  _m := public.pickup_handover_blockers(o.id);
+  IF h.accepted_at IS NULL THEN _m := _m || 'buyer_acceptance'; END IF;
+  IF cardinality(_m) > 0 THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_ready', 'missing', to_jsonb(_m)); END IF;
+  IF h.locked_until IS NOT NULL AND h.locked_until > now() THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'locked', 'locked_until', h.locked_until);
+  END IF;
+  IF h.code_expires_at IS NULL OR h.code_expires_at <= now() THEN RETURN jsonb_build_object('ok', false, 'reason', 'code_expired'); END IF;
+  IF _code IS NULL OR _code !~ '^[0-9]{6}$' OR _code <> h.code THEN
+    _tries := h.failed_attempts + 1;
+    IF _tries >= 5 THEN
+      UPDATE public.order_pickup_handoffs SET failed_attempts = 0, locked_until = now() + interval '15 minutes' WHERE order_id = o.id;
+      PERFORM public.pickup_notify(o.buyer_id, 'The wrong pickup code was entered 5 times for "' || COALESCE(o.title,'item') || '". Only share your code in person, when you have the item.', '/orders');
+      RETURN jsonb_build_object('ok', false, 'reason', 'locked', 'locked_until', now() + interval '15 minutes');
+    END IF;
+    UPDATE public.order_pickup_handoffs SET failed_attempts = _tries WHERE order_id = o.id;
+    RETURN jsonb_build_object('ok', false, 'reason', 'wrong_code', 'attempts_left', 5 - _tries);
+  END IF;
+  -- Four hours makes the earnings ELIGIBLE; tiers, screening, holds and debt recovery still decide what is released.
+  _release := now() + make_interval(hours => s.payout_hours);
+  UPDATE public.order_pickup_handoffs SET picked_up_at = now(), failed_attempts = 0, locked_until = NULL, code_expires_at = now() WHERE order_id = o.id;
+  UPDATE public.order_pickup_appointments SET status = 'completed' WHERE order_id = o.id AND status = 'confirmed' RETURNING id INTO _appt;
+  INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind) VALUES (o.id, _appt, _seller, 'completed');
+  UPDATE public.orders SET buyer_received_at = now(), delivered_at = COALESCE(delivered_at, now()),
+    status = 'delivered', shipping_status = 'delivered',
+    payout_eligible_at = _release
+  WHERE id = o.id;
+  INSERT INTO public.shipment_events(order_id, shipping_status, source, message)
+  VALUES (o.id, 'delivered', 'pickup_code', 'Handed over in person with the buyer''s pickup code');
+  INSERT INTO public.payout_ledger_events(seller_id, order_id, event, amount_cents, reason, details)
+  VALUES (o.seller_id, o.id, 'release_scheduled', round(COALESCE(o.seller_payout_amount,0)*100)::bigint,
+          'pickup_code_confirmed', jsonb_build_object('release_at', _release));
+  PERFORM public.screen_new_seller_delivery(o.id);
+  PERFORM public.pickup_notify(o.buyer_id, 'Pickup complete for "' || COALESCE(o.title,'item') || '". If you did not collect it, report a problem now.', '/orders');
+  PERFORM public.pickup_notify(o.seller_id, 'Pickup confirmed for "' || COALESCE(o.title,'item') || '".', '/payouts');
+  RETURN jsonb_build_object('ok', true, 'already', false, 'picked_up_at', now());
+END $function$;
+
+-- ───────────── Nobody but the trusted server may touch any of this ─────────────
+DO $do$ DECLARE t text; f record; BEGIN
+  FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
+    'verification_fund_ledger','pickup_penalties','pickup_penalty_collections','seller_debts','seller_debt_recoveries','seller_verification_fees','pickup_strikes',
+    'pickup_suspensions','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
+    EXECUTE format('GRANT ALL ON public.%I TO service_role', t);
+  END LOOP;
+  FOR f IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND (p.proname LIKE 'pickup\_%' OR p.proname LIKE 'compensation\_%' OR p.proname LIKE 'verification\_fund\_%' OR p.proname LIKE 'seller\_debt\_%'
+      OR p.proname IN ('set_pickup_protection_settings','recover_seller_debt','seller_withdrawal_allowed','assess_seller_verification_fee','confirm_pickup_handoff')) LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f.sig);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', f.sig);
+  END LOOP;
+END $do$;
