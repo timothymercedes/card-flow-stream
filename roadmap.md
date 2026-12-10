@@ -1197,3 +1197,10 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Local pickup codes — handover part built and rehearsed, NOT live: buyer code panel and seller code entry are on both order screens but stay empty until the database step is applied (release-candidates/local-pickup, 36 isolated checks, four-hour payout countdown per the Owner; not applied, and must be extended for the Owner's Dec 10 Local Pickup Center roadmap — Accept Item, identity checks, appointments — which waits on approval). Order screens not re-checked signed in after this change (build OK only).
 - [ ] Local pickup — still unbuilt: sellers cannot offer pickup on a listing and checkout has no pickup choice (skip shipping, register the pickup), so no order can become a pickup yet.
 - [ ] Two-account call and negotiation runs, Marketplace/storefront batching, phone app builds: not started.
+
+### Continued repairs — Dec 10 2026 10:36 UTC (owner approved up to 50 of the added 150 credits)
+- [x] Order screens re-checked signed in as the Owner after the pickup change: My Orders and Seller Hub orders open, no pickup panel, no errors or failed server calls.
+- [x] One-tap Replace photo in the edit box (new photo attached first when there is room, old one goes through the kept-copy removal). Seen as the Owner on private test post 'Photo replace check 9f0b287ba5': one photo before, one different photo after, words kept, post then deleted. The new photo is added at the end, not in the old position.
+- [ ] Two-person call test and counteroffer/30-minute timer test with a second test account.
+- [ ] Storefront loading in batches; remaining open emergency items.
+- [ ] Local Pickup Center roadmap (memory business/local-pickup.md): waits on the Owner's policy decisions and approval; not part of this budget.
