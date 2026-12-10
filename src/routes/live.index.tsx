@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { rankLiveShows } from "@/lib/liveShowRanking";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -21,7 +22,7 @@ import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
 export const Route = createFileRoute("/live/")({ component: LiveList,head:()=>({meta:[{title:'Discover Live — PullBid Live'},{name:'description',content:'Watch, shop, bid and connect in real time: live shows and upcoming streams on PullBid Live.'},{property:'og:title',content:'Discover Live — PullBid Live'},{property:'og:description',content:'Browse live auctions and upcoming shows without demo activity counted as real broadcasts.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}) });
 
-type Stream = { id: string; title: string; thumbnail_url: string | null; current_bid: number; ends_at: string | null; category: string | null; seller_id: string; stream_type?: string | null; tcg_tags?: string[] | null; ships_internationally?: boolean | null };
+type Stream = { id: string; title: string; thumbnail_url: string | null; current_bid: number; ends_at: string | null; category: string | null; seller_id: string; stream_type?: string | null; tcg_tags?: string[] | null; ships_internationally?: boolean | null; promotion_active_until?: string | null };
 type Show = {
   id: string; seller_id: string; seller_username: string; title: string;
   description: string | null; thumbnail_url: string | null; category: string | null;
@@ -81,7 +82,7 @@ function LiveList() {
   async function load() {
     setLiveLoading(true);
     const [{ data: s, error: streamError }, { data: sh }] = await Promise.all([
-      supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).neq("mode", "show_off").order("promotion_score", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).neq("mode", "show_off").order("created_at", { ascending: false }),
       supabase.from("scheduled_shows").select("*").gte("scheduled_for", new Date().toISOString()).order("scheduled_for", { ascending: true }),
     ]);
     setStreams((s as Stream[]) || []);
@@ -131,8 +132,9 @@ function LiveList() {
   }, [user?.id]);
   const shownStreams = useMemo(() => {
     if (tab === "following") return filteredStreams.filter((s) => followingIds?.includes(s.seller_id));
-    if (tab === "popular") return [...filteredStreams].sort((a, b) => (viewerCounts[b.id] || 0) - (viewerCounts[a.id] || 0));
-    return filteredStreams;
+    const byViewers = (a: Stream, b: Stream) => (viewerCounts[b.id] || 0) - (viewerCounts[a.id] || 0);
+    // Running paid promotions first, then free ones, then the rest; an ended promotion ranks nothing.
+    return rankLiveShows(filteredStreams, Date.now(), tab === "popular" ? byViewers : undefined);
   }, [tab, filteredStreams, followingIds, viewerCounts]);
   const liveByCategory = useMemo(() => {
     const m = new Map<string, number>();

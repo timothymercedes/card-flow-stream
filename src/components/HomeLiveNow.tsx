@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { rankLiveShows } from "@/lib/liveShowRanking";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -14,7 +15,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
 import { tx } from "@/lib/phase2Text";
 
-export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null };
+export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null; promotion_active_until?: string | null };
 
 function Thumb({ src, alt }: { src: string | null; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -42,7 +43,7 @@ export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { intere
     void (async () => {
       const { data, error } = await supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as "*")
         .eq("status", "live").eq("is_demo", false).eq("is_private", false)
-        .order("promotion_score", { ascending: false }).order("created_at", { ascending: false }).limit(40);
+        .order("created_at", { ascending: false }).limit(40);
       if (cancelled) return;
       setAll(error ? [] : ((data ?? []) as unknown as Stream[]));
       setState(error ? "error" : "ready");
@@ -54,7 +55,8 @@ export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { intere
   const streams = useMemo(() => {
     const wanted = preferences.enabled && interestKey ? interestKey.split(",") : [];
     const shuffled = shuffleBy(all.filter(s => discoveryAllowed(preferences, s.title, [s.category])), bucket);
-    return [...shuffled].sort((a, b) => Number(wanted.includes(b.category ?? "")) - Number(wanted.includes(a.category ?? ""))).slice(0, limit);
+    // Running paid promotions first, then free ones; the member's interests order the unpromoted shows.
+    return rankLiveShows(shuffled, Date.now(), (a, b) => Number(wanted.includes(b.category ?? "")) - Number(wanted.includes(a.category ?? ""))).slice(0, limit);
   }, [all, bucket, interestKey, limit, preferences]);
   const ids = streams.map((s) => s.id).join(",");
   const viewers = useQuery({ queryKey: ["home-live-viewers", ids], enabled: streams.length > 0 && !sample, refetchInterval: 30_000, queryFn: async () => {

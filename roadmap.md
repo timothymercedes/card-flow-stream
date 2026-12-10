@@ -1122,3 +1122,9 @@ Scope kept verbatim in docs/development/emergency-complete-work-list.md. Nothing
 - [ ] Live show ranking paid, free, organic; AI presentation covers on listings; Recently Sold delivery-or-receipt rule.
 - [ ] Two-account negotiation and payment run on screen; real phone testing.
 
+## Controlled real-money testing and continuation — Dec 10 2026 00:06 UTC
+- [x] Prepared, not switched on: real Marketplace checkout only between listed test accounts (owner approval setting + account list, $25 limit per payment), tax only from Stripe's destination answer or the payment stops; Owner read-out on the Tax page. Rule tests pass; no real charge was attempted.
+- [ ] WAITS ON OWNER: add tax registrations to the real Stripe account (none today; test account has New York), confirm the product tax code with the accountant, name the test buyer and seller accounts, then approve switching on.
+- [x] Live show order: running paid promotions, then free, then the rest, on the Live page and Home; an ended promotion no longer keeps a show on top. Rule tests pass; not seen with a real promoted show (none is running). No free show promotion exists yet.
+- [x] $9.25 shipping on the "charizard 40" test order explained: the listing has no card game set, so it was priced as a general package, not a single card. Rule left unchanged.
+- [ ] Owner answer Dec 10 00:13 UTC: the Owner and Admin portals ask for a six-digit authenticator-app code. Wanted instead: each staff member creates a personal six-digit access code; a forgotten code needs a reset only the Owner can approve; account-level MFA and existing protections stay.
