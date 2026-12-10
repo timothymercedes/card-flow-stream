@@ -63,6 +63,30 @@ SELECT pg_temp.check('approved values: 300 ft, 500 ft, 30 m, 60 s, 15+15 minutes
 INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status) VALUES (pg_temp.u(900),pg_temp.u(10),pg_temp.u(20),40,NULL,'pending_shipment');
 SELECT pg_temp.check('the programme starts switched off', ARRAY[
   $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(900),4000,80,'v1',now())$q$, '%switched off%')$zz$]);
+INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status) VALUES (pg_temp.u(9901),pg_temp.u(30),pg_temp.u(24),40,NULL,'pending_shipment');
+SELECT pg_temp.check('while off, seller earnings pass through untouched and withdrawals stay allowed', ARRAY[
+  $zz$(SELECT (r->>'payable_cents')::bigint=5000 AND (r->>'recovered_cents')::bigint=0 AND (r->>'off')::boolean FROM recover_seller_debt(pg_temp.u(10),5000,NULL,'off-1') r)$zz$,
+  $zz$(SELECT count(*)=0 FROM seller_debt_recoveries)$zz$,
+  $zz$seller_withdrawal_allowed(pg_temp.u(10))$zz$]);
+SELECT pg_temp.check('while off, no wallet credit is applied to a purchase and no seller fee or debt is created', ARRAY[
+  $zz$compensation_reserve(pg_temp.u(20),500,'off-r')=0$zz$,
+  $zz$(SELECT count(*)=0 FROM compensation_reservations)$zz$,
+  $zz$(SELECT (assess_seller_verification_fee(pg_temp.u(10))->>'off')::boolean)$zz$,
+  $zz$(SELECT count(*)=0 FROM seller_verification_fees)$zz$,
+  $zz$pg_temp.fails($q$SELECT seller_debt_add(pg_temp.u(10),'commission',100,NULL,NULL,'off-d')$q$, '%switched off%')$zz$,
+  $zz$(SELECT count(*)=0 FROM seller_debts)$zz$]);
+SELECT pg_temp.check('while off, no appointment, arrival, live check or acceptance can be recorded', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(9901),pg_temp.u(30),now()+interval '1 day')$q$, '%switched off%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_answer_appointment(gen_random_uuid(),pg_temp.u(24),true)$q$, '%switched off%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_check_in(pg_temp.u(9901),pg_temp.u(24),0,0,5,now())$q$, '%switched off%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_accept_item(pg_temp.u(9901),pg_temp.u(24))$q$, '%switched off%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_record_liveness(pg_temp.u(9901),pg_temp.u(24),'x','y')$q$, '%switched off%')$zz$,
+  $zz$(SELECT count(*)=0 FROM order_pickup_events)$zz$]);
+SELECT pg_temp.check('an order outside the protected programme can never be completed with a code alone', ARRAY[
+  $zz$(SELECT register_pickup_order(pg_temp.u(9901)) IS NOT NULL)$zz$,
+  $zz$(SELECT r->>'reason'='not_ready' AND r->'missing' ? 'not_protected' FROM confirm_pickup_handoff(pg_temp.u(9901),pg_temp.u(30),pg_temp.code(pg_temp.u(9901))) r)$zz$,
+  $zz$(SELECT status IS DISTINCT FROM 'delivered' AND buyer_received_at IS NULL FROM orders WHERE id=pg_temp.u(9901))$zz$,
+  $zz$(SELECT code IS NULL FROM pickup_handoff_status(pg_temp.u(24), ARRAY[pg_temp.u(9901)]))$zz$]);
 SELECT pg_temp.check('an Admin cannot change the settings', ARRAY[
   $zz$pg_temp.fails($q$SELECT set_pickup_protection_settings(pg_temp.u(2),'{"enabled":true}','test')$q$, '%only the Owner%')$zz$]);
 SELECT pg_temp.check('the Owner must give a reason', ARRAY[

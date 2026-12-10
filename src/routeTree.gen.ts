@@ -24,6 +24,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CollectionRouteImport } from './routes/collection'
+import { Route as CompensationWalletRouteImport } from './routes/compensation-wallet'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as DisputesRouteImport } from './routes/disputes'
 import { Route as FavoritesRouteImport } from './routes/favorites'
@@ -36,6 +37,7 @@ import { Route as OffersRouteImport } from './routes/offers'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PayoutsRouteImport } from './routes/payouts'
+import { Route as PickupRouteImport } from './routes/pickup'
 import { Route as PinnedRouteImport } from './routes/pinned'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProtectionRouteImport } from './routes/protection'
@@ -85,6 +87,7 @@ import { Route as AdminTradesRouteImport } from './routes/admin.trades'
 import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminFinanceRouteImport } from './routes/admin_.finance'
 import { Route as AdminPerformanceRouteImport } from './routes/admin_.performance'
+import { Route as AdminPickupProtectionRouteImport } from './routes/admin_.pickup-protection'
 import { Route as AdminTimesheetRouteImport } from './routes/admin_.timesheet'
 import { Route as ApiSecureMediaRouteImport } from './routes/api/secure-media'
 import { Route as BazaarIndexRouteImport } from './routes/bazaar.index'
@@ -118,6 +121,7 @@ import { Route as PreviewVaultPrivacyRouteImport } from './routes/preview.vault-
 import { Route as ReelsNewRouteImport } from './routes/reels_.new'
 import { Route as SellBulkRouteImport } from './routes/sell_.bulk'
 import { Route as SellerUsernameRouteImport } from './routes/seller.$username'
+import { Route as SellerDebtsRouteImport } from './routes/seller.debts'
 import { Route as SellerInsightsRouteImport } from './routes/seller.insights'
 import { Route as SellerInsuranceRouteImport } from './routes/seller.insurance'
 import { Route as SellerShippingRouteImport } from './routes/seller.shipping'
@@ -133,6 +137,7 @@ import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as VaultDiscoverRouteImport } from './routes/vault_.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as AdminOwnerPickupFinanceRouteImport } from './routes/admin_.owner.pickup-finance'
 import { Route as AdminOwnerProtectionReserveRouteImport } from './routes/admin_.owner.protection-reserve'
 import { Route as AdminOwnerStaffActivityRouteImport } from './routes/admin_.owner.staff-activity'
 import { Route as AdminOwnerTimesheetsRouteImport } from './routes/admin_.owner.timesheets'
@@ -249,6 +254,11 @@ const CollectionRoute = CollectionRouteImport.update({
   path: '/collection',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompensationWalletRoute = CompensationWalletRouteImport.update({
+  id: '/compensation-wallet',
+  path: '/compensation-wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DiscoverRoute = DiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
@@ -307,6 +317,11 @@ const OrdersRoute = OrdersRouteImport.update({
 const PayoutsRoute = PayoutsRouteImport.update({
   id: '/payouts',
   path: '/payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PickupRoute = PickupRouteImport.update({
+  id: '/pickup',
+  path: '/pickup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PinnedRoute = PinnedRouteImport.update({
@@ -556,6 +571,11 @@ const AdminPerformanceRoute = AdminPerformanceRouteImport.update({
   path: '/admin/performance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminPickupProtectionRoute = AdminPickupProtectionRouteImport.update({
+  id: '/admin_/pickup-protection',
+  path: '/admin/pickup-protection',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminTimesheetRoute = AdminTimesheetRouteImport.update({
   id: '/admin_/timesheet',
   path: '/admin/timesheet',
@@ -724,6 +744,11 @@ const SellerUsernameRoute = SellerUsernameRouteImport.update({
   path: '/seller/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SellerDebtsRoute = SellerDebtsRouteImport.update({
+  id: '/seller/debts',
+  path: '/seller/debts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SellerInsightsRoute = SellerInsightsRouteImport.update({
   id: '/seller/insights',
   path: '/seller/insights',
@@ -798,6 +823,11 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   id: '/identity/$id',
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
+} as any)
+const AdminOwnerPickupFinanceRoute = AdminOwnerPickupFinanceRouteImport.update({
+  id: '/admin_/owner/pickup-finance',
+  path: '/admin/owner/pickup-finance',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminOwnerProtectionReserveRoute =
   AdminOwnerProtectionReserveRouteImport.update({
@@ -1029,6 +1059,7 @@ export interface FileRoutesByFullPath {
   '/bookmarks': typeof BookmarksRoute
   '/cart': typeof CartRoute
   '/collection': typeof CollectionRouteWithChildren
+  '/compensation-wallet': typeof CompensationWalletRoute
   '/discover': typeof DiscoverRoute
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
@@ -1041,6 +1072,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pickup': typeof PickupRoute
   '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
   '/protection': typeof ProtectionRoute
@@ -1090,6 +1122,7 @@ export interface FileRoutesByFullPath {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
+  '/admin/pickup-protection': typeof AdminPickupProtectionRoute
   '/admin/timesheet': typeof AdminTimesheetRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
@@ -1117,6 +1150,7 @@ export interface FileRoutesByFullPath {
   '/reels/new': typeof ReelsNewRoute
   '/sell/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
+  '/seller/debts': typeof SellerDebtsRoute
   '/seller/insights': typeof SellerInsightsRoute
   '/seller/insurance': typeof SellerInsuranceRoute
   '/seller/shipping': typeof SellerShippingRoute
@@ -1138,6 +1172,7 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
   '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
@@ -1193,6 +1228,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/bookmarks': typeof BookmarksRoute
   '/cart': typeof CartRoute
+  '/compensation-wallet': typeof CompensationWalletRoute
   '/discover': typeof DiscoverRoute
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
@@ -1205,6 +1241,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pickup': typeof PickupRoute
   '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
   '/protection': typeof ProtectionRoute
@@ -1253,6 +1290,7 @@ export interface FileRoutesByTo {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
+  '/admin/pickup-protection': typeof AdminPickupProtectionRoute
   '/admin/timesheet': typeof AdminTimesheetRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
@@ -1280,6 +1318,7 @@ export interface FileRoutesByTo {
   '/reels/new': typeof ReelsNewRoute
   '/sell/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
+  '/seller/debts': typeof SellerDebtsRoute
   '/seller/insights': typeof SellerInsightsRoute
   '/seller/insurance': typeof SellerInsuranceRoute
   '/seller/shipping': typeof SellerShippingRoute
@@ -1301,6 +1340,7 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
   '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
@@ -1358,6 +1398,7 @@ export interface FileRoutesById {
   '/bookmarks': typeof BookmarksRoute
   '/cart': typeof CartRoute
   '/collection': typeof CollectionRouteWithChildren
+  '/compensation-wallet': typeof CompensationWalletRoute
   '/discover': typeof DiscoverRoute
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
@@ -1370,6 +1411,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pickup': typeof PickupRoute
   '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
   '/protection': typeof ProtectionRoute
@@ -1419,6 +1461,7 @@ export interface FileRoutesById {
   '/admin/vehicles': typeof AdminVehiclesRoute
   '/admin_/finance': typeof AdminFinanceRoute
   '/admin_/performance': typeof AdminPerformanceRoute
+  '/admin_/pickup-protection': typeof AdminPickupProtectionRoute
   '/admin_/timesheet': typeof AdminTimesheetRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
@@ -1446,6 +1489,7 @@ export interface FileRoutesById {
   '/reels_/new': typeof ReelsNewRoute
   '/sell_/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
+  '/seller/debts': typeof SellerDebtsRoute
   '/seller/insights': typeof SellerInsightsRoute
   '/seller/insurance': typeof SellerInsuranceRoute
   '/seller/shipping': typeof SellerShippingRoute
@@ -1467,6 +1511,7 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin_/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
   '/admin_/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin_/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin_/owner/timesheets': typeof AdminOwnerTimesheetsRoute
@@ -1525,6 +1570,7 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/cart'
     | '/collection'
+    | '/compensation-wallet'
     | '/discover'
     | '/disputes'
     | '/favorites'
@@ -1537,6 +1583,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pickup'
     | '/pinned'
     | '/profile'
     | '/protection'
@@ -1586,6 +1633,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/finance'
     | '/admin/performance'
+    | '/admin/pickup-protection'
     | '/admin/timesheet'
     | '/api/secure-media'
     | '/bazaar/apply'
@@ -1613,6 +1661,7 @@ export interface FileRouteTypes {
     | '/reels/new'
     | '/sell/bulk'
     | '/seller/$username'
+    | '/seller/debts'
     | '/seller/insights'
     | '/seller/insurance'
     | '/seller/shipping'
@@ -1634,6 +1683,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/pickup-finance'
     | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
@@ -1689,6 +1739,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/bookmarks'
     | '/cart'
+    | '/compensation-wallet'
     | '/discover'
     | '/disputes'
     | '/favorites'
@@ -1701,6 +1752,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pickup'
     | '/pinned'
     | '/profile'
     | '/protection'
@@ -1749,6 +1801,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin/finance'
     | '/admin/performance'
+    | '/admin/pickup-protection'
     | '/admin/timesheet'
     | '/api/secure-media'
     | '/bazaar/apply'
@@ -1776,6 +1829,7 @@ export interface FileRouteTypes {
     | '/reels/new'
     | '/sell/bulk'
     | '/seller/$username'
+    | '/seller/debts'
     | '/seller/insights'
     | '/seller/insurance'
     | '/seller/shipping'
@@ -1797,6 +1851,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/pickup-finance'
     | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
@@ -1853,6 +1908,7 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/cart'
     | '/collection'
+    | '/compensation-wallet'
     | '/discover'
     | '/disputes'
     | '/favorites'
@@ -1865,6 +1921,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pickup'
     | '/pinned'
     | '/profile'
     | '/protection'
@@ -1914,6 +1971,7 @@ export interface FileRouteTypes {
     | '/admin/vehicles'
     | '/admin_/finance'
     | '/admin_/performance'
+    | '/admin_/pickup-protection'
     | '/admin_/timesheet'
     | '/api/secure-media'
     | '/bazaar/apply'
@@ -1941,6 +1999,7 @@ export interface FileRouteTypes {
     | '/reels_/new'
     | '/sell_/bulk'
     | '/seller/$username'
+    | '/seller/debts'
     | '/seller/insights'
     | '/seller/insurance'
     | '/seller/shipping'
@@ -1962,6 +2021,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin_/owner/pickup-finance'
     | '/admin_/owner/protection-reserve'
     | '/admin_/owner/staff-activity'
     | '/admin_/owner/timesheets'
@@ -2019,6 +2079,7 @@ export interface RootRouteChildren {
   BookmarksRoute: typeof BookmarksRoute
   CartRoute: typeof CartRoute
   CollectionRoute: typeof CollectionRouteWithChildren
+  CompensationWalletRoute: typeof CompensationWalletRoute
   DiscoverRoute: typeof DiscoverRoute
   DisputesRoute: typeof DisputesRoute
   FavoritesRoute: typeof FavoritesRoute
@@ -2031,6 +2092,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PayoutsRoute: typeof PayoutsRoute
+  PickupRoute: typeof PickupRoute
   PinnedRoute: typeof PinnedRoute
   ProfileRoute: typeof ProfileRoute
   ProtectionRoute: typeof ProtectionRoute
@@ -2058,6 +2120,7 @@ export interface RootRouteChildren {
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminPerformanceRoute: typeof AdminPerformanceRoute
+  AdminPickupProtectionRoute: typeof AdminPickupProtectionRoute
   AdminTimesheetRoute: typeof AdminTimesheetRoute
   ApiSecureMediaRoute: typeof ApiSecureMediaRoute
   BazaarApplyRoute: typeof BazaarApplyRoute
@@ -2084,6 +2147,7 @@ export interface RootRouteChildren {
   ReelsNewRoute: typeof ReelsNewRoute
   SellBulkRoute: typeof SellBulkRoute
   SellerUsernameRoute: typeof SellerUsernameRoute
+  SellerDebtsRoute: typeof SellerDebtsRoute
   SellerInsightsRoute: typeof SellerInsightsRoute
   SellerInsuranceRoute: typeof SellerInsuranceRoute
   SellerShippingRoute: typeof SellerShippingRoute
@@ -2099,6 +2163,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  AdminOwnerPickupFinanceRoute: typeof AdminOwnerPickupFinanceRoute
   AdminOwnerProtectionReserveRoute: typeof AdminOwnerProtectionReserveRoute
   AdminOwnerStaffActivityRoute: typeof AdminOwnerStaffActivityRoute
   AdminOwnerTimesheetsRoute: typeof AdminOwnerTimesheetsRoute
@@ -2246,6 +2311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compensation-wallet': {
+      id: '/compensation-wallet'
+      path: '/compensation-wallet'
+      fullPath: '/compensation-wallet'
+      preLoaderRoute: typeof CompensationWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/discover': {
       id: '/discover'
       path: '/discover'
@@ -2328,6 +2400,13 @@ declare module '@tanstack/react-router' {
       path: '/payouts'
       fullPath: '/payouts'
       preLoaderRoute: typeof PayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pickup': {
+      id: '/pickup'
+      path: '/pickup'
+      fullPath: '/pickup'
+      preLoaderRoute: typeof PickupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pinned': {
@@ -2673,6 +2752,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPerformanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/pickup-protection': {
+      id: '/admin_/pickup-protection'
+      path: '/admin/pickup-protection'
+      fullPath: '/admin/pickup-protection'
+      preLoaderRoute: typeof AdminPickupProtectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/timesheet': {
       id: '/admin_/timesheet'
       path: '/admin/timesheet'
@@ -2904,6 +2990,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/seller/debts': {
+      id: '/seller/debts'
+      path: '/seller/debts'
+      fullPath: '/seller/debts'
+      preLoaderRoute: typeof SellerDebtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/seller/insights': {
       id: '/seller/insights'
       path: '/seller/insights'
@@ -3008,6 +3101,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/identity/$id'
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/admin_/owner/pickup-finance': {
+      id: '/admin_/owner/pickup-finance'
+      path: '/admin/owner/pickup-finance'
+      fullPath: '/admin/owner/pickup-finance'
+      preLoaderRoute: typeof AdminOwnerPickupFinanceRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin_/owner/protection-reserve': {
       id: '/admin_/owner/protection-reserve'
@@ -3405,6 +3505,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookmarksRoute: BookmarksRoute,
   CartRoute: CartRoute,
   CollectionRoute: CollectionRouteWithChildren,
+  CompensationWalletRoute: CompensationWalletRoute,
   DiscoverRoute: DiscoverRoute,
   DisputesRoute: DisputesRoute,
   FavoritesRoute: FavoritesRoute,
@@ -3417,6 +3518,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   PayoutsRoute: PayoutsRoute,
+  PickupRoute: PickupRoute,
   PinnedRoute: PinnedRoute,
   ProfileRoute: ProfileRoute,
   ProtectionRoute: ProtectionRoute,
@@ -3445,6 +3547,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   AdminFinanceRoute: AdminFinanceRoute,
   AdminPerformanceRoute: AdminPerformanceRoute,
+  AdminPickupProtectionRoute: AdminPickupProtectionRoute,
   AdminTimesheetRoute: AdminTimesheetRoute,
   ApiSecureMediaRoute: ApiSecureMediaRoute,
   BazaarApplyRoute: BazaarApplyRoute,
@@ -3471,6 +3574,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReelsNewRoute: ReelsNewRoute,
   SellBulkRoute: SellBulkRoute,
   SellerUsernameRoute: SellerUsernameRoute,
+  SellerDebtsRoute: SellerDebtsRoute,
   SellerInsightsRoute: SellerInsightsRoute,
   SellerInsuranceRoute: SellerInsuranceRoute,
   SellerShippingRoute: SellerShippingRoute,
@@ -3486,6 +3590,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  AdminOwnerPickupFinanceRoute: AdminOwnerPickupFinanceRoute,
   AdminOwnerProtectionReserveRoute: AdminOwnerProtectionReserveRoute,
   AdminOwnerStaffActivityRoute: AdminOwnerStaffActivityRoute,
   AdminOwnerTimesheetsRoute: AdminOwnerTimesheetsRoute,

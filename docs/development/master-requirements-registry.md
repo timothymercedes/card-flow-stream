@@ -80,3 +80,15 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 3. Native geofencing, locked-screen call ringing and camera QR on phones need new iOS and Android builds.
 4. The owner still decides: code lifetime, how early check-in opens, extra reschedules, verification expiry.
 5. All three test accounts have the Admin role and approved-seller status; none has a completed government ID check, so none can pass pickup checkout until they verify for real (no bypass was added).
+
+## Update Dec 10 2026 20:30 UTC (isolated only; nothing applied live)
+| Area | Built | Proven |
+| --- | --- | --- |
+| Pickup protection database package | Single server off switch added; Owner finance totals step added | 143 database checks; before/after snapshot shows only the two handover steps differ |
+| App server code for pickup, wallet, debt, staff and Owner views | src/lib/pickupCenter.* | 36 connected checks against the rehearsal copy; 6 unit/contract tests |
+| Local Pickup Center, guided pickup card | /pickup (My Pickups, Pickup Sales, Calendar; Explore Nearby empty until listings offer pickup) | Page opens signed out; signed-in flow not clicked on screen |
+| Compensation Wallet, Seller amounts owed | /compensation-wallet, /seller/debts | Reads proven connected; pages open; not clicked signed in |
+| Admin Pickup Protection Center (13 views) | /admin/pickup-protection | Role refusal and reads proven connected; not clicked signed in |
+| Owner finance (Verification Fund, Seller Debt, Compensation Liability, Local Pickup Protection) | /admin/owner/pickup-finance | Owner-only refusal and ledger identities proven connected; not clicked signed in |
+| Shipping Reserve | Not built (page says so) | — |
+| Checkout, payouts, refunds, Live bids using these steps | Not built | — |

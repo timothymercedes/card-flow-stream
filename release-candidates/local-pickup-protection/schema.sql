@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS public.pickup_protection_settings_history (
 CREATE OR REPLACE FUNCTION public.pickup_append_only() RETURNS trigger LANGUAGE plpgsql AS $function$
 BEGIN RAISE EXCEPTION 'this record is permanent and cannot be changed or removed'; END $function$;
 
+-- The one server-side switch. While it is off nothing new can start and money steps change nothing.
+CREATE OR REPLACE FUNCTION public.pickup_programme_enabled() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT COALESCE((SELECT enabled FROM public.pickup_protection_settings), false) $function$;
+
 CREATE OR REPLACE FUNCTION public.set_pickup_protection_settings(_actor uuid, _patch jsonb, _reason text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE s public.pickup_protection_settings%ROWTYPE; n public.pickup_protection_settings%ROWTYPE;
@@ -117,6 +122,7 @@ CREATE OR REPLACE FUNCTION public.compensation_reserve(_user uuid, _cents bigint
 RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE r public.compensation_reservations%ROWTYPE; _avail bigint; _take bigint;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RETURN 0; END IF;  -- off: no credit is applied, the purchase is untouched
   IF _user IS NULL OR COALESCE(_reference,'') = '' THEN RAISE EXCEPTION 'a member and a reference are required'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('compensation:' || _user::text, 0));
   SELECT * INTO r FROM public.compensation_reservations WHERE reference = _reference;
@@ -267,6 +273,7 @@ CREATE OR REPLACE FUNCTION public.seller_debt_add(_seller uuid, _kind text, _cen
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE _id uuid;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   IF COALESCE(_cents,0) <= 0 THEN RETURN NULL; END IF;
   INSERT INTO public.seller_debts(seller_id, kind, amount_cents, order_id, penalty_id, idempotency_key, note)
   VALUES (_seller, _kind, _cents, _order, _penalty, _key, _note) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id INTO _id;
@@ -277,7 +284,7 @@ CREATE OR REPLACE FUNCTION public.seller_debt_balance(_seller uuid) RETURNS bigi
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   SELECT COALESCE(sum(amount_cents - recovered_cents),0)::bigint FROM public.seller_debts WHERE seller_id = _seller $function$;
 CREATE OR REPLACE FUNCTION public.seller_withdrawal_allowed(_seller uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$ SELECT public.seller_debt_balance(_seller) = 0 $function$;
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$ SELECT NOT public.pickup_programme_enabled() OR public.seller_debt_balance(_seller) = 0 $function$;
 
 -- Takes what the seller owes PullBid Live out of earnings that are about to be released, oldest debt first.
 -- Returns what was recovered and what is left to pay out; the same reference never recovers twice.
@@ -285,6 +292,9 @@ CREATE OR REPLACE FUNCTION public.recover_seller_debt(_seller uuid, _earnings_ce
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE d public.seller_debts%ROWTYPE; _left bigint := GREATEST(COALESCE(_earnings_cents,0),0); _take bigint; _total bigint := 0;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN  -- off: earnings pass through exactly as they do today
+    RETURN jsonb_build_object('recovered_cents', 0, 'payable_cents', GREATEST(COALESCE(_earnings_cents,0),0), 'debt_left_cents', public.seller_debt_balance(_seller), 'already', false, 'off', true);
+  END IF;
   IF _seller IS NULL OR COALESCE(_key,'') = '' THEN RAISE EXCEPTION 'a seller and a reference are required'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('seller_debt:' || _seller::text, 0));
   IF EXISTS (SELECT 1 FROM public.seller_debt_recoveries WHERE idempotency_key = _key) THEN
@@ -315,6 +325,7 @@ CREATE OR REPLACE FUNCTION public.assess_seller_verification_fee(_seller uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE s public.pickup_protection_settings%ROWTYPE; _q bigint; _debt uuid; _n integer;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RETURN jsonb_build_object('assessed', false, 'already', false, 'off', true); END IF;
   IF EXISTS (SELECT 1 FROM public.seller_verification_fees WHERE seller_id = _seller) THEN RETURN jsonb_build_object('assessed', false, 'already', true); END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT COALESCE(sum(round(o.amount * 100)),0)::bigint INTO _q FROM public.orders o
@@ -475,6 +486,7 @@ RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $f
 DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
   s public.pickup_protection_settings%ROWTYPE; _last timestamptz; _id uuid; _used integer;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
@@ -507,6 +519,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE a public.order_pickup_appointments%ROWTYPE; o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
   s public.pickup_protection_settings%ROWTYPE;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO a FROM public.order_pickup_appointments WHERE id = _appointment;
   IF NOT FOUND THEN RAISE EXCEPTION 'appointment not found'; END IF;
@@ -545,6 +558,7 @@ CREATE OR REPLACE FUNCTION public.pickup_record_liveness(_order_id uuid, _user u
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE o public.orders%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
   IF COALESCE(btrim(_provider),'') = '' OR COALESCE(btrim(_reference),'') = '' THEN RAISE EXCEPTION 'a provider result is required'; END IF;
@@ -592,6 +606,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; a public.order_pickup_appointments%ROWTYPE;
   s public.pickup_protection_settings%ROWTYPE; _dist double precision; _why text;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
   IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
@@ -689,6 +704,7 @@ CREATE OR REPLACE FUNCTION public.pickup_accept_item(_order_id uuid, _buyer uuid
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE o public.orders%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _m text[]; _exp timestamptz; _appt uuid;
 BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
   IF NOT FOUND OR o.buyer_id IS DISTINCT FROM _buyer THEN RAISE EXCEPTION 'order not found'; END IF;
@@ -930,6 +946,32 @@ BEGIN
   PERFORM public.pickup_notify(o.seller_id, 'Pickup confirmed for "' || COALESCE(o.title,'item') || '".', '/payouts');
   RETURN jsonb_build_object('ok', true, 'already', false, 'picked_up_at', now());
 END $function$;
+
+-- Owner Finance figures in one read (totals only; the Owner pages read the ledgers for detail).
+CREATE OR REPLACE FUNCTION public.pickup_finance_overview() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT jsonb_build_object(
+    'wallet_available_cents', (SELECT COALESCE(sum(available_delta),0) FROM public.compensation_ledger),
+    'wallet_reserved_cents', (SELECT COALESCE(sum(reserved_delta),0) FROM public.compensation_ledger),
+    'wallet_credited_cents', (SELECT COALESCE(sum(available_delta),0) FROM public.compensation_ledger WHERE kind='credit'),
+    'wallet_redeemed_cents', (SELECT COALESCE(-sum(reserved_delta),0) FROM public.compensation_ledger WHERE kind='redeem'),
+    'wallet_restored_cents', (SELECT COALESCE(sum(available_delta),0) FROM public.compensation_ledger WHERE kind='restore'),
+    'wallet_members', (SELECT count(DISTINCT user_id) FROM public.compensation_ledger),
+    'debt_assessed_cents', (SELECT COALESCE(sum(amount_cents),0) FROM public.seller_debts),
+    'debt_recovered_cents', (SELECT COALESCE(sum(recovered_cents),0) FROM public.seller_debts),
+    'debt_open_cents', (SELECT COALESCE(sum(amount_cents - recovered_cents),0) FROM public.seller_debts),
+    'debt_sellers', (SELECT count(DISTINCT seller_id) FROM public.seller_debts WHERE recovered_cents < amount_cents),
+    'debt_by_kind', (SELECT COALESCE(jsonb_object_agg(kind, x),'{}'::jsonb) FROM (SELECT kind, jsonb_build_object('assessed_cents', sum(amount_cents), 'recovered_cents', sum(recovered_cents)) x FROM public.seller_debts GROUP BY kind) q),
+    'penalties_count', (SELECT count(*) FROM public.pickup_penalties),
+    'penalties_assessed_cents', (SELECT COALESCE(sum(penalty_cents),0) FROM public.pickup_penalties),
+    'penalties_collected_cents', (SELECT COALESCE(sum(collected_cents),0) FROM public.pickup_penalties),
+    'penalties_compensated_cents', (SELECT COALESCE(sum(compensated_cents),0) FROM public.pickup_penalties),
+    'penalties_revenue_cents', (SELECT COALESCE(sum(revenue_cents),0) FROM public.pickup_penalties),
+    'pickups_total', (SELECT count(*) FROM public.order_pickup_details),
+    'pickups_completed', (SELECT count(*) FROM public.order_pickup_handoffs h JOIN public.order_pickup_details d ON d.order_id = h.order_id WHERE h.picked_up_at IS NOT NULL),
+    'pickups_on_hold', (SELECT count(*) FROM public.order_pickup_details WHERE hold_reason IS NOT NULL),
+    'cases_open', (SELECT count(*) FROM public.order_pickup_cases WHERE status IN ('awaiting_response','under_review')),
+    'suspensions_active', (SELECT count(*) FROM public.pickup_suspensions WHERE lifted_at IS NULL)) $function$;
 
 -- ───────────── Nobody but the trusted server may touch any of this ─────────────
 DO $do$ DECLARE t text; f record; BEGIN

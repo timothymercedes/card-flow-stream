@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Landmark } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { EmptyPanel, MetricCard, PageTitle, Panel } from "@/components/PageKit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
+import { useAuth } from "@/hooks/useAuth";
+import { getPickupOwnerFinanceFn, recordFundOutflowFn, setPickupSettingsFn } from "@/lib/pickupCenter.functions";
+import { DEBT_LABELS, FUND_LABELS, money, type OwnerFinanceView } from "@/lib/pickupCenter";
+
+export const Route = createFileRoute("/admin_/owner/pickup-finance")({
+  validateSearch: (s: Record<string, unknown>): { view?: string } => (typeof s["view"] === "string" ? { view: s["view"] } : {}),
+  component: PickupFinance,
+  head: () => ({ meta: [
+    { title: "Verification Fund and Pickup Finance — PullBid Live" }, { name: "description", content: "Owner-only Verification Fund, seller debt, compensation liability and Local Pickup protection figures." },
+    { property: "og:title", content: "Pickup Finance — PullBid Live" }, { property: "og:description", content: "Owner-only finance dashboards for protected Local Pickup." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
+  ] }),
+});
+
+const VIEWS: [string, string][] = [["fund", "Verification Fund"], ["shipping", "Shipping Reserve"], ["debt", "Seller Debt"], ["liability", "Compensation Liability"], ["protection", "Local Pickup Protection"]];
+const SETTINGS: [string, string][] = [
+  ["fee_bps", "Buyer protection fee rate (200 = 2%)"], ["fee_cap_cents", "Buyer protection fee cap, in cents"], ["no_show_bps", "No-show penalty rate (500 = 5%)"], ["no_show_cap_cents", "No-show penalty cap, in cents"],
+  ["compensation_bps", "Share of a collected penalty to the affected member (8000 = 80%)"], ["seller_verification_fee_cents", "Seller verification fee, in cents"], ["seller_verification_threshold_cents", "Shipped + Live sales before the seller fee, in cents"],
+  ["arrival_radius_ft", "Arrival distance, feet"], ["departure_radius_ft", "Departure distance, feet"], ["max_accuracy_m", "Location accuracy needed, metres"], ["max_reading_age_s", "Oldest location reading accepted, seconds"],
+  ["early_checkin_minutes", "Check-in opens this many minutes early"], ["grace_minutes", "Grace period, minutes"], ["coordination_minutes", "\"Can't find each other\" extension, minutes"], ["address_release_minutes", "Address shown this many minutes before"],
+  ["schedule_days", "Days to complete a pickup"], ["max_extension_days", "Days allowed when both agree"], ["reschedule_notice_hours", "Notice needed to reschedule, hours"], ["no_show_response_hours", "Time to answer a no-show report, hours"],
+  ["rejection_response_hours", "Time to answer a rejection, hours"], ["strike_limit", "Strikes before suspension"], ["code_ttl_minutes", "Handover code lifetime, minutes"], ["payout_hours", "Hours from handover until earnings are eligible"],
+];
+
+function FundOutflow({ onDone }: { onDone: () => void }) {
+  const record = useServerFn(recordFundOutflowFn);
+  const { busy, run } = useRun(onDone);
+  const [kind, setKind] = useState<"provider_expense" | "owner_withdrawal">("provider_expense");
+  const [amount, setAmount] = useState(""); const [note, setNote] = useState("");
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  const cents = Math.round(Number(amount) * 100);
+  return (
+    <div className="grid gap-2 sm:grid-cols-[auto_8rem_minmax(0,1fr)_auto]">
+      <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Entry type">
+        <option value="provider_expense">Identity provider bill paid</option><option value="owner_withdrawal">Owner withdrawal</option>
+      </select>
+      <Input inputMode="decimal" placeholder="Amount $" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount in dollars" />
+      <Input placeholder="Note (invoice or bank reference)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+      <Button disabled={busy || !(cents > 0) || note.trim().length < 5} onClick={async () => { if (await run(() => record({ data: { kind, cents, note, key } }), "Recorded.")) { setAmount(""); setNote(""); setKey(crypto.randomUUID()); } }}>Record</Button>
+    </div>
+  );
+}
+function SettingsEditor({ d, onDone }: { d: OwnerFinanceView; onDone: () => void }) {
+  const save = useServerFn(setPickupSettingsFn);
+  const { busy, run } = useRun(onDone);
+  const [field, setField] = useState(SETTINGS[0]![0]); const [value, setValue] = useState(""); const [reason, setReason] = useState("");
+  const on = d.settings["enabled"] === true;
+  return (
+    <div className="space-y-3">
+      <SimpleTable rows={SETTINGS} rowKey={(s) => s[0]} empty="" columns={[{ head: "Setting", cell: (s) => s[1] }, { head: "Now", right: true, cell: (s) => String(d.settings[s[0]] ?? "—") }]} />
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
+        <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={field} onChange={(e) => setField(e.target.value)} aria-label="Setting to change">{SETTINGS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
+        <Input inputMode="numeric" placeholder="New value" value={value} onChange={(e) => setValue(e.target.value)} aria-label="New value" />
+      </div>
+      <Input placeholder="Reason (kept in the permanent history)" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} aria-label="Reason" />
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy || reason.trim().length < 5 || !/^\d+$/.test(value)} onClick={() => run(() => save({ data: { patch: { [field]: Number(value) }, reason } }), "Setting saved.")}>Save this setting</Button>
+        <Button variant="outline" disabled={busy || reason.trim().length < 5} onClick={() => run(() => save({ data: { patch: { enabled: !on }, reason } }), on ? "Local Pickup protection switched off." : "Local Pickup protection switched on.")}>{on ? "Switch the programme off" : "Switch the programme on"}</Button>
+      </div>
+      <SimpleTable rows={d.settingsHistory} rowKey={(h) => h.id} empty="No changes recorded." columns={[{ head: "When", cell: (h) => when(h.createdAt) }, { head: "Changed", cell: (h) => h.changed.join(", ") || "—" }, { head: "Reason", cell: (h) => h.reason }]} />
+    </div>
+  );
+}
+
+function PickupFinance() {
+  const { user, loading } = useAuth();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const read = useServerFn(getPickupOwnerFinanceFn);
+  const { data: d, failed, reload } = useServerLoad(() => read(), !!user);
+  const view = VIEWS.some(([k]) => k === search.view) ? search.view! : "fund";
+  const known = !!d?.state.installed;
+  const f = (k: string) => (known ? money(d?.fund[k]) : null);
+  const t = (k: string) => (known ? money(d?.totals[k]) : null);
+  const c = (k: string) => (known ? d?.totals[k] ?? null : null);
+  return (
+    <AppShell>
+      <section className="mx-auto max-w-7xl space-y-5 px-4 py-6">
+        <Link to="/admin/finance" className="text-sm text-primary">Owner finance</Link>
+        <PageTitle icon={Landmark} tone="gold" title="Verification Fund and Pickup Finance" subtitle="Confidential. These are records of money PullBid Live holds or is owed; a ledger is not a bank account, and withdrawals are recorded here after you move the money." />
+        {!user ? <EmptyPanel title={loading ? "Loading…" : "Sign in as the Owner"} />
+          : d === null ? <p role="alert" className="pb-panel p-6 text-sm">These dashboards are available to the platform Owner only.</p>
+          : !d ? <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load the figures" : "Loading…"} /> : (
+          <>
+            <ProgrammeNotice state={d.state} />
+            <Tabs value={view} onValueChange={(v) => navigate({ to: ".", search: { view: v }, replace: true })}>
+              <TabsList className="flex h-auto flex-wrap justify-start">{VIEWS.map(([k, label]) => <TabsTrigger key={k} value={k}>{label}</TabsTrigger>)}</TabsList>
+              <TabsContent value="fund" className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <MetricCard tone="gold" label="Fund balance" value={f("balance_cents")} /><MetricCard label="Seller verification fees collected" value={f("seller_fees_cents")} />
+                  <MetricCard label="Pickup protection fees" value={f("protection_fees_cents")} /><MetricCard label="Protection fees refunded" value={f("refunded_cents")} />
+                  <MetricCard label="Counted toward penalties" value={f("reclassified_cents")} /><MetricCard label="Identity provider bills" value={f("provider_expenses_cents")} /><MetricCard label="Owner withdrawals" value={f("withdrawn_cents")} />
+                </div>
+                {known && <Panel title="Record a provider bill or a withdrawal"><FundOutflow onDone={reload} /></Panel>}
+                <Panel title="Fund history"><SimpleTable rows={d.fundEntries} rowKey={(e) => e.id} empty="No entries." columns={[
+                  { head: "Date", cell: (e) => when(e.createdAt) }, { head: "Entry", cell: (e) => FUND_LABELS[e.kind] ?? e.kind }, { head: "Order", cell: (e) => shortId(e.orderId) }, { head: "Note", cell: (e) => e.note ?? "—" }, { head: "Amount", right: true, cell: (e) => money(e.amountCents) },
+                ]} /></Panel>
+              </TabsContent>
+              <TabsContent value="shipping"><EmptyPanel icon={Landmark} tone="gold" title="Shipping Reserve is not built yet">Shipment-by-shipment reconciliation of what buyers paid for shipping against what each label cost has not been prepared. No figures are shown until it has real records behind it.</EmptyPanel></TabsContent>
+              <TabsContent value="debt" className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <MetricCard tone="gold" label="Owed by sellers now" value={t("debt_open_cents")} /><MetricCard label="Assessed in total" value={t("debt_assessed_cents")} /><MetricCard label="Recovered from earnings" value={t("debt_recovered_cents")} /><MetricCard label="Sellers who owe" value={c("debt_sellers")} />
+                </div>
+                <Panel title="By type"><SimpleTable rows={Object.entries(d.debtByKind)} rowKey={(r) => r[0]} empty="No seller debt." columns={[
+                  { head: "Type", cell: (r) => DEBT_LABELS[r[0]] ?? r[0] }, { head: "Assessed", right: true, cell: (r) => money(r[1].assessedCents) }, { head: "Recovered", right: true, cell: (r) => money(r[1].recoveredCents) }, { head: "Still owed", right: true, cell: (r) => money(r[1].assessedCents - r[1].recoveredCents) },
+                ]} /></Panel>
+              </TabsContent>
+              <TabsContent value="liability">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                  <MetricCard tone="gold" label="Credit members can spend" value={t("wallet_available_cents")} /><MetricCard label="Held for purchases and bids" value={t("wallet_reserved_cents")} /><MetricCard label="Credited in total" value={t("wallet_credited_cents")} hint="Always equal to compensation from collected penalties" />
+                  <MetricCard label="Spent on purchases" value={t("wallet_redeemed_cents")} /><MetricCard label="Restored after refunds" value={t("wallet_restored_cents")} /><MetricCard label="Members with credit history" value={c("wallet_members")} />
+                </div>
+              </TabsContent>
+              <TabsContent value="protection" className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <MetricCard label="Protected pickups" value={c("pickups_total")} /><MetricCard label="Completed" value={c("pickups_completed")} /><MetricCard label="On hold" value={c("pickups_on_hold")} /><MetricCard label="Open cases" value={c("cases_open")} />
+                  <MetricCard label="Penalties assessed" value={t("penalties_assessed_cents")} /><MetricCard label="Penalties collected" value={t("penalties_collected_cents")} /><MetricCard label="Paid to affected members" value={t("penalties_compensated_cents")} /><MetricCard tone="gold" label="PullBid Live revenue" value={t("penalties_revenue_cents")} />
+                </div>
+                {known ? <Panel title="Programme settings (Owner only)"><SettingsEditor d={d} onDone={reload} /></Panel> : null}
+                <Link to="/admin/pickup-protection" className="inline-block text-sm text-primary">Open the Pickup Protection Center</Link>
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
+      </section>
+    </AppShell>
+  );
+}

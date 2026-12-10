@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ShieldCheck } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { EmptyPanel, MetricCard, PageTitle, Panel } from "@/components/PageKit";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
+import { useAuth } from "@/hooks/useAuth";
+import { decidePickupCaseFn, getPickupStaffFn, reviewPickupSuspensionFn } from "@/lib/pickupCenter.functions";
+import { CASE_LABELS, money, type StaffCase, type StaffSuspension } from "@/lib/pickupCenter";
+
+export const Route = createFileRoute("/admin_/pickup-protection")({
+  validateSearch: (s: Record<string, unknown>): { view?: string } => (typeof s["view"] === "string" ? { view: s["view"] } : {}),
+  component: PickupProtectionCenter,
+  head: () => ({ meta: [
+    { title: "Pickup Protection Center — PullBid Live" }, { name: "description", content: "Owner and Admin review of Local Pickup reports, financial holds, penalties and suspensions." },
+    { property: "og:title", content: "Pickup Protection Center — PullBid Live" }, { property: "og:description", content: "Staff review tools for protected Local Pickup." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
+  ] }),
+});
+
+const VIEWS: [string, string][] = [["open", "Open cases"], ["buyer", "Buyer no-shows"], ["seller", "Seller no-shows"], ["rejections", "Rejections"], ["safety", "Safety reports"], ["decided", "Decided cases"],
+  ["holds", "Financial Holds"], ["penalties", "Penalties"], ["compensation", "Compensation"], ["strikes", "Strikes"], ["suspensions", "Suspensions"], ["appointments", "Appointments"], ["activity", "Activity record"]];
+
+function Decide({ c, onDone }: { c: StaffCase; onDone: () => void }) {
+  const decide = useServerFn(decidePickupCaseFn);
+  const { busy, run } = useRun(onDone);
+  const [reason, setReason] = useState("");
+  const go = (decision: "confirmed" | "dismissed") => run(() => decide({ data: { caseId: c.id, decision, reason } }), decision === "confirmed" ? "Report confirmed." : "Report dismissed.");
+  return (
+    <div className="min-w-[220px] space-y-1">
+      <Textarea value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the decision (kept on record)" className="min-h-[56px] text-xs" />
+      <div className="flex gap-1">
+        <Button size="sm" disabled={busy || reason.trim().length < 10} onClick={() => go("confirmed")}>Confirm</Button>
+        <Button size="sm" variant="outline" disabled={busy || reason.trim().length < 10} onClick={() => go("dismissed")}>Dismiss</Button>
+      </div>
+    </div>
+  );
+}
+function Review({ s, onDone }: { s: StaffSuspension; onDone: () => void }) {
+  const review = useServerFn(reviewPickupSuspensionFn);
+  const { busy, run } = useRun(onDone);
+  const [note, setNote] = useState("");
+  if (s.liftedAt) return <span>Lifted {when(s.liftedAt)}</span>;
+  return (
+    <div className="min-w-[220px] space-y-1">
+      <Textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Review note (kept on record)" className="min-h-[56px] text-xs" />
+      <div className="flex gap-1">
+        <Button size="sm" disabled={busy || note.trim().length < 10} onClick={() => run(() => review({ data: { userId: s.userId, lift: true, note } }), "Suspension lifted.")}>Lift</Button>
+        <Button size="sm" variant="outline" disabled={busy || note.trim().length < 10} onClick={() => run(() => review({ data: { userId: s.userId, lift: false, note } }), "Suspension kept.")}>Keep</Button>
+      </div>
+    </div>
+  );
+}
+
+function PickupProtectionCenter() {
+  const { user, loading } = useAuth();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const read = useServerFn(getPickupStaffFn);
+  const { data, failed, reload } = useServerLoad(() => read(), !!user);
+  const view = VIEWS.some(([k]) => k === search.view) ? search.view! : "open";
+  const cases = (rows: StaffCase[], decide: boolean) => (
+    <SimpleTable rows={rows} rowKey={(c) => c.id} empty="Nothing here." columns={[
+      { head: "Opened", cell: (c) => when(c.createdAt) }, { head: "Type", cell: (c) => CASE_LABELS[c.kind] }, { head: "Item", cell: (c) => `${c.title} · ${shortId(c.orderId)}` },
+      { head: "Reported by / against", cell: (c) => `${shortId(c.reportedBy)} / ${shortId(c.against)}` },
+      { head: "Report", cell: (c) => [c.reason, c.statement].filter(Boolean).join(" — ") || "—" },
+      { head: "Response", cell: (c) => c.response ?? (c.respondBy ? `Due ${when(c.respondBy)}` : "—") },
+      decide ? { head: "Decision", cell: (c) => <Decide c={c} onDone={reload} /> } : { head: "Outcome", cell: (c) => `${c.status}${c.decisionReason ? ` — ${c.decisionReason}` : ""}` },
+    ]} />
+  );
+  return (
+    <AppShell>
+      <section className="mx-auto max-w-7xl space-y-5 px-4 py-6">
+        <Link to="/admin" className="text-sm text-primary">Administration</Link>
+        <PageTitle icon={ShieldCheck} tone="gold" title="Pickup Protection Center" subtitle="Every report is decided by a person. Confirming a no-show applies the approved penalty; nothing is automatic." />
+        {!user ? <EmptyPanel title={loading ? "Loading…" : "Sign in as the Owner or an Admin"} />
+          : data === null ? <p role="alert" className="pb-panel p-6 text-sm">The Pickup Protection Center is available to the Owner and Admins only.</p>
+          : !data ? <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load the queue" : "Loading…"} /> : (() => {
+            const open = data.cases.filter((c) => c.status === "awaiting_response" || c.status === "under_review");
+            const known = data.state.installed;
+            return (
+              <>
+                <ProgrammeNotice state={data.state} />
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <MetricCard label="Open cases" value={known ? open.length : null} />
+                  <MetricCard label="Financial Holds" value={known ? data.holds.length : null} />
+                  <MetricCard label="Active suspensions" value={known ? data.suspensions.filter((s) => !s.liftedAt).length : null} />
+                  <MetricCard label="Upcoming appointments" value={known ? data.appointments.length : null} />
+                </div>
+                <Tabs value={view} onValueChange={(v) => navigate({ to: ".", search: { view: v }, replace: true })}>
+                  <TabsList className="flex h-auto flex-wrap justify-start">{VIEWS.map(([k, label]) => <TabsTrigger key={k} value={k}>{label}</TabsTrigger>)}</TabsList>
+                  <TabsContent value="open"><Panel title="Waiting for a decision">{cases(open, true)}</Panel></TabsContent>
+                  <TabsContent value="buyer"><Panel title="Buyer no-show reports">{cases(data.cases.filter((c) => c.kind === "no_show_buyer"), false)}</Panel></TabsContent>
+                  <TabsContent value="seller"><Panel title="Seller no-show reports">{cases(data.cases.filter((c) => c.kind === "no_show_seller"), false)}</Panel></TabsContent>
+                  <TabsContent value="rejections"><Panel title="Items rejected at inspection">{cases(data.cases.filter((c) => c.kind === "rejection"), false)}</Panel></TabsContent>
+                  <TabsContent value="safety"><Panel title="Safety reports">{cases(data.cases.filter((c) => c.kind === "safety"), false)}</Panel></TabsContent>
+                  <TabsContent value="decided"><Panel title="Decided cases">{cases(data.cases.filter((c) => c.status === "confirmed" || c.status === "dismissed"), false)}</Panel></TabsContent>
+                  <TabsContent value="holds"><Panel title="Financial Holds">
+                    <SimpleTable rows={data.holds} rowKey={(h) => h.orderId} empty="No payments are on hold." columns={[
+                      { head: "Held since", cell: (h) => when(h.heldAt) }, { head: "Item", cell: (h) => `${h.title} · ${shortId(h.orderId)}` }, { head: "Why", cell: (h) => h.reason.replace("_", " ") }, { head: "Merchandise", right: true, cell: (h) => money(h.merchandiseCents) },
+                    ]} /></Panel></TabsContent>
+                  <TabsContent value="penalties"><Panel title="Confirmed no-show penalties">
+                    <SimpleTable rows={data.penalties} rowKey={(p) => p.id} empty="No penalties." columns={[
+                      { head: "Date", cell: (p) => when(p.createdAt) }, { head: "Responsible", cell: (p) => `${p.responsible} ${shortId(p.responsibleId)}` }, { head: "Merchandise", right: true, cell: (p) => money(p.merchandiseCents) },
+                      { head: "Penalty", right: true, cell: (p) => money(p.penaltyCents) }, { head: "Fee counted", right: true, cell: (p) => money(p.feeOffsetCents) }, { head: "Merchandise refund", right: true, cell: (p) => money(p.refundMerchandiseCents) },
+                      { head: "Collected", right: true, cell: (p) => money(p.collectedCents) },
+                    ]} /></Panel></TabsContent>
+                  <TabsContent value="compensation"><Panel title="Compensation paid from collected penalties">
+                    <SimpleTable rows={data.penalties} rowKey={(p) => p.id} empty="No compensation." columns={[
+                      { head: "Date", cell: (p) => when(p.createdAt) }, { head: "Affected member", cell: (p) => shortId(p.affectedId) }, { head: "Collected", right: true, cell: (p) => money(p.collectedCents) },
+                      { head: "To the member (wallet)", right: true, cell: (p) => money(p.compensatedCents) }, { head: "PullBid Live", right: true, cell: (p) => money(p.revenueCents) },
+                      { head: "Not yet collected", right: true, cell: (p) => money(p.penaltyCents - p.collectedCents) },
+                    ]} /></Panel></TabsContent>
+                  <TabsContent value="strikes"><Panel title="Strikes">
+                    <SimpleTable rows={data.strikes} rowKey={(s) => s.id} empty="No strikes." columns={[
+                      { head: "Date", cell: (s) => when(s.createdAt) }, { head: "Member", cell: (s) => shortId(s.userId) }, { head: "Reason", cell: (s) => s.reason }, { head: "Status", cell: (s) => (s.voided ? "Voided" : "Counts") },
+                    ]} /></Panel></TabsContent>
+                  <TabsContent value="suspensions"><Panel title="Local Pickup suspensions">
+                    <SimpleTable rows={data.suspensions} rowKey={(s) => s.userId} empty="No suspensions." columns={[
+                      { head: "Since", cell: (s) => when(s.suspendedAt) }, { head: "Member", cell: (s) => shortId(s.userId) }, { head: "Strikes", right: true, cell: (s) => s.strikeCount },
+                      { head: "Last review", cell: (s) => (s.reviewedAt ? `${when(s.reviewedAt)} — ${s.reviewNote ?? ""}` : "Not reviewed") }, { head: "Review", cell: (s) => <Review s={s} onDone={reload} /> },
+                    ]} /></Panel></TabsContent>
+                  <TabsContent value="appointments"><Panel title="Proposed and confirmed appointments">
+                    <SimpleTable rows={data.appointments} rowKey={(a) => a.id} empty="No appointments." columns={[
+                      { head: "When", cell: (a) => when(a.startsAt) }, { head: "Order", cell: (a) => shortId(a.orderId) }, { head: "Status", cell: (a) => a.status },
+                    ]} /></Panel></TabsContent>
+                  <TabsContent value="activity"><Panel title="Latest recorded steps">
+                    <SimpleTable rows={data.events} rowKey={(e) => e.id} empty="Nothing recorded." columns={[
+                      { head: "When", cell: (e) => when(e.createdAt) }, { head: "Order", cell: (e) => shortId(e.orderId) }, { head: "Member", cell: (e) => shortId(e.userId) }, { head: "Step", cell: (e) => e.kind.replace("_", " ") },
+                      { head: "Distance", right: true, cell: (e) => (e.distanceFt == null ? "—" : `${Math.round(e.distanceFt)} ft`) },
+                    ]} /></Panel></TabsContent>
+                </Tabs>
+              </>
+            );
+          })()}
+      </section>
+    </AppShell>
+  );
+}

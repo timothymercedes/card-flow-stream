@@ -1,10 +1,11 @@
 # Unified master assignment — approved for isolated work Dec 10 2026 18:57 UTC (docs/development/master-requirements-registry.md)
-Credit limit: up to 50 more from 116 (pause near 66). No live database change, paid service, real charge or publishing.
+Credit limit: up to 50 more from 116 (pause near 66; 72.9 left Dec 10 20:30 UTC). No live database change, paid service, real charge or publishing.
 - [x] Work orders filed word for word; registry created with separate Built / Proven columns.
 - [x] Approved figures in the app (src/lib/pickupProtection.ts, 17 tests).
 - [x] Private rehearsal release-candidates/local-pickup-protection: 135 checks (handover prerequisites, appointments, address, GPS, reject, unsafe, no-show, strikes, wallet, seller debt, $5 fee, Verification Fund, switch-off, rollback). NOT applied live.
-- [ ] Next: server code that calls these steps (still behind the off switch), pickup option on listings, My Pickups / Pickup Sales screens, wallet page.
-- [ ] Then: checkout for pickup (waits on the tax-address decision), Owner Finance dashboards, Admin Protection Center, Shipping Reserve reconciliation.
+- [x] Dec 10 20:30 UTC: impact review (IMPACT.md), single server off switch, regression snapshot; rehearsal now 179 checks incl. 36 run by the app's own server code. Still NOT applied live.
+- [x] Built and connected in isolation: Local Pickup Center (/pickup, guided card), Compensation Wallet (/compensation-wallet), amounts owed (/seller/debts), Admin Pickup Protection Center (13 views), Owner pickup finance (Verification Fund, Seller Debt, Compensation Liability, Local Pickup Protection; Shipping Reserve shows "not built"). On screen only the signed-out and "not open yet" states were checked; the signed-in flow is proven through the server code, not by clicking.
+- [ ] Next: pickup option on listings + Explore Nearby + Home row, pickup checkout (waits on tax decision), payout/refund code calling debt recovery and wallet, wallet at checkout and Live bids, Shipping Reserve reconciliation, reminders and expiry sweep, simultaneous-request rehearsal, seven languages for the new pages, menu links (after activation), remaining registry items.
 - [ ] Owner decisions open: code lifetime, early check-in window, extra reschedules, verification expiry, liveness provider and its price.
 
 # Private calling and public broadcasting — Dec 10 2026 (docs/development/private-calling-broadcasting-roadmap-dec10.md)

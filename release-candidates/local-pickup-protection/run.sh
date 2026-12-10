@@ -4,6 +4,8 @@
 set -euo pipefail
 unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE PGSERVICE DATABASE_URL SUPABASE_DB_URL || true
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
+export APP_ROOT="${APP_ROOT:-$ROOT}"
+if [ -n "${APP_TEST:-}" ] && [ -z "${PGRST_BIN:-}" ]; then export PGRST_BIN="$(nix shell nixpkgs#postgrest -c sh -c 'command -v postgrest')"; fi
 if [ "$(id -u)" = "0" ]; then
   W=$(mktemp -d); mkdir -p "$W/release-candidates" "$W/scripts"
   cp -r "$HERE" "$ROOT/release-candidates/local-pickup" "$W/release-candidates/"; cp -r "$ROOT/scripts/payout-isolated" "$ROOT/scripts/envelope-release" "$W/scripts/"
@@ -18,6 +20,15 @@ pg_ctl -D "$D/data" -o "-k $D -p 55462 -c listen_addresses=''" -l "$D/log" start
 trap 'pg_ctl -D "$D/data" stop -m fast >/dev/null; rm -rf "$D"' EXIT
 q(){ psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 hashes(){ psql -X -Atc "select p.proname||' '||md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('register_pickup_order','pickup_handoff_status','confirm_pickup_handoff') order by 1"; }
+snap(){ psql -X -At > "$1" <<'SQL'
+select 'fn '||p.oid::regprocedure::text||' '||md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f'
+union all select 'col '||table_name||'.'||column_name||' '||data_type||' '||coalesce(column_default,'')||' '||is_nullable from information_schema.columns where table_schema='public'
+union all select 'trg '||c.relname||' '||t.tgname||' '||md5(pg_get_triggerdef(t.oid))||' '||t.tgenabled::text from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal
+union all select 'pol '||tablename||' '||policyname||' '||md5(coalesce(qual,'')||coalesce(with_check,'')||cmd||roles::text) from pg_policies where schemaname='public'
+union all select 'grant '||table_name||' '||grantee||' '||privilege_type from information_schema.table_privileges where table_schema='public'
+order by 1
+SQL
+LC_ALL=C sort -o "$1" "$1"; }
 q -f $S/payout-isolated/harness.sql
 q -c "ALTER TABLE orders ADD COLUMN carrier text, ADD COLUMN shipping_amount numeric DEFAULT 0, ADD COLUMN label_transaction_id text, ADD COLUMN carrier_delivered_at timestamptz, ADD COLUMN payout_hold_reason text" 2>/dev/null || true
 q -c "ALTER TABLE profiles ADD COLUMN id_status text NOT NULL DEFAULT 'none'"
@@ -25,9 +36,23 @@ q -f $S/payout-isolated/migration.sql >/dev/null
 q -f $S/envelope-release/migration.sql >/dev/null
 q -f ../local-pickup/schema.sql >/dev/null
 { if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: the three pickup steps this replaces are exactly the ones running live"; else echo "FAIL: base differs from live"; fi
+  snap "$D/pre"
   q -f schema.sql >/dev/null
   q -f schema.sql >/dev/null   # repeatable
+  snap "$D/post"
+  LOST=$(comm -23 "$D/pre" "$D/post" | grep -vE "^fn (pickup_handoff_status|confirm_pickup_handoff)\(" || true)
+  [ -s "$D/pre" ] && [ -z "$LOST" ] && echo "PASS: every step, column, trigger, rule and permission that existed before is unchanged ($(wc -l < "$D/pre") items; only the two handover steps differ)" || { echo "FAIL: existing structure changed"; echo "$LOST" | head -5; }
+  [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
   q -f "${SCEN:-scenarios.sql}" 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
+  # The app's own server code, run against this rehearsed database through a private data service (never the shared one).
+  if [ -n "${APP_TEST:-}" ]; then
+    JWT=rehearsal-only-secret-rehearsal-only-secret-0123456789
+    q -c "GRANT USAGE ON SCHEMA public TO service_role, anon, authenticated; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO service_role; ALTER ROLE service_role BYPASSRLS"
+    PGRST_DB_URI="postgres://postgres@/postgres?host=$D&port=55462" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET="$JWT" PGRST_SERVER_HOST=127.0.0.1 PGRST_SERVER_PORT=55463 "$PGRST_BIN" >"$D/pgrst.log" 2>&1 & PGRST_PID=$!
+    for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:55463/ && break; sleep 0.25; done
+    (cd "$APP_ROOT" && PICKUP_TEST_URL=http://127.0.0.1:55463 PICKUP_TEST_JWT_SECRET="$JWT" bun run release-candidates/local-pickup-protection/app-flow.ts 2>&1 | grep -E "PASS|FAIL|rror" | head -80) || echo "FAIL: the app flow did not run"
+    kill $PGRST_PID 2>/dev/null || true
+  fi
   # Production switch-off keeps every record
   FP(){ psql -X -Atc "select (select count(*) from order_pickup_details)||'/'||(select count(*) from order_pickup_events)||'/'||(select coalesce(sum(available_delta),0) from compensation_ledger)||'/'||(select coalesce(sum(amount_cents-recovered_cents),0) from seller_debts)||'/'||(select coalesce(sum(amount_cents),0) from verification_fund_ledger)||'/'||(select count(*) from order_pickup_cases)||'/'||(select count(*) from pickup_strikes)"; }
   B=$(FP); q -f recovery.sql

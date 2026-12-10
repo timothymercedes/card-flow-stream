@@ -1,6 +1,6 @@
 # Local Pickup Protection, Compensation Wallet, Seller Debt, Verification Fund — candidate
 
-**Not applied live.** Rehearsed only on a throwaway local Postgres: `bash release-candidates/local-pickup-protection/run.sh` (135 checks, Dec 10 2026).
+**Not applied live.** Rehearsed only on a throwaway local Postgres: `APP_TEST=1 bash release-candidates/local-pickup-protection/run.sh` (179 checks, Dec 10 2026: 143 database checks + 36 run by the app's own server code through a private data service). Impact review: IMPACT.md.
 Owner approval for isolated work: docs/development/unified-master-approval-dec10.md. Applying it live needs separate Owner approval.
 
 What it adds (all service-only, off until the Owner sets `pickup_protection_settings.enabled`):
