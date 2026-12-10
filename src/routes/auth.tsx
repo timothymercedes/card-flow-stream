@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { startPasskeyLogin, finishPasskeyLogin, checkUsernameAvailable } from "@/lib/passkeys.functions";
 import { Fingerprint } from "lucide-react";
-import { brandLogo as logo } from "@/lib/brand";
+import { brandLogo as logo, BRAND_LOGO_SIZE } from "@/lib/brand";
 import { AgreementModal } from "@/components/AgreementModal";
 import { legalAcceptanceMetadata } from "@/lib/legal";
 import { Turnstile } from "@/components/Turnstile";
@@ -282,7 +282,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
         </nav>
       )}
       <div className="mb-6 text-center">
-        {administration ? <><AdministrationBrand large /><h1 className="mt-6 text-xl font-semibold">Authorized Personnel Only</h1></> : <img src={logo} alt="PullBid Live" width={512} height={268} className="mx-auto mb-2 h-28 w-auto sm:h-36" />}
+        {administration ? <><AdministrationBrand large /><h1 className="mt-6 text-xl font-semibold">Authorized Personnel Only</h1></> : <img src={logo} alt="PullBid Live" {...BRAND_LOGO_SIZE} className="mx-auto mb-2 h-28 w-auto object-contain sm:h-36" />}
         <p className="mt-3 text-sm text-muted-foreground">{administration ? 'Owner & Admin Control Center' : mode === "signin" ? "Welcome back" : "Create your account"}</p>
       </div>
       {confirmationSent ? (

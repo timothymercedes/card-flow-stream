@@ -1,32 +1,32 @@
 # PullBid Live brand files
 
-The one place for the official PullBid Live identity. Everything here is built
-from three masters in `source/` by `python3 branding/build.py`; change a master
-and re-run it, never edit a generated file.
+The owner approved `Glossy_Pullbid_Play_Icon_Showcase.png` on Dec 10 2026
+for every public brand placement, including phone app icons.
 
-| File | What it is | Used by |
-| --- | --- | --- |
-| `source/full-logo-master.png` | Official promotional artwork as supplied (screenshot marks removed) | master |
-| `source/website-logo-master.png` | PB + PULLBID + LIVE lettering taken from the artwork | master |
-| `source/app-icon-master.png` | PB + LIVE mark taken from the artwork | master |
-| `full-logo.jpg` | Full logo, 1200x1200 | marketing, share image |
-| `official-logo.webp` | Owner's approved logo, byte-for-byte as supplied Dec 5 2026 (512x268); not built by build.py, never redrawn, recolored or cropped | website header, landing, sign-in page and pop-up, launch creatives (`src/lib/brand.ts`) |
-| `header-logo.webp` | Owner's transparent `pullbid_logo.png`, only scaled down | website top bar (`brandHeaderLogo`) |
-| `website-logo.webp`, `compact-logo.webp` | Earlier derived marks, rejected by the owner; no longer shown on the website | nothing |
-| `app-icon.png` | App icon, 1024x1024, no transparency | App Store / Play listing uploads |
-| `favicon.png` | Favicon, 64x64, whole official logo centred | copied to `public/favicon.png` |
-| `social-share.jpg` | Link preview, 1200x630 | copied to `public/social-share.jpg` |
-| `native/icon-only.png` | iOS icons source (all sizes incl. 1024 App Store icon): the whole official logo at about 78% of the square, taken from `source/full-logo-master.png` for sharpness | Codemagic iOS workflow |
-| `native/icon-foreground.png`, `native/icon-background.png` | Android adaptive launcher icon | Codemagic Android workflow |
-| `native/splash.png`, `native/splash-dark.png` | iOS launch screen and Android splash | both workflows |
+`source/official-logo-master.png` is the exact uploaded source, retained for
+native CI and fixed-address outputs. `python3 branding/build.py` rebuilds all
+sizes from it, without cropping, recoloring, transparency conversion or stretching.
 
-Generated copies that must sit at fixed addresses: `public/favicon.png`,
-`public/apple-touch-icon.png`, `public/icon-192.png`, `public/icon-512.png`,
-`public/icon-512-maskable.png`, `public/logo.png` (linked from sent emails),
-`public/social-share.jpg`, `capacitor-shell/brand-logo.webp` (phone app loading screen).
+Website logos are imported only through `src/lib/brand.ts`, using the CDN
+lossless resized pointer `src/assets/branding/pullbid-logo.webp.asset.json`.
+The original upload pointer is also retained for full-resolution use. Home and
+Marketplace use the same complete artwork, not a separate wordmark.
 
-The iOS and Android projects are created during each Codemagic build, so their
-per-size icons are produced there by `@capacitor/assets --assetPath branding/native`.
-The file names in `native/` are fixed by that tool.
+- `official-logo.webp`, `header-logo.webp`, `website-logo.webp`, `compact-logo.webp`,
+  `full-logo.jpg`: resized copies for existing tooling; all show the new artwork.
+- `app-icon.png`: 1024px app store input, complete artwork centred at 78% coverage.
+- `native/icon-only.png`: iOS source, also 78% coverage to protect the full border.
+- `native/icon-foreground.png`, `native/icon-background.png`: Android adaptive
+  inputs; foreground leaves space for circular masks and the generator's inset.
+- `native/splash.png`, `native/splash-dark.png`: full artwork on the original backdrop.
+- `public/favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,
+  `icon-512-maskable.png`, `logo.png`, `social-share.jpg`: fixed-address outputs
+  for browser icons, installed web apps, email logos and social previews.
+- `capacitor-shell/brand-logo.webp`: bundled offline/loading screen.
 
-The administration portal keeps its own PB Shield mark (`src/assets/administration`).
+Both existing Codemagic workflows generate phone assets using
+`@capacitor/assets --assetPath branding/native`. Installed native apps will
+receive new launcher icons only after a new app build is distributed.
+
+The administration portal retains its separate PB Shield identity. No bundle
+identifiers, signing, authentication, payment or shipping configuration changes.

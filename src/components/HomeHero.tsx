@@ -7,7 +7,7 @@ import { Compass, Gavel, GalleryHorizontalEnd, Lock, Play, Radio, ShoppingBag, S
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SellMenu } from "@/components/SellMenu";
-import wordmark from "@/assets/hero/wordmark.webp";
+import { brandLogo, BRAND_LOGO_SIZE } from "@/lib/brand";
 import { BRAND_SLOGAN } from "@/lib/brandSlogan";
 import { tx } from "@/lib/phase2Text";
 import { HERO_AUCTIONS_SEARCH, HERO_BID_SEARCH, HERO_BUY_NOW_SEARCH, HERO_TILES, type HeroTile, type HeroTileKey } from "@/lib/homeHeroLinks";
@@ -95,9 +95,8 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
           className="hidden h-auto w-full max-w-80 justify-self-start mix-blend-screen lg:block" />
 
         <div className="flex min-w-0 flex-col items-center text-center">
-          {/* Standalone PB / PULLBID / LIVE wordmark on black; mix-blend-screen lets the black fall away. */}
-          <img src={wordmark} alt="PullBid Live" width={908} height={621} fetchPriority="high"
-            className="h-32 w-auto max-w-full object-contain mix-blend-screen sm:h-44 lg:h-56" />
+          <img src={brandLogo} alt="PullBid Live" {...BRAND_LOGO_SIZE} fetchPriority="high"
+            className="h-32 w-auto max-w-full object-contain sm:h-44 lg:h-56" />
           <h1 className="mt-2 text-2xl font-black leading-tight tracking-normal text-foreground sm:text-3xl lg:whitespace-nowrap lg:text-[1.75rem]">
             {t("home.headline_part_1")}{" "}
             {cut > 0 ? <>{part2.slice(0, cut)} <span className="text-gold">{part2.slice(cut + 1)}</span></> : <span className="text-gold">{part2}</span>}

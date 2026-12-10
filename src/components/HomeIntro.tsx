@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Play, UserPlus } from "lucide-react";
-import wordmark from "@/assets/hero/wordmark.webp";
+import { brandLogo, BRAND_LOGO_SIZE } from "@/lib/brand";
 import { BRAND_SLOGAN } from "@/lib/brandSlogan";
 import { tx } from "@/lib/phase2Text";
 
@@ -16,7 +16,7 @@ export function HomeIntro() {
   return (
     <header className="hero-stage relative isolate overflow-hidden border-b border-gold/25">
       <div className="mx-auto grid w-full max-w-5xl items-center gap-4 px-4 py-6 text-center sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-8 sm:text-left lg:py-8">
-        <img src={wordmark} alt="PullBid Live" width={908} height={621} fetchPriority="high" className="mx-auto h-24 w-auto object-contain mix-blend-screen sm:h-32" />
+        <img src={brandLogo} alt="PullBid Live" {...BRAND_LOGO_SIZE} fetchPriority="high" className="mx-auto h-24 w-auto object-contain sm:h-32" />
         <div className="min-w-0">
           <h1 className="text-2xl font-black leading-tight sm:text-3xl">{t("home.headline_part_1")} {cut > 0 ? <>{part2.slice(0, cut)} <span className="text-gold">{part2.slice(cut + 1)}</span></> : <span className="text-gold">{part2}</span>}</h1>
           <p data-testid="brand-slogan" className="mt-2 text-sm font-black uppercase italic tracking-[0.08em] text-gold">{tx(BRAND_SLOGAN)}</p>

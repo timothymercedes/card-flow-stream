@@ -11,7 +11,7 @@ import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Mail, X } from "lucide-react";
-import { brandMark as logo } from "@/lib/brand";
+import { brandMark as logo, BRAND_LOGO_SIZE } from "@/lib/brand";
 import { beginSocialSignIn } from "@/lib/socialAuthFlow";
 
 export function AuthGateModal({
@@ -68,7 +68,7 @@ export function AuthGateModal({
       >
         <div className="mb-4 flex items-start justify-between">
           <div className="flex items-center gap-2">
-            <img src={logo} alt="" width={512} height={268} className="h-12 w-auto shrink-0" />
+            <img src={logo} alt="" {...BRAND_LOGO_SIZE} className="h-12 w-auto shrink-0 object-contain" />
             <div>
               <p id="authgate-title" className="text-base font-black tracking-tight">
                 Join PullBid Live
