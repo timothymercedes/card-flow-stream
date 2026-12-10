@@ -21,6 +21,6 @@ Still to do before this can be proposed for the live database:
 - `assess_seller_verification_fee` counts every paid, unrefunded, non-pickup row in `orders`; confirm against live data that PB Hub orders are excluded and `orders.amount` is merchandise only.
 - Identity validity reads `profiles.id_status = 'approved'`; expiry and revocation dates do not exist yet.
 - Owner-confirmed switch-off rule: no new pickups start, but already-paid pickups can complete normally. Handover codes last 15 minutes and the buyer can request a fresh one.
-- Proposal awaiting an Owner decision: check-in opening 15 minutes before the start.
+- Owner-confirmed Dec 10 2026: check-in opens 15 minutes early; codes last 15 minutes; a renewed code always differs from the one it replaces (checked). NOT built yet: staff-approved extra reschedules, ID reverification triggers, pickup tax place, Marketplace checkout / Live settlement regression, simultaneous-request and duplicate-event runs.
 - Not in this candidate: Shipping Reserve reconciliation, safety check-in prompts at 10/20/30 minutes, appointment reminders, unrecoverable processing-cost allocation,
   listing pickup options, tax by pickup location, expiry sweep for missed deadlines, appeals, rehearsal under simultaneous requests.

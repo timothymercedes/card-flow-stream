@@ -78,7 +78,7 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 1. Appointment liveness needs a real provider. Stripe Identity is not yet used on this account (0 checks in test and live on Dec 10 2026); Stripe's page says the first 50 checks are free; the price after that was not confirmed from Stripe and must be read from the account before switching on.
 2. Tax for a pickup must come from the exact pickup address before payment without showing it to the buyer; the live Stripe account still has no state registrations.
 3. Native geofencing, locked-screen call ringing and camera QR on phones need new iOS and Android builds.
-4. The owner still decides: how early check-in opens, extra reschedules, verification expiry. Confirmed Dec 10: codes last 15 minutes and are renewable; switching off blocks new pickups only, while already-paid pickups finish normally.
+4. Owner decisions Dec 10 23:41 UTC: check-in opens 15 minutes early (in the rehearsal, proven); renewed code replaces the previous one (proven, 185 checks); staff-approved extra reschedules, ID reverification triggers and the server-only pickup tax place are decided but NOT built. Still open: liveness provider and price.
 5. All three test accounts have the Admin role and approved-seller status; none has a completed government ID check, so none can pass pickup checkout until they verify for real (no bypass was added).
 
 ## Update Dec 10 2026 20:30 UTC (isolated only; nothing applied live)

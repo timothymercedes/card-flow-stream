@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.pickup_protection_settings (
   departure_radius_ft integer NOT NULL DEFAULT 500 CHECK (departure_radius_ft > 0),
   max_accuracy_m integer NOT NULL DEFAULT 30 CHECK (max_accuracy_m > 0),
   max_reading_age_s integer NOT NULL DEFAULT 60 CHECK (max_reading_age_s > 0),
-  early_checkin_minutes integer NOT NULL DEFAULT 15 CHECK (early_checkin_minutes >= 0),   -- proposal, not yet an Owner decision
+  early_checkin_minutes integer NOT NULL DEFAULT 15 CHECK (early_checkin_minutes >= 0),   -- Owner-confirmed Dec 10 2026
   grace_minutes integer NOT NULL DEFAULT 15 CHECK (grace_minutes >= 0),
   coordination_minutes integer NOT NULL DEFAULT 15 CHECK (coordination_minutes >= 0),
   address_release_minutes integer NOT NULL DEFAULT 10 CHECK (address_release_minutes >= 0),
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS public.pickup_protection_settings (
   no_show_response_hours integer NOT NULL DEFAULT 24 CHECK (no_show_response_hours > 0),
   rejection_response_hours integer NOT NULL DEFAULT 48 CHECK (rejection_response_hours > 0),
   strike_limit integer NOT NULL DEFAULT 3 CHECK (strike_limit > 0),
-  code_ttl_minutes integer NOT NULL DEFAULT 15 CHECK (code_ttl_minutes > 0),             -- proposal, not yet an Owner decision
+  code_ttl_minutes integer NOT NULL DEFAULT 15 CHECK (code_ttl_minutes > 0),             -- Owner-confirmed Dec 10 2026
   payout_hours integer NOT NULL DEFAULT 4 CHECK (payout_hours >= 0),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by uuid
@@ -699,7 +699,7 @@ END $function$;
 -- The buyer has inspected the item and accepts it. Only now does a fresh one-time code exist, and it expires.
 CREATE OR REPLACE FUNCTION public.pickup_accept_item(_order_id uuid, _buyer uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE o public.orders%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _m text[]; _exp timestamptz; _appt uuid;
+DECLARE o public.orders%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; s public.pickup_protection_settings%ROWTYPE; _m text[]; _exp timestamptz; _appt uuid; _new text;
 BEGIN
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
@@ -711,8 +711,12 @@ BEGIN
   IF cardinality(_m) > 0 THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_ready', 'missing', to_jsonb(_m)); END IF;
   IF h.locked_until IS NOT NULL AND h.locked_until > now() THEN RETURN jsonb_build_object('ok', false, 'reason', 'locked', 'locked_until', h.locked_until); END IF;
   _exp := now() + make_interval(mins => s.code_ttl_minutes);
-  UPDATE public.order_pickup_handoffs SET accepted_at = COALESCE(accepted_at, now()), code_expires_at = _exp, failed_attempts = 0,
-    code = lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint) % 1000000)::text, 6, '0')
+  -- A renewed code always differs from the one it replaces, so the previous code stops working at once.
+  LOOP
+    _new := lpad(((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint) % 1000000)::text, 6, '0');
+    EXIT WHEN _new IS DISTINCT FROM h.code;
+  END LOOP;
+  UPDATE public.order_pickup_handoffs SET accepted_at = COALESCE(accepted_at, now()), code_expires_at = _exp, failed_attempts = 0, code = _new
   WHERE order_id = _order_id;
   SELECT id INTO _appt FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
   INSERT INTO public.order_pickup_events(order_id, appointment_id, user_id, kind) VALUES (_order_id, _appt, _buyer, CASE WHEN h.accepted_at IS NULL THEN 'accepted' ELSE 'code_issued' END);

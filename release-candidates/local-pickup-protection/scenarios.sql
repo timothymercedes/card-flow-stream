@@ -225,9 +225,14 @@ UPDATE order_pickup_handoffs SET code_expires_at = now() - interval '1 second' W
 SELECT pg_temp.check('an expired code is refused and hidden', ARRAY[
   $zz$(confirm_pickup_handoff(pg_temp.u(900),pg_temp.u(10),pg_temp.code(pg_temp.u(900)))->>'reason')='code_expired'$zz$,
   $zz$(SELECT code IS NULL FROM pickup_handoff_status(pg_temp.u(20), ARRAY[pg_temp.u(900)]))$zz$]);
+CREATE TEMP TABLE old_code AS SELECT code FROM order_pickup_handoffs WHERE order_id=pg_temp.u(900);
 SELECT pg_temp.check('the buyer can ask for a fresh code', ARRAY[
   $zz$(pickup_accept_item(pg_temp.u(900),pg_temp.u(20))->>'ok')::boolean$zz$,
   $zz$(SELECT code_expires_at > now() + interval '14 minutes' FROM order_pickup_handoffs WHERE order_id=pg_temp.u(900))$zz$]);
+SELECT pg_temp.check('the renewed code is different and the previous code no longer works', ARRAY[
+  $zz$(SELECT h.code <> c.code FROM order_pickup_handoffs h, old_code c WHERE h.order_id=pg_temp.u(900))$zz$,
+  $zz$(SELECT confirm_pickup_handoff(pg_temp.u(900),pg_temp.u(10),c.code)->>'reason'='wrong_code' FROM old_code c)$zz$,
+  $zz$(SELECT picked_up_at IS NULL FROM order_pickup_handoffs WHERE order_id=pg_temp.u(900))$zz$]);
 SELECT pg_temp.check('the buyer cannot complete their own pickup', ARRAY[
   $zz$pg_temp.fails(format($q$SELECT confirm_pickup_handoff(pg_temp.u(900),pg_temp.u(20),%L)$q$, pg_temp.code(pg_temp.u(900))), '%order not found%')$zz$]);
 SELECT pg_temp.check('the right code completes the pickup', ARRAY[
