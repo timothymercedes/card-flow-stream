@@ -6,11 +6,13 @@ const db = (data: unknown, error: { code?: string; message?: string } | null = n
 
 describe("personal staff codes", () => {
   it("applies the same code rules as the database", () => {
-    expect(staffCodeProblem("abc12", "abc12")).toBe("Use at least 8 characters.");
-    expect(staffCodeProblem("aaaaaaaaaa", "aaaaaaaaaa")).toBe("Use at least 4 different characters.");
-    expect(staffCodeProblem("Tiger!Lamp42", "Tiger!Lamp43")).toBe("The two entries do not match.");
-    expect(staffCodeProblem("x".repeat(70) + "abc", "x".repeat(70) + "abc")).toBe("Use 72 characters or fewer.");
-    expect(staffCodeProblem("Tiger!Lamp42", "Tiger!Lamp42")).toBeNull();
+    expect(staffCodeProblem("48291", "48291")).toBe("Use exactly 6 digits.");
+    expect(staffCodeProblem("4829137", "4829137")).toBe("Use exactly 6 digits.");
+    expect(staffCodeProblem("abc123", "abc123")).toBe("Use exactly 6 digits.");
+    expect(staffCodeProblem("111111", "111111")).toBe("Use at least 3 different digits.");
+    expect(staffCodeProblem("123456", "123456")).toBe("Choose a code that is harder to guess.");
+    expect(staffCodeProblem("482913", "482914")).toBe("The two entries do not match.");
+    expect(staffCodeProblem("482913", "482913")).toBeNull();
   });
   it("locks out in escalating temporary steps and never permanently", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 50].map(staffCodeLockMinutes)).toEqual([0, 0, 1, 5, 15, 30, 60, 60, 60]);

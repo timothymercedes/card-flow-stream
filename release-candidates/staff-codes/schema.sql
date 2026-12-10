@@ -1,4 +1,4 @@
--- CANDIDATE ONLY. Not applied anywhere. Personal staff authorization codes: one private code per staff
+-- CANDIDATE ONLY. Not applied anywhere. Personal staff authorization codes: one private six-digit code per staff
 -- account, stored only as a salted bcrypt hash, checked only inside the database functions below.
 -- Adds three new tables and their functions; changes no existing table, policy, function or grant.
 
@@ -25,16 +25,28 @@ CREATE TABLE public.staff_auth_code_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id uuid NOT NULL,
   actor_id uuid NOT NULL,
-  event text NOT NULL CHECK (event IN ('code_set','code_changed','verify_ok','verify_failed','locked_out','verify_blocked','recovered','owner_reset','locked_by_user')),
+  event text NOT NULL CHECK (event IN ('code_set','code_changed','verify_ok','verify_failed','locked_out','verify_blocked','recovered','owner_reset','locked_by_user','reset_requested','reset_declined')),
   staff_role text,
   lock_minutes integer,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- A forgotten code: the staff member asks, only the Owner decides. Never holds a code.
+CREATE TABLE public.staff_auth_reset_requests (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  decided_at timestamptz,
+  decided_by uuid,
+  decision_reason text
+);
+CREATE UNIQUE INDEX staff_auth_reset_requests_one_pending ON public.staff_auth_reset_requests (user_id) WHERE status = 'pending';
 CREATE INDEX staff_auth_code_events_user_idx ON public.staff_auth_code_events (user_id, created_at DESC);
 
 -- Nobody reads or writes these tables directly, staff and the Owner included.
-REVOKE ALL ON public.staff_auth_codes, public.staff_auth_unlocks, public.staff_auth_code_events FROM PUBLIC, anon, authenticated;
-GRANT ALL ON public.staff_auth_codes, public.staff_auth_unlocks, public.staff_auth_code_events TO service_role;
+REVOKE ALL ON public.staff_auth_codes, public.staff_auth_unlocks, public.staff_auth_code_events, public.staff_auth_reset_requests FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.staff_auth_codes, public.staff_auth_unlocks, public.staff_auth_code_events, public.staff_auth_reset_requests TO service_role;
+ALTER TABLE public.staff_auth_reset_requests ENABLE ROW LEVEL SECURITY; ALTER TABLE public.staff_auth_reset_requests FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_auth_codes ENABLE ROW LEVEL SECURITY;        ALTER TABLE public.staff_auth_codes FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_auth_unlocks ENABLE ROW LEVEL SECURITY;      ALTER TABLE public.staff_auth_unlocks FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_auth_code_events ENABLE ROW LEVEL SECURITY;  ALTER TABLE public.staff_auth_code_events FORCE ROW LEVEL SECURITY;
@@ -65,9 +77,9 @@ CREATE FUNCTION public.staff_auth_lock_minutes(_failed integer) RETURNS integer 
 
 CREATE FUNCTION public.staff_auth_code_problem(_code text, _confirm text) RETURNS text LANGUAGE sql IMMUTABLE SET search_path = public AS $$
   SELECT CASE
-    WHEN _code IS NULL OR length(_code) < 8 THEN 'Use at least 8 characters.'
-    WHEN octet_length(_code) > 72 THEN 'Use 72 characters or fewer.'
-    WHEN (SELECT count(DISTINCT ch) FROM regexp_split_to_table(_code, '') ch) < 4 THEN 'Use at least 4 different characters.'
+    WHEN _code IS NULL OR _code !~ '^[0-9]{6}$' THEN 'Use exactly 6 digits.'
+    WHEN (SELECT count(DISTINCT ch) FROM regexp_split_to_table(_code, '') ch) < 3 THEN 'Use at least 3 different digits.'
+    WHEN _code IN ('123456','234567','345678','456789','567890','012345','654321','765432','876543','987654','098765','543210') THEN 'Choose a code that is harder to guess.'
     WHEN _code IS DISTINCT FROM _confirm THEN 'The two entries do not match.'
   END $$;
 
@@ -130,6 +142,7 @@ BEGIN
   SELECT * INTO c FROM public.staff_auth_codes WHERE user_id = uid;
   valid := public.staff_auth_code_valid(uid);
   RETURN jsonb_build_object('is_staff', true, 'role', r, 'has_code', valid, 'was_reset', (c.reset_at IS NOT NULL AND c.code_hash IS NULL),
+    'reset_pending', EXISTS (SELECT 1 FROM public.staff_auth_reset_requests q WHERE q.user_id = uid AND q.status = 'pending'),
     'locked_until', CASE WHEN valid AND c.locked_until > now() THEN c.locked_until END, 'unlocked', public.staff_code_unlocked());
 END $$;
 
@@ -140,7 +153,6 @@ BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
   r := public.staff_auth_role(uid);
   IF r IS NULL THEN RAISE EXCEPTION 'Staff access required'; END IF;
-  IF coalesce(auth.jwt()->>'aal', '') <> 'aal2' THEN RAISE EXCEPTION 'Confirm your authenticator app first'; END IF;
   problem := public.staff_auth_code_problem(_code, _confirm);
   IF problem IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'invalid', 'message', problem); END IF;
   had := public.staff_auth_code_valid(uid);
@@ -168,13 +180,15 @@ BEGIN
   RETURN res;
 END $$;
 
--- Forgotten code: only straight after confirming the authenticator app again in this session (10 minutes).
+-- The Owner's own forgotten code: only straight after confirming the authenticator app again in this session (10 minutes).
 CREATE FUNCTION public.staff_code_recover(_code text, _confirm text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE uid uuid := auth.uid(); r text; problem text; age integer;
 BEGIN
   IF uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
   r := public.staff_auth_role(uid);
   IF r IS NULL THEN RAISE EXCEPTION 'Staff access required'; END IF;
+  -- Staff need the Owner's approval. Only the Owner, whom nobody else can approve, recovers with the authenticator app.
+  IF r <> 'owner' THEN RETURN jsonb_build_object('ok', false, 'reason', 'owner_approval', 'message', 'Ask the Owner to approve a reset of your code.'); END IF;
   age := public.staff_auth_totp_age();
   IF age IS NULL OR age > 600 OR age < -60 THEN RETURN jsonb_build_object('ok', false, 'reason', 'reverify', 'message', 'Confirm your authenticator app again, then set a new code within 10 minutes.'); END IF;
   problem := public.staff_auth_code_problem(_code, _confirm);
@@ -203,6 +217,67 @@ BEGIN
   RETURN uid;
 END $$;
 
+-- The one place a code is cancelled for someone else: old code and every unlocked session end at once,
+-- any open request is closed as approved, it is recorded and the person is told.
+CREATE FUNCTION public.staff_auth_cancel_code(_target uuid, _owner uuid, _role text, _reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  INSERT INTO public.staff_auth_codes(user_id, code_hash, reset_at) VALUES (_target, NULL, now())
+  ON CONFLICT (user_id) DO UPDATE SET code_hash = NULL, reset_at = now(), failed_attempts = 0, last_failed_at = NULL, locked_until = NULL, updated_at = now();
+  DELETE FROM public.staff_auth_unlocks WHERE user_id = _target;
+  UPDATE public.staff_auth_reset_requests SET status = 'approved', decided_at = now(), decided_by = _owner, decision_reason = _reason WHERE user_id = _target AND status = 'pending';
+  INSERT INTO public.staff_auth_code_events(user_id, actor_id, event, staff_role) VALUES (_target, _owner, 'owner_reset', _role);
+  PERFORM public.notify_user(_user_id => _target, _type => 'security', _category => 'account',
+    _body => 'The Owner reset your staff access code. Your old code no longer works. Create a new one the next time you open the staff area.', _link => '/admin');
+END $$;
+
+-- A staff member who forgot their code asks for a reset. Nothing changes until the Owner approves.
+CREATE FUNCTION public.staff_code_request_reset() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE uid uuid := auth.uid(); r text; o record;
+BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION 'Sign in required'; END IF;
+  r := public.staff_auth_role(uid);
+  IF r IS NULL THEN RAISE EXCEPTION 'Staff access required'; END IF;
+  IF r = 'owner' THEN RETURN jsonb_build_object('ok', false, 'reason', 'reverify', 'message', 'As the Owner, confirm your authenticator app to choose a new code.'); END IF;
+  IF NOT public.staff_auth_code_valid(uid) THEN RETURN jsonb_build_object('ok', false, 'reason', 'no_code'); END IF;
+  IF EXISTS (SELECT 1 FROM public.staff_auth_reset_requests WHERE user_id = uid AND status = 'pending') THEN RETURN jsonb_build_object('ok', false, 'reason', 'pending', 'message', 'Your request is already waiting for the Owner.'); END IF;
+  IF (SELECT count(*) FROM public.staff_auth_reset_requests WHERE user_id = uid AND requested_at > now() - interval '24 hours') >= 3 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'pending', 'message', 'You have asked three times today. Please speak to the Owner.'); END IF;
+  INSERT INTO public.staff_auth_reset_requests(user_id) VALUES (uid);
+  PERFORM public.staff_auth_log(uid, 'reset_requested', r);
+  FOR o IN SELECT DISTINCT user_id FROM public.user_roles WHERE role::text = 'owner' LOOP
+    PERFORM public.notify_user(_user_id => o.user_id, _type => 'security', _category => 'account',
+      _body => 'A staff member asked for their staff access code to be reset. Only you can approve it.', _link => '/admin');
+  END LOOP;
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
+CREATE FUNCTION public.staff_code_reset_requests() RETURNS TABLE(id bigint, user_id uuid, staff_role text, status text, requested_at timestamptz, decided_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  PERFORM public.staff_auth_require_owner();
+  RETURN QUERY SELECT q.id, q.user_id, public.staff_auth_role(q.user_id), q.status, q.requested_at, q.decided_at FROM public.staff_auth_reset_requests q
+    ORDER BY (q.status = 'pending') DESC, q.id DESC LIMIT 100;
+END $$;
+
+-- Only the Owner approves or declines. Approving cancels the code; the person then creates a new one themselves.
+CREATE FUNCTION public.staff_code_owner_decide_reset(_request bigint, _approve boolean, _reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE uid uuid := public.staff_auth_require_owner(); q public.staff_auth_reset_requests; r text;
+BEGIN
+  SELECT * INTO q FROM public.staff_auth_reset_requests WHERE id = _request FOR UPDATE;
+  IF NOT FOUND OR q.status <> 'pending' THEN RAISE EXCEPTION 'That request is no longer waiting'; END IF;
+  IF length(btrim(coalesce(_reason, ''))) < 5 THEN RAISE EXCEPTION 'Give a short reason for the reset'; END IF;
+  r := public.staff_auth_role(q.user_id);
+  IF _approve IS TRUE AND r IS NOT NULL AND q.user_id <> uid THEN
+    PERFORM public.staff_auth_cancel_code(q.user_id, uid, r, btrim(_reason));
+  ELSE
+    UPDATE public.staff_auth_reset_requests SET status = 'declined', decided_at = now(), decided_by = uid, decision_reason = btrim(_reason) WHERE id = _request;
+    INSERT INTO public.staff_auth_code_events(user_id, actor_id, event, staff_role) VALUES (q.user_id, uid, 'reset_declined', r);
+    PERFORM public.notify_user(_user_id => q.user_id, _type => 'security', _category => 'account',
+      _body => 'The Owner did not approve your staff access code reset. Your current code still works.', _link => '/admin');
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'approved', (_approve IS TRUE AND r IS NOT NULL AND q.user_id <> uid));
+END $$;
+
 -- Cancels a staff member's code at once. The Owner never sees or chooses the new one.
 CREATE FUNCTION public.staff_code_owner_reset(_target uuid, _reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE uid uuid := public.staff_auth_require_owner(); r text;
@@ -211,12 +286,7 @@ BEGIN
   r := public.staff_auth_role(_target);
   IF r IS NULL THEN RAISE EXCEPTION 'That account has no staff role'; END IF;
   IF length(btrim(coalesce(_reason, ''))) < 5 THEN RAISE EXCEPTION 'Give a short reason for the reset'; END IF;
-  INSERT INTO public.staff_auth_codes(user_id, code_hash, reset_at) VALUES (_target, NULL, now())
-  ON CONFLICT (user_id) DO UPDATE SET code_hash = NULL, reset_at = now(), failed_attempts = 0, last_failed_at = NULL, locked_until = NULL, updated_at = now();
-  DELETE FROM public.staff_auth_unlocks WHERE user_id = _target;
-  INSERT INTO public.staff_auth_code_events(user_id, actor_id, event, staff_role) VALUES (_target, uid, 'owner_reset', r);
-  PERFORM public.notify_user(_user_id => _target, _type => 'security', _category => 'account',
-    _body => 'The Owner reset your staff authorization code. Your old code no longer works. Set a new one the next time you open the staff area.', _link => '/admin');
+  PERFORM public.staff_auth_cancel_code(_target, uid, r, btrim(_reason));
   RETURN jsonb_build_object('ok', true);
 END $$;
 
@@ -242,7 +312,9 @@ REVOKE ALL ON FUNCTION public.staff_auth_events_immutable(), public.staff_auth_r
   public.staff_auth_code_problem(text, text), public.staff_auth_log(uuid, text, text, integer), public.staff_auth_attempt(uuid, text, text), public.staff_auth_store(uuid, text),
   public.staff_auth_totp_age(), public.staff_auth_require_owner(), public.staff_code_unlocked(), public.staff_code_status(), public.staff_code_set(text, text, text),
   public.staff_code_verify(text), public.staff_code_recover(text, text), public.staff_code_lock(), public.staff_code_owner_reset(uuid, text), public.staff_code_overview(),
-  public.staff_code_events(integer) FROM PUBLIC, anon, authenticated;
+  public.staff_code_events(integer), public.staff_auth_cancel_code(uuid, uuid, text, text), public.staff_code_request_reset(), public.staff_code_reset_requests(),
+  public.staff_code_owner_decide_reset(bigint, boolean, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.staff_code_unlocked(), public.staff_code_status(), public.staff_code_set(text, text, text), public.staff_code_verify(text),
-  public.staff_code_recover(text, text), public.staff_code_lock(), public.staff_code_owner_reset(uuid, text), public.staff_code_overview(), public.staff_code_events(integer)
+  public.staff_code_recover(text, text), public.staff_code_lock(), public.staff_code_owner_reset(uuid, text), public.staff_code_overview(), public.staff_code_events(integer),
+  public.staff_code_request_reset(), public.staff_code_reset_requests(), public.staff_code_owner_decide_reset(bigint, boolean, text)
   TO authenticated, service_role;

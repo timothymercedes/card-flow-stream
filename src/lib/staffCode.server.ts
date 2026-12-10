@@ -25,11 +25,11 @@ export async function assertStaffCodeUnlocked(db: unknown): Promise<void> {
   if (error || data !== true) throw new Error("Enter your staff authorization code to continue.");
 }
 
-export async function callStaffCode(db: unknown, fn: "staff_code_set" | "staff_code_verify" | "staff_code_recover", args: Record<string, unknown>): Promise<StaffCodeResult> {
+export async function callStaffCode(db: unknown, fn: "staff_code_set" | "staff_code_verify" | "staff_code_recover" | "staff_code_request_reset", args?: Record<string, unknown>): Promise<StaffCodeResult> {
   const { data, error } = await (db as Rpc).rpc(fn, args);
   if (error) {
     const text = error.message ?? "";
-    const known = ["Staff access required", "Confirm your authenticator app first", "Sign in again to continue", "Sign in required"].find((m) => text.includes(m));
+    const known = ["Staff access required", "Sign in again to continue", "Sign in required"].find((m) => text.includes(m));
     return { ok: false, reason: "unavailable", ...(known ? { message: known + "." } : {}) };
   }
   const r = (data ?? {}) as Record<string, unknown>;
@@ -38,11 +38,11 @@ export async function callStaffCode(db: unknown, fn: "staff_code_set" | "staff_c
     ...(typeof r["locked_until"] === "string" ? { locked_until: r["locked_until"] } : {}), ...(typeof r["tries_before_lock"] === "number" ? { tries_before_lock: r["tries_before_lock"] } : {}) };
 }
 
-export async function ownerStaffCodeCall<T>(db: unknown, fn: "staff_code_overview" | "staff_code_events" | "staff_code_owner_reset", args?: Record<string, unknown>): Promise<{ installed: boolean; data: T | null; error: string | null }> {
+export async function ownerStaffCodeCall<T>(db: unknown, fn: "staff_code_overview" | "staff_code_events" | "staff_code_owner_reset" | "staff_code_reset_requests" | "staff_code_owner_decide_reset", args?: Record<string, unknown>): Promise<{ installed: boolean; data: T | null; error: string | null }> {
   const { data, error } = await (db as Rpc).rpc(fn, args);
   if (notInstalled(error)) return { installed: false, data: null, error: null };
   if (error) {
-    const known = ["Owner access required", "Enter your authorization code first", "Give a short reason for the reset", "To replace your own code, use Forgot code", "That account has no staff role"].find((m) => (error.message ?? "").includes(m));
+    const known = ["Owner access required", "Enter your authorization code first", "Give a short reason for the reset", "To replace your own code, use Forgot code", "That account has no staff role", "That request is no longer waiting"].find((m) => (error.message ?? "").includes(m));
     return { installed: true, data: null, error: known ?? "This could not be completed." };
   }
   return { installed: true, data: data as T, error: null };

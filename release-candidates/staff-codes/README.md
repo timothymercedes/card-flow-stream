@@ -1,4 +1,4 @@
-# Personal staff authorization codes (candidate, not applied)
+# Personal staff access codes (candidate, not applied; revised Dec 10 2026 to the Owner's answer)
 
 One private code per staff account (Owner, Admin, Moderator, Support). Nothing here has been run against the
 shared database. `bash run.sh` rehearses everything on a throwaway local database built from the
@@ -20,22 +20,23 @@ before and after).
 ## Rules it enforces
 - A code only works for the signed-in account it belongs to, and only while that account holds a staff role
   (read fresh from `user_roles` on every call). It never raises a role.
-- Creating a code needs the authenticator-app step. Entered twice, 8-72 characters, at least 4 different ones.
+- A code is exactly six digits, entered twice, with at least 3 different digits and no simple run (123456 and the like). Creating one needs the signed-in staff account only; the portal no longer demands an authenticator app.
 - Wrong tries: 3rd = 1 minute pause, 4th = 5, 5th = 15, 6th = 30, 7th and later = 60. Never permanent.
   The count clears on success or after a quiet day.
-- Forgot code: confirm the authenticator app again, then set a new code within 10 minutes.
+- Forgot code: the staff member sends a reset request (`staff_auth_reset_requests`, one waiting at a time, three a day). Nothing changes until the Owner approves; the Owner may decline. Approval cancels the old code and every unlocked session, is recorded with a reason, and the person then creates a new code. Only the Owner's own forgotten code is replaced by confirming the Owner's authenticator app (nobody else can approve the Owner).
 - Owner reset: cancels the code and every unlocked session at once, needs a reason, is recorded, notifies
   the person. The Owner never sees or sets a code and cannot reset their own this way.
 - Removing a staff role locks every open session immediately; a reinstated person must create a new code.
 
 ## App behaviour before and after
 The app code is already in place and inert: while these functions do not exist the staff area opens with
-sign-in plus the authenticator app, exactly as today. Once applied, the staff area also asks for the code.
+sign-in plus the authenticator app, exactly as today. Once applied, the staff area asks for the personal code instead; an
+authenticator code is then asked only from accounts that switched two-step sign-in on themselves.
 There is no shared, default or fallback code anywhere.
 
 ## Risks to weigh before approving
-- Every staff member, the Owner included, must have the authenticator app working to create a code. An Owner
-  who loses both the authenticator and the code needs account recovery through sign-in support.
+- A six-digit code is weaker than an authenticator app; the lockouts (3 free tries, then 1 to 60 minute pauses) are what
+  protect it. The Owner should keep the authenticator app: an Owner who loses both it and the code is locked out of the portal.
 - Only the staff portal screen and the Owner panel check the unlock today. Individual staff operations elsewhere
   still rely on their existing role checks until each is passed through `assertStaffCodeUnlocked`.
 - `notify_user` decides whether the reset notice is delivered according to the person's alert settings; the

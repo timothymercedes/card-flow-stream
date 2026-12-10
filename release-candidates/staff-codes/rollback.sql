@@ -6,3 +6,5 @@ DROP FUNCTION IF EXISTS public.staff_code_events(integer), public.staff_code_ove
   public.staff_auth_role(uuid);
 DROP TABLE IF EXISTS public.staff_auth_code_events, public.staff_auth_unlocks, public.staff_auth_codes;
 DROP FUNCTION IF EXISTS public.staff_auth_events_immutable();
+DROP FUNCTION IF EXISTS public.staff_code_owner_decide_reset(bigint, boolean, text), public.staff_code_reset_requests(), public.staff_code_request_reset(), public.staff_auth_cancel_code(uuid, uuid, text, text);
+DROP TABLE IF EXISTS public.staff_auth_reset_requests;
