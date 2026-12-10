@@ -3,8 +3,9 @@ import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { candidateIdentity, candidatePost, candidateMedia } from './personalProfileCandidate';
 import { z } from 'zod';
-import { assertPersonalMediaReady, assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomization';
+import { assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomization';
 import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
+import { PHOTO_POST_DELETE_MESSAGE } from './personalPostPhoto';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -94,7 +95,8 @@ export const controlPersonalPost = createServerFn({ method: 'POST' }).middleware
     checked(await supabase.from('personal_social_posts').select('id').eq('id', data.id).eq('user_id', userId).single());
     if (data.action === 'delete') {
       const media = checked(await supabase.from('personal_social_media').select('object_path').eq('post_id', data.id).eq('user_id', userId));
-      if (media.length) assertPersonalMediaReady();
+      // Removing stored photos waits for the kept-history rule; until then a photo post is hidden, not deleted.
+      if (media.length) throw new Error(PHOTO_POST_DELETE_MESSAGE);
       checked(await supabase.from('personal_social_posts').delete().eq('id', data.id).eq('user_id', userId).select('id'));
     } else if (data.action === 'react') {
       if (data.value) checked(await supabase.from('personal_social_reactions').upsert({ post_id: data.id, user_id: userId }).select('post_id'));

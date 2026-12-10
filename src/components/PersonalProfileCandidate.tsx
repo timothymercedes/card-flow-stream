@@ -3,6 +3,9 @@ import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { isFeedVideoUrl } from '@/lib/feedVideo';
 import { UPLOAD_FINISHED_EVENT } from '@/lib/uploads';
 import { managedStorageUpload } from '@/lib/uploadTasks';
+import { compressStoryImage } from '@/lib/storyUpload';
+import { MAX_POST_PHOTOS, POST_PHOTO_BUCKET, POST_PHOTO_TYPES, postPhotoPath, postPhotoProblem } from '@/lib/personalPostPhoto';
+import { publishPersonalPhotoPost } from '@/lib/personalPostPhoto.functions';
 import { ProfileBadges } from "@/components/ProfileBadges";
 import { ProfileFollowCounts } from '@/components/ProfileFollowCounts';
 import { StoryRail } from '@/components/StoryRail';
@@ -30,13 +33,12 @@ import { ProfileSharePanel } from './ProfileSharePanel';
 import { profileSectionLabel } from '@/lib/profileSections';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
 import { candidateIdentity, candidatePost, candidatePostLink } from '@/lib/personalProfileCandidate';
-import { loadPersonalCandidate, savePersonalIdentity, savePersonalPost, controlPersonalPost, changePersonalComment, preparePersonalMedia, removePersonalMedia, savePersonalActivityAudience } from '@/lib/personalProfileCandidate.functions';
+import { loadPersonalCandidate, savePersonalIdentity, savePersonalPost, controlPersonalPost, changePersonalComment, savePersonalActivityAudience } from '@/lib/personalProfileCandidate.functions';
 import { PersonalCandidateMedia } from './PersonalCandidateMedia';
 import { ProfileReposts } from './PostShare';
 import { PersonalProfileVisitor } from './PersonalProfileVisitor';
 import { PersonalDesignStudio } from './PersonalDesignStudio';
 import { PersonalImageEditor } from './PersonalImageEditor';
-import { assertPersonalMediaReady, PERSONAL_MEDIA_SETUP_MESSAGE } from '@/lib/personalCustomization';
 import { ProfileVideos } from '@/components/reels/ProfileVideos';
 import { deleteReelPost } from '@/lib/reelPublish.functions';
 import { reelRatingFromPath } from '@/lib/reelCreator';
@@ -61,7 +63,7 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
   const ownName = (profile?.username ?? '').toLowerCase();
   // Aliases can differ from the account username; the authenticated server decides ownership.
   const client = useQueryClient();
-  const fetch = useServerFn(loadPersonalCandidate), saveIdentity = useServerFn(savePersonalIdentity), savePost = useServerFn(savePersonalPost), control = useServerFn(controlPersonalPost), commentAction = useServerFn(changePersonalComment), prepare = useServerFn(preparePersonalMedia), removeMedia = useServerFn(removePersonalMedia), removeReel = useServerFn(deleteReelPost), savePhotoPrivacy = useServerFn(savePersonalPhotoPrivacy);
+  const fetch = useServerFn(loadPersonalCandidate), saveIdentity = useServerFn(savePersonalIdentity), savePost = useServerFn(savePersonalPost), control = useServerFn(controlPersonalPost), commentAction = useServerFn(changePersonalComment), publishPhotos = useServerFn(publishPersonalPhotoPost), removeReel = useServerFn(deleteReelPost), savePhotoPrivacy = useServerFn(savePersonalPhotoPrivacy);
   const key = ['personal-candidate', viewer, username];
   const query = useQuery({ queryKey: key, queryFn: () => fetch({ data: { username } }), enabled: !!viewer, staleTime: 30_000 });
   const [tab, setTab] = useState<PersonalProfileTab>('Posts');
@@ -106,15 +108,26 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
   const openIdentity = () => { setFields({ username: identity?.username ?? '', display_name: identity?.display_name ?? '', bio: identity?.bio ?? '', audience: identity?.audience as Audience ?? 'only_me' }); setDialog('Edit profile'); setError(''); };
   const openAbout = () => { openIdentity(); setDialog('Edit About'); };
   const openPost = (id?: string) => { const p = model?.posts.find(p => p.id === id); setEditId(id); setCaption(p?.caption ?? ''); setAudience(p?.audience as Audience ?? 'only_me'); setCardId(p?.collectible_id ?? null); setFiles([]); setDialog('Post'); setError(''); };
-  const upload = async (file: File, post_id: string | null, slot: 'post' | 'avatar' | 'cover0' | 'cover1' | 'cover2') => {
-    assertPersonalMediaReady();
-    const mime = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm' } as const;
-    const extension = mime[file.type as keyof typeof mime];
-    if (!extension || file.size > 20 * 1024 * 1024 || (slot !== 'post' && !file.type.startsWith('image/'))) throw new Error('Choose a JPG, PNG, WebP, MP4 or WebM file up to 20 MB.');
-    const binding = await prepare({ data: { post_id, slot, kind: file.type.startsWith('video/') ? 'video' : 'image', extension } });
-    const { error: failure } = await managedStorageUpload('personal-profile-media', binding.object_path, file, { contentType: file.type, cacheControl: '0', label: file.type.startsWith('video/') ? 'Post video' : 'Post photo' });
-    const reason = failure?.message;
-    if (reason) { await removeMedia({ data: { id: binding.id } }); throw new Error(reason); }
+  // Photos go to the member's own private folder, where nobody can open them, and are attached to the
+  // post only after the server has checked every one. Nothing is posted when a photo is refused.
+  const submitPost = async () => {
+    const fields = { id: editId, caption, audience, collectible_id: cardId };
+    if (!files.length) { await savePost({ data: candidatePost.parse(fields) }); return; }
+    const current = viewer; if (!current) throw new Error('Sign in to post.');
+    const problem = postPhotoProblem(files, editId ? media.filter(m => m.post_id === editId && m.kind === 'image').length : 0);
+    if (problem) throw new Error(problem);
+    const paths: string[] = [];
+    for (const file of files) {
+      const small = await compressStoryImage(file);
+      const type = POST_PHOTO_TYPES[small.blob.type] ? small.blob.type : file.type;
+      const extension = POST_PHOTO_TYPES[type]; if (!extension) throw new Error('Choose JPG, PNG or WebP photos.');
+      const path = postPhotoPath(current, crypto.randomUUID(), extension);
+      const { error: failure } = await managedStorageUpload(POST_PHOTO_BUCKET, path, small.blob, { contentType: type, cacheControl: '0', label: 'Post photo' });
+      if (failure) { if (paths.length) await supabase.storage.from(POST_PHOTO_BUCKET).remove(paths); throw new Error(`A photo could not be uploaded. Nothing was posted — please try again. (${failure.message})`); }
+      paths.push(path);
+    }
+    const result = await publishPhotos({ data: { ...candidatePost.parse(fields), paths } });
+    if (!result.ok) throw new Error(result.reason);
   };
   const media = model?.media ?? [];
   const photos = profilePhotos(media, model?.posts ?? []);
@@ -188,7 +201,7 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
       {dialog === 'Share profile' && identity && <ProfileSharePanel username={identity.username} owner />}
       {dialog==='Personal Design Studio'&&viewer&&identity&&<PersonalDesignStudio key={viewer} ownerId={viewer} name={identity.display_name} username={identity.username} identity={candidateIdentity.parse({username:identity.username,display_name:identity.display_name,bio:identity.bio,audience:identity.audience})} media={media} refresh={refresh} close={()=>setDialog(null)} />}
       {(dialog === 'Edit profile' || dialog === 'Edit About') && <form onSubmit={e => { e.preventDefault(); void run(async () => { await saveIdentity({ data: candidateIdentity.parse(fields) }); setNotice('Profile identity saved and read back.'); setDialog(null); }); }}>{dialog !== 'Edit About' && <><label>Display name<Input required value={fields.display_name} onChange={e => setFields({...fields,display_name:e.target.value})} /></label><label>Username<Input required value={fields.username} onChange={e => setFields({...fields,username:e.target.value.toLowerCase()})} /></label></>}<label>Bio<Textarea autoFocus={dialog==='Edit About'} aria-label="Bio" value={fields.bio} onChange={e => setFields({...fields,bio:e.target.value})} /></label><label>Public profile location<Input aria-label="Public profile location" disabled placeholder="Setup needed — not saved" /></label><p className="text-xs text-muted-foreground">Public location requires a separately reviewed social field. Your private address is never used.</p><label>Profile audience<select className="w-full border bg-background p-2" value={fields.audience} onChange={e => setFields({ ...fields, audience: e.target.value as Audience })}>{Object.entries(LABELS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label><p className="text-xs text-muted-foreground">Visitor access remains unavailable while privacy safeguards are reviewed.</p><div className="personal-dialog-footer"><Button type="button" variant="outline" onClick={()=>setDialog(null)} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy}>{busy?'Saving…':dialog==='Edit About'?'Save About':'Save profile'}</Button></div></form>}
-      {dialog === 'Post' && <form onSubmit={e => { e.preventDefault(); void run(async () => { if (files.length) assertPersonalMediaReady(); const p = await savePost({ data: candidatePost.parse({ id: editId, caption, audience, collectible_id:cardId }) }); for (const file of files) await upload(file,p.id,'post'); setNotice(editId ? 'Post changes saved.' : 'Post published.'); setDialog(null); }); }}><label>Your post<Textarea aria-label="Your post" required value={caption} onChange={e => setCaption(e.target.value)} /></label><label>Who can see this<Select value={audience} onValueChange={v => setAudience(v as Audience)}><SelectTrigger aria-label="Post audience"><SelectValue /></SelectTrigger><SelectContent className="personal-profile-theme z-[250]">{Object.entries(LABELS).map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></label><label>Collectible reference<select className="w-full border bg-background p-2" value={cardId ?? ''} onChange={e => setCardId(e.target.value || null)}><option value="">None</option>{model?.cards.map(c => <option key={c.id} value={c.id}>{c.name} · {c.visibility}</option>)}</select></label><p className="personal-upload-status" role="status">{PERSONAL_MEDIA_SETUP_MESSAGE}</p><label>Photos or video (preview only)<Input aria-label="Choose photo preview" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e => setFiles(Array.from(e.target.files ?? []))} /></label>{editId && media.filter(m => m.post_id === editId).map(m => <div key={m.id}>{renderMedia(m)}<Button variant="outline" disabled title={PERSONAL_MEDIA_SETUP_MESSAGE}>Remove media</Button></div>)}<PersonalPhotoPreviews files={files} />{files.length>0 && <p role="status">{files.length} file{files.length===1?'':'s'} selected for preview; upload saving is unavailable.</p>}<div className="personal-dialog-footer"><Button type="button" variant="outline" onClick={()=>setDialog(null)} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy || !caption.trim() || files.length>0}>{busy?'Saving…':editId ? 'Save changes' : 'Create post'}</Button></div></form>}
+      {dialog === 'Post' && <form onSubmit={e => { e.preventDefault(); void run(async () => { await submitPost(); setNotice(editId ? 'Post changes saved.' : 'Post published.'); setFiles([]); setDialog(null); }); }}><label>Your post<Textarea aria-label="Your post" required value={caption} onChange={e => setCaption(e.target.value)} /></label><label>Who can see this<Select value={audience} onValueChange={v => setAudience(v as Audience)}><SelectTrigger aria-label="Post audience"><SelectValue /></SelectTrigger><SelectContent className="personal-profile-theme z-[250]">{Object.entries(LABELS).map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></label><label>Collectible reference<select className="w-full border bg-background p-2" value={cardId ?? ''} onChange={e => setCardId(e.target.value || null)}><option value="">None</option>{model?.cards.map(c => <option key={c.id} value={c.id}>{c.name} · {c.visibility}</option>)}</select></label><label>Photos (optional, up to {MAX_POST_PHOTOS})<Input aria-label="Add photos to your post" type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e => { setFiles(Array.from(e.target.files ?? [])); setError(''); }} /></label><p className="personal-upload-status" role="status">Each photo is checked before your post appears. To post a video, use Add Reel on the Videos tab.</p>{editId && media.filter(m => m.post_id === editId).map(m => <div key={m.id}>{renderMedia(m)}</div>)}<PersonalPhotoPreviews files={files} />{files.length>0 && <p role="status">{busy ? `Uploading and checking ${files.length} photo${files.length===1?'':'s'}… keep this window open.` : `${files.length} photo${files.length===1?'':'s'} ready to post.`}</p>}<div className="personal-dialog-footer"><Button type="button" variant="outline" onClick={()=>setDialog(null)} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy || !caption.trim()}>{busy?(files.length?'Posting…':'Saving…'):editId ? 'Save changes' : 'Create post'}</Button></div></form>}
       {(dialog === 'Profile picture' || dialog === 'Cover photo') && viewer && <PersonalImageEditor key={dialog} mode={dialog === 'Profile picture' ? 'avatar' : 'cover'} ownerId={viewer} media={media} avatarUrl={profile?.avatar_url ?? null} layout={(['classic','centered','compact'].includes(look.data?.profile_layout ?? '') ? look.data?.profile_layout : 'classic') as 'classic'|'centered'|'compact'} coverPosition={look.data?.profile_cover_position ?? 50} refresh={refresh} close={() => setDialog(null)} />}
       {dialog === 'Delete post' && <Button variant="destructive" disabled={busy} onClick={() => run(async () => { if (editId) { if (media.some(m => m.post_id === editId && m.slot === 'post' && m.kind === 'video')) { const gone = await removeReel({ data: { post_id: editId } }); if (!gone.ok) throw new Error(gone.reason); window.dispatchEvent(new Event('pb:reels-changed')); } else await control({ data: { id:editId,action:'delete' } }); } setDialog(null); })}>Confirm deletion</Button>}
       {dialog === 'Conversation' && editId && <><SocialEngagement source="personal" postId={editId} allowComments={model?.posts.find(p => p.id === editId)?.allow_comments ?? false} defaultOpen /><Button variant="outline" disabled={busy} onClick={() => run(() => control({ data: { id:editId,action:'comments',value:!model?.posts.find(p => p.id === editId)?.allow_comments } }))}>{model?.posts.find(p => p.id === editId)?.allow_comments ? 'Disable comments' : 'Enable comments'}</Button></>}
