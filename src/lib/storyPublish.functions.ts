@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { saveStoryToProfile } from "./savedStories";
 import { storyPublishInput, storyPathOwned, storyVerdict, bytesToBase64, MAX_STORY_IMAGE_BYTES } from "./storyPublish";
 
 // Server-side story publishing: the image check runs here, the row is inserted with the
@@ -32,8 +33,13 @@ export const publishStory = createServerFn({ method: "POST" })
       user_id: userId, username: profile?.username ?? "", avatar_url: profile?.avatar_url ?? null, image_url: data.path,
       caption: data.caption, visibility: data.visibility, media_type: data.mediaType,
       sequence_id: data.sequenceId, overlays: data.overlays as never,
+      keep_in_archive: data.keepInArchive !== false,
     }).select("id").single();
     if (error || !row) throw new Error("Couldn't post story");
+
+    // Saving to the profile uses the member's own session, so the collection rules apply; a failure here
+    // never undoes the published Story (it can be saved again from the archive).
+    if (data.saveToProfile) await saveStoryToProfile(supabase, userId, row.id).catch(() => console.error("story saved-to-profile step failed"));
 
     if (verdict.status === "approved") {
       const { error: upErr } = await supabaseAdmin.from("stories")

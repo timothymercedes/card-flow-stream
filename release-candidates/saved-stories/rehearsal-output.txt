@@ -1,0 +1,43 @@
+psql:schema.sql:7: NOTICE:  column "keep_in_archive" of relation "stories" already exists, skipping
+psql:schema.sql:8: NOTICE:  column "hidden" of relation "story_highlights" already exists, skipping
+psql:schema.sql:7: NOTICE:  column "keep_in_archive" of relation "stories" already exists, skipping
+psql:schema.sql:8: NOTICE:  column "hidden" of relation "story_highlights" already exists, skipping
+PASS  1  every existing story keeps its private archive (default on) -> 5/5
+PASS  2  an expired story that is not saved is hidden from a stranger -> 0
+PASS  3  the owner still reads every one of their own non-deleted stories -> 5
+PASS  4  owner creates a collection -> 1
+PASS  5  owner saves a public, a followers and a close-friends story to it -> 3
+PASS  6  a member cannot put someone else's story in their collection -> ERROR: new row violates row-level security policy for table "story_highlight_ite
+PASS  7  a member cannot add to someone else's collection -> ERROR: new row violates row-level security policy for table "story_highlight_ite
+PASS  8  a deleted story cannot be saved -> ERROR: new row violates row-level security policy for table "story_highlight_ite
+PASS  9  visitor (signed out) sees only the public saved story -> 1
+PASS 10  stranger sees only the public saved story -> 1
+PASS 11  follower sees the public and followers saved stories -> 2
+PASS 12  close friend sees the public and close-friends saved stories -> 2
+PASS 13  stranger sees the collection and only the item open to them -> 1/1
+PASS 14  owner hides the collection -> 1
+PASS 15  hidden: stranger sees no collection, no items and no expired story -> 0/0/0
+PASS 16  hidden: follower and close friend see nothing saved either -> 0/0
+PASS 17  hidden: a story still inside its 24 hours stays visible as usual -> 1
+PASS 18  hidden: the owner still sees the collection and its three stories -> 1/3
+PASS 19  a stranger cannot unhide or rename it -> 0
+PASS 20  owner shows it again -> 1
+PASS 21  shown again: stranger sees the public saved story once more -> 1
+PASS 22  owner adds a second, hidden collection -> 1
+PASS 23  and puts the public story in it too -> 1
+PASS 24  stranger sees one collection and the story once -> 1/1
+PASS 25  owner removes the followers story from the collection -> 1
+PASS 26  removed: the follower no longer sees it -> 0
+PASS 27  removed: it is still in the owner's archive -> 1
+PASS 28  owner turns the archive off for one story -> 
+PASS 29  the choice is saved -> false
+PASS 30  owner turns it back on -> 
+PASS 31  the choice is saved again -> true
+PASS 32  another member cannot change it -> ERROR: Story not found
+PASS 33  a visitor cannot call the archive action -> ERROR: permission denied for function set_story_archive
+PASS 34  a deleted story cannot be changed -> ERROR: Story not found
+PASS 35  the archive switch changes nothing about who can see a story -> 2
+PASS 36  a member cannot edit another member's story directly -> 0
+PASS 37  switch-off restores the earlier rules and helpers exactly and keeps both new columns -> 2
+PASS 38  applies cleanly again after a switch-off
+ALL 38 CHECKS PASSED

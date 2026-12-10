@@ -3,6 +3,7 @@ import type { PersonalProfileTab } from './personalProfilePreview';
 /** Existing content identities stay stable; only their presentation is reorganized. */
 export const PROFILE_SECTIONS: ReadonlyArray<{ id: PersonalProfileTab; label: string }> = [
   { id: 'Posts', label: 'Timeline' },
+  { id: 'Stories', label: 'Stories' },
   { id: 'Videos', label: 'Reels' },
   { id: 'Vault', label: 'Public Vault' },
   { id: 'Photos', label: 'Photos' },

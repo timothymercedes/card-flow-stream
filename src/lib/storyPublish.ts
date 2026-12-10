@@ -31,6 +31,9 @@ export const storyPublishInput = z.object({
   mediaType: z.enum(["image", "video"]),
   sequenceId: z.string().uuid().nullable(),
   overlays: z.array(overlay).max(40),
+  // Saving choices; both optional so uploads queued before this change still publish.
+  keepInArchive: z.boolean().optional(),
+  saveToProfile: z.boolean().optional(),
 });
 export type StoryPublishInput = z.infer<typeof storyPublishInput>;
 

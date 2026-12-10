@@ -1,3 +1,5 @@
+import { Switch } from "@/components/ui/switch";
+import { DEFAULT_STORY_SAVING, storyAfterExpiry, type StorySaving } from "@/lib/savedStories";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -79,6 +81,7 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
   const [share, setShare] = useState(false);
   const [visibility, setVisibility] = useState<(typeof VIS)[number]["v"]>("public");
   const [caption, setCaption] = useState("");
+  const [saving, setSaving] = useState<StorySaving>(DEFAULT_STORY_SAVING);
   const [posting, setPosting] = useState(false);
   const gallery = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -311,7 +314,7 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
     // can keep browsing. Photos, text, stickers and drawings stay saved on this device until it is published.
     queueStory({
       userId: user.id, parts: list.map((i) => ({ file: i.file, video: i.video, blank: i.blank, overlays: i.overlays })),
-      caption: caption.trim() ? caption.trim().slice(0, 300) : null, visibility, sequenceId: sequence.current, dedupeKey: `story:${user.id}:${composeId.current}`,
+      caption: caption.trim() ? caption.trim().slice(0, 300) : null, visibility, sequenceId: sequence.current, keepInArchive: saving.keepInArchive, saveToProfile: saving.saveToProfile, dedupeKey: `story:${user.id}:${composeId.current}`,
     });
     toast.message("Your story is uploading. You can keep browsing — we'll tell you when it's published.");
     onPosted();
@@ -495,6 +498,12 @@ export function StoryComposer({ onClose, onPosted }: { onClose: () => void; onPo
                 <div className="grid grid-cols-3 gap-2">
                   {VIS.map(({ v, icon: Icon, label }) => <button key={v} type="button" aria-pressed={visibility === v} disabled={posting} onClick={() => setVisibility(v)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold ${visibility === v ? "bg-primary text-primary-foreground" : "bg-muted"}`}><Icon className="h-4 w-4" />{label}</button>)}
                 </div>
+              </div>
+              <div className="space-y-2 rounded-xl bg-muted p-3" data-testid="story-saving">
+                <p className="text-xs font-bold">After 24 hours</p>
+                <label className="flex min-h-11 items-center justify-between gap-3 text-sm"><span><span className="font-bold">Save to profile</span><span className="block text-[11px] text-muted-foreground">Stays on your profile for the same people who can see it now.</span></span><Switch checked={saving.saveToProfile} disabled={posting} onCheckedChange={(v) => setSaving((s) => ({ ...s, saveToProfile: v }))} aria-label="Save to profile" /></label>
+                <label className="flex min-h-11 items-center justify-between gap-3 text-sm"><span><span className="font-bold">Keep in my private archive</span><span className="block text-[11px] text-muted-foreground">Only you can see your archive.</span></span><Switch checked={saving.keepInArchive} disabled={posting} onCheckedChange={(v) => setSaving((s) => ({ ...s, keepInArchive: v }))} aria-label="Keep in my private archive" /></label>
+                <p className="text-[11px] text-muted-foreground" aria-live="polite">{{ "profile-and-archive": "It stays on your profile and in your archive.", profile: "It stays on your profile only.", archive: "It leaves the Stories row and stays in your archive.", ends: "It ends after 24 hours and is not kept for you." }[storyAfterExpiry(saving)]} You can change this later.</p>
               </div>
               {(posting || items.some((i) => i.status === "done")) && (
                 <div role="status" aria-live="polite" className="space-y-1.5 rounded-xl bg-muted p-3" data-testid="story-progress">

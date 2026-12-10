@@ -12048,6 +12048,7 @@ export type Database = {
           expires_at: string
           id: string
           image_url: string
+          keep_in_archive: boolean
           media_type: string
           moderation_category: string | null
           moderation_reason: string | null
@@ -12071,6 +12072,7 @@ export type Database = {
           expires_at?: string
           id?: string
           image_url: string
+          keep_in_archive?: boolean
           media_type?: string
           moderation_category?: string | null
           moderation_reason?: string | null
@@ -12093,6 +12095,7 @@ export type Database = {
           expires_at?: string
           id?: string
           image_url?: string
+          keep_in_archive?: boolean
           media_type?: string
           moderation_category?: string | null
           moderation_reason?: string | null
@@ -12167,6 +12170,7 @@ export type Database = {
         Row: {
           cover_story_id: string | null
           created_at: string
+          hidden: boolean
           id: string
           position: number
           title: string
@@ -12176,6 +12180,7 @@ export type Database = {
         Insert: {
           cover_story_id?: string | null
           created_at?: string
+          hidden?: boolean
           id?: string
           position?: number
           title: string
@@ -12184,6 +12189,7 @@ export type Database = {
         Update: {
           cover_story_id?: string | null
           created_at?: string
+          hidden?: boolean
           id?: string
           position?: number
           title?: string
@@ -17269,6 +17275,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_story_archive: {
+        Args: { _keep: boolean; _story_id: string }
+        Returns: undefined
+      }
       set_vault_heart: {
         Args: { _card_id: string; _on: boolean }
         Returns: Json
@@ -17519,6 +17529,10 @@ export type Database = {
         }
       }
       story_highlight_has_visible_item: {
+        Args: { _highlight_id: string }
+        Returns: boolean
+      }
+      story_highlight_shown: {
         Args: { _highlight_id: string }
         Returns: boolean
       }

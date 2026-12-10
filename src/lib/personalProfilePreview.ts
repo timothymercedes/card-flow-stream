@@ -1,4 +1,4 @@
-export const PERSONAL_PROFILE_TABS = ['Posts', 'About', 'Photos', 'Videos', 'Vault', 'Collectibles', 'Activity'] as const;
+export const PERSONAL_PROFILE_TABS = ['Posts', 'Stories', 'About', 'Photos', 'Videos', 'Vault', 'Collectibles', 'Activity'] as const;
 export type PersonalProfileTab = typeof PERSONAL_PROFILE_TABS[number];
 export function canReadPersonalTimeline(viewerId: string | undefined, ownerId: string) {
   return Boolean(viewerId && viewerId === ownerId);

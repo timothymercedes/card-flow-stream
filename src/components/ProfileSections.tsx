@@ -1,10 +1,10 @@
-import { Film, Gem, Image, Info, LayoutList, Sparkles, Activity } from 'lucide-react';
+import { CircleDot, Film, Gem, Image, Info, LayoutList, Sparkles, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PROFILE_SECTIONS } from '@/lib/profileSections';
 import type { PersonalProfileTab } from '@/lib/personalProfilePreview';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
 
-const icons = { Posts: LayoutList, Videos: Film, Vault: Gem, Photos: Image, About: Info, Collectibles: Sparkles, Activity };
+const icons = { Posts: LayoutList, Stories: CircleDot, Videos: Film, Vault: Gem, Photos: Image, About: Info, Collectibles: Sparkles, Activity };
 
 export function ProfileSections({ value, onChange }: { value: PersonalProfileTab; onChange: (tab: PersonalProfileTab) => void }) {
   useTxLanguage();

@@ -20,7 +20,7 @@ import { blobToDataUrl } from "./reelPoster";
 type Look = { profile_layout: "classic" | "centered" | "compact"; profile_cover_position: number };
 type ImagePayload = { path?: string; slot: string; replaceIds: string[]; look?: Look | null };
 type StoryPart = { video: boolean; blank: boolean; overlays: StoryOverlay[]; type: string; ext: string };
-type StoryPayload = { parts: StoryPart[]; caption: string | null; visibility: "public" | "followers" | "close_friends"; sequenceId: string | null; stamp: number };
+type StoryPayload = { parts: StoryPart[]; caption: string | null; visibility: "public" | "followers" | "close_friends"; sequenceId: string | null; stamp: number; keepInArchive?: boolean; saveToProfile?: boolean };
 type FeedPayload = { path: string; caption: string; allowComments: boolean; contentType: string };
 type FilePayload = { bucket: string; path: string; contentType: string; cacheControl: string };
 type ReelPayload = { begin: ReelBeginInput; contentType: string };
@@ -113,7 +113,7 @@ export function registerUploadHandlers() {
             if (already) return { ok: true, status: already.moderation_status === "pending" ? "pending" : "approved", reason: "" };
           }
           await ctx.step(`tried:${i}`, async () => true);
-          const res = await withTimeout(publishStory({ data: { path, caption: i === 0 ? p.caption : null, visibility: p.visibility, mediaType: part.video ? "video" : "image", sequenceId: p.sequenceId, overlays: part.overlays } }), 90_000, "Publishing took too long.");
+          const res = await withTimeout(publishStory({ data: { path, caption: i === 0 ? p.caption : null, visibility: p.visibility, mediaType: part.video ? "video" : "image", sequenceId: p.sequenceId, overlays: part.overlays, keepInArchive: p.keepInArchive !== false, saveToProfile: p.saveToProfile === true } }), 90_000, "Publishing took too long.");
           if (!res.ok) { await supabase.storage.from("stories").remove([path]); return { ok: false, status: "blocked", reason: String(res.reason || "inappropriate content") }; }
           return { ok: true, status: String(res.status), reason: "" };
         });
@@ -246,7 +246,7 @@ export function queueCoverPhoto(o: { userId: string; image: Blob; slot: string; 
   return uploads.enqueue({ userId: o.userId, kind: "cover", label: "Cover photo", fileName: "cover-photo.jpg", files: { image: o.image },
     payload: { slot: o.slot, replaceIds: o.replaceIds, look: o.look }, dedupeKey: `cover:${o.userId}:${o.slot}`, replaceActive: true });
 }
-export function queueStory(o: { userId: string; parts: Array<{ file: File | null; video: boolean; blank: boolean; overlays: StoryOverlay[] }>; caption: string | null; visibility: StoryPayload["visibility"]; sequenceId: string | null; dedupeKey: string }) {
+export function queueStory(o: { userId: string; parts: Array<{ file: File | null; video: boolean; blank: boolean; overlays: StoryOverlay[] }>; caption: string | null; visibility: StoryPayload["visibility"]; sequenceId: string | null; dedupeKey: string; keepInArchive?: boolean; saveToProfile?: boolean }) {
   const files: Record<string, Blob> = {};
   const parts: StoryPart[] = o.parts.map((part, i) => {
     if (part.file) files[`part${i}`] = part.file;
@@ -258,7 +258,7 @@ export function queueStory(o: { userId: string; parts: Array<{ file: File | null
   });
   const first = o.parts[0]?.file;
   return uploads.enqueue({ userId: o.userId, kind: "story", label: parts.length > 1 ? `Story (${parts.length} parts)` : "Story", fileName: first?.name ?? null, files,
-    payload: { parts, caption: o.caption, visibility: o.visibility, sequenceId: o.sequenceId, stamp: Date.now() } as unknown as Json, dedupeKey: o.dedupeKey });
+    payload: { parts, caption: o.caption, visibility: o.visibility, sequenceId: o.sequenceId, stamp: Date.now(), keepInArchive: o.keepInArchive !== false, saveToProfile: o.saveToProfile === true } as unknown as Json, dedupeKey: o.dedupeKey });
 }
 export function queueFeedPhoto(o: { userId: string; photo: File; path: string; caption: string; allowComments: boolean }) {
   return uploads.enqueue({ userId: o.userId, kind: "feed-photo", label: "Feed post", fileName: o.photo.name, files: { photo: o.photo },
