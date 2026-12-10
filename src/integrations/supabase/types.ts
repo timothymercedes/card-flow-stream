@@ -9526,6 +9526,359 @@ export type Database = {
           },
         ]
       }
+      private_call_cooldowns: {
+        Row: {
+          call_id: string | null
+          until: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          call_id?: string | null
+          until: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          call_id?: string | null
+          until?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      private_call_events: {
+        Row: {
+          call_id: string
+          created_at: string
+          detail: string | null
+          id: number
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          call_id: string
+          created_at?: string
+          detail?: string | null
+          id?: number
+          kind: string
+          user_id: string
+        }
+        Update: {
+          call_id?: string
+          created_at?: string
+          detail?: string | null
+          id?: number
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      private_call_participants: {
+        Row: {
+          answered_at: string | null
+          audio_on: boolean
+          audio_track: string | null
+          call_id: string
+          invite_count: number
+          invited_at: string
+          invited_by: string | null
+          joined_at: string | null
+          last_seen_at: string | null
+          left_at: string | null
+          ring_expires_at: string | null
+          role: string
+          session_id: string | null
+          silenced: boolean
+          status: string
+          user_id: string
+          video_on: boolean
+          video_track: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string | null
+          audio_on?: boolean
+          audio_track?: string | null
+          call_id: string
+          invite_count?: number
+          invited_at?: string
+          invited_by?: string | null
+          joined_at?: string | null
+          last_seen_at?: string | null
+          left_at?: string | null
+          ring_expires_at?: string | null
+          role?: string
+          session_id?: string | null
+          silenced?: boolean
+          status: string
+          user_id: string
+          video_on?: boolean
+          video_track?: string | null
+        }
+        Update: {
+          answered_at?: string | null
+          audio_on?: boolean
+          audio_track?: string | null
+          call_id?: string
+          invite_count?: number
+          invited_at?: string
+          invited_by?: string | null
+          joined_at?: string | null
+          last_seen_at?: string | null
+          left_at?: string | null
+          ring_expires_at?: string | null
+          role?: string
+          session_id?: string | null
+          silenced?: boolean
+          status?: string
+          user_id?: string
+          video_on?: boolean
+          video_track?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "private_call_participants_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "private_calls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      private_call_prefs: {
+        Row: {
+          allow_group: boolean
+          allow_video: boolean
+          allow_voice: boolean
+          missed_call_notices: boolean
+          silence_calls: boolean
+          updated_at: string
+          user_id: string
+          who_can_call: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_group?: boolean
+          allow_video?: boolean
+          allow_voice?: boolean
+          missed_call_notices?: boolean
+          silence_calls?: boolean
+          updated_at?: string
+          user_id: string
+          who_can_call?: string
+        }
+        Update: {
+          allow_group?: boolean
+          allow_video?: boolean
+          allow_voice?: boolean
+          missed_call_notices?: boolean
+          silence_calls?: boolean
+          updated_at?: string
+          user_id?: string
+          who_can_call?: string
+        }
+        Relationships: []
+      }
+      private_call_reports: {
+        Row: {
+          call_id: string
+          created_at: string
+          id: number
+          reason: string
+          reported_id: string
+          reporter_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          call_id: string
+          created_at?: string
+          id?: number
+          reason: string
+          reported_id: string
+          reporter_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+        }
+        Update: {
+          call_id?: string
+          created_at?: string
+          id?: number
+          reason?: string
+          reported_id?: string
+          reporter_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+        }
+        Relationships: []
+      }
+      private_call_restrictions: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: number
+          lifted_at: string | null
+          lifted_by: string | null
+          reason: string
+          until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: number
+          lifted_at?: string | null
+          lifted_by?: string | null
+          reason: string
+          until?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: number
+          lifted_at?: string | null
+          lifted_by?: string | null
+          reason?: string
+          until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      private_call_settings: {
+        Row: {
+          allow_group: boolean
+          allow_video: boolean
+          calling_enabled: boolean
+          cooldown_minutes: number
+          id: boolean
+          max_minutes: number
+          max_participants: number
+          max_simultaneous_calls: number
+          require_verified: boolean
+          ring_seconds: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allow_group?: boolean
+          allow_video?: boolean
+          calling_enabled?: boolean
+          cooldown_minutes?: number
+          id?: boolean
+          max_minutes?: number
+          max_participants?: number
+          max_simultaneous_calls?: number
+          require_verified?: boolean
+          ring_seconds?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allow_group?: boolean
+          allow_video?: boolean
+          calling_enabled?: boolean
+          cooldown_minutes?: number
+          id?: boolean
+          max_minutes?: number
+          max_participants?: number
+          max_simultaneous_calls?: number
+          require_verified?: boolean
+          ring_seconds?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      private_call_settings_history: {
+        Row: {
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          changed_at: string
+          changed_by: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          changed_at?: string
+          changed_by: string
+          id?: number
+        }
+        Update: {
+          after?: NonNullable<Json>
+          before?: NonNullable<Json>
+          changed_at?: string
+          changed_by?: string
+          id?: number
+        }
+        Relationships: []
+      }
+      private_calls: {
+        Row: {
+          connected_at: string | null
+          cooldown_minutes: number
+          created_at: string
+          created_by: string
+          direct_peer_id: string | null
+          end_reason: string | null
+          ended_at: string | null
+          ends_at: string | null
+          group_id: string | null
+          id: string
+          kind: string
+          max_minutes: number
+          max_participants: number
+          status: string
+          video_requested_at: string | null
+          video_requested_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          connected_at?: string | null
+          cooldown_minutes: number
+          created_at?: string
+          created_by: string
+          direct_peer_id?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          ends_at?: string | null
+          group_id?: string | null
+          id?: string
+          kind: string
+          max_minutes: number
+          max_participants: number
+          status?: string
+          video_requested_at?: string | null
+          video_requested_by?: string | null
+        }
+        Update: {
+          connected_at?: string | null
+          cooldown_minutes?: number
+          created_at?: string
+          created_by?: string
+          direct_peer_id?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          ends_at?: string | null
+          group_id?: string | null
+          id?: string
+          kind?: string
+          max_minutes?: number
+          max_participants?: number
+          status?: string
+          video_requested_at?: string | null
+          video_requested_by?: string | null
+        }
+        Relationships: []
+      }
       processed_webhook_events: {
         Row: {
           event_id: string
@@ -14986,6 +15339,44 @@ export type Database = {
         Args: { _survivor: string; _victim: string }
         Returns: undefined
       }
+      _private_call_busy: {
+        Args: { _except: string; _user: string }
+        Returns: boolean
+      }
+      _private_call_cool: {
+        Args: { _call: string; _minutes: number; _user: string }
+        Returns: undefined
+      }
+      _private_call_cooling: {
+        Args: { _except: string; _user: string }
+        Returns: string
+      }
+      _private_call_missed: {
+        Args: {
+          _call: Omit<
+            Database["public"]["Tables"]["private_calls"]["Row"],
+            Database["public"]["Tables"]["private_calls"]["ComputedFields"]
+          >
+          _user: string
+        }
+        Returns: undefined
+      }
+      _private_call_refusal: {
+        Args: {
+          _callee: string
+          _caller: string
+          _group: string
+          _kind: string
+        }
+        Returns: string
+      }
+      _private_call_restricted: { Args: { _user: string }; Returns: boolean }
+      _private_call_settle: { Args: { _call: string }; Returns: undefined }
+      _private_call_state: {
+        Args: { _call: string; _me: string }
+        Returns: Json
+      }
+      _private_calls_sweep: { Args: { _only_user: string }; Returns: undefined }
       accept_legal_document: {
         Args: {
           _document_type: string
@@ -16780,6 +17171,19 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      owner_set_private_call_settings: {
+        Args: {
+          _allow_group: boolean
+          _allow_video: boolean
+          _calling_enabled: boolean
+          _cooldown_minutes: number
+          _max_minutes: number
+          _max_participants: number
+          _max_simultaneous_calls: number
+          _require_verified: boolean
+        }
+        Returns: Json
+      }
       owner_time_corrections: { Args: { _status?: string }; Returns: Json[] }
       owner_time_decide: {
         Args: { _approve: boolean; _correction: string; _note: string }
@@ -16853,6 +17257,55 @@ export type Database = {
         Args: { _kind: Database["public"]["Enums"]["platform_revenue_kind"] }
         Returns: boolean
       }
+      private_call_answer: {
+        Args: { _accept: boolean; _call: string }
+        Returns: Json
+      }
+      private_call_answer_video: {
+        Args: { _accept: boolean; _call: string }
+        Returns: Json
+      }
+      private_call_heartbeat: { Args: { _call: string }; Returns: Json }
+      private_call_history: {
+        Args: { _group: string; _limit: number; _peer: string }
+        Returns: Json
+      }
+      private_call_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      private_call_invite: {
+        Args: { _call: string; _user: string }
+        Returns: Json
+      }
+      private_call_leave: { Args: { _call: string }; Returns: Json }
+      private_call_log_event: {
+        Args: { _call: string; _detail: string; _kind: string }
+        Returns: undefined
+      }
+      private_call_open_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      private_call_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      private_call_publish: {
+        Args: {
+          _audio: string
+          _audio_on: boolean
+          _call: string
+          _session: string
+          _video: string
+          _video_on: boolean
+        }
+        Returns: Json
+      }
+      private_call_report: {
+        Args: { _call: string; _reason: string; _user: string }
+        Returns: undefined
+      }
+      private_call_request_video: { Args: { _call: string }; Returns: Json }
+      private_call_start: {
+        Args: { _group: string; _kind: string; _peer: string }
+        Returns: Json
+      }
+      private_call_status: { Args: Record<PropertyKey, never>; Returns: Json }
       protection_reserve_record: {
         Args: { _revenue_id: string }
         Returns: number
@@ -17616,6 +18069,18 @@ export type Database = {
         Returns: boolean
       }
       staff_code_verify: { Args: { _code: string }; Returns: Json }
+      staff_lift_private_call_restriction: {
+        Args: { _id: number }
+        Returns: undefined
+      }
+      staff_restrict_private_calls: {
+        Args: { _hours: number; _reason: string; _user: string }
+        Returns: number
+      }
+      staff_review_private_call_report: {
+        Args: { _id: number }
+        Returns: undefined
+      }
       staff_time_acknowledge: { Args: { _version: number }; Returns: undefined }
       staff_time_apply_decision: {
         Args: {

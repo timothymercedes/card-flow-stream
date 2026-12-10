@@ -12,6 +12,7 @@ import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/l
 import { purchaseLiveAuctionNow } from '@/lib/liveAuction';
 import { PUBLIC_LIVE_STREAM_COLUMNS, PRIVATE_STREAM_CREDENTIAL_COLUMNS, mergePublicStreamUpdate, readOwnerStreamCredentials } from '@/lib/liveStreamAccess';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields } from '@/lib/liveProvisioning';
+import { backendInvoke } from '@/lib/backendInvoke';
 import { notifyGoingLive } from '@/lib/push.functions';
 import { activateOwnObsStream } from '@/lib/obsHub.functions';
 import { OBS_SWITCH_BLOCKER } from '@/lib/obsLifecycle';
@@ -3458,22 +3459,22 @@ function LiveDetail() {
     };
     let input: Awaited<ReturnType<typeof invokeProvisionedInput>> | null = null;
     try {
-      input = await invokeProvisionedInput(supabase.functions.invoke, `${flex ? 'Flex cameras' : 'Browser camera'} — ${stream.title || id}`, stream.is_private === true);
+      input = await invokeProvisionedInput(backendInvoke, `${flex ? 'Flex cameras' : 'Browser camera'} — ${stream.title || id}`, stream.is_private === true);
       const { error: credentialError } = await supabase.from('live_stream_credentials' as any)
         .upsert(privateCredentialRow(id, input), { onConflict: 'stream_id' }).select('stream_id').single();
       if (credentialError) {
-        await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
+        await disableProvisionedInput(input.live_input_id, backendInvoke).catch(() => {});
         throw new Error('New camera credentials could not be saved. The previous connection was kept.');
       }
       const patch = { ...publicPlaybackFields(input), status: 'scheduled', is_active: false };
       const { error: playbackError } = await supabase.from('live_streams').update(patch).eq('id', id).eq('seller_id', user.id);
       if (playbackError) {
         const { error: restoreError } = await supabase.from('live_stream_credentials' as any).upsert({ stream_id: id, ...previous }, { onConflict: 'stream_id' });
-        await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
+        await disableProvisionedInput(input.live_input_id, backendInvoke).catch(() => {});
         throw new Error(restoreError ? 'Camera switch failed and credential restoration needs review.' : 'Playback could not be updated. The previous connection was restored.');
       }
       if (previous.cf_live_input_id && previous.cf_live_input_id !== input.live_input_id) {
-        try { await disableProvisionedInput(previous.cf_live_input_id, supabase.functions.invoke); }
+        try { await disableProvisionedInput(previous.cf_live_input_id, backendInvoke); }
         catch { toast.warning('New camera saved, but the previous input could not be disabled. Cleanup is required.'); }
       }
       const savedCredentials = privateCredentialRow(id, input);

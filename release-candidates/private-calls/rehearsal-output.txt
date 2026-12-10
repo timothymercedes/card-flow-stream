@@ -1,0 +1,137 @@
+PASS  1  a visitor cannot use calling -> ERROR: permission denied for function private_call_status
+PASS  2  a member cannot read the calling settings table -> ERROR: permission denied for table private_call_settings
+PASS  3  a member cannot create a call record directly -> ERROR: permission denied for table private_calls
+PASS  4  a member cannot run the internal closing step -> ERROR: permission denied for function _private_call_settle
+PASS  5  a member cannot clear a cooldown -> ERROR: permission denied for table private_call_cooldowns
+PASS  6  a member sees calling as available with the approved limits -> {"now": "2026-12-10T02:45:50.169621+00:00", "live": [], "enabled": true, "verified": true,
+PASS  7  an unverified member cannot start a call -> ERROR: Only verified members can make calls
+PASS  8  a member with no connection to someone cannot call them -> ERROR: This member cannot be called right now
+PASS  9  an unverified member cannot be called -> ERROR: This member cannot be called right now
+PASS 10  a call needs one person or one group, not both -> ERROR: Choose one person or one group to call
+PASS 11  mutual followers can call each other -> {"call_id": "c5ab056e-0493-4e0e-9a66-205738c71a2c", "invited": ["00000000-0000-0000-0000-0
+PASS 12  the person called sees it ringing with the caller's name -> {"now": "2026-12-10T02:45:50.199362+00:00", "live": [{"kind": "voice", "people": 2, "call_
+PASS 13  the caller cannot start a second call at the same time -> ERROR: You are already in a call
+PASS 14  someone already ringing is reported as on another call -> ERROR: This member is on another call
+PASS 15  someone outside the call cannot answer it -> ERROR: Call not found
+PASS 16  someone outside the call cannot see who is in it -> 0
+PASS 17  someone outside the call cannot see the call -> 0
+PASS 18  someone outside the call cannot keep it alive or read its state -> ERROR: Call not found
+PASS 19  the person called sees both people -> 2
+PASS 20  no cooldown starts while a call is only ringing
+PASS 21  answering connects the call -> {"now": "2026-12-10T02:45:50.210895+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 22  the ten minutes start when the first person answers
+PASS 23  a voice call refuses a camera -> ERROR: Video needs the other person's agreement first
+PASS 24  a person in the call shares their sound -> {"now": "2026-12-10T02:45:50.217991+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 25  malformed connection details are refused -> ERROR: Invalid connection details
+PASS 26  someone outside the call cannot share sound into it -> ERROR: This call has ended
+PASS 27  one person asks to switch to video -> {"now": "2026-12-10T02:45:50.219538+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 28  the person asking cannot agree for the other -> ERROR: There is no video request to answer
+PASS 29  the call stays voice until the other person agrees -> ERROR: Video needs the other person's agreement first
+PASS 30  the other person agrees and it becomes a video call -> {"now": "2026-12-10T02:45:50.22351+00:00", "kind": "video", "status": "active", "call_id":
+PASS 31  a camera is now accepted -> {"now": "2026-12-10T02:45:50.224883+00:00", "kind": "video", "status": "active", "call_id"
+PASS 32  changing device (a new connection) is accepted -> {"now": "2026-12-10T02:45:50.225746+00:00", "kind": "video", "status": "active", "call_id"
+PASS 33  switching to video and changing device did not restart the ten minutes
+PASS 34  a settings change does not alter a call already under way
+PASS 35  someone in the call adds a person they are connected to -> {"invited": "00000000-0000-0000-0000-00000000000e"}
+PASS 36  someone outside the call cannot add people -> ERROR: Only people in this call can invite others
+PASS 37  the added person joins -> {"now": "2026-12-10T02:45:50.232603+00:00", "kind": "video", "status": "active", "call_id"
+PASS 38  adding a person did not restart the ten minutes
+PASS 39  a person blocked by someone in the call cannot be added through a third person -> ERROR: This member cannot be called right now
+PASS 40  one person leaves and the others carry on -> {"now": "2026-12-10T02:45:50.237401+00:00", "kind": "video", "status": "active", "call_id"
+PASS 41  the person who left starts their cooldown at once
+PASS 42  the person who left can come back to the same call -> {"now": "2026-12-10T02:45:50.239273+00:00", "kind": "video", "status": "active", "call_id"
+PASS 43  and leave again -> {"now": "2026-12-10T02:45:50.243193+00:00", "kind": "video", "status": "active", "call_id"
+PASS 44  a person who left cannot start a different call during the cooldown -> ERROR: You can call again after your cooldown ends
+PASS 45  the last two: one hangs up and the call closes -> {"now": "2026-12-10T02:45:50.24596+00:00", "kind": "video", "status": "ended", "call_id": 
+PASS 46  everyone who was connected has a four-hour cooldown
+PASS 47  the caller cannot call again during the cooldown -> ERROR: You can call again after your cooldown ends
+PASS 48  the cooldown is shown to the member -> true
+PASS 49  someone in a cooldown cannot be called by another member either -> ERROR: This member cannot be called right now
+PASS 50  messaging is untouched by the cooldown -> sent
+PASS 51  a closed call accepts no more sound or picture -> ERROR: This call has ended
+PASS 52  a closed call cannot be joined -> ERROR: This call has ended
+PASS 53  after the cooldown the member can call again -> {"call_id": "dd82f955-6b05-4c1b-ab48-89a95fcbc518", "invited": ["00000000-0000-0000-0000-0
+PASS 54  declining closes the call -> {"now": "2026-12-10T02:45:50.269279+00:00", "kind": "video", "status": "ended", "call_id":
+PASS 55  a declined call starts no cooldown for anyone
+PASS 56  the caller can call again straight away -> {"call_id": "58cb88d4-498f-4c94-a516-134fde8d9eaa", "invited": ["00000000-0000-0000-0000-0
+PASS 57  after 45 seconds without an answer the call closes as unanswered -> {"now": "2026-12-10T02:45:50.275323+00:00", "kind": "voice", "status": "ended", "call_id":
+PASS 58  the person who did not answer has a missed call and one notice
+PASS 59  an expired ring cannot be answered -> ERROR: This call has ended
+PASS 60  an unanswered call starts no cooldown
+PASS 61  the caller rings again -> {"call_id": "a2034a3b-bb3d-4108-bc2e-1ce4106121a7", "invited": ["00000000-0000-0000-0000-0
+PASS 62  and hangs up before an answer -> {"now": "2026-12-10T02:45:50.284933+00:00", "kind": "voice", "status": "ended", "call_id":
+PASS 63  a cancelled call is recorded as cancelled, missed for the other person, with no cooldown
+PASS 64  a fourth unanswered call to the same person within half an hour is refused -> ERROR: Please wait a while before calling again
+PASS 65  a member saves their own calling privacy -> nobody
+PASS 66  a member cannot change someone else's calling privacy -> null
+PASS 67  a member cannot read someone else's calling privacy -> 0
+PASS 68  "Nobody" refuses calls without saying why -> ERROR: This member cannot be called right now
+PASS 69  video calls switched off refuses a video call -> ERROR: This member cannot be called right now
+PASS 70  a blocked member cannot call -> ERROR: This member cannot be called right now
+PASS 71  a blocked member cannot reach them through a group call either -> ["00000000-0000-0000-0000-00000000000e", "00000000-0000-0000-0000-00000000000f", "00000000
+PASS 72  group invitations switched off and a block both keep that member out of the group call
+PASS 73  a group call rings at most seven other people
+PASS 74  someone who is not in the group cannot start its call -> ERROR: Only members of this group can call it
+PASS 75  someone who is not in the group cannot be added to its call -> ERROR: This call is full
+PASS 76  two group members join -> {"now": "2026-12-10T02:45:50.312469+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 77  a second group member joins -> {"now": "2026-12-10T02:45:50.314293+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 78  a full call refuses another invitation -> ERROR: This call is full
+PASS 79  the person who started it leaves and the call carries on -> {"now": "2026-12-10T02:45:50.318774+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 80  a lost connection is noticed after 75 seconds -> {"now": "2026-12-10T02:45:50.320119+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 81  the person whose connection dropped is marked as gone
+PASS 82  they reconnect to the same call -> {"now": "2026-12-10T02:45:50.322165+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 83  reconnecting did not restart the ten minutes
+PASS 84  at ten minutes the call ends for everyone -> {"now": "2026-12-10T02:45:50.324444+00:00", "kind": "voice", "status": "ended", "call_id":
+PASS 85  people still ringing when it ended were not put in a cooldown
+PASS 86  a caller starts a call and then disappears -> {"call_id": "821dd9ae-11c1-434e-be6b-cfa83805aaae", "invited": ["00000000-0000-0000-0000-0
+PASS 87  the abandoned call is closed the next time anyone checks -> 0
+PASS 88  no call is left open
+PASS 89  a member sees their call history with one person -> 4
+PASS 90  history shows how each call ended and how long it lasted -> [{"kind": "voice", "status": "ended", "call_id": "a2034a3b-bb3d-4108-bc2e-1ce4106121a7", "
+PASS 91  group call history is kept with the group -> 1
+PASS 92  someone who was never in those calls sees none of them -> 0
+PASS 93  a person from the call can be reported -> 
+PASS 94  someone who was not in the call cannot report from it -> ERROR: You can only report someone from a call you were both part of
+PASS 95  one report is on file
+PASS 96  a member cannot open Communication Management -> ERROR: Owner or Admin access required
+PASS 97  an Admin sees usage and reports but not the settings history -> {"changes": [], "is_owner": false, "settings": {"id": true, "updated_at": "2026-12-10T02:4
+PASS 98  the overview counts the calls made -> 2/0/1
+PASS 99  an Admin cannot change calling limits -> ERROR: Owner access required
+PASS 10  out-of-range limits are refused -> ERROR: Call length must be 1–60 minutes, cooldown 0–1440 minutes, people 2–8 and cal
+PASS 10  the Owner changes the limits -> {"id": true, "updated_at": "2026-12-10T02:45:50.366872+00:00", "updated_by": "00000000-000
+PASS 10  the change is written to the permanent record with before and after
+PASS 10  the permanent record cannot be edited, even by the service -> ERROR: Calling records of this kind are permanent
+PASS 10  the permanent record cannot be deleted, even by the service -> ERROR: Calling records of this kind are permanent
+PASS 10  saving the same limits again writes no extra record -> {"id": true, "updated_at": "2026-12-10T02:45:50.369041+00:00", "updated_by": "00000000-000
+PASS 10  still one record
+PASS 10  new calls use the new limits -> {"call_id": "ba793198-e53d-4786-9513-c441836fe43a", "invited": ["00000000-0000-0000-0000-0
+PASS 10  the call connects -> {"now": "2026-12-10T02:45:50.374549+00:00", "kind": "voice", "status": "active", "call_id"
+PASS 10  the call ends five minutes after it connects
+PASS 11  a member cannot restrict anyone -> ERROR: Owner or Admin access required
+PASS 11  the Owner cannot be restricted -> ERROR: The Owner cannot be restricted
+PASS 11  an Admin restricts a member's calling -> true
+PASS 11  the restricted member is taken out of their call, which then closes
+PASS 11  with a 60-minute cooldown set, both people are held for an hour
+PASS 11  a restricted member cannot start calls -> ERROR: Calling is restricted on your account
+PASS 11  a restricted member cannot be called -> ERROR: This member cannot be called right now
+PASS 11  an Admin lifts the restriction -> 
+PASS 11  the restriction is kept on file as lifted
+PASS 11  an Admin marks the report as reviewed -> 
+PASS 12  the report is kept on file as reviewed
+PASS 12  the Owner pauses video calls only -> {"id": true, "updated_at": "2026-12-10T02:45:50.401889+00:00", "updated_by": "00000000-000
+PASS 12  video calls are refused while paused -> ERROR: Video calls are paused right now
+PASS 12  the Owner sets one call at a time -> {"id": true, "updated_at": "2026-12-10T02:45:50.404596+00:00", "updated_by": "00000000-000
+PASS 12  the first call starts -> {"call_id": "a88c8155-327a-45c6-bfd5-1a8e71e1e228", "invited": ["00000000-0000-0000-0000-0
+PASS 12  a second call at the same time is refused -> ERROR: Calling is busy right now. Please try again shortly
+PASS 12  the Owner switches calling off -> {"id": true, "updated_at": "2026-12-10T02:45:50.411442+00:00", "updated_by": "00000000-000
+PASS 12  a ringing call cannot be answered while calling is off -> ERROR: Calling is switched off right now
+PASS 12  but it can still be declined -> {"now": "2026-12-10T02:45:50.4129+00:00", "kind": "voice", "status": "ended", "call_id": "
+PASS 12  no new call can start while calling is off -> ERROR: Calling is switched off right now
+PASS 13  the Owner switches calling back on with the approved limits -> {"id": true, "updated_at": "2026-12-10T02:45:50.414601+00:00", "updated_by": "00000000-000
+PASS 13  private calls never created or changed a live show
+PASS 13  no sound, picture or recording of any call is stored anywhere
+PASS 13  existing tables, columns, policies, functions, grants and triggers are unchanged by the candidate
+PASS 13  the switch-off keeps every call record and settings change, stops new calls and still lets people hang up -> 8/5/false/true
+PASS 13  the rehearsal-only rollback leaves the rest as it was
+PASS 13  applies cleanly again
+ALL 136 CHECKS PASSED

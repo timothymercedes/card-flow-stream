@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { createShow } from '@/lib/liveCreate';
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields, rollbackProvisionedStream } from '@/lib/liveProvisioning';
+import { backendInvoke } from '@/lib/backendInvoke';
 import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 import { CALL_MAX_INVITES, callInvitees, type CallAudience } from '@/lib/chatCall';
 
@@ -12,12 +13,12 @@ export type StartedCall = { streamId: string; invited: CallPerson[]; notInvited:
 
 export async function startChatCall(input: { hostId: string; hostUsername: string; title: string; audience: CallAudience; people: readonly CallPerson[] }): Promise<StartedCall> {
   const isPrivate = input.audience === 'private';
-  const cf = await invokeProvisionedInput(supabase.functions.invoke.bind(supabase.functions) as never, input.title, isPrivate);
+  const cf = await invokeProvisionedInput(backendInvoke, input.title, isPrivate);
   const cleanup = (streamId?: string) => rollbackProvisionedStream({
     inputId: cf.live_input_id,
     ...(streamId ? { streamId } : {}),
     deleteStream: async id => { await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as never, args as never), id); },
-    disableInput: id => disableProvisionedInput(id, supabase.functions.invoke.bind(supabase.functions) as never),
+    disableInput: id => disableProvisionedInput(id, backendInvoke),
   });
   const created = await createShow(row => supabase.from('live_streams').insert(row as never), {
     seller_id: input.hostId, title: input.title, mode: 'show_off', stream_type: 'show_off', tcg_tags: [],

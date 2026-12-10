@@ -32,6 +32,7 @@ import { readOwnObsProfile, saveOwnObsDefaults, activateOwnObsStream } from '@/l
 import { ownerObsProfile, boundedObsProbe, obsRotationAvailable, OBS_ROTATION_BLOCKER, OBS_SWITCH_BLOCKER, OBS_DEFAULTS_ERROR, type ObsProfile, type ObsDefaults } from '@/lib/obsLifecycle';
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, parseProvisionedLiveInput, privateCredentialRow, obsCredentialRow, publicPlaybackFields, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { backendInvoke } from '@/lib/backendInvoke';
 import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 import { useRef } from 'react';
 import { OBS_EVIDENCE_BLOCKED, readObsEvidenceAck, saveObsEvidenceAck, tabStore } from '@/lib/obsEvidenceNotice';
@@ -124,12 +125,12 @@ function ObsHub() {
     setProvisioning(true);
     setSetupError(null);
     try {
-      const input = await invokeProvisionedInput(supabase.functions.invoke, `OBS Hub — ${user.id.slice(0, 6)}`);
+      const input = await invokeProvisionedInput(backendInvoke, `OBS Hub — ${user.id.slice(0, 6)}`);
       const row = { user_id: user.id, ...privateCredentialRow('', input), cf_playback_hls: input.hls_url, preferred_method: 'obs' };
       delete (row as any).stream_id;
       const { data: saved, error } = await supabase.from('obs_profiles' as any).upsert(row).select().single();
       if (error) {
-        await disableProvisionedInput(input.live_input_id, supabase.functions.invoke).catch(() => {});
+        await disableProvisionedInput(input.live_input_id, backendInvoke).catch(() => {});
         throw new Error('OBS credentials could not be saved. Please retry.');
       }
       const verified = ownerObsProfile(user.id, saved);
@@ -218,12 +219,12 @@ function ObsHub() {
       if (open) { toast.error('You already have an open stream — end it first'); return nav({ to: '/studio/$id', params: { id: open.id } }); }
       let p = profile;
       if (!p?.cf_whip_url || !p?.cf_playback_hls) {
-        newInput = await invokeProvisionedInput(supabase.functions.invoke, `Browser Studio — ${user.id.slice(0, 6)}`);
+        newInput = await invokeProvisionedInput(backendInvoke, `Browser Studio — ${user.id.slice(0, 6)}`);
         const row = { user_id: user.id, ...privateCredentialRow('', newInput), cf_playback_hls: newInput.hls_url, preferred_method: 'browser' };
         delete (row as any).stream_id;
         const { data: saved, error } = await supabase.from('obs_profiles' as any).upsert(row).select().single();
         if (error) {
-          await disableProvisionedInput(newInput.live_input_id, supabase.functions.invoke).catch(() => {});
+          await disableProvisionedInput(newInput.live_input_id, backendInvoke).catch(() => {});
           throw new Error('Browser credentials could not be saved. Please retry.');
         }
         p = saved as any; newInput = null; // Profile now owns the reused input; never disable it as an orphan.
@@ -251,7 +252,7 @@ function ObsHub() {
       }
       nav({ to: '/studio/$id', params: { id: data.id } });
     } catch {
-      if (newInput) await disableProvisionedInput(newInput.live_input_id, supabase.functions.invoke).catch(() => {});
+      if (newInput) await disableProvisionedInput(newInput.live_input_id, backendInvoke).catch(() => {});
       if (activeViewer.current === user.id) toast.error('Browser connection could not be created safely. Please retry.');
     } finally { setLaunching(false); }
   }

@@ -18,6 +18,7 @@ import { useTour } from "@/components/MascotGuide";
 import { useTutorialMode } from "@/lib/tutorialMode";
 import { connectingStreamFields } from '@/lib/liveIngest';
 import { disableProvisionedInput, invokeProvisionedInput, privateCredentialRow, publicPlaybackFields, rollbackProvisionedStream, type ProvisionedLiveInput } from '@/lib/liveProvisioning';
+import { backendInvoke } from '@/lib/backendInvoke';
 import { cancelUnstartedStreamSafe } from '@/lib/liveCancel';
 
 export const Route = createFileRoute("/showoff")({
@@ -104,7 +105,7 @@ function ShowOff() {
     // back to a non-camera Flex stream — that hides the camera panel from hosts.
     let cf: ProvisionedLiveInput;
     try {
-      cf = await invokeProvisionedInput(supabase.functions.invoke, title.trim(), isPrivate);
+      cf = await invokeProvisionedInput(backendInvoke, title.trim(), isPrivate);
     } catch (e: any) {
       setBusy(false);
       return toast.error(e?.message || "Could not set up Flex cameras");
@@ -116,7 +117,7 @@ function ShowOff() {
       deleteStream: async id => {
         await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), id);
       },
-      disableInput: id => disableProvisionedInput(id, supabase.functions.invoke),
+      disableInput: id => disableProvisionedInput(id, backendInvoke),
     });
 
     const { data, error } = await createShow((row) => supabase.from("live_streams").insert(row as any), {
