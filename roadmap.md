@@ -1,3 +1,12 @@
+# Private calling and public broadcasting — Dec 10 2026 (docs/development/private-calling-broadcasting-roadmap-dec10.md)
+- [x] Broadcast setup error fixed everywhere it occurred (Flex Live, live show camera switch, Seller Studio, OBS Hub) with a guard test. NOT yet proven with a real broadcast and a separate viewer.
+- [x] Private calling rules applied live (migration 0188, 136 rehearsal checks) and proven with two real temporary accounts (20 live checks: ring, answer, countdown, hang up, cooldown, history, no live show created, calling service connection per person).
+- [x] App: phone/video/history buttons in direct and group chats, incoming-call card on every page, call screen (1–8 people, mute, camera, flip, speaker, add people, voice-to-video with consent, countdown and warnings), floating window, Calls privacy settings, Owner Communication Management (/admin/communications), seven languages. Buttons, history and privacy checked on screen at computer and phone size.
+- [ ] IMPLEMENTED, UNTESTED: a real call between two browsers/phones with actual sound and picture, the incoming-call card and ringtone, the floating window, group call with 3+ people, reconnect after a network drop, Owner page on screen (behind the Owner's personal code).
+- [ ] Incoming-call alert when the app is closed: sent as a normal push notice only. Locked-screen ringing needs native work (iOS CallKit/PushKit with an Apple VoIP certificate, Android full-screen call notice) and new TestFlight/Play builds — NOT STARTED.
+- [ ] Full public broadcast run on each surface (start, viewer sound and picture, viewer count, chat, auction, drop and recovery, end, restart, clean-up) with two accounts/devices — NOT STARTED.
+- [ ] Call notices clear on other devices when a call is answered elsewhere; picture-in-picture outside the app on phones — NOT STARTED.
+
 # Authorized execution — Dec 9 2026 05:04 UTC
 - [x] Dec 9 07:12: official slogan (seven languages, one source), 539 page sentences translated with a guard test, 132-check responsive pass (one fix), quick security check (one warning left for the owner), group files candidate rehearsed 41/41 with app side built — waiting for owner approval to apply release-candidates/group-media/schema.sql, then send/open a real file on screen with two members.
 - [x] Dec 9 07:20: group chat files approved and applied (0155); photo send verified on screen; video/PDF/voice/second member not yet checked on screen.

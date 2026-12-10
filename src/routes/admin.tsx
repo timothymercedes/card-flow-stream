@@ -488,6 +488,11 @@ function Admin() {
             </Link>
             )}
             {isAdmin && (
+            <Link to="/admin/communications" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
+              Calls
+            </Link>
+            )}
+            {isAdmin && (
             <Link to="/admin/boosts" className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary ring-1 ring-primary/30 active:scale-[0.98]">
               <Rocket className="h-3.5 w-3.5" /> Boosts
             </Link>

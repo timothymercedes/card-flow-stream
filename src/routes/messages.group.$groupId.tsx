@@ -24,7 +24,8 @@ import { GroupMessageSearch } from "@/components/messaging/GroupMessageSearch";
 import { GroupAvatar, GroupPictureEditor } from "@/components/messaging/GroupAvatar";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
 import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
-import { ChatCallButton, ChatCallCard } from "@/components/messaging/ChatCall";
+import { ChatCallCard } from "@/components/messaging/ChatCall";
+import { CallButtons } from "@/components/calls/CallButtons";
 import { callIdFromMessage } from "@/lib/chatCall";
 import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { isEmojiOnly } from "@/lib/messaging";
@@ -310,7 +311,7 @@ function GroupChat() {
             </span>
           </button>
           <div className="flex items-center gap-1">
-            {role && !invited && <ChatCallButton group name={info.name} people={active.filter((m) => m.user_id !== me && people[m.user_id]).map((m) => ({ id: m.user_id, username: people[m.user_id]!.username }))} onPost={postCall} />}
+            {role && !invited && <CallButtons target={{ group: { id: groupId, name: info.name } }} />}
             {role && <Button size="icon" variant="ghost" title={tx("Search group messages")} aria-label={tx("Search group messages")} onClick={() => setSearchOpen(true)}><Search className="h-4 w-4" /></Button>}
             <Button size="icon" variant="ghost" onClick={() => setInfoOpen(true)} aria-label={tx("Group details")}><Info className="h-4 w-4" /></Button>
           </div>

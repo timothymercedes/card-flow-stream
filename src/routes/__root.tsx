@@ -22,6 +22,7 @@ import { OAUTH_RETURN_KEY, safeAuthReturnTo } from "@/lib/authFlow";
 import { recoveryLinkAtStartup } from "@/lib/recoveryLink";
 import { NavigationBack } from '@/components/NavigationBack';
 import { UploadManager } from '@/components/UploadManager';
+import { PrivateCallProvider } from '@/components/calls/PrivateCallProvider';
 
 // Read a password-reset link before the sign-in client consumes and clears it.
 recoveryLinkAtStartup();
@@ -106,6 +107,7 @@ function RootComponent() {
       <AuthProvider>
         <AuthGateProvider>
           <MascotTourProvider>
+          <PrivateCallProvider>
             <a
               href="#main-content"
               className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[1000] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-lg"
@@ -129,6 +131,7 @@ function RootComponent() {
             <RealtimeStatusBadge />
             <BidAnnouncer />
             <Toaster position="top-center" />
+          </PrivateCallProvider>
           </MascotTourProvider>
         </AuthGateProvider>
       </AuthProvider>

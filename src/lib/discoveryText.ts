@@ -1,3 +1,5 @@
+import { CALL_TEXT } from './callText';
+
 /** Seven-language wording for discovery controls and recommendation explanations. */
 export const DISCOVERY_TEXT = {
   'Photo, video or file': ['Foto, video o archivo', 'Photo, vidéo ou fichier', 'Foto, Video oder Datei', 'Foto, vídeo ou arquivo', '写真・動画・ファイル', '照片、视频或文件'],
@@ -249,4 +251,5 @@ export const DISCOVERY_TEXT = {
   "Live show": ["Show en vivo", "Show en direct", "Live-Show", "Show ao vivo", "ライブショー", "直播"],
   "seller": ["vendedor", "vendeur", "Verkäufer", "vendedor", "販売者", "卖家"],
   "min": ["min", "min", "Min.", "min", "分", "分钟"],
+  ...CALL_TEXT,
 } as const;

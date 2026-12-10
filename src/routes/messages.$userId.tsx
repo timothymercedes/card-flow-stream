@@ -15,7 +15,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { EmojiPicker } from "@/components/messaging/EmojiPicker";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
 import { GifMessage, GifPicker } from "@/components/messaging/GifPicker";
-import { ChatCallButton, ChatCallCard } from "@/components/messaging/ChatCall";
+import { ChatCallCard } from "@/components/messaging/ChatCall";
+import { CallButtons } from "@/components/calls/CallButtons";
 import { callIdFromMessage } from "@/lib/chatCall";
 import { gifIdFromMessage, gifMessage } from "@/lib/gifs";
 import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/components/messaging/media";
@@ -351,7 +352,7 @@ function ChatThread() {
             {status && <p className={`truncate text-[11px] ${signal !== "idle" ? "text-primary" : presence?.online ? "text-emerald-500" : "text-muted-foreground"}`}>{status}</p>}
           </div>
           <div className="flex shrink-0 items-center">
-            {other?.username && <ChatCallButton name={`@${other.username}`} people={[{ id: userId, username: other.username }]} disabled={!canSend} onPost={(content) => deliver({ content, kind: "text" })} />}
+            {other?.username && <CallButtons target={{ peer: { id: userId, username: other.username } }} disabled={!canSend} />}
             <button onClick={() => setSearchOpen((v) => !v)} aria-label="Search this conversation" className={`rounded-full p-2 ${searchOpen ? "bg-muted text-foreground" : "text-muted-foreground"}`}><Search className="h-4 w-4" /></button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button aria-label="Conversation options" className="rounded-full p-2 text-muted-foreground"><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>

@@ -11,6 +11,7 @@ import { ensurePushSubscribed, disablePush, pushSupported, getPushStatus } from 
 import { isNative } from "@/lib/capacitor";
 import { toast } from "sonner";
 import { CommunicationPrefs } from "@/components/messaging/CommunicationPrefs";
+import { CallPrivacySettings } from "@/components/calls/CallPrivacySettings";
 
 type Prefs = {
   push_enabled: boolean;
@@ -166,6 +167,7 @@ export function NotificationSettings() {
       </div>
 
       <CommunicationPrefs userId={user.id} emailOn={prefs.email_enabled} onEmailMaster={(v) => update({ email_enabled: v })} />
+      <CallPrivacySettings userId={user.id} />
 
       {/* Quiet hours */}
       <div className="rounded-xl bg-card p-4 space-y-3">

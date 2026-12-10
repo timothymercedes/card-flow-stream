@@ -68,6 +68,7 @@ import { Route as AdminBazaarSuppliersRouteImport } from './routes/admin.bazaar-
 import { Route as AdminBoostsRouteImport } from './routes/admin.boosts'
 import { Route as AdminCheckoutTestRouteImport } from './routes/admin.checkout-test'
 import { Route as AdminCollectionWheelRouteImport } from './routes/admin.collection-wheel'
+import { Route as AdminCommunicationsRouteImport } from './routes/admin.communications'
 import { Route as AdminContentArchiveRouteImport } from './routes/admin.content-archive'
 import { Route as AdminGiveawayRedrawsRouteImport } from './routes/admin.giveaway-redraws'
 import { Route as AdminIdentityAuditRouteImport } from './routes/admin.identity-audit'
@@ -468,6 +469,11 @@ const AdminCheckoutTestRoute = AdminCheckoutTestRouteImport.update({
 const AdminCollectionWheelRoute = AdminCollectionWheelRouteImport.update({
   id: '/collection-wheel',
   path: '/collection-wheel',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCommunicationsRoute = AdminCommunicationsRouteImport.update({
+  id: '/communications',
+  path: '/communications',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminContentArchiveRoute = AdminContentArchiveRouteImport.update({
@@ -1067,6 +1073,7 @@ export interface FileRoutesByFullPath {
   '/admin/boosts': typeof AdminBoostsRoute
   '/admin/checkout-test': typeof AdminCheckoutTestRoute
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
+  '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/content-archive': typeof AdminContentArchiveRoute
   '/admin/giveaway-redraws': typeof AdminGiveawayRedrawsRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
@@ -1229,6 +1236,7 @@ export interface FileRoutesByTo {
   '/admin/boosts': typeof AdminBoostsRoute
   '/admin/checkout-test': typeof AdminCheckoutTestRoute
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
+  '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/content-archive': typeof AdminContentArchiveRoute
   '/admin/giveaway-redraws': typeof AdminGiveawayRedrawsRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
@@ -1394,6 +1402,7 @@ export interface FileRoutesById {
   '/admin/boosts': typeof AdminBoostsRoute
   '/admin/checkout-test': typeof AdminCheckoutTestRoute
   '/admin/collection-wheel': typeof AdminCollectionWheelRoute
+  '/admin/communications': typeof AdminCommunicationsRoute
   '/admin/content-archive': typeof AdminContentArchiveRoute
   '/admin/giveaway-redraws': typeof AdminGiveawayRedrawsRoute
   '/admin/identity-audit': typeof AdminIdentityAuditRoute
@@ -1560,6 +1569,7 @@ export interface FileRouteTypes {
     | '/admin/boosts'
     | '/admin/checkout-test'
     | '/admin/collection-wheel'
+    | '/admin/communications'
     | '/admin/content-archive'
     | '/admin/giveaway-redraws'
     | '/admin/identity-audit'
@@ -1722,6 +1732,7 @@ export interface FileRouteTypes {
     | '/admin/boosts'
     | '/admin/checkout-test'
     | '/admin/collection-wheel'
+    | '/admin/communications'
     | '/admin/content-archive'
     | '/admin/giveaway-redraws'
     | '/admin/identity-audit'
@@ -1886,6 +1897,7 @@ export interface FileRouteTypes {
     | '/admin/boosts'
     | '/admin/checkout-test'
     | '/admin/collection-wheel'
+    | '/admin/communications'
     | '/admin/content-archive'
     | '/admin/giveaway-redraws'
     | '/admin/identity-audit'
@@ -2540,6 +2552,13 @@ declare module '@tanstack/react-router' {
       path: '/collection-wheel'
       fullPath: '/admin/collection-wheel'
       preLoaderRoute: typeof AdminCollectionWheelRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/communications': {
+      id: '/admin/communications'
+      path: '/communications'
+      fullPath: '/admin/communications'
+      preLoaderRoute: typeof AdminCommunicationsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/content-archive': {
@@ -3274,6 +3293,7 @@ interface AdminRouteChildren {
   AdminBoostsRoute: typeof AdminBoostsRoute
   AdminCheckoutTestRoute: typeof AdminCheckoutTestRoute
   AdminCollectionWheelRoute: typeof AdminCollectionWheelRoute
+  AdminCommunicationsRoute: typeof AdminCommunicationsRoute
   AdminContentArchiveRoute: typeof AdminContentArchiveRoute
   AdminGiveawayRedrawsRoute: typeof AdminGiveawayRedrawsRoute
   AdminIdentityAuditRoute: typeof AdminIdentityAuditRoute
@@ -3300,6 +3320,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminBoostsRoute: AdminBoostsRoute,
   AdminCheckoutTestRoute: AdminCheckoutTestRoute,
   AdminCollectionWheelRoute: AdminCollectionWheelRoute,
+  AdminCommunicationsRoute: AdminCommunicationsRoute,
   AdminContentArchiveRoute: AdminContentArchiveRoute,
   AdminGiveawayRedrawsRoute: AdminGiveawayRedrawsRoute,
   AdminIdentityAuditRoute: AdminIdentityAuditRoute,
