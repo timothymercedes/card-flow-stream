@@ -6,6 +6,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
 import { VaultIncoming } from "@/components/VaultIncoming";
@@ -2495,11 +2496,7 @@ function Vault() {
             );
           })}
         </div>
-        {filteredCards.length > shownCount && (
-          <div className="mt-4 flex justify-center">
-            <button type="button" className="min-h-11 rounded-md border border-border px-5 text-sm font-medium hover:bg-muted" onClick={() => setShownCount((n) => n + VAULT_BATCH)}>Show more ({filteredCards.length - shownCount} more)</button>
-          </div>
-        )}
+        <AutoLoadMore hasMore={filteredCards.length > shownCount} loading={false} onLoad={() => setShownCount((n) => n + VAULT_BATCH)} />
       </div>
 
       {showAddItem && user && (

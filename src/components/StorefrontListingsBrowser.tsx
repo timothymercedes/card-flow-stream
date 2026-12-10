@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { Link } from "@tanstack/react-router";
 import { Package, Search } from "lucide-react";
 import { matchesProductSearch } from "@/lib/marketplaceDepartments";
@@ -11,6 +12,8 @@ type Listing = any;
 type Sort = "newest" | "ending_soon" | "price_low" | "price_high";
 type Kind = "all" | "buy_now" | "auction" | "offer";
 
+const STORE_BATCH = 24;
+
 export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId, isOwner = false }: { listings: Listing[]; featuredIds?: string[]; sellerId?: string; isOwner?: boolean }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
@@ -18,6 +21,9 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
   const [condition, setCondition] = useState<string>("all");
   const [category, setCategory] = useState<string>("all");
   const [maxPrice, setMaxPrice] = useState<string>("");
+  // Draw the shop a batch at a time; more arrive by themselves as the shopper scrolls.
+  const [shown, setShown] = useState(STORE_BATCH);
+  useEffect(() => { setShown(STORE_BATCH); }, [q, sort, kind, condition, category, maxPrice]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -136,7 +142,7 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
         </>
       ) : (
         <div className="pb-product-grid">
-          {filtered.map((l) => {
+          {filtered.slice(0, shown).map((l) => {
             const display = getListingPriceDisplay(l);
             return (
               <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card) focus-visible:outline-2 focus-visible:outline-ring">
@@ -160,6 +166,7 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
               </Link>
             );
           })}
+          <AutoLoadMore className="col-span-full" hasMore={filtered.length > shown} loading={false} onLoad={() => setShown((n) => n + STORE_BATCH)} />
         </div>
       )}
     </div>
