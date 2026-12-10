@@ -673,14 +673,14 @@ BEGIN
   SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
   IF d.order_id IS NULL THEN RETURN ARRAY['not_protected']; END IF;
   SELECT * INTO a FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
-  IF o.payment_status <> 'paid' OR COALESCE(o.refunded_amount,0) > 0 OR o.status IN ('cancelled','refunded') OR d.cancelled_at IS NOT NULL THEN _m := _m || 'not_paid'; END IF;
-  IF d.hold_reason IS NOT NULL THEN _m := _m || 'on_hold'; END IF;
-  IF EXISTS (SELECT 1 FROM public.disputes x WHERE x.order_id = _order_id AND x.closed_at IS NULL) THEN _m := _m || 'dispute_open'; END IF;
-  IF NOT (public.pickup_identity_valid(o.buyer_id) AND public.pickup_identity_valid(o.seller_id)) THEN _m := _m || 'identity'; END IF;
-  IF a.id IS NULL THEN RETURN _m || 'appointment'; END IF;
-  IF NOT (public.pickup_live_checked(a.id, o.buyer_id) AND public.pickup_live_checked(a.id, o.seller_id)) THEN _m := _m || 'liveness'; END IF;
-  IF NOT public.pickup_arrived(a.id, o.buyer_id) THEN _m := _m || 'buyer_arrival'; END IF;
-  IF NOT public.pickup_arrived(a.id, o.seller_id) THEN _m := _m || 'seller_arrival'; END IF;
+  IF o.payment_status <> 'paid' OR COALESCE(o.refunded_amount,0) > 0 OR o.status IN ('cancelled','refunded') OR d.cancelled_at IS NOT NULL THEN _m := array_append(_m, 'not_paid'); END IF;
+  IF d.hold_reason IS NOT NULL THEN _m := array_append(_m, 'on_hold'); END IF;
+  IF EXISTS (SELECT 1 FROM public.disputes x WHERE x.order_id = _order_id AND x.closed_at IS NULL) THEN _m := array_append(_m, 'dispute_open'); END IF;
+  IF NOT (public.pickup_identity_valid(o.buyer_id) AND public.pickup_identity_valid(o.seller_id)) THEN _m := array_append(_m, 'identity'); END IF;
+  IF a.id IS NULL THEN RETURN array_append(_m, 'appointment'); END IF;
+  IF NOT (public.pickup_live_checked(a.id, o.buyer_id) AND public.pickup_live_checked(a.id, o.seller_id)) THEN _m := array_append(_m, 'liveness'); END IF;
+  IF NOT public.pickup_arrived(a.id, o.buyer_id) THEN _m := array_append(_m, 'buyer_arrival'); END IF;
+  IF NOT public.pickup_arrived(a.id, o.seller_id) THEN _m := array_append(_m, 'seller_arrival'); END IF;
   RETURN _m;
 END $function$;
 
@@ -895,7 +895,7 @@ BEGIN
     RETURN jsonb_build_object('ok', true, 'already', true, 'picked_up_at', h.picked_up_at);
   END IF;
   _m := public.pickup_handover_blockers(o.id);
-  IF h.accepted_at IS NULL THEN _m := _m || 'buyer_acceptance'; END IF;
+  IF h.accepted_at IS NULL THEN _m := array_append(_m, 'buyer_acceptance'); END IF;
   IF cardinality(_m) > 0 THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_ready', 'missing', to_jsonb(_m)); END IF;
   IF h.locked_until IS NOT NULL AND h.locked_until > now() THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'locked', 'locked_until', h.locked_until);

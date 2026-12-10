@@ -27,7 +27,7 @@ q -f ../local-pickup/schema.sql >/dev/null
 { if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: the three pickup steps this replaces are exactly the ones running live"; else echo "FAIL: base differs from live"; fi
   q -f schema.sql >/dev/null
   q -f schema.sql >/dev/null   # repeatable
-  q -f scenarios.sql 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
+  q -f "${SCEN:-scenarios.sql}" 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
   # Production switch-off keeps every record
   FP(){ psql -X -Atc "select (select count(*) from order_pickup_details)||'/'||(select count(*) from order_pickup_events)||'/'||(select coalesce(sum(available_delta),0) from compensation_ledger)||'/'||(select coalesce(sum(amount_cents-recovered_cents),0) from seller_debts)||'/'||(select coalesce(sum(amount_cents),0) from verification_fund_ledger)||'/'||(select count(*) from order_pickup_cases)||'/'||(select count(*) from pickup_strikes)"; }
   B=$(FP); q -f recovery.sql

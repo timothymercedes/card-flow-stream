@@ -1,3 +1,12 @@
+# Unified master assignment — approved for isolated work Dec 10 2026 18:57 UTC (docs/development/master-requirements-registry.md)
+Credit limit: up to 50 more from 116 (pause near 66). No live database change, paid service, real charge or publishing.
+- [x] Work orders filed word for word; registry created with separate Built / Proven columns.
+- [x] Approved figures in the app (src/lib/pickupProtection.ts, 17 tests).
+- [x] Private rehearsal release-candidates/local-pickup-protection: 135 checks (handover prerequisites, appointments, address, GPS, reject, unsafe, no-show, strikes, wallet, seller debt, $5 fee, Verification Fund, switch-off, rollback). NOT applied live.
+- [ ] Next: server code that calls these steps (still behind the off switch), pickup option on listings, My Pickups / Pickup Sales screens, wallet page.
+- [ ] Then: checkout for pickup (waits on the tax-address decision), Owner Finance dashboards, Admin Protection Center, Shipping Reserve reconciliation.
+- [ ] Owner decisions open: code lifetime, early check-in window, extra reschedules, verification expiry, liveness provider and its price.
+
 # Private calling and public broadcasting — Dec 10 2026 (docs/development/private-calling-broadcasting-roadmap-dec10.md)
 - [x] Broadcast setup error fixed everywhere it occurred (Flex Live, live show camera switch, Seller Studio, OBS Hub) with a guard test. NOT yet proven with a real broadcast and a separate viewer.
 - [x] Private calling rules applied live (migration 0188, 136 rehearsal checks) and proven with two real temporary accounts (20 live checks: ring, answer, countdown, hang up, cooldown, history, no live show created, calling service connection per person).
