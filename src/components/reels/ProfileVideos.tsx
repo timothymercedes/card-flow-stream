@@ -1,3 +1,4 @@
+import { PostTime } from "@/components/PageKit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageCircleOff, Pencil, Play, Trash2, Video, X } from "lucide-react";
@@ -58,6 +59,7 @@ export function ProfileVideos({ videos, userId, username, viewer, mine, header =
           {videos.map((v, i) => (
             <li key={v.mediaId} className="min-w-0">
               <Tile video={v} viewer={viewer} preview={i < PREVIEWS} onOpen={() => setOpen(v.mediaId)} />
+              <PostTime iso={v.createdAt} className="mt-1 block text-[11px] text-muted-foreground" />
               {mine && (
                 <div className="mt-1 flex items-center justify-between gap-1">
                   <span className="min-w-0 truncate text-[11px] font-semibold text-muted-foreground">{(v.audience && labels?.[v.audience]) || ""}</span>

@@ -1,3 +1,4 @@
+import { PostTime } from "@/components/PageKit";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,14 +32,6 @@ export const Route = createFileRoute("/communities/$slug")({
   ] }),
   component: CommunityDetailPage,
 });
-
-function timeAgo(iso: string) {
-  const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  return `${Math.floor(s / 86400)}d`;
-}
 
 function CommunityDetailPage() {
   const { slug } = Route.useParams();
@@ -199,9 +192,9 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
       <div className="flex items-start gap-2">
         <AvatarLightbox src={post.author_avatar} username={post.author_username} sizeClass="h-8 w-8" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <AuthorLink username={post.author_username} className="text-sm font-semibold" />
-            <span className="text-xs text-muted-foreground">{timeAgo(post.created_at)}</span>
+            <PostTime iso={post.created_at} />
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>
           {post.image_url && <img src={post.image_url} alt="" className="mt-2 max-h-80 rounded-lg object-cover" loading="lazy" />}

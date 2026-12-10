@@ -4,7 +4,7 @@ import { Gem, Store } from "lucide-react";
 import { pbHubCaption } from "@/lib/pbHubActivity";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
 import { SocialEngagement } from "@/components/SocialEngagement";
-import { TimeAgo } from "@/components/PageKit";
+import { PostTime } from "@/components/PageKit";
 import { safeCommunityActivityHref, safeCommunityActivityImage, vaultGroupText, type CommunityActivityPost, type VaultActivityGroup } from "@/lib/communityActivity";
 
 /** Presentation scales with the Home rail; other feeds retain their compact layout. */
@@ -30,7 +30,7 @@ export function CompactAnnouncement({ avatar, name, when, badge, text, note, thu
         <span className="announcement-avatar shrink-0">{avatar}</span>
         <div className="min-w-0">
           <div className="announcement-name truncate text-sm font-semibold">{name}</div>
-          {when && <TimeAgo iso={when} />}
+          {when && <PostTime iso={when} />}
         </div>
         {badge}
       </div>

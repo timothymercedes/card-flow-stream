@@ -135,6 +135,14 @@ export function TimeAgo({ iso, className = 'text-xs text-muted-foreground' }: { 
   return <time dateTime={iso} title={new Date(iso).toLocaleString()} className={className} suppressHydrationWarning>{timeAgo(iso)}</time>;
 }
 
+/** Post timestamps always include the calendar date and local clock time, also on touch screens. */
+export function PostTime({ iso, className = 'text-xs text-muted-foreground' }: { iso: string; className?: string }) {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return <span className={className}>—</span>;
+  const label = date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return <time dateTime={iso} title={date.toLocaleString()} className={className} suppressHydrationWarning>{label}</time>;
+}
+
 /** Page title with its own icon badge: drops into a page's existing header row without changing its controls. */
 export function PageTitle({ icon, tone = 'primary', title, subtitle, children }: {
   icon?: IconType; tone?: PageTone; title: ReactNode; subtitle?: ReactNode; children?: ReactNode;

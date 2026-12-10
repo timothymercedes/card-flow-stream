@@ -13,7 +13,7 @@ import { getSocialThread } from "@/lib/socialInteractions.functions";
 import { reelFrameUsable, reelsFromPosts, type Reel } from "@/lib/reels";
 import { RailEnd, HomeNote } from "@/components/HomeSection";
 import { FeedAuthorAvatar } from "@/components/FeedAuthorAvatar";
-import { TimeAgo } from "@/components/PageKit";
+import { PostTime } from "@/components/PageKit";
 import { tx } from "@/lib/phase2Text";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 
@@ -115,7 +115,7 @@ function ReelCard({ reel, viewer }: { reel: Reel; viewer: string | undefined }) 
         <div className="min-w-0">
           <Link to="/@{$username}" params={{ username: reel.username }} className="block truncate text-xs font-semibold text-primary">@{reel.username}</Link>
           {reel.caption && <p className="line-clamp-2 text-xs leading-snug">{reel.caption}</p>}
-          <TimeAgo iso={reel.createdAt} className="text-[11px] text-muted-foreground" />
+          <PostTime iso={reel.createdAt} className="text-[11px] text-muted-foreground" />
           <ReelCounts postId={reel.postId} />
         </div>
       </div>

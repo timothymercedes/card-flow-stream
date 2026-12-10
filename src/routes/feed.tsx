@@ -41,7 +41,7 @@ import { RefreshCw, Search, Clapperboard, EyeOff } from 'lucide-react';
 import { isHiddenPost } from '@/lib/discoveryPreferences';
 import { useHidePost } from '@/hooks/useHidePost';
 import { LevelProgressCard } from '@/components/LevelProgressCard';
-import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
+import { Panel, EmptyPanel, PostTime } from '@/components/PageKit';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 import { FollowSuggestion } from '@/components/FollowSuggestion';
 import { ProfileFollowCounts } from '@/components/ProfileFollowCounts';
@@ -592,7 +592,7 @@ function Feed() {
                   </div>
                   <p className="text-sm font-bold">{h.title}</p>
                   <p className="mt-1 text-sm">{h.body}</p>
-                  <p className="mt-2"><TimeAgo iso={h.created_at} /></p>
+                  <p className="mt-2"><PostTime iso={h.created_at} /></p>
                 </div>
               );
             }
@@ -603,7 +603,7 @@ function Feed() {
               return (
                 <div id={`profile-post-${s.id}`} key={"s-" + s.id} data-testid="feed-profile-post" className="pb-panel relative p-4">
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} /><TimeAgo iso={s.created_at} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={s.user_id} username={s.username} /><PostTime iso={s.created_at} />{note && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{note}</span>}</div>
                     <span className="flex shrink-0 items-center gap-1">{user && !s.mine && <button type="button" onClick={() => setHidden(s.id, true)} aria-label={tx("Hide this post")} title={tx("Hide this post")} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><EyeOff className="h-3.5 w-3.5" /></button>}<Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link></span>
                   </div>
                   {s.caption && <FeedCaption text={s.caption} />}
@@ -621,7 +621,7 @@ function Feed() {
             return (
               <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="pb-panel relative scroll-mt-24 p-4">
                   <div className="flex items-center justify-between">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><TimeAgo iso={p.created_at} />{p.activity_kind && (isHub ? <PbHubBadge /> : <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">Automatic activity</span>)}{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2"><SellerBadge sellerId={p.user_id} username={p.username} /><PostTime iso={p.created_at} />{p.activity_kind && (isHub ? <PbHubBadge /> : <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">Automatic activity</span>)}{mine && p.moderation_status === "pending" && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">In review · only you see this</span>}</div>
                   <div className="flex items-center gap-1">
                     {user && !mine && <button type="button" onClick={() => setHidden(p.id, true)} aria-label={tx("Hide this post")} title={tx("Hide this post")} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><EyeOff className="h-3.5 w-3.5" /></button>}
                     <button onClick={() => openHistory(p)} aria-label="Post history" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" title="History"><History className="h-3.5 w-3.5" /></button>

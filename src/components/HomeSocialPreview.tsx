@@ -15,7 +15,7 @@ import { SocialEngagement } from './SocialEngagement';
 import { Button } from './ui/button';
 import { RefreshCw } from 'lucide-react';
 import { HomeNote, HOME_ROW_POST, RailEnd } from './HomeSection';
-import { TimeAgo } from './PageKit';
+import { PostTime } from './PageKit';
 import { ActivityCard, VaultGroupCard } from './CompactAnnouncement';
 import { groupVaultActivity } from '@/lib/communityActivity';
 import { usePbHubPosts } from '@/hooks/usePbHubPosts';
@@ -52,7 +52,7 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
       if (vaultGroup) return <VaultGroupCard key={`vault:${post.id}`} group={vaultGroup} />;
       if (kind === 'feed' && post.activity_kind) return <ActivityCard key={`activity:${post.id}`} post={post} hub={!!post.activity_source_id && hubPosts.has(post.activity_source_id)} />;
       return <article key={`${kind}:${post.id}`} data-testid="home-post" className="home-social-card flex min-h-80 min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-highlight/40">
-      <div className="flex items-center gap-3"><FeedAuthorAvatar userId={post.user_id} username={post.username} sizeClass="h-12 w-12" /><div className="min-w-0"><Link to="/@{$username}" params={{username:post.username}} className="block truncate text-base font-semibold text-primary">@{post.username}</Link><TimeAgo iso={post.created_at} /></div></div>
+      <div className="flex items-center gap-3"><FeedAuthorAvatar userId={post.user_id} username={post.username} sizeClass="h-12 w-12" /><div className="min-w-0"><Link to="/@{$username}" params={{username:post.username}} className="block truncate text-base font-semibold text-primary">@{post.username}</Link><PostTime iso={post.created_at} /></div></div>
       {kind === 'feed' && post.moderation_status === 'pending' && user?.id === post.user_id && <p className="mt-2 text-xs text-muted-foreground">In review · only you see this</p>}
       <div className="home-social-caption my-2 line-clamp-3 text-base leading-6"><FeedCaption text={post.caption} /></div>
       {/* Home shows a compact, evenly sized preview; the full picture or video is in the Community Feed. */}

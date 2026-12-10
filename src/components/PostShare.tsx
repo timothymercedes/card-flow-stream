@@ -1,3 +1,4 @@
+import { PostTime } from "@/components/PageKit";
 import { SendToGroup } from "@/components/messaging/SendToGroup";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -57,7 +58,7 @@ export function SharedPostCardView({ card, source, postId, compact = false, larg
     <div data-testid="shared-post-card" className="min-w-0 rounded-xl bg-card p-3 text-left text-foreground ring-1 ring-border">
       <div className="flex min-w-0 items-center gap-2">
         <FeedAuthorAvatar userId={card.authorId} username={card.authorUsername} sizeClass="h-9 w-9" />
-        <div className="min-w-0"><Link to="/@{$username}" params={{ username: card.authorUsername }} className="block truncate text-sm font-bold hover:underline">@{card.authorUsername}</Link><span className="block text-[11px] text-muted-foreground">{new Date(card.createdAt).toLocaleDateString()} · Original post</span></div>
+        <div className="min-w-0"><Link to="/@{$username}" params={{ username: card.authorUsername }} className="block truncate text-sm font-bold hover:underline">@{card.authorUsername}</Link><span className="block text-[11px] text-muted-foreground"><PostTime iso={card.createdAt} /> · Original post</span></div>
       </div>
       <Link to="/post/$kind/$id" params={{ kind: shareKind(source), id: postId }} data-testid="shared-post-open" className="mt-2 block rounded-lg hover:opacity-95 focus-visible:outline-2 focus-visible:outline-primary">
         {gif.text ? <span className="line-clamp-6 block whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{gif.text}</span> : null}
@@ -75,7 +76,7 @@ export function SharedPostCardView({ card, source, postId, compact = false, larg
       <span className="min-w-0">
         <span className="block truncate text-xs font-bold text-primary">Originally posted by @{card.authorUsername}</span>
         <span className={`mt-0.5 block text-sm [overflow-wrap:anywhere] ${compact ? "line-clamp-2" : "line-clamp-4"}`}>{shareExcerpt(gif.text, compact ? 120 : 280) || (card.imageUrl || first || gif.gifId ? "Shared a post" : "")}</span>
-        <span className="mt-1 block text-[11px] text-muted-foreground">{new Date(card.createdAt).toLocaleDateString()} · Open post</span>
+        <span className="mt-1 block text-[11px] text-muted-foreground"><PostTime iso={card.createdAt} /> · Open post</span>
       </span>
       {gif.gifId ? <GifMessage content={gifMessage(gif.gifId)} /> : card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span>
         : card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg object-cover" />

@@ -1,3 +1,4 @@
+import { PostTime } from "@/components/PageKit";
 import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { Link } from "@tanstack/react-router";
 import { Users } from "lucide-react";
@@ -17,7 +18,7 @@ export function CommunityProfilePosts({ posts, username }: { posts: Post[]; user
               <Users className="h-3.5 w-3.5" />
               <span>@{username} posted in</span>
               <Link to="/communities/$slug" params={{ slug: p.community.slug }} className="font-semibold text-primary hover:underline">{p.community.name}</Link>
-              <span>· {new Date(p.created_at).toLocaleDateString()}</span>
+              <span>· <PostTime iso={p.created_at} /></span>
             </p>
             <p className="mt-2 whitespace-pre-wrap break-words text-sm">{p.body}</p>
             {p.image_url && <img src={p.image_url} alt="" loading="lazy" className="mt-2 max-h-80 rounded-lg object-contain" />}

@@ -1206,3 +1206,6 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Storefront Shop draws 24 items at a time and My Vault 48, both loading more by themselves while scrolling (the Vault's Show more button is gone, per the no-Load-More rule); search and filters still cover every item. Seen in a browser with 60 stand-in storefront items served to that browser only (24, 48, 60; search found 10 of 60); My Vault re-opened as the Owner with no errors (34 items, so its automatic loading was not triggered).
 - [ ] Remaining open emergency items wait on the Owner: sound on calls needs two real devices; a call relay for blocked networks; Local Pickup decisions; publishing a real GIF/video post from the profile (public) as a check; phone app builds.
 - [ ] Local Pickup Center roadmap (memory business/local-pickup.md): waits on the Owner's policy decisions and approval; not part of this budget.
+
+### Post timestamps — Dec 10 2026
+- [ ] Show date and clock time across profile, feed, Community, shared posts and video previews; verify desktop and phone.
