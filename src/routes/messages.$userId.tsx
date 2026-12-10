@@ -85,7 +85,6 @@ function ChatThread() {
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const didInitialScroll = useRef(false);
-  const noRequest = useRef(false);
   const [waiting, setWaiting] = useState(false);
   const notifyDm = useServerFn(notifyDirectMessageFn);
   const notifyReact = useServerFn(notifyReactionFn);
@@ -120,13 +119,15 @@ function ChatThread() {
       const { data } = await supabase.from("message_requests").select("*").or(pair).maybeSingle();
       // Allowed when accepted, or when you sent the pending request (your first messages are the request). The database enforces the same rule.
       // Members who follow each other need no request: one waiting for you is accepted here, with your own permission.
-      const mutual = data?.status === "pending" && (await fetchMutualFollowIds(user.id, [userId])).has(userId);
+      // Neither does a conversation already under way: the member the request went to has written to its sender.
+      const answered = data?.status === "pending"
+        && !!(await db.from("direct_messages").select("id").eq("sender_id", data.recipient_id).eq("recipient_id", data.sender_id).limit(1)).data?.length;
+      const mutual = data?.status === "pending" && (answered || (await fetchMutualFollowIds(user.id, [userId])).has(userId));
       const state = requestState(data, user.id, mutual);
       if (state.acceptNow && data) {
         const { error } = await supabase.from("message_requests").update({ status: "accepted" }).eq("id", data.id);
         if (error) state.canSend = false;
       }
-      noRequest.current = !data;
       setWaiting(state.waiting);
       setAccepted(state.canSend);
     })();
@@ -180,11 +181,8 @@ function ChatThread() {
       context_type: context?.type ?? null, context_id: context?.id ?? null,
     };
     setMessages((prev) => [...prev, { ...full, ...optimisticExtra, created_at: new Date().toISOString(), _optimistic: true } as Msg]);
-    // The first message doubles as the message request (the database also creates it when missing).
-    if (noRequest.current) {
-      noRequest.current = false;
-      if (profile?.username) await supabase.from("message_requests").insert({ sender_id: user.id, sender_username: profile.username, recipient_id: userId });
-    }
+    // The first message doubles as the message request: the database creates it, and only when one is needed
+    // (never between staff or the buyer and seller of an order).
     let { error } = await db.from("direct_messages").insert(full);
     // Until the database update is applied only plain text can be stored.
     if (error && isMissingSchema(error)) error = row.kind === "text" || row.kind === "emoji" ? (await db.from("direct_messages").insert(base)).error : { message: NOT_READY_MSG };

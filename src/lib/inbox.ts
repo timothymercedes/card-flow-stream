@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { isMutualFollow, requestState, showsInChats } from "@/lib/messaging";
+import { isMutualFollow, requestAnswered, requestState, showsInChats } from "@/lib/messaging";
 
 export type InboxThread = { uid: string; msg: any; profile: any; unread: number; muted: boolean; pending: boolean };
 export type Inbox = { threads: InboxThread[]; requests: any[]; unread: number };
@@ -26,8 +26,10 @@ export async function loadInbox(me: string): Promise<Inbox> {
   const reqRows = (reqData ?? []) as any[];
   const pending = reqRows.filter((r) => r.status === "pending");
   const mutual = await fetchMutualFollowIds(me, pending.map((r) => (r.sender_id === me ? r.recipient_id : r.sender_id)));
+  // A conversation already under way needs no request either (see requestAnswered).
+  for (const r of pending) if (requestAnswered(r, (data ?? []) as any[])) mutual.add(r.sender_id === me ? r.recipient_id : r.sender_id);
 
-  // Members who follow each other need no request: accept the ones waiting for this member.
+  // Members who follow each other, or already talk, need no request: accept the ones waiting for this member.
   const requests: any[] = [];
   for (const r of pending) {
     if (r.sender_id === me) continue;

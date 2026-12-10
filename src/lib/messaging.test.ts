@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  showsInChats, isMutualFollow, requestState,
+  showsInChats, isMutualFollow, requestState, requestAnswered,
   attachmentProblem, canEdit, eventChannelOn, isEmojiOnly, lastActiveLabel, mentionedUsernames,
   outsideLinks, privateShowPhotoAllowed, receiptState, sniffMatches,
 } from "./messaging";
@@ -128,5 +128,12 @@ describe("members who follow each other need no message request", () => {
   it("lets anyone write when nothing or an accepted request exists", () => {
     expect(requestState(null, me, false).canSend).toBe(true);
     expect(requestState({ status: "accepted", sender_id: them }, me, false)).toEqual({ canSend: true, waiting: false, acceptNow: false });
+  });
+  it("treats a request as answered once its recipient has written to the sender", () => {
+    const req = { sender_id: me, recipient_id: them };
+    expect(requestAnswered(req, [{ sender_id: them, recipient_id: me }])).toBe(true);
+    expect(requestAnswered(req, [{ sender_id: me, recipient_id: them }])).toBe(false);
+    expect(requestAnswered(req, [{ sender_id: them, recipient_id: "someone-else" }])).toBe(false);
+    expect(requestAnswered(req, [])).toBe(false);
   });
 });

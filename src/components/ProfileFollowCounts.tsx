@@ -8,16 +8,18 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useAuth } from '@/hooks/useAuth';
 import { FOLLOW_LIST_PAGE_SIZE, loadProfileFollowList, type FollowListKind } from '@/lib/profileFollowLists';
 
-export function ProfileFollowCounts({ userId, followers, following }: {
+export function ProfileFollowCounts({ userId, followers, following, layout = 'inline' }: {
   userId: string; followers: number | null | undefined; following: number | null | undefined;
+  /** 'card' is the two-column layout of the Community sidebar; 'inline' the profile page row. */
+  layout?: 'inline' | 'card';
 }) {
   const { user } = useAuth();
   // Remount on profile/session changes, so another viewer never inherits an open list.
-  return <FollowCounts key={`${userId}:${user?.id ?? 'guest'}`} userId={userId} viewerId={user?.id ?? 'guest'} followers={followers} following={following} />;
+  return <FollowCounts key={`${userId}:${user?.id ?? 'guest'}`} userId={userId} viewerId={user?.id ?? 'guest'} followers={followers} following={following} layout={layout} />;
 }
 
-function FollowCounts({ userId, viewerId, followers, following }: {
-  userId: string; viewerId: string; followers: number | null | undefined; following: number | null | undefined;
+function FollowCounts({ userId, viewerId, followers, following, layout }: {
+  userId: string; viewerId: string; followers: number | null | undefined; following: number | null | undefined; layout: 'inline' | 'card';
 }) {
   const [kind, setKind] = useState<FollowListKind | null>(null);
   const query = useInfiniteQuery({
@@ -36,10 +38,16 @@ function FollowCounts({ userId, viewerId, followers, following }: {
   const people = query.data?.pages.flat() ?? [];
   const title = kind === 'following' ? 'Following' : 'Followers';
   return <>
-    <div className="personal-counts">
+    {layout === 'card' ? <div className="mt-3 grid grid-cols-2 divide-x divide-border/70 text-center">
+      {(['followers', 'following'] as const).map(k => <button key={k} type="button" aria-label={`View ${k}`} onClick={() => setKind(k)}
+        className="flex min-h-11 flex-col items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+        <span className="text-[11px] text-muted-foreground">{k === 'followers' ? 'Followers' : 'Following'}</span>
+        <strong className="text-base font-black tabular-nums">{(k === 'followers' ? followers : following) ?? '—'}</strong>
+      </button>)}
+    </div> : <div className="personal-counts">
       <Button variant="ghost" aria-label="View followers" className="!h-auto !min-h-11 !flex-row !items-baseline !gap-2 !px-0" onClick={() => setKind('followers')}><strong>{followers ?? '—'}</strong><span>Followers</span></Button>
       <Button variant="ghost" aria-label="View following" className="!h-auto !min-h-11 !flex-row !items-baseline !gap-2 !px-0" onClick={() => setKind('following')}><strong>{following ?? '—'}</strong><span>Following</span></Button>
-    </div>
+    </div>}
     <Dialog open={kind !== null} onOpenChange={open => { if (!open) setKind(null); }}>
       <DialogContent className="personal-profile-theme max-w-md">
         <DialogTitle>{title}</DialogTitle>

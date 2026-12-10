@@ -44,6 +44,7 @@ import { LevelProgressCard } from '@/components/LevelProgressCard';
 import { Panel, EmptyPanel, TimeAgo } from '@/components/PageKit';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 import { FollowSuggestion } from '@/components/FollowSuggestion';
+import { ProfileFollowCounts } from '@/components/ProfileFollowCounts';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { listCommunities } from '@/lib/communities.functions';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
@@ -382,10 +383,7 @@ function Feed() {
               {profile.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xl font-black">{profile.username?.[0]?.toUpperCase()}</span>}
             </span>
             <Link to="/@{$username}" params={{ username: profile.username }} className="mt-2 block truncate text-sm font-bold hover:text-primary">@{profile.username}</Link>
-            <dl className="mt-3 grid grid-cols-2 divide-x divide-border/70 text-center">
-              <div><dt className="text-[11px] text-muted-foreground">Followers</dt><dd className="text-base font-black tabular-nums">{counts.data?.followers ?? '—'}</dd></div>
-              <div><dt className="text-[11px] text-muted-foreground">Following</dt><dd className="text-base font-black tabular-nums">{counts.data?.following ?? '—'}</dd></div>
-            </dl>
+            <ProfileFollowCounts userId={user.id} followers={counts.data?.followers} following={counts.data?.following} layout="card" />
             <Button asChild variant="outline" size="sm" className="mt-3 w-full"><Link to="/@{$username}" params={{ username: profile.username }}>View my profile</Link></Button>
           </div>
         ) : (

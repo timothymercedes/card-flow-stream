@@ -193,7 +193,8 @@ export function isMutualFollow(rows: FollowRow[], me: string, other: string): bo
 
 /**
  * What a member may do in a conversation given the request between the two.
- * Members who follow each other need no request: one still waiting is accepted on the receiving side (acceptNow)
+ * Members who follow each other, or whose conversation is already under way (requestAnswered), need no request:
+ * pass true as `mutual` and one still waiting is accepted on the receiving side (acceptNow)
  * and never shown as waiting on the sending side. A declined request stays declined.
  */
 export function requestState(req: { status: string; sender_id: string } | null | undefined, me: string, mutual: boolean): { canSend: boolean; waiting: boolean; acceptNow: boolean } {
@@ -201,4 +202,12 @@ export function requestState(req: { status: string; sender_id: string } | null |
   if (req.status !== "pending") return { canSend: false, waiting: false, acceptNow: false };
   if (req.sender_id === me) return { canSend: true, waiting: !mutual, acceptNow: false };
   return { canSend: mutual, waiting: false, acceptNow: mutual };
+}
+
+/**
+ * A request is already answered once the member it was sent to has written to its sender:
+ * that conversation is under way (buyer and seller of an order, staff, or earlier history), so nobody is asked again.
+ */
+export function requestAnswered(req: { sender_id: string; recipient_id: string }, messages: { sender_id: string; recipient_id: string }[]): boolean {
+  return messages.some((m) => m.sender_id === req.recipient_id && m.recipient_id === req.sender_id);
 }
