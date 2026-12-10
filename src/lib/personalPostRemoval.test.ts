@@ -54,3 +54,35 @@ describe('deleting a profile post keeps a staff copy', () => {
     expect(log.archived).toEqual({}); expect(log.erased).toEqual([]);
   });
 });
+
+describe('removing one photo from a published post', () => {
+  const setup = (o: Partial<{ media: number; words: boolean; copy: boolean; record: boolean; detach: boolean; mine: boolean }> = {}) => {
+    const log: string[] = [];
+    const ports = {
+      async photo() { return o.mine === false ? null : { postId: 'p1', path: 'u1/post-a.jpg' }; },
+      async remaining() { return { media: o.media ?? 1, words: o.words ?? false }; },
+      async copy(_f: string, to: string) { log.push(`copy:${to}`); return o.copy !== false; },
+      async discard(paths: string[]) { log.push(`discard:${paths.join(',')}`); },
+      async record(e: { failed?: boolean }) { log.push(e.failed ? 'record-failed' : 'record'); return o.record !== false; },
+      async detach() { log.push('detach'); return o.detach !== false; },
+    };
+    return { log, run: () => import('./personalPostRemoval.server').then(m => m.removePostPhoto(ports, 'u1', 'm1')) };
+  };
+  it('keeps a staff copy and a record before the photo leaves the post', async () => {
+    const t = setup(); expect(await t.run()).toEqual({ ok: true });
+    expect(t.log).toEqual(['copy:retained/u1/p1/post-a.jpg', 'record', 'detach', 'discard:u1/post-a.jpg']);
+  });
+  it('refuses the last photo of a post without words', async () => {
+    const t = setup({ media: 0, words: false }); expect(await t.run()).toMatchObject({ ok: false }); expect(t.log).toEqual([]);
+  });
+  it('allows the last photo when the post still has words', async () => { expect(await setup({ media: 0, words: true }).run()).toEqual({ ok: true }); });
+  it("never touches another member's photo", async () => { const t = setup({ mine: false }); expect(await t.run()).toMatchObject({ ok: false }); expect(t.log).toEqual([]); });
+  it('changes nothing when the record cannot be written', async () => {
+    const t = setup({ record: false }); expect(await t.run()).toMatchObject({ ok: false });
+    expect(t.log).toEqual(['copy:retained/u1/p1/post-a.jpg', 'record', 'discard:retained/u1/p1/post-a.jpg']);
+  });
+  it('keeps the photo on the post when removal fails', async () => {
+    const t = setup({ detach: false }); expect(await t.run()).toMatchObject({ ok: false });
+    expect(t.log).not.toContain('discard:u1/post-a.jpg');
+  });
+});

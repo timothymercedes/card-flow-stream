@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomization';
 import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
 import { PHOTO_POST_DELETE_MESSAGE, POST_PHOTO_BUCKET } from './personalPostPhoto';
-import { notInDatabase, removePersonalPost } from './personalPostRemoval.server';
+import { notInDatabase, removePersonalPost, removePostPhoto } from './personalPostRemoval.server';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -158,4 +158,35 @@ export const savePersonalActivityAudience = createServerFn({ method: 'POST' }).m
     if (!upd.data) throw new Error('Save your profile details first, then choose who sees your activity.');
     if (upd.data.activity_audience !== data.activity_audience) throw new Error('Setting could not be verified.');
     return upd.data;
+  });
+
+/** Owner-only: removes one photo from the caller's published post, keeping a staff-only copy and a history record. */
+export const removePersonalPostPhoto = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const admin = supabaseAdmin as any, bucket = admin.storage.from(POST_PHOTO_BUCKET);
+    return removePostPhoto({
+      async photo(id) {
+        const r = await supabase.from('personal_social_media').select('post_id,object_path').eq('id', id).eq('user_id', userId).eq('slot', 'post').eq('kind', 'image').maybeSingle();
+        return r.error || !r.data?.post_id ? null : { postId: r.data.post_id, path: r.data.object_path };
+      },
+      async remaining(postId, id) {
+        const [others, post] = await Promise.all([
+          supabase.from('personal_social_media').select('id', { count: 'exact', head: true }).eq('post_id', postId).eq('user_id', userId).neq('id', id),
+          supabase.from('personal_social_posts').select('caption').eq('id', postId).eq('user_id', userId).maybeSingle(),
+        ]);
+        if (others.error || post.error || !post.data) throw new Error('The photo could not be removed. Nothing was changed — please try again.');
+        return { media: others.count ?? 0, words: !!post.data.caption.trim() };
+      },
+      async copy(from, to) { const r = await bucket.copy(from, to); return !r.error || /exists/i.test(r.error.message ?? ''); },
+      async discard(paths) { if (paths.length) await bucket.remove(paths); },
+      async record(e) {
+        const r = await admin.from('admin_action_log').insert({ admin_id: userId, action: e.failed ? 'profile_post_photo_removed_failed' : 'profile_post_photo_removed', target_table: 'personal_social_posts', target_id: e.postId, subject_user_id: userId, before_state: { media_id: e.mediaId, object_path: e.from }, after_state: { retained_path: e.to }, reason: e.failed ? 'The change was not applied.' : 'Member removed one photo from their own post.' });
+        return !r.error;
+      },
+      async detach(id) { const r = await supabase.from('personal_social_media').delete().eq('id', id).eq('user_id', userId).select('id'); return !r.error && r.data?.length === 1; },
+    }, userId, data.id);
   });
