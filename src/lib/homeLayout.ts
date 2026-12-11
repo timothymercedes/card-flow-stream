@@ -1,6 +1,6 @@
 // Homepage sections and their approved default order (owner instruction Dec 11 2026: Stories, Live Now,
 // Community, Reels, Trending Marketplace, Marketplace, PB Hub, Public Vault, Recently Sold, PB Bazaar,
-// Recommended For You; Upcoming Shows and PB Trade, which the instruction does not list, follow them).
+// Recommended For You; Upcoming Shows and PB Trade stay available in Appearance & Layout, hidden by default).
 // Reels stays a section of its own right after Community (owner instruction Dec 9 2026: never combined).
 // Each section has a visible title. Members may reorder and hide sections; the
 // default list itself must never gain or lose a section without owner approval.
@@ -42,7 +42,9 @@ export const HOME_EMPTY_TEXT: Record<HomeSectionKey, string> = {
 
 export type HomeLayout = { order: HomeSectionKey[]; hidden: HomeSectionKey[] };
 
-export const DEFAULT_HOME_LAYOUT: HomeLayout = { order: [...HOME_SECTION_KEYS], hidden: [] };
+export const DEFAULT_HIDDEN_HOME_SECTIONS: readonly HomeSectionKey[] = ["upcoming", "trade"];
+
+export const DEFAULT_HOME_LAYOUT: HomeLayout = { order: [...HOME_SECTION_KEYS], hidden: [...DEFAULT_HIDDEN_HOME_SECTIONS] };
 
 /**
  * Default orders the owner has since replaced. A saved layout still in one of these orders was never
@@ -62,17 +64,25 @@ const isKey = (v: unknown): v is HomeSectionKey => typeof v === "string" && (HOM
  * order and keeps the member's own hidden sections.
  */
 export function normalizeHomeLayout(saved: unknown): HomeLayout {
-  const raw = (saved && typeof saved === "object" ? saved : {}) as { order?: unknown; hidden?: unknown };
+  if (!saved || typeof saved !== "object") return { order: [...HOME_SECTION_KEYS], hidden: [...DEFAULT_HIDDEN_HOME_SECTIONS] };
+  const raw = saved as { order?: unknown; hidden?: unknown };
+  const hasOrder = Array.isArray(raw.order);
+  const hasHidden = Array.isArray(raw.hidden);
+  if (!hasOrder && !hasHidden) return { order: [...HOME_SECTION_KEYS], hidden: [...DEFAULT_HIDDEN_HOME_SECTIONS] };
   const order: HomeSectionKey[] = [];
-  for (const k of Array.isArray(raw.order) ? raw.order : []) if (isKey(k) && !order.includes(k)) order.push(k);
+  for (const k of hasOrder ? (raw.order as unknown[]) : []) if (isKey(k) && !order.includes(k)) order.push(k);
   HOME_SECTION_KEYS.forEach((k, i) => {
     if (order.includes(k)) return;
     const before = HOME_SECTION_KEYS.slice(0, i).reverse().find((p) => order.includes(p));
     order.splice(before ? order.indexOf(before) + 1 : 0, 0, k);
   });
   const hidden: HomeSectionKey[] = [];
-  for (const k of Array.isArray(raw.hidden) ? raw.hidden : []) if (isKey(k) && !hidden.includes(k)) hidden.push(k);
-  if (EARLIER_DEFAULT_ORDERS.some((earlier) => earlier.join() === order.join())) return { order: [...HOME_SECTION_KEYS], hidden };
+  for (const k of hasHidden ? (raw.hidden as unknown[]) : DEFAULT_HIDDEN_HOME_SECTIONS) if (isKey(k) && !hidden.includes(k)) hidden.push(k);
+  if (EARLIER_DEFAULT_ORDERS.some((earlier) => earlier.join() === order.join())) {
+    const merged = [...hidden];
+    for (const k of DEFAULT_HIDDEN_HOME_SECTIONS) if (!merged.includes(k)) merged.push(k);
+    return { order: [...HOME_SECTION_KEYS], hidden: merged };
+  }
   return { order, hidden };
 }
 

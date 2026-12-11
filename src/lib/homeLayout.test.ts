@@ -4,8 +4,10 @@ import { DEFAULT_HOME_LAYOUT, HOME_EMPTY_TEXT, HOME_SECTION_KEYS, HOME_SECTION_L
 describe("homepage layout", () => {
   it("defaults to the approved sections in the approved order, with Reels as its own section after Community", () => {
     expect(visibleHomeSections(DEFAULT_HOME_LAYOUT).map((k) => HOME_SECTION_LABEL[k])).toEqual([
-      "Stories", "Live Now", "Community", "Reels", "Trending Marketplace", "Marketplace", "PB Hub", "Public Vault", "Recently Sold", "PB Bazaar", "Recommended For You", "Upcoming Shows", "PB Trade",
+      "Stories", "Live Now", "Community", "Reels", "Trending Marketplace", "Marketplace", "PB Hub", "Public Vault", "Recently Sold", "PB Bazaar", "Recommended For You",
     ]);
+    expect(DEFAULT_HOME_LAYOUT.order).toContain("upcoming");
+    expect(DEFAULT_HOME_LAYOUT.order).toContain("trade");
   });
   it("keeps Reels as a section of its own, never inside Community", () => {
     expect(HOME_SECTION_KEYS.indexOf("reels")).toBe(HOME_SECTION_KEYS.indexOf("community") + 1);
@@ -35,7 +37,7 @@ describe("homepage layout", () => {
   it("moves a member who never rearranged Home to the new default order and keeps what they hid", () => {
     const earlier = ["stories", "community", "reels", "trending", "live", "upcoming", "market", "hub", "bazaar", "trade", "sold", "recommended", "vault"];
     expect(normalizeHomeLayout({ order: earlier, hidden: [] })).toEqual(DEFAULT_HOME_LAYOUT);
-    expect(normalizeHomeLayout({ order: earlier, hidden: ["trade"] })).toEqual({ order: DEFAULT_HOME_LAYOUT.order, hidden: ["trade"] });
+    expect(normalizeHomeLayout({ order: earlier, hidden: ["bazaar"] })).toEqual({ order: DEFAULT_HOME_LAYOUT.order, hidden: ["bazaar", "upcoming", "trade"] });
   });
   it("gives guests the default order", () => {
     expect(visibleHomeSections(DEFAULT_HOME_LAYOUT).slice(0, 4)).toEqual(["stories", "live", "community", "reels"]);
@@ -54,6 +56,11 @@ describe("homepage layout", () => {
   it("lets a member hide a section and bring it back", () => {
     const hidden = setHomeSectionHidden(DEFAULT_HOME_LAYOUT, "hub", true);
     expect(visibleHomeSections(hidden)).not.toContain("hub");
-    expect(visibleHomeSections(setHomeSectionHidden(hidden, "hub", false))).toEqual(DEFAULT_HOME_LAYOUT.order);
+    expect(visibleHomeSections(setHomeSectionHidden(hidden, "hub", false))).toEqual(visibleHomeSections(DEFAULT_HOME_LAYOUT));
+  });
+  it("lets a member switch Upcoming Shows or PB Trade back on and keeps that choice", () => {
+    const withTrade = setHomeSectionHidden(DEFAULT_HOME_LAYOUT, "trade", false);
+    expect(visibleHomeSections(withTrade)).toContain("trade");
+    expect(normalizeHomeLayout(withTrade)).toEqual(withTrade);
   });
 });
