@@ -23,9 +23,11 @@ import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySe
 import { DiscoveryPreferencesSection } from '@/components/settings/DiscoveryPreferencesSection';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
 import { CommunityActivityPreferencesSection } from '@/components/settings/CommunityActivityPreferencesSection';
+import { FlexPreferencesSection } from '@/components/settings/FlexPreferencesSection';
+import { DeactivateAccountSection } from '@/components/settings/DeactivateAccountSection';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests"] as const;
+const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests", "flex", "deactivate"] as const;
 
 export const Route = createFileRoute("/settings")({
   // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
@@ -110,6 +112,8 @@ function SettingsPage() {
         {section === "muted" && <MutedSection userId={user.id} />}
         {section === "privacy-dashboard" && <PrivacyDashboardSection userId={user.id} />}
         {section === "data-requests" && <DataRequestSection userId={user.id} />}
+        {section === "flex" && <FlexPreferencesSection userId={user.id} />}
+        {section === "deactivate" && <DeactivateAccountSection userId={user.id} />}
       </div>
     </AppShell>
   );

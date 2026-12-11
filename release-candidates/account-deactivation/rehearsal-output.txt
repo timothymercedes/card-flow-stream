@@ -1,0 +1,62 @@
+PASS  1  the rehearsal starts from the two member searches exactly as they run live
+PASS  2  the package applies twice without error
+PASS  3  before: a member search finds the seller -> 1
+PASS  4  before: the short member search finds the seller -> 1
+PASS  5  before: a visitor sees the seller's three items on sale and one ended auction -> 3/4
+PASS  6  before: nobody is deactivated -> false
+PASS  7  a signed-in browser cannot run the deactivation step -> ERROR: permission denied for function account_deactivate
+PASS  8  a visitor cannot run the deactivation step -> ERROR: permission denied for function account_deactivate
+PASS  9  a signed-in browser cannot run the reactivation step -> ERROR: permission denied for function account_reactivate
+PASS 10  a signed-in browser cannot read the list of things to finish for someone -> ERROR: permission denied for function account_deactivation_blockers
+PASS 11  a browser cannot write a deactivation row directly -> ERROR: permission denied for table account_deactivations
+PASS 12  a seller hosting a live show is told to end it first -> {"ok": false, "blockers": ["live_show"]}
+PASS 13  a seller whose auction has a bid must wait for it to end -> {"ok": false, "blockers": ["auction_with_bids"]}
+PASS 14  the highest bidder in a running auction must wait -> {"ok": false, "blockers": ["leading_bid"]}
+PASS 15  a seller with a paid order not yet shipped must ship first -> {"ok": false, "blockers": ["orders_to_ship"]}
+PASS 16  none of those four was deactivated or recorded -> 0/0
+PASS 17  a shipped order, a cancelled order, an ended auction and a purchase still on its way do not stop the seller -> {}
+PASS 18  the seller deactivates: three items on sale are hidden -> {"ok": true, "already": false, "listings_hidden": 3}
+PASS 19  asking again changes nothing -> {"ok": true, "already": true}
+PASS 20  exactly one record of it exists, with the reason trimmed -> 1/taking a break
+PASS 21  anyone can see the account is deactivated -> true
+PASS 22  the member reads their own deactivation -> 1
+PASS 23  another member cannot read it or its history -> 0/0
+PASS 24  member search no longer finds the account -> 0
+PASS 25  short member search no longer finds the account -> 0
+PASS 26  searches still find everyone else -> 5
+PASS 27  a visitor sees none of the seller's items on sale; the ended auction stays as a record -> 0/1
+PASS 28  a member sees none of the seller's posts, others' posts stay -> 0/1
+PASS 29  a follower sees none of the seller's Stories -> 0
+PASS 30  a visitor sees none of the seller's posts or Stories -> 0/0
+PASS 31  the member still sees their own posts, Stories and items -> 2/1/5
+PASS 32  the Owner still sees the posts and Stories (moderation evidence) -> 2/1
+PASS 33  the buyer still reads their order from the deactivated seller -> 2
+PASS 34  the deactivated member still reads their own orders, bought and sold -> 3
+PASS 35  no order, post, Story, suspension, follow or item detail changed -> true
+PASS 36  the item the member had hidden themselves is not on the list to restore -> 3/false
+PASS 37  the permanent record cannot be changed -> ERROR: The deactivation record is permanent
+PASS 38  the permanent record cannot be removed -> ERROR: The deactivation record is permanent
+PASS 39  the seller comes back: the three items return to sale -> {"ok": true, "already": false, "listings_restored": 3, "listings_kept_hidden": false}
+PASS 40  asking again changes nothing -> {"ok": true, "already": true}
+PASS 41  the item the member had hidden themselves stays hidden -> private
+PASS 42  search, items, posts and Stories are back for everyone -> 1/4/2/1
+PASS 43  both steps are on the permanent record -> deactivated,reactivated
+PASS 44  a suspended seller can deactivate -> {"ok": true, "already": false, "listings_hidden": 1}
+PASS 45  the suspension is still active while deactivated -> true
+PASS 46  reactivating a suspended seller leaves the item hidden -> {"ok": true, "already": false, "listings_restored": 0, "listings_kept_hidden": true}
+PASS 47  the suspension is unchanged after coming back -> true/private
+PASS 48  a seller under a selling limit deactivates and comes back: the item is not returned to sale -> true/true
+PASS 49  that item is still hidden -> private
+PASS 50  the selling limit itself is unchanged -> true
+PASS 51  when a selling rule refuses the item on the way back, the member is still reactivated -> 1/true
+PASS 52  and the refused item stays hidden, with the reason on the record -> false/private/Items stay hidden: Seller is not allowed to list this item
+PASS 53  every order, post, Story, suspension and follow is still exactly as it was -> true
+PASS 54  one member stays deactivated for the switch-off check -> true
+PASS 55  switch-off puts both member searches back exactly as they run live
+PASS 56  switch-off: no new deactivation can be started -> ERROR: permission denied for function account_deactivate
+PASS 57  switch-off: the deactivated member and the whole record are kept -> 1/9
+PASS 58  switch-off: member search finds deactivated accounts again, as before the package -> 1
+PASS 59  switch-off: a deactivated member can still come back -> true
+PASS 60  switch-off: every order, post, Story, suspension and follow is still exactly as it was -> true
+PASS 61  applies cleanly again after a switch-off and deactivation works again -> true
+ALL 61 CHECKS PASSED

@@ -7,7 +7,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { createShow } from "@/lib/liveCreate";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { normalizeFlex } from "@/lib/flexPreferences";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -37,7 +38,7 @@ type ShowStream = {
 
 function ShowOff() {
   const { user, profile } = useAuth();
-  const { preferences } = useDiscoveryPreferences();
+  const { preferences, history: accountHistory, ready: accountReady } = useDiscoveryPreferences();
   const notifyActivity = useServerFn(notifyActivityFn);
   const tutorial = useTutorialMode();
   const nav = useNavigate();
@@ -55,6 +56,13 @@ function ShowOff() {
   // category is selected inline via TCG tag chips below — no separate popup
   const [tcgTags, setTcgTags] = useState<TcgTag[]>([]);
   const { triggerOnce } = useTour();
+  // The member's saved Flex Live preferences fill in the start screen until they change something themselves.
+  const formTouched = useRef(false);
+  useEffect(() => {
+    if (!accountReady || formTouched.current || !accountHistory.flex) return;
+    const saved = normalizeFlex(accountHistory.flex);
+    setIsPrivate(saved.audience === "private"); setTcgTags(saved.categories); setMature(saved.matureWarning);
+  }, [accountReady, accountHistory.flex]);
   useEffect(() => { triggerOnce("flex-welcome"); }, [triggerOnce]);
 
   useEffect(() => {
@@ -229,7 +237,7 @@ function ShowOff() {
                 <button
                   key={t.value}
                   type="button"
-                  onClick={() => setTcgTags((cur) => on ? cur.filter((x) => x !== t.value) : [...cur, t.value])}
+                  onClick={() => { formTouched.current = true; setTcgTags((cur) => on ? cur.filter((x) => x !== t.value) : [...cur, t.value]); }}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                 >
                   {t.emoji} {t.label}
@@ -244,14 +252,14 @@ function ShowOff() {
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setIsPrivate(false)}
+              onClick={() => { formTouched.current = true; setIsPrivate(false); }}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold ${!isPrivate ? "bg-primary text-primary-foreground" : "bg-muted"}`}
             >
               <Globe className="h-3.5 w-3.5" /> Public
             </button>
             <button
               type="button"
-              onClick={() => setIsPrivate(true)}
+              onClick={() => { formTouched.current = true; setIsPrivate(true); }}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold ${isPrivate ? "bg-primary text-primary-foreground" : "bg-muted"}`}
             >
               <Lock className="h-3.5 w-3.5" /> Private
@@ -301,7 +309,7 @@ function ShowOff() {
           </div>
 
           <label className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-3 text-xs">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--destructive)]" checked={mature} onChange={(e) => setMature(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--destructive)]" checked={mature} onChange={(e) => { formTouched.current = true; setMature(e.target.checked); }} />
             <span><span className="font-bold">Mature language warning (18+)</span><br /><span className="text-muted-foreground">Turn on if you might curse or talk about adult topics. Viewers see a warning before they join.</span></span>
           </label>
 

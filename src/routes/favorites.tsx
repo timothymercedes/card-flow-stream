@@ -1,3 +1,4 @@
+import { SavedListingAlertSwitch, useListingAlerts } from "@/components/SavedListingAlerts";
 import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -174,12 +175,12 @@ function MarketplaceSaved({ query, page, setPage, collections, collectionsReady,
   return <QueryState pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}><section className="mt-5">
     <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{tx("Saved Marketplace items")}</h2><p className="text-xs text-muted-foreground">Bookmarks are private; hearts on a listing are not public reactions.</p></div><span className="text-sm text-muted-foreground">{query.data?.total ?? 0}</span></div>
     {items.length === 0 ? <EmptySaved icon={Heart} title={tx("No saved Marketplace items yet")} text={tx("Use the heart on a Marketplace item to keep it here.")} to="/market" action="Browse Marketplace" />
-      : <div className="pb-product-grid">{items.map((item) => <SavedListingCard key={item.id} item={item} collections={collections} ready={collectionsReady} onToggle={onToggle} />)}</div>}
+      : <div className="pb-product-grid">{items.map((item) => <SavedListingCard key={item.id} item={item} collections={collections} ready={collectionsReady} onToggle={onToggle} alerts={alerts} />)}</div>}
     {(query.data?.total ?? 0) > 24 && <div className="mt-6 flex items-center justify-center gap-3"><Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{tx("Previous")}</Button><span className="text-sm">Page {page}</span><Button variant="outline" disabled={page * 24 >= (query.data?.total ?? 0)} onClick={() => setPage(page + 1)}>{tx("Next")}</Button></div>}
   </section></QueryState>;
 }
 
-function SavedListingCard({ item, collections, ready, onToggle }: { item: SavedListingEntry; collections: SavedCollection[]; ready: boolean; onToggle: (id: string, key: string) => void }) {
+function SavedListingCard({ item, collections, ready, onToggle, alerts }: { item: SavedListingEntry; collections: SavedCollection[]; ready: boolean; onToggle: (id: string, key: string) => void; alerts: { userId: string; choices: Record<string, boolean> } | null }) {
   const listing = item.listing;
   const key = savedItemKey("marketplace", item.id);
   if (!listing) return <article className="rounded-lg border border-border bg-card p-4"><h2 className="text-sm font-semibold">{tx("Listing unavailable")}</h2><p className="mt-2 text-xs text-muted-foreground">{tx("Private, deleted or restricted content is not shown.")}</p></article>;
@@ -191,7 +192,7 @@ function SavedListingCard({ item, collections, ready, onToggle }: { item: SavedL
       {listing.image_url ? <img src={listing.image_url} alt={listing.title} className="h-full w-full object-contain" loading="lazy" /> : <ImageIcon className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />}
       {state !== "available" && <span className="absolute bottom-2 left-2 rounded bg-muted px-3 py-1 text-xs font-bold text-foreground">{tx(AVAILABILITY_LABEL[state])}</span>}
     </div><div className="p-3 pb-0"><h2 className="line-clamp-2 min-h-10 break-words text-sm font-semibold">{listing.title}</h2><p className="mt-2 text-sm font-bold text-primary">${price.toFixed(2)}</p>{state !== "available" && <p className="mt-1 text-xs text-muted-foreground">Last listed price · {AVAILABILITY_LABEL[state].toLowerCase()}</p>}</div></Link>
-    <div className="px-3 pb-3"><CollectionPicker itemKey={key} label={listing.title} collections={collections} ready={ready} onToggle={onToggle} /></div>
+    <div className="px-3 pb-3"><CollectionPicker itemKey={key} label={listing.title} collections={collections} ready={ready} onToggle={onToggle} />{alerts && item.id in alerts.choices && <SavedListingAlertSwitch userId={alerts.userId} listingId={item.id} on={alerts.choices[item.id] !== false} />}</div>
   </article>;
 }
 

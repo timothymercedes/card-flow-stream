@@ -1,0 +1,49 @@
+PASS  1  the rehearsal starts from the two notice steps exactly as they run live
+PASS  2  LIVE DEFECT: a seller's new listing is refused when a member's wishlist matches it -> ERROR: Notification type wishlist_match is not allowed
+PASS  3  LIVE DEFECT: that listing was not created -> 0
+PASS  4  LIVE DEFECT: a saved-search match creates the listing but the alert is silently dropped -> 1
+PASS  5  LIVE DEFECT: the saved-search member received nothing -> 0
+PASS  6  the package applies twice without error
+PASS  7  repaired: the same listing is now created -> 1
+PASS  8  repaired: the wishlist member is told once -> 1 | listing: A card on your wishlist "Charizard" was just listed for $45. /market/70763afc-966c-4f45-97a8-7c48
+PASS  9  repaired: a saved-search match is delivered -> 1
+PASS 10  repaired: the saved-search member is told once -> 1 | listing: New match for "pikachu": Pikachu VMAX /market/c785e8e0-244d-4f8c-8fea-647699bf5f6a
+PASS 11  a second match within ten minutes does not alert again (unchanged live rule) -> 1
+PASS 12  still one saved-search alert -> 1
+PASS 13  a busy seller at the hourly notice limit can still list; the wishlist notice is skipped, not the listing -> 1
+PASS 14  the wishlist member still has exactly one alert -> 1
+PASS 15  every existing saved item starts with alerts on -> 17/17
+PASS 16  a member switches alerts off for one saved item -> true
+PASS 17  only that member's own row changed -> 1/true
+PASS 18  an item the member has not saved answers false and changes nothing -> false
+PASS 19  a visitor cannot use the switch -> ERROR: permission denied for function set_listing_alerts
+PASS 20  a member still cannot change saved items directly -> ERROR: permission denied for table listing_favorites
+PASS 21  a member cannot read the alert history -> ERROR: permission denied for table saved_listing_alerts
+PASS 22  the seller lowers a price from $20 to $15 -> 1
+PASS 23  the member who saved it is told, with both prices -> 1 | listing: Price drop: Blue Eyes first edition is now $15.00 (was $20.00) /market/00000000-0000-0000-0000-00
+PASS 24  the member who switched this item off is not told -> 0
+PASS 25  the member with notices off in Notification settings is not told -> 0
+PASS 26  the seller is never alerted about their own item -> 0
+PASS 27  lowering it again within six hours does not alert again -> 1
+PASS 28  still one alert for that member -> 1
+PASS 29  raising a price alerts nobody -> 1
+PASS 30  still one alert after the rise -> 1
+PASS 31  after six hours a new drop alerts again -> 1
+PASS 32  second alert shows the new prices -> 2 | listing: Price drop: Blue Eyes first edition is now $15.00 (was $20.00) /market/00000000-0000-0000-0000-00
+PASS 33  a lower Buy Now price on an auction alerts -> 1
+PASS 34  that alert names the Buy Now prices -> 3 | listing: Price drop: Blue Eyes first edition is now $15.00 (was $20.00) /market/00000000-0000-0000-0000-00
+PASS 35  a private item never alerts -> 1
+PASS 36  no alert for the private item -> 3
+PASS 37  the seller adds stock to a sold-out item -> 1
+PASS 38  members who saved it are told it is back (the second member also had the Buy Now alert) -> 4 | listing: Price drop: Blue Eyes first edition is now $15.00 (was $20.00) /market/00000000-0000-0000-0000-00
+PASS 39  adding more stock to an item that is already available alerts nobody -> 1
+PASS 40  still four alerts -> 4
+PASS 41  a seller at the hourly notice limit can still lower a price -> 20
+PASS 42  that alert was skipped and will be tried at the next drop (nothing recorded as sent) -> 4/0
+PASS 43  every alert is a kind the notice rules accept -> listing
+PASS 44  switch-off: a price drop no longer alerts -> 1/4
+PASS 45  switch-off: the per-item switch is closed -> ERROR: permission denied for function set_listing_alerts
+PASS 46  switch-off: saved items, their choices and the alert history are kept -> 17/1/true
+PASS 47  switch-off: sellers can still list when a wishlist matches (the repair stays) -> 1
+PASS 48  switched on again: the per-item switch works -> true
+ALL 48 CHECKS PASSED

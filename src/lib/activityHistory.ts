@@ -1,11 +1,12 @@
 import { normalizeDiscovery, type DiscoveryPreferences } from "./discoveryPreferences";
 import { normalizeCommunityActivity, type CommunityActivityPreferences } from "./communityActivity";
+import { normalizeFlex, type FlexPreferences } from "./flexPreferences";
 // "Your Activity" history kept privately per member and mirrored through the account sync engine.
 // Nothing here is readable by other members; account sync across devices waits for its own database approval.
 export const MAX_VIEWED = 30;
 export type ViewedKind = "product" | "store";
 export type ViewedEntry = { kind: ViewedKind; id: string; title: string; image: string | null; at: number };
-export type ActivityHistory = { tracking: boolean; viewed: ViewedEntry[]; discovery?: DiscoveryPreferences; communityActivity?: CommunityActivityPreferences };
+export type ActivityHistory = { tracking: boolean; viewed: ViewedEntry[]; discovery?: DiscoveryPreferences; communityActivity?: CommunityActivityPreferences; flex?: FlexPreferences };
 export const EMPTY_HISTORY: ActivityHistory = { tracking: true, viewed: [] };
 export const activityKey = (userId: string) => `pb-activity-${userId}`;
 
@@ -14,7 +15,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 /** Anything unreadable, oversized or unknown is dropped, so saved data can never break the page. */
 export function normalizeHistory(saved: unknown): ActivityHistory {
-  const s = (saved && typeof saved === "object" ? saved : {}) as { tracking?: unknown; viewed?: unknown; discovery?: unknown; communityActivity?: unknown };
+  const s = (saved && typeof saved === "object" ? saved : {}) as { tracking?: unknown; viewed?: unknown; discovery?: unknown; communityActivity?: unknown; flex?: unknown };
   const seen = new Set<string>(); const viewed: ViewedEntry[] = [];
   for (const raw of Array.isArray(s.viewed) ? s.viewed : []) {
     const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -25,7 +26,7 @@ export function normalizeHistory(saved: unknown): ActivityHistory {
     viewed.push({ kind: kind as ViewedKind, id, title, image: /^https:\/\//.test(image) ? image : null, at });
   }
   viewed.sort((a, b) => b.at - a.at);
-  return { tracking: s.tracking !== false, viewed: viewed.slice(0, MAX_VIEWED), ...(s.discovery ? { discovery: normalizeDiscovery(s.discovery) } : {}), ...(s.communityActivity ? { communityActivity: normalizeCommunityActivity(s.communityActivity) } : {}) };
+  return { tracking: s.tracking !== false, viewed: viewed.slice(0, MAX_VIEWED), ...(s.discovery ? { discovery: normalizeDiscovery(s.discovery) } : {}), ...(s.communityActivity ? { communityActivity: normalizeCommunityActivity(s.communityActivity) } : {}), ...(s.flex ? { flex: normalizeFlex(s.flex) } : {}) };
 }
 
 /** Records a view at the top; nothing is recorded while the member has history switched off. */

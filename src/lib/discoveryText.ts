@@ -1,4 +1,5 @@
 import { CALL_TEXT } from './callText';
+import { SETTINGS_TEXT } from './settingsText';
 
 /** Seven-language wording for discovery controls and recommendation explanations. */
 export const DISCOVERY_TEXT = {
@@ -252,4 +253,5 @@ export const DISCOVERY_TEXT = {
   "seller": ["vendedor", "vendeur", "Verkäufer", "vendedor", "販売者", "卖家"],
   "min": ["min", "min", "Min.", "min", "分", "分钟"],
   ...CALL_TEXT,
+  ...SETTINGS_TEXT,
 } as const;

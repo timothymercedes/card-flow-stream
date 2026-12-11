@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/useAuth";
 import { Toaster } from "@/components/ui/sonner";
+import { DeactivatedGate } from "@/components/DeactivatedGate";
 import { MascotTourProvider } from "@/components/MascotGuide";
 import { LegalGate } from "@/components/LegalGate";
 import "@/i18n";
@@ -130,6 +131,7 @@ function RootComponent() {
             <UploadManager />
             <RealtimeStatusBadge />
             <BidAnnouncer />
+            <DeactivatedGate />
             <Toaster position="top-center" />
           </PrivateCallProvider>
           </MascotTourProvider>

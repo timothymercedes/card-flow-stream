@@ -25,7 +25,8 @@ export const SETTINGS_GROUPS: readonly { key: SettingsGroupKey; title: string }[
   { key: "data", title: "Account and Data Management" },
 ];
 
-const soon = (note: string): SettingsTarget => ({ kind: "unavailable", note });
+/** For an entry that is listed before it is built: shown as unavailable, never as a working link. */
+export const soon = (note: string): SettingsTarget => ({ kind: "unavailable", note });
 const section = (s: string): SettingsTarget => ({ kind: "section", section: s });
 const page = (to: string): SettingsTarget => ({ kind: "page", to });
 
@@ -43,7 +44,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "community-activity", group: "experience", label: "Community activity sharing", summary: "Choose which public activities can become Community posts.", words: ["automatic", "activity", "share", "vault", "show", "seller", "achievement", "trade", "merchandise", "opt out"], target: section("community-activity") },
   { key: "notifications", group: "experience", label: "Notifications", summary: "Push, email and in-app alerts, and Quiet hours.", words: ["push", "email", "alerts", "quiet hours", "do not disturb", "sms", "text"], target: section("notifications") },
   { key: "messaging", group: "experience", label: "Messaging preferences", summary: "Read receipts and online status in Chat.", words: ["chat", "read receipts", "status", "dm", "message requests"], target: section("notifications") },
-  { key: "flex", group: "experience", label: "Flex Live preferences", summary: "Audience and invitation choices for Flex Live.", words: ["flex", "audience", "invite", "group live"], target: soon("Not available yet") },
+  { key: "flex", group: "experience", label: "Flex Live preferences", summary: "Your usual audience, categories and 18+ warning when you start a Flex Live.", words: ["flex", "audience", "public", "private", "category", "mature", "group live"], target: section("flex") },
   { key: "language", group: "experience", label: "Language", summary: "Choose the language PullBid Live uses.", words: ["english", "spanish", "español", "idioma", "translate"], target: section("language") },
   { key: "accessibility", group: "experience", label: "Accessibility", summary: "Larger text, high contrast, reduced motion and captions.", words: ["text size", "large text", "contrast", "motion", "captions", "gif autoplay", "animation"], target: section("accessibility") },
   { key: "tutorials", group: "experience", label: "Tutorials and guided tours", summary: "Replay walkthroughs you dismissed.", words: ["tour", "guide", "help", "onboarding", "mascot"], target: section("tutorials") },
@@ -61,7 +62,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "support", group: "safety", label: "Help and Support", summary: "Get answers or contact the support team.", words: ["help", "contact", "ticket", "faq", "question"], target: page("/support") },
 
   { key: "data-requests", group: "data", label: "Personal data requests", summary: "Ask for a copy of your personal data.", words: ["export", "download my data", "gdpr", "ccpa", "copy"], target: section("data-requests") },
-  { key: "deactivate", group: "data", label: "Account deactivation", summary: "Pause your account without deleting it.", words: ["deactivate", "pause", "disable", "take a break"], target: soon("Not available yet") },
+  { key: "deactivate", group: "data", label: "Account deactivation", summary: "Pause your account without deleting it.", words: ["deactivate", "pause", "disable", "take a break", "reactivate"], target: section("deactivate") },
   { key: "delete", group: "data", label: "Account deletion", summary: "Permanently delete your account, once open orders are settled.", words: ["delete", "remove account", "close account", "erase"], target: section("account") },
 ];
 
