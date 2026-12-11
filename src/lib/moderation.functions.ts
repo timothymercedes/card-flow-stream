@@ -11,6 +11,7 @@
  * Every mutation writes to admin_action_log (tamper-evident) and emits an
  * account_audit_log event via the log_account_event RPC.
  */
+import { OPEN_CASE_STATUSES, caseActionProblem, type ReportCase } from "./reportCases";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -257,6 +258,9 @@ export const updateReportStatusFn = createServerFn({ method: "POST" })
       .eq("id", data.reportId)
       .maybeSingle();
     if (!before) throw new Error("not_found");
+    // Conflict of interest, an already decided case, or a missing reason stops here.
+    const problem = caseActionProblem(context.userId, before as ReportCase, data.status, data.notes);
+    if (problem) throw new Error(problem);
 
     const patch: Record<string, unknown> = { status: data.status };
     if (data.notes) patch.resolution_notes = data.notes;
@@ -268,8 +272,11 @@ export const updateReportStatusFn = createServerFn({ method: "POST" })
       .from("moderation_reports")
       .update(patch as any)
       .eq("id", data.reportId)
+      // Only a case that is still open changes, so two staff members cannot both decide it.
+      .in("status", [...OPEN_CASE_STATUSES])
       .select()
       .maybeSingle();
+    if (!after) throw new Error("This case has already been decided.");
 
     await logAdmin({
       admin: context.userId,
@@ -292,6 +299,28 @@ export const updateReportStatusFn = createServerFn({ method: "POST" })
         details: { notes: data.notes },
       });
     }
+    return { ok: true };
+  });
+
+/** Staff take an open case for themselves; a case someone else holds can be taken over only by the Owner or an Administrator. */
+export const assignReportToMeFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ reportId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+    const { data: before } = await supabaseAdmin.from("moderation_reports").select("*").eq("id", data.reportId).maybeSingle();
+    if (!before) throw new Error("not_found");
+    const report = before as ReportCase;
+    if (context.userId === report.reporter_id || context.userId === report.subject_user_id) throw new Error("You are part of this case, so another staff member must handle it.");
+    if (!(OPEN_CASE_STATUSES as readonly string[]).includes(report.status)) throw new Error("This case has already been decided.");
+    if (report.assigned_admin_id && report.assigned_admin_id !== context.userId) {
+      const { data: lead } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "owner"]);
+      if (!lead?.length) throw new Error("This case is assigned to another staff member.");
+    }
+    const { data: after } = await supabaseAdmin.from("moderation_reports").update({ assigned_admin_id: context.userId, ...(report.status === "open" ? { status: "investigating" as const } : {}) })
+      .eq("id", data.reportId).in("status", [...OPEN_CASE_STATUSES]).select().maybeSingle();
+    if (!after) throw new Error("This case has already been decided.");
+    await logAdmin({ admin: context.userId, action: "report.assigned", table: "moderation_reports", id: data.reportId, ...(report.subject_user_id ? { subjectUserId: report.subject_user_id } : {}), before, after, reason: "Assigned to self" });
     return { ok: true };
   });
 

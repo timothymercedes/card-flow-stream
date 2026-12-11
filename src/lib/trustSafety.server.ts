@@ -220,3 +220,20 @@ export async function resolveSecurityAlerts(adminId: string, userId: string, not
   await db.from("admin_action_log").insert({ admin_id: adminId, action: "security_alerts_reviewed", target_table: "security_events", target_id: userId, subject_user_id: userId, reason: note }).then(() => undefined, () => undefined);
   return { resolved: (data ?? []).length };
 }
+
+/**
+ * Owner only: after a staff role was added or removed through the protected database step, record it in the
+ * administration history and tell the member. It first confirms the role really is (or is no longer) on the account,
+ * so nothing is recorded or announced for a change that did not happen.
+ */
+export async function recordStaffRoleChange(ownerId: string, targetId: string, role: "admin" | "moderator" | "support", change: "assigned" | "removed") {
+  const { data: mine } = await db.from("user_roles").select("role").eq("user_id", ownerId).eq("role", "owner");
+  if (!mine?.length) throw new Error("forbidden");
+  const { data: has } = await db.from("user_roles").select("role").eq("user_id", targetId).eq("role", role);
+  if ((change === "assigned") !== !!has?.length) throw new Error("The role change was not found on the account.");
+  const name = role === "admin" ? "Administrator" : role === "moderator" ? "Moderator" : "Support";
+  await db.from("admin_action_log").insert({ admin_id: ownerId, action: change === "assigned" ? "staff_role_assigned" : "staff_role_removed", target_table: "user_roles", target_id: targetId, subject_user_id: targetId, reason: `${name} role ${change} by the Owner`, after_state: { role, change } });
+  const body = change === "assigned" ? `You have been added to the PullBid Live team as ${name}. Open the Management Center to set your personal staff access code.` : `Your PullBid Live ${name} role has been removed. Your member account is unchanged.`;
+  await db.rpc("notify_user", { _user_id: targetId, _type: "system", _category: "system", _body: body, _link: change === "assigned" ? "/admin" : "/settings" }).then(() => undefined, () => undefined);
+  return { ok: true };
+}

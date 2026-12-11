@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PERF_KIND_MEANING, perfKindName } from "@/lib/perfKinds";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -132,7 +133,7 @@ function AdminPerformance() {
                 {summary.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-muted-foreground">No data in window.</td></tr>}
                 {summary.map((s) => (
                   <tr key={s.kind} className="border-t border-border">
-                    <td className="py-1 font-bold">{s.kind}</td>
+                    <td className="py-1 font-bold">{perfKindName(s.kind)}<span className="block text-[10px] font-normal text-muted-foreground">{s.kind}</span></td>
                     <td className="text-center">{fmt(s.request_count)}</td>
                     <td className={`text-center ${Number(s.error_count) > 0 ? "text-destructive font-bold" : ""}`}>{fmt(s.error_count)}</td>
                     <td className="text-center">{fmt(s.p50_ms)}</td>
@@ -144,6 +145,11 @@ function AdminPerformance() {
               </tbody>
             </table>
           </div>
+          <details className="mt-3 text-xs" data-testid="perf-meanings">
+            <summary className="cursor-pointer font-semibold">What these figures mean</summary>
+            <p className="mt-2 text-muted-foreground">p50 is the typical time; p95 means 95 of every 100 were this fast or faster; times are in milliseconds (1000 = one second).</p>
+            <dl className="mt-2 space-y-1.5">{summary.map((s) => PERF_KIND_MEANING[s.kind] && <div key={s.kind}><dt className="font-semibold">{PERF_KIND_MEANING[s.kind]!.name}</dt><dd className="text-muted-foreground">{PERF_KIND_MEANING[s.kind]!.meaning}</dd></div>)}</dl>
+          </details>
         </Card>
 
         {/* Slow routes */}

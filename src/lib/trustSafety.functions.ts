@@ -86,3 +86,12 @@ export const resolveSecurityAlertsFn = createServerFn({ method: "POST" })
     const { resolveSecurityAlerts } = await import("./trustSafety.server");
     return resolveSecurityAlerts(context.userId, data.userId, data.note);
   });
+
+/** Owner only: record a staff role change in the administration history and notify the member. */
+export const recordStaffRoleChangeFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), role: z.enum(["admin", "moderator", "support"]), change: z.enum(["assigned", "removed"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { recordStaffRoleChange } = await import("./trustSafety.server");
+    return recordStaffRoleChange(context.userId, data.userId, data.role, data.change);
+  });

@@ -1,6 +1,7 @@
 import { StaffCodeGate } from "@/components/security/StaffCodeGate";
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { ManagementDashboard } from "@/components/admin/ManagementDashboard";
+import { TeamDirectory } from "@/components/admin/TeamDirectory";
 import { StaffTrainingCenter } from "@/components/admin/StaffTrainingCenter";
 import { isDisputeClosedForParties, isMissingRpc, planLifecycleTransition } from "@/lib/disputeWorkflow";
 import { z } from "zod";
@@ -827,63 +828,9 @@ function Admin() {
 
         {tab === "roles" && isAdmin && (
           <div className="space-y-3">
-            <div className="pb-panel p-4 space-y-2">
-              <p className="flex items-center gap-2 text-sm font-bold"><UserCog className="h-4 w-4" /> Assign role</p>
-              <AdminUserPicker value={roleForm.username} onChange={(username) => setRoleForm({ ...roleForm, username })} />
-              <select value={roleForm.role} onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value as Role })}
-                className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none">
-                {isOwner && <option value="admin">Admin</option>}
-                <option value="moderator">Moderator</option>
-                <option value="support">Support</option>
-              </select>
-              <button onClick={assignRole} className="w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">Grant role</button>
-              <p className="text-[10px] text-muted-foreground">
-                {isOwner ? "As owner you can grant admin, moderator, or support." : "Admins can grant moderator and support. Only the owner can grant admin."}
-              </p>
-            </div>
-            <div className="space-y-2">
-              {roles.map((r) => (
-                <div key={`${r.user_id}-${r.role}`} className="flex items-center justify-between pb-panel p-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${ROLE_BADGES[r.role]}`}>
-                      {r.role === "owner" && <Crown className="h-3 w-3" />} {r.role}
-                    </span>
-                    <div className="min-w-0">
-                      {r.username ? (
-                        <Link to="/@{$username}" params={{ username: r.username }} aria-label={`Open @${r.username}'s profile`}
-                          className="block truncate text-xs font-bold text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:text-primary hover:decoration-primary focus-visible:text-primary">
-                          @{r.username}
-                        </Link>
-                      ) : (
-                        <p className="truncate text-xs font-bold text-muted-foreground" title={r.user_id}>
-                          {profilesUnavailable ? "Profile couldn't load" : "No profile found"} · {r.user_id.slice(0, 8)}
-                        </p>
-                      )}
-                      <p className="truncate text-[10px] text-muted-foreground">{formatAssigned(r.created_at)}</p>
-                    </div>
-                  </div>
-                  <button onClick={() => setActivityFor(r)} className="ml-auto mr-2 shrink-0 rounded-lg bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary">View activity →</button>
-                  {isOwner && <button onClick={() => { setSheetFor(r.user_id); setTab("timesheets"); }} className="mr-2 inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-2 py-1 text-[10px] font-bold text-foreground"><Clock className="h-3 w-3" /> Timesheet</button>}
-                  {r.role !== "owner" && (isOwner || r.role !== "admin") && (
-                    <button onClick={() => removeRole(r.user_id, r.role)}
-                      className="rounded-lg bg-destructive/20 p-1.5 text-destructive" title="Remove role">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {rolesListState === "loading" && roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground" role="status">Loading team roles…</p>}
-              {rolesListState === "error" && (
-                <div role="alert" className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
-                  Team roles couldn't load. <button onClick={() => void loadRoles()} className="font-bold underline">Try again</button>
-                </div>
-              )}
-              {profilesUnavailable && rolesListState === "ready" && (
-                <div role="alert" className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-                  Some profile names couldn't load, so their links are unavailable. <button onClick={() => void loadRoles()} className="font-bold underline">Try again</button>
-                </div>
-              )}
-              {rolesListState === "ready" && roles.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No role assignments.</p>}
+            <TeamDirectory rows={roles} state={rolesListState} viewer={{ id: user.id, roles: myRoles }} suspendedIds={new Set(suspensions.filter((x: any) => x.active && (!x.expires_at || Date.parse(x.expires_at) > Date.now())).map((x: any) => x.user_id))}
+              onChanged={() => void loadRoles()} onActivity={(r) => setActivityFor(r as typeof activityFor)} onTimesheet={(id) => { setSheetFor(id); setTab("timesheets"); }} onRetry={() => void loadRoles()} />
+            <div>
               <StaffActivityDrawer staff={activityFor} onOpenChange={(o) => { if (!o) setActivityFor(null); }} />
             </div>
             {isOwner && <OwnerTimesheetsPanel compact onOpenFull={() => setTab("timesheets")} />}
