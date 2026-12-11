@@ -59,6 +59,15 @@ export function categoryKey(category: string | null | undefined): string {
   return CATEGORY_BY_NAME.get(compact(category ?? "")) ?? "other";
 }
 
+/**
+ * The category that the typed words name ("pokemon", "Pokémon", "one piece", "mtg"), or undefined.
+ * Words that name no category, and the catch-all "other", are left to the ordinary text search.
+ */
+export function categoryNamedBy(words: string | null | undefined): string | undefined {
+  const key = CATEGORY_BY_NAME.get(compact(words ?? ""));
+  return key && key !== "other" ? key : undefined;
+}
+
 /** The stored key for a category name, or the name unchanged when it is not one of the collectible categories. */
 export function storedCategory(category: string | null | undefined): string | null {
   const name = (category ?? "").trim();

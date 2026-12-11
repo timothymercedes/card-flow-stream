@@ -1261,3 +1261,11 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Shipping shortfall: automatic return of an over-recovered amount — offset other amounts owed first, rest to the seller's next earnings release (Owner's rule Dec 11 14:47 UTC); isolated package + rehearsal
 - [x] Dec 11 third pass: Flex Live preferences (live, account-synced); account deactivation, Saved Center alerts, typo-tolerant search packages (isolated, awaiting approval)
 - [ ] Wire the earnings-release code to recover_seller_debt (debts + credits) on the team test project; deactivated notice on public profile; trade/auction saved alerts; trigram index before the catalogue grows
+
+## Management Center and Universal Search (Dec 11 2026)
+- [x] Marketplace category scroll behaviour (WP2-10)
+- [x] Category-name search without accents in Marketplace (WP2-1, app side)
+- [ ] Universal search page: working top search, sections like Home, relevance, compact empty states (WP2-4..9)
+- [ ] Required classification on listings and Vault items; searchable details on existing records (WP2-2/3)
+- [ ] Management Center: sidebar, departments, case workspace, member profile, Finance Center, Team, Security, Performance, Training (WP1-1..10)
+- [ ] Management access protection and automatic management following (WP1-11/12) — database changes, need approval to apply

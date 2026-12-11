@@ -586,3 +586,13 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 | Single cards follow card shipping rates, no typed amount (editor and Vault sale) | Completed and verified; published |
 | Shipping Reserve dashboard | Published in its safe state (dashes, no withdrawals); figures wait on the shipping records |
 | Pre-existing failing tests: collectionSecurity (2), privateFlexPlayback (1, depends on a signing setting present here) | In progress — unrelated to this batch |
+
+## Dec 11 2026 — Management Center and Universal Search directive (docs/development/management-center-universal-search-directive.md)
+
+| Item | Status |
+| --- | --- |
+| WP2-10 Marketplace category navigation and scroll (no jump to top, glide to results from the hero, steady when switching or clearing, place restored on return from an item) | Completed and verified (desktop + phone, every category); not yet published |
+| WP2-1 Marketplace hero search: a category name finds its listings with or without accents ("pokemon" = "Pokémon"), for every category | Completed and verified in Marketplace; the database search itself still compares accents exactly (correction belongs in the prepared search package, needs approval) |
+| WP2-2/3 Required classification and existing-record searchability | In progress — not started |
+| WP2-4..9 Universal search (working top search on the results page, section layout, relevance, presentation, privacy) | In progress — not started |
+| WP1-1..12 Management Center redesign (departments, cases, member profiles, Finance Center, Team, attendance, Security, Performance, Training, access protection, automatic management following) | In progress — not started; items 11 and 12 need database changes and separate approval before going live |

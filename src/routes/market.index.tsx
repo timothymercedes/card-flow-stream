@@ -28,7 +28,7 @@ import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 import { interleaveBoosts, type BoostCandidate } from "@/lib/listingBoosts";
 import { trendingMarketOrder, useTrendingMarket } from "@/components/HomeRows";
 import { useExpiryTick } from "@/components/PromoCountdown";
-import { HERO_TILES, TRADING_CARD_CATEGORIES, categoryKey, heroTile, inCategories } from "@/lib/homeHeroLinks";
+import { HERO_TILES, TRADING_CARD_CATEGORIES, categoryKey, categoryNamedBy, heroTile, inCategories } from "@/lib/homeHeroLinks";
 import { MarketBazaarShelf } from "@/components/MarketBazaarShelf";
 import { BAZAAR_DEPT } from "@/components/DepartmentChoiceDialog";
 import { BAZAAR_DEPARTMENTS, type BazaarDepartment } from "@/lib/bazaarDepartments";
@@ -93,7 +93,14 @@ function Market() {
   async function readMarket() {
     if (noMarketDepartment) return { items: [] as any[], total: 0, closeMatches: false };
     const sent = { ...filters, ...(tile?.type ? { type: tile.type } : {}), sort };
-    if (!groupKeys) return searchMarketplace(q, department, sent, page);
+    if (!groupKeys) {
+      const typed = await searchMarketplace(q, department, sent, page);
+      // Words that name a category ("pokemon" for Pokémon) also bring that category's listings, whatever their titles say.
+      const named = page === 1 && (department === 'all' || department === 'collectibles') ? categoryNamedBy(q) : undefined;
+      if (!named) return typed;
+      const more = (await searchMarketplace('', 'collectibles', sent, 1, 60)).items.filter((l) => inCategories(l, [named]) && !typed.items.some((t) => t.id === l.id));
+      return { items: [...typed.items, ...more], total: typed.total + more.length, closeMatches: typed.closeMatches };
+    }
     // A category group is read in up to three batches of the department and narrowed by meaning.
     const all: any[] = [];
     for (let batch = 1; batch <= 3; batch++) {

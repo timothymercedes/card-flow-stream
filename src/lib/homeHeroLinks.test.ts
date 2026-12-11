@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HERO_TILES, TRADING_CARD_CATEGORIES, categoryKey, heroTile, inCategories, storedCategory } from "./homeHeroLinks";
+import { HERO_TILES, TRADING_CARD_CATEGORIES, categoryKey, categoryNamedBy, heroTile, inCategories, storedCategory } from "./homeHeroLinks";
 import { SHOPPING_DEPARTMENTS } from "./categoryShoppingConfig";
 import { BAZAAR_DEPARTMENTS } from "./bazaarDepartments";
 import { LISTING_CATEGORIES } from "./listingCategories";
@@ -53,5 +53,19 @@ describe("Marketplace hero category tiles", () => {
   it("More clears the category", () => {
     expect(heroTile("more")).toBeUndefined();
     expect(heroTile(undefined)).toBeUndefined();
+  });
+});
+
+describe("words that name a category", () => {
+  it("treats a category name the same with or without its accent or capitals", () => {
+    expect(categoryNamedBy("pokemon")).toBe("pokemon");
+    expect(categoryNamedBy("Pokémon")).toBe("pokemon");
+    expect(categoryNamedBy("  POKEMON ")).toBe("pokemon");
+  });
+  it("leaves ordinary words to the text search", () => {
+    expect(categoryNamedBy("Dragonite")).toBeUndefined();
+    expect(categoryNamedBy("nike")).toBeUndefined();
+    expect(categoryNamedBy("other")).toBeUndefined();
+    expect(categoryNamedBy("")).toBeUndefined();
   });
 });
