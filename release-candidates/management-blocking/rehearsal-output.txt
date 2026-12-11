@@ -1,0 +1,30 @@
+PASS  1  the rehearsal starts from the blocking and staff-area steps exactly as they run live
+PASS  2  B0 before the change a member cannot block a staff member (the live rule)
+PASS  3  B00 and before the change the official account could be blocked (the gap this closes)
+PASS  4  the package applies twice without error
+PASS  5  K1 a member can block a staff member's personal account
+PASS  6  K2 a member can block a Moderator's personal account
+PASS  7  K3 the official PullBid Live account cannot be blocked
+PASS  8  K4 nobody can block themself
+PASS  9  K5 members still block each other
+PASS 10  K6 a member cannot create a block in someone else's name
+PASS 11  K7 outside the staff area the blocked Administrator does not see the member's posts
+PASS 12  K8 and the member does not see that Administrator's personal posts
+PASS 13  K9 another signed-in session of the same Administrator (not unlocked) is still blocked
+PASS 14  K10 working in the staff area, the Administrator sees the member's public post despite the block
+PASS 15  K11 but never the member's private post: the block is waived, privacy is not
+PASS 16  K12 the same holds for a Moderator at work
+PASS 17  K13 a member with a stray unlock record but no staff role gets no waiver
+PASS 18  K14 the official account's posts are visible to everyone
+PASS 19  K15 members without any block see each other as before
+PASS 20  K16 private messages between the member and that Administrator's personal account are blocked both ways
+PASS 21  K17 an official case notice from that Administrator still reaches the member
+PASS 22  K18 the member still cannot send official notices back
+PASS 23  K19 a suspended Administrator loses the waiver at once, even with a leftover unlock record
+PASS 24  K20 the block records are all still there
+PASS 25  K21 guests cannot ask whether an account is official
+PASS 26  X1 after switch-off blocking a staff member is refused again, as before
+PASS 27  X2 no block record was removed by switching off
+PASS 28  X3 the two steps are byte-for-byte the earlier live ones
+PASS 29  X4 the added step is gone
+ALL 29 CHECKS PASSED

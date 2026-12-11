@@ -1359,6 +1359,20 @@
       "when": 1797013227374,
       "tag": "0193_listing_category_names_to_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1797014687067,
+      "tag": "0194_management_blocking_personal_vs_official",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797014721108,
+      "tag": "0195_performance_lookups_bazaar",
+      "breakpoints": true
     }
   ]
 }

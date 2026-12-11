@@ -12,6 +12,7 @@ import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 import { CorrectionHistoryRow } from "./TimeCorrectionCards";
 import { LifetimeHoursCard } from "./LifetimeHoursCard";
 import { IdleReport, ShiftIdle } from "./IdleTimeParts";
+import { ShiftAttentionList } from "./ShiftAttention";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
 
 const pad = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" });
@@ -183,6 +184,7 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
         <p className="text-xs text-muted-foreground">Hours are clocked time minus breaks, from the recorded clock only. All times are Eastern Time.</p>
       </section>
 
+      <ShiftAttentionList shifts={shifts} now={now} showPerson={false} mine={you && scope === "mine"} />
       <LifetimeHoursCard staffId={scope === "team" ? person.id : null} you={you} weekWorking={base.data && !failed ? sumDays(baseRows, thisMonday, today).working : null} monthWorking={base.data && !failed ? monthSum.working : null} />
 
       <IdleReport rows={baseRows} staffId={scope === "team" ? person.id : null} today={today} thisMonday={thisMonday} thisMonth={thisMonth} baseFrom={baseFrom} />

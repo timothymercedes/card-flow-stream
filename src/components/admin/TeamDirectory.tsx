@@ -11,6 +11,7 @@ import { AdminUserPicker } from './AdminUserPicker';
 import { recordStaffRoleChangeFn } from '@/lib/trustSafety.functions';
 import { ASSIGNABLE_ROLES, ROLE_NAME, filterStaff, roleChangeProblem, rolePermissions, staffDirectory, type RoleRow, type StaffMember } from '@/lib/teamDirectory';
 import type { StaffRole } from '@/lib/staffPortal';
+import { getStaffCaseLoadFn } from '@/lib/ticketCases.functions';
 
 type Assignable = 'admin' | 'moderator' | 'support';
 const field = 'h-11 rounded-lg border border-border bg-card px-3 text-sm outline-hidden focus-visible:border-primary';
@@ -61,6 +62,10 @@ export function TeamDirectory({ rows, state, viewer, suspendedIds, onChanged, on
     finally { setBusy(false); }
   }
 
+  // Reports and support tickets each staff member holds or has finished, from the case records themselves.
+  const loadCaseLoad = useServerFn(getStaffCaseLoadFn);
+  const caseLoad = useQuery({ queryKey: ['staff-case-load'], queryFn: () => loadCaseLoad(), enabled: isOwner, staleTime: 60_000, retry: false });
+
   return (
     <div className="space-y-4" data-testid="team-directory">
       <div className="flex flex-wrap items-center gap-2">
@@ -99,6 +104,13 @@ export function TeamDirectory({ rows, state, viewer, suspendedIds, onChanged, on
                         {isOwner && <Button asChild variant="outline" size="sm"><Link to="/admin/owner/staff-activity">Access codes and sessions</Link></Button>}
                         <Button asChild variant="outline" size="sm"><Link to="/admin" search={{ tab: 'suspensions' }}>{m.suspended ? 'Restore access (Restrictions)' : 'Suspend access (Restrictions)'}</Link></Button>
                       </div>
+                      {isOwner && (
+                        <dl className="grid grid-cols-3 gap-2" data-testid="staff-case-load">
+                          {([['Open cases held', caseLoad.data?.load[m.userId]?.assignedOpen], ['Completed (30 days)', caseLoad.data?.load[m.userId]?.completed30], ['Escalated (30 days)', caseLoad.data?.load[m.userId]?.escalated30]] as const).map(([label, n]) => (
+                            <div key={label} className="rounded-lg bg-muted p-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-base font-bold">{caseLoad.data ? (n ?? 0) : '—'}</dd></div>
+                          ))}
+                        </dl>
+                      )}
                       <details><summary className="cursor-pointer font-medium">What {ROLE_NAME[m.top]} can open</summary>
                         <ul className="mt-2 space-y-1 text-muted-foreground">{rolePermissions(m.top).map((p) => <li key={p.department}><span className="font-medium text-foreground">{p.department}:</span> {p.tools.join(', ')}</li>)}</ul></details>
                       {editable && (

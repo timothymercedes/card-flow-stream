@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { getSecurityAlertsFn, resolveSecurityAlertsFn } from '@/lib/trustSafety.functions';
-import { eventLabel, filterInvestigations } from '@/lib/signInAlerts';
+import { eventLabel, filterInvestigations, groupSessions, type SecurityEvent } from '@/lib/signInAlerts';
 import { Button } from '@/components/ui/button';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const tone = (level: string) => (level === 'critical' || level === 'high' ? 'bg-destructive/15 text-destructive' : level === 'medium' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground');
+const line = (e: SecurityEvent) => `${eventLabel(e.event)}${e.country ? ` (${e.country})` : ''}${e.status === 'resolved' ? ' · reviewed' : ''}`;
 const field = 'h-11 rounded-lg border border-border bg-card px-3 text-sm outline-hidden focus-visible:border-primary';
 
 /**
@@ -62,9 +63,19 @@ export function SecurityAlertsPanel() {
                     <div className="space-y-3 border-t border-border px-4 py-4 text-sm">
                       <p>{Object.entries(i.kinds).map(([k, n]) => `${n} × ${eventLabel(k).toLowerCase()}`).join(' · ')}</p>
                       {i.context && <p className="text-muted-foreground">Behind these alerts: {i.context.devices} device records, {i.context.browsers} {i.context.browsers === 1 ? 'kind of browser' : 'kinds of browser'} and {i.context.networks} {i.context.networks === 1 ? 'network' : 'networks'}. Many device records on few browsers and networks usually means new browser sessions (private windows, cleared browser data or preview windows), not many people.</p>}
-                      <ol className="max-h-64 space-y-1 overflow-y-auto rounded-lg bg-background p-3 text-xs">
-                        {i.events.map((e) => <li key={e.id} className="flex flex-wrap justify-between gap-x-3"><span>{eventLabel(e.event)}{e.country ? ` (${e.country})` : ''}{e.status === 'resolved' ? ' · reviewed' : ''}</span><time dateTime={e.created_at} className="text-muted-foreground">{when(e.created_at)}</time></li>)}
-                      </ol>
+                      <ul className="max-h-80 space-y-1 overflow-y-auto rounded-lg bg-background p-3 text-xs" data-testid="alert-sessions">
+                        {groupSessions(i.events).map((g) => g.total === 1 ? (
+                          <li key={g.events[0]!.id} className="flex flex-wrap justify-between gap-x-3 py-0.5"><span>{line(g.events[0]!)}</span><time dateTime={g.events[0]!.created_at} className="text-muted-foreground">{when(g.events[0]!.created_at)}</time></li>
+                        ) : (
+                          <li key={g.session}>
+                            <details>
+                              <summary className="flex cursor-pointer flex-wrap justify-between gap-x-3 py-0.5"><span className="font-medium">{g.total} alerts from the same browser on the same network{g.open ? ` · ${g.open} to review` : ' · reviewed'}</span><span className="text-muted-foreground">{when(g.firstAt)} to {when(g.lastAt)}</span></summary>
+                              <ol className="ml-3 mt-1 space-y-0.5 border-l border-border pl-3">{g.events.map((e) => <li key={e.id} className="flex flex-wrap justify-between gap-x-3"><span>{line(e)}</span><time dateTime={e.created_at} className="text-muted-foreground">{when(e.created_at)}</time></li>)}</ol>
+                            </details>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-xs text-muted-foreground">Alerts are grouped only when both the browser and the network match earlier sign-ins on this account; a shared network alone never groups or trusts a device.</p>
                       {i.total > i.events.length && <p className="text-xs text-muted-foreground">Showing the latest {i.events.length} of {i.total}. All remain on record.</p>}
                       {i.open > 0 && (
                         <div className="space-y-2">

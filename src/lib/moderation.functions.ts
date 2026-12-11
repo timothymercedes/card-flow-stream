@@ -17,6 +17,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isMissingRpc, planLifecycleTransition } from "./disputeWorkflow";
+import { disputeActionProblem, type DisputeCase } from "./disputeCases";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -380,6 +381,10 @@ export const updateDisputeLifecycleFn = createServerFn({ method: "POST" })
       .eq("id", data.disputeId)
       .maybeSingle();
     if (!before) throw new Error("not_found");
+    // A staff member who is a party to the dispute cannot act on it, a closed dispute is not decided again, and a
+    // deciding step needs a written reason. The workflow functions below still apply every dispute and appeal rule.
+    const refusal = disputeActionProblem(context.userId, before as unknown as DisputeCase, data.lifecycle, data.notes);
+    if (refusal) throw new Error(refusal);
 
     // V7: every change runs as the signed-in staff member through the workflow
     // functions, which re-check role, decision, appeal and closure rules.

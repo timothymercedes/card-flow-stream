@@ -7,6 +7,7 @@ import {
   runReconciliationCheckFn,
 } from "@/lib/moderation.functions";
 import { UserLink } from "./UserLink";
+import { DISPUTE_REASON_REQUIRED, DISPUTE_STAGE_LABEL, MIN_DISPUTE_REASON, disputeNumber } from "@/lib/disputeCases";
 import { AdminUserDossier } from "./AdminUserDossier";
 
 const LIFECYCLES = [
@@ -46,11 +47,13 @@ export function AdminDisputesQueue() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifecycle]);
 
-  async function transition(id: string, to: (typeof LIFECYCLES)[number]) {
-    const notes = prompt(`Notes for ${to}? (optional)`) ?? undefined;
+  const [step, setStep] = useState<{ id: string; to: (typeof LIFECYCLES)[number] } | null>(null);
+  const [reason, setReason] = useState("");
+  async function transition(id: string, to: (typeof LIFECYCLES)[number], notes?: string) {
     try {
-      await update({ data: { disputeId: id, lifecycle: to, notes } });
-      toast.success(`Dispute → ${to}`);
+      await update({ data: { disputeId: id, lifecycle: to, ...(notes?.trim() ? { notes: notes.trim() } : {}) } });
+      toast.success(`${disputeNumber(id)}: ${DISPUTE_STAGE_LABEL[to] ?? to}`);
+      setStep(null); setReason("");
       refresh();
     } catch (e: any) {
       toast.error(e.message ?? "Failed");
@@ -95,9 +98,13 @@ export function AdminDisputesQueue() {
           {rows.map((r) => (
             <li key={r.id} className="border rounded-lg p-3 text-xs space-y-1 bg-card">
               <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold">{disputeNumber(r.id)}</span>
                 <span className="px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-700 text-[10px]">
-                  {r.lifecycle_status}
+                  {DISPUTE_STAGE_LABEL[r.lifecycle_status] ?? r.lifecycle_status}
                 </span>
+                {(r.buyer_appeal_count > 0 || r.seller_appeal_count > 0) && <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">Appeals: buyer {r.buyer_appeal_count ?? 0} · seller {r.seller_appeal_count ?? 0}</span>}
+                {r.payout_held && <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">Payout held</span>}
+                {r.investigation_active && <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">Investigation open</span>}
                 <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">{r.status}</span>
                 {r.amount_cents && (
                   <span className="text-[10px]">${(r.amount_cents / 100).toFixed(2)}</span>
@@ -135,13 +142,21 @@ export function AdminDisputesQueue() {
                   .map((s) => (
                     <button
                       key={s}
-                      onClick={() => transition(r.id, s)}
-                      className="px-2 py-0.5 border rounded hover:bg-muted text-[10px]"
+                      onClick={() => ((DISPUTE_REASON_REQUIRED as readonly string[]).includes(s) ? (setStep(step?.id === r.id && step?.to === s ? null : { id: r.id, to: s }), setReason("")) : transition(r.id, s))}
+                      className={`px-2 py-0.5 border rounded hover:bg-muted text-[10px] ${step?.id === r.id && step?.to === s ? "bg-primary text-primary-foreground" : ""}`}
                     >
-                      {s.replace(/_/g, " ")}
+                      {DISPUTE_STAGE_LABEL[s] ?? s.replace(/_/g, " ")}
                     </button>
                   ))}
               </div>
+              {step && step.id === r.id && (
+                <div className="mt-2 space-y-2 rounded-lg bg-muted p-2">
+                  <label className="block"><span className="mb-1 block font-semibold">Reason for “{DISPUTE_STAGE_LABEL[step.to] ?? step.to}” (required, kept on record, staff only)</span>
+                    <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={2000} className="w-full rounded border border-border bg-background p-2 text-xs" /></label>
+                  <button disabled={reason.trim().length < MIN_DISPUTE_REASON} onClick={() => transition(r.id, step.to, reason)} className="rounded bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground disabled:opacity-50">Confirm</button>
+                </div>
+              )}
+              <p className="text-[10px] text-muted-foreground">Response periods, evidence deadlines, appeals and the Owner’s final decision are enforced by the dispute rules themselves; a step they do not allow is refused.</p>
             </li>
           ))}
           {rows.length === 0 && <li className="text-xs text-muted-foreground">No disputes.</li>}

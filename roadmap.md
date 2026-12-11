@@ -1271,5 +1271,9 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Existing listing category correction (WP2-3) — prepared in release-candidates/listing-searchability, needs approval
 - [x] Management Center frame, 17 departments, dashboard, Finance workspaces, security alerts by account, Training Center (WP1-1/2/5/8/10) — dashboard, training and security alerts still to be seen by the Owner behind the personal code
 - [ ] Case workspace with assignment and statuses (WP1-3), member profile sections (WP1-4), guided Add Staff (WP1-6), attendance improvements (WP1-7), Performance measurements (WP1-9)
-- [ ] Management access protection and automatic management following (WP1-11/12) — prepared in release-candidates/management-access (53 checks), needs approval to apply; then wire the app
+- [x] Management access protection, Owner-only staff roles/suspensions and automatic management following — applied live Dec 11 2026 (0192, 80 checks).
+- [x] Category correction (0193), corrected blocking rules (0194, 29 checks), Bazaar speed lookups (0195) — applied live Dec 11 2026.
+- [x] Portal named by role; device alert grouping; attendance reminders and shifts to check; page-change connections 34 → 11, requests 66 → 33.
+- [x] Support ticket case workspace, dispute conflict rule and written reasons, member activity summary, per-staff case counts — built and rule-tested; signed-in screen check behind the staff code still to do.
+- [ ] Trace slow first loads on /vault/discover, /market, /my-listings; Bazaar title search lookup; production figures after publishing.
 - [ ] Owner decision: may members block a staff member's personal account (live rule today: never)

@@ -11,6 +11,7 @@ import { decideTimeCorrection, getOwnerTimesheets, getTimeReviewers, setTimeRevi
 import { CorrectionDecision, CorrectionHistoryRow, staffName as who } from "./TimeCorrectionCards";
 import { PersonalTimeDashboard } from "./PersonalTimeDashboard";
 import { TeamIdleReport } from "./IdleTimeParts";
+import { TeamShiftsToCheck } from "./ShiftAttention";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, clockStateLabel, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
 import { STAFF_ROLES, dayRange, easternDateTime, easternDayLabel, easternWeekStart, formatHM, isTestRecord, TEST_RECORD_NOTE, monthFirstDay, monthLabel, monthLastDay, personLabel, shiftMonth, sumDays, weekDays, type Person } from "@/lib/staffTimesheet";
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
@@ -132,11 +133,13 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
   return (
     <div className="space-y-4 sm:space-y-5">
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
-        <TimeStat testId="team-today" icon={Clock} label="Team hours today" value={formatHM(sumDays(rows, today, today).working)} />
-        <TimeStat testId="team-week" icon={CalendarDays} label="Team hours this week" value={formatHM(sumDays(rows, thisMonday, today).working)} hint="Monday to Sunday" />
-        <TimeStat testId="team-month" icon={CalendarRange} label="Team hours this month" value={formatHM(sumDays(rows, monthFirstDay(thisMonth), today).working)} hint={monthLabel(thisMonth, true)} />
+        <TimeStat testId="team-today" icon={Clock} label="All staff combined · today" hint="Every staff member added together" value={formatHM(sumDays(rows, today, today).working)} />
+        <TimeStat testId="team-week" icon={CalendarDays} label="All staff combined · this week" value={formatHM(sumDays(rows, thisMonday, today).working)} hint="Added together · Monday to Sunday" />
+        <TimeStat testId="team-month" icon={CalendarRange} label="All staff combined · this month" value={formatHM(sumDays(rows, monthFirstDay(thisMonth), today).working)} hint={`Added together · ${monthLabel(thisMonth, true)}`} />
         <TimeStat testId="team-now" icon={Users} label="Currently clocked in" value={String(count("in"))} hint={<>{count("break")} on break · {count("out")} clocked out · {corr.data ? pending.length : "—"} correction{pending.length === 1 ? "" : "s"} pending</>} />
       </div>
+      <p className="text-xs text-muted-foreground" data-testid="combined-note">The figures above add every staff member's hours together, so they can exceed the hours in a day. One person's own hours are in the staff list below and on their timesheet.</p>
+      <TeamShiftsToCheck now={now} />
       {hours.data.truncated && <p role="status" className="text-xs font-semibold text-warning">There are more shifts in this period than one report can read, so some totals may be short. Open a person's timesheet and choose shorter dates for exact figures.</p>}
       {hours.data.rosterIncomplete && <p role="status" className="text-xs font-semibold text-warning">The staff list could not be read, so only accounts with recorded hours are shown.</p>}
 

@@ -48,7 +48,34 @@ PASS 47  R6 a report can still be resolved
 PASS 48  R7 a username change leaves the report, ticket and name history in place
 PASS 49  R8 the server can still remove a row for an approved retention purge
 PASS 50  R9 every record is still there
-PASS 51  X1 after switch-off the functions are gone
-PASS 52  X2 no record was removed by switching off
-PASS 53  X3 the existing staff block rule is still in force
-ALL 53 CHECKS PASSED
+PASS 51  S1 an Administrator can no longer appoint a Moderator
+PASS 52  S2 an Administrator can no longer appoint Support
+PASS 53  S3 an Administrator cannot remove a Support role
+PASS 54  S4 an Administrator cannot make themself or anyone Owner
+PASS 55  S5 a member cannot grant themself a role
+PASS 56  S6 Support cannot grant a role
+PASS 57  S7 no role was created by the refused attempts
+PASS 58  S8 the Owner appoints a Moderator
+PASS 59  S9 and the role exists
+PASS 60  S10 the Owner cannot appoint a second Owner
+PASS 61  S11 the Owner cannot change their own role through this step
+PASS 62  S12 a signed-in Administrator writing the table directly is refused
+PASS 63  S13 a signed-in Administrator deleting a staff role directly is refused
+PASS 64  S14 an Administrator cannot suspend a staff member
+PASS 65  S15 an Administrator can still suspend an ordinary member
+PASS 66  S16 an Administrator cannot lift a staff member''s suspension
+PASS 67  S17 the Owner suspends a staff member
+PASS 68  S18 the suspended staff member has no staff role for the access-code step
+PASS 69  S19 an active staff member still has theirs
+PASS 70  S20 the Owner still has theirs
+PASS 71  S21 the Owner removes the Moderator role
+PASS 72  S22 and it is gone
+PASS 73  S23 the server can still create a role (no signed-in account)
+PASS 74  S24 the earlier role history in the administration record is untouched
+PASS 75  X1 after switch-off the functions are gone
+PASS 76  X2 no record was removed by switching off
+PASS 77  X3 the existing staff block rule is still in force
+PASS 78  X4 after switch-off the staff role steps are the earlier live ones again
+PASS 79  X5 the owner-only triggers are gone
+PASS 80  X6 no role or suspension row was removed by switching off
+ALL 80 CHECKS PASSED

@@ -3,7 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { LifeBuoy, Send, AlertTriangle, CheckCircle2, RotateCcw, MessageSquare, ChevronLeft, Pause, Ban } from "lucide-react";
+import { LifeBuoy, Send, AlertTriangle, MessageSquare, ChevronLeft, Pause, Ban } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listTicketCasesFn } from "@/lib/ticketCases.functions";
+import { TICKET_STAGE_LABEL, ticketNumber } from "@/lib/ticketCases";
+import { TicketCasePanel } from "./TicketCasePanel";
 
 type Ticket = {
   id: string;
@@ -48,7 +53,12 @@ const STATUS_STYLE: Record<string, string> = {
 export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) {
   const { user } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [filter, setFilter] = useState<"open" | "urgent" | "mine" | "all">("open");
+  const [filter, setFilter] = useState<"open" | "urgent" | "mine" | "unassigned" | "all">("open");
+  const [words, setWords] = useState("");
+  // Who holds each case and its stage come from the case history, read on the server after a staff check.
+  const loadCases = useServerFn(listTicketCasesFn);
+  const cases = useQuery({ queryKey: ["ticket-cases"], queryFn: () => loadCases(), staleTime: 15_000, retry: false });
+  const caseOf = useMemo(() => new Map((cases.data?.rows ?? []).map((r) => [r.id, r])), [cases.data]);
   const [active, setActive] = useState<Ticket | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [reply, setReply] = useState("");
@@ -112,16 +122,22 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
     return tickets.filter((t) => {
       if (filter === "open") return t.status === "open" || t.status === "pending";
       if (filter === "urgent") return t.priority === "urgent" || t.priority === "high";
-      if (filter === "mine") return false; // Placeholder — could track assignment later
+      if (filter === "mine") return !!user && caseOf.get(t.id)?.assigneeId === user.id;
+      if (filter === "unassigned") return (t.status === "open" || t.status === "pending") && !!caseOf.get(t.id) && !caseOf.get(t.id)!.assigneeId;
       return true;
+    }).filter((t) => {
+      const needle = words.trim().replace(/^@/, "").toLowerCase();
+      return !needle || (t.username ?? "").toLowerCase().includes(needle) || t.subject.toLowerCase().includes(needle) || ticketNumber(t.id).toLowerCase().includes(needle);
     });
-  }, [tickets, filter]);
+  }, [tickets, filter, words, caseOf, user]);
 
   const counts = useMemo(() => ({
     open: tickets.filter((t) => t.status === "open" || t.status === "pending").length,
     urgent: tickets.filter((t) => t.priority === "urgent" || t.priority === "high").length,
     all: tickets.length,
-  }), [tickets]);
+    mine: tickets.filter((t) => !!user && caseOf.get(t.id)?.assigneeId === user.id).length,
+    unassigned: tickets.filter((t) => (t.status === "open" || t.status === "pending") && !!caseOf.get(t.id) && !caseOf.get(t.id)!.assigneeId).length,
+  }), [tickets, caseOf, user]);
 
   async function sendReply() {
     if (!reply.trim() || !active || !user) return;
@@ -140,15 +156,6 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
       setActive({ ...active, status: "pending" });
     }
     setSending(false);
-  }
-
-  async function setStatus(next: "open" | "resolved" | "closed") {
-    if (!active) return;
-    const { error } = await supabase.from("support_tickets").update({ status: next }).eq("id", active.id);
-    if (error) return toast.error(error.message);
-    toast.success(`Ticket ${next}`);
-    setActive({ ...active, status: next });
-    loadTickets();
   }
 
   async function quickSuspend(days: number) {
@@ -176,6 +183,8 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
           {([
             { k: "open", label: `Open (${counts.open})` },
             { k: "urgent", label: `Urgent (${counts.urgent})` },
+            { k: "mine", label: `Assigned to me (${counts.mine})` },
+            { k: "unassigned", label: `Unassigned (${counts.unassigned})` },
             { k: "all", label: `All (${counts.all})` },
           ] as const).map((f) => (
             <button key={f.k} onClick={() => setFilter(f.k)}
@@ -184,6 +193,8 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
             </button>
           ))}
         </div>
+        <label className="block"><span className="sr-only">Search cases</span>
+          <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="Member, subject or case number" className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm outline-hidden focus-visible:border-primary" /></label>
         <div className="max-h-[70vh] space-y-1.5 overflow-y-auto pr-1">
           {filtered.map((t) => (
             <button key={t.id} onClick={() => setActive(t)}
@@ -195,6 +206,7 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
               </div>
               <p className="mt-1 truncate text-xs font-bold">{t.subject}</p>
               <p className="truncate text-[11px] text-muted-foreground">@{t.username || t.user_id.slice(0, 8)} · {t.category}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{ticketNumber(t.id)}{caseOf.get(t.id) ? ` · ${TICKET_STAGE_LABEL[caseOf.get(t.id)!.stage]} · ${caseOf.get(t.id)!.assigneeId ? (caseOf.get(t.id)!.assigneeId === user?.id ? "yours" : `@${caseOf.get(t.id)!.assigneeName ?? "staff"}`) : "unassigned"}` : ""}</p>
             </button>
           ))}
           {filtered.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">No tickets.</p>}
@@ -232,6 +244,8 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
                 </div>
               </div>
             </div>
+
+            <TicketCasePanel ticketId={active.id} onChanged={() => { void loadTickets(); void supabase.from("support_tickets").select("status").eq("id", active.id).maybeSingle().then(({ data }) => { if (data) setActive((cur) => (cur && cur.id === active.id ? { ...cur, status: (data as { status: string }).status } : cur)); }); }} />
 
             {/* Body: AI history + messages */}
             <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-3 max-h-[55vh]">
@@ -277,19 +291,6 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
             {/* Actions bar */}
             <div className="border-t border-border p-3 space-y-2">
               <div className="flex flex-wrap gap-1.5">
-                {active.status !== "resolved" && (
-                  <button onClick={() => setStatus("resolved")} className="inline-flex items-center gap-1 rounded-lg bg-primary/20 px-2.5 py-1 text-[10px] font-bold text-primary">
-                    <CheckCircle2 className="h-3 w-3" /> Resolve
-                  </button>
-                )}
-                {active.status !== "closed" && (
-                  <button onClick={() => setStatus("closed")} className="rounded-lg bg-muted px-2.5 py-1 text-[10px] font-bold">Close</button>
-                )}
-                {active.status !== "open" && (
-                  <button onClick={() => setStatus("open")} className="inline-flex items-center gap-1 rounded-lg bg-yellow-500/20 px-2.5 py-1 text-[10px] font-bold text-yellow-500">
-                    <RotateCcw className="h-3 w-3" /> Reopen
-                  </button>
-                )}
                 {canModerate && active.username && (
                   <>
                     <span className="ml-auto" />

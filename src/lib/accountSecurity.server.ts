@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
 import { isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
-import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, isUnfamiliarDevice, loginAlertBody } from "./loginAlert";
+import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, isRelatedSession, isUnfamiliarDevice, loginAlertBody, shouldAnnounce } from "./loginAlert";
 import { promoDisplayStatus, promoExpiresAt, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
 
 const db = supabaseAdmin as any;
@@ -19,6 +19,10 @@ export function protectId(kind: string, value: string): string {
 function networkOf(ip: string): string {
   if (ip.includes(":")) return ip.split(":").slice(0, 4).join(":");
   return ip.split(".").slice(0, 3).join(".");
+}
+/** A short label for "this kind of browser on this network", built from the two one-way hashes; null when either is unknown. */
+export function sessionKey(uaHash: string | null, networkHash: string | null): string | null {
+  return uaHash && networkHash ? `${uaHash.slice(0, 10)}.${networkHash.slice(0, 10)}` : null;
 }
 async function event(userId: string | null, name: string, level: string, details: Record<string, unknown>) {
   await db.from("security_events").insert({ user_id: userId, event: name, risk_level: level, details });
@@ -52,17 +56,29 @@ export async function recordSessionSignal(s: SignalInput) {
 
   const ip_hash = s.ip ? protectId("ip", s.ip) : null;
   const network_hash = s.ip ? protectId("net", networkOf(s.ip)) : null;
-  const { data: prior } = await db.from("account_security_signals").select("device_hash,country,lat,lon,created_at").eq("user_id", s.userId).order("created_at", { ascending: false }).limit(50);
+  const { data: prior } = await db.from("account_security_signals").select("device_hash,ua_hash,network_hash,country,lat,lon,created_at").eq("user_id", s.userId).order("created_at", { ascending: false }).limit(200);
   const now = new Date().toISOString();
-  await db.from("account_security_signals").insert({ user_id: s.userId, device_hash, ua_hash: s.userAgent ? protectId("ua", s.userAgent) : null, ip_hash, network_hash, country: s.country, lat: s.lat, lon: s.lon });
+  const ua_hash = s.userAgent ? protectId("ua", s.userAgent) : null;
+  await db.from("account_security_signals").insert({ user_id: s.userId, device_hash, ua_hash, ip_hash, network_hash, country: s.country, lat: s.lat, lon: s.lon });
 
-  const history = (prior ?? []) as { device_hash: string | null; country: string | null; lat: number | null; lon: number | null; created_at: string }[];
+  const history = (prior ?? []) as { device_hash: string | null; ua_hash: string | null; network_hash: string | null; country: string | null; lat: number | null; lon: number | null; created_at: string }[];
   if (isUnfamiliarDevice(history, device_hash)) {
     const newCountry = !!s.country && !history.some((h) => h.country === s.country);
+    // The same kind of browser on the same network as before (a private window, cleared storage, a test browser).
+    // The alert is always recorded with its own time; only the repeated announcement is held to once a day.
+    const related = isRelatedSession(history, ua_hash, network_hash);
+    const session = sessionKey(ua_hash, network_hash);
+    let announcedInLastDay = false;
+    if (related && session) {
+      const { data: told } = await db.from("security_events").select("id").eq("user_id", s.userId).gte("created_at", new Date(Date.now() - 86_400_000).toISOString())
+        .contains("details", { session, announced: true }).limit(1);
+      announcedInLastDay = !!told?.length;
+    }
+    const announce = shouldAnnounce({ newCountry, related, announcedInLastDay });
     // Tell the member themselves; a failed notice never blocks the sign-in.
-    await db.rpc("notify_user", { _user_id: s.userId, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: loginAlertBody(newCountry, s.country), _link: LOGIN_ALERT_LINK }).then(() => undefined, () => undefined);
-    await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country });
-    await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
+    if (announce) await db.rpc("notify_user", { _user_id: s.userId, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: loginAlertBody(newCountry, s.country), _link: LOGIN_ALERT_LINK }).then(() => undefined, () => undefined);
+    await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country, session, related, announced: announce });
+    if (announce) await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
   }
   const lastLocated = history.find((h) => h.lat != null && h.lon != null);
   if (lastLocated && s.lat != null && s.lon != null && isImpossibleTravel({ lat: lastLocated.lat!, lon: lastLocated.lon!, at: lastLocated.created_at }, { lat: s.lat, lon: s.lon, at: now })) {

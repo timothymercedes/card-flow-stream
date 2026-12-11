@@ -28,8 +28,14 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
       const { data: b } = await supabase.from("user_blocks").select("blocker_id")
         .eq("blocker_id", meId).eq("blocked_id", targetUserId).maybeSingle();
       if (!cancelled) setBlocked(!!b);
-      const { data: staff } = await supabase.rpc("is_staff_member", { _user_id: targetUserId });
-      if (!cancelled) setTargetIsStaff(staff === true);
+      // Once the corrected blocking rules are in the database only official PullBid Live accounts are unblockable;
+      // until then the database still refuses every staff account, so the button follows whichever rule is live.
+      const official = await (supabase.rpc as unknown as (fn: string, args: { _user_id: string }) => PromiseLike<{ data: unknown; error: { code?: string } | null }>)("is_official_account", { _user_id: targetUserId });
+      if (!official.error) { if (!cancelled) setTargetIsStaff(official.data === true); }
+      else {
+        const { data: staff } = await supabase.rpc("is_staff_member", { _user_id: targetUserId });
+        if (!cancelled) setTargetIsStaff(staff === true);
+      }
       if (streamId) {
         const { data: s } = await supabase.from("stream_user_bans").select("id")
           .eq("stream_id", streamId).eq("banned_user_id", targetUserId).maybeSingle();

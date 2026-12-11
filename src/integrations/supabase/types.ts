@@ -16796,6 +16796,7 @@ export type Database = {
         Args: { _manager: string; _member: string }
         Returns: boolean
       }
+      is_official_account: { Args: { _user_id: string }; Returns: boolean }
       is_seller_verified: { Args: { _user_id: string }; Returns: boolean }
       is_server_age_verified: { Args: { _uid: string }; Returns: boolean }
       is_staff_member: { Args: { _user_id: string }; Returns: boolean }

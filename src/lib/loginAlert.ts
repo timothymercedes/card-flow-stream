@@ -15,3 +15,17 @@ export function loginAlertBody(newCountry: boolean, country: string | null): str
   const where = newCountry && country ? ` in a new country (${country})` : "";
   return `New sign-in to your account from a device we have not seen before${where}. If this was not you, change your password and sign out of other devices in Settings.`;
 }
+
+export type SignalHistory = { device_hash: string | null; ua_hash?: string | null; network_hash?: string | null };
+/**
+ * A new device ID from the same kind of browser on the same network this account already used. It is still
+ * recorded as an alert and is never treated as trusted; it only lets repeated alerts from one browser be shown
+ * together and announced once a day instead of every time. A shared network alone never counts.
+ */
+export function isRelatedSession(history: readonly SignalHistory[], uaHash: string | null, networkHash: string | null): boolean {
+  return !!uaHash && !!networkHash && history.some((h) => h.ua_hash === uaHash && h.network_hash === networkHash);
+}
+/** Whether to announce this alert: always for a new country or an unrelated device; a related session once per day. */
+export function shouldAnnounce(input: { newCountry: boolean; related: boolean; announcedInLastDay: boolean }): boolean {
+  return input.newCountry || !input.related || !input.announcedInLastDay;
+}

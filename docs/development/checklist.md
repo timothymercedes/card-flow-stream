@@ -612,4 +612,9 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 | WP1-8 Security: alerts grouped into one investigation per account with every event kept, filters by severity, status, date and account, review with a written reason | Built and unit-tested; behind the personal code, so not seen in the browser. Cause of repeated new-device alerts found (see report). No assigned-reviewer filter (no such record exists) |
 | WP1-9 Performance Center | Plain-English names and meanings added for every figure. Finding: the 4-second figure is the full first load of a page, not movement inside the app; the 5-second figure is how long a live-update channel takes to connect, not message delivery time. No optimisation or load test was done, and no before/after measurements were taken |
 | WP1-10 Help & Training: 12 searchable guides shown by role | Built and unit-tested; behind the personal code |
-| WP1-11 Management access protection and WP1-12 automatic management following | Built and waiting for approval — release-candidates/management-access, 53 checks on a private database. Not applied; the app does not use it yet |
+| WP1-11 Management access protection and WP1-12 automatic management following | Completed, applied live Dec 11 2026 (migration 0192, 80 isolated checks); Owner-only staff roles and staff suspensions enforced in the database |
+| Blocking rules (personal vs official accounts) | Completed, applied live (0194, 29 checks) |
+| Listing category correction | Completed, applied live (0193, 3 listings) |
+| Performance: connections, repeated reads, Bazaar lookups | Completed and measured locally (see performance-investigation.md); production figures awaiting publishing |
+| Support ticket case workspace; dispute conflict rule and reasons; member activity; per-staff case counts | Built, rule-tested (13 tests); awaiting signed-in screen check behind the staff code |
+| New-device alert grouping; attendance reminders and shifts to check; portal names | Built, rule-tested; awaiting signed-in screen check |

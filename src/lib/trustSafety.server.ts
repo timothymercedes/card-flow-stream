@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { groupAlerts, type SecurityEvent } from "./signInAlerts";
+import { sessionForEvent, groupAlerts, type SecurityEvent } from "./signInAlerts";
 import { riskScore, SIGNAL_WEIGHTS, type RiskSignal, type RiskTier, classifySearch } from "./trustRisk";
 
 export type ScoredUser = { userId: string; username: string; avatarUrl: string | null; isSeller: boolean; joined: string; score: number; tier: RiskTier; factors: Record<string, number>; signalCount: number };
@@ -194,7 +194,8 @@ export async function securityAlerts(adminId: string) {
   if (open.error || recent.error) throw new Error("Security alerts are unavailable.");
   const rows = [...(open.data ?? []), ...(recent.data ?? [])] as Array<Record<string, any>>;
   const events: SecurityEvent[] = rows.map((r) => ({ id: r["id"], user_id: r["user_id"], event: r["event"], risk_level: r["risk_level"], status: r["status"], created_at: r["created_at"],
-    country: typeof r["details"]?.country === "string" ? r["details"].country : null, resolved_at: r["resolved_at"], resolution_note: r["resolution_note"] }));
+    country: typeof r["details"]?.country === "string" ? r["details"].country : null, resolved_at: r["resolved_at"], resolution_note: r["resolution_note"],
+    session: typeof r["details"]?.session === "string" ? r["details"].session : null }));
   const ids = [...new Set(events.map((e) => e.user_id).filter((id): id is string => !!id))];
   const { data: profiles } = ids.length ? await db.from("profiles").select("id,username").in("id", ids) : { data: [] };
   const names = new Map<string, string>(((profiles ?? []) as Array<{ id: string; username: string | null }>).filter((p) => p.username).map((p) => [p.id, p.username as string]));
@@ -202,8 +203,11 @@ export async function securityAlerts(adminId: string) {
   // browsers and networks means new browser sessions (cleared storage, private windows, test browsers), not many people.
   const context: Record<string, { devices: number; browsers: number; networks: number }> = {};
   for (const id of ids.slice(0, 40)) {
-    const { data: sig } = await db.from("account_security_signals").select("device_hash,ua_hash,network_hash").eq("user_id", id).limit(2000);
-    const list = (sig ?? []) as Array<{ device_hash: string | null; ua_hash: string | null; network_hash: string | null }>;
+    const { data: sig } = await db.from("account_security_signals").select("device_hash,ua_hash,network_hash,created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(2000);
+    const list = (sig ?? []) as Array<{ device_hash: string | null; ua_hash: string | null; network_hash: string | null; created_at: string }>;
+    // Alerts recorded before sessions were labelled are matched to the sign-in record written just before them.
+    const marks = list.map((r) => ({ at: Date.parse(r.created_at), key: r.ua_hash && r.network_hash ? `${r.ua_hash.slice(0, 10)}.${r.network_hash.slice(0, 10)}` : null }));
+    for (const e of events) if (e.user_id === id && !e.session) e.session = sessionForEvent(marks, Date.parse(e.created_at));
     const distinct = (pick: (r: (typeof list)[number]) => string | null) => new Set(list.map(pick).filter(Boolean)).size;
     context[id] = { devices: distinct((r) => r.device_hash), browsers: distinct((r) => r.ua_hash), networks: distinct((r) => r.network_hash) };
   }

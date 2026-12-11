@@ -14,7 +14,7 @@ import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { ORDER_MEMBER_COLUMNS } from "@/lib/orderAddresses";
 import { toast } from "sonner";
-import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, UserCog, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search, Clock } from "lucide-react";
+import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, MessageSquare, ShoppingBag, User as UserIcon, Radio, FileText, Tag, Crown, X, LifeBuoy, BadgeCheck, Video, Gauge, Bell, Trophy, Fingerprint, Store, Car, Rocket, Search, Clock } from "lucide-react";
 import { SupportInbox } from "@/components/admin/SupportInbox";
 import { OwnerTimesheetsPanel } from "@/components/admin/OwnerTimesheetsPanel";
 import { OrderLookup } from "@/components/admin/OrderLookup";
@@ -28,7 +28,6 @@ import { PlatformRevenueAdmin } from "@/components/admin/PlatformRevenueAdmin";
 import { AdminVipQueue } from "@/components/admin/AdminVipQueue";
 import { BuyerRiskQueue } from "@/components/admin/BuyerRiskQueue";
 import { AdminUserSearch } from "@/components/admin/AdminUserSearch";
-import { AdminUserPicker } from "@/components/admin/AdminUserPicker";
 import { AdminReportsQueue } from "@/components/admin/AdminReportsQueue";
 import { AdminDisputesQueue } from "@/components/admin/AdminDisputesQueue";
 import { AdminEvidenceQueue } from "@/components/admin/AdminEvidenceQueue";
@@ -40,7 +39,7 @@ import { cancelOrderAction } from "@/lib/order-actions.functions";
 import { DisputeThread } from "@/components/DisputeThread";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { canOpenStaffTab, staffTier } from "@/lib/staffPortal";
-import { StaffActivityDrawer, formatAssigned } from "@/components/admin/StaffActivityDrawer";
+import { StaffActivityDrawer } from "@/components/admin/StaffActivityDrawer";
 import { UserActivityDrawer } from "@/components/admin/UserActivityDrawer";
 import { FraudSecurityCenter } from "@/components/admin/FraudSecurityCenter";
 import { staffSearchFn } from "@/lib/trustSafety.functions";
@@ -109,7 +108,6 @@ function Admin() {
   const [rolesListState, setRolesListState] = useState<"loading" | "ready" | "error">("loading");
   const [profilesUnavailable, setProfilesUnavailable] = useState(false);
   const [activityFor, setActivityFor] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null } | null>(null);
-  const [roleForm, setRoleForm] = useState({ username: "", role: "moderator" as Role });
   const [orders, setOrders] = useState<any[]>([]);
   const [orderFilter, setOrderFilter] = useState<"all" | "issues">(search.filter === "all" ? "all" : "issues");
   const [orderSearch, setOrderSearch] = useState("");
@@ -181,25 +179,6 @@ function Admin() {
       (["owner","admin","moderator","support"].indexOf(a.role) - ["owner","admin","moderator","support"].indexOf(b.role))
     ));
     setRolesListState("ready");
-  }
-
-  async function assignRole() {
-    const uname = roleForm.username.trim().replace(/^@+/, "");
-    if (!uname) return toast.error("Enter a username");
-    const { data: prof } = await supabase.from("profiles").select("id").ilike("username", uname).maybeSingle();
-    if (!prof) return toast.error("User not found");
-    const { error } = await (supabase.rpc as any)("admin_assign_role", { _target_user: (prof as any).id, _role: roleForm.role });
-    if (error) return toast.error(error.message);
-    toast.success(`Granted ${roleForm.role}`);
-    setRoleForm({ username: "", role: "moderator" });
-    loadRoles();
-  }
-
-  async function removeRole(user_id: string, role: Role) {
-    const { error } = await (supabase.rpc as any)("admin_remove_role", { _target_user: user_id, _role: role });
-    if (error) return toast.error(error.message);
-    toast.success("Role removed");
-    loadRoles();
   }
 
   useEffect(() => { if (canViewAdmin) loadAll(); }, [canViewAdmin]);

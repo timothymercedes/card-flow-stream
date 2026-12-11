@@ -8,6 +8,7 @@ import {
   addAdminNoteFn,
 } from "@/lib/moderation.functions";
 import { AuditTimeline } from "./AuditTimeline";
+import { MemberActivitySummary } from "./MemberActivitySummary";
 import { IdentityIntegrityCard } from "./IdentityIntegrityCard";
 
 export function AdminUserDossier({
@@ -193,6 +194,8 @@ export function AdminUserDossier({
             </ul>
           </section>
         )}
+
+        <MemberActivitySummary memberId={userId} />
 
         <section className="mt-3 border rounded-lg p-3 bg-card">
           <h4 className="font-semibold text-sm flex items-center gap-2">

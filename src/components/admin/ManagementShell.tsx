@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { MGMT_GROUPS, activeTool, searchTools, visibleDepartments, type MgmtTool } from '@/lib/managementCenter';
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
+import { OpenShiftReminder } from './ShiftAttention';
 import { StaffActivityReporter } from './StaffActivityReporter';
 import { AdministrationBrand, AdministrationFavicon } from './AdministrationBrand';
 import { AdministrationSignOut } from './AdministrationSignOut';
@@ -165,6 +166,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
             </nav>
           )}
         </header>
+        <OpenShiftReminder />
         <main id="main-content" className="mx-auto min-w-0 max-w-7xl px-0 pb-10">
           {active && (
             <div className="px-4 pt-5 lg:px-8" data-testid="mgmt-page-title">

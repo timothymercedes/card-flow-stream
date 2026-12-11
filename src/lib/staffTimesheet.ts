@@ -284,3 +284,31 @@ export function lifetimeSummary(shifts: Shift[], assignments: RoleAssignment[], 
   const sinceRole = top ? { role: top.role, assigned_at: top.assigned_at, working: shifts.reduce((sum, s) => sum + shiftTotals(s, now, ms(top.assigned_at)).working, 0) } : null;
   return { total, shifts: shifts.length, earliest, idle, byRole: [...byRole.values()].sort((a, b) => rank(a.role) - rank(b.role)), sinceRole };
 }
+
+// ---------- Shifts that need a look ----------
+/** Hours after which a running shift gets a gentle reminder, counts as unusually long, and very likely had its clock-out forgotten. */
+export const SHIFT_REMINDER_HOURS = 8, LONG_SHIFT_HOURS = 12, FORGOTTEN_SHIFT_HOURS = 16;
+export type ShiftFlag = "reminder" | "long" | "forgotten";
+/**
+ * Flags a shift for attention without changing it: recorded times are never altered or invented here. A running
+ * shift is reminded at 8 hours, marked unusually long at 12 and "clock-out probably forgotten" at 16; a finished
+ * shift of 12 hours or more is marked unusually long. Fixing one always goes through a correction request with a
+ * written reason, decided by someone else.
+ */
+export function shiftFlag(shift: Pick<Shift, "clock_in" | "clock_out">, now: number): ShiftFlag | null {
+  const hours = ((shift.clock_out ? ms(shift.clock_out) : now) - ms(shift.clock_in)) / 3_600_000;
+  if (!shift.clock_out) return hours >= FORGOTTEN_SHIFT_HOURS ? "forgotten" : hours >= LONG_SHIFT_HOURS ? "long" : hours >= SHIFT_REMINDER_HOURS ? "reminder" : null;
+  return hours >= LONG_SHIFT_HOURS ? "long" : null;
+}
+export const SHIFT_FLAG_TEXT: Record<ShiftFlag, string> = {
+  reminder: "Still clocked in after 8 hours",
+  long: "Unusually long shift",
+  forgotten: "Clock-out probably forgotten",
+};
+/** The shifts worth checking (unusually long or probably forgotten), longest first. Reminders are not listed. */
+export function shiftsToCheck<T extends Pick<Shift, "clock_in" | "clock_out" | "id">>(shifts: readonly T[], now: number): { shift: T; flag: Exclude<ShiftFlag, "reminder">; seconds: number }[] {
+  return shifts.flatMap((shift) => {
+    const flag = shiftFlag(shift, now);
+    return flag && flag !== "reminder" ? [{ shift, flag, seconds: Math.round(((shift.clock_out ? ms(shift.clock_out) : now) - ms(shift.clock_in)) / 1000) }] : [];
+  }).sort((a, b) => b.seconds - a.seconds);
+}

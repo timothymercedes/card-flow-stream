@@ -1,0 +1,4 @@
+select t('X1 after switch-off blocking a staff member is refused again, as before', null, $$select run_as('00000000-0000-0000-0000-000000000012', 'insert into user_blocks (blocker_id, blocked_id) values (''00000000-0000-0000-0000-000000000012'',''00000000-0000-0000-0000-00000000000d'')')$$, 'ERROR');
+select t('X2 no block record was removed by switching off', null, $$select count(*) from user_blocks$$, '3');
+select t('X3 the two steps are byte-for-byte the earlier live ones', null, $$select string_agg(md5(prosrc), ',' order by proname) from pg_proc where proname in ('social_users_unblocked','user_blocks_protect_admins')$$, '2bd139747d2ad4967f08fbf028f16e5a,ea5238708dbdb4ebe7acdca23eed69ce');
+select t('X4 the added step is gone', null, $$select count(*) from pg_proc where proname = 'is_official_account'$$, '0');
