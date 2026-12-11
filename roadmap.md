@@ -1253,3 +1253,5 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Account deactivation, Flex Live preferences, Saved Center price-drop/restock alerts, typo-tolerant search (each needs an isolated database package)
 - [ ] Shipping Reserve reconciliation + Owner page; over-recovered shipping return
 - [ ] WAITING ON OWNER: team test project
+- [x] Pickup second pass (isolated, 366 checks, Dec 11 2026): protection fee apart from commission by database rule, wallet credit at pickup checkout with split refunds, automatic one-time seller fee, More menu and listing entry points, Owner shipping recovery controls
+- [ ] Next: account deactivation, Flex Live preferences, Saved Center price-drop and restock alerts, typo-tolerant search, pickup pages in seven languages, Home row of nearby pickups

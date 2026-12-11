@@ -18,3 +18,16 @@ describe("seller shipping shortfall", () => {
     expect(shortfallStatus({ state: "seller_responsible", yourShareCents: 120, settledCents: 20 })).toBe("Your responsibility");
   });
 });
+
+import { shippingRecoveryTotals } from "./shippingShortfall";
+describe("Owner shipping recovery figures", () => {
+  it("still owed is what was added, less what was taken back and what was recovered", () => {
+    const t = shippingRecoveryTotals([{ kind: "posted", amountCents: 500 }, { kind: "posted", amountCents: 120 }, { kind: "reduced", amountCents: 200 }, { kind: "recovered", amountCents: 300 }]);
+    expect(t).toEqual({ postedCents: 620, reducedCents: 200, recoveredCents: 300, returnDueCents: 0, stillOwedCents: 120 });
+  });
+  it("an amount due back to a seller is shown apart and never lowers what others owe", () => {
+    const t = shippingRecoveryTotals([{ kind: "posted", amountCents: 500 }, { kind: "recovered", amountCents: 500 }, { kind: "return_due", amountCents: 150 }]);
+    expect(t.stillOwedCents).toBe(0);
+    expect(t.returnDueCents).toBe(150);
+  });
+});

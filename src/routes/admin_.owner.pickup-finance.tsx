@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getPickupOwnerFinanceFn, recordFundOutflowFn, setPickupSettingsFn } from "@/lib/pickupCenter.functions";
 import { DEBT_LABELS, FUND_LABELS, money, type OwnerFinanceView } from "@/lib/pickupCenter";
 import { getPickupSalesFn } from "@/lib/pickupCheckout.functions";
+import { getShippingRecoveryFn, setShippingRecoveryFn } from "@/lib/shippingRecovery.functions";
 
 export const Route = createFileRoute("/admin_/owner/pickup-finance")({
   validateSearch: (s: Record<string, unknown>): { view?: string } => (typeof s["view"] === "string" ? { view: s["view"] } : {}),
@@ -97,6 +98,52 @@ function PickupSales() {
   );
 }
 
+function ShippingRecovery() {
+  const read = useServerFn(getShippingRecoveryFn), save = useServerFn(setShippingRecoveryFn);
+  const { data, failed, reload } = useServerLoad(() => read(), true);
+  const [on, setOn] = useState<boolean | null>(null);
+  const [hours, setHours] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const reconciliation = <p className="text-sm text-muted-foreground">Shipment-by-shipment figures (what buyers paid for shipping against what each label cost, by division) are in <Link to="/admin/finance" className="font-semibold text-primary">Owner finance</Link> under shipping revenue.</p>;
+  if (data === undefined) return <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load shipping recovery" : "Loading…"} />;
+  if (!data || !data.installed) return <EmptyPanel icon={Landmark} tone="gold" title="Shipping shortfall recovery is not installed yet">Its records and switch appear here once the prepared package is applied. Nothing is being recovered from sellers for shipping today.<span className="mt-2 block">{reconciliation}</span></EmptyPanel>;
+  const t = data.totals, enabled = on ?? data.enabled, h = hours ?? String(data.disputeWindowHours), hoursN = Number(h);
+  const valid = /^\d{1,3}$/.test(h) && hoursN <= 720, changed = enabled !== data.enabled || hoursN !== data.disputeWindowHours;
+  async function submit() {
+    setBusy(true); setNote(null);
+    try {
+      const r = await save({ data: { enabled, disputeWindowHours: hoursN } });
+      if (r.ok) { setNote({ ok: true, text: "Saved." }); setOn(null); setHours(null); reload(); } else setNote({ ok: false, text: r.error });
+    } catch { setNote({ ok: false, text: "That change was not saved. Nothing was changed." }); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <MetricCard tone="gold" label="Still owed by sellers" value={money(t.stillOwedCents)} /><MetricCard label="Added to Amounts Owed" value={money(t.postedCents)} /><MetricCard label="Taken back off" value={money(t.reducedCents)} hint="Disputes, reviews, label refunds" />
+        <MetricCard label="Recovered from earnings" value={money(t.recoveredCents)} /><MetricCard label="Due back to sellers" value={money(t.returnDueCents)} hint="Needs your review; not returned automatically" />
+      </div>
+      {!data.complete && <p role="status" className="text-xs text-muted-foreground">These figures cover the most recent records only.</p>}
+      <Panel title="Recovery switch">
+        <p className="text-sm text-muted-foreground">{data.enabled ? "On" : "Off"} · {data.environment === "test" ? "test labels only" : "real labels"} · sellers have {data.disputeWindowHours} hours to dispute before an amount is owed.{data.updatedAt ? ` Last changed ${when(data.updatedAt)}.` : ""}</p>
+        {data.canChange ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-[auto_auto_auto] sm:items-end sm:justify-start">
+            <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-sm"><input type="checkbox" checked={enabled} onChange={(e) => setOn(e.target.checked)} /><span>Recover confirmed shipping shortfalls from seller earnings</span></label>
+            <label className="text-sm"><span className="block text-xs text-muted-foreground">Dispute time, in hours (0 to 720)</span><Input className="w-28" inputMode="numeric" value={h} onChange={(e) => setHours(e.target.value)} /></label>
+            <Button size="sm" disabled={busy || !valid || !changed} onClick={submit}>Save</Button>
+          </div>
+        ) : <p className="mt-2 text-xs text-muted-foreground">Only the Owner can change these settings.</p>}
+        {note && <p role={note.ok ? "status" : "alert"} className={`mt-2 text-sm ${note.ok ? "text-muted-foreground" : "text-destructive"}`}>{note.text}</p>}
+      </Panel>
+      <Panel title="Changes to these settings"><SimpleTable rows={data.history} rowKey={(r) => r.id} empty="No changes recorded." columns={[
+        { head: "Date", cell: (r) => when(r.changedAt) }, { head: "Recovery", cell: (r) => (r.enabled ? "On" : "Off") }, { head: "Dispute time", right: true, cell: (r) => `${r.disputeWindowHours} h` },
+      ]} /></Panel>
+      {reconciliation}
+    </div>
+  );
+}
+
 function PickupFinance() {
   const { user, loading } = useAuth();
   const search = Route.useSearch();
@@ -131,7 +178,7 @@ function PickupFinance() {
                   { head: "Date", cell: (e) => when(e.createdAt) }, { head: "Entry", cell: (e) => FUND_LABELS[e.kind] ?? e.kind }, { head: "Order", cell: (e) => shortId(e.orderId) }, { head: "Note", cell: (e) => e.note ?? "—" }, { head: "Amount", right: true, cell: (e) => money(e.amountCents) },
                 ]} /></Panel>
               </TabsContent>
-              <TabsContent value="shipping"><EmptyPanel icon={Landmark} tone="gold" title="Shipping Reserve is not built yet">Shipment-by-shipment reconciliation of what buyers paid for shipping against what each label cost has not been prepared. No figures are shown until it has real records behind it.</EmptyPanel></TabsContent>
+              <TabsContent value="shipping"><ShippingRecovery /></TabsContent>
               <TabsContent value="debt" className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   <MetricCard tone="gold" label="Owed by sellers now" value={t("debt_open_cents")} /><MetricCard label="Assessed in total" value={t("debt_assessed_cents")} /><MetricCard label="Recovered from earnings" value={t("debt_recovered_cents")} /><MetricCard label="Sellers who owe" value={c("debt_sellers")} />

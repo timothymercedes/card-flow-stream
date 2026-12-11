@@ -2,7 +2,7 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
-## Status board — the one authoritative summary (updated Dec 11 2026 14:10 UTC)
+## Status board — the one authoritative summary (updated Dec 11 2026 14:08 UTC, second pass)
 Statuses are the six the Owner set in the priority completion directive (priority-completion-directive.md, Dec 11). The dated sections further down keep the evidence; this board never narrows the Owner's documents. "Isolated" = proven on a private throwaway database or Stripe Test Mode, not on the live site. Nothing untested is called verified.
 
 **Completed and verified (live and checked)**
@@ -15,6 +15,8 @@ Statuses are the six the Owner set in the priority completion directive (priorit
 - Shipping labels, tracking, delivery and payout countdown with test labels; label cost records and shipping margin (isolated).
 - Shipping shortfall recovery into Amounts Owed with a 72-hour dispute time (isolated, 40 checks).
 - Local Pickup, whole sale (isolated, 347 checks incl. a real Test Mode payment; one full sale also passes on a copy of the live order rules): listing option, pickup places, Explore Nearby with city/ZIP search, checkout with item + protection fee + card processing + pickup-location tax, seller commission and earnings, shared stock (multi-quantity), appointments, ID re-check, arrival, timed safety check-ins with six answers, inspection, Accept Item, one-time code, Vault ownership at handover, no-show cases, strikes, reminders, Compensation Wallet, seller debt and withdrawal pause, Verification Fund, refunds in parts (staff form), Protection Center, Owner pickup finance with sales and tax.
+- Pickup second pass (isolated, 366 checks incl. three real Test Mode payments): the 2% protection fee is recorded in the Verification Fund and a database rule makes it impossible to record it inside the seller commission or seller earnings; Compensation Wallet credit at pickup checkout (held, spent once on payment, returned on cancel/expiry/restart; refunds go to the card first and credit returns to the wallet, never as cash; at least $0.50 by card); the one-time $5 seller fee is recorded automatically by the scheduled check and explained on the seller's Amounts Owed page; Local Pickup in the More menu and a pickup offer on listings that have one (shown only once the package is live).
+- Owner Shipping Reserve view: recovery switch, dispute time, figures and change history (Owner changes, Admins cannot open it); shows "not installed" until the shipping recovery package is applied; shipment-by-shipment figures stay in Owner finance.
 - Company Protection Reserve and Owner reserve page (prepared, stays OFF).
 - New-device sign-in alerts (connected; needs a sign-in from a second device to see).
 - Bids & Offers with real bids; competing-offer restoration; late-payment race.
@@ -22,8 +24,8 @@ Statuses are the six the Owner set in the priority completion directive (priorit
 - iPhone (TestFlight) and Android (Internal Testing) builds: existing build configuration reused; no new build run.
 
 **In progress (partly built)**
-- Pickup: wallet credit at checkout and Live bids; one-time $5 seller verification fee page; unrecoverable processing cost allocation; Home row and menu links; seven languages for the pickup pages; map.
-- Shipping Reserve reconciliation and its Owner page; automatic return of an over-recovered shipping amount; Owner screen for the shipping recovery switch.
+- Pickup: wallet credit on Live bids; unrecoverable processing cost allocation; Home row of nearby items; seven languages for the pickup pages; map.
+- Automatic return of an over-recovered shipping amount (today it is flagged for the Owner's review, never returned automatically).
 - Saved Center price-drop and restock alerts; cross-device drafts; GIFs in new posts and Live Chat; recommendations; typo-tolerant full-catalogue search.
 - Account deactivation; Flex Live preferences; Create Group Chat entry.
 - Group Flex Live audiences and consent; locked-screen call ringing; platform-wide design, speed and accessibility pass; native branding.
@@ -541,3 +543,4 @@ Combined credit tracking (main project + drafts + team test copy): balance 317.6
 - **Team guide and pass/fail checklist — WRITTEN** (team-test-guide.md, team-test-checklist.md, 40 lines); they travel into the team test project.
 - **Credits (Dec 11 13:27 UTC):** balance 292.95; 24.70 used since the 317.65 at authorization (main project only; no draft or team-project spending yet). Estimate for the rest of the assignment: about 140–195. Pause-and-report point stays at 100 remaining.
 - Dec 11 14:10 UTC — priority completion directive received and saved word for word (priority-completion-directive.md). Pickup completion pass: commission, card processing, shared stock, Vault ownership at handover, timed safety check-ins, refunds with a card-processing part, Owner sales and tax view, staff refund form; 347 isolated checks incl. a real Test Mode payment; a full pickup sale on the live-rules copy found and fixed an order-creation defect. Nothing applied live.
+- Dec 11 14:08 UTC — second pickup pass: protection fee structurally apart from commission (database rule + rehearsal), wallet credit at checkout with split refunds, automatic seller fee check, More menu and listing entry points, Owner shipping recovery controls. Rehearsals: pickup 241 database checks, 366 with app flow and test payments; live-rules regression green. Credits: balance 255.64; 62.01 used since the 317.65 at authorization; estimate for the rest about 105–155; pause-and-report at 100 remaining.
