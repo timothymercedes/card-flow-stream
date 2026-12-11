@@ -43,22 +43,21 @@ function TileBody({ tile }: { tile: HeroTile }) {
   );
 }
 
-function Tile({ tile }: { tile: HeroTile }) {
-  if (tile.kind === "department") {
+function Tile({ tile, market }: { tile: HeroTile; market?: HeroMarket }) {
+  // On the Marketplace a tile filters the results under the hero; it never leaves the page.
+  if (market?.onCategory) {
+    const selected = tile.key === "more" ? false : market.category === tile.key;
     return (
-      <Link to="/marketplace/$department" params={{ department: tile.slug }} search={tile.subcategory ? { subcategory: tile.subcategory } : {}} className={TILE}>
+      <button type="button" aria-pressed={selected} data-hero-tile={tile.key} onClick={() => market.onCategory?.(tile.key)} className={TILE}>
         <TileBody tile={tile} />
-      </Link>
+      </button>
     );
   }
-  if (tile.kind === "bazaar") {
-    return <Link to="/bazaar" search={{ dept: tile.dept }} className={TILE}><TileBody tile={tile} /></Link>;
-  }
-  return <Link to="/market" className={TILE}><TileBody tile={tile} /></Link>;
+  return <Link to="/market" search={tile.key === "more" ? {} : { hero: tile.key }} className={TILE}><TileBody tile={tile} /></Link>;
 }
 
 /** When the hero sits on the Marketplace it drives that page's own search and scrolls to parts of it. */
-export type HeroMarket = { query: string; onQuery: (q: string) => void; listingsId: string; exploreId: string };
+export type HeroMarket = { query: string; onQuery: (q: string) => void; listingsId: string; exploreId: string; category?: string; onCategory?: (key: string) => void };
 
 const toSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 
@@ -170,7 +169,7 @@ export function HomeHero({ signedIn, extras, market }: { signedIn: boolean; extr
       </div>
 
       <nav aria-label={t("home.hero_categories", "Shop by category")} className="relative mx-auto mt-5 grid w-full max-w-7xl grid-cols-5 gap-1.5 px-3 sm:gap-2 lg:grid-cols-10 lg:gap-3 lg:px-6">
-        {HERO_TILES.map((tile) => <Tile key={tile.key} tile={tile} />)}
+        {HERO_TILES.map((tile) => <Tile key={tile.key} tile={tile} {...(market ? { market } : {})} />)}
       </nav>
 
       <div className="relative mx-auto mt-7 flex w-full max-w-3xl items-center gap-3 px-4 lg:mt-8">

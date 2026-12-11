@@ -15,6 +15,20 @@ describe("bazaar department classification", () => {
     expect(guessBazaarDepartment("Retro Movie Poster")).toBe("Collectibles");
     expect(guessBazaarDepartment("Stainless Steel Drill Bit Set")).toBe("Tools");
   });
+  it("does not file decoration, patterns or ordinary goods under Collectibles", () => {
+    for (const title of [
+      "Bedroom Bedside Wall Sticker Wallpaper", "Cotton Reversible Quilt Bedspread Set Vintage Patchwork Floral Print",
+      "Digital Print Dress Fishtail", "Geometric Print Jacket Shirt Winter Stand Collar Coats", "Home printing tapestry",
+      "Furniture Chair Anti-scratch Stickers", "Leather Handbag Floral Print", "Handmade Crochet Flower Bouquet Tulip Keychain",
+      "House Number Wall Art Photo Digital Oil Painting", "Creative Printing Dog Triangular Binder Birthday Saliva Towel",
+    ]) expect(guessBazaarDepartment(title), title).not.toBe("Collectibles");
+    expect(guessBazaarDepartment("Leather Handbag Floral Print")).toBe("Fashion");
+    expect(guessBazaarDepartment("Bedroom Bedside Wall Sticker Wallpaper")).toBe("Home");
+  });
+  it("still recognizes real collectibles", () => {
+    for (const title of ["Pokémon Card Sleeves 100 Pack", "Trading Card Toploaders", "Diecast Model Car 1:64", "Autographed Baseball Memorabilia", "Vintage Comic Book Lot", "Enamel Pin Set"])
+      expect(guessBazaarDepartment(title), title).toBe("Collectibles");
+  });
   it("leaves an unrecognizable product unclassified instead of guessing", () => {
     expect(guessBazaarDepartment("Mystery Widget 9000")).toBeNull();
     expect(guessBazaarDepartment(null)).toBeNull();

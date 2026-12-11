@@ -28,9 +28,14 @@ import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 import { interleaveBoosts, type BoostCandidate } from "@/lib/listingBoosts";
 import { trendingMarketOrder, useTrendingMarket } from "@/components/HomeRows";
 import { useExpiryTick } from "@/components/PromoCountdown";
+import { HERO_TILES, TRADING_CARD_CATEGORIES, categoryKey, heroTile, inCategories } from "@/lib/homeHeroLinks";
+import { MarketBazaarShelf } from "@/components/MarketBazaarShelf";
+import { BAZAAR_DEPT } from "@/components/DepartmentChoiceDialog";
+import { BAZAAR_DEPARTMENTS, type BazaarDepartment } from "@/lib/bazaarDepartments";
+import { EmptyPanel } from "@/components/PageKit";
 
 export const Route = createFileRoute("/market/")({
-  validateSearch: zodValidator(z.object({ q: z.string().optional(), department: z.string().optional(), category: z.string().optional(), filters: z.record(z.string(), z.string()).optional(), sort: z.string().optional(), page: z.number().optional() })),
+  validateSearch: zodValidator(z.object({ q: z.string().optional(), hero: z.string().optional(), department: z.string().optional(), category: z.string().optional(), filters: z.record(z.string(), z.string()).optional(), sort: z.string().optional(), page: z.number().optional() })),
   head: () => ({ meta: [
     { title: "Marketplace — PullBid Live" },
     { name: "description", content: "Browse products, collectibles, auctions and offers across every PullBid Live department." },
@@ -54,7 +59,11 @@ function Market() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: '/market/' });
   const q = search.q ?? '';
-  const department = SHOPPING_DEPARTMENTS.some(d => d.value === search.department) ? search.department ?? 'all' : 'all';
+  // A hero category (Collectibles, Trading Cards, …) narrows this same page; it never opens another one.
+  const tile = heroTile(search.hero);
+  const department = tile ? (tile.department ?? 'all') : SHOPPING_DEPARTMENTS.some(d => d.value === search.department) ? search.department ?? 'all' : 'all';
+  /** Marketplace has no department for this category (Beauty): only PB Bazaar has items. */
+  const noMarketDepartment = !!tile && tile.department === null;
   const filters = search.filters ?? {};
   const page = Math.max(1, search.page ?? 1);
   const [total, setTotal] = useState(0);
@@ -69,6 +78,30 @@ function Market() {
   const setSort = (sort: Sort) => update({ sort });
   const listingFilter = (filters.kind ?? 'all') as ListingFilter;
   const setListingFilter = (kind: ListingFilter) => update({ filters: { ...filters, kind } });
+  // Categories are compared by meaning ("pokemon" and "Pokémon" are one category), so they are matched here, not by exact text in the database.
+  const groupKeys: readonly string[] | undefined = category !== 'all' ? [category] : tile?.categories;
+  const groupSignature = groupKeys?.join(',') ?? '';
+  const inGroup = (l: { category?: string | null; department?: string | null }) => !groupKeys || ((l.department ?? 'collectibles') === 'collectibles' && inCategories(l, groupKeys));
+  async function readMarket() {
+    if (noMarketDepartment) return { items: [] as any[], total: 0, closeMatches: false };
+    const sent = { ...filters, ...(tile?.type ? { type: tile.type } : {}), sort };
+    if (!groupKeys) return searchMarketplace(q, department, sent, page);
+    // A category group is read in up to three batches of the department and narrowed by meaning.
+    const all: any[] = [];
+    for (let batch = 1; batch <= 3; batch++) {
+      const r = await searchMarketplace(q, department, sent, batch, 60);
+      all.push(...r.items);
+      if (batch * 60 >= r.total) break;
+    }
+    const items = all.filter(inGroup);
+    return { items, total: items.length, closeMatches: false };
+  }
+  const selectHero = (key: string) => {
+    void update({ hero: key === 'more' ? undefined : key, department: undefined, category: 'all', filters: retainCommonFilters(filters) });
+    document.getElementById('market-listings')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
+  // Arriving with a category already chosen (a shared link, the Back button) shows its results straight away.
+  useEffect(() => { if (search.hero) document.getElementById('market-listings')?.scrollIntoView({ block: 'start' }); }, []);
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [quickView, setQuickView] = useState<any | null>(null);
@@ -78,7 +111,7 @@ function Market() {
     const version = ++readVersion.current;
     setLoading(true);
     try {
-      const result = await searchMarketplace(q, department, { ...filters, ...(category !== 'all' ? { category } : {}), sort }, page);
+      const result = await readMarket();
       if (version !== readVersion.current) return;
       setItems(result.items);
       setTotal(result.total);
@@ -93,13 +126,13 @@ function Market() {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const result = await searchMarketplace(q, department, { ...filters, ...(category !== 'all' ? { category } : {}), sort }, page);
+        const result = await readMarket();
         if (active && version === readVersion.current) { setItems(result.items); setTotal(result.total); setCloseMatches(result.closeMatches); setSearchError(''); }
       } catch (error) { if (active && version === readVersion.current) {setItems([]);setTotal(0);setSearchError(error instanceof Error ? error.message : 'Search unavailable');} }
       finally { if (active && version === readVersion.current) setLoading(false); }
     }, 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [q, department, category, JSON.stringify(filters), sort, page]);
+  }, [q, department, category, groupSignature, tile?.type, noMarketDepartment, JSON.stringify(filters), sort, page]);
 
   // Realtime: new listings, bid bumps, and sold-outs reflect across the marketplace
   useRealtimeTable(
@@ -169,9 +202,9 @@ function Market() {
     return () => { live = false; };
   }, [department, seed]);
   const feed = useMemo(() => {
-    const boostsHere = category === 'all' ? boosts : boosts.filter((b) => b.category === category);
+    const boostsHere = noMarketDepartment ? [] : groupKeys ? boosts.filter((b) => groupKeys.includes(categoryKey(b.category))) : boosts;
     return interleaveBoosts(visible as any[], boostsHere, { feedPercent, seed, interests: category !== 'all' ? [category] : [] }) as any[];
-  }, [visible, boosts, feedPercent, seed, category]);
+  }, [visible, boosts, feedPercent, seed, category, groupSignature, noMarketDepartment]);
 
   // Trending (View All): the same three-level order as Home, narrowed by department, category and search text.
   const inTrending = listingFilter === "trending";
@@ -182,9 +215,9 @@ function Market() {
     if (!inTrending) return [] as any[];
     const text = q.trim().toLowerCase();
     return trendingMarketOrder(trendingQ.data, { limit: 60, seed, now: trendingTick, allowed: (l) =>
-      (department === 'all' || (l.department ?? 'collectibles') === department) && (category === 'all' || l.category === category) && (!text || l.title.toLowerCase().includes(text)),
+      !noMarketDepartment && (department === 'all' || (l.department ?? 'collectibles') === department) && inGroup(l) && (!text || l.title.toLowerCase().includes(text)),
     }).map((r) => ({ ...r.item, promoted: r.promoted, trend_tier: r.tier }));
-  }, [inTrending, trendingQ.data, seed, department, category, q, trendingTick]);
+  }, [inTrending, trendingQ.data, seed, department, category, groupSignature, noMarketDepartment, q, trendingTick]);
   const shown: any[] = inTrending ? trendingFeed : feed;
   const busy = inTrending ? trendingQ.isPending : loading;
   const failed = inTrending ? (trendingQ.isError ? 'Trending products couldn’t load.' : '') : searchError;
@@ -198,9 +231,9 @@ function Market() {
   }).length;
 
 
-  const departmentLabel = SHOPPING_DEPARTMENTS.find((d) => d.value === department)?.label;
+  const departmentLabel = tile?.label ?? SHOPPING_DEPARTMENTS.find((d) => d.value === department)?.label;
   const activeFilters = Object.entries(filters).filter(([k, v]) => k !== 'sort' && v && v !== 'all').length + (category !== 'all' ? 1 : 0);
-  const narrowed = !!q || department !== 'all' || activeFilters > 0;
+  const narrowed = !!q || !!tile || department !== 'all' || activeFilters > 0;
   const sortOptions: { key: Sort; label: string }[] = [
     { key: "shuffled", label: "Featured" },
     { key: "newest", label: "Newest" },
@@ -218,8 +251,15 @@ function Market() {
     { key: "trending", label: "Trending" },
     { key: "newly_listed", label: "New" },
   ];
-  const detailKeys = [...filterFields(department), ...(department === 'collectibles' ? ['set', 'number'] : [])];
-  const conditions = department === 'collectibles' ? ['NM', 'LP', 'MP', 'Damaged'] : department === 'all' ? [...GENERAL_CONDITIONS, 'NM', 'LP', 'MP', 'Damaged'] : GENERAL_CONDITIONS;
+  // Filters follow the chosen category: card set, number and grading only where cards are being shown.
+  const cardContext = department === 'collectibles' && (tile ? tile.key === 'trading-cards' : true) || (category !== 'all' && (TRADING_CARD_CATEGORIES as readonly string[]).includes(category));
+  const detailKeys = tile && department === 'collectibles' && !cardContext ? ['brand'] : [...filterFields(department), ...(cardContext ? ['set', 'number'] : [])];
+  const conditions = cardContext ? ['NM', 'LP', 'MP', 'Damaged'] : department === 'all' ? [...GENERAL_CONDITIONS, 'NM', 'LP', 'MP', 'Damaged'] : department === 'collectibles' ? [...GENERAL_CONDITIONS, 'NM', 'LP', 'MP', 'Damaged'] : GENERAL_CONDITIONS;
+  const typeOptions = LISTING_CATEGORIES.filter((c) => !tile?.categories || tile.categories.includes(c.value));
+  // PB Bazaar products for the same category sit below the seller listings, never among them.
+  const mappedBazaar = BAZAAR_DEPT[department];
+  const bazaarShelf: { dept: BazaarDepartment; search?: string } | undefined = tile ? tile.bazaar
+    : mappedBazaar && (BAZAAR_DEPARTMENTS as readonly string[]).includes(mappedBazaar) ? { dept: mappedBazaar as BazaarDepartment } : undefined;
   const fieldClass = "mt-1 block w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground ring-1 ring-border/60 outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40";
   // A short grid is finished with useful shortcuts instead of blank space.
   const shortcuts = [
@@ -231,14 +271,14 @@ function Market() {
   return (
     <AppShell fullBleed>
       {/* The premium hero replaces the old Marketplace introduction, search bar and category strips. */}
-      <HomeHero signedIn={!!user} market={{ query: q, onQuery: setQ, listingsId: "market-listings", exploreId: "explore-pullbid" }} extras={<HeroStats />} />
+      <HomeHero signedIn={!!user} market={{ query: q, onQuery: setQ, listingsId: "market-listings", exploreId: "explore-pullbid", category: tile?.key ?? "", onCategory: selectHero }} extras={<HeroStats />} />
       <div id="market-listings" className="mx-auto w-full max-w-7xl scroll-mt-4 px-4 py-4 lg:px-6">
         {/* Sticky filters, department, saved searches, saved items, How It Works and selling */}
         <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70 lg:-mx-6 lg:px-6">
           <div className="flex flex-wrap items-center gap-2">
             <label className="min-w-0 flex-1 basis-40 sm:flex-none sm:basis-56">
               <span className="sr-only">Department</span>
-              <select aria-label="Marketplace department" value={department} onChange={(e) => update({ department: e.target.value, category: 'all', filters: retainCommonFilters(filters) })}
+              <select aria-label="Marketplace department" value={department} onChange={(e) => update({ hero: undefined, department: e.target.value, category: 'all', filters: retainCommonFilters(filters) })}
                 className="h-9 w-full rounded-full bg-input/60 px-3 text-sm font-semibold text-foreground ring-1 ring-border/60 outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40">
                 <option value="all">All departments</option>
                 {SHOPPING_DEPARTMENTS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
@@ -263,14 +303,26 @@ function Market() {
           </div>
         </div>
 
+        {/* Category chips: the same categories as the hero tiles, to switch or clear without scrolling back up. */}
+        <nav aria-label="Marketplace categories" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:-mx-6 lg:px-6">
+          <button type="button" aria-pressed={!tile} onClick={() => selectHero('more')}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${!tile ? 'bg-gold text-black ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>All categories</button>
+          {HERO_TILES.filter((t) => t.key !== 'more').map((t) => (
+            <button key={t.key} type="button" aria-pressed={tile?.key === t.key} data-market-chip={t.key} onClick={() => selectHero(tile?.key === t.key ? 'more' : t.key)}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tile?.key === t.key ? 'bg-gold text-black ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>
+              {t.label}{tile?.key === t.key && <X className="h-3 w-3" aria-label="Clear category" />}
+            </button>
+          ))}
+        </nav>
+
         {/* Results heading */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="text-base font-bold">{inTrending ? (departmentLabel ? `Trending in ${departmentLabel}` : 'Trending Marketplace') : departmentLabel ?? 'All listings'}</h2>
+            <h2 data-testid="market-results-heading" className="text-base font-bold">{inTrending ? (departmentLabel ? `Trending in ${departmentLabel}` : 'Trending Marketplace') : departmentLabel ? `${departmentLabel} · Marketplace sellers` : 'All listings'}</h2>
             {!busy && <span className="text-xs text-muted-foreground">{shownTotal} {shownTotal === 1 ? 'listing' : 'listings'}</span>}
             {trendingCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary"><Flame className="h-3 w-3" /> {trendingCount} with bids</span>}
             {endingSoonCount > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive"><Clock className="h-3 w-3" /> {endingSoonCount} ending in 24h</span>}
-            {narrowed && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => update({ q: '', department: 'all', category: 'all', filters: {}, sort: 'shuffled' })}><X className="h-3 w-3" /> Clear all</Button>}
+            {narrowed && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => update({ q: '', hero: undefined, department: 'all', category: 'all', filters: {}, sort: 'shuffled' })}><X className="h-3 w-3" /> Clear all</Button>}
           </div>
           <div className="relative">
             <button
@@ -319,11 +371,15 @@ function Market() {
           </div>
         )}
 
-        {!busy && !failed && shown.length === 0 && (
+        {noMarketDepartment && tile && (
+          <EmptyPanel icon={Tag} compact title={`Marketplace sellers have no ${tile.label} department yet`}>PB Bazaar carries {tile.label.toLowerCase()} products, shown below.</EmptyPanel>
+        )}
+
+        {!busy && !failed && !noMarketDepartment && shown.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 px-4 py-12 text-center">
             <Tag className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm font-semibold">{inTrending ? 'Nothing is trending right now' : narrowed ? 'No listings match' : 'No active listings available'}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{inTrending ? 'Promoted listings and listings several members are bidding on, saving or buying appear here.' : narrowed ? 'Try another department or clear your search.' : 'Listings appear here when sellers publish or renew available inventory.'}</p>
+            <p className="text-sm font-semibold">{inTrending ? 'Nothing is trending right now' : tile && !q && activeFilters === 0 ? `No seller listings in ${tile.label} right now` : narrowed ? 'No listings match' : 'No active listings available'}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{inTrending ? 'Promoted listings and listings several members are bidding on, saving or buying appear here.' : narrowed ? 'Try another category or clear your search.' : 'Listings appear here when sellers publish or renew available inventory.'}</p>
             <Button asChild size="sm" className="mt-4"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
           </div>
         )}
@@ -346,13 +402,14 @@ function Market() {
           </div>
         )}
 
-        {!inTrending && (total > 40 || page > 1) && (
+        {!inTrending && !groupKeys && (total > 40 || page > 1) && (
           <div className="mt-6 flex items-center justify-center gap-3">
             <Button variant="outline" disabled={page <= 1 || loading} onClick={() => update({ page: page - 1 })}>Previous</Button>
             <span className="text-xs text-muted-foreground">Page {page} of {Math.max(1, Math.ceil(total / 40))}</span>
             <Button variant="outline" disabled={page * 40 >= total || loading} onClick={() => update({ page: page + 1 })}>Next</Button>
           </div>
         )}
+        {bazaarShelf && !inTrending && <MarketBazaarShelf key={`${bazaarShelf.dept}-${bazaarShelf.search ?? ''}`} dept={bazaarShelf.dept} {...(bazaarShelf.search ? { search: bazaarShelf.search } : {})} label={departmentLabel ?? bazaarShelf.dept} showEmpty={noMarketDepartment} />}
       </div>
 
       <ExplorePullBid id="explore-pullbid" />
@@ -392,10 +449,10 @@ function Market() {
                 <option value="">All conditions</option>{conditions.map(c => <option key={c}>{c}</option>)}
               </select>
             </label>
-            {(department === 'all' || department === 'collectibles') && (
+            {(department === 'all' || department === 'collectibles') && typeOptions.length > 1 && (
               <label className="block text-xs font-semibold text-muted-foreground">Collectible type
                 <select aria-label="Filter collectible type" value={category} className={fieldClass} onChange={e => setCategory(e.target.value)}>
-                  <option value="all">All types</option>{LISTING_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  <option value="all">All types</option>{typeOptions.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
               </label>
             )}

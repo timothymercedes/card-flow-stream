@@ -134,7 +134,6 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
         {department.value==='collectibles' && <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-primary"><Link to="/vault">Vault</Link><Link to="/vault" search={{scan:true}}>Scan a card</Link><Link to="/collection">Collection books</Link></div>}
         </>}
       </header>
-      {source !== 'marketplace' && <BazaarShelf dept={BAZAAR_DEPT[department.value]} label={department.label} full={source === 'bazaar'}/>}
       {source !== 'bazaar' && <>
       {!active && <>
         <ProductSection title="Trending products · active bidding" items={overview.trending.items}/>
@@ -151,6 +150,8 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
         </div></div>
       </section>
       </>}
+      {/* Seller listings come first; PB Bazaar's fixed-price retail items sit below, kept apart. */}
+      {source !== 'marketplace' && <BazaarShelf dept={BAZAAR_DEPT[department.value]} label={department.label} full={source === 'bazaar'}/>}
     </div>
     <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}><SheetContent side="right" className="w-[85vw] overflow-y-auto"><SheetHeader><SheetTitle>{department.label} filters</SheetTitle></SheetHeader><div className="px-4 py-5">{controls}</div></SheetContent></Sheet>
   </div></AppShell>;

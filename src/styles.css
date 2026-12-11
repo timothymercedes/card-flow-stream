@@ -1054,6 +1054,13 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
     color: var(--gold);
     box-shadow: 0 0 24px color-mix(in oklab, var(--gold) 50%, transparent);
   }
+  &[aria-pressed="true"] {
+    border-color: var(--gold);
+    border-width: 2px;
+    color: var(--gold);
+    background: color-mix(in oklab, var(--gold) 16%, var(--hero-surface));
+    box-shadow: 0 0 26px color-mix(in oklab, var(--gold) 55%, transparent);
+  }
   &:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   &:active { transform: scale(0.97); }
 }

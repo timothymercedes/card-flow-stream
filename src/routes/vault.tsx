@@ -1,4 +1,5 @@
 import { VaultBulkOffers } from "@/components/VaultBulkOffers";
+import { storedCategory } from "@/lib/homeHeroLinks";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { PageTitle } from "@/components/PageKit";
 import { Lock as HeroIcon } from "lucide-react";
@@ -1799,7 +1800,7 @@ function Vault() {
           title: card.name,
           description,
           ...(realListingImage(card) ? { image_url: realListingImage(card) } : {}),
-          category: card.category || null,
+          category: storedCategory(card.category),
           condition: card.condition || null,
           tcg_number: card.tcg_number || null,
           tcg_set: card.tcg_set || null,
@@ -1819,7 +1820,7 @@ function Vault() {
       title: card.name,
       description,
       image_url: realListingImage(card),
-      category: card.category || null,
+      category: storedCategory(card.category),
       listing_type: "trade",
       accepts_trades: true,
       auction_status: "active",
@@ -2059,7 +2060,7 @@ function Vault() {
       back_image_url: opts.photos[1] ?? null,
       product_details: { photos: opts.photos } as any,
 
-      category: card.category || null,
+      category: storedCategory(card.category),
       listing_type: primary,
       is_auction: opts.auction,
       accepts_offers: opts.offer,

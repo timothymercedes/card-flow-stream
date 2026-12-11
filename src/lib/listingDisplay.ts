@@ -23,7 +23,8 @@ export function getListingPriceDisplay(listing: ListingLike, compact = false): L
     : Number(listing.price ?? listing.buy_now_price ?? 0);
 
   if (amount > 0) {
-    const decimals = compact && amount >= 100 ? 0 : 2;
+    // Compact cards drop ".00" on whole amounts only; cents are never rounded away ($107.48 stays $107.48).
+    const decimals = compact && amount >= 100 && Number.isInteger(amount) ? 0 : 2;
     return {
       label: `$${amount.toFixed(decimals)}`,
       suffix: isAuction ? "bid" : undefined,
