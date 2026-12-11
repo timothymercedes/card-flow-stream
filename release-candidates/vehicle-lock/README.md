@@ -1,6 +1,6 @@
 # Temporary Automotive Vehicle Lock
 
-Owner directive, Dec 11 2026. Status: **NOT applied to the live database** (waits on the Owner's approval).
+Owner directive, Dec 11 2026. Status: **APPLIED LIVE** Dec 11 2026 as migration 0198 (Owner-approved, body identical to schema.sql). Verified live: eight guards enabled, switch off, no history rows, no existing listing held.
 
 What it adds (replaces no existing function, deletes nothing, changes no existing record):
 - `vehicle_marketplace_control` — one Owner-only switch, off by default — and its permanent history.

@@ -15130,6 +15130,56 @@ export type Database = {
         }
         Relationships: []
       }
+      vehicle_marketplace_control: {
+        Row: {
+          changed_at: string | null
+          changed_by: string | null
+          enabled: boolean
+          id: boolean
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string | null
+          changed_by?: string | null
+          enabled?: boolean
+          id?: boolean
+          reason?: string | null
+        }
+        Update: {
+          changed_at?: string | null
+          changed_by?: string | null
+          enabled?: boolean
+          id?: boolean
+          reason?: string | null
+        }
+        Relationships: []
+      }
+      vehicle_marketplace_control_history: {
+        Row: {
+          changed_at: string
+          changed_by: string
+          enabled: boolean
+          id: number
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by: string
+          enabled: boolean
+          id?: never
+          reason: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string
+          enabled?: boolean
+          id?: never
+          reason?: string
+        }
+        Relationships: []
+      }
       webauthn_challenges: {
         Row: {
           challenge: string
@@ -17027,6 +17077,15 @@ export type Database = {
       listing_has_bids: { Args: { _listing_id: string }; Returns: boolean }
       listing_has_live_bid: { Args: { _listing_id: string }; Returns: boolean }
       listing_offer_window: { Args: { _offer_id: string }; Returns: string }
+      listing_reads_as_vehicle: {
+        Args: {
+          _department: string
+          _description: string
+          _details: Json
+          _title: string
+        }
+        Returns: boolean
+      }
       listing_units_free: { Args: { _listing_id: string }; Returns: number }
       live_evidence_approve_video_deletion: {
         Args: { _justification: string; _request_id: string }
@@ -17505,6 +17564,10 @@ export type Database = {
         }
         Returns: Json
       }
+      owner_set_vehicle_marketplace: {
+        Args: { _confirm?: string; _enabled: boolean; _reason: string }
+        Returns: Json
+      }
       owner_time_corrections: { Args: { _status?: string }; Returns: Json[] }
       owner_time_decide: {
         Args: { _approve: boolean; _correction: string; _note: string }
@@ -17534,6 +17597,10 @@ export type Database = {
       owner_time_shifts: {
         Args: { _from: string; _to: string }
         Returns: Json[]
+      }
+      owner_vehicle_marketplace_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       payment_recovery_notify: {
         Args: { _body: string; _user: string }
@@ -18762,6 +18829,22 @@ export type Database = {
       }
       vault_restore_apply: {
         Args: { _card_id: string; _owner_id: string }
+        Returns: boolean
+      }
+      vehicle_lock_holds_listing: {
+        Args: { _listing: string }
+        Returns: boolean
+      }
+      vehicle_lock_refuse: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      vehicle_marketplace_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      vehicle_sales_enabled: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       wheel_settle_open_draw: { Args: { _wheel_id: string }; Returns: Json }

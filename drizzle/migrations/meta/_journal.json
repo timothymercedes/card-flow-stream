@@ -1387,6 +1387,13 @@
       "when": 1797016849560,
       "tag": "0197_staff_activity_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797021642509,
+      "tag": "0198_vehicle_lock",
+      "breakpoints": true
     }
   ]
 }

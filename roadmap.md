@@ -1280,5 +1280,6 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Trace slow first loads on /vault/discover, /market, /my-listings; Bazaar title search lookup; production figures after publishing.
 - [ ] Owner decision: may members block a staff member's personal account (live rule today: never)
 - [x] Temporary Automotive Vehicle Lock — screens locked (Automotive page, listing form, item page, search, bulk, Vault sale, live queue), Owner control panel on /admin/vehicles, seven languages; 41 rule tests, checked on desktop and phone.
-- [ ] Vehicle lock database protection (release-candidates/vehicle-lock, 107 checks) — waits on Owner approval to apply; until then the Owner switch shows as unavailable and the lock rests on the screens.
+- [x] Vehicle lock database protection applied live Dec 11 2026 (migration 0198, 107 checks); Owner switch is off. Owner panel not yet seen on screen (behind the staff code).
+- [ ] Professional Storefront Customization Editor V2 (Owner document Dec 11 2026, docs/development/storefront-editor-v2-directive.md): full-page editor, working appearance/layout/collections/templates, drafts, public storefront matches preview; database part needs approval.
 - [ ] src/lib/accountSyncEngine.test.ts: 3 failing tests unrelated to the vehicle lock — investigate.
