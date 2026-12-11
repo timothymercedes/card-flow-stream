@@ -177,17 +177,20 @@ export async function setWalletAutoApply(db: Db, userId: string, on: boolean): P
 
 export async function readSellerDebt(db: Db, sellerId: string): Promise<SellerDebtView> {
   const state = await programmeState(db);
-  const empty: SellerDebtView = { state, owedCents: 0, assessedCents: 0, recoveredCents: 0, withdrawalsLocked: false, debts: [], recoveries: [] };
+  const empty: SellerDebtView = { fee: null, state, owedCents: 0, assessedCents: 0, recoveredCents: 0, withdrawalsLocked: false, debts: [], recoveries: [] };
   if (!state.installed) return empty;
-  const [debts, recs, allowed] = await Promise.all([
+  const [debts, recs, allowed, feeRes] = await Promise.all([
     db.from("seller_debts").select("id,kind,amount_cents,recovered_cents,note,order_id,created_at").eq("seller_id", sellerId).order("created_at", { ascending: false }).limit(200),
     db.from("seller_debt_recoveries").select("id,debt_id,amount_cents,source_order_id,created_at").eq("seller_id", sellerId).order("id", { ascending: false }).limit(200),
     db.rpc("seller_withdrawal_allowed", { _seller: sellerId }),
+    db.rpc("pickup_seller_fee_status", { _seller: sellerId }),
   ]);
+  const f = feeRes.error ? null : (feeRes.data as any);
   if (debts.error) { console.error("[pickup-center] debt", debts.error.code, debts.error.message); return empty; }
   const rows = ((debts.data ?? []) as any[]).map((d) => ({ id: String(d.id), kind: String(d.kind), amountCents: n(d.amount_cents), recoveredCents: n(d.recovered_cents), note: d.note ?? null, orderId: d.order_id ?? null, createdAt: String(d.created_at) }));
   const assessed = rows.reduce((s, d) => s + d.amountCents, 0); const recovered = rows.reduce((s, d) => s + d.recoveredCents, 0);
   return {
+    fee: f ? { feeCents: n(f.fee_cents), thresholdCents: n(f.threshold_cents), qualifyingCents: n(f.qualifying_cents), assessed: f.assessed === true, assessedAt: f.assessed_at ?? null, recoveredCents: n(f.recovered_cents) } : null,
     state, owedCents: assessed - recovered, assessedCents: assessed, recoveredCents: recovered, withdrawalsLocked: allowed.data === false, debts: rows,
     recoveries: ((recs.data ?? []) as any[]).map((r) => ({ id: n(r.id), debtId: String(r.debt_id), amountCents: n(r.amount_cents), sourceOrderId: r.source_order_id ?? null, createdAt: String(r.created_at) })),
   };

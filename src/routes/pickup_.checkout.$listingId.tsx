@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, MapPin, ShieldCheck } from "lucide-react";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { money } from "@/lib/pickupCenter";
 import { cancelPickupCheckoutFn, startPickupCheckoutFn } from "@/lib/pickupCheckout.functions";
+import { getCompensationWalletFn } from "@/lib/pickupCenter.functions";
 
 const token = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN;
 const stripePromise = token?.startsWith("pk_test_") ? loadStripe(token) : null;
@@ -23,12 +24,21 @@ export const Route = createFileRoute("/pickup_/checkout/$listingId")({
   ] }),
 });
 
-type Started = { orderId: string; clientSecret: string; breakdown: { merchandiseCents: number; protectionFeeCents: number; processingFeeCents: number; taxCents: number; totalCents: number; taxJurisdiction: string | null } };
+type Started = { orderId: string; clientSecret: string; breakdown: { merchandiseCents: number; protectionFeeCents: number; processingFeeCents: number; taxCents: number; creditCents: number; totalCents: number; taxJurisdiction: string | null } };
 
 function PickupCheckout() {
   const { listingId } = Route.useParams();
   const { user, loading } = useAuth();
   const start = useServerFn(startPickupCheckoutFn), cancel = useServerFn(cancelPickupCheckoutFn);
+  const wallet = useServerFn(getCompensationWalletFn);
+  const [credit, setCredit] = useState(0);
+  const [useCredit, setUseCredit] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    wallet().then((w) => { if (live && w.availableCents > 0) { setCredit(w.availableCents); setUseCredit(w.autoApply); } }).catch(() => { /* no wallet line is shown */ });
+    return () => { live = false; };
+  }, [user, wallet]);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +48,7 @@ function PickupCheckout() {
   async function go() {
     setBusy(true); setError(null);
     try {
-      const r = await start({ data: { listingId, policyAccepted: agreed } });
+      const r = await start({ data: { listingId, policyAccepted: agreed, useCredit: useCredit && credit > 0 } });
       if (r.ok) setStarted({ orderId: r.orderId, clientSecret: r.clientSecret, breakdown: r.breakdown }); else setError(r.error);
     } catch { setError("That didn't go through. No payment was taken. Please try again."); }
     finally { setBusy(false); }
@@ -68,6 +78,7 @@ function PickupCheckout() {
               <li>Sales tax is worked out for the pickup location and shown on the next step, before any payment, together with the card-processing amount.</li>
             </ul>
             <label className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>I have read and accept the Local Pickup rules.</span></label>
+            {credit > 0 && <label className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} /><span>Use my Compensation Wallet credit ({money(credit)} available). At least $0.50 is always paid by card.</span></label>}
             {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
             <Button className="mt-4" disabled={!agreed || busy} onClick={go}>{busy && <Loader2 className="animate-spin" />}See my total</Button>
           </Panel>
@@ -78,7 +89,8 @@ function PickupCheckout() {
               <dl className="space-y-1.5 text-sm">
                 {([["Item", b.merchandiseCents], ["Local Pickup Protection fee", b.protectionFeeCents], ["Card processing", b.processingFeeCents], ["Shipping (you collect in person)", 0], [`Sales tax${b.taxJurisdiction ? ` (${b.taxJurisdiction})` : ""}`, b.taxCents]] as [string, number][]).map(([k, v]) => (
                   <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>))}
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t border-border pt-2 font-bold"><dt>Total today</dt><dd className="tabular-nums">{money(b.totalCents)}</dd></div>
+                {b.creditCents > 0 && <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">Compensation Wallet credit</dt><dd className="tabular-nums">-{money(b.creditCents)}</dd></div>}
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t border-border pt-2 font-bold"><dt>{b.creditCents > 0 ? "To pay by card today" : "Total today"}</dt><dd className="tabular-nums">{money(b.totalCents)}</dd></div>
               </dl>
               <Button variant="ghost" size="sm" className="mt-3" disabled={busy} onClick={leave}>Cancel — I don't want to pay</Button>
             </Panel>

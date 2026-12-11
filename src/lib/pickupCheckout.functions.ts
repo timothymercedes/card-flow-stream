@@ -12,7 +12,7 @@ async function tools() {
 const order = (d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d);
 
 export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid(), policyAccepted: z.boolean() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid(), policyAccepted: z.boolean(), useCredit: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }) => {
     const { db, stripe, c } = await tools();
     const origin = trustedCheckoutOrigin(process.env["PUBLIC_APP_URL"]);
@@ -28,10 +28,13 @@ export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middlewa
     const { teamTestBackend } = await import("./teamTestEnvironment");
     const charges: import("./pickupCheckout.server").PickupCharges = async (x) => {
       const commissionCents = (await allocateOrderCommissions(db, x.sellerId, [{ id: x.orderId, itemCents: x.merchandiseCents }], teamTestBackend(process.env))).get(x.orderId) ?? 0;
-      const fees = calculateFees(x.merchandiseCents, { platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: commissionCents, extraChargeCents: x.protectionFeeCents + x.taxCents, feeSplitMode: "buyer" });
+      // Commission is worked out on the item price alone: the 2% protection fee is never part of its base and is recorded apart.
+      // Wallet credit pays part of the price, so the card-processing line covers only what the card pays.
+      const extra = x.protectionFeeCents + x.taxCents - x.creditCents;
+      const fees = calculateFees(x.merchandiseCents + Math.min(0, extra), { platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: commissionCents, extraChargeCents: Math.max(0, extra), feeSplitMode: "buyer" });
       return { commissionCents, processingFeeCents: fees.buyerProcessingFee };
     };
-    const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment: "sandbox", policyAccepted: data.policyAccepted, customerId, charges, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
+    const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment: "sandbox", policyAccepted: data.policyAccepted, useCredit: data.useCredit, customerId, charges, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
     return r;
   });
 export const cancelPickupCheckoutFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(order)

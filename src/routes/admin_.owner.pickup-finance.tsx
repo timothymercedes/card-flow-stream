@@ -87,7 +87,8 @@ function PickupSales() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <MetricCard label="Paid pickup sales" value={s ? s.orders : null} /><MetricCard label="Item sales" value={s ? money(s.merchandiseCents - s.refundedMerchandiseCents) : null} hint={s && s.refundedMerchandiseCents > 0 ? `${money(s.refundedMerchandiseCents)} refunded` : undefined} />
             <MetricCard tone="gold" label="PullBid Live commission" value={s ? money(s.commissionCents) : null} /><MetricCard label="Seller earnings" value={s ? money(s.sellerEarningsCents) : null} />
-            <MetricCard label="Card processing paid by buyers" value={s ? money(s.processingFeeCents - s.refundedProcessingCents) : null} /><MetricCard label="Protection fees (in the Verification Fund)" value={s ? money(s.protectionFeeCents - s.refundedFeeCents) : null} />
+            <MetricCard label="Card processing paid by buyers" value={s ? money(s.processingFeeCents - s.refundedProcessingCents) : null} /><MetricCard label="Protection fees (in the Verification Fund)" value={s ? money(s.protectionFeeCents - s.refundedFeeCents) : null} hint="Recorded apart from commission" />
+            <MetricCard label="Paid with wallet credit" value={s ? money(s.creditAppliedCents - s.restoredCreditCents) : null} hint={s && s.restoredCreditCents > 0 ? `${money(s.restoredCreditCents)} returned to wallets` : undefined} /><MetricCard label="Paid by card" value={s ? money(s.cardCents) : null} />
             <MetricCard label="Sales tax collected" value={x ? money(x.collectedCents) : null} /><MetricCard label="Sales tax held for the tax authority" value={x ? money(x.heldCents) : null} hint={x && x.refundedCents > 0 ? `${money(x.refundedCents)} returned to buyers` : undefined} />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">Sales tax is never earnings or revenue. Commission shown is before any refund adjustment decided by staff.</p>

@@ -26,9 +26,10 @@ const row = async (id: string) => (await must(db.from("pickup_checkouts").select
 const sessionOf = async (id: string) => String((await row(id)).session_reference);
 // The same two rules the app's checkout uses: weekly tiered commission (first sale of the week here) and the buyer-paid card-processing line.
 const processingFor = (m: number, fee: number, taxCents: number, commissionCents: number) => calculateFees(m, { platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: commissionCents, extraChargeCents: fee + taxCents, feeSplitMode: "buyer" }).buyerProcessingFee;
-const charges: co.PickupCharges = async (x) => { const commissionCents = tieredCommissionCents(0, x.merchandiseCents); return { commissionCents, processingFeeCents: processingFor(x.merchandiseCents, x.protectionFeeCents, x.taxCents, commissionCents) }; };
-const start = (buyerId: string, listingId: string, policyAccepted = true, environment: co.PickupEnv = "sandbox") =>
-  co.startPickupCheckout(db, stripe, { buyerId, listingId, environment, policyAccepted, charges, returnUrl: "http://127.0.0.1:55470/done.html?session_id={CHECKOUT_SESSION_ID}" });
+const charges: co.PickupCharges = async (x) => { const commissionCents = tieredCommissionCents(0, x.merchandiseCents); const extra = x.protectionFeeCents + x.taxCents - x.creditCents;
+  return { commissionCents, processingFeeCents: processingFor(x.merchandiseCents + Math.min(0, extra), Math.max(0, extra), 0, commissionCents) }; };
+const start = (buyerId: string, listingId: string, policyAccepted = true, environment: co.PickupEnv = "sandbox", useCredit = false) =>
+  co.startPickupCheckout(db, stripe, { buyerId, listingId, environment, policyAccepted, charges, useCredit, returnUrl: "http://127.0.0.1:55470/done.html?session_id={CHECKOUT_SESSION_ID}" });
 
 await must(db.from("profiles").insert([SELLER, BUYER, OTHER].map((id) => ({ id, id_status: "approved" })).concat([{ id: UNVERIFIED, id_status: "none" }])));
 await must(db.rpc("set_pickup_protection_settings", { _actor: OWNER, _patch: { enabled: true }, _reason: "checkout-flow setup" }));
@@ -139,6 +140,33 @@ if (s2.ok) {
     const sid3 = await sessionOf(s3.orderId);
     check("that buyer cancels before paying: the payment form is closed and nothing was charged", (await co.cancelPickupCheckout(db, stripe, OTHER, s3.orderId)).ok && (await stripe.checkout.sessions.retrieve(sid3)).status === "expired" && (await row(s3.orderId)).status === "cancelled");
   }
+}
+// ── Paying partly with Compensation Wallet credit ──
+// Credit only ever comes from a collected penalty, so the rehearsal makes it the same way ($31.25 collected, 80% to the member).
+const pen = (await must(db.from("pickup_penalties").insert({ order_id: u(8190), responsible: "seller", responsible_id: SELLER, affected_id: OTHER, merchandise_cents: 62500, penalty_cents: 3125, refund_merchandise_cents: 62500, compensation_bps: 8000 }).select("id").single())).data.id;
+await must(db.rpc("pickup_penalty_collect", { _penalty: pen, _cents: 3125, _key: "rehearsal:flow" }));
+const wallet = async () => (await pc.readWallet(db, OTHER)).availableCents;
+const w0 = await wallet();
+const s4 = await start(OTHER, L2, true, "sandbox", true);
+check("a buyer with wallet credit sees it taken off what the card pays, with tax and the protection fee unchanged", s4.ok && s4.breakdown.creditCents === 2500 && s4.breakdown.taxCents === 700 && s4.breakdown.protectionFeeCents === 160
+  && s4.breakdown.totalCents === 8000 + 160 + 700 + s4.breakdown.processingFeeCents - 2500);
+if (s4.ok) {
+  check("the card-processing line is smaller because the card pays less", s4.breakdown.processingFeeCents < processingFor(8000, 160, 700, 0) && s4.breakdown.processingFeeCents > 0);
+  check("the credit is held at once and cannot be spent twice", (await wallet()) === w0 - 2500);
+  const sid4 = await sessionOf(s4.orderId);
+  check("the payment form asks the card for exactly the remaining amount", (await stripe.checkout.sessions.retrieve(sid4)).amount_total === s4.breakdown.totalCents);
+  console.log("INFO: checkout: " + pay(s4.clientSecret).trim());
+  check("the card payment is accepted and the credit is spent", (await co.settlePickupSession(db, stripe, sid4, "sandbox")).outcome === "paid" && (await wallet()) === w0 - 2500);
+  const r4 = await row(s4.orderId);
+  check("the seller's commission and earnings are worked out on the item price, untouched by the credit or the protection fee", Number(r4.commission_cents) + Number(r4.seller_payout_cents) === 8000 && Number(r4.protection_fee_cents) === 160 && Number(r4.credit_applied_cents) === 2500);
+  const part = await co.refundPickup(db, stripe, { orderId: s4.orderId, merchandiseCents: 3000, feeCents: 0, tax: "none", reason: "Part refund agreed by staff", key: "11111111-1111-4111-8111-111111111111" });
+  check("a part refund goes to the card first", part.ok && part.cardCents === 3000 && part.walletCents === 0);
+  const rest = await co.refundPickup(db, stripe, { orderId: s4.orderId, merchandiseCents: 5000, feeCents: 160, processingCents: s4.breakdown.processingFeeCents, tax: "all", reason: "Rest of the refund agreed by staff", key: "22222222-2222-4222-8222-222222222222" });
+  check("the rest returns the remaining card money to the card and the credit to the wallet, never as cash", rest.ok && rest.cardCents === s4.breakdown.totalCents - 3000 && rest.walletCents === 2500 && (await wallet()) === w0);
+  const sent = await stripe.refunds.list({ payment_intent: String(r4.payment_reference) });
+  check("the card processor sent back exactly what the card paid", sent.data.reduce((n, x) => n + x.amount, 0) === s4.breakdown.totalCents);
+  const over = await co.refundPickup(db, stripe, { orderId: s4.orderId, merchandiseCents: 1, feeCents: 0, tax: "none", reason: "One cent more than was paid", key: "33333333-3333-4333-8333-333333333333" });
+  check("nothing more can be refunded", over.ok === false);
 }
 await must(db.rpc("set_pickup_protection_settings", { _actor: OWNER, _patch: { enabled: false }, _reason: "checkout-flow off" }));
 check("with Local Pickup switched off no checkout can start", (await start(OTHER, L2)).ok === false);

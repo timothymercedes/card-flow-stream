@@ -23,6 +23,9 @@ export const Route = createFileRoute("/api/public/hooks/pickup-reminders" as nev
         // on-time notices the schedule should run every 2 minutes at activation (the Owner decides the frequency).
         const safety = await supabaseAdmin.rpc("pickup_safety_prompts_due" as any);
         if (safety.error && safety.error.code !== "PGRST202") console.error("[pickup-reminders] safety check-ins", safety.error.message);
+        // The one-time seller verification fee is recorded as an amount owed once shipped sales reach the threshold (never twice, never up front).
+        const fees = await supabaseAdmin.rpc("pickup_assess_seller_fees_due" as any);
+        if (fees.error && fees.error.code !== "PGRST202") console.error("[pickup-reminders] seller fees", fees.error.message);
         // Available earnings of sellers who owe PullBid Live go to the debt first, without waiting for a withdrawal request.
         const debts = await supabaseAdmin.rpc("pickup_recover_debts_due" as any);
         // Shipping shortfalls whose dispute time has passed join Amounts Owed (shipping-shortfall-recovery; absent or off = nothing happens).
@@ -32,7 +35,7 @@ export const Route = createFileRoute("/api/public/hooks/pickup-reminders" as nev
           console.error("[pickup-reminders] failed", reminders.error?.message, sweep.error?.message, debts.error?.message);
           return json({ error: "pickup reminders failed" }, 500);
         }
-        return json({ ok: true, reminders: reminders.data, sweep: sweep.data, debts: debts.data, safety: safety.data ?? null, shipping: shipping.data ?? null });
+        return json({ ok: true, reminders: reminders.data, sweep: sweep.data, debts: debts.data, safety: safety.data ?? null, sellerFees: fees.data ?? null, shipping: shipping.data ?? null });
       }),
     },
   },

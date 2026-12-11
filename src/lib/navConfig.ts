@@ -42,6 +42,7 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
       { key: "bazaar", label: "PB Bazaar", to: "/bazaar" },
       { key: "cart", label: "Cart", to: "/cart" },
       { key: "orders", label: "Orders", to: "/orders" },
+      { key: "pickup", label: "Local Pickup", to: "/pickup" },
       { key: "saved", label: "Saved Center", to: "/favorites" },
     ] },
     { key: "selling", title: "Selling & Activity", items: [

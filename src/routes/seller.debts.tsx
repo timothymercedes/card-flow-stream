@@ -41,6 +41,15 @@ function SellerDebts() {
               <MetricCard icon={Receipt} label="Assessed in total" value={v(d.assessedCents)} />
               <MetricCard icon={CheckCircle2} label="Recovered so far" value={v(d.recoveredCents)} />
             </div>
+            {d.fee && d.fee.feeCents > 0 && (
+              <Panel title="One-time seller verification fee">
+                <p className="text-sm text-muted-foreground">
+                  {d.fee.assessed
+                    ? `The one-time ${money(d.fee.feeCents)} fee was recorded${d.fee.assessedAt ? ` on ${when(d.fee.assessedAt)}` : ""}. ${d.fee.recoveredCents >= d.fee.feeCents ? "It has been recovered in full from your earnings and will never be charged again." : `${money(d.fee.recoveredCents)} has been recovered from your earnings so far. It is never charged twice.`}`
+                    : `A one-time ${money(d.fee.feeCents)} fee applies once your shipped Marketplace and Live sales reach ${money(d.fee.thresholdCents)}. Your shipped sales so far: ${money(d.fee.qualifyingCents)}. Nothing is charged up front, it is taken from future earnings only, and Local Pickup sales never count.`}
+                </p>
+              </Panel>
+            )}
             <Panel title="What is owed">
               <SimpleTable rows={d.debts} rowKey={(r) => r.id} empty={known ? "You owe nothing." : "Nothing to show."} columns={[
                 { head: "Date", cell: (r) => when(r.createdAt) }, { head: "Type", cell: (r) => DEBT_LABELS[r.kind] ?? r.kind }, { head: "Note", cell: (r) => r.note ?? "—" },

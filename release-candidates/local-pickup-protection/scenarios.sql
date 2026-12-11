@@ -499,6 +499,18 @@ INSERT INTO orders(seller_id,buyer_id,amount,payment_status,status) VALUES (pg_t
 SELECT pg_temp.check('once that seller ships $50 of orders the standard fee applies', ARRAY[
   $zz$(assess_seller_verification_fee(pg_temp.u(14))->>'assessed')::boolean$zz$,
   $zz$seller_debt_balance(pg_temp.u(14))=500$zz$]);
+INSERT INTO profiles(id) VALUES (pg_temp.u(15)),(pg_temp.u(16)) ON CONFLICT DO NOTHING;
+INSERT INTO orders(seller_id,buyer_id,amount,payment_status,status,paid_at) VALUES (pg_temp.u(15),pg_temp.u(20),60,'paid','delivered',now()),(pg_temp.u(16),pg_temp.u(20),20,'paid','delivered',now());
+SELECT pg_temp.check('a seller sees the rule and their own progress before any fee exists', ARRAY[
+  $zz$(SELECT NOT (r->>'assessed')::boolean AND (r->>'fee_cents')::int=500 AND (r->>'threshold_cents')::int=5000 AND (r->>'qualifying_cents')::int=2000 FROM pickup_seller_fee_status(pg_temp.u(16)) r)$zz$]);
+CREATE TEMP TABLE svf_sweep AS SELECT pickup_assess_seller_fees_due() r;
+SELECT pg_temp.check('the scheduled check records the fee once for sellers who reached $50 of shipped sales, and only for them', ARRAY[
+  $zz$(SELECT (r->>'assessed')::int >= 1 FROM svf_sweep)$zz$,
+  $zz$seller_debt_balance(pg_temp.u(15))=500 AND seller_debt_balance(pg_temp.u(16))=0$zz$,
+  $zz$(SELECT (pickup_assess_seller_fees_due()->>'assessed')::int = 0)$zz$,
+  $zz$(SELECT count(*)=1 FROM seller_debts WHERE seller_id=pg_temp.u(15) AND kind='verification_fee')$zz$,
+  $zz$(SELECT (r->>'assessed')::boolean AND (r->>'amount_cents')::int=500 AND (r->>'recovered_cents')::int=0 FROM pickup_seller_fee_status(pg_temp.u(15)) r)$zz$,
+  $zz$NOT has_function_privilege('authenticated','pickup_seller_fee_status(uuid)','EXECUTE')$zz$]);
 SELECT seller_debt_add(pg_temp.u(14),'shipping_adjustment',300,NULL,NULL,'ship-adj-1','Label cost more than charged');
 SELECT pg_temp.check('debts are recovered oldest first and never more than is owed', ARRAY[
   $zz$(SELECT (r->>'recovered_cents')::int=600 AND (r->>'payable_cents')::int=0 AND (r->>'debt_left_cents')::int=200 FROM recover_seller_debt(pg_temp.u(14),600,NULL,'payout-14') r)$zz$,
@@ -1057,4 +1069,74 @@ SELECT pg_temp.check('a full refund returns every part including card processing
   $zz$(SELECT refunded_amount = 228.50 FROM orders WHERE id=(SELECT id FROM co1))$zz$,
   $zz$(SELECT sum(amount_cents)=0 FROM pickup_tax_ledger WHERE order_id=(SELECT id FROM co1))$zz$,
   $zz$(SELECT (r->>'refunded_processing_cents')::int=700 AND (r->>'refunded_total_cents')::int=22850 FROM pickup_checkout_receipt((SELECT id FROM co1),pg_temp.u(91)) r)$zz$]);
+
+-- The 2% protection fee is accounted for apart from the seller commission
+SELECT pg_temp.check('the 2% protection fee is its own record in the Verification Fund and is never part of the seller commission or the seller''s earnings', ARRAY[
+  $zz$(SELECT protection_fee_cents=400 AND commission_cents=1000 AND seller_payout_cents=19000 AND commission_cents + seller_payout_cents = merchandise_cents FROM pickup_checkouts WHERE order_id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT commission_amount=10 AND seller_payout_amount=190 FROM orders WHERE id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT count(*) FILTER (WHERE kind='pickup_protection_fee' AND amount_cents=400)=1 FROM verification_fund_ledger WHERE order_id=(SELECT id FROM co1))$zz$,
+  $zz$pg_temp.fails($q$UPDATE pickup_checkouts SET commission_cents = commission_cents + protection_fee_cents WHERE order_id=(SELECT id FROM co1)$q$, '%pickup_checkouts_fee_apart%')$zz$,
+  $zz$pg_temp.fails($q$UPDATE pickup_checkouts SET seller_payout_cents = seller_payout_cents + protection_fee_cents WHERE order_id=(SELECT id FROM co1)$q$, '%pickup_checkouts_fee_apart%')$zz$,
+  $zz$(SELECT (s->'sandbox'->>'protection_fee_cents') IS NOT NULL AND (s->'sandbox'->>'commission_cents') IS NOT NULL
+        AND (s->'sandbox'->>'commission_cents')::bigint + (s->'sandbox'->>'seller_earnings_cents')::bigint <= (s->'sandbox'->>'merchandise_cents')::bigint FROM pickup_sales_summary() s)$zz$]);
+
+-- Compensation Wallet credit at pickup checkout
+INSERT INTO listings(id,seller_id,title,price,quantity) VALUES (pg_temp.u(9700),pg_temp.u(90),'Wallet item',100,5);
+SELECT pickup_listing_set(pg_temp.u(90),pg_temp.u(9700),'pickup',pg_temp.place(pg_temp.u(90)));
+-- Credit only ever comes from a collected penalty, so the rehearsal makes it the same way.
+INSERT INTO pickup_penalties(order_id, responsible, responsible_id, affected_id, merchandise_cents, penalty_cents, refund_merchandise_cents, compensation_bps)
+  VALUES (pg_temp.u(9790),'seller',pg_temp.u(90),pg_temp.u(92),75000,3750,75000,8000);
+SELECT pickup_penalty_collect((SELECT id FROM pickup_penalties WHERE order_id=pg_temp.u(9790)), 3750, 'rehearsal:w1');
+CREATE TEMP TABLE wal0 AS SELECT available_cents a FROM compensation_balance(pg_temp.u(92));
+CREATE TEMP TABLE cw AS SELECT (pickup_checkout_open(pg_temp.u(92),pg_temp.u(9700),10000,10000,'sandbox','v1_2026',now())->>'order_id')::uuid id;
+SELECT pg_temp.check('wallet credit can be held only by the buyer, only after the place and tax are fixed, never more than available, and never twice', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_use_credit((SELECT id FROM cw),pg_temp.u(92),2500)$q$, '%not fixed before payment%')$zz$,
+  $zz$(SELECT pickup_lock_place(id, pg_temp.place(pg_temp.u(90)), 875, 'stripe_tax', 'taxcalc_cw', 'US-NY') IS NOT NULL FROM cw)$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_use_credit((SELECT id FROM cw),pg_temp.u(91),2500)$q$, '%order not found%')$zz$]);
+CREATE TEMP TABLE wh1 AS SELECT pickup_checkout_use_credit((SELECT id FROM cw),pg_temp.u(92),2500) held;
+CREATE TEMP TABLE wh2 AS SELECT pickup_checkout_use_credit((SELECT id FROM cw),pg_temp.u(92),100) held;
+SELECT pg_temp.check('held credit leaves the wallet at once; asking again holds nothing more', ARRAY[
+  $zz$(SELECT held FROM wh1) = 2500 AND (SELECT held FROM wh2) = 2500$zz$,
+  $zz$(SELECT b.available_cents = (SELECT a FROM wal0) - 2500 AND b.reserved_cents >= 2500 FROM compensation_balance(pg_temp.u(92)) b)$zz$]);
+SELECT pickup_checkout_set_charges((SELECT id FROM cw), 500, 300);
+SELECT pg_temp.check('credit lowers only what the card pays: tax, protection fee, commission and seller earnings are unchanged', ARRAY[
+  $zz$(SELECT (r->>'total_cents')::int = 10000+200+300+875-2500 AND (r->>'credit_cents')::int = 2500 AND (r->>'tax_cents')::int = 875 AND (r->>'protection_fee_cents')::int = 200 FROM pickup_checkout_price((SELECT id FROM cw),pg_temp.u(92)) r)$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_use_credit((SELECT id FROM cw),pg_temp.u(92),100)$q$, '%checkout has ended%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_paid((SELECT id FROM cw),'pi_cw',11375,'usd','sandbox')$q$, '%does not match the price shown%')$zz$,
+  $zz$(SELECT (r->>'already')='false' FROM pickup_checkout_paid((SELECT id FROM cw),'pi_cw',8875,'usd','sandbox') r)$zz$,
+  $zz$(SELECT (r->>'already')='true' FROM pickup_checkout_paid((SELECT id FROM cw),'pi_cw',8875,'usd','sandbox') r)$zz$,
+  $zz$(SELECT commission_cents=500 AND seller_payout_cents=9500 AND protection_fee_cents=200 AND tax_cents=875 AND credit_applied_cents=2500 FROM pickup_checkouts WHERE order_id=(SELECT id FROM cw))$zz$,
+  $zz$(SELECT status='settled' AND redeemed_cents=2500 FROM compensation_reservations WHERE reference='pickup:'||(SELECT id FROM cw)::text)$zz$,
+  $zz$(SELECT b.available_cents = (SELECT a FROM wal0) - 2500 FROM compensation_balance(pg_temp.u(92)) b)$zz$,
+  $zz$(SELECT sum(amount_cents)=200 FROM verification_fund_ledger WHERE order_id=(SELECT id FROM cw))$zz$,
+  $zz$(SELECT sum(amount_cents)=875 FROM pickup_tax_ledger WHERE order_id=(SELECT id FROM cw))$zz$]);
+SELECT pg_temp.check('the buyer''s receipt shows the credit used; the seller''s never does', ARRAY[
+  $zz$(SELECT (r->>'credit_applied_cents')::int=2500 AND (r->>'total_cents')::int=8875 FROM pickup_checkout_receipt((SELECT id FROM cw),pg_temp.u(92)) r)$zz$,
+  $zz$(SELECT NOT r ? 'credit_applied_cents' AND (r->>'seller_payout_cents')::int=9500 FROM pickup_checkout_receipt((SELECT id FROM cw),pg_temp.u(90)) r)$zz$]);
+SELECT pg_temp.check('a refund never sends the card more than the card paid and never returns more credit than was used; credit goes back to the wallet, not as cash', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_refund((SELECT id FROM cw),10000,200,875,'re_cw_a',NULL,'Full refund, wrong split',300,2400)$q$, '%cannot be more than was paid%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_refund((SELECT id FROM cw),10000,200,875,'re_cw_b',NULL,'Full refund, wrong split',300,2501)$q$, '%wallet credit returned cannot be more%')$zz$,
+  $zz$(SELECT (r->>'refunded_total_cents')::int = 5000 AND (r->>'restored_credit_cents')::int = 0 FROM pickup_checkout_refund((SELECT id FROM cw),5000,0,0,'re_cw_1',NULL,'Part refund to the card',0,0) r)$zz$,
+  $zz$(SELECT (r->>'refunded_total_cents')::int = 11375 AND (r->>'restored_credit_cents')::int = 2500 FROM pickup_checkout_refund((SELECT id FROM cw),5000,200,875,'re_cw_2',NULL,'Rest of the refund',300,2500) r)$zz$,
+  $zz$(SELECT (r->>'already')='true' FROM pickup_checkout_refund((SELECT id FROM cw),5000,200,875,'re_cw_2',NULL,'Rest of the refund',300,2500) r)$zz$,
+  $zz$(SELECT b.available_cents = (SELECT a FROM wal0) AND b.restored_cents >= 2500 FROM compensation_balance(pg_temp.u(92)) b)$zz$,
+  $zz$(SELECT sum(merchandise_cents+fee_cents+tax_cents+processing_cents-credit_cents) = 8875 FROM pickup_checkout_refunds WHERE order_id=(SELECT id FROM cw))$zz$]);
+-- leaving, starting again and running out of time all give the held credit back
+CREATE TEMP TABLE cw2 AS SELECT (pickup_checkout_open(pg_temp.u(92),pg_temp.u(9700),10000,10000,'sandbox','v1_2026',now())->>'order_id')::uuid id;
+SELECT pickup_lock_place(id, pg_temp.place(pg_temp.u(90)), 875, 'stripe_tax', 'taxcalc_cw2', 'US-NY') FROM cw2;
+CREATE TEMP TABLE wh3 AS SELECT pickup_checkout_use_credit((SELECT id FROM cw2),pg_temp.u(92),999999) held;
+SELECT pickup_checkout_cancel((SELECT id FROM cw2),pg_temp.u(92));
+CREATE TEMP TABLE cw3 AS SELECT (pickup_checkout_open(pg_temp.u(92),pg_temp.u(9700),10000,10000,'sandbox','v1_2026',now())->>'order_id')::uuid id;
+SELECT pickup_lock_place(id, pg_temp.place(pg_temp.u(90)), 875, 'stripe_tax', 'taxcalc_cw3', 'US-NY') FROM cw3;
+SELECT pickup_checkout_use_credit((SELECT id FROM cw3),pg_temp.u(92),1000);
+CREATE TEMP TABLE cw4 AS SELECT (pickup_checkout_open(pg_temp.u(92),pg_temp.u(9700),10000,10000,'sandbox','v1_2026',now())->>'order_id')::uuid id;
+SELECT pickup_lock_place(id, pg_temp.place(pg_temp.u(90)), 875, 'stripe_tax', 'taxcalc_cw4', 'US-NY') FROM cw4;
+SELECT pickup_checkout_use_credit((SELECT id FROM cw4),pg_temp.u(92),1000);
+UPDATE pickup_checkouts SET expires_at = now() - interval '1 minute' WHERE order_id = (SELECT id FROM cw4);
+SELECT pickup_checkout_expire_due(NULL);
+SELECT pg_temp.check('cancelling, starting again or running out of time returns held credit; a whole wallet is capped at what the member has', ARRAY[
+  $zz$(SELECT held FROM wh3) = (SELECT a FROM wal0)$zz$,
+  $zz$(SELECT count(*)=3 AND bool_and(status='released') FROM compensation_reservations WHERE reference IN ('pickup:'||(SELECT id FROM cw2)::text,'pickup:'||(SELECT id FROM cw3)::text,'pickup:'||(SELECT id FROM cw4)::text))$zz$,
+  $zz$(SELECT b.available_cents = (SELECT a FROM wal0) AND b.reserved_cents = (SELECT reserved_cents FROM compensation_balance(pg_temp.u(92))) FROM compensation_balance(pg_temp.u(92)) b)$zz$,
+  $zz$NOT has_function_privilege('authenticated','pickup_checkout_use_credit(uuid,uuid,bigint)','EXECUTE')$zz$]);
 UPDATE pickup_protection_settings SET enabled = false;

@@ -6,7 +6,7 @@ import {
   Menu, ShoppingBag, Settings, MessageCircleHeart, LogOut, ChevronDown,
   Bell, Wallet, TrendingUp, BarChart3, Gift, Video, CalendarDays, Crown, Swords, ShieldCheck,
   ArrowLeftRight, BookOpen, Heart, Users, Trophy, UserCircle, Clapperboard,
-  Pin, GalleryHorizontalEnd, ShoppingCart,
+  Pin, GalleryHorizontalEnd, ShoppingCart, MapPin,
 } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -667,7 +667,7 @@ const SHORTCUT_ICONS: Record<string, any> = { vault: Lock, profile: UserCircle, 
 
 const MORE_ICONS: Record<string, any> = {
   pinned: Pin, profile: UserCircle, vault: Lock, trade: ArrowLeftRight, collection: BookOpen, wishlist: Heart,
-  store: GalleryHorizontalEnd, bazaar: ShoppingBag, cart: ShoppingCart, orders: Package, saved: Heart,
+  store: GalleryHorizontalEnd, bazaar: ShoppingBag, cart: ShoppingCart, orders: Package, pickup: MapPin, saved: Heart,
   "seller-hub": BarChart3, "my-store": Store, "future-shows": CalendarDays, "live-tools": Video, analytics: TrendingUp, wallet: Wallet,
   offers: Gift, rewards: Trophy, quests: Gift,
   feed: Users, reels: Clapperboard, communities: Newspaper, flex: Sparkles,

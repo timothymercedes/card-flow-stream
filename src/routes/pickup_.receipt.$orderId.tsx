@@ -44,8 +44,10 @@ function PickupReceiptPage() {
                     {(r.processingFeeCents ?? 0) > 0 && <Row k="Card processing" v={money(r.processingFeeCents)} />}
                     <Row k="Shipping (collected in person)" v={money(0)} />
                     <Row k={`Sales tax${r.taxJurisdiction ? ` (${r.taxJurisdiction})` : ""}`} v={money(r.taxCents)} />
-                    <Row k={r.status === "paid" ? "Total paid" : "Total"} v={money(r.totalCents)} bold />
-                    {(r.refundedTotalCents ?? 0) > 0 && <Row k="Refunded to your card" v={`-${money(r.refundedTotalCents)}`} />}
+                    {(r.creditAppliedCents ?? 0) > 0 && <Row k="Compensation Wallet credit used" v={`-${money(r.creditAppliedCents)}`} />}
+                    <Row k={r.status === "paid" ? ((r.creditAppliedCents ?? 0) > 0 ? "Paid by card" : "Total paid") : "Total"} v={money(r.totalCents)} bold />
+                    {(r.refundedTotalCents ?? 0) - (r.restoredCreditCents ?? 0) > 0 && <Row k="Refunded to your card" v={`-${money((r.refundedTotalCents ?? 0) - (r.restoredCreditCents ?? 0))}`} />}
+                    {(r.restoredCreditCents ?? 0) > 0 && <Row k="Returned to your Compensation Wallet" v={`-${money(r.restoredCreditCents)}`} />}
                   </>}
                   {r.role === "seller" && r.status === "paid" && <>
                     <Row k="PullBid Live commission" v={`-${money(r.commissionCents)}`} />

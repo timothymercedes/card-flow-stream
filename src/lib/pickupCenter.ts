@@ -28,7 +28,9 @@ export type WalletView = { state: ProgrammeState; availableCents: number; reserv
 
 export type SellerDebtRow = { id: string; kind: string; amountCents: number; recoveredCents: number; note: string | null; orderId: string | null; createdAt: string };
 export type SellerDebtRecovery = { id: number; debtId: string; amountCents: number; sourceOrderId: string | null; createdAt: string };
-export type SellerDebtView = { state: ProgrammeState; owedCents: number; assessedCents: number; recoveredCents: number; withdrawalsLocked: boolean; debts: SellerDebtRow[]; recoveries: SellerDebtRecovery[] };
+/** The one-time seller verification fee: the rule, the seller's shipped-sales progress, and whether it was recorded and recovered. */
+export type SellerFeeStatus = { feeCents: number; thresholdCents: number; qualifyingCents: number; assessed: boolean; assessedAt: string | null; recoveredCents: number };
+export type SellerDebtView = { fee: SellerFeeStatus | null; state: ProgrammeState; owedCents: number; assessedCents: number; recoveredCents: number; withdrawalsLocked: boolean; debts: SellerDebtRow[]; recoveries: SellerDebtRecovery[] };
 
 export type StaffCase = { id: string; orderId: string; title: string; kind: PickupCase["kind"]; status: string; reportedBy: string; against: string | null; reason: string | null; statement: string | null; response: string | null; respondBy: string | null; decidedAt: string | null; decisionReason: string | null; createdAt: string };
 export type StaffPenalty = { id: string; orderId: string; responsible: "buyer" | "seller"; responsibleId: string; affectedId: string; merchandiseCents: number; penaltyCents: number; feeOffsetCents: number; refundMerchandiseCents: number; collectedCents: number; compensatedCents: number; revenueCents: number; createdAt: string };

@@ -35,6 +35,7 @@ import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard
 import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
 import { counterCheck } from "@/lib/listingCounter";
 import { useServerFn } from "@tanstack/react-start";
+import { ListingPickupOption } from "@/components/pickup/ListingPickupOption";
 import { MoreFromSeller } from "@/components/MoreFromSeller";
 import { ShareButton } from "@/components/ShareButton";
 import { Button } from '@/components/ui/button';
@@ -496,6 +497,7 @@ function ListingDetail() {
                   <p className="rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground">Buy Now ended when bidding started.</p>
                 )
               )}
+              {!isSeller && hasBuyNowPrice && !closed && buyNowOpen && <ListingPickupOption listingId={listing.id} signedIn={!!user} />}
             </>
 
           ) : (() => {
