@@ -148,7 +148,8 @@ function Market() {
   useEffect(() => {
     let active = true;
     const version = ++readVersion.current;
-    setLoading(true);
+    // Coming back to results already on screen refreshes them quietly, so the list never blinks away and the page keeps its place.
+    if (lastMarket?.key !== searchKey) setLoading(true);
     const timer = setTimeout(async () => {
       try {
         const result = await readMarket();

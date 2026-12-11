@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import {
   Wallet, TrendingUp, TrendingDown, Receipt, Truck, Users, Radio,
   ArrowDownToLine, RefreshCcw, Clock, CheckCircle2, AlertTriangle,
-  Crown, ShoppingBag, Banknote, ArrowLeft,
+  ShoppingBag, Banknote,
 } from "lucide-react";
 import {
   getOwnerFinanceOverviewFn,
