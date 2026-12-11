@@ -6,6 +6,8 @@ import { AppShell } from "@/components/AppShell";
 import { EmptyPanel, MetricCard, PageTitle, Panel } from "@/components/PageKit";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { refundPickupFn } from "@/lib/pickupCheckout.functions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
@@ -74,6 +76,33 @@ function Decide({ c, onDone }: { c: StaffCase; onDone: () => void }) {
     </div>
   );
 }
+/** Sends a refund a decided case calls for, in parts. Nothing is recorded unless the card processor confirms it; no part can exceed what was paid. */
+function RefundForm({ onDone }: { onDone: () => void }) {
+  const refund = useServerFn(refundPickupFn);
+  const { busy, run } = useRun(onDone);
+  const [orderId, setOrderId] = useState(""); const [item, setItem] = useState(""); const [fee, setFee] = useState(""); const [processing, setProcessing] = useState("");
+  const [tax, setTax] = useState<"all" | "none">("all"); const [reason, setReason] = useState(""); const [key, setKey] = useState(() => crypto.randomUUID());
+  const c = (v: string) => Math.round(Number(v || 0) * 100);
+  const valid = /^[0-9a-f-]{36}$/i.test(orderId.trim()) && [item, fee, processing].every((v) => /^\d*(\.\d{0,2})?$/.test(v)) && reason.trim().length >= 10 && (c(item) + c(fee) + c(processing) > 0 || tax === "all");
+  return (
+    <div className="space-y-2 text-xs">
+      <p className="text-muted-foreground">Use the full order number from the case. A buyer no-show keeps the penalty (the protection fee counts toward it) and returns all sales tax; a seller no-show returns everything, card processing included.</p>
+      <Input placeholder="Order ID" value={orderId} onChange={(e) => setOrderId(e.target.value)} aria-label="Order ID" />
+      <div className="grid gap-2 sm:grid-cols-4">
+        <Input inputMode="decimal" placeholder="Item $" value={item} onChange={(e) => setItem(e.target.value)} aria-label="Item amount to refund in dollars" />
+        <Input inputMode="decimal" placeholder="Protection fee $" value={fee} onChange={(e) => setFee(e.target.value)} aria-label="Protection fee to refund in dollars" />
+        <Input inputMode="decimal" placeholder="Card processing $" value={processing} onChange={(e) => setProcessing(e.target.value)} aria-label="Card processing to refund in dollars" />
+        <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={tax} onChange={(e) => setTax(e.target.value as "all" | "none")} aria-label="Sales tax">
+          <option value="all">Return all sales tax</option><option value="none">Keep sales tax as it is</option>
+        </select>
+      </div>
+      <Textarea value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Reason, with the case it follows (kept on record)" className="min-h-[56px] text-xs" />
+      <Button size="sm" disabled={busy || !valid} onClick={async () => {
+        if (await run(() => refund({ data: { orderId: orderId.trim(), merchandiseCents: c(item), feeCents: c(fee), processingCents: c(processing), tax, reason, key } }), "Refund sent and recorded.")) { setItem(""); setFee(""); setProcessing(""); setReason(""); setKey(crypto.randomUUID()); }
+      }}>Send refund</Button>
+    </div>
+  );
+}
 function Review({ s, onDone }: { s: StaffSuspension; onDone: () => void }) {
   const review = useServerFn(reviewPickupSuspensionFn);
   const { busy, run } = useRun(onDone);
@@ -136,7 +165,8 @@ function PickupProtectionCenter() {
                   <TabsContent value="holds"><Panel title="Financial Holds">
                     <SimpleTable rows={data.holds} rowKey={(h) => h.orderId} empty="No payments are on hold." columns={[
                       { head: "Held since", cell: (h) => when(h.heldAt) }, { head: "Item", cell: (h) => `${h.title} · ${shortId(h.orderId)}` }, { head: "Why", cell: (h) => h.reason.replace("_", " ") }, { head: "Merchandise", right: true, cell: (h) => money(h.merchandiseCents) },
-                    ]} /></Panel></TabsContent>
+                    ]} /></Panel>
+                    <div className="mt-4"><Panel title="Refund a pickup payment (test payments only)"><RefundForm onDone={reload} /></Panel></div></TabsContent>
                   <TabsContent value="penalties"><Panel title="Confirmed no-show penalties">
                     <SimpleTable rows={data.penalties} rowKey={(p) => p.id} empty="No penalties." columns={[
                       { head: "Date", cell: (p) => when(p.createdAt) }, { head: "Responsible", cell: (p) => `${p.responsible} ${shortId(p.responsibleId)}` }, { head: "Merchandise", right: true, cell: (p) => money(p.merchandiseCents) },

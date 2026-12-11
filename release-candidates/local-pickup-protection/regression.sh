@@ -9,7 +9,7 @@ unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE PGSERVICE DATABASE_UR
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 if [ "$(id -u)" = "0" ]; then
   W=$(mktemp -d); mkdir -p "$W/release-candidates"
-  cp -r "$HERE" "$ROOT/release-candidates/local-pickup" "$ROOT/release-candidates/security-order-addresses" "$W/release-candidates/"
+  cp -r "$HERE" "$ROOT/release-candidates/local-pickup" "$ROOT/release-candidates/security-order-addresses" "$W/release-candidates/"; mkdir -p "$W/drizzle/migrations"; cp "$ROOT/drizzle/migrations/0178_order_vault_ownership.sql" "$W/drizzle/migrations/"
   chown -R 1000:1000 "$W"; chmod 755 "$W"
   exec setpriv --reuid=1000 --regid=1000 --clear-groups env HOME="$W" bash "$W/release-candidates/local-pickup-protection/regression.sh"
 fi
@@ -51,3 +51,15 @@ done
 if diff "$D/before.out" "$D/after.out" >"$D/out.diff"; then echo "PASS: every step answers exactly the same with the package installed and switched on"; else echo "FAIL: a step answers differently with the package"; head -10 "$D/out.diff" | cut -c1-400; fi
 if diff "$D/before.fp" "$D/after.fp" >"$D/fp.diff"; then echo "PASS: every row in every existing table is identical afterwards ($(wc -l < "$D/before.fp") tables with records: orders, revenue, commission, payouts, bids, receipts, notices, audit)"; else echo "FAIL: records differ with the package"; head -10 "$D/fp.diff"; fi
 [ "$(P after -Atc "select (select count(*) from order_pickup_details)+(select count(*) from compensation_ledger)+(select count(*) from seller_debts)+(select count(*) from verification_fund_ledger)+(select count(*) from pickup_penalties)")" = "0" ] && echo "PASS: Marketplace and Live activity wrote nothing into the pickup, wallet, debt or fund records" || echo "FAIL: ordinary sales wrote pickup records"
+
+# One whole pickup sale with every live order rule on, plus the live Vault ownership step (migration 0178).
+P postgres -c "CREATE DATABASE pk TEMPLATE postgres"
+P pk -v ON_ERROR_STOP=1 -f schema.sql >/dev/null 2>&1 || echo "FAIL: package did not apply for the pickup sale run"
+P pk -c "ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS vault_offer_id uuid" >/dev/null 2>&1
+P pk -f "$ROOT/drizzle/migrations/0178_order_vault_ownership.sql" >"$D/0178.log" 2>&1 || true
+P pk -At -f regression-pickup.sql 2>&1 | norm > "$D/pk.out"
+[ -n "${SHOW:-}" ] && { cat "$D/pk.out"; grep ERROR "$D/0178.log" | head -5; }
+grep -q "ERROR" "$D/pk.out" && [ "$(grep -c "ERROR" "$D/pk.out")" != "1" ] && { echo "FAIL: a pickup step was refused by a live order rule"; grep ERROR "$D/pk.out" | head -5 | cut -c1-300; }
+for want in "STEP pickup unpaid order -> pending/pending/true/true" "STEP pickup price -> 22850" "STEP pickup paid -> false" "STEP pickup paid replay -> true" "STEP pickup order after payment -> paid/10(\.0+)?/190(\.0+)?/700/22850" "STEP pickup stock -> 1 of 1" "STEP pickup vault before handover -> 1/awaiting_delivery/private/Pickup regression card" "STEP pickup second buyer -> ERROR: .*already" "STEP pickup handover -> true" "STEP pickup order after handover -> delivered/delivered/true/true" "STEP pickup vault after handover -> 1/owned/true" "STEP pickup revenue ledger untouched by test payment -> 0"; do
+  grep -qE "$want" "$D/pk.out" && echo "PASS: pickup sale under the live order rules: $(echo "$want" | sed -E "s/^STEP pickup ([a-z ]+) ->.*/\1/")" || echo "FAIL: pickup sale under the live order rules: $want"
+done

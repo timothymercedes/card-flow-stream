@@ -1,5 +1,5 @@
 import type {
-  ActionResult, AddressResult, CheckInResult, OwnerFinanceView, PickupAppointment, PickupCase, PickupSummary, ProgrammeState,
+  ActionResult, AddressResult, CheckInResult, OwnerFinanceView, PickupAppointment, PickupCase, PickupSummary, ProgrammeState, SafetyAnswer, SafetyAnswerResult,
   SellerDebtView, StaffOverview, WalletView,
 } from "./pickupCenter";
 import { BLOCKER_LABELS } from "./pickupCenter";
@@ -76,6 +76,15 @@ export async function listPickups(db: Db, userId: string): Promise<{ state: Prog
   const open = rows.filter((r) => !r.cancelled_at && !handBy.get(String(r.order_id))?.picked_up_at).slice(0, 40);
   const blockerList = await Promise.all(open.map((r) => db.rpc("pickup_handover_blockers", { _order_id: r.order_id })));
   const blockers = new Map<string, string[]>(open.map((r, i) => [String(r.order_id), Array.isArray(blockerList[i]?.data) ? (blockerList[i].data as string[]) : ["appointment"]]));
+  // Safety check-ins use the server's clock: while both people are at the meeting place, each look at this page also asks
+  // the database whether a check-in is due (asking twice sends nothing twice). The scheduled job covers closed pages.
+  const meeting = open.filter((r) => { const b = blockers.get(String(r.order_id)) ?? []; return !["appointment", "buyer_arrival", "seller_arrival", "on_hold"].some((x) => b.includes(x)); });
+  const safety = new Map<string, { askedAt: string; source: "timed" | "departure" }>();
+  if (open.length) {
+    if (meeting.length) { const due = await db.rpc("pickup_safety_prompts_due"); if (due.error && !MISSING.has(due.error.code ?? "")) console.error("[pickup-center] safety prompts", due.error.code, due.error.message); }
+    const pending = await Promise.all(open.map((r) => db.rpc("pickup_safety_pending", { _order_id: r.order_id, _user: userId })));
+    open.forEach((r, i) => { const d = pending[i]?.data as any; if (d?.asked_at && (d.source === "timed" || d.source === "departure")) safety.set(String(r.order_id), { askedAt: String(d.asked_at), source: d.source }); });
+  }
   const toAppt = (a: any): PickupAppointment => ({ id: String(a.id), startsAt: String(a.starts_at), status: a.status, proposedByMe: a.proposed_by === userId, coordinationExtended: !!a.coordination_extended_at });
   return {
     state,
@@ -98,6 +107,7 @@ export async function listPickups(db: Db, userId: string): Promise<{ state: Prog
         appointment: confirmed ? toAppt(confirmed) : null, proposal: proposal ? toAppt(proposal) : null,
         blockers: !h?.accepted_at && blockers.has(id) && !b.includes("buyer_acceptance") ? [...b, "buyer_acceptance"] : b,
         openCase,
+        safetyCheck: safety.get(id) ?? null,
       };
     }),
   };
@@ -113,6 +123,14 @@ export const coordinationExtend = (db: Db, userId: string, orderId: string) => a
 export const acceptItem = (db: Db, userId: string, orderId: string) => act(db, "pickup_accept_item", { _order_id: orderId, _buyer: userId });
 export const rejectItem = (db: Db, userId: string, orderId: string, reason: string, statement: string) => act(db, "pickup_reject_item", { _order_id: orderId, _buyer: userId, _reason: reason, _statement: statement });
 export const reportUnsafe = (db: Db, userId: string, orderId: string, note: string | null) => act(db, "pickup_report_unsafe", { _order_id: orderId, _user: userId, _note: note });
+/** One of the six safety check-in answers. "I feel unsafe" starts the emergency pause; no answer ever assigns fault. */
+export async function safetyAnswer(db: Db, userId: string, orderId: string, answer: SafetyAnswer, note: string | null): Promise<SafetyAnswerResult> {
+  const { data, error } = await db.rpc("pickup_safety_answer", { _order_id: orderId, _user: userId, _answer: answer, _note: note });
+  if (error) return refusal(error);
+  const d = (data ?? {}) as any;
+  const next = ["handover", "inspection", "coordination", "emergency"].includes(d.next) ? d.next : "none";
+  return { ok: true, next, extended: d.extension ? d.extension.ok === true : null };
+}
 export const reportNoShow = (db: Db, userId: string, orderId: string) => act(db, "pickup_report_no_show", { _order_id: orderId, _reporter: userId });
 export const respondCase = (db: Db, userId: string, caseId: string, response: string) => act(db, "pickup_respond_case", { _case: caseId, _user: userId, _response: response });
 

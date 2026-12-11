@@ -49,3 +49,19 @@ describe("the app only calls steps the rehearsed package defines, with the names
     expect(list).toHaveLength(11);
   });
 });
+
+import { SAFETY_ANSWERS, safetyAnswerMessage } from "./pickupCenter";
+describe("safety check-in answers", () => {
+  it("offers exactly the Owner's six answers, in order", () => {
+    expect(SAFETY_ANSWERS.map((a) => a.label)).toEqual(["Everything Is Okay", "Ready to Complete Transaction", "Can't Find Each Other", "Need More Time", "Problem With Merchandise", "I Feel Unsafe / Need Assistance"]);
+  });
+  it("tells an unsafe member to get safe and call 911, without promising monitoring or a response", () => {
+    const m = safetyAnswerMessage("unsafe", "buyer", null);
+    expect(m).toMatch(/call 911/); expect(m).toMatch(/paused/);
+    expect(m).not.toMatch(/monitor|on (the|our) way|will respond|escrow/i);
+  });
+  it("says honestly when the one 15-minute extension was already used", () => {
+    expect(safetyAnswerMessage("cant_find", "seller", true)).toMatch(/15 more minutes added, once/);
+    expect(safetyAnswerMessage("cant_find", "seller", false)).toMatch(/already used/);
+  });
+});

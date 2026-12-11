@@ -36,6 +36,8 @@ q -c "CREATE TABLE IF NOT EXISTS public.payout_requests(id uuid PRIMARY KEY DEFA
 q -f "$HERE/base-assert-payout.sql"
 q -c "CREATE TRIGGER trg_payout_within_balance BEFORE INSERT ON public.payout_requests FOR EACH ROW EXECUTE FUNCTION assert_payout_within_available_balance()"
 q -c "CREATE TABLE IF NOT EXISTS public.listings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, title text, price numeric)"
+# Columns the live orders and listings tables already have (stock, commission, card-processing and payment references).
+q -c "ALTER TABLE listings ADD COLUMN IF NOT EXISTS image_url text, ADD COLUMN IF NOT EXISTS quantity integer NOT NULL DEFAULT 1, ADD COLUMN IF NOT EXISTS sold_count integer NOT NULL DEFAULT 0; ALTER TABLE orders ADD COLUMN IF NOT EXISTS listing_id uuid, ADD COLUMN IF NOT EXISTS quantity integer DEFAULT 1, ADD COLUMN IF NOT EXISTS item_image_url text, ADD COLUMN IF NOT EXISTS commission_amount numeric, ADD COLUMN IF NOT EXISTS buyer_processing_fee_cents integer DEFAULT 0, ADD COLUMN IF NOT EXISTS final_charged_total_cents integer, ADD COLUMN IF NOT EXISTS paid_at timestamptz, ADD COLUMN IF NOT EXISTS stripe_payment_intent_id text, ADD COLUMN IF NOT EXISTS ship_name text, ADD COLUMN IF NOT EXISTS ship_address text, ADD COLUMN IF NOT EXISTS ship_city text, ADD COLUMN IF NOT EXISTS ship_zip text"
 q -f $S/payout-isolated/migration.sql >/dev/null
 q -f $S/envelope-release/migration.sql >/dev/null
 q -f ../local-pickup/schema.sql >/dev/null

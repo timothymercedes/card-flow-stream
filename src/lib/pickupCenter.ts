@@ -13,6 +13,8 @@ export type PickupSummary = {
   /** What still stops the handover, as the database reports it. Empty for finished or closed pickups. */
   blockers: string[];
   openCase: PickupCase | null;
+  /** A safety check-in waiting for this person's answer (asked by the server 10, 20 and 30 minutes after both arrived, or after leaving the area). */
+  safetyCheck?: { askedAt: string; source: "timed" | "departure" } | null;
 };
 export type ActionResult = { ok: true } | { ok: false; unavailable: boolean; error: string };
 export type AddressResult =
@@ -91,6 +93,29 @@ export function pickupStep(p: PickupSummary): PickupStep {
   if (p.blockers.includes(p.role === "buyer" ? "seller_arrival" : "buyer_arrival")) return "wait_other";
   if (!p.acceptedAt || !p.codeExpiresAt || Date.parse(p.codeExpiresAt) <= Date.now()) return "inspect";
   return "handover";
+}
+
+/** The six safety check-in answers, in the Owner's wording (the database accepts exactly these values). */
+export type SafetyAnswer = "okay" | "ready" | "cant_find" | "more_time" | "merchandise_problem" | "unsafe";
+export const SAFETY_ANSWERS: { value: SafetyAnswer; label: string }[] = [
+  { value: "okay", label: "Everything Is Okay" },
+  { value: "ready", label: "Ready to Complete Transaction" },
+  { value: "cant_find", label: "Can't Find Each Other" },
+  { value: "more_time", label: "Need More Time" },
+  { value: "merchandise_problem", label: "Problem With Merchandise" },
+  { value: "unsafe", label: "I Feel Unsafe / Need Assistance" },
+];
+export type SafetyAnswerResult = { ok: true; next: "none" | "handover" | "inspection" | "coordination" | "emergency"; extended: boolean | null } | { ok: false; unavailable: boolean; error: string };
+/** What the member is told after answering. Never promises monitoring or an emergency response. */
+export function safetyAnswerMessage(answer: SafetyAnswer, role: "buyer" | "seller", extended: boolean | null): string {
+  switch (answer) {
+    case "okay": return "Thanks — recorded.";
+    case "ready": return role === "buyer" ? "Recorded. Inspect the item, then press Accept Item to get your code." : "Recorded. The buyer's code appears after they press Accept Item.";
+    case "cant_find": return extended ? "15 more minutes added, once. The other person has been told you're there." : "Recorded. The one 15-minute extension for this appointment was already used.";
+    case "more_time": return "Recorded. The other person has been told you need a little more time.";
+    case "merchandise_problem": return role === "buyer" ? "Recorded. If you don't want the item, use Reject Item and describe what's wrong. Don't accept an item you're unhappy with." : "Recorded. If you can't agree, the buyer can reject the item and a person at PullBid Live reviews it.";
+    case "unsafe": return "The pickup is paused, payment stays on hold and PullBid Live has been alerted. Move somewhere safe. If you are in danger, call 911.";
+  }
 }
 
 /** Reasons a buyer may reject an item at inspection (the database accepts exactly these). */

@@ -56,6 +56,11 @@ check("the buyer cannot accept before both have arrived", (await pc.acceptItem(d
 const a1 = await pc.checkIn(db, BUYER, ORDER, near), a2 = await pc.checkIn(db, SELLER, ORDER, near);
 check("both arrive within 300 feet", a1.ok && a1.arrived && a2.ok && a2.arrived);
 check("the seller cannot press Accept Item", (await pc.acceptItem(db, SELLER, ORDER)).ok === false);
+const sa = await pc.safetyAnswer(db, BUYER, ORDER, "okay", null), sr = await pc.safetyAnswer(db, SELLER, ORDER, "ready", null);
+check("either person can answer a safety check-in through the app; \"okay\" and \"ready\" pause nothing", sa.ok && sa.next === "none" && sr.ok && sr.next === "handover"
+  && (await pc.listPickups(db, BUYER)).pickups.find((p) => p.orderId === ORDER)?.holdReason === null);
+check("an outsider cannot answer a check-in on someone else's pickup", (await pc.safetyAnswer(db, OTHER, ORDER, "okay", null)).ok === false);
+check("no check-in is waiting before the first ten minutes have passed", (await pc.listPickups(db, BUYER)).pickups.find((p) => p.orderId === ORDER)?.safetyCheck === null);
 mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === ORDER);
 check("the buyer is asked to inspect", pickupStep(mine[0]!) === "inspect");
 check("no code exists before acceptance", (await readPickupHandoffs(db, BUYER, [ORDER]))[0]?.code == null);

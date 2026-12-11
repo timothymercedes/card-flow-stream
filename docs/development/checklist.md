@@ -2,40 +2,43 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
-## Status board — the one authoritative summary (updated Dec 11 2026 13:25 UTC)
-Five groups, as the Owner asked on Dec 11. The dated sections further down keep the evidence; this board never narrows the Owner's documents. "Isolated" = proven on a private throwaway database or Stripe test mode, not on the live site.
+## Status board — the one authoritative summary (updated Dec 11 2026 14:10 UTC)
+Statuses are the six the Owner set in the priority completion directive (priority-completion-directive.md, Dec 11). The dated sections further down keep the evidence; this board never narrows the Owner's documents. "Isolated" = proven on a private throwaway database or Stripe Test Mode, not on the live site. Nothing untested is called verified.
 
-**Completed (live and checked)**
+**Completed and verified (live and checked)**
 - Group chat files, pictures, stickers and GIFs (0155); automatic Community activity (0156-0157); Phase 1 platform parts — offer lengths, counteroffers, holds, Vault and trade value privacy (0161-0174); listing availability (0175); platform corrections (0176-0177); automatic Vault ownership (0178); negotiation window (0179); personal staff codes (0180); saved Stories (0181); private calling rules (0188); pickup handover code (0191); rewards repair and Daily Crate fix (0158-0159, existing Rewards stay active).
-- Home, Marketplace hero, navigation, Notification Center, Settings & Privacy Center, Saved Center base, Your Activity with device drafts, universal Create, profile sections, official slogan, seven-language coverage of page text.
-- Payment confirmation fix for first-time buyers (cause proven in Stripe test mode).
+- Home, Marketplace hero, navigation, Notification Center, Settings & Privacy Center (devices and sessions, sign out of other devices, muted accounts, privacy dashboard, data requests), Saved Center base, Your Activity with device drafts, universal Create, profile sections, official slogan, seven-language coverage of page text.
+- Payment confirmation fix for first-time buyers (cause proven in Stripe Test Mode).
 
-**Awaiting testing (built; needs the team test project, two people or a real device)**
+**Awaiting interactive testing (built; needs the team test project, two people or a real device)**
 - Order settlement from a test payment (guarded team-test switch) and one paid run each of Marketplace Buy Now, accepted offer, auction, Live Smart Checkout and Vault offer.
-- Shipping labels, tracking, delivery and payout countdown with test labels; label cost records and shipping margin (isolated, shipping-margin-revenue).
-- Shipping shortfall recovery into Amounts Owed with Dispute (isolated, 40 checks, Dec 11).
-- Local Pickup: listing option, pickup places, Explore Nearby with city/ZIP search, checkout with pickup-location tax, appointments, ID re-check, arrival, inspection, Accept Item, one-time code, no-show cases, strikes, reminders, Compensation Wallet, seller debt and withdrawal pause, Verification Fund, Pickup Protection Center, Owner pickup finance (isolated, 276 checks + 12 regression).
+- Shipping labels, tracking, delivery and payout countdown with test labels; label cost records and shipping margin (isolated).
+- Shipping shortfall recovery into Amounts Owed with a 72-hour dispute time (isolated, 40 checks).
+- Local Pickup, whole sale (isolated, 347 checks incl. a real Test Mode payment; one full sale also passes on a copy of the live order rules): listing option, pickup places, Explore Nearby with city/ZIP search, checkout with item + protection fee + card processing + pickup-location tax, seller commission and earnings, shared stock (multi-quantity), appointments, ID re-check, arrival, timed safety check-ins with six answers, inspection, Accept Item, one-time code, Vault ownership at handover, no-show cases, strikes, reminders, Compensation Wallet, seller debt and withdrawal pause, Verification Fund, refunds in parts (staff form), Protection Center, Owner pickup finance with sales and tax.
 - Company Protection Reserve and Owner reserve page (prepared, stays OFF).
+- New-device sign-in alerts (connected; needs a sign-in from a second device to see).
 - Bids & Offers with real bids; competing-offer restoration; late-payment race.
 - Private calls with real sound and picture, groups of three or more; a full public broadcast with a separate viewer.
-- iPhone (TestFlight) and Android (Internal Testing) builds: the existing build configuration is reused; no new build has been run for this work.
+- iPhone (TestFlight) and Android (Internal Testing) builds: existing build configuration reused; no new build run.
 
 **In progress (partly built)**
-- Pickup: timed safety check-ins with six answers; commission and card-processing lines on pickup orders; Vault ownership on pickup completion; multi-quantity listings; wallet credit at checkout and Live bids; Home row and menu links; seven languages for the pickup pages; map.
+- Pickup: wallet credit at checkout and Live bids; one-time $5 seller verification fee page; unrecoverable processing cost allocation; Home row and menu links; seven languages for the pickup pages; map.
 - Shipping Reserve reconciliation and its Owner page; automatic return of an over-recovered shipping amount; Owner screen for the shipping recovery switch.
-- One-time $5 seller verification fee enrollment page; unrecoverable processing cost allocation.
 - Saved Center price-drop and restock alerts; cross-device drafts; GIFs in new posts and Live Chat; recommendations; typo-tolerant full-catalogue search.
-- Settings entries still shown as unavailable: devices and sessions, remote sign-out, unfamiliar login alerts (rule written, not connected), account deactivation, privacy dashboard, personal data requests, muted accounts, Flex Live preferences.
+- Account deactivation; Flex Live preferences; Create Group Chat entry.
 - Group Flex Live audiences and consent; locked-screen call ringing; platform-wide design, speed and accessibility pass; native branding.
 
-**Blocked (waiting on a decision, approval or outside service)**
+**Awaiting external dependency**
 - Team test project: the Owner is creating it (setup notes: team-test-setup.md; guide and checklist: team-test-guide.md, team-test-checklist.md).
-- Stripe Tax state registrations and the accountant's confirmation for in-person sales (paid service; Owner authorization).
-- Liveness provider for pickup appointments (Stripe Identity not yet used on the account).
-- Production approval, one by one, for every isolated package above; none is applied live.
-- Live withdrawal rule does not subtract withdrawals in progress (fix offered Dec 11, not built).
-- Historical corrections PB-001000 and PB-001045 (Owner authorization).
+- Liveness provider for pickup appointments (Stripe Identity, paid per check) — until then a pickup stops at the live check.
+- Stripe Tax state registrations and the accountant's confirmation for in-person sales (paid service).
 - Native geofencing, camera QR and locked-screen ringing need new phone builds and an Apple VoIP certificate.
+
+**Awaiting Owner approval**
+- Applying each isolated package to the live database, one by one; none is applied.
+- Live withdrawal rule does not subtract withdrawals in progress (fix offered Dec 11, not built).
+- Historical corrections PB-001000 and PB-001045.
+- How often the pickup reminder job runs once activated (check-in notices need about every 2 minutes).
 
 **Deferred (Owner's decision)**
 - Rewards redesign (existing Rewards stay active); Company Protection Reserve activation; seller-paid card processing; public seller sales with real money; PB Arena (retired).
@@ -537,3 +540,4 @@ Combined credit tracking (main project + drafts + team test copy): balance 317.6
 - **Shipping shortfall recovery — BUILT AND REHEARSED IN ISOLATION (Dec 11 13:25 UTC), not live:** the earlier shortfall cases and the seller debt ledger are now connected (`release-candidates/shipping-shortfall-recovery`, 40 checks): confirmed seller share only, 72-hour dispute time (confirmed by the Owner Dec 11 13:23 UTC), dispute and review handling, label refunds, duplicates, simultaneous runs, a recovery racing a dispute, only the responsible seller, no revenue/tax/reserve entry, switch-off keeps records. Pickup rehearsal re-run after the one-line connection: 276 checks. Seller Hub → Amounts Owed gained an itemized "Shipping cost differences" section with Dispute (3 rule tests); it stays hidden until the records exist, so it has NOT been seen with rows on screen. Open: automatic return of an over-recovered amount, Owner screen for the switch.
 - **Team guide and pass/fail checklist — WRITTEN** (team-test-guide.md, team-test-checklist.md, 40 lines); they travel into the team test project.
 - **Credits (Dec 11 13:27 UTC):** balance 292.95; 24.70 used since the 317.65 at authorization (main project only; no draft or team-project spending yet). Estimate for the rest of the assignment: about 140–195. Pause-and-report point stays at 100 remaining.
+- Dec 11 14:10 UTC — priority completion directive received and saved word for word (priority-completion-directive.md). Pickup completion pass: commission, card processing, shared stock, Vault ownership at handover, timed safety check-ins, refunds with a card-processing part, Owner sales and tax view, staff refund form; 347 isolated checks incl. a real Test Mode payment; a full pickup sale on the live-rules copy found and fixed an order-creation defect. Nothing applied live.

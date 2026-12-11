@@ -1246,3 +1246,10 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] WAITING ON OWNER: create the separate team test copy (remix); then follow docs/development/team-test-setup.md there
 - [ ] After the copy exists: settlement runs for Marketplace, Vault offers, auctions, Live Smart Checkout; shipping/label runs; team guide + checklist
 - [ ] Meanwhile in the main project (isolated): pickup checkout commission + processing line, Vault ownership on pickup completion, multi-quantity stock, staff refund button, pickup tax in the Owner tax report, re-run regression.sh
+
+## Priority completion directive (Dec 11 2026, docs/development/priority-completion-directive.md)
+- [x] Pickup: commission + card-processing line, shared stock incl. multi-quantity, Vault ownership at handover, staff refund form, Owner sales and tax view, timed safety check-ins (isolated, 347 checks; full sale passes on the live-rules copy)
+- [ ] Pickup still open: wallet credit at checkout and Live bids, $5 seller verification fee page, map, seven languages; liveness provider and live tax registration wait on the Owner
+- [ ] Account deactivation, Flex Live preferences, Saved Center price-drop/restock alerts, typo-tolerant search (each needs an isolated database package)
+- [ ] Shipping Reserve reconciliation + Owner page; over-recovered shipping return
+- [ ] WAITING ON OWNER: team test project

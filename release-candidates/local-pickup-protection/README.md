@@ -52,3 +52,14 @@ Source: U.S. Census Bureau Gazetteer Files 2024 (public domain; no fee, no looku
 the database named on its command line; `AREAS_TSV=<file> bash run.sh` loads the complete list into the rehearsal and
 looks real places up. Shoppers may search any state; results still show only the public area and whole miles.
 Not included: spelling correction (a wrong spelling finds nothing) and addresses outside the United States.
+
+## Completion pass (Dec 11 2026, priority completion directive) — still not applied live
+Rehearsal now: `bash checkout-e2e.sh` = 347 checks (database scenarios, simultaneous runs, the app's server code, and a real Stripe Test Mode payment); `bash regression.sh` adds one whole pickup sale on the copy of the live structure with every live order rule on.
+- **Found and fixed by the live-rules run:** a pickup order could not have been created on the live orders table (required delivery fields). Pickup orders now carry "Local Pickup" delivery fields with the public city only, never the address.
+- **Shared stock and Vault ownership:** the pickup order carries its listing, so the live stock rule, sold-out guard and the Vault ownership step (0178) apply unchanged: the buyer gets a private, restricted Vault item at payment and owns it at the handover code. A listing with several units sells exactly that many.
+- **Commission and card processing:** `pickup_checkout_set_charges` (after the tax answer, before the price). Commission comes from the existing weekly tiers; the buyer's card-processing line from the existing Marketplace rule (real test payment: processor charged $6.92, line $6.93). Seller earnings = item minus commission. Test payments write nothing to the revenue ledger; `pickup_sales_summary()` reports them per payment environment.
+- **Refunds** take a card-processing part (`pickup_checkout_refund(..., _processing_cents)`), capped like every other part.
+- **Safety check-ins:** `pickup_safety_checkins`, `pickup_safety_prompts_due()` (10, 20, 30 minutes after both arrived; Owner-adjustable interval and count), `pickup_safety_pending`, `pickup_safety_answer` (six answers), `pickup_safety_history`. Leaving the area asks for a status check. An unanswered check-in decides nothing. "I feel unsafe" runs the existing emergency pause.
+- App: check-in card with the six answers on the pickup, card-processing line at checkout and on receipts, seller receipt with commission and earnings, Owner "Pickup Sales and Tax" view, staff refund form in the Protection Center (Financial Holds).
+- Activation note: on-time check-in notices for closed pages need the scheduled run every 2 minutes (the Owner decides); the open pickup page asks the server itself.
+Still open: wallet credit at pickup checkout and Live bids; $5 seller verification fee page; liveness provider (Owner approval, paid); live Stripe Tax registration; map; seven languages for pickup pages.

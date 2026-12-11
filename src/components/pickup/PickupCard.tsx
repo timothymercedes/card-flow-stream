@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCircle2, Circle, MapPin, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Circle, MapPin, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PickupHandoffPanel, usePickupHandoffs } from "@/components/PickupHandoffPanel";
-import { answerAppointmentFn, meetingAddressFn, pickupLocationFn, pickupStepFn, proposeAppointmentFn, rejectItemFn, reportUnsafeFn, respondCaseFn } from "@/lib/pickupCenter.functions";
-import { ADDRESS_REASONS, ARRIVAL_REASONS, BLOCKER_LABELS, CASE_LABELS, REJECTION_REASONS, money, pickupStep, type PickupSummary } from "@/lib/pickupCenter";
+import { answerAppointmentFn, meetingAddressFn, pickupLocationFn, pickupStepFn, proposeAppointmentFn, rejectItemFn, reportUnsafeFn, respondCaseFn, safetyAnswerFn } from "@/lib/pickupCenter.functions";
+import { ADDRESS_REASONS, ARRIVAL_REASONS, BLOCKER_LABELS, CASE_LABELS, REJECTION_REASONS, SAFETY_ANSWERS, money, pickupStep, safetyAnswerMessage, type PickupSummary, type SafetyAnswer } from "@/lib/pickupCenter";
 import { useRun, when } from "./PickupKit";
 
 function readPosition(): Promise<{ latitude: number; longitude: number; accuracyM: number; readingAt: string }> {
@@ -31,7 +31,8 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
   const { busy, run } = useRun(onChanged);
   const propose = useServerFn(proposeAppointmentFn), answer = useServerFn(answerAppointmentFn), doStep = useServerFn(pickupStepFn);
   const address = useServerFn(meetingAddressFn), locate = useServerFn(pickupLocationFn), reject = useServerFn(rejectItemFn);
-  const unsafe = useServerFn(reportUnsafeFn), respond = useServerFn(respondCaseFn);
+  const unsafe = useServerFn(reportUnsafeFn), respond = useServerFn(respondCaseFn), checkIn = useServerFn(safetyAnswerFn);
+  const [checking, setChecking] = useState(false);
   const [startsAt, setStartsAt] = useState("");
   const [shown, setShown] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -57,6 +58,17 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
       return r.arrived ? { ok: true } : { ok: false, error: ARRIVAL_REASONS[r.reason ?? ""] ?? "You're not at the meeting place yet." };
     }, "Arrival recorded.");
   }
+  async function answerSafety(value: SafetyAnswer) {
+    setChecking(false);
+    let message = "";
+    const ok = await run(async () => {
+      const r = await checkIn({ data: { orderId: p.orderId, answer: value, note: null } });
+      if (r.ok) message = safetyAnswerMessage(value, p.role, r.extended);
+      return r;
+    });
+    if (ok && message) (value === "unsafe" ? toast.warning : toast.success)(message, { duration: value === "unsafe" ? 20000 : 6000 });
+  }
+  const together = ["inspect", "handover"].includes(step);
   const scheduleForm = (
     <div className="space-y-2">
       <label className="block text-xs font-semibold">Date and time
@@ -88,6 +100,16 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
       {p.appointment && open && <p className="text-xs"><span className="font-semibold">Appointment:</span> {when(p.appointment.startsAt)}</p>}
       {open && !p.appointment && <p className="text-xs text-muted-foreground">Pick up by {when(p.deadlineAt)}.</p>}
 
+      {open && step !== "paused" && (p.safetyCheck || checking) && (
+        <div role="group" aria-label="Safety check-in" className="space-y-2 rounded-lg border border-gold/50 bg-gold/5 p-3">
+          <p className="flex items-center gap-1 text-xs font-bold"><ShieldCheck className="h-4 w-4 text-gold" />Safety check-in</p>
+          <p className="text-xs text-muted-foreground">{p.safetyCheck?.source === "departure" ? "It looks like you left the meeting place. How are things going?" : "How is your pickup going?"} Not answering is never held against you.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SAFETY_ANSWERS.map((a) => <Button key={a.value} size="sm" variant={a.value === "unsafe" ? "destructive" : "outline"} className="h-auto min-h-9 whitespace-normal py-2 text-left" disabled={busy} onClick={() => answerSafety(a.value)}>{a.label}</Button>)}
+          </div>
+          <p className="text-[11px] text-muted-foreground">PullBid Live does not watch pickups live. In an emergency, call 911.</p>
+        </div>
+      )}
       {step === "schedule" && scheduleForm}
       {step === "waiting_answer" && <p className="text-xs">You proposed {when(p.proposal?.startsAt)}. Waiting for the other person to answer.</p>}
       {step === "answer" && p.proposal && (
@@ -154,6 +176,7 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
       )}
       {open && step !== "paused" && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+          {together && !p.safetyCheck && !checking && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setChecking(true)}>Safety check-in</Button>}
           <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => run(() => unsafe({ data: { orderId: p.orderId, note: null } }), "Reported. The pickup is paused and PullBid Live has been alerted. If you are in danger, call 911.")}>I feel unsafe</Button>
           {!p.extensionAgreedByMe && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => doStep({ data: { orderId: p.orderId, step: "agree_extension" } }), "You agreed to extend to 14 days.")}>{p.extensionAgreedByOther ? "Agree to extend to 14 days (they already agreed)" : "Agree to extend to 14 days"}</Button>}
         </div>

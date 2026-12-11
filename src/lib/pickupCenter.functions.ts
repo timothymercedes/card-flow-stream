@@ -40,6 +40,9 @@ export const rejectItemFn = createServerFn({ method: "POST" }).middleware([requi
 export const reportUnsafeFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => order.extend({ note: z.string().trim().max(2000).nullable() }).parse(d))
   .handler(async ({ data, context }) => { const { db, s } = await tools(); return s.reportUnsafe(db, context.userId, data.orderId, data.note || null); });
+export const safetyAnswerFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => order.extend({ answer: z.enum(["okay", "ready", "cant_find", "more_time", "merchandise_problem", "unsafe"]), note: z.string().trim().max(2000).nullable() }).parse(d))
+  .handler(async ({ data, context }) => { const { db, s } = await tools(); return s.safetyAnswer(db, context.userId, data.orderId, data.answer, data.note || null); });
 export const respondCaseFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ caseId: z.string().uuid(), response: z.string().trim().min(10).max(2000) }).parse(d))
   .handler(async ({ data, context }) => { const { db, s } = await tools(); return s.respondCase(db, context.userId, data.caseId, data.response); });

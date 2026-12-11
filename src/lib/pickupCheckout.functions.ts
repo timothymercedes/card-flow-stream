@@ -21,7 +21,17 @@ export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middlewa
       const { resolveOwnedCustomer } = await import("./stripeOwnership");
       customerId = await resolveOwnedCustomer(stripe, context.userId, (context.claims as { email?: string } | undefined)?.email ?? null, "sandbox");
     } catch { return { ok: false as const, unavailable: false, error: "The payment form couldn't be opened. No payment was taken. Please try again." }; }
-    const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment: "sandbox", policyAccepted: data.policyAccepted, customerId, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
+    // Existing rules, unchanged: weekly tiered seller commission (kept on record only where test payments may settle orders,
+    // otherwise a read-only estimate) and the buyer-paid card-processing line Marketplace checkout uses. No Marketplace buyer fee.
+    const { allocateOrderCommissions } = await import("./feePolicy.server");
+    const { calculateFees } = await import("./stripe.server");
+    const { teamTestBackend } = await import("./teamTestEnvironment");
+    const charges: import("./pickupCheckout.server").PickupCharges = async (x) => {
+      const commissionCents = (await allocateOrderCommissions(db, x.sellerId, [{ id: x.orderId, itemCents: x.merchandiseCents }], teamTestBackend(process.env))).get(x.orderId) ?? 0;
+      const fees = calculateFees(x.merchandiseCents, { platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: commissionCents, extraChargeCents: x.protectionFeeCents + x.taxCents, feeSplitMode: "buyer" });
+      return { commissionCents, processingFeeCents: fees.buyerProcessingFee };
+    };
+    const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment: "sandbox", policyAccepted: data.policyAccepted, customerId, charges, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
     return r;
   });
 export const cancelPickupCheckoutFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(order)
@@ -39,7 +49,7 @@ export const getPickupReceiptFn = createServerFn({ method: "POST" }).middleware(
   });
 /** Staff only: send the refund a confirmed decision calls for. Recorded only when the card processor confirms it. */
 export const refundPickupFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ orderId: z.string().uuid(), merchandiseCents: z.number().int().min(0).max(100_000_000), feeCents: z.number().int().min(0).max(1_000_000), tax: z.enum(["all", "none"]), reason: z.string().trim().min(10).max(500), key: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ orderId: z.string().uuid(), merchandiseCents: z.number().int().min(0).max(100_000_000), feeCents: z.number().int().min(0).max(1_000_000), processingCents: z.number().int().min(0).max(10_000_000).default(0), tax: z.enum(["all", "none"]), reason: z.string().trim().min(10).max(500), key: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { db, stripe, c } = await tools();
     const { assertPickupStaff } = await import("./pickupCenter.server");
@@ -53,4 +63,12 @@ export const getPickupTaxSummaryFn = createServerFn({ method: "POST" }).middlewa
     const { assertPickupOwner } = await import("./pickupCenter.server");
     try { await assertPickupOwner(db, context.userId); } catch { return null; }
     return c.pickupTaxSummary(db);
+  });
+/** Owner only: pickup sales (item totals, commission, seller earnings, card processing, protection fees) and sales tax, per payment environment. */
+export const getPickupSalesFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db, c } = await tools();
+    const { assertPickupOwner } = await import("./pickupCenter.server");
+    try { await assertPickupOwner(db, context.userId); } catch { return null; }
+    return { sales: await c.pickupSalesSummary(db), tax: await c.pickupTaxSummary(db) };
   });

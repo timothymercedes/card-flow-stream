@@ -23,7 +23,7 @@ export const Route = createFileRoute("/pickup_/checkout/$listingId")({
   ] }),
 });
 
-type Started = { orderId: string; clientSecret: string; breakdown: { merchandiseCents: number; protectionFeeCents: number; taxCents: number; totalCents: number; taxJurisdiction: string | null } };
+type Started = { orderId: string; clientSecret: string; breakdown: { merchandiseCents: number; protectionFeeCents: number; processingFeeCents: number; taxCents: number; totalCents: number; taxJurisdiction: string | null } };
 
 function PickupCheckout() {
   const { listingId } = Route.useParams();
@@ -65,7 +65,7 @@ function PickupCheckout() {
               <li>You and the seller must each have a verified ID. The meeting address is shown only shortly before your appointment, after a live check.</li>
               <li>You inspect the item in person. Your one-time handover code appears only after you press Accept Item, and lasts 15 minutes.</li>
               <li>A 2% Local Pickup Protection fee (up to $10.00) is added. Missing a confirmed appointment can cost 5% of the item price (up to $15.00).</li>
-              <li>Sales tax is worked out for the pickup location and shown on the next step, before any payment.</li>
+              <li>Sales tax is worked out for the pickup location and shown on the next step, before any payment, together with the card-processing amount.</li>
             </ul>
             <label className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>I have read and accept the Local Pickup rules.</span></label>
             {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
@@ -76,7 +76,7 @@ function PickupCheckout() {
             <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">Test mode — use card 4242 4242 4242 4242. No real money is charged.</p>
             <Panel title="Your total">
               <dl className="space-y-1.5 text-sm">
-                {([["Item", b.merchandiseCents], ["Local Pickup Protection fee", b.protectionFeeCents], ["Shipping (you collect in person)", 0], [`Sales tax${b.taxJurisdiction ? ` (${b.taxJurisdiction})` : ""}`, b.taxCents]] as [string, number][]).map(([k, v]) => (
+                {([["Item", b.merchandiseCents], ["Local Pickup Protection fee", b.protectionFeeCents], ["Card processing", b.processingFeeCents], ["Shipping (you collect in person)", 0], [`Sales tax${b.taxJurisdiction ? ` (${b.taxJurisdiction})` : ""}`, b.taxCents]] as [string, number][]).map(([k, v]) => (
                   <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><dt className="min-w-0 text-muted-foreground">{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>))}
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t border-border pt-2 font-bold"><dt>Total today</dt><dd className="tabular-nums">{money(b.totalCents)}</dd></div>
               </dl>

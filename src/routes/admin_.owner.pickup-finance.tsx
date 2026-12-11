@@ -11,6 +11,7 @@ import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } fr
 import { useAuth } from "@/hooks/useAuth";
 import { getPickupOwnerFinanceFn, recordFundOutflowFn, setPickupSettingsFn } from "@/lib/pickupCenter.functions";
 import { DEBT_LABELS, FUND_LABELS, money, type OwnerFinanceView } from "@/lib/pickupCenter";
+import { getPickupSalesFn } from "@/lib/pickupCheckout.functions";
 
 export const Route = createFileRoute("/admin_/owner/pickup-finance")({
   validateSearch: (s: Record<string, unknown>): { view?: string } => (typeof s["view"] === "string" ? { view: s["view"] } : {}),
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/admin_/owner/pickup-finance")({
   ] }),
 });
 
-const VIEWS: [string, string][] = [["fund", "Verification Fund"], ["shipping", "Shipping Reserve"], ["debt", "Seller Debt"], ["liability", "Compensation Liability"], ["protection", "Local Pickup Protection"]];
+const VIEWS: [string, string][] = [["fund", "Verification Fund"], ["shipping", "Shipping Reserve"], ["debt", "Seller Debt"], ["liability", "Compensation Liability"], ["protection", "Local Pickup Protection"], ["sales", "Pickup Sales and Tax"]];
 const SETTINGS: [string, string][] = [
   ["fee_bps", "Buyer protection fee rate (200 = 2%)"], ["fee_cap_cents", "Buyer protection fee cap, in cents"], ["no_show_bps", "No-show penalty rate (500 = 5%)"], ["no_show_cap_cents", "No-show penalty cap, in cents"],
   ["compensation_bps", "Share of a collected penalty to the affected member (8000 = 80%)"], ["seller_verification_fee_cents", "Seller verification fee, in cents"], ["seller_verification_threshold_cents", "Shipped + Live sales before the seller fee, in cents"],
@@ -68,6 +69,29 @@ function SettingsEditor({ d, onDone }: { d: OwnerFinanceView; onDone: () => void
         <Button variant="outline" disabled={busy || reason.trim().length < 5} onClick={() => run(() => save({ data: { patch: { enabled: !on }, reason } }), on ? "Local Pickup protection switched off." : "Local Pickup protection switched on.")}>{on ? "Switch the programme off" : "Switch the programme on"}</Button>
       </div>
       <SimpleTable rows={d.settingsHistory} rowKey={(h) => h.id} empty="No changes recorded." columns={[{ head: "When", cell: (h) => when(h.createdAt) }, { head: "Changed", cell: (h) => h.changed.join(", ") || "—" }, { head: "Reason", cell: (h) => h.reason }]} />
+    </div>
+  );
+}
+
+function PickupSales() {
+  const read = useServerFn(getPickupSalesFn);
+  const { data, failed } = useServerLoad(() => read(), true);
+  if (data === undefined) return <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load pickup sales" : "Loading…"} />;
+  const envs = Array.from(new Set([...Object.keys(data?.sales ?? {}), ...Object.keys(data?.tax ?? {})]));
+  if (!data || (!data.sales && !data.tax)) return <EmptyPanel compact icon={Landmark} title="Pickup sales records are not available yet">They appear once Local Pickup checkout is installed.</EmptyPanel>;
+  if (!envs.length) return <EmptyPanel compact icon={Landmark} title="No paid pickup sales yet" />;
+  return (
+    <div className="space-y-4">
+      {envs.map((env) => { const s = data.sales?.[env]; const x = data.tax?.[env]; return (
+        <Panel key={env} title={env === "live" ? "Real payments" : "Test payments (no real money)"}>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <MetricCard label="Paid pickup sales" value={s ? s.orders : null} /><MetricCard label="Item sales" value={s ? money(s.merchandiseCents - s.refundedMerchandiseCents) : null} hint={s && s.refundedMerchandiseCents > 0 ? `${money(s.refundedMerchandiseCents)} refunded` : undefined} />
+            <MetricCard tone="gold" label="PullBid Live commission" value={s ? money(s.commissionCents) : null} /><MetricCard label="Seller earnings" value={s ? money(s.sellerEarningsCents) : null} />
+            <MetricCard label="Card processing paid by buyers" value={s ? money(s.processingFeeCents - s.refundedProcessingCents) : null} /><MetricCard label="Protection fees (in the Verification Fund)" value={s ? money(s.protectionFeeCents - s.refundedFeeCents) : null} />
+            <MetricCard label="Sales tax collected" value={x ? money(x.collectedCents) : null} /><MetricCard label="Sales tax held for the tax authority" value={x ? money(x.heldCents) : null} hint={x && x.refundedCents > 0 ? `${money(x.refundedCents)} returned to buyers` : undefined} />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Sales tax is never earnings or revenue. Commission shown is before any refund adjustment decided by staff.</p>
+        </Panel>); })}
     </div>
   );
 }
@@ -129,6 +153,7 @@ function PickupFinance() {
                 {known ? <Panel title="Programme settings (Owner only)"><SettingsEditor d={d} onDone={reload} /></Panel> : null}
                 <Link to="/admin/pickup-protection" className="inline-block text-sm text-primary">Open the Pickup Protection Center</Link>
               </TabsContent>
+              <TabsContent value="sales"><PickupSales /></TabsContent>
             </Tabs>
           </>
         )}

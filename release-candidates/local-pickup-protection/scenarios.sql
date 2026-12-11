@@ -902,3 +902,159 @@ INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(81),1000);
 SELECT pg_temp.check('switched off: that seller''s withdrawal goes through as it does today, and no browser role can run the debt steps', ARRAY[
   $zz$(SELECT count(*)=1 FROM payout_requests WHERE user_id=pg_temp.u(81) AND amount_cents=1000)$zz$,
   $zz$NOT has_function_privilege('authenticated','pickup_settle_debt_from_available(uuid,text)','EXECUTE') AND NOT has_function_privilege('anon','pickup_recover_debts_due()','EXECUTE')$zz$]);
+
+-- ══════════ Dec 11 2026: timed safety check-ins, commission and card-processing lines, shared stock ══════════
+UPDATE pickup_protection_settings SET enabled = true;
+INSERT INTO profiles(id) SELECT pg_temp.u(n) FROM unnest(ARRAY[90,91,92]) n ON CONFLICT DO NOTHING;
+UPDATE profiles SET id_status='approved' WHERE id IN (pg_temp.u(90),pg_temp.u(91),pg_temp.u(92));
+INSERT INTO orders(seller_id,buyer_id,carrier_delivered_at,status,created_at,amount,payment_status)
+  SELECT pg_temp.u(90), gen_random_uuid(), now()-interval '90 days','delivered',now()-interval '100 days',1,'paid' FROM generate_series(1,5);
+-- Rehearsal clock: moves the recorded arrivals back in time (the arrival record itself is permanent in real use).
+CREATE FUNCTION pg_temp.both(_o uuid, _mins int) RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN
+  ALTER TABLE order_pickup_events DISABLE TRIGGER order_pickup_events_permanent;
+  UPDATE order_pickup_events SET created_at = now() - make_interval(mins => _mins) WHERE order_id=_o AND kind='arrival';
+  ALTER TABLE order_pickup_events ENABLE TRIGGER order_pickup_events_permanent;
+  RETURN true;
+END $$;
+-- One whole pickup checkout for a buyer: hold, place and tax, charges, price, payment.
+CREATE FUNCTION pg_temp.buy(_l uuid, _b uuid, _pi text) RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE _o uuid; _t bigint; BEGIN
+  _o := (pickup_checkout_open(_b,_l,5000,5000,'sandbox','v1_2026',now())->>'order_id')::uuid;
+  PERFORM pickup_lock_place(_o, pg_temp.place(pg_temp.u(90)), 438, 'stripe_tax', 'taxcalc_'||_pi, 'US-NY');
+  PERFORM pickup_checkout_set_charges(_o, 250, 190);
+  _t := (pickup_checkout_price(_o,_b)->>'total_cents')::bigint;
+  RETURN (pickup_checkout_paid(_o,_pi,_t,'usd','sandbox')->>'already')='false';
+END $$;
+CREATE FUNCTION pg_temp.asked() RETURNS int LANGUAGE sql AS $$ SELECT (pickup_safety_prompts_due()->>'asked')::int $$;
+SELECT pg_temp.ready(pg_temp.u(9500),pg_temp.u(90),pg_temp.u(91),20000);
+SELECT pg_temp.check('nobody is asked before both people have arrived, or in the first ten minutes', ARRAY[
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$(pg_temp.arrive(pg_temp.u(9500),pg_temp.u(90))->>'ok')::boolean$zz$,
+  $zz$pg_temp.both(pg_temp.u(9500),25)$zz$,
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$(pg_temp.arrive(pg_temp.u(9500),pg_temp.u(91))->>'ok')::boolean$zz$,
+  $zz$pg_temp.asked() = 0$zz$]);
+SELECT pg_temp.both(pg_temp.u(9500),11);
+SELECT pg_temp.check('ten minutes after both arrived each person is asked once, however often the schedule runs', ARRAY[
+  $zz$pg_temp.asked() = 2$zz$,
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$(SELECT count(*)=2 AND bool_and(source='timed' AND slot=1 AND answer IS NULL) FROM pickup_safety_checkins WHERE order_id=pg_temp.u(9500))$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9500),pg_temp.u(91)) ->> 'source' = 'timed'$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9500),pg_temp.u(30)) IS NULL$zz$]);
+SELECT pg_temp.check('an answer must be one of the six, from one of the two people; "Everything is okay" closes the question', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_safety_answer(pg_temp.u(9500),pg_temp.u(91),'fine')$q$, '%choose one of the answers%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_safety_answer(pg_temp.u(9500),pg_temp.u(30),'okay')$q$, '%order not found%')$zz$,
+  $zz$(SELECT r->>'next'='none' AND (r->>'ok')::boolean FROM pickup_safety_answer(pg_temp.u(9500),pg_temp.u(91),'okay') r)$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9500),pg_temp.u(91)) IS NULL$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9500),pg_temp.u(90)) IS NOT NULL$zz$]);
+SELECT pg_temp.both(pg_temp.u(9500),21);
+SELECT pg_temp.check('the second check-in comes at twenty minutes; an unanswered one decides nothing (no case, hold, strike or penalty)', ARRAY[
+  $zz$pg_temp.asked() = 2$zz$,
+  $zz$(SELECT count(*)=1 FROM pickup_safety_checkins WHERE order_id=pg_temp.u(9500) AND user_id=pg_temp.u(90) AND slot=1 AND answer IS NULL)$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM order_pickup_cases WHERE order_id=pg_temp.u(9500))$zz$,
+  $zz$(SELECT hold_reason IS NULL FROM order_pickup_details WHERE order_id=pg_temp.u(9500))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_strikes WHERE user_id IN (pg_temp.u(90),pg_temp.u(91)))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_penalties WHERE order_id=pg_temp.u(9500))$zz$]);
+SELECT pg_temp.check('"Can''t find each other" uses the one 15-minute extension and can never create a second', ARRAY[
+  $zz$(SELECT r->>'next'='coordination' AND (r->'extension'->>'ok')::boolean FROM pickup_safety_answer(pg_temp.u(9500),pg_temp.u(90),'cant_find') r)$zz$,
+  $zz$(SELECT coordination_extended_at IS NOT NULL FROM order_pickup_appointments WHERE id=pg_temp.appt(pg_temp.u(9500)))$zz$,
+  $zz$(SELECT r->'extension'->>'reason'='already_used' FROM pickup_safety_answer(pg_temp.u(9500),pg_temp.u(91),'cant_find') r)$zz$,
+  $zz$(SELECT count(*)=1 FROM order_pickup_events WHERE order_id=pg_temp.u(9500) AND kind='coordination')$zz$]);
+SELECT pg_temp.check('"Need more time", "Ready to complete" and "Problem with merchandise" are recorded and point to the next screen, without pausing anything', ARRAY[
+  $zz$(pickup_safety_answer(pg_temp.u(9500),pg_temp.u(91),'more_time')->>'next')='none'$zz$,
+  $zz$(pickup_safety_answer(pg_temp.u(9500),pg_temp.u(91),'ready')->>'next')='handover'$zz$,
+  $zz$(pickup_safety_answer(pg_temp.u(9500),pg_temp.u(91),'merchandise_problem')->>'next')='inspection'$zz$,
+  $zz$(SELECT count(*)=3 FROM pickup_safety_checkins WHERE order_id=pg_temp.u(9500) AND user_id=pg_temp.u(91) AND source='member')$zz$,
+  $zz$(SELECT hold_reason IS NULL FROM order_pickup_details WHERE order_id=pg_temp.u(9500))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM order_pickup_cases WHERE order_id=pg_temp.u(9500))$zz$]);
+SELECT pg_temp.both(pg_temp.u(9500),31);
+SELECT pg_temp.check('the third and last check-in comes at thirty minutes; after that nobody is asked again', ARRAY[
+  $zz$pg_temp.asked() = 2$zz$,
+  $zz$(SELECT max(slot)=3 FROM pickup_safety_checkins WHERE order_id=pg_temp.u(9500) AND source='timed')$zz$,
+  $zz$pg_temp.both(pg_temp.u(9500),39)$zz$,
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$pg_temp.both(pg_temp.u(9500),120)$zz$,
+  $zz$pg_temp.asked() = 0$zz$]);
+SELECT pg_temp.ready(pg_temp.u(9501),pg_temp.u(90),pg_temp.u(91),20000);
+SELECT pg_temp.arrive(pg_temp.u(9501),pg_temp.u(90)), pg_temp.arrive(pg_temp.u(9501),pg_temp.u(91));
+SELECT pg_temp.both(pg_temp.u(9501),11);
+SELECT pg_temp.check('"I feel unsafe" pauses the handover and the funds, tells staff, keeps the statement from the other person and stops further check-ins', ARRAY[
+  $zz$pg_temp.asked() = 2$zz$,
+  $zz$(SELECT r->>'next'='emergency' AND r->>'case' IS NOT NULL FROM pickup_safety_answer(pg_temp.u(9501),pg_temp.u(91),'unsafe','he followed me to my car zzsecret') r)$zz$,
+  $zz$(SELECT hold_reason='safety' FROM order_pickup_details WHERE order_id=pg_temp.u(9501))$zz$,
+  $zz$(SELECT count(*)=1 FROM order_pickup_cases WHERE order_id=pg_temp.u(9501) AND kind='safety' AND reported_by=pg_temp.u(91))$zz$,
+  $zz$(SELECT r->>'ok'='false' FROM pickup_accept_item(pg_temp.u(9501),pg_temp.u(91)) r)$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM notifications WHERE body LIKE '%zzsecret%')$zz$,
+  $zz$pg_temp.both(pg_temp.u(9501),21)$zz$,
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9501),pg_temp.u(90)) IS NULL$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_strikes WHERE user_id IN (pg_temp.u(90),pg_temp.u(91)))$zz$]);
+SELECT pg_temp.ready(pg_temp.u(9502),pg_temp.u(90),pg_temp.u(91),20000);
+SELECT pg_temp.arrive(pg_temp.u(9502),pg_temp.u(90)), pg_temp.arrive(pg_temp.u(9502),pg_temp.u(91));
+SELECT pg_temp.both(pg_temp.u(9502),11);
+SELECT pg_temp.asked();
+SELECT pickup_accept_item(pg_temp.u(9502),pg_temp.u(91));
+SELECT pg_temp.check('a completed pickup is never asked again and takes no more answers', ARRAY[
+  $zz$(confirm_pickup_handoff(pg_temp.u(9502),pg_temp.u(90),pg_temp.code(pg_temp.u(9502)))->>'ok')::boolean$zz$,
+  $zz$pg_temp.both(pg_temp.u(9502),21)$zz$,
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9502),pg_temp.u(91)) IS NULL$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_safety_answer(pg_temp.u(9502),pg_temp.u(91),'okay')$q$, '%pickup is not open%')$zz$]);
+SELECT pg_temp.ready(pg_temp.u(9503),pg_temp.u(90),pg_temp.u(91),20000);
+SELECT pg_temp.arrive(pg_temp.u(9503),pg_temp.u(90)), pg_temp.arrive(pg_temp.u(9503),pg_temp.u(91));
+SELECT pg_temp.check('leaving the area asks that person for a status check; it is not a penalty and timed check-ins wait until both are back', ARRAY[
+  $zz$(pickup_location_update(pg_temp.u(9503),pg_temp.u(91),42.8964,-78.8784,10,now())->>'departed')::boolean$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9503),pg_temp.u(91)) ->> 'source' = 'departure'$zz$,
+  $zz$pickup_safety_pending(pg_temp.u(9503),pg_temp.u(90)) IS NULL$zz$,
+  $zz$pg_temp.both(pg_temp.u(9503),11)$zz$,
+  $zz$pg_temp.asked() = 0$zz$,
+  $zz$(pickup_safety_answer(pg_temp.u(9503),pg_temp.u(91),'okay')->>'ok')::boolean$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_strikes WHERE user_id=pg_temp.u(91)) AND NOT EXISTS (SELECT 1 FROM order_pickup_cases WHERE order_id=pg_temp.u(9503))$zz$]);
+SELECT pg_temp.check('only the Owner can change how often check-ins are asked, with a reason, and staff can read one pickup''s check-ins', ARRAY[
+  $zz$pg_temp.fails($q$SELECT set_pickup_protection_settings(pg_temp.u(2),'{"safety_checkin_interval_minutes":5}','x')$q$, '%only the Owner%')$zz$,
+  $zz$(set_pickup_protection_settings(pg_temp.u(1),'{"safety_checkin_interval_minutes":5,"safety_checkin_count":2}','Shorter check-ins for a trial')->>'safety_checkin_interval_minutes')::int = 5$zz$,
+  $zz$(set_pickup_protection_settings(pg_temp.u(1),'{"safety_checkin_interval_minutes":10,"safety_checkin_count":3}','Back to the approved values')->>'safety_checkin_count')::int = 3$zz$,
+  $zz$jsonb_array_length(pickup_safety_history(pg_temp.u(9500))) >= 8$zz$,
+  $zz$NOT has_function_privilege('authenticated','pickup_safety_answer(uuid,uuid,text,text)','EXECUTE') AND NOT has_function_privilege('anon','pickup_safety_prompts_due()','EXECUTE')
+      AND NOT has_table_privilege('authenticated','pickup_safety_checkins','SELECT')$zz$]);
+
+-- Commission, card-processing line and stock at pickup checkout
+INSERT INTO listings(id,seller_id,title,price,quantity) VALUES (pg_temp.u(9600),pg_temp.u(90),'One of a kind',200,1),(pg_temp.u(9601),pg_temp.u(90),'Two in stock',50,2);
+SELECT pickup_listing_set(pg_temp.u(90),pg_temp.u(9600),'pickup',pg_temp.place(pg_temp.u(90))), pickup_listing_set(pg_temp.u(90),pg_temp.u(9601),'both',pg_temp.place(pg_temp.u(90)));
+CREATE TEMP TABLE co1 AS SELECT (pickup_checkout_open(pg_temp.u(91),pg_temp.u(9600),20000,20000,'sandbox','v1_2026',now())->>'order_id')::uuid id;
+SELECT pg_temp.check('commission and the card-processing line can only be set after the place and its tax are fixed, and only within limits', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_set_charges((SELECT id FROM co1),1000,700)$q$, '%not fixed before payment%')$zz$,
+  $zz$(SELECT pickup_lock_place(id, pg_temp.place(pg_temp.u(90)), 1750, 'stripe_tax', 'taxcalc_co1', 'US-NY') IS NOT NULL FROM co1)$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_set_charges((SELECT id FROM co1),20001,700)$q$, '%commission is not valid%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_set_charges((SELECT id FROM co1),1000,5000)$q$, '%card-processing amount is not valid%')$zz$,
+  $zz$(SELECT (r->>'seller_payout_cents')::int = 19000 FROM pickup_checkout_set_charges((SELECT id FROM co1),1000,700) r)$zz$]);
+SELECT pg_temp.check('the price shown is item + protection fee + card processing + sales tax, and cannot change once shown', ARRAY[
+  $zz$(SELECT (r->>'total_cents')::int = 20000+400+700+1750 AND (r->>'processing_fee_cents')::int = 700 AND (r->>'shipping_cents')::int = 0 FROM pickup_checkout_price((SELECT id FROM co1),pg_temp.u(91)) r)$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_set_charges((SELECT id FROM co1),0,0)$q$, '%checkout has ended%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_paid((SELECT id FROM co1),'pi_co1',22150,'usd','sandbox')$q$, '%does not match the price shown%')$zz$]);
+SELECT pg_temp.check('payment records the order with its listing, the commission and the seller''s earnings; the same payment notice twice changes nothing', ARRAY[
+  $zz$(SELECT (r->>'already')='false' FROM pickup_checkout_paid((SELECT id FROM co1),'pi_co1',22850,'usd','sandbox') r)$zz$,
+  $zz$(SELECT (r->>'already')='true' FROM pickup_checkout_paid((SELECT id FROM co1),'pi_co1',22850,'usd','sandbox') r)$zz$,
+  $zz$(SELECT o.payment_status='paid' AND o.listing_id=pg_temp.u(9600) AND o.commission_amount=10 AND o.seller_payout_amount=190 AND o.amount=200 AND o.buyer_processing_fee_cents=700
+        AND o.final_charged_total_cents=22850 AND o.stripe_payment_intent_id='pi_co1' AND o.paid_at IS NOT NULL FROM orders o WHERE o.id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT count(*)=1 FROM order_pickup_details WHERE order_id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT count(*)=1 AND sum(amount_cents)=1750 FROM pickup_tax_ledger WHERE order_id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT sum(amount_cents)=400 FROM verification_fund_ledger WHERE order_id=(SELECT id FROM co1))$zz$]);
+SELECT pg_temp.check('the seller''s receipt shows commission and earnings but never the buyer''s tax, fee or card-processing lines; the buyer sees every line paid', ARRAY[
+  $zz$(SELECT (r->>'commission_cents')::int=1000 AND (r->>'seller_payout_cents')::int=19000 AND NOT r ? 'tax_cents' AND NOT r ? 'processing_fee_cents' AND NOT r ? 'protection_fee_cents' FROM pickup_checkout_receipt((SELECT id FROM co1),pg_temp.u(90)) r)$zz$,
+  $zz$(SELECT (r->>'processing_fee_cents')::int=700 AND (r->>'tax_cents')::int=1750 AND (r->>'total_cents')::int=22850 AND NOT r ? 'commission_cents' FROM pickup_checkout_receipt((SELECT id FROM co1),pg_temp.u(91)) r)$zz$,
+  $zz$(SELECT (s->'sandbox'->>'commission_cents')::int >= 1000 AND (s->'sandbox'->>'processing_fee_cents')::int >= 700 AND NOT s ? 'live' FROM pickup_sales_summary() s)$zz$]);
+SELECT pg_temp.check('a single item sold for pickup cannot be bought again; a listing with two units sells exactly two', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_open(pg_temp.u(92),pg_temp.u(9600),20000,20000,'sandbox','v1_2026',now())$q$, '%already been sold%')$zz$,
+  $zz$(SELECT bool_and(pg_temp.buy(pg_temp.u(9601), b, 'pi_two_'||b::text)) FROM unnest(ARRAY[pg_temp.u(91),pg_temp.u(92)]) b)$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_open(pg_temp.u(91),pg_temp.u(9601),5000,5000,'sandbox','v1_2026',now())$q$, '%already been sold%')$zz$,
+  $zz$(SELECT count(*)=2 FROM orders WHERE listing_id=pg_temp.u(9601) AND payment_status='paid')$zz$]);
+SELECT pg_temp.check('a full refund returns every part including card processing, never more than was paid for any part, and repeats change nothing', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_refund((SELECT id FROM co1),0,0,0,'re_x',NULL,'too much processing',701)$q$, '%cannot be more than was paid%')$zz$,
+  $zz$(SELECT (r->>'refunded_total_cents')::int = 22850 FROM pickup_checkout_refund((SELECT id FROM co1),20000,400,1750,'re_co1',NULL,'Seller did not come: full refund',700) r)$zz$,
+  $zz$(SELECT (r->>'already')='true' FROM pickup_checkout_refund((SELECT id FROM co1),20000,400,1750,'re_co1',NULL,'Seller did not come: full refund',700) r)$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_checkout_refund((SELECT id FROM co1),0,0,0,'re_co1b',NULL,'one cent more',1)$q$, '%cannot be more than was paid%')$zz$,
+  $zz$(SELECT refunded_amount = 228.50 FROM orders WHERE id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT sum(amount_cents)=0 FROM pickup_tax_ledger WHERE order_id=(SELECT id FROM co1))$zz$,
+  $zz$(SELECT (r->>'refunded_processing_cents')::int=700 AND (r->>'refunded_total_cents')::int=22850 FROM pickup_checkout_receipt((SELECT id FROM co1),pg_temp.u(91)) r)$zz$]);
+UPDATE pickup_protection_settings SET enabled = false;

@@ -41,15 +41,20 @@ function PickupReceiptPage() {
                   <Row k="Item" v={money(r.merchandiseCents)} />
                   {r.role === "buyer" && <>
                     <Row k="Local Pickup Protection fee" v={money(r.protectionFeeCents)} />
+                    {(r.processingFeeCents ?? 0) > 0 && <Row k="Card processing" v={money(r.processingFeeCents)} />}
                     <Row k="Shipping (collected in person)" v={money(0)} />
                     <Row k={`Sales tax${r.taxJurisdiction ? ` (${r.taxJurisdiction})` : ""}`} v={money(r.taxCents)} />
                     <Row k={r.status === "paid" ? "Total paid" : "Total"} v={money(r.totalCents)} bold />
                     {(r.refundedTotalCents ?? 0) > 0 && <Row k="Refunded to your card" v={`-${money(r.refundedTotalCents)}`} />}
                   </>}
+                  {r.role === "seller" && r.status === "paid" && <>
+                    <Row k="PullBid Live commission" v={`-${money(r.commissionCents)}`} />
+                    <Row k="Your earnings from this sale" v={money(r.sellerPayoutCents)} bold />
+                  </>}
                   {r.role === "seller" && r.refundedMerchandiseCents > 0 && <Row k="Item amount refunded to the buyer" v={`-${money(r.refundedMerchandiseCents)}`} />}
                 </dl>
                 <p className="mt-3 text-xs text-muted-foreground">{r.paidAt ? `Paid ${when(r.paidAt)}` : `Started ${when(r.createdAt)}`} · Order {r.orderId.slice(0, 8)}</p>
-                {r.role === "seller" && <p className="mt-1 text-xs text-muted-foreground">Sales tax and the buyer's protection fee are not part of your earnings and are not shown here.</p>}
+                {r.role === "seller" && <p className="mt-1 text-xs text-muted-foreground">Sales tax, the buyer's protection fee and card processing are not part of your earnings and are not shown here. Earnings become eligible four hours after the handover; existing payout rules still apply.</p>}
               </Panel>
               {r.refunds && r.refunds.length > 0 && <Panel title="Refunds"><ul className="space-y-1.5 text-sm">{r.refunds.map((x) => <li key={x.at} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><span className="min-w-0 text-muted-foreground">{when(x.at)} · {x.reason}</span><span className="tabular-nums">{money(x.cents)}</span></li>)}</ul></Panel>}
               <Link to="/pickup" search={{ tab: r.role === "buyer" ? "mine" : "sales" }} className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">{r.status === "paid" ? "Schedule your pickup" : "Back to Local Pickup"}</Link>
