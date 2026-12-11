@@ -1,4 +1,4 @@
-import { MARKET_DEPARTMENTS, GENERAL_CONDITIONS, detailFields, type ProductDetails } from '@/lib/marketplaceDepartments';
+import { MARKET_DEPARTMENTS, GENERAL_CONDITIONS, NO_BRAND_CHOICES, cleanSearchTags, detailFields, makerField, type ProductDetails } from '@/lib/marketplaceDepartments';
 import { LISTING_CATEGORIES } from '@/lib/listingCategories';
 import { VehicleDetailsFields } from '@/components/VehicleDetailsFields';
 import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
@@ -26,7 +26,7 @@ export function MarketplaceProductDetails({ department, category, details, onCha
         {LISTING_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
       </select>
     </label>}
-    {top && department !== 'collectibles' && <label className="block text-xs text-muted-foreground">Subcategory
+    {top && department !== 'collectibles' && <label className="block text-xs text-muted-foreground">Subcategory (required)
       <select aria-label="Product subcategory" className={fieldClass} value={details.type ?? ''} onChange={e => onChange(department,category,{...details,type:e.target.value})}>
         <option value="">Select subcategory</option>{SHOPPING_DEPARTMENTS.find(d => d.value === department)?.subcategories.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
@@ -39,7 +39,17 @@ export function MarketplaceProductDetails({ department, category, details, onCha
     {rest && <div className="grid grid-cols-2 gap-3">
       {detailFields(department).filter(k => !(department === 'automotive' && k === 'mileage') && !omit.includes(k)).map(key => <label key={key} className="block text-xs capitalize text-muted-foreground">{key.replaceAll('_',' ')}
         <input aria-label={`Product ${key.replaceAll('_',' ')}`} maxLength={200} type={['year','mileage'].includes(key) ? 'number' : 'text'} min="0" className={fieldClass} value={details[key] ?? ''} onChange={e => onChange(department,category,{...details,[key]:e.target.value})}/>
+        {key === 'brand' && makerField(department) === 'brand' && <span className="mt-1 flex flex-wrap gap-1 normal-case">{NO_BRAND_CHOICES.map(c => <button key={c} type="button" aria-pressed={details['brand'] === c} onClick={() => onChange(department,category,{...details,brand:c})} className={`min-h-8 rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-border/60 ${details['brand'] === c ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'}`}>{c}</button>)}</span>}
       </label>)}
+    </div>}
+    {/* Optional words that help shoppers find the item: a franchise or product series, and search tags. */}
+    {rest && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <label className="block text-xs text-muted-foreground">Franchise or product series (optional)
+        <input aria-label="Franchise or product series" maxLength={80} placeholder={department === 'collectibles' ? 'e.g. Base Set, Dragon Ball Z' : 'e.g. iPhone, Air Jordan'} className={fieldClass} value={details['series'] ?? ''} onChange={e => onChange(department,category,{...details,series:e.target.value})}/>
+      </label>
+      <label className="block text-xs text-muted-foreground">Search tags (optional, separate with commas)
+        <input aria-label="Search tags" maxLength={200} placeholder="e.g. holo, first edition, vintage" className={fieldClass} value={details['tags'] ?? ''} onChange={e => onChange(department,category,{...details,tags:e.target.value})} onBlur={e => onChange(department,category,{...details,tags:cleanSearchTags(e.target.value)})}/>
+      </label>
     </div>}
     {top && <div className="rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
       <label className="flex cursor-pointer items-start gap-3">

@@ -674,5 +674,6 @@
  "{{label}} unread": "{{label}} 条未读",
  "{{remaining}} XP to level {{next}}": "距离 {{next}} 级还差 {{remaining}} XP",
  "You save": "您节省",
- "Buyer saves": "买家节省"
+ "Buyer saves": "买家节省",
+ "Clear search": "清除搜索"
 }

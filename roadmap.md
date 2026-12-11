@@ -1265,7 +1265,11 @@ The full profile/community corrections and private-calling roadmap remain author
 ## Management Center and Universal Search (Dec 11 2026)
 - [x] Marketplace category scroll behaviour (WP2-10)
 - [x] Category-name search without accents in Marketplace (WP2-1, app side)
-- [ ] Universal search page: working top search, sections like Home, relevance, compact empty states (WP2-4..9)
-- [ ] Required classification on listings and Vault items; searchable details on existing records (WP2-2/3)
-- [ ] Management Center: sidebar, departments, case workspace, member profile, Finance Center, Team, Security, Performance, Training (WP1-1..10)
-- [ ] Management access protection and automatic management following (WP1-11/12) — database changes, need approval to apply
+- [x] Marketplace: seller listings, PB Hub, PB Bazaar sections always shown
+- [x] Universal search page: working top search, twelve Home sections, relevance, compact empty notes (WP2-4..9)
+- [x] Required listing classification and search tags (WP2-2); Vault subcategory/brand/tags need new columns
+- [ ] Existing listing category correction (WP2-3) — prepared in release-candidates/listing-searchability, needs approval
+- [x] Management Center frame, 17 departments, dashboard, Finance workspaces, security alerts by account, Training Center (WP1-1/2/5/8/10) — dashboard, training and security alerts still to be seen by the Owner behind the personal code
+- [ ] Case workspace with assignment and statuses (WP1-3), member profile sections (WP1-4), guided Add Staff (WP1-6), attendance improvements (WP1-7), Performance measurements (WP1-9)
+- [ ] Management access protection and automatic management following (WP1-11/12) — prepared in release-candidates/management-access (53 checks), needs approval to apply; then wire the app
+- [ ] Owner decision: may members block a staff member's personal account (live rule today: never)

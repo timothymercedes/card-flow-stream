@@ -674,5 +674,6 @@
  "{{label}} unread": "{{label}} sin leer",
  "{{remaining}} XP to level {{next}}": "Faltan {{remaining}} XP para el nivel {{next}}",
  "You save": "Ahorras",
- "Buyer saves": "El comprador ahorra"
+ "Buyer saves": "El comprador ahorra",
+ "Clear search": "Borrar búsqueda"
 }

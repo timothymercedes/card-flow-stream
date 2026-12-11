@@ -1,0 +1,54 @@
+PASS  1  the rehearsal starts from the role, suspension and notice steps exactly as they run live
+PASS  2  the package applies twice without error
+PASS  3  F1 every member is followed by the Owner and both Administrators
+PASS  4  F2 Moderators and Support are not management followers
+PASS  5  F3 a member cannot read another member's management connections
+PASS  6  F4 an Administrator can read any member's
+PASS  7  F5 a manager is not listed as following themself
+PASS  8  F6 follower count is unchanged: only the two personal follows count
+PASS  9  F7 nothing was written to the follows table
+PASS 10  F8 no follow notice was created by the management rule
+PASS 11  F9 the Administrator's own personal follow is still there
+PASS 12  F10 a newly registered member is connected at once
+PASS 13  F11 a newly appointed Administrator is connected to existing members
+PASS 14  F12 is_management_follow agrees
+PASS 15  F13 losing the role removes the connection
+PASS 16  F14 the personal follow made before stays
+PASS 17  F15 a suspended Administrator is disconnected
+PASS 18  F16 guests cannot call it
+PASS 19  F17 the manager list itself is not callable by members
+PASS 20  F18 the rule grants nothing: a manager still cannot read a member's blocks
+PASS 21  P1 the suspended Administrator's unlocked staff session ended
+PASS 22  P2 other staff sessions are untouched
+PASS 23  P3 a suspended Administrator no longer passes the role check
+PASS 24  P4 removing a role ends that account's unlocked sessions
+PASS 25  P5 and it is recorded in the administration history with who did it
+PASS 26  P6 the member account and profile remain
+PASS 27  P7 the Owner role still cannot be removed
+PASS 28  P8 an inactive suspension row ends nothing
+PASS 29  N1 an ordinary notice to a member who switched notices off is not delivered (unchanged)
+PASS 30  N2 an official security notice still reaches their bell
+PASS 31  N3 a case notice from Support reaches them
+PASS 32  N4 the server can send one
+PASS 33  N5 a member cannot send official notices
+PASS 34  N6 a removed Moderator cannot
+PASS 35  N7 a suspended Administrator cannot
+PASS 36  N8 an unknown kind is refused
+PASS 37  N9 an outside link is refused by the existing notice rules
+PASS 38  N10 three notices reached the muted member, with accepted kinds
+PASS 39  N11 each records the staff member who sent it
+PASS 40  B1 a member still cannot block a staff member
+PASS 41  B2 members can still block each other
+PASS 42  R1 a Moderator-level account cannot delete a report
+PASS 43  R2 a member cannot delete their own support ticket
+PASS 44  R3 name history cannot be deleted
+PASS 45  R4 the administration history cannot be deleted, even by the Owner account
+PASS 46  R5 restrictions cannot be deleted
+PASS 47  R6 a report can still be resolved
+PASS 48  R7 a username change leaves the report, ticket and name history in place
+PASS 49  R8 the server can still remove a row for an approved retention purge
+PASS 50  R9 every record is still there
+PASS 51  X1 after switch-off the functions are gone
+PASS 52  X2 no record was removed by switching off
+PASS 53  X3 the existing staff block rule is still in force
+ALL 53 CHECKS PASSED

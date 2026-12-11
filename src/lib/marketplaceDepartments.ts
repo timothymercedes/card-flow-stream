@@ -44,3 +44,25 @@ export function validateProductDetails(details: ProductDetails, department?: str
   if (department === 'automotive') return validateVehicleDetails(details);
   return null;
 }
+/** The detail that names who made the product: the make for vehicles, the brand for everything else; none for collectibles. */
+export function makerField(department: string): 'make' | 'brand' | null {
+  return department === 'collectibles' ? null : department === 'automotive' ? 'make' : 'brand';
+}
+/** Honest answers a seller may give when a product has no brand or it is not known. */
+export const NO_BRAND_CHOICES = ['Unbranded', 'Unknown'] as const;
+/** Search tags: up to ten short words or phrases, without duplicates, saved as one comma-separated line. */
+export function cleanSearchTags(value: string): string {
+  const seen = new Set<string>();
+  return value.split(',').map(t => t.trim().replace(/\s+/g, ' ').slice(0, 30)).filter(t => t && !seen.has(t.toLowerCase()) && !!seen.add(t.toLowerCase())).slice(0, 10).join(', ');
+}
+/**
+ * What a listing must say about itself so shoppers can find it. The fields follow the department: general
+ * merchandise needs a subcategory and a brand (or make), never trading-card details; collectibles need their category.
+ */
+export function classificationProblem(department: string, category: string, details: ProductDetails): string | null {
+  if (department === 'collectibles') return category ? null : 'Pick a category';
+  if (!details['type']) return 'Pick a subcategory';
+  const maker = makerField(department);
+  if (maker && !(details[maker] ?? '').trim()) return maker === 'make' ? 'Add the make' : 'Add a brand, or choose Unbranded or Unknown';
+  return null;
+}

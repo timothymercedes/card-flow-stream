@@ -32,3 +32,21 @@ describe('shared marketplace departments', () => {
     expect(validateProductDetails({year:'2020',mileage:'10000'})).toBeNull();
   });
 });
+import { classificationProblem as problem, cleanSearchTags as tags } from './marketplaceDepartments';
+describe('required listing classification', () => {
+  it('general merchandise needs a subcategory and a brand, never trading-card details', () => {
+    expect(problem('electronics', 'electronics', {})).toBe('Pick a subcategory');
+    expect(problem('electronics', 'electronics', { type: 'Phones' })).toMatch(/brand/);
+    expect(problem('electronics', 'electronics', { type: 'Phones', brand: 'Apple' })).toBeNull();
+    expect(problem('fashion', 'fashion', { type: 'Sneakers', brand: 'Unbranded' })).toBeNull();
+  });
+  it('vehicles need the make; collectibles need only their category', () => {
+    expect(problem('automotive', 'automotive', { type: 'Vehicles' })).toBe('Add the make');
+    expect(problem('collectibles', 'pokemon', {})).toBeNull();
+    expect(problem('collectibles', '', {})).toBe('Pick a category');
+  });
+  it('search tags are tidied: ten at most, no duplicates', () => {
+    expect(tags(' holo ,Holo, first   edition ,, ')).toBe('holo, first edition');
+    expect(tags(Array.from({ length: 14 }, (_, i) => `t${i}`).join(',')).split(', ')).toHaveLength(10);
+  });
+});

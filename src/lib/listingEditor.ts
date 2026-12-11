@@ -1,7 +1,7 @@
 // Shared rules for the Create and Edit Listing editor (pure, client-safe). The database still refuses
 // anything a protected listing may not change; these rules decide what the editor offers and saves.
 import type { ProductDetails } from "./marketplaceDepartments";
-import { listingDepartment, validateProductDetails } from "./marketplaceDepartments";
+import { classificationProblem, listingDepartment, validateProductDetails } from "./marketplaceDepartments";
 import { listingAvailability, type AvailabilityState } from "./listingAvailability";
 import { validateListingPhotos } from "./listingPhotos";
 import { validateLot, validateStock } from "./bulkLots";
@@ -117,6 +117,8 @@ export function validateListingForm(f: ListingForm, ctx: ValidateContext): FormP
   if (ctx.draft) return null;
   if (!f.desc.trim()) return at("details", "Add a description");
   if (!f.category) return at("details", "Pick a category");
+  const unclassified = classificationProblem(f.department, f.category, f.productDetails);
+  if (unclassified) return at("details", unclassified);
   if (f.department !== "collectibles" && !f.productDetails["condition"]) return at("details", "Select a product condition");
   if (f.department === "collectibles" && !f.condition) return at("details", "Select a condition (NM, LP, MP or Damaged)");
   const lot = validateLot(f.productDetails);
