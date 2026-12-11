@@ -572,3 +572,17 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 - [ ] Awaiting interactive testing: the release with real test orders and the dashboard with figures, in the team test project.
 - [ ] Awaiting Owner approval: applying the shipping packages and saved-alerts live; switching withdrawals on.
 - [ ] In progress: Local Pickup seven languages (about 230 sentences), Home row of nearby items, safe-exchange map, wallet credit on Live bids.
+
+
+## Dec 11 2026 — Release batch 1 (published) and Marketplace corrections
+
+| Item | Status |
+| --- | --- |
+| Marketplace hero categories filter /market in place (every tile; seller listings first, PB Bazaar below; Collectibles shows Dragonite $107.48, Jolteon Make Offer, Dark Dugtrio $100) | Completed and verified (desktop + phone); published |
+| PB Bazaar Collectibles sorting corrected (40 published products moved by rule) | Completed and verified; applied |
+| My Listings seller dashboard (counts, search, filters, sort, grid/list, bulk actions, real photos) | Completed and verified (desktop + phone); published |
+| Create and Edit Listing full-page six-section editor (drafts, validation, single save, protected terms, reopen keeps values and photos) | Completed and verified with private drafts (desktop + phone); published. Final Publish step uses the unchanged safety review and was not pressed in testing, because it would notify the Owner's followers |
+| Shipping only / Local pickup only / both on Create, Edit and Vault sales | Awaiting Owner approval — choices visible, pickup not selectable until the Local Pickup records are applied |
+| Single cards follow card shipping rates, no typed amount (editor and Vault sale) | Completed and verified; published |
+| Shipping Reserve dashboard | Published in its safe state (dashes, no withdrawals); figures wait on the shipping records |
+| Pre-existing failing tests: collectionSecurity (2), privateFlexPlayback (1, depends on a signing setting present here) | In progress — unrelated to this batch |

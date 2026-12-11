@@ -58,4 +58,6 @@
 - Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI-install: src/lib/AGENTS.md
-
+- Listings are created and edited only through the shared full-page editor (src/components/listing-editor, pure rules in src/lib/listingEditor.ts) at /listings/new and /listings/$id/edit; other entry points link there, so validation, protected-term locks and shipping rules live in one place.
+- Marketplace hero tiles filter /market in place through the hero search value and src/lib/homeHeroLinks.ts category groups (matched by meaning, not exact stored text), seller listings first and the PB Bazaar shelf below; never route a tile to a department page.
+- Single trading cards never save a typed shipping amount (classifyShipItem decides, in the editor and Vault sales alike), so card rates cannot be overridden; pickup modes are offered only when the pickup records answer installed, and never applied to existing listings automatically.
