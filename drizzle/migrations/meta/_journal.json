@@ -1373,6 +1373,13 @@
       "when": 1797014721108,
       "tag": "0195_performance_lookups_bazaar",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797016764681,
+      "tag": "0196_staff_timesheets_idle_time",
+      "breakpoints": true
     }
   ]
 }

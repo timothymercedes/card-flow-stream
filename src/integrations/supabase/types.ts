@@ -12390,6 +12390,63 @@ export type Database = {
           },
         ]
       }
+      staff_shift_idle_periods: {
+        Row: {
+          client_session: string
+          created_at: string
+          end_reason: string | null
+          ended_at: string | null
+          flag_reason: string | null
+          flagged_at: string | null
+          id: string
+          kind: string
+          last_confirmed_at: string
+          shift_id: string
+          staff_id: string
+          started_at: string
+          threshold_seconds: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_session: string
+          created_at?: string
+          end_reason?: string | null
+          ended_at?: string | null
+          flag_reason?: string | null
+          flagged_at?: string | null
+          id?: string
+          kind: string
+          last_confirmed_at: string
+          shift_id: string
+          staff_id: string
+          started_at: string
+          threshold_seconds: number
+        }
+        Update: {
+          client_session?: string
+          created_at?: string
+          end_reason?: string | null
+          ended_at?: string | null
+          flag_reason?: string | null
+          flagged_at?: string | null
+          id?: string
+          kind?: string
+          last_confirmed_at?: string
+          shift_id?: string
+          staff_id?: string
+          started_at?: string
+          threshold_seconds?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_shift_idle_periods_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "staff_shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_shifts: {
         Row: {
           adjusted_by: string | null
@@ -12487,6 +12544,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      staff_time_idle_settings: {
+        Row: {
+          id: string
+          set_at: string
+          set_by: string | null
+          threshold_seconds: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          set_at?: string
+          set_by?: string | null
+          threshold_seconds: number
+        }
+        Update: {
+          id?: string
+          set_at?: string
+          set_by?: string | null
+          threshold_seconds?: number
+        }
+        Relationships: []
       }
       staff_time_policy_acks: {
         Row: {
@@ -17329,6 +17408,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json[]
       }
+      owner_time_set_idle_threshold: {
+        Args: { _seconds: number }
+        Returns: Json
+      }
       owner_time_set_reviewer: {
         Args: { _active: boolean; _user: string }
         Returns: undefined
@@ -18220,6 +18303,20 @@ export type Database = {
         Returns: boolean
       }
       staff_code_verify: { Args: { _code: string }; Returns: Json }
+      staff_idle_begin: {
+        Args: {
+          _event_at?: string
+          _kind: string
+          _seconds_ago?: number
+          _session: string
+        }
+        Returns: Json
+      }
+      staff_idle_confirm: { Args: { _session: string }; Returns: boolean }
+      staff_idle_end: {
+        Args: { _event_at?: string; _seconds_ago?: number; _session: string }
+        Returns: Json
+      }
       staff_lift_private_call_restriction: {
         Args: { _id: number }
         Returns: undefined
@@ -18241,6 +18338,18 @@ export type Database = {
           _note: string
         }
         Returns: Json
+      }
+      staff_time_idle_close: {
+        Args: { _reason: string; _shift: string }
+        Returns: undefined
+      }
+      staff_time_idle_stale: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      staff_time_idle_threshold: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       staff_time_is_reviewer: { Args: { _uid: string }; Returns: boolean }
       staff_time_me: { Args: Record<PropertyKey, never>; Returns: string }
