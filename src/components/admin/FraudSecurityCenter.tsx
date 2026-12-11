@@ -8,6 +8,7 @@ import { UserActivityDrawer } from "./UserActivityDrawer";
 import { TrustReviewQueues } from "./TrustReviewQueues";
 import { PromotionAbusePanel } from "./PromotionAbusePanel";
 import { PayoutHoldsPanel } from "./PayoutHoldsPanel";
+import { SecurityAlertsPanel } from "./SecurityAlertsPanel";
 
 type Queue = Awaited<ReturnType<typeof getRiskQueueFn>>;
 
@@ -34,6 +35,7 @@ export function FraudSecurityCenter() {
         </div>
         <button onClick={refresh} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
       </div>
+      <SecurityAlertsPanel />
       <TrustReviewQueues />
       <PayoutHoldsPanel />
       <PromotionAbusePanel />

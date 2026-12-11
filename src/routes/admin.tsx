@@ -1,5 +1,7 @@
 import { StaffCodeGate } from "@/components/security/StaffCodeGate";
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
+import { ManagementDashboard } from "@/components/admin/ManagementDashboard";
+import { StaffTrainingCenter } from "@/components/admin/StaffTrainingCenter";
 import { isDisputeClosedForParties, isMissingRpc, planLifecycleTransition } from "@/lib/disputeWorkflow";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
@@ -36,7 +38,7 @@ import { sendTestPush } from "@/lib/push.functions";
 import { cancelOrderAction } from "@/lib/order-actions.functions";
 import { DisputeThread } from "@/components/DisputeThread";
 import { useRealtimeChannel } from "@/lib/realtime";
-import { canOpenStaffTab, defaultStaffTab, staffTier, STAFF_PORTAL_TITLE } from "@/lib/staffPortal";
+import { canOpenStaffTab, staffTier } from "@/lib/staffPortal";
 import { StaffActivityDrawer, formatAssigned } from "@/components/admin/StaffActivityDrawer";
 import { UserActivityDrawer } from "@/components/admin/UserActivityDrawer";
 import { FraudSecurityCenter } from "@/components/admin/FraudSecurityCenter";
@@ -60,8 +62,8 @@ const REPORT_GROUPS = [
   { key: "listings", label: "Listings", icon: Tag, types: ["listing"] },
 ] as const;
 
-type AdminTab = "timesheets" | "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access" | "seller_badges" | "fraud_security";
-const ADMIN_TABS: AdminTab[] = ["timesheets", "reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access", "seller_badges", "fraud_security"];
+type AdminTab = "timesheets" | "reports" | "support" | "lookup" | "verifications" | "orders" | "users" | "disputes" | "suspensions" | "roles" | "tutorials" | "audit" | "beta" | "revenue" | "buyer_risk" | "mod_users" | "mod_reports" | "mod_disputes" | "evidence" | "mod_audit" | "mod_content" | "names" | "vip" | "private_access" | "seller_badges" | "fraud_security" | "training";
+const ADMIN_TABS: AdminTab[] = ["timesheets", "reports", "support", "lookup", "verifications", "orders", "users", "disputes", "suspensions", "roles", "tutorials", "audit", "beta", "revenue", "buyer_risk", "mod_users", "mod_reports", "mod_disputes", "evidence", "mod_audit", "mod_content", "names", "vip", "private_access", "seller_badges", "fraud_security", "training"];
 
 
 export const Route = createFileRoute("/admin")({
@@ -90,7 +92,6 @@ function Admin() {
   const search = Route.useSearch();
   const [myRoles, setMyRoles] = useState<Role[]>([]);
   const [rolesLoaded, setRolesLoaded] = useState(false);
-  const [tab, setTab] = useState<AdminTab>(ADMIN_TABS.includes(search.tab as AdminTab) ? search.tab as AdminTab : "reports");
   const [openSupport, setOpenSupport] = useState(0);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const [pendingVerifications, setPendingVerifications] = useState(0);
@@ -114,7 +115,6 @@ function Admin() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [nameChanges, setNameChanges] = useState<any[]>([]);
 
-  useEffect(() => { if (ADMIN_TABS.includes(search.tab as AdminTab) && (!rolesLoaded || canOpenStaffTab(myRoles, search.tab as string))) setTab(search.tab as AdminTab); }, [search.tab, rolesLoaded, myRoles]);
   useEffect(() => { if (search.filter === "all" || search.filter === "issues") setOrderFilter(search.filter); }, [search.filter]);
 
   const [userQuery, setUserQuery] = useState("");
@@ -134,6 +134,11 @@ function Admin() {
   const canViewAdmin = isStaff && mfaOk;
   const tier = staffTier(myRoles);
   const can = (t: string) => canOpenStaffTab(myRoles, t);
+  // The address decides what is on screen: no workspace chosen means the Dashboard; a workspace the role may not open is never shown.
+  const shownTab: AdminTab | null = ADMIN_TABS.includes(search.tab as AdminTab) && can(search.tab as string) ? (search.tab as AdminTab) : null;
+  const tab = shownTab as AdminTab;
+  const navigate = Route.useNavigate();
+  const setTab = (next: AdminTab) => void navigate({ search: { tab: next } });
 
   useEffect(() => {
     if (!user) { setRolesLoaded(true); return; }
@@ -141,7 +146,6 @@ function Admin() {
       .then(({ data }) => {
         const mine = ((data || []) as any[]).map(r => r.role) as Role[];
         setMyRoles(mine); setRolesLoaded(true);
-        setTab((t) => canOpenStaffTab(mine, t) ? t : defaultStaffTab(mine) as AdminTab);
       });
   }, [user]);
 
@@ -456,113 +460,12 @@ function Admin() {
 
   return (
     <AppShell><StaffCodeGate>
-      <div className="mx-auto max-w-7xl px-4 py-4 space-y-4">
-        <div className="rounded-3xl bg-gradient-to-br from-primary/25 via-accent/40 to-card p-5 shadow-[var(--shadow-card)] ring-1 ring-border">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight lg:text-3xl"><ShieldCheck className="h-6 w-6" /> {tier ? STAFF_PORTAL_TITLE[tier] : "Admin"}</h1>
-          {myRoles.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {myRoles.map(r => (
-                <span key={r} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${ROLE_BADGES[r]}`}>
-                  {r === "owner" && <Crown className="h-3 w-3" />} {r}
-                </span>
-              ))}
-            </div>
-          )}
-          </div>
-          <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:ml-auto lg:overflow-visible lg:pb-0 [&>a]:shrink-0 [&>a]:min-h-9">
-            {isOwner && (
-              <Link to="/admin/finance" className="inline-flex items-center gap-1 rounded-md bg-yellow-500/15 px-2.5 py-1 text-[11px] font-bold text-yellow-500 ring-1 ring-yellow-500/30 active:scale-[0.98]">
-                <Crown className="h-3.5 w-3.5" /> Finance
-              </Link>
-            )}
-            {isAdmin && (
-            <Link to="/admin/trades" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-              <Rocket className="h-3.5 w-3.5 rotate-90" /> Trades
-            </Link>
-            )}
-            {isAdmin && (
-            <Link to="/admin/test-accounts" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-              Test accounts
-            </Link>
-            )}
-            {isAdmin && (
-            <Link to="/admin/communications" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-              Calls
-            </Link>
-            )}
-            {isAdmin && (
-            <Link to="/admin/boosts" className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary ring-1 ring-primary/30 active:scale-[0.98]">
-              <Rocket className="h-3.5 w-3.5" /> Boosts
-            </Link>
-            )}
-            {isAdmin && (
-            <Link to="/admin/push-subscriptions" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-              <Bell className="h-3.5 w-3.5" /> Push
-            </Link>
-            )}
-            {isAdmin && (
-              <Link to="/admin/giveaway-redraws" className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground ring-1 ring-accent/30 active:scale-[0.98]">
-                <Trophy className="h-3.5 w-3.5" /> Giveaway Redraws
-              </Link>
-            )}
-            {isAdmin && (
-              <Link to="/admin/collection-wheel" className="inline-flex items-center gap-1 rounded-md bg-accent/15 px-2.5 py-1 text-[11px] font-bold text-accent-foreground ring-1 ring-accent/30 active:scale-[0.98]">
-                <Trophy className="h-3.5 w-3.5" /> Reward Wheel
-              </Link>
-            )}
-            {isAdmin && (
-              <Link to="/admin/identity-audit" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-                <Fingerprint className="h-3.5 w-3.5" /> Identity Audit
-              </Link>
-            )}
-            {isAdmin && (
-              <Link to="/admin/bazaar" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-                <Store className="h-3.5 w-3.5" /> PB Bazaar
-              </Link>
-            )}
-            {isAdmin && (
-              <Link to="/admin/vehicles" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-                <Car className="h-3.5 w-3.5" /> Vehicles
-              </Link>
-            )}
-            {isOwner && (
-              <button type="button" onClick={() => setTab("timesheets")} className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary ring-1 ring-primary/30 active:scale-[0.98]">
-                <Clock className="h-3.5 w-3.5" /> Staff Timesheets
-              </button>
-            )}
-            <Link to="/admin/timesheet" className="inline-flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-border/60 active:scale-[0.98]">
-              <Clock className="h-3.5 w-3.5" /> My timesheet
-            </Link>
-            {isAdmin && (
-            <Link to="/admin/performance" className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow-[var(--shadow-primary)] active:scale-[0.98]">
-              <Gauge className="h-3.5 w-3.5" /> Performance
-            </Link>
-            )}
-          </div>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">{tier === "moderator" ? "Community safety: reports, verifications and support conversations." : tier === "support" ? "Customer care: help members through the support inbox." : "Welcome back, commander 👋 Here is what is happening across PullBid Live right now."}</p>
-        </div>
-        {isAdmin && (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              { label: "Members", value: signupStats?.total ?? counts.users ?? 0, sub: `+${signupStats?.last_7d ?? 0} this week`, icon: UsersIcon, tone: "from-primary/30 to-primary/5 text-primary" },
-              { label: "New today", value: signupStats?.last_24h ?? 0, sub: "last 24 hours", icon: Sparkles, tone: "from-accent to-accent/10 text-accent-foreground" },
-              { label: "Orders", value: counts.orders ?? 0, sub: `${counts.issues ?? 0} need attention`, icon: ShoppingBag, tone: "from-warning/30 to-warning/5 text-warning" },
-              { label: "Open cases", value: reports.filter(r => r.status === "open").length + openSupport + disputes.filter(d => d.status === "open").length + (counts.modReports ?? 0), sub: "reports · support · disputes", icon: Flag, tone: "from-destructive/30 to-destructive/5 text-destructive" },
-            ].map((k) => { const I = k.icon; return (
-              <div key={k.label} className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${k.tone} p-4 ring-1 ring-border shadow-[var(--shadow-card)]`}>
-                <I className="absolute -right-2 -top-2 h-16 w-16 opacity-15" />
-                <p className="text-[10px] font-bold uppercase tracking-wider opacity-90">{k.label}</p>
-                <p className="mt-1 text-3xl font-black tabular-nums text-foreground">{k.value}</p>
-                <p className="text-[11px] text-muted-foreground">{k.sub}</p>
-              </div>
-            ); })}
-          </div>
-        )}
-        {isAdmin && (
-          <div className="pb-panel p-3 shadow-[var(--shadow-card)] ring-1 ring-border/60">
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-4 lg:px-8">
+        {!shownTab && <ManagementDashboard roles={myRoles} openReports={reports.filter(r => r.status === "open").length} openSupport={openSupport} openDisputes={disputes.filter(d => d.status === "open").length}
+          pendingVerifications={pendingVerifications} counts={counts} signups={signupStats} />}
+        {shownTab === "training" && <StaffTrainingCenter roles={myRoles} />}
+        {isAdmin && shownTab === "users" && (
+          <div className="pb-panel p-3 ring-1 ring-border/60">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold">Test push notification</p>
@@ -589,57 +492,6 @@ function Admin() {
             </div>
           </div>
         )}
-
-        {(() => {
-          const openReports = reports.filter(r => r.status === "open").length;
-          const openDisputes = disputes.filter(d => d.status === "open").length;
-          const T: { key: AdminTab; label: string; count?: number; alert?: boolean; icon: any; admin?: boolean }[] = [
-            { key: "reports", label: "Reports", count: openReports, alert: openReports > 0, icon: Flag },
-            { key: "support", label: "Support", count: openSupport, alert: openSupport > 0, icon: LifeBuoy },
-            { key: "lookup", label: "Order Lookup", icon: Search },
-            { key: "verifications", label: "Verifications", count: pendingVerifications, alert: pendingVerifications > 0, icon: BadgeCheck },
-            { key: "orders", label: "Orders", count: counts.orders, alert: (counts.issues ?? 0) > 0, icon: ShoppingBag },
-            { key: "disputes", label: "Disputes", count: openDisputes, alert: openDisputes > 0, icon: MessageSquare },
-            { key: "users", label: "Users", count: counts.users, icon: UsersIcon, admin: true },
-            { key: "names", label: "Name changes", count: counts.names, icon: History, admin: true },
-            { key: "suspensions", label: "Suspensions", count: counts.susp, alert: (counts.susp ?? 0) > 0, icon: Ban, admin: true },
-            { key: "roles", label: "Roles", count: counts.roles, icon: UserCog, admin: true },
-            { key: "tutorials", label: "Tutorials", count: counts.tutorials, icon: Video, admin: true },
-            { key: "audit", label: "Audit Log", icon: FileText, admin: true },
-            { key: "beta", label: "Beta Invites", count: counts.beta, icon: Sparkles, admin: true },
-            ...(isOwner ? [{ key: "timesheets" as const, label: "Time Tracking", icon: Clock, admin: true }] : []),
-            ...(isOwner ? [{ key: "revenue" as const, label: "Revenue", icon: Crown, admin: true }] : []),
-            { key: "seller_badges" as const, label: "Seller Badges", icon: ShieldCheck, admin: true },
-            ...(isOwner ? [{ key: "private_access" as const, label: "Private Access Log", icon: ShieldCheck, admin: true }] : []),
-            { key: "vip", label: "VIP Reviews", icon: Trophy, admin: true },
-            { key: "fraud_security", label: "Fraud & Security", icon: ShieldCheck, admin: true },
-            { key: "buyer_risk", label: "Buyer Risk", icon: ShieldCheck, admin: true },
-            { key: "mod_users", label: "Mod: Users", icon: UserIcon, admin: true },
-            { key: "mod_reports", label: "Mod: Reports", count: counts.modReports, alert: (counts.modReports ?? 0) > 0, icon: Flag, admin: true },
-            { key: "mod_disputes", label: "Mod: Disputes", icon: MessageSquare, admin: true },
-            { key: "evidence", label: "Evidence", icon: Tag, admin: true },
-            { key: "mod_audit", label: "Mod: Audit", icon: Pause, admin: true },
-            { key: "mod_content", label: "Mod: Content", icon: FileText, admin: true },
-          ];
-          return (
-            <nav aria-label="Admin sections" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7">
-              {T.filter(t => can(t.key)).map(t => {
-                const Icon = t.icon; const active = tab === t.key;
-                return (
-                  <button key={t.key} onClick={() => setTab(t.key)} aria-current={active ? "page" : undefined}
-                    className={`group relative flex items-center gap-2 rounded-xl px-3 py-2.5 text-left ring-1 transition active:scale-[0.98] ${active ? "bg-gradient-to-br from-primary to-primary-glow text-primary-foreground ring-primary shadow-[var(--shadow-primary)]" : "bg-card ring-border hover:-translate-y-0.5 hover:ring-primary/50"}`}>
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? "bg-primary-foreground/15" : "bg-primary/15 text-primary"}`}><Icon className="h-4 w-4" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11px] font-bold">{t.label}</span>
-                      {t.count !== undefined && <span className={`block text-lg font-black leading-none tabular-nums ${active ? "" : "text-foreground"}`}>{t.count}</span>}
-                    </span>
-                    {t.alert && !active && <span className="absolute right-2 top-2 h-2 w-2 animate-pulse rounded-full bg-destructive" aria-label="Needs attention" />}
-                  </button>
-                );
-              })}
-            </nav>
-          );
-        })()}
 
         {tab === "names" && (
           <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">

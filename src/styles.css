@@ -101,39 +101,38 @@
 
 /* Administration is deliberately scoped; public shopping tokens stay unchanged. */
 .administration-theme {
-  --background: oklch(0.15 0.03 262);
-  --foreground: oklch(0.97 0.008 250);
-  --card: oklch(0.2 0.035 262);
+  /* Management Center: black, charcoal and champagne gold. */
+  --background: oklch(0.14 0.004 90);
+  --foreground: oklch(0.96 0.006 90);
+  --card: oklch(0.19 0.005 90);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.22 0.035 262);
+  --popover: oklch(0.21 0.005 90);
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.74 0.17 162);
-  --primary-foreground: oklch(0.15 0.03 262);
-  --primary-glow: oklch(0.84 0.15 175);
-  --secondary: oklch(0.28 0.04 262);
+  --primary: oklch(0.82 0.09 86);
+  --primary-foreground: oklch(0.16 0.01 90);
+  --primary-glow: oklch(0.88 0.08 90);
+  --secondary: oklch(0.25 0.006 90);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.25 0.035 262);
-  --muted-foreground: oklch(0.72 0.03 255);
-  --accent: oklch(0.32 0.08 290);
-  --accent-foreground: oklch(0.95 0.03 290);
-  --border: oklch(0.32 0.04 262);
+  --muted: oklch(0.23 0.005 90);
+  --muted-foreground: oklch(0.72 0.01 90);
+  --accent: oklch(0.27 0.02 86);
+  --accent-foreground: oklch(0.93 0.04 88);
+  --border: oklch(0.3 0.006 90);
   --input: var(--border);
   --ring: var(--primary);
   --destructive: oklch(0.65 0.22 25);
   --warning: oklch(0.83 0.16 80);
-  --radius: 0.875rem;
+  --radius: 0.625rem;
   color: var(--foreground);
-  background-image: radial-gradient(60rem 30rem at 10% -10%, oklch(0.74 0.17 162 / 0.14), transparent 60%), radial-gradient(50rem 30rem at 100% 0%, oklch(0.6 0.2 290 / 0.14), transparent 60%);
-  background-attachment: fixed;
 }
 .administration-sidebar, .administration-login {
-  --background: oklch(0.25 0.006 250);
+  --background: oklch(0.18 0.004 90);
   --foreground: oklch(0.96 0.005 90);
   --card: var(--background);
-  --border: oklch(0.37 0.008 250);
-  --muted-foreground: oklch(0.76 0.008 250);
-  --primary: oklch(0.8 0.1 86);
-  --primary-foreground: oklch(0.23 0.009 250);
+  --border: oklch(0.3 0.006 90);
+  --muted-foreground: oklch(0.74 0.008 90);
+  --primary: oklch(0.82 0.09 86);
+  --primary-foreground: oklch(0.16 0.01 90);
   --accent: oklch(0.36 0.025 86);
   --accent-foreground: oklch(0.88 0.09 86);
   background: var(--background);

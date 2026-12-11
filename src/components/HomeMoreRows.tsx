@@ -4,24 +4,26 @@ import { ArrowLeftRight, Calendar, ShoppingBag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { HomeNote, HOME_ROW, HOME_ROW_WIDE, RailEnd } from "@/components/HomeSection";
 import { ProductCard, type BazaarProductRow } from "@/components/bazaar/BazaarCards";
-import { fetchBazaarProducts } from "@/lib/bazaar";
+import { fetchBazaarProducts, searchBazaarProducts } from "@/lib/bazaar";
+import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
 import { tx } from "@/lib/phase2Text";
 
 /** Upcoming Shows on Home: scheduled shows that have not started, the nearest start first. */
 export function HomeUpcomingShows() {
+  const term = useSearchTerm();
   const q = useQuery({
-    queryKey: ["home-upcoming-shows"], staleTime: 60_000, refetchInterval: 120_000,
+    queryKey: ["home-upcoming-shows", term], staleTime: 60_000, refetchInterval: 120_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("scheduled_shows").select("id,seller_username,title,thumbnail_url,category,scheduled_for")
-        .gte("scheduled_for", new Date().toISOString()).order("scheduled_for", { ascending: true }).limit(10);
+        .gte("scheduled_for", new Date().toISOString()).order("scheduled_for", { ascending: true }).limit(term ? 100 : 10);
       if (error) throw new Error("Upcoming shows are unavailable.");
-      return data ?? [];
+      return (data ?? []).filter((sh) => searchMatches(term, [sh.title, sh.seller_username], [sh.category])).slice(0, 10);
     },
   });
   if (q.isPending) return <HomeNote icon={Calendar} role="status">{tx("Loading upcoming shows…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("Upcoming shows couldn’t load.")}</HomeNote>;
-  if (!q.data.length) return <HomeNote icon={Calendar}>{tx(HOME_EMPTY_TEXT.upcoming)}</HomeNote>;
+  if (!q.data.length) return <HomeNote icon={Calendar}>{searchEmptyText(term, tx(HOME_EMPTY_TEXT.upcoming))}</HomeNote>;
   return (
     <div className={HOME_ROW_WIDE} data-testid="home-upcoming-shows">
       {q.data.map((sh) => (
@@ -92,12 +94,14 @@ export function HomePbTrade({ viewerId }: { viewerId: string | null }) {
 
 /** PB Bazaar on Home: the newest published retail products, read exactly as the PB Bazaar page reads them. */
 export function HomeBazaar() {
+  const term = useSearchTerm();
   const q = useQuery({
-    queryKey: ["home-bazaar"], staleTime: 60_000, refetchInterval: 120_000,
-    queryFn: async () => (await fetchBazaarProducts(undefined, 0, { sort: "newest" })).items as unknown as BazaarProductRow[],
+    queryKey: ["home-bazaar", term], staleTime: 60_000, refetchInterval: 120_000,
+    // A search reads matching products (title, brand or department) straight from PB Bazaar, never the newest ones as filler.
+    queryFn: async () => (term ? await searchBazaarProducts(term, 12) : (await fetchBazaarProducts(undefined, 0, { sort: "newest" })).items) as unknown as BazaarProductRow[],
   });
   if (q.isPending) return <HomeNote icon={ShoppingBag} role="status">{tx("Loading PB Bazaar products…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("PB Bazaar products couldn’t load.")}</HomeNote>;
-  if (!q.data.length) return <HomeNote icon={ShoppingBag}>{tx(HOME_EMPTY_TEXT.bazaar)}</HomeNote>;
+  if (!q.data.length) return <HomeNote icon={ShoppingBag}>{searchEmptyText(term, tx(HOME_EMPTY_TEXT.bazaar))}</HomeNote>;
   return <div className={HOME_ROW} data-testid="home-bazaar">{q.data.slice(0, 10).map((p) => <ProductCard key={p.id} p={p} />)}<RailEnd /></div>;
 }

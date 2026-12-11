@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -136,7 +137,7 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
   if (sample) return <div className={HOME_ROW} data-testid="home-trending">{row.map((r) => <ListingCard key={r.item.id} l={r.item} promoted={r.promoted} inert />)}</div>;
   if (q.isPending) return <HomeNote icon={Flame} role="status">{tx("Loading trending products…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("Trending products couldn’t load.")}</HomeNote>;
-  if (!row.length && !groups.length) return <HomeNote icon={Flame}>{tx(HOME_EMPTY_TEXT.trending)}</HomeNote>;
+  if (!row.length && !groups.length) return <HomeNote icon={Flame}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.trending))}</HomeNote>;
   // Up to ten entries in all: a seller's grouped promotions count as one entry, then genuine activity fills the rest.
   const shownGroups = groups.slice(0, 10);
   const organic = row.filter((r) => !r.promoted).slice(0, Math.max(0, 10 - shownGroups.length));
@@ -169,18 +170,18 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
 export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | undefined; /** What sections placed before this one already show. */ taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
-    queryKey: ["home-market-new"], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
+    queryKey: ["home-market-new", !!preferences.search], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
     queryFn: async () => {
       const { data, error } = await supabase.from("listings").select(COLUMNS as "*")
         .eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
         .gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)")
-        .order("created_at", { ascending: false }).limit(40);
+        .order("created_at", { ascending: false }).limit(preferences.search ? 300 : 40);
       if (error) throw new Error("Listings are unavailable.");
       // Identical listings from one seller show once, at the earliest date. Cancelled history is not readable here yet
       // (see docs/development/recently-added-repost-investigation.md), so a cancel-and-repost needs the database step.
       const rows = await withPresentationCovers(shoppable((data ?? []) as unknown as Row[], "marketplace"));
       const keep = new Set(dropActiveDuplicates(rows.map((l) => ({ id: l.id, sellerId: l.seller_id, title: l.title, imageUrl: l.image_url, created_at: l.created_at }))).map((r) => r.id));
-      return recentlyAdded(rows.filter((l) => keep.has(l.id)), 40);
+      return recentlyAdded(rows.filter((l) => keep.has(l.id)), preferences.search ? 300 : 40);
     },
   });
   const eligible = (sample ?? q.data ?? []).filter(l => discoveryAllowed(preferences, l.title, [l.category, l.department]));
@@ -190,7 +191,7 @@ export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | und
   if (sample) return <div className={HOME_ROW} data-testid="home-market-new">{recentlyAdded(shown, 10).map((l) => <ListingCard key={l.id} l={l} methods inert />)}</div>;
   if (q.isPending) return <HomeNote icon={Tag} role="status">{tx("Loading new listings…")}</HomeNote>;
   if (q.isError) return <HomeNote role="alert" tone="error">{tx("New listings couldn’t load.")}</HomeNote>;
-  if (!shown.length) return <HomeNote icon={Tag}>{tx(HOME_EMPTY_TEXT.market)}</HomeNote>;
+  if (!shown.length) return <HomeNote icon={Tag}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.market))}</HomeNote>;
   return <div className={HOME_ROW} data-testid="home-market-new">{shown.map((l) => <ListingCard key={l.id} l={l} methods />)}<RailEnd /></div>;
 }
 
@@ -198,12 +199,12 @@ export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | und
 export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefined; taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
-    queryKey: ["home-pb-hub"], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
+    queryKey: ["home-pb-hub", !!preferences.search], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
     queryFn: async () => {
       const { data, error } = await supabase.from("listings").select(COLUMNS as "*")
         .eq("channel", "pb_store").eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
         .gt("expires_at", new Date().toISOString()).eq("auction_status", "active")
-        .order("created_at", { ascending: false }).limit(30);
+        .order("created_at", { ascending: false }).limit(preferences.search ? 200 : 30);
       if (error) throw new Error("PB Hub is unavailable.");
       const rows = await withPresentationCovers(shoppable((data ?? []) as unknown as Row[], "pb_store"));
       return rows.filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0);
@@ -215,7 +216,7 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
   useEffect(() => { if (q.isSuccess) onShown?.(hubKeys ? hubKeys.split("\n") : []); }, [q.isSuccess, hubKeys, onShown]);
   if (!items && q.isError) return <HomeNote role="alert" tone="error">{tx("PB Hub products couldn’t load.")}</HomeNote>;
   if (!items) return <HomeNote icon={Store} role="status">{tx("Loading PB Hub products…")}</HomeNote>;
-  if (!items.length) return <HomeNote icon={Store}>{tx(HOME_EMPTY_TEXT.hub)}</HomeNote>;
+  if (!items.length) return <HomeNote icon={Store}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.hub))}</HomeNote>;
   const cls = "home-card group flex h-full min-w-0 flex-col overflow-hidden";
   return (
     <div className={HOME_ROW} data-testid="home-pb-hub">
@@ -247,18 +248,20 @@ export function HomePublicVault({ sample, taken }: { sample?: VaultSample[] | un
   const { preferences, userId } = useDiscoveryPreferences();
   const load = useServerFn(getVaultDiscovery);
   const q = useQuery({
-    queryKey: ["home-public-vault", userId ?? "guest", preferences.exclusions], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
+    queryKey: ["home-public-vault", userId ?? "guest", preferences.exclusions, preferences.search ?? ""], staleTime: 30_000, refetchInterval: 60_000, enabled: !sample,
     queryFn: async () => {
       const r = await load();
       if (!r.ok) throw new Error("Public Vaults are unavailable.");
-      const owners = r.discovery.collections.slice(0, 10);
+      const owners = r.discovery.collections.slice(0, preferences.search ? 200 : 10);
       const ids = owners.map((o) => o.ownerId);
       const profiles = ids.length ? await supabase.rpc("public_profiles_by_ids", { _ids: ids }) : { data: [] };
       const avatar = new Map(((profiles.data ?? []) as Array<{ id: string; avatar_url: string | null }>).map((p) => [p.id, p.avatar_url]));
       const all = [...r.discovery.recent, ...r.discovery.acceptingOffers];
       return owners.flatMap((o) => {
         const mine = all.filter((i) => i.ownerId === o.ownerId && discoveryAllowed(preferences, i.name, [i.category]));
-        if (!o.ownerName || (preferences.exclusions.length > 0 && !mine.length)) return [];
+        if (!o.ownerName || (preferences.exclusions.length > 0 && !preferences.search && !mine.length)) return [];
+        // A search keeps a Vault whose owner or public items fit the words, and shows only those items.
+        if (preferences.search && !mine.length && !searchMatches(preferences.search, [o.ownerName])) return [];
         const pictures = [...new Set(mine.map((i) => i.imageUrl).filter((u): u is string => !!u))].slice(0, 3);
         return [{ ...o, avatar: avatar.get(o.ownerId) ?? null, pictures: pictures.length ? pictures : !preferences.exclusions.length && o.cover ? [o.cover] : [],
           offers: mine.some((i) => i.acceptsOffers), trades: mine.some((i) => i.acceptsTrades) }];
@@ -268,7 +271,7 @@ export function HomePublicVault({ sample, taken }: { sample?: VaultSample[] | un
   const owners = sample ?? q.data;
   if (!owners && q.isError) return <HomeNote role="alert" tone="error">{tx("Public Vaults couldn’t load.")}</HomeNote>;
   if (!owners) return <HomeNote icon={Gem} role="status">{tx("Loading public Vaults…")}</HomeNote>;
-  if (!owners.length) return <HomeNote icon={Gem}>{tx(HOME_EMPTY_TEXT.vault)}</HomeNote>;
+  if (!owners.length) return <HomeNote icon={Gem}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.vault))}</HomeNote>;
   // A Vault already announced in Community is skipped here while enough other Vaults exist.
   const shownOwners = pickUnique(owners, (c) => [`vault:${(c.ownerName ?? "").toLowerCase()}`], taken ?? new Set<string>(), 10, 3);
   return (

@@ -30,6 +30,7 @@ import { trendingMarketOrder, useTrendingMarket } from "@/components/HomeRows";
 import { useExpiryTick } from "@/components/PromoCountdown";
 import { HERO_TILES, TRADING_CARD_CATEGORIES, categoryKey, categoryNamedBy, heroTile, inCategories } from "@/lib/homeHeroLinks";
 import { MarketBazaarShelf } from "@/components/MarketBazaarShelf";
+import { MarketHubShelf } from "@/components/MarketHubShelf";
 import { BAZAAR_DEPT } from "@/components/DepartmentChoiceDialog";
 import { BAZAAR_DEPARTMENTS, type BazaarDepartment } from "@/lib/bazaarDepartments";
 import { EmptyPanel } from "@/components/PageKit";
@@ -434,7 +435,15 @@ function Market() {
             <Button variant="outline" disabled={page * 40 >= total || loading} onClick={() => update({ page: page + 1 })}>Next</Button>
           </div>
         )}
-        {bazaarShelf && !inTrending && <MarketBazaarShelf key={`${bazaarShelf.dept}-${bazaarShelf.search ?? ''}`} dept={bazaarShelf.dept} {...(bazaarShelf.search ? { search: bazaarShelf.search } : {})} label={departmentLabel ?? bazaarShelf.dept} showEmpty={noMarketDepartment} />}
+        {/* Three separate sections, always in this order: seller listings above, then PB Hub, then PB Bazaar. Each shows only products that fit the chosen category or search. */}
+        {!inTrending && <MarketHubShelf query={q} department={department} categories={groupKeys} typed={!!tile?.type} label={departmentLabel} />}
+        {!inTrending && (() => {
+          const words = [bazaarShelf?.search, q].filter(Boolean).join(' ');
+          // A Marketplace department PB Bazaar has no counterpart for shows no products rather than unrelated ones.
+          const unmatched = !bazaarShelf && department !== 'all';
+          return unmatched ? <MarketBazaarShelf key="none" search={departmentLabel ?? department} label={departmentLabel} />
+            : <MarketBazaarShelf key={`${bazaarShelf?.dept ?? 'all'}-${words}`} dept={bazaarShelf?.dept} {...(words ? { search: words } : {})} label={departmentLabel} />;
+        })()}
       </div>
 
       <ExplorePullBid id="explore-pullbid" />

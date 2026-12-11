@@ -1,6 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
-import { Search } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { Search, X } from "lucide-react";
+import { FormEvent, useEffect, useState } from "react";
 import { SmartSuggestions } from "@/components/SmartSuggestions";
 import { useRecentSearches } from "@/hooks/useSmartSearch";
 import { tx } from "@/lib/phase2Text";
@@ -11,6 +11,9 @@ export function HeaderSearch({ className = "" }: { className?: string }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const history = useRecentSearches("global");
+  // On the search results page the bar shows the search being displayed and follows Back and Forward.
+  const shown = useRouterState({ select: (st) => (st.location.pathname === "/discover" ? String((st.location.search as { q?: unknown }).q ?? "") : null) });
+  useEffect(() => { if (shown !== null) setQ(shown); }, [shown]);
 
   function run(term: string) {
     const t = term.trim();
@@ -33,9 +36,10 @@ export function HeaderSearch({ className = "" }: { className?: string }) {
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           placeholder={tx("Search cards, products, users, stores…")}
-          className="h-11 min-w-0 w-full rounded-full border border-border bg-card py-2 pl-9 pr-3 text-base outline-none focus:border-primary sm:text-sm"
+          className="h-11 min-w-0 w-full rounded-full border border-border bg-card py-2 pl-9 pr-11 text-base [&::-webkit-search-cancel-button]:hidden outline-none focus:border-primary sm:text-sm"
           aria-label={tx("Search")}
         />
+        {q && <button type="button" aria-label={tx("Clear search")} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(""); if (shown) run(""); }} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>}
         <SmartSuggestions scope="global" term={q} open={open} onPick={run} onDone={() => setOpen(false)} />
       </div>
     </form>

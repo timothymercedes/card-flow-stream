@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -77,7 +78,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample, grid = false }: 
         )}
       </div>
       {!data ? <HomeNote icon={ShoppingBag}>Loading recent sales…</HomeNote>
-        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>{tx(HOME_EMPTY_TEXT.sold)}</HomeNote>
+        : shown.length === 0 ? <HomeNote icon={ShoppingBag}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.sold))}</HomeNote>
         : (
           <div className={grid ? "pb-product-grid" : HOME_ROW} data-testid="recently-sold-items">
             {shown.map((s) => (

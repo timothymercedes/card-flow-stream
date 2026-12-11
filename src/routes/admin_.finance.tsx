@@ -45,6 +45,8 @@ import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDa
 
 export const Route = createFileRoute("/admin_/finance")({
   head: () => ({ meta: [{ title: "Finance — PullBid Live" }] }),
+  // The Management Center opens each finance workspace by its address.
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => (typeof search["tab"] === "string" ? { tab: search["tab"] } : {}),
   component: OwnerFinanceDashboard,
 });
 
@@ -104,7 +106,10 @@ function OwnerFinanceDashboard() {
   const qc = useQueryClient();
   const [isOwner, setIsOwner] = useState<boolean | null>(null);
 
-  const [tab, setTab] = useState<TabKey>("overview");
+  const FINANCE_TABS: readonly TabKey[] = ["overview", "platform", "personal", "payouts", "audit", "streams", "sellers", "shipping", "refunds", "transactions", "integrity"];
+  const asked = Route.useSearch().tab as TabKey | undefined;
+  const tab: TabKey = asked && FINANCE_TABS.includes(asked) ? asked : "overview";
+  const setTab = (next: TabKey) => void navigate({ to: "/admin/finance", search: { tab: next } });
   const [range, setRange] = useState<RangeKey>("30d");
   const sinceDays = useMemo(() => RANGES.find((r) => r.key === range)?.days ?? undefined, [range]);
 
@@ -224,24 +229,14 @@ function OwnerFinanceDashboard() {
   return (
     <AppShell>
       <div className="mx-auto max-w-6xl space-y-4 p-3 pb-24 sm:p-4">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Link to="/admin" className="rounded-md p-1.5 hover:bg-muted" aria-label="Back">
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <Crown className="h-5 w-5 text-yellow-500" />
-            <h1 className="text-lg font-extrabold sm:text-xl">Owner Finance</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link to="/admin/owner/protection-reserve" className="rounded-full bg-primary/15 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/25">Protection Reserve</Link>
-            <button
-              onClick={() => qc.invalidateQueries()}
-              className="flex items-center gap-1 rounded-full bg-muted px-3 py-1.5 text-xs font-bold hover:bg-muted/70"
-            >
-              <RefreshCcw className="h-3 w-3" /> Refresh
-            </button>
-          </div>
+        {/* The Management Center shows the title and the finance workspaces; this row keeps the page's own actions. */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            onClick={() => qc.invalidateQueries()}
+            className="flex min-h-11 items-center gap-1 rounded-full bg-muted px-3 py-1.5 text-xs font-bold hover:bg-muted/70"
+          >
+            <RefreshCcw className="h-3 w-3" /> Refresh
+          </button>
         </div>
 
         {/* Range filter */}
@@ -255,34 +250,6 @@ function OwnerFinanceDashboard() {
               }`}
             >
               {r.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Tabs */}
-        <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-          {([
-            ["overview", "Overview"],
-            ["platform", "Platform"],
-            ["personal", "My Sales"],
-            ["payouts", "Payouts"],
-            ["audit", "All Sales"],
-            ["streams", "Per Stream"],
-            ["sellers", "Per Seller"],
-            ["shipping", "Shipping Reserve"],
-            ["refunds", "Refunds"],
-            ["transactions", "Transactions"],
-            ["integrity", "Integrity"],
-
-          ] as [TabKey, string][]).map(([k, l]) => (
-            <button
-              key={k}
-              onClick={() => setTab(k)}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                tab === k ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:bg-muted/70"
-              }`}
-            >
-              {l}
             </button>
           ))}
         </div>

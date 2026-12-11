@@ -50,7 +50,7 @@ import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
 import { brandHeaderLogo as logo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
-import { AdministrationLegacyShell } from '@/components/admin/AdministrationLegacyShell';
+import { ManagementShell } from '@/components/admin/ManagementShell';
 import { tx } from "@/lib/phase2Text";
 
 // Primary nav — shown on desktop top bar AND in mobile bottom bar (trimmed)
@@ -163,7 +163,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   ];
 
   if (loc.pathname === '/admin' || loc.pathname.startsWith('/admin/')) {
-    return <AdministrationLegacyShell>{children}</AdministrationLegacyShell>;
+    return <ManagementShell>{children}</ManagementShell>;
   }
 
   return (

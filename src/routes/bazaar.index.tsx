@@ -18,7 +18,7 @@ import { SHOPPING_DEPARTMENTS } from '@/lib/categoryShoppingConfig';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 export const Route = createFileRoute("/bazaar/")({
-  validateSearch: zodValidator(z.object({ dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional(), sort: z.string().optional(), price: z.string().optional(), stock: z.boolean().optional() })),
+  validateSearch: zodValidator(z.object({ q: z.string().max(200).optional(), dept: z.string().optional(), type: z.enum(["independent", "brand", "pb_owned"]).optional(), sort: z.string().optional(), price: z.string().optional(), stock: z.boolean().optional() })),
   head: () => ({ meta: [
     { title: "PB Bazaar — Multi-Store Retail on PullBid Live" },
     { name: "description", content: "Shop supplier-sourced general merchandise in PB Bazaar, separate from member Marketplace listings and PB Hub collectibles." },
@@ -31,12 +31,13 @@ export const Route = createFileRoute("/bazaar/")({
 });
 
 function BazaarHome() {
-  const { dept, type, sort: rawSort, price, stock } = Route.useSearch();
+  const { dept, type, sort: rawSort, price, stock, q: startTerm } = Route.useSearch();
   const sort: BazaarSort = rawSort === "price_asc" || rawSort === "price_desc" ? rawSort : "newest";
   const band = priceBandCents(price);
   const nav = Route.useNavigate();
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
+  // Arriving from the search results page opens PB Bazaar already searching for the same words.
+  const [q, setQ] = useState(startTerm ?? "");
+  const [open, setOpen] = useState(!!startTerm);
   const term = q.trim().toLowerCase();
   const searchTerm = useDebouncedValue(term);
   const searchUpdating = term !== searchTerm;

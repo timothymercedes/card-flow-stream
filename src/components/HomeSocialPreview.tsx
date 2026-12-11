@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -33,7 +34,7 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   const grouped = groupVaultActivity(feed.posts);
   const vaultGroups = new Map(grouped.flatMap(g => g.type === 'vault' ? [[g.group.anchor.id, g.group] as const] : []));
   const items = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
-    .filter(item => discoveryAllowed(preferences, item.post.caption))
+    .filter(item => discoveryAllowed(preferences, preferences.search ? `${item.post.caption} @${item.post.username}` : item.post.caption))
     .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,10);
   // A burst of one member's Vault posts folds into a single card, so read further until the row is filled.
   const short = items.length < 10 && feed.hasNextPage && !feed.isFetching && !feed.isError && (feed.data?.pages.length ?? 0) < 6;
@@ -46,7 +47,7 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   useEffect(() => { if (settled) onShown?.(shownKeys ? shownKeys.split('\n') : []); }, [settled, shownKeys, onShown]);
   return <>
     <div className="mb-3 flex justify-end"><Button variant="ghost" size="sm" aria-label="Refresh homepage community posts" disabled={feed.isFetching} onClick={() => { void feed.refetch(); void profiles.refetch(); }}><RefreshCw />Refresh</Button></div>
-    {feed.isPending ? <HomeNote role="status">Loading community posts…</HomeNote> : feed.isError ? <HomeNote role="alert" tone="error">Community posts couldn't load.</HomeNote> : !items.length ? <HomeNote>{HOME_EMPTY_TEXT.community}</HomeNote> :
+    {feed.isPending ? <HomeNote role="status">Loading community posts…</HomeNote> : feed.isError ? <HomeNote role="alert" tone="error">Community posts couldn't load.</HomeNote> : !items.length ? <HomeNote>{searchEmptyText(preferences.search, HOME_EMPTY_TEXT.community)}</HomeNote> :
     <div className={HOME_ROW_POST} data-testid="home-community">{items.map(({kind,post}) => {
       const vaultGroup = kind === 'feed' ? vaultGroups.get(post.id) : undefined;
       if (vaultGroup) return <VaultGroupCard key={`vault:${post.id}`} group={vaultGroup} />;

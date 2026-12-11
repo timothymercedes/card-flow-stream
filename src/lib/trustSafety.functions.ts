@@ -69,3 +69,20 @@ export const decideAppealFn = createServerFn({ method: "POST" })
     const { decideAppeal } = await import("./trustAppeals.server");
     return decideAppeal(context.userId, data.appealId, data.approve, data.note);
   });
+
+/** Owner and Administrators: security alerts grouped into one investigation per account. */
+export const getSecurityAlertsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { securityAlerts } = await import("./trustSafety.server");
+    return securityAlerts(context.userId);
+  });
+
+/** Owner and Administrators: record that one account's open alerts were reviewed, with a written reason. */
+export const resolveSecurityAlertsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), note: z.string().trim().min(10, "Write what you checked (at least 10 characters).").max(500) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { resolveSecurityAlerts } = await import("./trustSafety.server");
+    return resolveSecurityAlerts(context.userId, data.userId, data.note);
+  });

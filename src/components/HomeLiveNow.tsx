@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
 import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
@@ -72,7 +73,7 @@ export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { intere
 
   if (state === "pending") return <HomeNote role="status">{tx("Loading live shows…")}</HomeNote>;
   if (state === "error") return <HomeNote role="alert">{tx("Live shows are unavailable.")} <Button variant="link" onClick={() => setTick((n) => n + 1)}>{tx("Retry")}</Button></HomeNote>;
-  if (!streams.length) return <HomeNote icon={Radio}>{tx(HOME_EMPTY_TEXT.live)}</HomeNote>;
+  if (!streams.length) return <HomeNote icon={Radio}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.live))}</HomeNote>;
   const watching = (id: string) => (sample ? tx("{{count}} watching", { count: sample.viewers[id] ?? 0 }) : viewers.data?.has(id) ? tx("{{count}} watching", { count: viewers.data.get(id) ?? 0 }) : tx("Viewer count unavailable"));
   // Compact previews in one row; the full viewing experience stays on the Live pages.
   return (

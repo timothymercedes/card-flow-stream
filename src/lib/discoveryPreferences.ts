@@ -1,5 +1,8 @@
 /** Private recommendation choices. They narrow discovery only, never authorize content or hide intentional searches. */
-export type DiscoveryPreferences = { enabled: boolean; learning: boolean; exclusions: string[]; resetAt: number; hidden: string[] };
+import { searchMatches } from './searchTerm';
+export type DiscoveryPreferences = { enabled: boolean; learning: boolean; exclusions: string[]; resetAt: number; hidden: string[];
+  /** Set only by the search results page (never saved): sections keep just the entries that fit these words. */
+  search?: string };
 /** The most posts a member can keep hidden; hiding one more drops the oldest. */
 export const MAX_HIDDEN_POSTS = 300;
 export const DEFAULT_DISCOVERY: DiscoveryPreferences = { enabled: true, learning: true, exclusions: [], resetAt: 0, hidden: [] };
@@ -17,6 +20,7 @@ export function matchesDiscoveryTerm(text: string, term: string): boolean {
   return !!needle && ` ${normalized} `.includes(` ${needle} `);
 }
 export function discoveryAllowed(preferences: DiscoveryPreferences, text: string, topics: readonly (string | null | undefined)[] = [], intentional = false): boolean {
+  if (preferences.search) return searchMatches(preferences.search, [text], topics);
   return intentional || !preferences.exclusions.some(term => [text, ...topics.filter((x): x is string => typeof x === 'string')].some(value => matchesDiscoveryTerm(value, term)));
 }
 export function learnedDiscoveryTerms(preferences: DiscoveryPreferences, viewed: readonly { title: string; at: number }[]): string[] {

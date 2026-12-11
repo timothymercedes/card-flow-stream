@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -132,12 +133,12 @@ export function HomeReels({ limit = 6, onEmpty }: { limit?: number; onEmpty?: (e
   const load = useServerFn(loadReelPosts);
   const query = useQuery({ queryKey: ["home-reels", user?.id ?? "guest"], enabled: !loading, staleTime: 30_000, refetchInterval: 60_000, queryFn: () => load({ data: { before: null } }) });
   const { preferences } = useDiscoveryPreferences();
-  const reels = reelsFromPosts(query.data?.posts ?? []).filter(r => discoveryAllowed(preferences, r.caption)).slice(0, limit);
+  const reels = reelsFromPosts(query.data?.posts ?? []).filter(r => discoveryAllowed(preferences, preferences.search ? `${r.caption ?? ''} @${r.username}` : r.caption)).slice(0, limit);
   const none = query.isSuccess && reels.length === 0;
   useEffect(() => { if (query.isSuccess) onEmpty?.(none); }, [query.isSuccess, none, onEmpty]);
   if (query.isError) return <HomeNote role="alert" tone="error">{tx("Reels couldn’t load.")}</HomeNote>;
   if (!query.isSuccess) return <HomeNote icon={Clapperboard} role="status">{tx("Loading Reels…")}</HomeNote>;
-  if (none) return <HomeNote icon={Clapperboard}>{tx(HOME_EMPTY_TEXT.reels)}</HomeNote>;
+  if (none) return <HomeNote icon={Clapperboard}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.reels))}</HomeNote>;
   return (
     <div className="home-rail no-scrollbar flex snap-x overscroll-x-contain gap-3 overflow-x-auto pb-1 *:w-44 *:shrink-0 *:snap-start sm:*:w-48 lg:*:w-52" data-testid="home-reels">
       {reels.map((r) => <ReelCard key={r.id} reel={r} viewer={user?.id} />)}
