@@ -77,7 +77,7 @@ GRANT EXECUTE ON FUNCTION public.set_shipping_recovery_settings(boolean, integer
 -- first it reduces anything else the seller owes, and the rest is added to their next earnings release.
 ALTER TABLE public.shipping_shortfall_debt_events DROP CONSTRAINT IF EXISTS shipping_shortfall_debt_events_kind_check;
 ALTER TABLE public.shipping_shortfall_debt_events ADD CONSTRAINT shipping_shortfall_debt_events_kind_check
-  CHECK (kind IN ('posted','reduced','recovered','return_due','returned_offset','returned_credit'));
+  CHECK (kind IN ('posted','reduced','recovered','return_due','returned_offset','returned_credit','held','hold_applied','hold_released'));
 CREATE TABLE IF NOT EXISTS public.seller_earnings_credits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL,
   amount_cents bigint NOT NULL CHECK (amount_cents > 0), used_cents bigint NOT NULL DEFAULT 0,
@@ -126,11 +126,74 @@ END $function$;
 REVOKE ALL ON FUNCTION public.seller_earnings_credits_apply(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.seller_earnings_credits_apply(uuid, uuid, text) TO service_role;
 
+-- Amounts held during the dispute time (Owner's rule, Dec 11 2026). While a seller may still dispute a shipping
+-- cost difference, only that amount is kept back from the earnings being released; it is NOT a deduction yet.
+-- When the dispute time ends or a reviewer decides, the held amount settles what is confirmed and anything
+-- above it goes back to the seller's next earnings. A hold is the seller's money until then, never company funds.
+CREATE TABLE IF NOT EXISTS public.seller_shipping_holds (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, order_id uuid NOT NULL, environment text NOT NULL,
+  amount_cents bigint NOT NULL CHECK (amount_cents > 0), applied_cents bigint NOT NULL DEFAULT 0, released_cents bigint NOT NULL DEFAULT 0,
+  source_order_id uuid, release_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (release_key, order_id, environment),
+  CHECK (applied_cents >= 0 AND released_cents >= 0 AND applied_cents + released_cents <= amount_cents));
+CREATE INDEX IF NOT EXISTS seller_shipping_holds_order_idx ON public.seller_shipping_holds(order_id, environment);
+CREATE INDEX IF NOT EXISTS seller_shipping_holds_key_idx ON public.seller_shipping_holds(release_key);
+REVOKE ALL ON public.seller_shipping_holds FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.seller_shipping_holds TO authenticated;
+GRANT ALL ON public.seller_shipping_holds TO service_role;
+ALTER TABLE public.seller_shipping_holds ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Seller, owner and admins read shipping holds" ON public.seller_shipping_holds;
+CREATE POLICY "Seller, owner and admins read shipping holds" ON public.seller_shipping_holds FOR SELECT TO authenticated
+  USING (seller_id = auth.uid() OR public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
+
+-- Called by recover_seller_debt at every earnings release, after amounts already owed were taken: keeps back only
+-- what this seller may still owe for shipping cost differences that are inside their dispute time.
+-- Nothing is held for a disputed amount, an amount under review, a test label, or another seller.
+-- The same release reference always answers with the same amount.
+CREATE OR REPLACE FUNCTION public.shipping_shortfall_hold_take(_seller uuid, _earnings_cents bigint, _source_order uuid, _key text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE s public.shipping_recovery_settings%ROWTYPE; c public.shipping_shortfall_cases%ROWTYPE; p record;
+  _left bigint := GREATEST(COALESCE(_earnings_cents,0),0); _need bigint; _take bigint; _total bigint := 0; _n bigint; _prefix text;
+BEGIN
+  IF _seller IS NULL OR COALESCE(_key,'') = '' THEN RETURN 0; END IF;
+  IF EXISTS (SELECT 1 FROM public.seller_shipping_holds WHERE release_key = _key) THEN
+    RETURN (SELECT COALESCE(sum(amount_cents),0)::bigint FROM public.seller_shipping_holds WHERE release_key = _key AND seller_id = _seller);
+  END IF;
+  SELECT * INTO s FROM public.shipping_recovery_settings WHERE id;
+  IF NOT FOUND OR NOT s.enabled OR _left <= 0 THEN RETURN 0; END IF;
+  FOR c IN SELECT * FROM public.shipping_shortfall_cases x WHERE x.seller_id = _seller AND x.environment = s.environment AND x.state = 'seller_responsible'
+             AND x.created_at + make_interval(hours => s.dispute_window_hours) > now() ORDER BY x.created_at, x.order_id LOOP
+    EXIT WHEN _left <= 0;
+    -- a case being changed right now (a dispute, a decision, a refund) is skipped; the next release looks again
+    CONTINUE WHEN NOT pg_try_advisory_xact_lock(hashtextextended('shipping-margin:' || c.order_id::text, 0));
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM public.shipping_shortfall_cases x WHERE x.order_id = c.order_id AND x.environment = c.environment AND x.state = 'seller_responsible');
+    SELECT * INTO p FROM public.order_shipping_position(c.order_id, c.environment);
+    _prefix := 'shipfall:' || c.order_id::text || ':' || c.environment || ':';
+    _need := COALESCE(p.seller_shortfall_cents, 0)
+      - COALESCE((SELECT sum(amount_cents) FROM public.seller_debts WHERE kind = 'shipping_adjustment' AND order_id = c.order_id AND left(idempotency_key, length(_prefix)) = _prefix), 0)
+      - COALESCE((SELECT sum(amount_cents - applied_cents - released_cents) FROM public.seller_shipping_holds h WHERE h.order_id = c.order_id AND h.environment = c.environment), 0);
+    _take := LEAST(_left, _need);
+    CONTINUE WHEN _take <= 0;
+    INSERT INTO public.seller_shipping_holds(seller_id, order_id, environment, amount_cents, source_order_id, release_key)
+    VALUES (_seller, c.order_id, c.environment, _take, _source_order, _key);
+    SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_debt_events e WHERE e.order_id = c.order_id AND e.environment = c.environment AND e.kind = 'held';
+    INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, kind, amount_cents, reference)
+    VALUES (c.order_id, c.environment, _seller, 'held', _take, _prefix || 'held:' || _n::text);
+    PERFORM public.shipping_shortfall_notify(_seller, c.order_id, '$' || to_char(_take / 100.0, 'FM999990.00')
+      || ' of your earnings is being held for a shipping cost difference while you can still dispute it. It is not a deduction yet: if it is not owed, it is added back to your next earnings.');
+    _left := _left - _take; _total := _total + _take;
+  END LOOP;
+  RETURN _total;
+END $function$;
+REVOKE ALL ON FUNCTION public.shipping_shortfall_hold_take(uuid, bigint, uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.shipping_shortfall_hold_take(uuid, bigint, uuid, text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.shipping_shortfall_sync_debt(_order_id uuid, _environment text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE s public.shipping_recovery_settings%ROWTYPE; c public.shipping_shortfall_cases%ROWTYPE; p record; d public.seller_debts%ROWTYPE;
   _prefix text := 'shipfall:' || _order_id::text || ':' || COALESCE(_environment,'') || ':';
-  _posted bigint; _target bigint; _n bigint; _debt uuid; _cut bigint; _take bigint; _due bigint; _add bigint := 0; _less bigint := 0; _until timestamptz; _ret bigint; _r jsonb; _off bigint; _rest bigint;
+  _posted bigint; _target bigint; _n bigint; _debt uuid; _cut bigint; _take bigint; _due bigint; _add bigint := 0; _less bigint := 0; _until timestamptz; _ret bigint; _off bigint; _rest bigint;
+  h public.seller_shipping_holds%ROWTYPE; _waiting boolean := false; _open bigint; _keep bigint; _room bigint; _key text; _freed bigint := 0;
 BEGIN
   SELECT * INTO s FROM public.shipping_recovery_settings WHERE id;
   IF NOT FOUND OR NOT s.enabled OR s.environment IS DISTINCT FROM _environment OR NOT public.pickup_programme_enabled() THEN
@@ -146,8 +209,8 @@ BEGIN
   IF _target > _posted THEN
     _until := c.created_at + make_interval(hours => s.dispute_window_hours);
     IF c.state = 'seller_responsible' AND _until > now() THEN
-      RETURN jsonb_build_object('waiting', true, 'until', _until, 'target_cents', _target, 'posted_cents', 0, 'reduced_cents', 0);
-    END IF;
+      _waiting := true;
+    ELSE
     _add := _target - _posted;
     SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_debt_events e WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind = 'posted';
     _debt := public.seller_debt_add(c.seller_id, 'shipping_adjustment', _add, _order_id, NULL, _prefix || _n::text,
@@ -156,6 +219,22 @@ BEGIN
     VALUES (_order_id, _environment, c.seller_id, _debt, 'posted', _add, _prefix || 'posted:' || _n::text);
     PERFORM public.shipping_shortfall_notify(c.seller_id, _order_id, 'A shipping cost difference of $' || to_char(_add / 100.0, 'FM999990.00')
       || ' was added to Amounts Owed. It is recovered from your future earnings; nothing is taken from your bank account or card.');
+    -- What was held during the dispute time settles this amount now, so it is never taken a second time.
+    _room := _add;
+    FOR h IN SELECT * FROM public.seller_shipping_holds x WHERE x.order_id = _order_id AND x.environment = _environment
+               AND x.applied_cents + x.released_cents < x.amount_cents ORDER BY x.created_at, x.id FOR UPDATE LOOP
+      EXIT WHEN _room <= 0;
+      _take := LEAST(_room, h.amount_cents - h.applied_cents - h.released_cents);
+      _key := 'shiphold:' || h.id::text || ':' || _n::text;
+      UPDATE public.seller_shipping_holds SET applied_cents = applied_cents + _take WHERE id = h.id;
+      UPDATE public.seller_debts SET recovered_cents = recovered_cents + _take WHERE id = _debt;
+      INSERT INTO public.seller_debt_recoveries(debt_id, seller_id, amount_cents, source_order_id, idempotency_key) VALUES (_debt, c.seller_id, _take, h.source_order_id, _key);
+      PERFORM public.shipping_shortfall_debt_recovered(_debt, _take, _key);
+      INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, debt_id, kind, amount_cents, reference)
+      VALUES (_order_id, _environment, c.seller_id, _debt, 'hold_applied', _take, _prefix || 'hold_applied:' || h.id::text || ':' || _n::text);
+      _room := _room - _take;
+    END LOOP;
+    END IF;
   ELSIF _target < _posted THEN
     _cut := _posted - _target;
     FOR d IN SELECT * FROM public.seller_debts WHERE kind = 'shipping_adjustment' AND order_id = _order_id
@@ -177,9 +256,18 @@ BEGIN
       IF _cut > _due THEN
         _ret := _cut - _due;
         SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_debt_events e WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind IN ('returned_offset','returned_credit');
-        -- First: anything else this seller owes is reduced, oldest first, exactly as an earnings release would do it.
-        _r := public.recover_seller_debt(c.seller_id, _ret, _order_id, 'shipreturn:' || _order_id::text || ':' || COALESCE(_environment,'') || ':' || _n::text);
-        _off := COALESCE((_r->>'recovered_cents')::bigint, 0); _rest := _ret - _off;
+        -- First: it may reduce ONLY this same seller's other confirmed, undisputed shipping amounts, oldest first
+        -- (Owner's rule, Dec 11 2026). Penalties, fees and every other kind of amount owed are never touched by it.
+        _off := 0; _rest := _ret; _key := 'shipreturn:' || _order_id::text || ':' || COALESCE(_environment,'') || ':' || _n::text;
+        FOR d IN SELECT * FROM public.seller_debts x WHERE x.seller_id = c.seller_id AND x.kind = 'shipping_adjustment' AND x.order_id IS DISTINCT FROM _order_id
+                   AND x.idempotency_key LIKE 'shipfall:%:' || COALESCE(_environment,'') || ':%' AND x.recovered_cents < x.amount_cents ORDER BY x.created_at, x.id FOR UPDATE LOOP
+          EXIT WHEN _rest <= 0;
+          _take := LEAST(_rest, d.amount_cents - d.recovered_cents);
+          UPDATE public.seller_debts SET recovered_cents = recovered_cents + _take WHERE id = d.id;
+          INSERT INTO public.seller_debt_recoveries(debt_id, seller_id, amount_cents, source_order_id, idempotency_key) VALUES (d.id, c.seller_id, _take, _order_id, _key);
+          PERFORM public.shipping_shortfall_debt_recovered(d.id, _take, _key || ':' || d.id::text);
+          _off := _off + _take; _rest := _rest - _take;
+        END LOOP;
         IF _off > 0 THEN
           INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, kind, amount_cents, reference)
           VALUES (_order_id, _environment, c.seller_id, 'returned_offset', _off, _prefix || 'returned_offset:' || _n::text);
@@ -196,12 +284,38 @@ BEGIN
          WHERE x.order_id = _order_id AND x.environment = _environment;
         PERFORM public.shipping_shortfall_notify(c.seller_id, _order_id, 'A shipping cost difference of $' || to_char(_ret / 100.0, 'FM999990.00')
           || ' was returned to you'
-          || CASE WHEN _off > 0 AND _rest > 0 THEN ': $' || to_char(_off / 100.0, 'FM999990.00') || ' reduced other amounts you owe and $' || to_char(_rest / 100.0, 'FM999990.00') || ' will be added to your next earnings.'
-                  WHEN _off > 0 THEN '. It reduced other amounts you owe.' ELSE '. It will be added to your next earnings.' END);
+          || CASE WHEN _off > 0 AND _rest > 0 THEN ': $' || to_char(_off / 100.0, 'FM999990.00') || ' reduced other shipping amounts you owe and $' || to_char(_rest / 100.0, 'FM999990.00') || ' will be added to your next earnings.'
+                  WHEN _off > 0 THEN '. It reduced other shipping amounts you owe.' ELSE '. It will be added to your next earnings.' END);
       END IF;
     END IF;
   END IF;
-  RETURN jsonb_build_object('target_cents', _target, 'posted_cents', _add, 'reduced_cents', _less);
+  -- Held amounts: keep only what may still become owed; everything above that goes back to the seller's next earnings.
+  SELECT * INTO c FROM public.shipping_shortfall_cases x WHERE x.order_id = _order_id AND x.environment = _environment;
+  SELECT COALESCE(sum(x.amount_cents - x.applied_cents - x.released_cents), 0) INTO _open FROM public.seller_shipping_holds x WHERE x.order_id = _order_id AND x.environment = _environment;
+  IF _open > 0 THEN
+    _keep := CASE WHEN c.state = 'seller_responsible' AND _waiting THEN GREATEST(_target - _posted, 0)
+                  WHEN c.state = 'disputed' THEN GREATEST(COALESCE(p.shortfall_cents, 0) - COALESCE(p.platform_expense_cents, 0) - c.recovered_cents, 0)
+                  ELSE 0 END;
+    _cut := _open - _keep;
+    FOR h IN SELECT * FROM public.seller_shipping_holds x WHERE x.order_id = _order_id AND x.environment = _environment
+               AND x.applied_cents + x.released_cents < x.amount_cents ORDER BY x.created_at DESC, x.id DESC FOR UPDATE LOOP
+      EXIT WHEN _cut <= 0;
+      _take := LEAST(_cut, h.amount_cents - h.applied_cents - h.released_cents);
+      UPDATE public.seller_shipping_holds SET released_cents = released_cents + _take WHERE id = h.id;
+      SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_debt_events e WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind = 'hold_released';
+      INSERT INTO public.seller_earnings_credits(seller_id, amount_cents, order_id, environment, reason, reference)
+      VALUES (c.seller_id, _take, _order_id, _environment, 'Shipping amount held during the dispute time, released', _prefix || 'holdcredit:' || _n::text);
+      INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, kind, amount_cents, reference)
+      VALUES (_order_id, _environment, c.seller_id, 'hold_released', _take, _prefix || 'hold_released:' || _n::text);
+      _cut := _cut - _take; _freed := _freed + _take;
+    END LOOP;
+    IF _freed > 0 THEN
+      PERFORM public.shipping_shortfall_notify(c.seller_id, _order_id, '$' || to_char(_freed / 100.0, 'FM999990.00')
+        || ' that was held for a shipping cost difference is not owed and was released. It will be added to your next earnings.');
+    END IF;
+  END IF;
+  IF _waiting THEN RETURN jsonb_build_object('waiting', true, 'until', _until, 'target_cents', _target, 'posted_cents', 0, 'reduced_cents', 0, 'released_cents', _freed); END IF;
+  RETURN jsonb_build_object('target_cents', _target, 'posted_cents', _add, 'reduced_cents', _less, 'released_cents', _freed);
 END $function$;
 REVOKE ALL ON FUNCTION public.shipping_shortfall_sync_debt(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.shipping_shortfall_sync_debt(uuid, text) TO service_role;
@@ -253,7 +367,8 @@ BEGIN
   SELECT * INTO s FROM public.shipping_recovery_settings WHERE id;
   IF NOT FOUND OR NOT s.enabled OR NOT public.pickup_programme_enabled() THEN RETURN jsonb_build_object('off', true, 'cases', 0, 'posted_cents', 0, 'reduced_cents', 0); END IF;
   FOR c IN SELECT x.order_id FROM public.shipping_shortfall_cases x WHERE x.environment = s.environment
-             AND (x.state <> 'cleared' OR EXISTS (SELECT 1 FROM public.seller_debts sd WHERE sd.kind = 'shipping_adjustment' AND sd.order_id = x.order_id))
+             AND (x.state <> 'cleared' OR EXISTS (SELECT 1 FROM public.seller_debts sd WHERE sd.kind = 'shipping_adjustment' AND sd.order_id = x.order_id)
+                  OR EXISTS (SELECT 1 FROM public.seller_shipping_holds sh WHERE sh.order_id = x.order_id AND sh.environment = x.environment AND sh.applied_cents + sh.released_cents < sh.amount_cents))
            ORDER BY x.created_at LOOP
     r := public.shipping_shortfall_sync_debt(c.order_id, s.environment);
     _cases := _cases + 1; _posted := _posted + COALESCE((r->>'posted_cents')::bigint, 0); _reduced := _reduced + COALESCE((r->>'reduced_cents')::bigint, 0);

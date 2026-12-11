@@ -33,6 +33,7 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-gold: var(--gold);
+  --color-money-in: var(--money-in);
   --color-gold-foreground: var(--gold-foreground);
   --color-hero-surface: var(--hero-surface);
   --color-highlight: var(--highlight);
@@ -69,6 +70,8 @@
   --warning-foreground: oklch(0.18 0.03 80);
   /* Brand gold, for accents taken from the official logo */
   --gold: oklch(0.82 0.13 85);
+  /* Incoming funds on finance screens; outgoing funds use --destructive */
+  --money-in: oklch(0.76 0.17 155);
   --gold-foreground: oklch(0.17 0.03 85);
   /* Stage behind the homepage hero: the same black as the official logo file, so the logo sits in it without a visible box */
   --hero-surface: oklch(0.145 0 0);
