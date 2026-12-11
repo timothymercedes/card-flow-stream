@@ -232,3 +232,7 @@
 - Account deactivation runs only through accountDeactivation.server.ts after identity confirmation (password, or a sign-in within 10 minutes for accounts without one) and service-only database steps; pages report "not available yet" until the candidate is applied, never success.
 
 - Shipping Reserve figures come only from shippingReserve.ts over the lines returned by admin_shipping_reserve_entries/position (Owner-only, paged past the 1000-row cap); seller recoveries are reported as repaying label costs and never added to surplus or available funds, and withdrawals go only through request_shipping_reserve_withdrawal, which the database refuses while its switch is off.
+
+- Listings are created and edited only through the shared full-page editor (src/components/listing-editor, pure rules in src/lib/listingEditor.ts) at /listings/new and /listings/$id/edit; other entry points link there, so validation, protected-term locks and shipping rules live in one place.
+- Marketplace hero tiles filter /market in place through the hero search value and src/lib/homeHeroLinks.ts category groups (matched by meaning, not exact stored text), seller listings first and the PB Bazaar shelf below; never route a tile to a department page.
+- Single trading cards never save a typed shipping amount (classifyShipItem decides, in the editor and Vault sales alike), so card rates cannot be overridden; pickup modes are offered only when the pickup records answer installed, and never applied to existing listings automatically.
