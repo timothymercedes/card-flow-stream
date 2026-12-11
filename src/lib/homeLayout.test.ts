@@ -4,7 +4,7 @@ import { DEFAULT_HOME_LAYOUT, HOME_EMPTY_TEXT, HOME_SECTION_KEYS, HOME_SECTION_L
 describe("homepage layout", () => {
   it("defaults to the approved sections in the approved order, with Reels as its own section after Community", () => {
     expect(visibleHomeSections(DEFAULT_HOME_LAYOUT).map((k) => HOME_SECTION_LABEL[k])).toEqual([
-      "Stories", "Community", "Reels", "Trending Marketplace", "Live Now", "Upcoming Shows", "Marketplace", "PB Hub", "PB Bazaar", "PB Trade", "Recently Sold", "Recommended For You", "Public Vault",
+      "Stories", "Live Now", "Community", "Reels", "Trending Marketplace", "Marketplace", "PB Hub", "Public Vault", "Recently Sold", "PB Bazaar", "Recommended For You", "Upcoming Shows", "PB Trade",
     ]);
   });
   it("keeps Reels as a section of its own, never inside Community", () => {
@@ -25,8 +25,20 @@ describe("homepage layout", () => {
   });
   it("keeps a member's older saved order and choices and adds the new sections where they belong", () => {
     const layout = normalizeHomeLayout({ order: ["live", "stories", "community", "trending", "reels", "sold", "recommended"], hidden: ["reels", "sold", "top-trades"] });
-    expect(layout.order).toEqual(["live", "upcoming", "market", "hub", "bazaar", "trade", "stories", "community", "trending", "reels", "sold", "recommended", "vault"]);
+    expect(layout.order).toEqual(["live", "stories", "community", "trending", "market", "hub", "vault", "reels", "sold", "bazaar", "recommended", "upcoming", "trade"]);
     expect(layout.hidden).toEqual(["reels", "sold"]);
+  });
+  it("never overwrites a layout the member arranged themselves", () => {
+    const own = ["vault", "stories", "live", "community", "reels", "trending", "market", "hub", "sold", "bazaar", "recommended", "upcoming", "trade"];
+    expect(normalizeHomeLayout({ order: own, hidden: ["bazaar"] })).toEqual({ order: own, hidden: ["bazaar"] });
+  });
+  it("moves a member who never rearranged Home to the new default order and keeps what they hid", () => {
+    const earlier = ["stories", "community", "reels", "trending", "live", "upcoming", "market", "hub", "bazaar", "trade", "sold", "recommended", "vault"];
+    expect(normalizeHomeLayout({ order: earlier, hidden: [] })).toEqual(DEFAULT_HOME_LAYOUT);
+    expect(normalizeHomeLayout({ order: earlier, hidden: ["trade"] })).toEqual({ order: DEFAULT_HOME_LAYOUT.order, hidden: ["trade"] });
+  });
+  it("gives guests the default order", () => {
+    expect(visibleHomeSections(DEFAULT_HOME_LAYOUT).slice(0, 4)).toEqual(["stories", "live", "community", "reels"]);
   });
   it("never adds a section that is not approved and never loses one", () => {
     const layout = normalizeHomeLayout({ order: ["vault", "top-sellers", "vault", "live"], hidden: [] });
@@ -34,10 +46,10 @@ describe("homepage layout", () => {
     expect(layout.order.slice(0, 1)).toEqual(["stories"]);
   });
   it("lets a member reorder sections", () => {
-    const moved = moveHomeSection(DEFAULT_HOME_LAYOUT, "live", -1);
-    expect(moved.order.slice(0, 5)).toEqual(["stories", "community", "reels", "live", "trending"]);
+    const moved = moveHomeSection(DEFAULT_HOME_LAYOUT, "trending", -1);
+    expect(moved.order.slice(0, 5)).toEqual(["stories", "live", "community", "trending", "reels"]);
     expect(moveHomeSection(DEFAULT_HOME_LAYOUT, "stories", -1)).toEqual(DEFAULT_HOME_LAYOUT);
-    expect(moveHomeSection(DEFAULT_HOME_LAYOUT, "vault", 1)).toEqual(DEFAULT_HOME_LAYOUT);
+    expect(moveHomeSection(DEFAULT_HOME_LAYOUT, "trade", 1)).toEqual(DEFAULT_HOME_LAYOUT);
   });
   it("lets a member hide a section and bring it back", () => {
     const hidden = setHomeSectionHidden(DEFAULT_HOME_LAYOUT, "hub", true);

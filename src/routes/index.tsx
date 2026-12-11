@@ -29,7 +29,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "PullBid Live — Stories, Community, Live Shows & Shopping" },
-      { name: "description", content: "Stories, Community, Reels, Trending Marketplace, Live Now, new Marketplace listings, PB Hub, recent sales, recommendations and public Vaults on PullBid Live." },
+      { name: "description", content: "Stories, Live Now, Community, Reels, Trending Marketplace, new Marketplace listings, PB Hub, public Vaults, recent sales and recommendations on PullBid Live." },
       { property: "og:title", content: "PullBid Live — Community, Live Shows, Shopping & Collecting" },
       { property: "og:description", content: "Community, live shows, the Marketplace, PB Hub and public Vaults on PullBid Live." },
       { property: "og:type", content: "website" },

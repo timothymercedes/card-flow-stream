@@ -1,9 +1,10 @@
-// Homepage sections and their approved default order (owner instruction Dec 8 2026, 22:32 UTC, which
-// supersedes the earlier six-section layout), plus Reels as a section of its own right after Community
-// (owner instruction Dec 9 2026: Reels and Community are separate features and are never combined).
+// Homepage sections and their approved default order (owner instruction Dec 11 2026: Stories, Live Now,
+// Community, Reels, Trending Marketplace, Marketplace, PB Hub, Public Vault, Recently Sold, PB Bazaar,
+// Recommended For You; Upcoming Shows and PB Trade, which the instruction does not list, follow them).
+// Reels stays a section of its own right after Community (owner instruction Dec 9 2026: never combined).
 // Each section has a visible title. Members may reorder and hide sections; the
 // default list itself must never gain or lose a section without owner approval.
-export const HOME_SECTION_KEYS = ["stories", "community", "reels", "trending", "live", "upcoming", "market", "hub", "bazaar", "trade", "sold", "recommended", "vault"] as const;
+export const HOME_SECTION_KEYS = ["stories", "live", "community", "reels", "trending", "market", "hub", "vault", "sold", "bazaar", "recommended", "upcoming", "trade"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
@@ -43,12 +44,22 @@ export type HomeLayout = { order: HomeSectionKey[]; hidden: HomeSectionKey[] };
 
 export const DEFAULT_HOME_LAYOUT: HomeLayout = { order: [...HOME_SECTION_KEYS], hidden: [] };
 
+/**
+ * Default orders the owner has since replaced. A saved layout still in one of these orders was never
+ * rearranged by the member, so it follows the current default; any other saved order is the member's own.
+ */
+const EARLIER_DEFAULT_ORDERS: readonly (readonly HomeSectionKey[])[] = [
+  ["stories", "community", "reels", "trending", "live", "upcoming", "market", "hub", "bazaar", "trade", "sold", "recommended", "vault"],
+];
+
 const isKey = (v: unknown): v is HomeSectionKey => typeof v === "string" && (HOME_SECTION_KEYS as readonly string[]).includes(v);
 
 /**
  * Cleans a saved layout: unknown, retired or repeated sections are dropped, and a section the member's
  * saved layout does not know yet is placed right after the section that precedes it by default, so an
  * older saved layout keeps the member's own order and still gains the new sections where they belong.
+ * A layout the member never rearranged (still in an earlier default order) takes the current default
+ * order and keeps the member's own hidden sections.
  */
 export function normalizeHomeLayout(saved: unknown): HomeLayout {
   const raw = (saved && typeof saved === "object" ? saved : {}) as { order?: unknown; hidden?: unknown };
@@ -61,6 +72,7 @@ export function normalizeHomeLayout(saved: unknown): HomeLayout {
   });
   const hidden: HomeSectionKey[] = [];
   for (const k of Array.isArray(raw.hidden) ? raw.hidden : []) if (isKey(k) && !hidden.includes(k)) hidden.push(k);
+  if (EARLIER_DEFAULT_ORDERS.some((earlier) => earlier.join() === order.join())) return { order: [...HOME_SECTION_KEYS], hidden };
   return { order, hidden };
 }
 
