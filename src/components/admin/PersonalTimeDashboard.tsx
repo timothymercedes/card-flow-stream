@@ -11,7 +11,8 @@ import { ACTIVITY_DISCLAIMER, activityLine, correctionDecider, correctionProblem
 import { easternDate, shiftCalendarDay } from "@/lib/easternReporting";
 import { CorrectionHistoryRow } from "./TimeCorrectionCards";
 import { LifetimeHoursCard } from "./LifetimeHoursCard";
-import { IdleReport, ShiftIdle } from "./IdleTimeParts";
+import { ShiftIdle } from "./IdleTimeParts";
+import { ActivityReport, MyActivityStatus } from "./ActivityParts";
 import { ShiftAttentionList } from "./ShiftAttention";
 import { BarBreakdown, ClockStatus, HoursBars, HoursTrend, PersonCell, RoleBadge, TimeStat, emptyNote, type Bar, type ClockState } from "./TimeDashboardParts";
 
@@ -187,7 +188,8 @@ export function PersonalTimeDashboard({ scope, person, you, state, since, ownerP
       <ShiftAttentionList shifts={shifts} now={now} showPerson={false} mine={you && scope === "mine"} />
       <LifetimeHoursCard staffId={scope === "team" ? person.id : null} you={you} weekWorking={base.data && !failed ? sumDays(baseRows, thisMonday, today).working : null} monthWorking={base.data && !failed ? monthSum.working : null} />
 
-      <IdleReport rows={baseRows} staffId={scope === "team" ? person.id : null} today={today} thisMonday={thisMonday} thisMonth={thisMonth} baseFrom={baseFrom} />
+      {you && scope === "mine" && <MyActivityStatus now={now} />}
+      <ActivityReport scope={scope} staffId={scope === "team" ? person.id : null} rows={baseRows} team={[person]} today={today} thisMonday={thisMonday} baseFrom={baseFrom} canExplain={you && scope === "mine"} />
 
       <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
         <Section id="daily-hours" icon={BarChart3} title="Daily hours — last 7 days" sub={<>{easternDayLabel(monday)} to {easternDayLabel(shiftCalendarDay(monday, 6))} · week total <strong className="text-foreground">{formatHM(weekSum.working)}</strong></>}

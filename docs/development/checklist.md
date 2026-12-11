@@ -618,3 +618,4 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 | Performance: connections, repeated reads, Bazaar lookups | Completed and measured locally (see performance-investigation.md); production figures awaiting publishing |
 | Support ticket case workspace; dispute conflict rule and reasons; member activity; per-staff case counts | Built, rule-tested (13 tests); awaiting signed-in screen check behind the staff code |
 | New-device alert grouping; attendance reminders and shifts to check; portal names | Built, rule-tested; awaiting signed-in screen check |
+| Staff Activity and Idle Time Tracking (Dec 11 document): statuses, sessions, reports, graphs, exports, settings, explanations | Built; database part rehearsed in isolation (445 checks) and awaiting approval to apply (v4-idle then v5-activity); 71 rule tests; screens not yet checked signed-in |

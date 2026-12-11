@@ -28,10 +28,10 @@ describe("idle time calculation", () => {
     if (!rows) throw new Error("Missing daily row");
     expect([rows.clocked, rows.breaks, rows.working]).toEqual([8 * H, 30 * M, 7 * H + 30 * M]);
   });
-  it("keeps away / unverified time apart from confirmed idle time", () => {
+  it("keeps away time apart from idle time, and active time excludes both", () => {
     const i = shiftIdle(shift({ idle_periods: [period("idle", "10:00", "10:10"), period("away", "11:00", "11:40")] }), NOW);
     expect(i).toMatchObject({ idle: 10 * M, away: 40 * M });
-    expect(activeSeconds(i)).toBe(7 * H + 30 * M - 10 * M); // away is not deducted
+    expect(activeSeconds(i)).toBe(7 * H + 30 * M - 50 * M); // each second is active, idle, away or disconnected, never two
   });
   it("does not count a period whose end was never recorded, and flags it", () => {
     const lost = period("idle", "15:00", null, { status: "incomplete", flag_reason: "no_signal", last_confirmed_at: at("15:30") });
@@ -63,7 +63,7 @@ describe("idle time calculation", () => {
   });
   it("gives no idle figure for shifts recorded before idle tracking began", () => {
     const before = shift({ idle_monitored: false }), i = shiftIdle(before, NOW);
-    expect(i).toEqual({ idle: 0, away: 0, monitored: 0, flagged: 0 });
+    expect(i).toEqual({ idle: 0, away: 0, monitored: 0, flagged: 0, disconnected: 0, sessions: 0, longest: 0 });
     expect(idlePercent(i)).toBeNull();
     const old: Shift = { ...shift() }; delete old.idle_monitored; delete old.idle_periods; // today's database: the fields do not exist
     expect(shiftIdle(old, NOW).monitored).toBe(0);
@@ -162,7 +162,8 @@ describe("the updated monitoring notice", () => {
     expect(monitoringNotice(1)?.version).toBe(1);
     expect(monitoringNotice(undefined)?.version).toBe(1);
     expect(monitoringNotice(2, 180)?.version).toBe(2);
-    expect(monitoringNotice(3)).toBeNull();
-    expect(TIMESHEET_POLICY_VERSION).toBe(2);
+    expect(monitoringNotice(3)?.version).toBe(3);
+    expect(monitoringNotice(4)).toBeNull();
+    expect(TIMESHEET_POLICY_VERSION).toBe(3);
   });
 });

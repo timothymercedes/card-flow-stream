@@ -1275,5 +1275,6 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Category correction (0193), corrected blocking rules (0194, 29 checks), Bazaar speed lookups (0195) — applied live Dec 11 2026.
 - [x] Portal named by role; device alert grouping; attendance reminders and shifts to check; page-change connections 34 → 11, requests 66 → 33.
 - [x] Support ticket case workspace, dispute conflict rule and written reasons, member activity summary, per-staff case counts — built and rule-tested; signed-in screen check behind the staff code still to do.
+- [ ] Staff Activity and Idle Time Tracking — built and rehearsed (445 checks); waits on Owner approval to apply release-candidates/staff-timesheets-v4-idle then -v5-activity; then signed-in screen check.
 - [ ] Trace slow first loads on /vault/discover, /market, /my-listings; Bazaar title search lookup; production figures after publishing.
 - [ ] Owner decision: may members block a staff member's personal account (live rule today: never)

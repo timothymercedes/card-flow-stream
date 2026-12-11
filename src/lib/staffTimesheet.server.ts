@@ -6,7 +6,8 @@ const KNOWN = ["Sign in required", "Staff access required", "Owner access requir
   "You are not clocked in", "Clock in before starting a break", "You are already on a break", "You are not on a break", "Explain the correction in a sentence", "The end must be after the start",
   "A correction cannot be in the future", "A shift cannot be longer than 24 hours", "That shift is not yours", "Clock out before asking for a correction", "A correction for this shift is already waiting",
   "Correction not found", "This correction was already decided", "Say why the correction is rejected", "The corrected times overlap another shift", "Shift not found",
-  "Choose a threshold between 1 and 60 minutes", "You cannot decide your own correction", "Reviewer access required", "Only the Owner decides staff corrections", "An Owner cannot review Owner corrections", "The reviewer must be an Admin", "Staff member not found"];
+  "Choose a threshold between 1 and 60 minutes", "Choose an idle time between 1 and 60 minutes", "The away time must be longer than the idle time and at most 2 hours", "The reminder must come at or after the away time and within 4 hours",
+  "Explain what you were doing (at least 10 characters)", "That record was not found on your timesheet", "That record is still in progress", "You have already explained this record", "That explanation was not found", "That explanation has already been answered", "You cannot decide your own explanation", "You cannot decide your own correction", "Reviewer access required", "Only the Owner decides staff corrections", "An Owner cannot review Owner corrections", "The reviewer must be an Admin", "Staff member not found"];
 export type TimeCall<T> = { installed: boolean; data: T | null; error: string | null };
 
 export async function timeRpc<T>(db: unknown, fn: string, args?: Record<string, unknown>): Promise<TimeCall<T>> {

@@ -1,0 +1,446 @@
+PASS   1  a member is told they are not staff -> {"is_staff": false}
+PASS   2  a member cannot clock in -> ERROR: Staff access required
+PASS   3  a member's activity is never recorded -> false
+PASS   4  a visitor cannot call the timesheet functions -> ERROR: permission denied for function staff_time_status
+PASS   5  staff cannot read the shifts table directly -> ERROR: permission denied for table staff_shifts
+PASS   6  staff cannot read the activity table directly -> ERROR: permission denied for table staff_shift_activity
+PASS   7  staff cannot write themselves a shift -> ERROR: permission denied for table staff_shifts
+PASS   8  staff cannot approve by writing to the corrections table -> ERROR: permission denied for table staff_time_corrections
+PASS   9  the Owner cannot edit the shifts table directly either -> ERROR: permission denied for table staff_shifts
+PASS  10  clocking in is refused before the monitoring notice is acknowledged -> ERROR: Acknowledge the monitoring notice before clocking in
+PASS  11  an out-of-date notice cannot be acknowledged -> ERROR: Read the current monitoring notice first
+PASS  12  the Admin acknowledges the notice -> done
+PASS  13  ...and it is remembered -> {"now": "2026-12-11T19:16:48.546451+00:00", "role": "admin", "shift": null, "is_owner": false, "is_staff": tru
+PASS  14  the Admin clocks in -> true
+PASS  15  a second clock-in is refused -> ERROR: You are already clocked in
+PASS  16  status shows the open shift -> true
+PASS  17  interaction in the staff area is recorded while clocked in -> true
+PASS  18  a quiet report in the same minute does not erase it -> true
+PASS  19  ...one row for the minute, still marked as interaction -> 1true
+PASS  20  the Admin starts a break -> true
+PASS  21  a second break at the same time is refused -> ERROR: You are already on a break
+PASS  22  nothing is recorded during a break -> false
+PASS  23  the Admin ends the break -> true
+PASS  24  ending a break twice is refused -> ERROR: You are not on a break
+PASS  25  a break cannot start without a shift -> ERROR: Clock in before starting a break
+PASS  26  (rehearsal: move the shift 8 hours back) -> ok
+PASS  27  (rehearsal: the break was 30 minutes) -> ok
+PASS  28  (rehearsal: minute reports) -> 180
+PASS  29  the Admin clocks out -> true
+PASS  30  clocking out twice is refused -> ERROR: You are not clocked in
+PASS  31  nothing is recorded after clocking out -> false
+PASS  32  ...the activity record did not grow -> 180
+PASS  33  the Admin sees their own shift -> 1
+PASS  34  clocked time is the full 8 hours -> 480
+PASS  35  ...with 120 minutes of interaction and 60 without reported beside it -> 120/60
+PASS  36  ...and the 30-minute break listed separately -> 30
+PASS  37  no stored column holds a reduced or "paid" figure -> 0
+PASS  38  the activity record holds only shift, person, minute and a yes/no -> interacted,minute,shift_id,staff_id
+PASS  39  (Moderator acknowledges) -> done
+PASS  40  a Moderator sees none of the Admin's shifts -> 0
+PASS  41  a Moderator cannot open the all-staff timesheets -> ERROR: Owner access required
+PASS  42  an Admin cannot open the all-staff timesheets -> ERROR: Owner access required
+PASS  43  an Admin cannot open a shift's detail, even their own -> ERROR: Owner access required
+PASS  44  the Owner sees the shift -> 1
+PASS  45  (Admin clocks in again) -> true
+PASS  46  an open shift cannot be corrected yet -> ERROR: Clock out before asking for a correction
+PASS  47  (Admin clocks out) -> true
+PASS  48  a correction needs an explanation -> ERROR: Explain the correction in a sentence
+PASS  49  the end must be after the start -> ERROR: The end must be after the start
+PASS  50  a correction cannot be in the future -> ERROR: A correction cannot be in the future
+PASS  51  a correction cannot exceed 24 hours -> ERROR: A shift cannot be longer than 24 hours
+PASS  52  nobody can ask to correct someone else's shift -> ERROR: That shift is not yours
+PASS  53  the Admin asks to start the shift an hour earlier -> true
+PASS  54  a second request for the same shift waits -> ERROR: A correction for this shift is already waiting
+PASS  55  the request changes nothing until decided -> 0
+PASS  56  an Admin cannot approve it -> ERROR: Owner access required
+PASS  57  the Owner sees one pending request -> 1
+PASS  58  a rejection needs a reason -> ERROR: Say why the correction is rejected
+PASS  59  the Owner approves it -> true
+PASS  60  the Admin's timesheet now shows 8 hours from the corrected start, marked as corrected -> 480true
+PASS  61  ...and still shows the times as first recorded -> true
+PASS  62  the request keeps the original times, who decided and when -> true
+PASS  63  a decided request cannot be decided again -> ERROR: This correction was already decided
+PASS  64  the Moderator asks to add a shift that was never clocked -> true
+PASS  65  the Owner approves it -> true
+PASS  66  the Moderator now has that shift, marked as added by correction -> true8
+PASS  67  the Admin asks for times that overlap their other shift -> true
+PASS  68  the Owner cannot approve overlapping shifts -> ERROR: The corrected times overlap another shift
+PASS  69  the Owner rejects it with a reason -> true
+PASS  70  the Admin sees the decision and the reason -> rejected: Overlaps your second shift
+PASS  71  a rejected request changed no times -> 0
+PASS  72  (rehearsal: existing admin actions) -> 4
+PASS  73  the Owner sees the two actions taken during that shift, not ones outside it or by others -> 2
+PASS  74  ...as action, record type and time only -> action,at,record
+PASS  75  ...never the contents or the reason text -> false
+PASS  76  ...with the minute-by-minute record beside it -> 180
+PASS  77  no second copy of the admin actions was made -> 0
+PASS  78  a shift cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS  79  a recorded clock-in cannot be changed -> ERROR: Recorded clock times cannot be changed
+PASS  80  a recorded clock-out cannot be changed -> ERROR: Recorded clock times cannot be changed
+PASS  81  a break cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS  82  activity cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS  83  interaction cannot be turned into no interaction -> ERROR: Recorded activity cannot be changed
+PASS  84  a decided correction cannot be rewritten -> ERROR: A correction request cannot be rewritten
+PASS  85  a correction cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS  86  an acknowledgment cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS  87  (Moderator clocks in) -> true
+PASS  88  (the Moderator's role is removed) -> removed
+PASS  89  activity stops being recorded at once -> false
+PASS  90  timesheets can no longer be opened -> ERROR: Staff access required
+PASS  91  the open shift can still be closed, so it does not run on -> true
+PASS  92  a new shift cannot be started -> ERROR: Staff access required
+PASS  93  the Owner still has the former Moderator's records -> 2
+PASS  94  (rehearsal: a second Admin joins) -> 1
+PASS  95  the Owner cannot clock in before acknowledging the notice -> ERROR: Acknowledge the monitoring notice before clocking in
+PASS  96  the Owner acknowledges the notice -> done
+PASS  97  the Owner clocks in -> true
+PASS  98  the Owner cannot clock in twice -> ERROR: You are already clocked in
+PASS  99  the Owner's interaction report is recorded while clocked in -> true
+PASS 100  the Owner starts a break -> true
+PASS 101  nothing is recorded during the Owner's break -> false
+PASS 102  the Owner ends the break -> true
+PASS 103  the Owner clocks out -> true
+PASS 104  the Owner sees their own shift, with its break -> 1/1
+PASS 105  the Owner's own timesheet holds only the Owner's shifts -> true
+PASS 106  the Owner sees the whole company, themselves included -> true
+PASS 107  a reported "interaction" minute creates no recorded staff action -> 1/0
+PASS 108  recorded staff actions come from the server's own action history -> 2
+PASS 109  interaction cannot be reported outside an open shift -> false
+PASS 110  no function accepts a minute, a count or a shift from the browser -> _interacted boolean
+PASS 111  the Owner asks to correct their own shift -> true
+PASS 112  the Owner cannot approve their own correction -> ERROR: You cannot decide your own correction
+PASS 113  the Owner cannot reject their own correction either -> ERROR: You cannot decide your own correction
+PASS 114  the Owner is told nobody can review it yet -> false
+PASS 115  an Admin who was not appointed cannot see it -> ERROR: Reviewer access required
+PASS 116  ...or decide it -> ERROR: Reviewer access required
+PASS 117  ...or decide it through the Owner's function -> ERROR: Owner access required
+PASS 118  an Admin cannot appoint themselves -> ERROR: Owner access required
+PASS 119  an Admin cannot see who the reviewers are -> ERROR: Owner access required
+PASS 120  the Owner cannot appoint themselves -> ERROR: An Owner cannot review Owner corrections
+PASS 121  Support cannot be appointed -> ERROR: The reviewer must be an Admin
+PASS 122  a member cannot be appointed -> ERROR: The reviewer must be an Admin
+PASS 123  the Owner appoints the first Admin -> done
+PASS 124  appointing twice makes no second appointment -> 1
+PASS 125  the appointed Admin is told they are a reviewer -> true
+PASS 126  the other Admin is not -> false
+PASS 127  the Owner is told a reviewer is in place -> true
+PASS 128  the reviewer sees the Owner's request -> 1
+PASS 129  ...and only requests made by the Owner -> true
+PASS 130  the reviewer still cannot open the company timesheets -> ERROR: Owner access required
+PASS 131  the reviewer still cannot list staff corrections -> ERROR: Owner access required
+PASS 132  the reviewer still cannot open a shift's detail -> ERROR: Owner access required
+PASS 133  the reviewer's own timesheet shows only their own shifts -> true
+PASS 134  (second Admin acknowledges) -> done
+PASS 135  (second Admin clocks in) -> true
+PASS 136  (second Admin clocks out) -> true
+PASS 137  the second Admin sees only their own shift, not the Owner's or the first Admin's -> 1true
+PASS 138  (second Admin asks for a correction) -> true
+PASS 139  the reviewer cannot see a staff member's request -> 1
+PASS 140  the reviewer cannot decide a staff member's request -> ERROR: Only the Owner decides staff corrections
+PASS 141  the deciding step cannot be called directly by a reviewer -> ERROR: permission denied for function staff_time_apply_decision
+PASS 142  ...or by the Owner, naming someone else as the decider -> ERROR: permission denied for function staff_time_apply_decision
+PASS 143  the reviewer list cannot be read directly -> ERROR: permission denied for table staff_time_reviewers
+PASS 144  nobody can write themselves in as a reviewer -> ERROR: permission denied for table staff_time_reviewers
+PASS 145  a visitor cannot call the reviewer functions -> ERROR: permission denied for function staff_time_review_queue
+PASS 146  a member is refused -> ERROR: Reviewer access required
+PASS 147  Support is refused -> ERROR: Reviewer access required
+PASS 148  (rehearsal: note the Owner's recorded times) -> ok
+PASS 149  the reviewer must give a reason to reject -> ERROR: Say why the correction is rejected
+PASS 150  the reviewer approves the Owner's correction -> true
+PASS 151  the Owner's timesheet shows the corrected 3 hours, marked as corrected -> 3true
+PASS 152  the Owner's originally recorded clock-in and clock-out are untouched -> true
+PASS 153  the record names the reviewer as the one who decided, not the Owner -> true
+PASS 154  it cannot be decided a second time -> ERROR: This correction was already decided
+PASS 155  the Owner sees the decision and the note -> approved: Matches the meeting calendar
+PASS 156  the Owner still decides staff corrections -> true
+PASS 157  the Owner asks to add a shift that was never clocked -> true
+PASS 158  (the reviewer's Admin role is removed) -> removed
+PASS 159  a former Admin can no longer decide -> ERROR: Reviewer access required
+PASS 160  ...or see the Owner's requests -> ERROR: Reviewer access required
+PASS 161  the Owner is told no reviewer is in place -> false
+PASS 162  (the role is given back) -> back
+PASS 163  the Owner ends the appointment -> done
+PASS 164  the former reviewer can no longer decide -> ERROR: Reviewer access required
+PASS 165  the Owner still sees the ended appointment, with who ended it -> false00000000-0000-0000-0000-00000000000a
+PASS 166  an appointment cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS 167  an ended appointment cannot be reopened or rewritten -> ERROR: A reviewer appointment cannot be rewritten
+PASS 168  the Owner appoints the second Admin instead -> done
+PASS 169  the new reviewer rejects with a reason -> true
+PASS 170  the Owner sees the rejection and why -> rejected: No record of work that day
+PASS 171  the rejected request added no shift -> 1
+PASS 172  the Owner sees pending, approved and rejected requests across the company -> approved,rejected
+PASS 173  the Owner's recorded clock-in cannot be changed, even by the server role -> ERROR: Recorded clock times cannot be changed
+PASS 174  the Owner's shift cannot be deleted -> ERROR: Timesheet records cannot be removed
+PASS 175  a reviewer's decision cannot be rewritten -> ERROR: A correction request cannot be rewritten
+PASS 176  steps 1-3 still pass before step 4 is added -> 175 earlier checks, 0 failed
+PASS 177  the rehearsal's staff_break_start is identical to the live one -> 3e85ab2855d6f6434333f292e8b6b10e
+PASS 178  the rehearsal's staff_clock_out is identical to the live one -> 9e244ee96b5766489b54655f2e57a180
+PASS 179  the rehearsal's staff_time_policy_version is identical to the live one -> c89dcb00eeb8e5ba658bbb3dd05ff6c4
+PASS 180  the rehearsal's staff_time_shift_json is identical to the live one -> ce92966864c273f2bae0f8c5915d52e3
+PASS 181  the rehearsal's staff_time_status is identical to the live one -> 01e42514f07692d86d49efca43ac4c69
+PASS 182  (rehearsal: an Admin and a Moderator join, and two open pages are named) -> 2
+PASS 183  (rehearsal helpers) -> ok
+PASS 184  the Owner, who acknowledged the old notice, is asked again -> 2/false
+PASS 185  nobody can clock in on the old acknowledgment -> ERROR: Acknowledge the monitoring notice before clocking in
+PASS 186  the old notice can no longer be acknowledged -> ERROR: Read the current monitoring notice first
+PASS 187  the Admin acknowledges the updated notice -> done
+PASS 188  earlier acknowledgments are kept beside the new one -> true1
+PASS 189  the status reports the 3-minute threshold -> 180
+PASS 190  no idle period before clocking in -> not_clocked_in
+PASS 191  (rehearsal: a Moderator shift left open from before the update, never re-acknowledged) -> ok
+PASS 192  someone still clocked in from before the update is not idle-tracked until they acknowledge -> not_acknowledged
+PASS 193  a member who is not staff records nothing -> not_staff
+PASS 194  an unknown kind is refused -> ERROR: Unknown idle report
+PASS 195  the Admin clocks in -> true
+PASS 196  (rehearsal: that shift began an hour ago) -> ok
+PASS 197  a threshold report cannot create idle time before collection or acknowledgment began -> true/false/true
+PASS 198  reporting the same period again creates nothing new -> true
+PASS 199  there is exactly one period -> 1
+PASS 200  the Admin sees it on their own timesheet as in progress -> idle/open
+PASS 201  the page confirms the period is still going -> true
+PASS 202  a different page cannot confirm it -> false
+PASS 203  another staff member cannot end it -> false
+PASS 204  it is still open after that attempt -> true
+PASS 205  (rehearsal: ten minutes pass) -> ok
+PASS 206  inactivity never clocks anyone out -> true
+PASS 207  the same page reports the return and the period ends then -> true/true
+PASS 208  the end is recorded as activity resumed -> resumed
+PASS 209  ending again does nothing -> false
+PASS 210  an idle period begins -> true
+PASS 211  going to the background while idle starts an away period -> true/away
+PASS 212  the idle period ended exactly where the away period began -> true/switched
+PASS 213  only one period is ever in progress -> 1
+PASS 214  coming back ends the away period -> true/away
+PASS 215  away periods end as "returned", kept apart from idle -> away/returned
+PASS 216  no two periods of a shift overlap -> 0
+PASS 217  even a privileged insert cannot overlap an earlier period -> ERROR: Idle periods cannot overlap
+PASS 218  nor start before its shift -> ERROR: An idle period must lie inside its own shift
+PASS 219  nor arrive already finished -> ERROR: An idle period starts open and never in the future
+PASS 220  an idle period begins on one page -> true
+PASS 221  a different page (the first was closed) cannot end it: it is flagged instead -> false/true
+PASS 222  the flagged period has no end time -> true/session_lost
+PASS 223  the timesheet shows it as incomplete -> incomplete/no end
+PASS 224  a new period cannot reach back over the flagged one -> true
+PASS 225  a late end report can only shorten a period, never lengthen it -> true
+PASS 226  a period begins and its page then goes silent -> true
+PASS 227  (rehearsal: its last confirmation was ten minutes ago) -> ok
+PASS 228  the timesheet already reports it as incomplete, before anything stamps it -> incomplete/no_signal
+PASS 229  (rehearsal: remember the shift row) -> ok
+PASS 230  the Admin clocks out -> true
+PASS 231  clocking out flags the silent period and leaves its end empty -> true/no_signal
+PASS 232  the clock-out itself was recorded normally, at the moment asked -> true
+PASS 233  idle periods changed nothing else on the shift row -> true
+PASS 234  recorded shift time is clock-out minus clock-in, with idle time not deducted -> true/6
+PASS 235  nothing is recorded after clocking out -> not_clocked_in
+PASS 236  the Admin clocks in again -> true
+PASS 237  (rehearsal: that shift began two hours ago) -> ok
+PASS 238  an idle period begins -> true
+PASS 239  the Admin starts a break -> true
+PASS 240  the idle period ended at the instant the break began -> true/break
+PASS 241  no idle period can begin during a break -> on_break
+PASS 242  nor an away period -> on_break
+PASS 243  even a privileged insert cannot place idle time inside a break -> ERROR: An idle period cannot overlap a break
+PASS 244  (rehearsal: the break lasted thirty minutes) -> 1
+PASS 245  the Admin ends the break -> true
+PASS 246  an away period begins after the break, never reaching back into it -> true
+PASS 247  the Admin clocks out while that period is open -> true
+PASS 248  the open period ended at the clock-out -> true/clock_out
+PASS 249  no idle or away period overlaps any break -> 0
+PASS 250  no period reaches outside its shift -> 0
+PASS 251  confirmed idle never exceeds recorded shift time minus breaks -> true
+PASS 252  an idle period cannot be deleted, even with full database rights -> ERROR: Timesheet records cannot be removed
+PASS 253  the idle table cannot be emptied -> ERROR: Timesheet records cannot be removed
+PASS 254  a finished period cannot be edited -> ERROR: A finished idle period cannot be changed
+PASS 255  a flagged period cannot be given an end time afterwards -> ERROR: A finished idle period cannot be changed
+PASS 256  the threshold history cannot be edited -> ERROR: A recorded setting cannot be changed
+PASS 257  or deleted -> ERROR: Timesheet records cannot be removed
+PASS 258  (an open period for the next check) -> truetrue
+PASS 259  the start of a period in progress cannot be moved -> ERROR: A recorded idle period cannot be rewritten
+PASS 260  nor can it be turned from idle into away -> ERROR: A recorded idle period cannot be rewritten
+PASS 261  nor ended in the future -> ERROR: An idle period cannot end in the future
+PASS 262  a signed-out visitor cannot report idle time -> ERROR: permission denied for function staff_idle_begin
+PASS 263  a signed-out visitor cannot end a period -> ERROR: permission denied for function staff_idle_end
+PASS 264  staff cannot read the idle table directly -> ERROR: permission denied for table staff_shift_idle_periods
+PASS 265  staff cannot write the idle table directly -> ERROR: permission denied for table staff_shift_idle_periods
+PASS 266  the Owner cannot read the idle table directly either -> ERROR: permission denied for table staff_shift_idle_periods
+PASS 267  nobody can read the threshold history directly -> ERROR: permission denied for table staff_time_idle_settings
+PASS 268  a signed-out visitor cannot read either table -> ERROR: permission denied for table staff_shift_idle_periods
+PASS 269  the internal closing step cannot be called from the browser -> ERROR: permission denied for function staff_time_idle_close
+PASS 270  row-level security is on and forced for both new tables, with no policy -> staff_shift_idle_periods:truetrue0,staff_time_idle_settings:truetrue0
+PASS 271  browsers hold no right on either new table -> 0
+PASS 272  another Admin's own timesheet contains none of this Admin's periods -> 0
+PASS 273  an Admin cannot open the company-wide view -> ERROR: Owner access required
+PASS 274  a Moderator cannot open the company-wide view -> ERROR: Owner access required
+PASS 275  a member cannot open any timesheet -> ERROR: Staff access required
+PASS 276  the Owner sees the Admin's idle and away periods company-wide -> true
+PASS 277  the Owner's view never includes which page reported a period -> true
+PASS 278  an Admin cannot change the threshold -> ERROR: Owner access required
+PASS 279  the Owner can -> 300
+PASS 280  but not to an unreasonable value -> ERROR: Choose a threshold between 1 and 60 minutes
+PASS 281  the earlier threshold stays on record -> 180,300
+PASS 282  a period that began under 3 minutes keeps saying so -> true
+PASS 283  (its threshold) -> 180
+PASS 284  a period that begins now carries the new threshold -> true
+PASS 285  (its threshold) -> 300
+PASS 286  the Owner returns the threshold to 3 minutes -> 180
+PASS 287  shifts from before idle collection are marked as not monitored, with no periods -> true
+PASS 288  no period exists for anyone who never reported one -> 0
+PASS 289  the Admin clocks out -> true
+PASS 290  (rehearsal: count the periods before a correction) -> ok
+PASS 291  the Admin asks for a correction to a shift that has idle periods -> true
+PASS 292  the Owner approves it -> true
+PASS 293  the correction changed no idle period -> true
+PASS 294  the Owner acknowledges the updated notice and keeps time as before -> true
+PASS 295  the Owner's own idle period is recorded under the same rules -> true
+PASS 296  the Owner starts and ends a break and clocks out -> true
+PASS 297  the per-minute interaction report still works -> truetrue
+PASS 298  a shift that begins after idle collection started is marked as monitored -> true
+PASS 299  and the Admin clocks out -> true
+PASS 300  the Admin starts another shift for the disconnected-session checks -> true
+PASS 301  the Admin starts an idle period -> true
+PASS 302  (rehearsal: the page has been silent for ten minutes) -> ok
+PASS 303  a late heartbeat cannot revive the interval -> false
+PASS 304  the incomplete interval still has no end timestamp -> true
+PASS 305  the Admin may start a new interval after reconnection -> true
+PASS 306  (rehearsal: a second connectivity gap) -> ok
+PASS 307  even the same page cannot assign an end after a missing-signal gap -> false/true
+PASS 308  the Admin clocks out normally after the gaps -> true
+PASS 309  the Admin clocks in for event timestamp checks -> true
+PASS 310  a browser start timestamp is preserved exactly -> true
+PASS 311  a browser resume timestamp is preserved exactly -> true
+PASS 312  a browser cannot backfill an idle period from the day before -> ERROR: Idle event timestamp is outside the accepted reporting window
+PASS 313  a browser cannot report a future period -> ERROR: Idle event timestamp is outside the accepted reporting window
+PASS 314  the Admin clocks out after event timestamp checks -> true
+PASS 315  steps 1-4 pass before step 5 is added -> 314 checks, 0 failed
+PASS 316  apart from the three new tables, twelve new functions and five replaced ones, nothing else in the database changed -> c51990cbf357d11abd6f4e0a7ec1310f / c51990cbf357d11abd6f4e0a7ec1310f
+PASS 317  every existing shift, break, correction, acknowledgment, setting and idle record is unchanged -> 43568749ec608245cdfcaeed80604146e550d259b5830aeab8ad576876f543fb / 43568749ec608245cdfcaeed80604146e550d259b5830aeab8ad576876f543fb
+PASS 318  applying creates no presence, disconnection record or explanation -> 0
+PASS 319  rollback returns the database exactly to step 4 -> 466f4dd816705d0588a45b145dc72467 / 466f4dd816705d0588a45b145dc72467
+PASS 320  and the idle table's value lists are as step 4 left them -> 82a352e3fdaf8adcbcccd8b6467a344b / 82a352e3fdaf8adcbcccd8b6467a344b
+PASS 321  step 5 applies cleanly again after a rollback
+PASS 322  (rehearsal: every shift left open by the earlier steps is closed) -> ok
+PASS 323  (rehearsal helpers: G's newest shift, and letting N minutes pass for everything in it) -> ok
+PASS 324  (rehearsal helper: G's current status) -> ok
+PASS 325  the status reports 5 minutes idle, 15 minutes away and a 30-minute reminder -> 300/900/1800/300
+PASS 326  the notice changed, so everyone is asked to acknowledge it again -> 3/false
+PASS 327  nobody can clock in on the earlier acknowledgment -> ERROR: Acknowledge the monitoring notice before clocking in
+PASS 328  someone not clocked in is Clocked Out -> clocked_out
+PASS 329  an activity report while clocked out records nothing -> false/not_clocked_in
+PASS 330  and leaves no presence behind -> 0
+PASS 331  the Admin acknowledges the updated notice and clocks in -> true
+PASS 332  clocked in but not yet heard from is Offline, never Active by assumption -> offline
+PASS 333  the first activity report makes the Admin Active -> true/active
+PASS 334  a member who is not staff records nothing -> not_staff
+PASS 335  a signed-out visitor cannot report activity -> ERROR: permission denied for function staff_presence_beat
+PASS 336  (rehearsal: the shift began twelve hours ago) -> ok
+PASS 337  an idle record begins and the Admin shows as Idle -> true/idle
+PASS 338  (status) -> idle
+PASS 339  (rehearsal: ten more minutes pass, with the page still confirming) -> ok
+PASS 340  at 15 minutes the same stretch becomes Away -> true/away
+PASS 341  (status) -> away
+PASS 342  the idle part ended exactly where the away part began -> true/switched
+PASS 343  only one record is ever in progress -> 1
+PASS 344  activity resumes: the record ends and the Admin is Active again at once -> true/away
+PASS 345  (the next report) -> active
+PASS 346  inactivity never clocked the Admin out -> true
+PASS 347  one presence row per person, however many tabs report -> 1
+PASS 348  a second tab reports too -> true
+PASS 349  still one presence row -> 1
+PASS 350  the Admin is working on device 1, so device 2 cannot start an idle record -> false/active_elsewhere
+PASS 351  (rehearsal: the last interaction anywhere was six minutes ago) -> ok
+PASS 352  with no interaction anywhere for the idle time, device 2 may record it -> true
+PASS 353  interaction on device 1 ends the record that device 2 opened -> active
+PASS 354  it ended as activity resumed, with an end time -> resumed/true
+PASS 355  a report with no interaction from another device ends nothing -> true
+PASS 356  (device 2 reports, without interaction) -> idle
+PASS 357  (device 1 comes back) -> true
+PASS 358  no two records of the shift overlap -> 0
+PASS 359  (a fresh report) -> true
+PASS 360  (rehearsal: 20 minutes pass with nothing heard from the Admin) -> ok
+PASS 361  while nothing is heard the Admin shows as Offline, not Idle -> offline
+PASS 362  nothing is recorded during the silence itself -> 0
+PASS 363  the next report records the silence as one disconnection and the Admin is Active -> active
+PASS 364  it runs from the last moment the server heard from them until now -> disconnected/reconnected/true
+PASS 365  no idle or away time was recorded for that silence -> 0
+PASS 366  reporting again adds no second disconnection -> true
+PASS 367  (count) -> 1
+PASS 368  a browser cannot report a disconnection itself -> ERROR: Unknown idle report
+PASS 369  nor through the step 4 entry point -> ERROR: Unknown idle report
+PASS 370  (rehearsal: quiet for six minutes) -> ok
+PASS 371  an idle record is open -> true
+PASS 372  (rehearsal: 18 minutes pass with the page confirming, then 12 minutes with the connection lost) -> ok
+PASS 373  on reconnecting the Admin is Active -> active
+PASS 374  the idle record ended at its last confirmation, and the rest is a disconnection -> idle:disconnected:18,disconnected:reconnected:12
+PASS 375  idle and disconnected time meet without overlapping -> true
+PASS 376  the Admin starts a break and shows as On Break -> true
+PASS 377  (status) -> on_break
+PASS 378  reports during a break record nothing -> false/on_break
+PASS 379  (rehearsal: the break lasts 40 minutes with the device asleep) -> ok
+PASS 380  the Admin ends the break -> true
+PASS 381  the first report after the break -> active
+PASS 382  a break is never recorded as a disconnection or inactivity -> 0
+PASS 383  (rehearsal: no interaction for 31 minutes, still connected) -> ok
+PASS 384  a report without interaction sends the reminder -> true
+PASS 385  one notice reached the Admin -> 1//admin/timesheet
+PASS 386  the next report does not repeat it -> false
+PASS 387  (still one notice) -> 1
+PASS 388  the reminder changed no hours and clocked nobody out -> true
+PASS 389  activity resets it -> false
+PASS 390  (rehearsal: quiet for 31 minutes again) -> ok
+PASS 391  a new quiet stretch gets its own reminder -> true
+PASS 392  (rehearsal: the notice service refuses everything) -> ok
+PASS 393  a notice that cannot be sent never blocks the activity report -> true/true
+PASS 394  (active again) -> true
+PASS 395  (rehearsal: remember every record) -> ok
+PASS 396  the Admin sees their own records, each with its kind, start and end -> true/true
+PASS 397  too short an explanation is refused -> ERROR: Explain what you were doing (at least 10 characters)
+PASS 398  the Admin explains an idle record -> pending
+PASS 399  but not twice -> ERROR: You have already explained this record
+PASS 400  another Admin cannot explain this Admin's record -> ERROR: That record was not found on your timesheet
+PASS 401  the explanation shows on the Admin's own timesheet -> pending
+PASS 402  an Admin cannot read the explanations -> ERROR: Owner access required
+PASS 403  an Admin cannot decide one -> ERROR: Owner access required
+PASS 404  the Admin cannot decide their own -> ERROR: Owner access required
+PASS 405  the Owner sees it waiting -> 1/idle
+PASS 406  the Owner accepts it -> accepted
+PASS 407  it cannot be decided twice -> ERROR: That explanation has already been answered
+PASS 408  explaining and accepting changed no record: nothing is erased or shortened -> true
+PASS 409  an answered explanation cannot be edited, even with full database rights -> ERROR: A recorded explanation cannot be rewritten
+PASS 410  or deleted -> ERROR: Timesheet records cannot be removed
+PASS 411  an Admin cannot change the times -> ERROR: Owner access required
+PASS 412  the away time must be longer than the idle time -> ERROR: The away time must be longer than the idle time and at most 2 hours
+PASS 413  the reminder cannot come before the away time -> ERROR: The reminder must come at or after the away time and within 4 hours
+PASS 414  the Owner changes them -> 600/1200/2400
+PASS 415  staff are told the new times -> 600/600
+PASS 416  the earlier values stay on record -> 300,600
+PASS 417  the history cannot be edited -> ERROR: A recorded setting cannot be changed
+PASS 418  the Owner returns to the defaults -> 300
+PASS 419  an Admin cannot see the team's live status -> ERROR: Owner access required
+PASS 420  a Moderator cannot either -> ERROR: Owner access required
+PASS 421  the Owner sees every staff member with exactly one status each -> true/true/active
+PASS 422  staff cannot read presence, settings or explanations directly -> ERROR: permission denied for table staff_time_presence
+PASS 423  (settings) -> ERROR: permission denied for table staff_time_activity_settings
+PASS 424  (explanations) -> ERROR: permission denied for table staff_idle_reviews
+PASS 425  the internal status reader cannot be called from the browser -> ERROR: permission denied for function staff_time_live
+PASS 426  row-level security is on and forced for the three new tables, with no policy -> staff_idle_reviews:truetrue0,staff_time_activity_settings:truetrue0,staff_time_presence:truetrue0
+PASS 427  the Owner's company view never includes which tab or device reported -> true
+PASS 428  (rehearsal: remember the shift) -> ok
+PASS 429  the Admin clocks out -> true
+PASS 430  and is Clocked Out -> clocked_out
+PASS 431  recorded shift time is still clock-out minus clock-in, with no inactivity deducted -> true
+PASS 432  no record reaches outside its shift -> 0
+PASS 433  idle, away and disconnected time together never exceed the shift -> true
+PASS 434  the Owner keeps time under the same rules -> true/active
+PASS 435  (rehearsal: the Owner has been quiet for six minutes) -> ok
+PASS 436  the Owner's own idle record and explanation are kept as a note nobody decides -> noted
+PASS 437  the Owner clocks out -> true
+PASS 438  after the switch-off the activity report is closed -> ERROR: permission denied for function staff_presence_beat
+PASS 439  and so are new inactivity records through step 5 -> ERROR: permission denied for function staff_inactivity_begin
+PASS 440  timesheets still open and still show every record -> true
+PASS 441  clocking in and out still works -> true
+PASS 442  the Owner still reads the explanations -> true
+PASS 443  the switch-off kept every record, explanation and setting -> 22/2/3 of 22/2/3
+PASS 444  after undoing the switch-off the activity report works again -> true
+PASS 445  a rollback after use keeps every record, explanation and setting -> 22/2/3
+ALL 445 CHECKS PASSED

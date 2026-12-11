@@ -18,6 +18,7 @@ import { monthFirstDay, shiftMonth, type Person } from "@/lib/staffTimesheet";
 import { monitoringNotice } from "@/lib/staffIdle";
 import { NoticeText } from "@/components/admin/IdleTimeParts";
 import { easternDate } from "@/lib/easternReporting";
+import type { ActivitySettings } from "@/lib/staffTimesheet";
 
 export const Route = createFileRoute("/admin_/timesheet")({
   component: TimesheetPage,
@@ -25,8 +26,8 @@ export const Route = createFileRoute("/admin_/timesheet")({
 });
 
 /** The notice for the version the database asks people to acknowledge; an unknown newer version is never shown as an older one. */
-export function MonitoringNotice({ version, threshold }: { version?: number | undefined; threshold?: number | undefined }) {
-  const notice = monitoringNotice(version, threshold);
+export function MonitoringNotice({ version, threshold, settings }: { version?: number | undefined; threshold?: number | undefined; settings?: ActivitySettings | undefined }) {
+  const notice = monitoringNotice(version, threshold, settings);
   return notice ? <NoticeText notice={notice} /> : <p role="alert" className="text-sm">The monitoring notice was updated. Reload this page to read the current version.</p>;
 }
 const useNow = (ms: number) => { const [now, setNow] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(t); }, [ms]); return now; };
@@ -61,8 +62,8 @@ function TimesheetPage() {
   const me = useStaffHours("mine", monthFirstDay(shiftMonth(today.slice(0, 7), -12)), today, ready);
   const [agree, setAgree] = useState(false), [busy, setBusy] = useState(false), [view, setView] = useState<"mine" | "team">("mine");
   // The version acknowledged is always the one whose text is on screen.
-  const noticeVersion = s?.installed ? s.policy_version ?? 1 : 1, noticeThreshold = s?.installed ? s.idle_threshold_seconds : undefined;
-  const noticeKnown = !!monitoringNotice(noticeVersion, noticeThreshold);
+  const noticeVersion = s?.installed ? s.policy_version ?? 1 : 1, noticeThreshold = s?.installed ? s.idle_threshold_seconds : undefined, noticeSettings = s?.installed ? s.activity_settings : undefined;
+  const noticeKnown = !!monitoringNotice(noticeVersion, noticeThreshold, noticeSettings);
   const run = async (action: "acknowledge" | "clock_in" | "clock_out" | "break_start" | "break_end", done: string) => {
     if (busy) return; setBusy(true);
     try {
@@ -87,7 +88,7 @@ function TimesheetPage() {
       <section data-testid="monitoring-notice" className="pb-panel max-w-3xl space-y-4 p-4 sm:p-5">
         <h2 className="text-lg font-black">{noticeVersion > 1 ? "The monitoring notice was updated: please read it before your next clock-in" : "Before your first clock-in"}</h2>
         {noticeVersion > 1 && <p className="text-sm font-semibold">Idle tracking has been added. This notice explains exactly what is detected and how idle time is calculated.</p>}
-        <MonitoringNotice version={noticeVersion} threshold={noticeThreshold} />
+        <MonitoringNotice version={noticeVersion} threshold={noticeThreshold} settings={noticeSettings} />
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="h-5 w-5 accent-primary" />I have read and understand what is and is not recorded.</label>
         <Button className="min-h-11" disabled={!agree || busy || !noticeKnown} onClick={() => void run("acknowledge", "Thank you. You can clock in now.")}>Acknowledge</Button>
       </section>
@@ -118,7 +119,7 @@ function TimesheetPage() {
               {s.is_owner && s.has_reviewer === false && <p role="status" className="pb-panel p-4 text-sm font-semibold">No independent reviewer is appointed, so corrections to your own hours will wait until you appoint one under Team timesheets.</p>}
               {s.is_reviewer && <ReviewQueue />}
             </>} />
-          <details className="pb-panel p-4"><summary className="min-h-11 cursor-pointer font-bold leading-[2.75rem]">What is and is not recorded</summary><div className="mt-2"><MonitoringNotice version={noticeVersion} threshold={noticeThreshold} /></div></details>
+          <details className="pb-panel p-4"><summary className="min-h-11 cursor-pointer font-bold leading-[2.75rem]">What is and is not recorded</summary><div className="mt-2"><MonitoringNotice version={noticeVersion} threshold={noticeThreshold} settings={noticeSettings} /></div></details>
         </>}
       </div>
     );
