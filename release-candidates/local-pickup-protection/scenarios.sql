@@ -808,3 +808,73 @@ SELECT pg_temp.check('the sweep leaves an appointment alone when someone did arr
 SELECT pg_temp.check('no browser role can run the reminder or sweep steps or read what was sent', ARRAY[
   $zz$NOT has_function_privilege('authenticated','pickup_send_due_reminders()','EXECUTE') AND NOT has_function_privilege('anon','pickup_sweep_overdue()','EXECUTE') AND NOT has_table_privilege('authenticated','pickup_notices_sent','SELECT')$zz$]);
 UPDATE pickup_protection_settings SET enabled = false;
+
+-- ── Seller debt and withdrawals: available earnings go to the debt first; no withdrawal while anything is owed
+UPDATE pickup_protection_settings SET enabled = true;
+INSERT INTO profiles(id) VALUES (pg_temp.u(80)),(pg_temp.u(81));
+CREATE FUNCTION pg_temp.delivered(_s uuid, _b uuid, _n int) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE o uuid; i int; BEGIN FOR i IN 1.._n LOOP
+  INSERT INTO orders(seller_id,buyer_id,created_at,tracking_number,seller_payout_amount) VALUES (_s,_b,now()-interval '20 days'*i,'9400222222222222'||lpad((random()*999999)::int::text,6,'0'),100) RETURNING id INTO o;
+  PERFORM set_order_shipping_status(o,'in_transit','shippo_webhook');
+  UPDATE orders SET first_scan_at = now()-interval '3 days' WHERE id=o;
+  PERFORM set_order_shipping_status(o,'delivered','shippo_webhook');
+  UPDATE orders SET payout_eligible_at = now()-interval '1 minute' WHERE id=o;
+END LOOP; END $$;
+CREATE FUNCTION pg_temp.avail(_s uuid) RETURNS bigint LANGUAGE sql AS $$ SELECT COALESCE((SELECT available_cents FROM v_seller_available_balance WHERE seller_id=_s),0) $$;
+SELECT pg_temp.delivered(pg_temp.u(80), pg_temp.u(81), 3);
+SELECT pg_temp.check('a seller with no debt withdraws exactly as today', ARRAY[
+  $zz$pg_temp.avail(pg_temp.u(80)) = 3000$zz$,
+  $zz$(pickup_settle_debt_from_available(pg_temp.u(80),'k0')->>'recovered_cents')::int = 0$zz$,
+  $zz$pg_temp.fails($q$INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(80),3001)$q$, '%exceeds available balance%')$zz$]);
+INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(80),1000);
+SELECT seller_debt_add(pg_temp.u(80),'commission',2500,NULL,NULL,'debt-80-a');
+SELECT pg_temp.check('once the seller owes PullBid Live, a new withdrawal is refused with a plain reason', ARRAY[
+  $zz$pg_temp.fails($q$INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(80),500)$q$, '%Withdrawals are paused until the amount you owe%')$zz$,
+  $zz$(SELECT count(*)=1 FROM payout_requests WHERE user_id=pg_temp.u(80))$zz$]);
+CREATE TEMP TABLE s80 AS SELECT pickup_settle_debt_from_available(pg_temp.u(80),'k1') r;
+SELECT pg_temp.check('available earnings go to the debt, except money already promised to a withdrawal in progress', ARRAY[
+  $zz$(SELECT (r->>'recovered_cents')::int = 2000 AND (r->>'debt_left_cents')::int = 500 FROM s80)$zz$,
+  $zz$pg_temp.avail(pg_temp.u(80)) = 1000$zz$,
+  $zz$(SELECT sum(payout_paid_amount_cents) = 2000 FROM orders WHERE seller_id=pg_temp.u(80))$zz$,
+  $zz$(SELECT sum(amount_cents) = 2000 FROM payout_ledger_events WHERE seller_id=pg_temp.u(80) AND event='payout_allocated' AND reason='seller_debt_recovered')$zz$,
+  $zz$(SELECT sum(amount_cents) = 2000 FROM seller_debt_recoveries WHERE seller_id=pg_temp.u(80))$zz$]);
+SELECT pg_temp.check('the same recovery asked for again takes nothing more', ARRAY[
+  $zz$(pickup_settle_debt_from_available(pg_temp.u(80),'k1')->>'debt_left_cents')::int = 500$zz$,
+  $zz$(SELECT sum(payout_paid_amount_cents) = 2000 FROM orders WHERE seller_id=pg_temp.u(80)) AND pg_temp.avail(pg_temp.u(80)) = 1000$zz$,
+  $zz$(pickup_settle_debt_from_available(pg_temp.u(80),'k2')->>'recovered_cents')::int = 0$zz$,
+  $zz$seller_debt_balance(pg_temp.u(80)) = 500$zz$]);
+UPDATE payout_requests SET status='completed' WHERE user_id=pg_temp.u(80);
+SELECT allocate_payout_to_orders(pg_temp.u(80), 1000);
+SELECT pg_temp.delivered(pg_temp.u(80), pg_temp.u(81), 1);
+CREATE TEMP TABLE sw80 AS SELECT pickup_recover_debts_due() r;
+SELECT pg_temp.check('the scheduled recovery clears the rest from new earnings, and the seller can withdraw what is left, no more', ARRAY[
+  $zz$(SELECT (r->>'recovered_cents')::int = 500 FROM sw80)$zz$,
+  $zz$seller_debt_balance(pg_temp.u(80)) = 0 AND seller_withdrawal_allowed(pg_temp.u(80))$zz$,
+  $zz$pg_temp.avail(pg_temp.u(80)) = 500$zz$,
+  $zz$pg_temp.fails($q$INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(80),501)$q$, '%exceeds available balance%')$zz$,
+  $zz$(SELECT bool_and(recovered_cents = amount_cents) FROM seller_debts WHERE seller_id=pg_temp.u(80))$zz$,
+  $zz$(SELECT sum(amount_cents) FROM seller_debt_recoveries WHERE seller_id=pg_temp.u(80)) = (SELECT sum(amount_cents) FROM payout_ledger_events WHERE seller_id=pg_temp.u(80) AND reason='seller_debt_recovered')$zz$]);
+INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(80),500);
+SELECT pg_temp.check('earnings paid out plus earnings applied to debt never exceed what the tier released', ARRAY[
+  $zz$(SELECT sum(payout_paid_amount_cents) = 3500 AND bool_and(payout_paid_amount_cents <= floor(seller_payout_amount * seller_release_pct(pg_temp.u(80)))) FROM orders WHERE seller_id=pg_temp.u(80))$zz$]);
+SELECT pg_temp.delivered(pg_temp.u(81), pg_temp.u(80), 2);
+SELECT seller_debt_add(pg_temp.u(81),'commission',1500,NULL,NULL,'debt-81-a');
+CREATE TEMP TABLE held81 AS SELECT id FROM orders WHERE seller_id=pg_temp.u(81) ORDER BY id LIMIT 1;
+UPDATE orders SET payout_held = true WHERE id=(SELECT id FROM held81);
+SELECT pg_temp.check('earnings on hold are never used for a debt', ARRAY[
+  $zz$pg_temp.avail(pg_temp.u(81)) = 1000$zz$,
+  $zz$(pickup_settle_debt_from_available(pg_temp.u(81),'k81')->>'recovered_cents')::int = 1000$zz$,
+  $zz$seller_debt_balance(pg_temp.u(81)) = 500$zz$,
+  $zz$(SELECT payout_paid_amount_cents = 0 FROM orders WHERE id=(SELECT id FROM held81))$zz$,
+  $zz$pg_temp.avail(pg_temp.u(81)) = 0$zz$]);
+UPDATE orders SET payout_held = false WHERE id=(SELECT id FROM held81);
+UPDATE pickup_protection_settings SET enabled = false;
+SELECT pg_temp.check('while the programme is off the withdrawal rule is exactly today''s: a recorded debt blocks nothing and nothing is recovered', ARRAY[
+  $zz$seller_debt_balance(pg_temp.u(81)) = 500 AND seller_withdrawal_allowed(pg_temp.u(81))$zz$,
+  $zz$(pickup_settle_debt_from_available(pg_temp.u(81),'k-off')->>'recovered_cents')::int = 0$zz$,
+  $zz$(pickup_recover_debts_due()->>'recovered_cents')::int = 0$zz$,
+  $zz$pg_temp.avail(pg_temp.u(81)) = 1000 AND seller_debt_balance(pg_temp.u(81)) = 500$zz$]);
+INSERT INTO payout_requests(user_id,amount_cents) VALUES (pg_temp.u(81),1000);
+SELECT pg_temp.check('switched off: that seller''s withdrawal goes through as it does today, and no browser role can run the debt steps', ARRAY[
+  $zz$(SELECT count(*)=1 FROM payout_requests WHERE user_id=pg_temp.u(81) AND amount_cents=1000)$zz$,
+  $zz$NOT has_function_privilege('authenticated','pickup_settle_debt_from_available(uuid,text)','EXECUTE') AND NOT has_function_privilege('anon','pickup_recover_debts_due()','EXECUTE')$zz$]);

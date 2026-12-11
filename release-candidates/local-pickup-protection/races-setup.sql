@@ -17,6 +17,9 @@ INSERT INTO pickup_penalties(id, order_id, responsible, responsible_id, affected
 SELECT pickup_penalty_collect(pg_temp.u(961), 1250, 'race-setup');
 SELECT seller_debt_add(pg_temp.u(40), 'no_show_penalty', 500, pg_temp.u(9960), pg_temp.u(960), 'race-debt-1');
 SELECT seller_debt_add(pg_temp.u(40), 'verification_fee', 500, NULL, NULL, 'race-debt-2');
+INSERT INTO profiles(id) VALUES (pg_temp.u(42)),(pg_temp.u(43));
+SELECT pg_temp.delivered(pg_temp.u(42), pg_temp.u(43), 3);   -- $30.00 available at the new-seller tier
+SELECT seller_debt_add(pg_temp.u(42), 'commission', 2500, NULL, NULL, 'race-debt-42');
 CREATE TABLE race_base AS SELECT (SELECT available_cents FROM compensation_balance(pg_temp.u(41))) avail, seller_debt_balance(pg_temp.u(40)) debt,
   (SELECT coalesce(sum(amount_cents),0) FROM verification_fund_ledger) fund, (SELECT code FROM order_pickup_handoffs WHERE order_id=pg_temp.u(950)) code;
 DO $$ BEGIN IF (SELECT avail <> 1000 OR debt <> 1000 OR code IS NULL FROM race_base) THEN RAISE EXCEPTION 'FAIL: race setup is not as expected'; END IF; RAISE NOTICE 'PASS: race setup ready (wallet $10.00, seller debt $10.00, one pickup ready to complete)'; END $$;

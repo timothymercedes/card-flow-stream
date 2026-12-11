@@ -19,7 +19,7 @@ initdb -D "$D/data" -U postgres -A trust >/dev/null
 pg_ctl -D "$D/data" -o "-k $D -p 55462 -c listen_addresses=''" -l "$D/log" start -w >/dev/null
 trap 'pg_ctl -D "$D/data" stop -m fast >/dev/null; rm -rf "$D"' EXIT
 q(){ psql -X -q -v ON_ERROR_STOP=1 "$@"; }
-hashes(){ psql -X -Atc "select p.proname||' '||md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('register_pickup_order','pickup_handoff_status','confirm_pickup_handoff') order by 1"; }
+hashes(){ psql -X -Atc "select p.proname||' '||md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('register_pickup_order','pickup_handoff_status','confirm_pickup_handoff','assert_payout_within_available_balance') order by 1"; }
 snap(){ psql -X -At > "$1" <<'SQL'
 select 'fn '||p.oid::regprocedure::text||' '||md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f'
 union all select 'col '||table_name||'.'||column_name||' '||data_type||' '||coalesce(column_default,'')||' '||is_nullable from information_schema.columns where table_schema='public'
@@ -32,17 +32,20 @@ LC_ALL=C sort -o "$1" "$1"; }
 q -f $S/payout-isolated/harness.sql
 q -c "ALTER TABLE orders ADD COLUMN carrier text, ADD COLUMN shipping_amount numeric DEFAULT 0, ADD COLUMN label_transaction_id text, ADD COLUMN carrier_delivered_at timestamptz, ADD COLUMN payout_hold_reason text" 2>/dev/null || true
 q -c "ALTER TABLE profiles ADD COLUMN id_status text NOT NULL DEFAULT 'none'"
+q -c "CREATE TABLE IF NOT EXISTS public.payout_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, amount_cents integer NOT NULL, status text NOT NULL DEFAULT 'requested', created_at timestamptz DEFAULT now()); CREATE TABLE IF NOT EXISTS public.account_holds(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, status text, balance_owed_cents bigint DEFAULT 0)"
+q -f "$HERE/base-assert-payout.sql"
+q -c "CREATE TRIGGER trg_payout_within_balance BEFORE INSERT ON public.payout_requests FOR EACH ROW EXECUTE FUNCTION assert_payout_within_available_balance()"
 q -c "CREATE TABLE IF NOT EXISTS public.listings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, title text)"
 q -f $S/payout-isolated/migration.sql >/dev/null
 q -f $S/envelope-release/migration.sql >/dev/null
 q -f ../local-pickup/schema.sql >/dev/null
-{ if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: the three pickup steps this replaces are exactly the ones running live"; else echo "FAIL: base differs from live"; fi
+{ if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: the pickup steps and the withdrawal rule this replaces are exactly the ones running live"; else echo "FAIL: base differs from live"; fi
   snap "$D/pre"
   q -f schema.sql >/dev/null
   q -f schema.sql >/dev/null   # repeatable
   snap "$D/post"
-  LOST=$(comm -23 "$D/pre" "$D/post" | grep -vE "^fn (pickup_handoff_status|confirm_pickup_handoff)\(" || true)
-  [ -s "$D/pre" ] && [ -z "$LOST" ] && echo "PASS: every step, column, trigger, rule and permission that existed before is unchanged ($(wc -l < "$D/pre") items; only the two handover steps differ)" || { echo "FAIL: existing structure changed"; echo "$LOST" | head -5; }
+  LOST=$(comm -23 "$D/pre" "$D/post" | grep -vE "^fn (pickup_handoff_status|confirm_pickup_handoff|assert_payout_within_available_balance)\(" || true)
+  [ -s "$D/pre" ] && [ -z "$LOST" ] && echo "PASS: every step, column, trigger, rule and permission that existed before is unchanged ($(wc -l < "$D/pre") items; only the two handover steps and the withdrawal rule differ)" || { echo "FAIL: existing structure changed"; echo "$LOST" | head -5; }
   [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (pickup_identity_events|compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
   q -f "${SCEN:-scenarios.sql}" -f races-setup.sql 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
   bash races.sh
@@ -65,8 +68,8 @@ q -f ../local-pickup/schema.sql >/dev/null
   psql -X -q -c "select 1" >/dev/null
   if psql -X -q -v ON_ERROR_STOP=1 -f rollback.sql >/dev/null 2>&1; then echo "FAIL: destructive rollback ran with records present"; else echo "PASS: destructive rollback is refused while records exist"; fi
   PGOPTIONS="-c rehearsal.allow_destroy=yes" q -f rollback.sql >/dev/null 2>&1
-  q -f ../local-pickup/schema.sql >/dev/null
-  if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: rehearsal rollback restores the three live steps exactly"; else echo "FAIL: rollback did not restore live steps"; fi
+  q -f ../local-pickup/schema.sql >/dev/null; q -f base-assert-payout.sql
+  if diff <(hashes) live-hashes.txt >/dev/null; then echo "PASS: rehearsal rollback restores the live steps exactly, including the withdrawal rule"; else echo "FAIL: rollback did not restore live steps"; fi
 } 2>&1 | tee "$D/out"
 if grep -qE "FAIL|ERROR" "$D/out"; then echo "REHEARSAL FAILED"; exit 1; fi
 echo "$(grep -c PASS "$D/out") CHECKS PASSED"

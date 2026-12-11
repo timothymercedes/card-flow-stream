@@ -19,3 +19,4 @@ DROP TABLE IF EXISTS public.pickup_notices_sent, public.order_pickup_places, pub
   public.compensation_reservations, public.compensation_ledger, public.pickup_protection_settings_history, public.pickup_protection_settings CASCADE;
 ALTER TABLE public.order_pickup_handoffs DROP COLUMN IF EXISTS accepted_at, DROP COLUMN IF EXISTS code_expires_at;
 -- then re-run release-candidates/local-pickup/schema.sql to restore the three live steps exactly (run.sh does and checks the hashes).
+-- and re-run base-assert-payout.sql to restore the live withdrawal rule (run.sh does and checks its hash).

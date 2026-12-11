@@ -40,6 +40,8 @@ SELECT pg_temp.step('payout block reason', $$SELECT coalesce(order_payout_block_
 SELECT pg_temp.step('release pct', $$SELECT seller_release_pct('00000000-0000-0000-0000-000000000005')::text$$);
 SELECT pg_temp.step('release funds', $$SELECT release_order_funds('00000000-0000-0000-0000-000000000101','regression')::text$$);
 SELECT pg_temp.step('payout breakdown', $$SELECT seller_payout_breakdown('00000000-0000-0000-0000-000000000005')::text$$);
+SELECT pg_temp.step('withdrawal request too large', $$INSERT INTO payout_requests(user_id, amount_cents) VALUES ('00000000-0000-0000-0000-000000000005', 99999999) RETURNING status$$);
+SELECT pg_temp.step('withdrawal request', $$INSERT INTO payout_requests(user_id, amount_cents) VALUES ('00000000-0000-0000-0000-000000000005', 100) RETURNING status$$);
 SELECT pg_temp.step('refund order two', $$UPDATE orders SET payment_status='refunded', status='cancelled' WHERE id='00000000-0000-0000-0000-000000000102' RETURNING payment_status||'/'||coalesce(seller_payout_amount::text,'-')$$);
 SELECT pg_temp.step('server marks third order delivered', $$UPDATE orders SET status='delivered' WHERE id='00000000-0000-0000-0000-000000000103' RETURNING status$$);
 -- Live Auction: instant win, bidding, round close, payment

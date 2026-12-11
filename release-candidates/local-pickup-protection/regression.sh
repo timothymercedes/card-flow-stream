@@ -29,6 +29,9 @@ P postgres -v ON_ERROR_STOP=1 -f $SOA/snapshot-orders-rules.sql
 P postgres -v ON_ERROR_STOP=1 -f $SOA/harness-post.sql
 P postgres -v ON_ERROR_STOP=1 -f ../local-pickup/schema.sql >/dev/null 2>&1 || { echo "FAIL: the live pickup codes (0191) did not apply to the copy"; exit 1; }
 echo "copy of live structure: $(P postgres -Atc "select (select count(*) from pg_tables where schemaname='public')||' tables, '||(select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public')||' steps, '||(select count(*) from pg_trigger where tgrelid='public.orders'::regclass and not tgisinternal)||' order rules'")"
+# The two live rules on withdrawal requests (read from the live database Dec 11 2026); the structure snapshot carries rules for orders only.
+P postgres -v ON_ERROR_STOP=1 -c "CREATE TRIGGER trg_payout_requires_verification BEFORE INSERT ON public.payout_requests FOR EACH ROW EXECUTE FUNCTION assert_seller_verified_for_payout(); CREATE TRIGGER trg_payout_within_balance BEFORE INSERT ON public.payout_requests FOR EACH ROW EXECUTE FUNCTION assert_payout_within_available_balance()"
+[ "$(P postgres -Atc "select md5(pg_get_functiondef('public.assert_payout_within_available_balance()'::regprocedure))")" = "ba976e775f97a820cddee678b78b7a96" ] && echo "PASS: the withdrawal rule in the copy is the one running live" || echo "FAIL: the withdrawal rule in the copy differs from live"
 P postgres -c "CREATE DATABASE before TEMPLATE postgres" -c "CREATE DATABASE after TEMPLATE postgres"
 if P after -v ON_ERROR_STOP=1 -f schema.sql >"$D/apply.log" 2>&1 && P after -v ON_ERROR_STOP=1 -f schema.sql >>"$D/apply.log" 2>&1; then
   echo "PASS: the package applies twice, cleanly, on the copy of the live structure"

@@ -38,6 +38,10 @@ export const requestPayout = createServerFn({ method: "POST" })
     const { userId } = context;
     // Preview shares production balances: never enqueue a real withdrawal here.
     if (import.meta.env.DEV) throw new Error("Seller withdrawals are disabled in preview. No payout was requested.");
+    // Local Pickup protection (inert until that package is installed and switched on): earnings already available are
+    // applied to anything the seller owes PullBid Live before a withdrawal is considered. A missing step is not an error.
+    const settled = await supabaseAdmin.rpc("pickup_settle_debt_from_available" as any, { _seller: userId, _key: `payout-request:${userId}:${crypto.randomUUID()}` });
+    if (settled.error && !["PGRST202", "42883"].includes(settled.error.code ?? "")) console.error("[payouts] debt settlement failed", settled.error.code, settled.error.message);
     // DB trigger assert_payout_within_available_balance will throw if invalid
     const { data: row, error } = await supabaseAdmin
       .from("payout_requests")

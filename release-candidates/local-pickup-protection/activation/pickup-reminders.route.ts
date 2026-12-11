@@ -18,11 +18,13 @@ export const Route = createFileRoute("/api/public/hooks/pickup-reminders" as nev
         // Both steps claim each notice before sending it, so a repeated or overlapping run sends nothing twice.
         const reminders = await supabaseAdmin.rpc("pickup_send_due_reminders" as any);
         const sweep = await supabaseAdmin.rpc("pickup_sweep_overdue" as any);
-        if (reminders.error || sweep.error) {
-          console.error("[pickup-reminders] failed", reminders.error?.message, sweep.error?.message);
+        // Available earnings of sellers who owe PullBid Live go to the debt first, without waiting for a withdrawal request.
+        const debts = await supabaseAdmin.rpc("pickup_recover_debts_due" as any);
+        if (reminders.error || sweep.error || debts.error) {
+          console.error("[pickup-reminders] failed", reminders.error?.message, sweep.error?.message, debts.error?.message);
           return json({ error: "pickup reminders failed" }, 500);
         }
-        return json({ ok: true, reminders: reminders.data, sweep: sweep.data });
+        return json({ ok: true, reminders: reminders.data, sweep: sweep.data, debts: debts.data });
       }),
     },
   },

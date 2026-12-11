@@ -1283,6 +1283,120 @@ BEGIN
   RETURN jsonb_build_object('proposals_expired', _expired, 'appointments_missed', _missed, 'overdue_flagged', _overdue);
 END $function$;
 
+-- ───────────── Seller debt and withdrawals ─────────────
+-- Applies a seller's AVAILABLE earnings (already delivered, released by tier, not blocked, not already promised to a
+-- withdrawal in progress) to what they owe, oldest debt first, and marks those earnings as used so they cannot also be
+-- withdrawn. Nothing is ever taken from a bank account or card. The same reference never recovers twice.
+CREATE OR REPLACE FUNCTION public.pickup_settle_debt_from_available(_seller uuid, _key text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _avail bigint; _inflight bigint; r jsonb; _rec bigint; _left bigint; o record; _share bigint; _pct integer;
+BEGIN
+  IF _seller IS NULL OR COALESCE(_key,'') = '' THEN RAISE EXCEPTION 'a seller and a reference are required'; END IF;
+  IF NOT public.pickup_programme_enabled() OR public.seller_debt_balance(_seller) = 0 THEN
+    RETURN jsonb_build_object('recovered_cents', 0, 'debt_left_cents', public.seller_debt_balance(_seller));
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('payout:' || _seller::text));   -- the same lock a withdrawal request takes
+  SELECT COALESCE(available_cents,0) INTO _avail FROM public.v_seller_available_balance WHERE seller_id = _seller;
+  SELECT COALESCE(sum(amount_cents),0) INTO _inflight FROM public.payout_requests WHERE user_id = _seller AND status IN ('requested','processing');
+  r := public.recover_seller_debt(_seller, GREATEST(COALESCE(_avail,0) - _inflight, 0), NULL, _key);
+  _rec := (r->>'recovered_cents')::bigint;
+  IF _rec > 0 AND NOT (r->>'already')::boolean THEN
+    _left := _rec; _pct := public.seller_release_pct(_seller);
+    FOR o IN SELECT id, GREATEST(0, floor(COALESCE(seller_payout_amount,0) * _pct) - COALESCE(payout_paid_amount_cents,0))::bigint AS owed
+      FROM public.orders WHERE seller_id = _seller AND payment_status = 'paid' AND COALESCE(refunded_amount,0) = 0
+        AND (carrier_delivered_at IS NOT NULL OR envelope_mailed_at IS NOT NULL) AND payout_eligible_at <= now() AND payout_paid_at IS NULL
+        AND public.order_payout_block_reason(id) IS NULL
+      ORDER BY payout_eligible_at, id FOR UPDATE LOOP
+      EXIT WHEN _left <= 0;
+      CONTINUE WHEN o.owed <= 0;
+      _share := LEAST(_left, o.owed);
+      UPDATE public.orders SET payout_paid_amount_cents = COALESCE(payout_paid_amount_cents,0) + _share,
+        payout_paid_at = CASE WHEN COALESCE(payout_paid_amount_cents,0) + _share >= COALESCE(seller_payout_amount,0)*100 THEN now() ELSE payout_paid_at END
+      WHERE id = o.id;
+      INSERT INTO public.payout_ledger_events(seller_id, order_id, event, amount_cents, reason, details)
+      VALUES (_seller, o.id, 'payout_allocated', _share, 'seller_debt_recovered', jsonb_build_object('reference', _key, 'release_pct', _pct));
+      _left := _left - _share;
+    END LOOP;
+    IF _left > 0 THEN RAISE EXCEPTION 'recovered earnings could not be matched to orders'; END IF;
+    PERFORM public.pickup_notify(_seller, 'Part of your available earnings was applied to an amount you owe PullBid Live. See Amounts Owed for the details.', '/seller/debts');
+  END IF;
+  RETURN jsonb_build_object('recovered_cents', _rec, 'debt_left_cents', public.seller_debt_balance(_seller));
+END $function$;
+-- Scheduled: applies available earnings to every open debt, so recovery does not wait for the seller to ask for a withdrawal.
+CREATE OR REPLACE FUNCTION public.pickup_recover_debts_due() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE s record; _n integer := 0; _total bigint := 0; r jsonb;
+BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RETURN jsonb_build_object('sellers', 0, 'recovered_cents', 0); END IF;
+  FOR s IN SELECT DISTINCT seller_id FROM public.seller_debts WHERE recovered_cents < amount_cents LOOP
+    r := public.pickup_settle_debt_from_available(s.seller_id, 'sweep:' || s.seller_id::text || ':' || gen_random_uuid()::text);
+    IF (r->>'recovered_cents')::bigint > 0 THEN _n := _n + 1; _total := _total + (r->>'recovered_cents')::bigint; END IF;
+  END LOOP;
+  RETURN jsonb_build_object('sellers', _n, 'recovered_cents', _total);
+END $function$;
+-- The live withdrawal rule with one addition (marked): a seller who still owes PullBid Live cannot request a withdrawal.
+CREATE OR REPLACE FUNCTION public.assert_payout_within_available_balance()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_available bigint;
+  v_unscanned_count int;
+  v_active_hold int;
+BEGIN
+  -- Block if active account hold
+  SELECT COUNT(*) INTO v_active_hold
+  FROM public.account_holds
+  WHERE user_id = NEW.user_id AND status = 'active';
+  IF v_active_hold > 0 THEN
+    RAISE EXCEPTION 'Payouts are paused: your account has an active hold. Contact support.';
+  END IF;
+
+  -- Local Pickup protection: no withdrawal while the seller owes PullBid Live (earnings are applied to the debt first).
+  IF NOT public.seller_withdrawal_allowed(NEW.user_id) THEN
+    RAISE EXCEPTION 'Withdrawals are paused until the amount you owe PullBid Live has been recovered from your earnings.';
+  END IF;
+
+  -- Block if any label-created order over 5 days without scan
+  SELECT COUNT(*) INTO v_unscanned_count
+  FROM public.orders
+  WHERE seller_id = NEW.user_id
+    AND shipping_status = 'label_created'
+    AND first_scan_at IS NULL
+    AND label_purchased_at < now() - interval '5 days';
+  IF v_unscanned_count > 0 THEN
+    RAISE EXCEPTION 'You have % shipment(s) where the carrier never scanned the label. Drop them off or void them before requesting payout.', v_unscanned_count;
+  END IF;
+
+  -- Check available balance
+  SELECT COALESCE(available_cents, 0) INTO v_available
+  FROM public.v_seller_available_balance
+  WHERE seller_id = NEW.user_id;
+
+  IF NEW.amount_cents > COALESCE(v_available, 0) THEN
+    RAISE EXCEPTION 'Requested % cents exceeds available balance % cents. Funds are held until carrier confirmation.', NEW.amount_cents, COALESCE(v_available,0);
+  END IF;
+
+  RETURN NEW;
+END$function$
+;
+CREATE OR REPLACE FUNCTION public.assert_platform_revenue_traceable()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NEW.kind IN ('shipping_margin','marketplace_commission','intl_processing_fee','stripe_processing_fee','sales_tax_collected','sales_tax_refund')
+     AND NEW.order_id IS NULL THEN
+    RAISE EXCEPTION 'platform_revenue.% requires order_id', NEW.kind;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 -- ───────────── Nobody but the trusted server may touch any of this ─────────────
 DO $do$ DECLARE t text; f record; BEGIN
   FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
