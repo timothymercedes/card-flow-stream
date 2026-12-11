@@ -276,6 +276,7 @@ function Orders() {
                   </p>
                 )}
                 <PickupHandoffPanel info={pickups[o.id]} paid={pay === "paid"} onDone={load} />
+                {pickups[o.id] && <Link to="/pickup" search={{ tab: "mine" }} className="mt-1 inline-block text-[11px] font-semibold text-primary underline">Appointment, check-in and inspection are in Local Pickup</Link>}
                 {pay === "awaiting_payment" && (
                   <button
                     onClick={() => payNow(o)}

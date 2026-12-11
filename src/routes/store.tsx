@@ -869,6 +869,7 @@ function SellerHub() {
                     })()}
 
                     <PickupHandoffPanel info={pickups[o.id]} paid={o.payment_status === "paid"} onDone={load} />
+                {pickups[o.id] && <Link to="/pickup" search={{ tab: "sales" }} className="mt-1 inline-block text-[11px] font-semibold text-primary underline">Appointment, check-in and inspection are in Local Pickup</Link>}
                     {ordersTab === "awaiting" && (
                       <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Awaiting buyer payment. Nothing to ship yet: the shipping deadline starts only once payment is confirmed.</p>
                     )}

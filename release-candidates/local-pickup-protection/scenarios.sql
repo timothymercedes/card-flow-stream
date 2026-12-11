@@ -755,3 +755,56 @@ SELECT pg_temp.check('while the programme is off: no pickup listing can be set, 
   $zz$NOT EXISTS (SELECT 1 FROM pickup_nearby(42.92,-78.87,100))$zz$,
   $zz$pg_temp.fails($q$SELECT pickup_lock_place(pg_temp.u(611),pg_temp.place(pg_temp.u(50)),1,'stripe_tax','t','US-NY')$q$, '%switched off%')$zz$,
   $zz$(pickup_listing_set(pg_temp.u(51),pg_temp.u(602),'shipping',NULL)->>'mode')='shipping'$zz$]);
+
+-- ── Reminders and the overdue sweep (scheduled; repeat-safe; never decide fault or money)
+UPDATE pickup_protection_settings SET enabled = true;
+INSERT INTO profiles(id) VALUES (pg_temp.u(60)),(pg_temp.u(61)); UPDATE profiles SET id_status='approved' WHERE id IN (pg_temp.u(60),pg_temp.u(61));
+CREATE FUNCTION pg_temp.sent(_o uuid, _kind text) RETURNS bigint LANGUAGE sql AS $$ SELECT count(*) FROM pickup_notices_sent WHERE order_id=_o AND kind=_kind $$;
+SELECT pg_temp.ready(pg_temp.u(970), pg_temp.u(60), pg_temp.u(61), 5000);
+UPDATE order_pickup_appointments SET starts_at = now()+interval '20 hours' WHERE order_id=pg_temp.u(970) AND status='confirmed';
+SELECT pickup_send_due_reminders();
+SELECT pg_temp.check('the 24-hour reminder goes to both people once, however often the job runs', ARRAY[
+  $zz$pg_temp.sent(pg_temp.u(970),'24h')=2 AND pg_temp.sent(pg_temp.u(970),'1h')=0 AND pg_temp.sent(pg_temp.u(970),'address')=0$zz$,
+  $zz$(pickup_send_due_reminders()->>'sent')::int >= 0 AND pg_temp.sent(pg_temp.u(970),'24h')=2$zz$]);
+UPDATE order_pickup_appointments SET starts_at = now()+interval '40 minutes' WHERE order_id=pg_temp.u(970) AND status='confirmed';
+SELECT pickup_send_due_reminders(); SELECT pickup_send_due_reminders();
+SELECT pg_temp.check('the 1-hour reminder goes out once, and the address notice waits for the last 10 minutes', ARRAY[
+  $zz$pg_temp.sent(pg_temp.u(970),'1h')=2 AND pg_temp.sent(pg_temp.u(970),'address')=0$zz$]);
+UPDATE order_pickup_appointments SET starts_at = now()+interval '5 minutes' WHERE order_id=pg_temp.u(970) AND status='confirmed';
+SELECT pickup_send_due_reminders(); SELECT pickup_send_due_reminders();
+SELECT pg_temp.check('inside 10 minutes, with both live checks done, each person is told the address is available, once', ARRAY[
+  $zz$pg_temp.sent(pg_temp.u(970),'address')=2$zz$]);
+SELECT pg_temp.later(pg_temp.u(970), 2); SELECT pg_temp.arrive(pg_temp.u(970), pg_temp.u(61));
+SELECT pickup_send_due_reminders(); SELECT pickup_send_due_reminders();
+SELECT pg_temp.check('someone waiting alone gets one safety notice; the absent person gets no fault, case or strike from it', ARRAY[
+  $zz$(SELECT count(*)=1 AND bool_and(user_id=pg_temp.u(61)) FROM pickup_notices_sent WHERE order_id=pg_temp.u(970) AND kind='waiting')$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM order_pickup_cases WHERE order_id=pg_temp.u(970)) AND NOT EXISTS (SELECT 1 FROM pickup_strikes WHERE order_id=pg_temp.u(970)) AND NOT EXISTS (SELECT 1 FROM pickup_penalties WHERE order_id=pg_temp.u(970))$zz$]);
+-- a pickup with no agreed time, close to its last day
+INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status,title) VALUES (pg_temp.u(971),pg_temp.u(60),pg_temp.u(61),30,NULL,'pending_shipment','Unscheduled');
+SELECT pg_temp.pb(pg_temp.u(971),3000,60,'v1_2026',now());
+CREATE TEMP TABLE p971 AS SELECT pickup_propose_appointment(pg_temp.u(971),pg_temp.u(61),now()+interval '1 day') id;
+UPDATE order_pickup_details SET deadline_at = now()+interval '30 hours' WHERE order_id=pg_temp.u(971);
+SELECT pickup_send_due_reminders(); SELECT pickup_send_due_reminders();
+SELECT pg_temp.check('with 48 hours left and no agreed time, both people are reminded once', ARRAY[$zz$pg_temp.sent(pg_temp.u(971),'deadline')=2$zz$]);
+UPDATE order_pickup_appointments SET starts_at = now()-interval '1 minute' WHERE id=(SELECT id FROM p971);
+UPDATE order_pickup_details SET deadline_at = now()-interval '1 hour' WHERE order_id=pg_temp.u(971);
+CREATE TEMP TABLE sw1 AS SELECT pickup_sweep_overdue() r;
+SELECT pg_temp.check('a proposal whose time passed is closed, and a pickup past its last day is flagged to staff once, nothing more', ARRAY[
+  $zz$(SELECT status='expired' FROM order_pickup_appointments WHERE id=(SELECT id FROM p971))$zz$,
+  $zz$(SELECT (r->>'overdue_flagged')::int=1 FROM sw1) AND (pickup_sweep_overdue()->>'overdue_flagged')::int=0$zz$,
+  $zz$(SELECT cancelled_at IS NULL AND hold_reason IS NULL FROM order_pickup_details WHERE order_id=pg_temp.u(971))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_penalties WHERE order_id=pg_temp.u(971)) AND NOT EXISTS (SELECT 1 FROM order_pickup_cases WHERE order_id=pg_temp.u(971))$zz$]);
+-- an appointment nobody attended
+SELECT pg_temp.ready(pg_temp.u(972), pg_temp.u(60), pg_temp.u(61), 5000);
+SELECT pg_temp.later(pg_temp.u(972), 60*26);
+CREATE TEMP TABLE sw2 AS SELECT pickup_sweep_overdue() r;
+SELECT pg_temp.check('an appointment nobody attended is closed a day later with no fault: both are asked to rebook, staff are told once', ARRAY[
+  $zz$(SELECT (r->>'appointments_missed')::int=1 FROM sw2) AND (pickup_sweep_overdue()->>'appointments_missed')::int=0$zz$,
+  $zz$pg_temp.sent(pg_temp.u(972),'missed')=3$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_strikes WHERE order_id=pg_temp.u(972)) AND NOT EXISTS (SELECT 1 FROM pickup_penalties WHERE order_id=pg_temp.u(972)) AND NOT EXISTS (SELECT 1 FROM order_pickup_cases WHERE order_id=pg_temp.u(972))$zz$,
+  $zz$pickup_propose_appointment(pg_temp.u(972),pg_temp.u(61),now()+interval '1 day') IS NOT NULL$zz$]);
+SELECT pg_temp.check('the sweep leaves an appointment alone when someone did arrive (a report or handover may still follow)', ARRAY[
+  $zz$(SELECT status='confirmed' FROM order_pickup_appointments WHERE order_id=pg_temp.u(970) AND status IN ('confirmed','expired'))$zz$]);
+SELECT pg_temp.check('no browser role can run the reminder or sweep steps or read what was sent', ARRAY[
+  $zz$NOT has_function_privilege('authenticated','pickup_send_due_reminders()','EXECUTE') AND NOT has_function_privilege('anon','pickup_sweep_overdue()','EXECUTE') AND NOT has_table_privilege('authenticated','pickup_notices_sent','SELECT')$zz$]);
+UPDATE pickup_protection_settings SET enabled = false;

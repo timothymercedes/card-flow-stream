@@ -440,6 +440,9 @@ CREATE TABLE IF NOT EXISTS public.order_pickup_places (
   latitude double precision NOT NULL, longitude double precision NOT NULL,
   tax_cents bigint NOT NULL CHECK (tax_cents >= 0), tax_provider text NOT NULL CHECK (tax_provider IN ('stripe_tax')), tax_reference text NOT NULL,
   tax_jurisdiction text, locked_at timestamptz NOT NULL DEFAULT now());
+-- One row per notice already sent, claimed before sending, so a scheduled run can repeat without sending anything twice.
+CREATE TABLE IF NOT EXISTS public.pickup_notices_sent (key text PRIMARY KEY, order_id uuid NOT NULL, user_id uuid, kind text NOT NULL, sent_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS pickup_notices_sent_order_idx ON public.pickup_notices_sent(order_id);
 -- Extra reschedules that authorized staff approved for a legitimate reason (the one free reschedule each stays as it is).
 CREATE TABLE IF NOT EXISTS public.pickup_reschedule_grants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.order_pickup_details(order_id) ON DELETE RESTRICT,
@@ -1192,11 +1195,99 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
     'cases_open', (SELECT count(*) FROM public.order_pickup_cases WHERE status IN ('awaiting_response','under_review')),
     'suspensions_active', (SELECT count(*) FROM public.pickup_suspensions WHERE lifted_at IS NULL)) $function$;
 
+-- Internal: claim a notice, then send it. Returns 1 when it was sent now, 0 when it had been sent before.
+CREATE OR REPLACE FUNCTION public.pickup_notice_once(_key text, _order uuid, _user uuid, _kind text, _body text, _link text) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _n integer;
+BEGIN
+  INSERT INTO public.pickup_notices_sent(key, order_id, user_id, kind) VALUES (_key, _order, _user, _kind) ON CONFLICT (key) DO NOTHING;
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  IF _n = 0 THEN RETURN 0; END IF;
+  IF _user IS NULL THEN PERFORM public.pickup_notify_staff(_body, _link); ELSE PERFORM public.pickup_notify(_user, _body, _link); END IF;
+  RETURN 1;
+END $function$;
+-- Run on a schedule by trusted server code. Sends each reminder once: 24 hours and 1 hour before a confirmed appointment,
+-- "the address is available", "the other person has not arrived" (to someone waiting, never as a fault), and "schedule before the deadline".
+CREATE OR REPLACE FUNCTION public.pickup_send_due_reminders() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE s public.pickup_protection_settings%ROWTYPE; r record; u uuid; _other uuid; _sent integer := 0; _title text;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  FOR r IN SELECT a.id, a.order_id, a.starts_at, o.buyer_id, o.seller_id, COALESCE(o.title,'item') title, public.pickup_window_close(a) closes
+    FROM public.order_pickup_appointments a JOIN public.order_pickup_details d ON d.order_id = a.order_id JOIN public.orders o ON o.id = a.order_id
+    JOIN public.order_pickup_handoffs h ON h.order_id = a.order_id
+    WHERE a.status = 'confirmed' AND d.cancelled_at IS NULL AND d.hold_reason IS NULL AND h.picked_up_at IS NULL
+      AND a.starts_at > now() - interval '2 hours' AND a.starts_at <= now() + interval '24 hours' LOOP
+    _title := '"' || r.title || '"';
+    FOREACH u IN ARRAY ARRAY[r.buyer_id, r.seller_id] LOOP
+      _other := CASE WHEN u = r.buyer_id THEN r.seller_id ELSE r.buyer_id END;
+      IF now() < r.starts_at - interval '1 hour' THEN
+        _sent := _sent + public.pickup_notice_once('24h:' || r.id || ':' || u, r.order_id, u, '24h',
+          'Reminder: your pickup of ' || _title || ' is within 24 hours.' || CASE WHEN public.pickup_live_checked(r.id, u) THEN '' ELSE ' Complete your live check before the meeting so the address can be shown.' END, '/pickup');
+      ELSIF now() < r.starts_at THEN
+        _sent := _sent + public.pickup_notice_once('1h:' || r.id || ':' || u, r.order_id, u, '1h',
+          'Your pickup of ' || _title || ' is within the hour.' || CASE WHEN public.pickup_live_checked(r.id, u) THEN '' ELSE ' You still need to complete your live check.' END, '/pickup');
+      END IF;
+      IF now() >= r.starts_at - make_interval(mins => s.address_release_minutes) AND now() < r.closes
+         AND public.pickup_live_checked(r.id, r.buyer_id) AND public.pickup_live_checked(r.id, r.seller_id) THEN
+        _sent := _sent + public.pickup_notice_once('address:' || r.id || ':' || u, r.order_id, u, 'address', 'The meeting address for ' || _title || ' is now available in Local Pickup.', '/pickup');
+      END IF;
+      IF now() >= r.starts_at AND now() < r.closes + interval '1 hour' AND public.pickup_arrived(r.id, u) AND NOT public.pickup_arrived(r.id, _other) THEN
+        _sent := _sent + public.pickup_notice_once('waiting:' || r.id || ':' || u, r.order_id, u, 'waiting',
+          'The other person has not checked in yet for ' || _title || '. Stay somewhere public. You can use "Can''t find each other", or report a no-show once the waiting time ends.', '/pickup');
+      END IF;
+    END LOOP;
+  END LOOP;
+  FOR r IN SELECT d.order_id, o.buyer_id, o.seller_id, COALESCE(o.title,'item') title,
+      CASE WHEN d.buyer_extension_at IS NOT NULL AND d.seller_extension_at IS NOT NULL THEN d.max_deadline_at ELSE d.deadline_at END last_day
+    FROM public.order_pickup_details d JOIN public.orders o ON o.id = d.order_id JOIN public.order_pickup_handoffs h ON h.order_id = d.order_id
+    WHERE d.cancelled_at IS NULL AND d.hold_reason IS NULL AND h.picked_up_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM public.order_pickup_appointments a WHERE a.order_id = d.order_id AND a.status = 'confirmed') LOOP
+    IF r.last_day > now() AND r.last_day <= now() + interval '48 hours' THEN
+      FOREACH u IN ARRAY ARRAY[r.buyer_id, r.seller_id] LOOP
+        _sent := _sent + public.pickup_notice_once('deadline:' || r.order_id || ':' || u, r.order_id, u, 'deadline', 'Your pickup of "' || r.title || '" has no confirmed time yet and must happen within 48 hours. Agree a time in Local Pickup.', '/pickup');
+      END LOOP;
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('sent', _sent);
+END $function$;
+-- Run on a schedule. Closes proposals whose time has passed, and tells staff about pickups nobody attended or that ran past
+-- their last day. It never decides fault, cancels, refunds or penalises: a person does that in the Protection Center.
+CREATE OR REPLACE FUNCTION public.pickup_sweep_overdue() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE r record; _expired integer := 0; _missed integer := 0; _overdue integer := 0; _n integer;
+BEGIN
+  UPDATE public.order_pickup_appointments SET status = 'expired' WHERE status = 'proposed' AND starts_at <= now();
+  GET DIAGNOSTICS _expired = ROW_COUNT;
+  FOR r IN SELECT a.id, a.order_id, o.buyer_id, o.seller_id, COALESCE(o.title,'item') title
+    FROM public.order_pickup_appointments a JOIN public.order_pickup_details d ON d.order_id = a.order_id JOIN public.orders o ON o.id = a.order_id
+    JOIN public.order_pickup_handoffs h ON h.order_id = a.order_id
+    WHERE a.status = 'confirmed' AND d.cancelled_at IS NULL AND d.hold_reason IS NULL AND h.picked_up_at IS NULL
+      AND public.pickup_window_close(a) + interval '24 hours' < now()
+      AND NOT public.pickup_arrived(a.id, o.buyer_id) AND NOT public.pickup_arrived(a.id, o.seller_id) LOOP
+    UPDATE public.order_pickup_appointments SET status = 'expired' WHERE id = r.id AND status = 'confirmed';
+    GET DIAGNOSTICS _n = ROW_COUNT;
+    IF _n > 0 THEN
+      _missed := _missed + 1;
+      PERFORM public.pickup_notice_once('missed:' || r.id || ':' || r.buyer_id, r.order_id, r.buyer_id, 'missed', 'Nobody checked in for the pickup of "' || r.title || '". Agree a new time in Local Pickup.', '/pickup');
+      PERFORM public.pickup_notice_once('missed:' || r.id || ':' || r.seller_id, r.order_id, r.seller_id, 'missed', 'Nobody checked in for the pickup of "' || r.title || '". Agree a new time in Local Pickup.', '/pickup');
+      PERFORM public.pickup_notice_once('missed:' || r.id || ':staff', r.order_id, NULL, 'missed', 'A pickup appointment passed with nobody checking in. No fault was assigned.', '/admin/pickup-protection?view=appointments');
+    END IF;
+  END LOOP;
+  FOR r IN SELECT d.order_id FROM public.order_pickup_details d JOIN public.order_pickup_handoffs h ON h.order_id = d.order_id
+    WHERE d.cancelled_at IS NULL AND d.hold_reason IS NULL AND h.picked_up_at IS NULL
+      AND CASE WHEN d.buyer_extension_at IS NOT NULL AND d.seller_extension_at IS NOT NULL THEN d.max_deadline_at ELSE d.deadline_at END < now()
+      AND NOT EXISTS (SELECT 1 FROM public.order_pickup_appointments a WHERE a.order_id = d.order_id AND a.status = 'confirmed') LOOP
+    _overdue := _overdue + public.pickup_notice_once('overdue:' || r.order_id, r.order_id, NULL, 'overdue', 'A paid pickup passed its last day without being completed. It needs a person to review it.', '/admin/pickup-protection?view=appointments');
+  END LOOP;
+  RETURN jsonb_build_object('proposals_expired', _expired, 'appointments_missed', _missed, 'overdue_flagged', _overdue);
+END $function$;
+
 -- ───────────── Nobody but the trusted server may touch any of this ─────────────
 DO $do$ DECLARE t text; f record; BEGIN
   FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
     'verification_fund_ledger','pickup_penalties','pickup_penalty_collections','seller_debts','seller_debt_recoveries','seller_verification_fees','pickup_strikes',
-    'pickup_suspensions','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
+    'pickup_suspensions','pickup_notices_sent','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
     EXECUTE format('GRANT ALL ON public.%I TO service_role', t);

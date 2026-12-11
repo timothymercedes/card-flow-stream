@@ -1,6 +1,6 @@
 # Local Pickup Protection, Compensation Wallet, Seller Debt, Verification Fund — candidate
 
-**Not applied live.** Rehearsed only on a throwaway local Postgres: `APP_TEST=1 bash release-candidates/local-pickup-protection/run.sh` (184 checks, Dec 10 2026: 148 database checks + 36 run by the app's own server code through a private data service). Impact review: IMPACT.md.
+**Not applied live.** Rehearsed only on throwaway local Postgres. Dec 11 2026: `APP_TEST=1 bash release-candidates/local-pickup-protection/run.sh` = 261 checks (database scenarios, 16 simultaneous-request runs in races.sh, 59 run by the app's own server code through a private data service); `bash release-candidates/local-pickup-protection/regression.sh` = 11 checks (real Marketplace payment and Live Auction steps on a copy of the live structure, with and without the package). Impact review: IMPACT.md.
 Owner approval for isolated work: docs/development/unified-master-approval-dec10.md. Applying it live needs separate Owner approval.
 
 What it adds (all service-only, off until the Owner sets `pickup_protection_settings.enabled`):
@@ -16,11 +16,21 @@ What it adds (all service-only, off until the Owner sets `pickup_protection_sett
 
 Undo: production = `recovery.sql` (blocks new pickups, keeps every record, and lets paid pickups finish; `recovery-undo.sql` reverses it). `rollback.sql` is rehearsal-only and refuses to run when records exist.
 
+Added Dec 10-11 2026 (Owner instructions of Dec 10 23:41 UTC, docs/development/unified-master-continuation-dec10-2341.md):
+- Renewed handover code always differs from the one it replaces; the old one is refused at once.
+- Staff-approved extra reschedules (`pickup_grant_reschedule`, Owner/Admin, written reason, optional waiver of the 12-hour notice, deadline still applies, never their own).
+- ID reverification (`pickup_identity_status`, `pickup_identity_events`): a valid earlier check is reused; it stops counting when the document expires, verification is revoked, fraud is suspected or identity details change (`pickup_require_reverification`), until a new provider pass (`pickup_identity_verified`).
+- Private pickup places (`pickup_places`), listing option shipping / pickup / both (`listing_pickup_options`), public projection with the area label only, Explore Nearby (`pickup_nearby`, whole miles).
+- The meeting place and the tax for that exact address are fixed BEFORE payment (`pickup_lock_place`, `order_pickup_places`); only the tax service's answer is accepted; `pickup_begin` refuses without it; after payment the place cannot move and appointments always use it. App side: src/lib/pickupTax.server.ts, src/lib/pickupSelling.server.ts.
+- Reminders (24 h, 1 h, address available, waiting alone, 48 h to the deadline) and an overdue sweep, each notice claimed before sending; they never decide fault or money. The scheduled route is prepared in activation/ and is not part of the app yet.
+
 Still to do before this can be proposed for the live database:
+- regression.sh uses the structure snapshot of Dec 5 2026 plus 0191; live changes after Dec 5 (0161-0191 order rules, Vault ownership step) are not in that copy. Refresh the snapshot before proposing.
+- Payout integration is NOT designed yet: live `compute_seller_payable` already subtracts `account_holds.balance_owed_cents`, and `seller_payout_breakdown` / `allocate_payout_to_orders` are a second path; decide which one carries pickup debt before replacing any live payout step.
+- Stripe Tax must be switched on with registrations for pickup tax to answer anything but "not set up" (a paid Stripe service: needs Owner authorization). Confirm with the accountant that an in-person handover is taxed at the pickup address.
+- ZIP or city search for Explore Nearby and address-to-map-position for sellers need a geocoding source; today both use the device's location.
 - Checkout, payout and refund code do not call these steps yet (nothing writes `pickup_begin`, `recover_seller_debt`, `pickup_buyer_refund_recorded`).
 - `assess_seller_verification_fee` counts every paid, unrefunded, non-pickup row in `orders`; confirm against live data that PB Hub orders are excluded and `orders.amount` is merchandise only.
-- Identity validity reads `profiles.id_status = 'approved'`; expiry and revocation dates do not exist yet.
+- Document expiry is only known for checks recorded through `pickup_identity_verified`; members verified earlier have no expiry date on file.
 - Owner-confirmed switch-off rule: no new pickups start, but already-paid pickups can complete normally. Handover codes last 15 minutes and the buyer can request a fresh one.
-- Owner-confirmed Dec 10 2026: check-in opens 15 minutes early; codes last 15 minutes; a renewed code always differs from the one it replaces (checked). NOT built yet: staff-approved extra reschedules, ID reverification triggers, pickup tax place, Marketplace checkout / Live settlement regression, simultaneous-request and duplicate-event runs.
-- Not in this candidate: Shipping Reserve reconciliation, safety check-in prompts at 10/20/30 minutes, appointment reminders, unrecoverable processing-cost allocation,
-  listing pickup options, tax by pickup location, expiry sweep for missed deadlines, appeals, rehearsal under simultaneous requests.
+- Not in this candidate: Shipping Reserve reconciliation, timed safety check-in prompts with six answers, unrecoverable processing-cost allocation, appeals, wallet credit at checkout and Live bids, pickup checkout screens.

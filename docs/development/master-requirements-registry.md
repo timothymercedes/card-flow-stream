@@ -33,10 +33,10 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 | Inspection, Accept Item, Reject Item (11 reasons, photos optional) | Partly (candidate) | Private rehearsal | Inspection screen with purchase-time snapshot; evidence upload |
 | No-show: report after grace, 24 h to explain, human decision, penalty, strike | Partly (candidate) | Private rehearsal | Refund execution, item back on sale, appeals, screens |
 | Three strikes and suspension with review | Partly (candidate) | Private rehearsal | Block new pickup listings; strike expiry rules; screens |
-| Listing pickup options (shipping / pickup / both) | Not built | Not proven | Listing form and listing page |
-| Pickup checkout ($0 shipping, fee, tax by pickup place, policy box, ID before payment) | Not built | Not proven | Blocked on tax jurisdiction decision below |
-| Local Pickup Center (Explore Nearby, My Pickups, Pickup Sales, Pickup Calendar), Home row, map | Not built | Not proven | All |
-| Seller Hub and My Orders pickup tabs with guided steps | Partly (code panel only) | Earlier report | Full tabs |
+| Listing pickup options (shipping / pickup / both) | Partly (candidate database + server code + seller screen in Pickup Sales) | Private rehearsal (database and app server code); screen not clicked signed in | Choice inside the listing form; badge on the listing page; pickup-only listings in search filters |
+| Pickup checkout ($0 shipping, fee, tax by pickup place, policy box, ID before payment) | Partly (place + tax fixed before payment, itemized amounts, in candidate + server code) | Private rehearsal with a stand-in tax service | Checkout screens and payment session; needs Stripe Tax switched on (paid, Owner authorization) and the accountant's confirmation |
+| Local Pickup Center (Explore Nearby, My Pickups, Pickup Sales, Pickup Calendar), Home row, map | Partly (four tabs; Explore Nearby by device location with automatic loading; seller places) | Explore Nearby proven through server code; page opens signed out; not clicked signed in | Home row, map, ZIP/city search (needs a geocoding source) |
+| Seller Hub and My Orders pickup tabs with guided steps | Partly (code panel plus a link to the guided steps in Local Pickup) | Earlier report; link not clicked | Full tabs inside both pages |
 | Admin Protection Center, 13 views | Not built | Not proven | All |
 | Four-hour payout eligibility | Built in candidate and live step | Private rehearsal | Tier release, screening and debt recovery connection for pickup orders |
 
@@ -78,7 +78,7 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 1. Appointment liveness needs a real provider. Stripe Identity is not yet used on this account (0 checks in test and live on Dec 10 2026); Stripe's page says the first 50 checks are free; the price after that was not confirmed from Stripe and must be read from the account before switching on.
 2. Tax for a pickup must come from the exact pickup address before payment without showing it to the buyer; the live Stripe account still has no state registrations.
 3. Native geofencing, locked-screen call ringing and camera QR on phones need new iOS and Android builds.
-4. Owner decisions Dec 10 23:41 UTC: check-in opens 15 minutes early (in the rehearsal, proven); renewed code replaces the previous one (proven, 185 checks); staff-approved extra reschedules, ID reverification triggers and the server-only pickup tax place are decided but NOT built. Still open: liveness provider and price.
+4. Owner decisions Dec 10 23:41 UTC, all now in the candidate and proven in the private rehearsal (261 checks) : check-in 15 minutes early; renewed code replaces the previous one; staff-approved extra reschedules; ID reverification on expiry, revocation, suspected fraud or changed identity details; meeting place and address-level tax fixed before payment. Also proven: simultaneous requests and duplicate money events (16 runs), Marketplace and Live regression on a copy of the live structure (11 checks). Not proven: any of it on the live database, signed-in screens, a real Stripe Tax answer, real liveness.
 5. All three test accounts have the Admin role and approved-seller status; none has a completed government ID check, so none can pass pickup checkout until they verify for real (no bypass was added).
 
 ## Update Dec 10 2026 20:30 UTC (isolated only; nothing applied live)
@@ -92,3 +92,6 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 | Owner finance (Verification Fund, Seller Debt, Compensation Liability, Local Pickup Protection) | /admin/owner/pickup-finance | Owner-only refusal and ledger identities proven connected; not clicked signed in |
 | Shipping Reserve | Not built (page says so) | — |
 | Checkout, payouts, refunds, Live bids using these steps | Not built | — |
+| Staff-approved reschedules and new ID checks | Controls in the Pickup Protection Center (Appointments, Strikes) | Proven through the server code against the rehearsal; not clicked signed in |
+| Reminders (24 h, 1 h, address available, waiting alone, 48 h to deadline) and overdue sweep | Candidate database; scheduled route prepared in activation/ (not in the app) | Private rehearsal, repeat-safe; never scheduled |
+| Seller debt recovery from payouts | Candidate steps only | Private rehearsal incl. simultaneous payouts; NOT connected to the live payout path (two existing payout calculations must be reconciled first) |

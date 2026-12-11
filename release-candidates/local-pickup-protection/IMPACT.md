@@ -32,3 +32,10 @@ Positive, negative, security and money checks in scenarios.sql; the app's own se
 
 ## Not covered yet
 Simultaneous requests; checkout, payout and refund code calling these steps; Marketplace/Live settlement executed against the package; liveness provider; tax by pickup place; listing pickup options; Shipping Reserve; reminders; expiry sweep.
+
+
+## Update Dec 11 2026 (still NOT applied live)
+- Still exactly two existing steps replaced. New since the first review: 8 tables (pickup_places, listing_pickup_options, order_pickup_places, pickup_reschedule_grants, pickup_identity_status, pickup_identity_events, pickup_notices_sent) and their steps. `order_pickup_places` references `orders` (a foreign key, no rule on orders); `pickup_listing_set` reads `listings` to check ownership and changes nothing there.
+- Marketplace and Live are now EXECUTED against the package (regression.sh): on a copy of the live structure (262 tables, 467 steps, 31 order rules; snapshot Dec 5 2026 + 0191) 33 steps run twice, without the package and with it switched on — Marketplace payment (two orders, replay, second notice, wrong amount, wrong buyer), weekly commission, shipping, carrier delivery, payout block reason, release percentage, payout breakdown, refund, Live Buy Now (and replay), bids, round close (and replay), Live payment, revenue entries. Every answer and every row of all 17 tables with records is identical, and nothing is written to pickup, wallet, debt or fund records.
+- Simultaneous requests (races.sh, 16 checks): one purchase held once under ten requests; pay versus release gives one outcome; twelve purchases never exceed the wallet; duplicate payment, refund, collection and payout notices count once; ten collections never exceed the penalty and keep 80/20 exact; ten payouts never recover more than is owed; ten starts create one pickup and one fee entry; ten code entries complete once; no deadlock.
+- Limits: the copy predates migrations 0161-0191 except pickup codes; the payout steps exercised are the database ones, not the Stripe transfer code; pickup tax is tested with a stand-in tax service, never a real Stripe Tax call.
