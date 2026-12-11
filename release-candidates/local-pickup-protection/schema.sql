@@ -420,8 +420,25 @@ CREATE INDEX IF NOT EXISTS order_pickup_cases_order_idx ON public.order_pickup_c
 CREATE INDEX IF NOT EXISTS order_pickup_cases_open_idx ON public.order_pickup_cases(status, created_at) WHERE status IN ('awaiting_response','under_review');
 ALTER TABLE public.order_pickup_handoffs ADD COLUMN IF NOT EXISTS accepted_at timestamptz, ADD COLUMN IF NOT EXISTS code_expires_at timestamptz;
 
+-- Extra reschedules that authorized staff approved for a legitimate reason (the one free reschedule each stays as it is).
+CREATE TABLE IF NOT EXISTS public.pickup_reschedule_grants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.order_pickup_details(order_id) ON DELETE RESTRICT,
+  user_id uuid NOT NULL, granted_by uuid NOT NULL, reason text NOT NULL, waive_notice boolean NOT NULL DEFAULT false,
+  used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS pickup_reschedule_grants_open_idx ON public.pickup_reschedule_grants(order_id, user_id) WHERE used_at IS NULL;
+-- Government ID standing for pickups. A valid check is reused; it stops counting when the document expires or a new check is required.
+CREATE TABLE IF NOT EXISTS public.pickup_identity_status (
+  user_id uuid PRIMARY KEY, verified_at timestamptz, document_expires_on date, provider text, reference text,
+  reverify_reason text CHECK (reverify_reason IN ('revoked','fraud_suspected','identity_changed')), reverify_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS public.pickup_identity_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('verified','revoked','fraud_suspected','identity_changed')),
+  actor uuid, note text, document_expires_on date, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS pickup_identity_events_user_idx ON public.pickup_identity_events(user_id, id);
+
 DO $do$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['compensation_ledger','verification_fund_ledger','order_pickup_events','seller_debt_recoveries','pickup_penalty_collections','pickup_protection_settings_history'] LOOP
+  FOREACH t IN ARRAY ARRAY['pickup_identity_events','compensation_ledger','verification_fund_ledger','order_pickup_events','seller_debt_recoveries','pickup_penalty_collections','pickup_protection_settings_history'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_permanent', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.pickup_append_only()', t || '_permanent', t);
   END LOOP;
@@ -429,7 +446,82 @@ END $do$;
 
 CREATE OR REPLACE FUNCTION public.pickup_identity_valid(_user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
-  SELECT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = _user AND p.id_status = 'approved') $function$;
+  SELECT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = _user AND p.id_status = 'approved')
+     AND NOT EXISTS (SELECT 1 FROM public.pickup_identity_status i WHERE i.user_id = _user
+                     AND (i.reverify_reason IS NOT NULL OR i.document_expires_on < current_date)) $function$;
+-- Why a member's ID does not count right now (NULL when it does), so the app can say exactly what is needed.
+CREATE OR REPLACE FUNCTION public.pickup_identity_reason(_user uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT CASE
+    WHEN NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = _user AND p.id_status = 'approved') THEN 'not_verified'
+    ELSE (SELECT CASE WHEN i.reverify_reason IS NOT NULL THEN i.reverify_reason WHEN i.document_expires_on < current_date THEN 'expired' END
+          FROM public.pickup_identity_status i WHERE i.user_id = _user) END $function$;
+-- Recorded by trusted server code only after the identity provider reports a real pass. Clears any reverification requirement.
+CREATE OR REPLACE FUNCTION public.pickup_identity_verified(_user uuid, _document_expires_on date, _provider text, _reference text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  IF _user IS NULL OR COALESCE(btrim(_provider),'') = '' OR COALESCE(btrim(_reference),'') = '' THEN RAISE EXCEPTION 'a provider result is required'; END IF;
+  IF _document_expires_on IS NOT NULL AND _document_expires_on < current_date THEN RAISE EXCEPTION 'the document has expired'; END IF;
+  INSERT INTO public.pickup_identity_status(user_id, verified_at, document_expires_on, provider, reference)
+  VALUES (_user, now(), _document_expires_on, _provider, _reference)
+  ON CONFLICT (user_id) DO UPDATE SET verified_at = now(), document_expires_on = EXCLUDED.document_expires_on, provider = EXCLUDED.provider,
+    reference = EXCLUDED.reference, reverify_reason = NULL, reverify_at = NULL, updated_at = now();
+  INSERT INTO public.pickup_identity_events(user_id, kind, note, document_expires_on) VALUES (_user, 'verified', _provider || ':' || _reference, _document_expires_on);
+  RETURN jsonb_build_object('valid', public.pickup_identity_valid(_user));
+END $function$;
+-- A new ID check is required. Revocation and suspected fraud are staff decisions with a written reason; a change of
+-- material identity details is reported by trusted server code. Open pickups cannot hand over until the member is verified again.
+CREATE OR REPLACE FUNCTION public.pickup_require_reverification(_actor uuid, _user uuid, _kind text, _note text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  IF _user IS NULL OR _kind IS NULL OR _kind NOT IN ('revoked','fraud_suspected','identity_changed') THEN RAISE EXCEPTION 'unknown reason'; END IF;
+  IF _kind <> 'identity_changed' THEN
+    IF _actor IS NULL OR NOT (public.has_role(_actor,'owner') OR public.has_role(_actor,'admin')) THEN RAISE EXCEPTION 'only the Owner or an Admin can require a new ID check'; END IF;
+    IF COALESCE(btrim(_note),'') = '' THEN RAISE EXCEPTION 'a reason is required'; END IF;
+  END IF;
+  INSERT INTO public.pickup_identity_status(user_id, reverify_reason, reverify_at) VALUES (_user, _kind, now())
+  ON CONFLICT (user_id) DO UPDATE SET reverify_reason = EXCLUDED.reverify_reason, reverify_at = now(), updated_at = now();
+  INSERT INTO public.pickup_identity_events(user_id, kind, actor, note) VALUES (_user, _kind, _actor, NULLIF(btrim(_note),''));
+  PERFORM public.pickup_notify(_user, 'Please verify your ID again to keep using Local Pickup.', '/pickup');
+  RETURN jsonb_build_object('valid', public.pickup_identity_valid(_user));
+END $function$;
+-- Which allowance a reschedule uses: NULL = the member's one free reschedule, otherwise the staff approval it consumes.
+-- Refuses when the free one is gone and staff approved nothing, or when notice is short and staff did not waive it.
+CREATE OR REPLACE FUNCTION public.pickup_reschedule_basis(_order_id uuid, _user uuid, _is_buyer boolean, _confirmed_start timestamptz) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE s public.pickup_protection_settings%ROWTYPE; d public.order_pickup_details%ROWTYPE; g public.pickup_reschedule_grants%ROWTYPE; _used integer; _short boolean;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id;
+  _used := CASE WHEN _is_buyer THEN d.buyer_reschedules ELSE d.seller_reschedules END;
+  _short := _confirmed_start - now() < make_interval(hours => s.reschedule_notice_hours);
+  SELECT * INTO g FROM public.pickup_reschedule_grants WHERE order_id = _order_id AND user_id = _user AND used_at IS NULL
+    ORDER BY (waive_notice = _short) DESC, created_at, id LIMIT 1;
+  IF _used >= 1 AND g.id IS NULL THEN RAISE EXCEPTION 'the free reschedule was already used'; END IF;
+  IF _short AND NOT COALESCE(g.waive_notice, false) THEN RAISE EXCEPTION 'a reschedule needs at least % hours notice', s.reschedule_notice_hours; END IF;
+  IF _used >= 1 OR _short THEN RETURN g.id; END IF;
+  RETURN NULL;
+END $function$;
+-- Authorized staff approve one more reschedule for one person on one pickup, with a written reason. The deadline still applies.
+CREATE OR REPLACE FUNCTION public.pickup_grant_reschedule(_actor uuid, _order_id uuid, _user uuid, _reason text, _waive_notice boolean DEFAULT false)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; _id uuid;
+BEGIN
+  IF _actor IS NULL OR NOT (public.has_role(_actor,'owner') OR public.has_role(_actor,'admin')) THEN RAISE EXCEPTION 'only the Owner or an Admin can approve another reschedule'; END IF;
+  IF COALESCE(btrim(_reason),'') = '' THEN RAISE EXCEPTION 'a reason is required'; END IF;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (o.buyer_id, o.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF _actor = _user THEN RAISE EXCEPTION 'staff cannot approve their own reschedule'; END IF;
+  SELECT * INTO d FROM public.order_pickup_details WHERE order_id = _order_id FOR UPDATE;
+  SELECT * INTO h FROM public.order_pickup_handoffs WHERE order_id = _order_id;
+  IF d.order_id IS NULL OR d.cancelled_at IS NOT NULL OR h.picked_up_at IS NOT NULL THEN RAISE EXCEPTION 'pickup is not open'; END IF;
+  IF EXISTS (SELECT 1 FROM public.pickup_reschedule_grants WHERE order_id = _order_id AND user_id = _user AND used_at IS NULL) THEN
+    RAISE EXCEPTION 'an approved reschedule is already waiting to be used'; END IF;
+  INSERT INTO public.pickup_reschedule_grants(order_id, user_id, granted_by, reason, waive_notice)
+  VALUES (_order_id, _user, _actor, btrim(_reason), COALESCE(_waive_notice,false)) RETURNING id INTO _id;
+  PERFORM public.pickup_notify(_user, 'PullBid Live approved one more reschedule for your pickup.', '/pickup');
+  RETURN _id;
+END $function$;
 CREATE OR REPLACE FUNCTION public.pickup_arrived(_appointment uuid, _user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   SELECT COALESCE((SELECT e.kind = 'arrival' FROM public.order_pickup_events e
@@ -503,9 +595,7 @@ BEGIN
   IF _user = o.buyer_id AND (_lat IS NOT NULL OR _lng IS NOT NULL OR _address IS NOT NULL) THEN RAISE EXCEPTION 'only the seller sets the meeting place'; END IF;
   SELECT * INTO c FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
   IF FOUND THEN
-    _used := CASE WHEN _user = o.buyer_id THEN d.buyer_reschedules ELSE d.seller_reschedules END;
-    IF _used >= 1 THEN RAISE EXCEPTION 'the free reschedule was already used'; END IF;
-    IF c.starts_at - now() < make_interval(hours => s.reschedule_notice_hours) THEN RAISE EXCEPTION 'a reschedule needs at least % hours notice', s.reschedule_notice_hours; END IF;
+    PERFORM public.pickup_reschedule_basis(_order_id, _user, _user = o.buyer_id, c.starts_at);
   END IF;
   UPDATE public.order_pickup_appointments SET status = 'superseded' WHERE order_id = _order_id AND status = 'proposed';
   INSERT INTO public.order_pickup_appointments(order_id, proposed_by, starts_at, latitude, longitude, address)
@@ -517,7 +607,7 @@ END $function$;
 CREATE OR REPLACE FUNCTION public.pickup_answer_appointment(_appointment uuid, _user uuid, _accept boolean, _lat double precision DEFAULT NULL, _lng double precision DEFAULT NULL, _address text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE a public.order_pickup_appointments%ROWTYPE; o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
-  s public.pickup_protection_settings%ROWTYPE;
+  s public.pickup_protection_settings%ROWTYPE; _g uuid;
 BEGIN
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO a FROM public.order_pickup_appointments WHERE id = _appointment;
@@ -541,9 +631,10 @@ BEGIN
   END IF;
   SELECT * INTO c FROM public.order_pickup_appointments WHERE order_id = a.order_id AND status = 'confirmed' FOR UPDATE;
   IF FOUND THEN
-    IF c.starts_at - now() < make_interval(hours => s.reschedule_notice_hours) THEN RAISE EXCEPTION 'a reschedule needs at least % hours notice', s.reschedule_notice_hours; END IF;
+    _g := public.pickup_reschedule_basis(a.order_id, a.proposed_by, a.proposed_by = o.buyer_id, c.starts_at);
     UPDATE public.order_pickup_appointments SET status = 'superseded' WHERE id = c.id;
-    IF a.proposed_by = o.buyer_id THEN UPDATE public.order_pickup_details SET buyer_reschedules = buyer_reschedules + 1 WHERE order_id = a.order_id;
+    IF _g IS NOT NULL THEN UPDATE public.pickup_reschedule_grants SET used_at = now() WHERE id = _g;
+    ELSIF a.proposed_by = o.buyer_id THEN UPDATE public.order_pickup_details SET buyer_reschedules = buyer_reschedules + 1 WHERE order_id = a.order_id;
     ELSE UPDATE public.order_pickup_details SET seller_reschedules = seller_reschedules + 1 WHERE order_id = a.order_id; END IF;
     UPDATE public.order_pickup_handoffs SET accepted_at = NULL, code_expires_at = NULL WHERE order_id = a.order_id;
   END IF;
@@ -977,7 +1068,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
 DO $do$ DECLARE t text; f record; BEGIN
   FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
     'verification_fund_ledger','pickup_penalties','pickup_penalty_collections','seller_debts','seller_debt_recoveries','seller_verification_fees','pickup_strikes',
-    'pickup_suspensions','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
+    'pickup_suspensions','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
     EXECUTE format('GRANT ALL ON public.%I TO service_role', t);

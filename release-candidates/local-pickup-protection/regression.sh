@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Marketplace checkout and Live Auction settlement regression for the Local Pickup Protection package.
+# Builds two throwaway copies of the live database STRUCTURE (snapshot of Dec 5 2026 from security-order-addresses, no live rows)
+# plus the live pickup codes (0191). Copy "before" stops there; copy "after" also gets this package, switched ON.
+# The same real payment, bidding, delivery, payout and refund steps then run on both, and every row of every table is compared.
+# Never contacts the shared database.
+set -uo pipefail
+unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE PGSERVICE DATABASE_URL SUPABASE_DB_URL || true
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
+if [ "$(id -u)" = "0" ]; then
+  W=$(mktemp -d); mkdir -p "$W/release-candidates"
+  cp -r "$HERE" "$ROOT/release-candidates/local-pickup" "$ROOT/release-candidates/security-order-addresses" "$W/release-candidates/"
+  chown -R 1000:1000 "$W"; chmod 755 "$W"
+  exec setpriv --reuid=1000 --regid=1000 --clear-groups env HOME="$W" bash "$W/release-candidates/local-pickup-protection/regression.sh"
+fi
+export PATH="$(dirname "$(readlink -f "$(command -v initdb)")"):$PATH"
+cd "$HERE"; SOA=../security-order-addresses
+D=$(mktemp -d); trap 'pg_ctl -D "$D/data" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$D"' EXIT
+initdb -D "$D/data" -U postgres -A trust >/dev/null
+pg_ctl -D "$D/data" -o "-k $D -c listen_addresses='' -c max_connections=60" -l "$D/log" -w start >/dev/null
+P(){ local db=$1; shift; psql -X -q -h "$D" -U postgres -d "$db" "$@"; }
+P postgres -v ON_ERROR_STOP=1 -f $SOA/harness-pre.sql
+gunzip -c $SOA/snapshot-tables.sql.gz > "$D/tables.sql"; gunzip -c $SOA/snapshot-functions.sql.gz > "$D/functions.sql"
+for pass in 1 2; do
+  P postgres -f "$D/tables.sql" >/dev/null 2>&1 || true
+  PGOPTIONS='-c check_function_bodies=off' P postgres -f "$D/functions.sql" >/dev/null 2>&1 || true
+done
+P postgres -v ON_ERROR_STOP=1 -f $SOA/snapshot-orders-rules.sql
+P postgres -v ON_ERROR_STOP=1 -f $SOA/harness-post.sql
+P postgres -v ON_ERROR_STOP=1 -f ../local-pickup/schema.sql >/dev/null 2>&1 || { echo "FAIL: the live pickup codes (0191) did not apply to the copy"; exit 1; }
+echo "copy of live structure: $(P postgres -Atc "select (select count(*) from pg_tables where schemaname='public')||' tables, '||(select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public')||' steps, '||(select count(*) from pg_trigger where tgrelid='public.orders'::regclass and not tgisinternal)||' order rules'")"
+P postgres -c "CREATE DATABASE before TEMPLATE postgres" -c "CREATE DATABASE after TEMPLATE postgres"
+if P after -v ON_ERROR_STOP=1 -f schema.sql >"$D/apply.log" 2>&1 && P after -v ON_ERROR_STOP=1 -f schema.sql >>"$D/apply.log" 2>&1; then
+  echo "PASS: the package applies twice, cleanly, on the copy of the live structure"
+else echo "FAIL: the package did not apply on the copy of the live structure"; grep -E "ERROR" "$D/apply.log" | head -5; exit 1; fi
+P after -v ON_ERROR_STOP=1 -c "UPDATE pickup_protection_settings SET enabled = true"
+norm(){ sed -E 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[1-9a-f][0-9a-f]{11}/UUID/g; s/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]*[1-9a-f][0-9a-f]{0,11}([^0-9a-f]|$)/\0/g; s/20[0-9]{2}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+(\+[0-9:]+|Z)?/TS/g; s/PB-[0-9]+/PB-N/g; s/psql:[^ ]+:[0-9]+: //'; }
+for db in before after; do
+  P $db -At -f regression-scenarios.sql 2>&1 | norm > "$D/$db.out"
+  P $db -At -f regression-fingerprint.sql 2>&1 | grep -vE "^(pickup_|compensation_|verification_fund_|seller_debt|seller_verification_fees|order_pickup_(details|appointments|events|cases))" > "$D/$db.fp"
+done
+[ -n "${SHOW:-}" ] && { cat "$D/after.out"; cat "$D/after.fp"; }
+N=$(grep -c "^STEP" "$D/before.out"); E=$(grep -c "ERROR" "$D/before.out")
+[ "$N" -ge 20 ] && echo "PASS: $N payment, bidding, delivery, payout and refund steps ran on the copy ($E of them are refusals the live rules give on purpose)" || echo "FAIL: only $N steps ran"
+for want in "STEP marketplace payment.*orders_paid\": 2" "STEP marketplace payment replay.*duplicate\": true" "STEP live buy now.*instant_win\": true" "STEP live buy now replay.*already_finalized\": true" "STEP live round closes.*order_id" "STEP live order paid -> paid/"; do
+  grep -qE "$want" "$D/before.out" && echo "PASS: the live rules behave as expected on the copy: $(echo "$want" | sed -E "s/^STEP ([a-z ]+).*/\1/")" || echo "FAIL: scenario did not behave as the live rules should: $want"
+done
+if diff "$D/before.out" "$D/after.out" >"$D/out.diff"; then echo "PASS: every step answers exactly the same with the package installed and switched on"; else echo "FAIL: a step answers differently with the package"; head -10 "$D/out.diff"; fi
+if diff "$D/before.fp" "$D/after.fp" >"$D/fp.diff"; then echo "PASS: every row in every existing table is identical afterwards ($(wc -l < "$D/before.fp") tables with records: orders, revenue, commission, payouts, bids, receipts, notices, audit)"; else echo "FAIL: records differ with the package"; head -10 "$D/fp.diff"; fi
+[ "$(P after -Atc "select (select count(*) from order_pickup_details)+(select count(*) from compensation_ledger)+(select count(*) from seller_debts)+(select count(*) from verification_fund_ledger)+(select count(*) from pickup_penalties)")" = "0" ] && echo "PASS: Marketplace and Live activity wrote nothing into the pickup, wallet, debt or fund records" || echo "FAIL: ordinary sales wrote pickup records"

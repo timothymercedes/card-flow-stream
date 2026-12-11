@@ -42,8 +42,9 @@ q -f ../local-pickup/schema.sql >/dev/null
   snap "$D/post"
   LOST=$(comm -23 "$D/pre" "$D/post" | grep -vE "^fn (pickup_handoff_status|confirm_pickup_handoff)\(" || true)
   [ -s "$D/pre" ] && [ -z "$LOST" ] && echo "PASS: every step, column, trigger, rule and permission that existed before is unchanged ($(wc -l < "$D/pre") items; only the two handover steps differ)" || { echo "FAIL: existing structure changed"; echo "$LOST" | head -5; }
-  [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
-  q -f "${SCEN:-scenarios.sql}" 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
+  [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (pickup_identity_events|compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
+  q -f "${SCEN:-scenarios.sql}" -f races-setup.sql 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
+  bash races.sh
   # The app's own server code, run against this rehearsed database through a private data service (never the shared one).
   if [ -n "${APP_TEST:-}" ]; then
     JWT=rehearsal-only-secret-rehearsal-only-secret-0123456789

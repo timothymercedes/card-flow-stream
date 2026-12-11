@@ -580,3 +580,81 @@ INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,s
 SELECT pg_temp.check('while off, a new pickup still cannot start', ARRAY[
   $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(931),4000,80,'v1_2026',now())$q$,'%switched off%')$zz$,
   $zz$NOT EXISTS (SELECT 1 FROM order_pickup_details WHERE order_id=pg_temp.u(931))$zz$]);
+
+-- ── Owner settings of Dec 10 23:41 UTC: staff-approved extra reschedules and ID reverification
+UPDATE pickup_protection_settings SET enabled = true;
+SELECT pg_temp.ready(pg_temp.u(940), pg_temp.u(11), pg_temp.u(21), 6000);
+UPDATE order_pickup_appointments SET starts_at = now()+interval '2 days' WHERE order_id=pg_temp.u(940) AND status='confirmed';
+CREATE TEMP TABLE r1 AS SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(21),now()+interval '3 days') id;
+SELECT pickup_answer_appointment(id,pg_temp.u(11),true,42.8864,-78.8784,'1 Test Plaza, Buffalo NY') FROM r1;
+SELECT pg_temp.check('after the free reschedule, another is refused without staff approval', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(21),now()+interval '4 days')$q$, '%already used%')$zz$]);
+SELECT pg_temp.check('only the Owner or an Admin can approve another reschedule, with a reason, and never their own', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_grant_reschedule(pg_temp.u(30),pg_temp.u(940),pg_temp.u(21),'family emergency')$q$, '%only the Owner or an Admin%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_grant_reschedule(pg_temp.u(21),pg_temp.u(940),pg_temp.u(21),'family emergency')$q$, '%only the Owner or an Admin%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_grant_reschedule(pg_temp.u(2),pg_temp.u(940),pg_temp.u(21),'  ')$q$, '%reason is required%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_grant_reschedule(pg_temp.u(2),pg_temp.u(940),pg_temp.u(30),'x')$q$, '%order not found%')$zz$]);
+SELECT pg_temp.check('an Admin approves one more reschedule and it is recorded with the reason', ARRAY[
+  $zz$pickup_grant_reschedule(pg_temp.u(2),pg_temp.u(940),pg_temp.u(21),'family emergency') IS NOT NULL$zz$,
+  $zz$(SELECT count(*)=1 AND bool_and(granted_by=pg_temp.u(2) AND reason='family emergency' AND used_at IS NULL) FROM pickup_reschedule_grants WHERE order_id=pg_temp.u(940))$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_grant_reschedule(pg_temp.u(2),pg_temp.u(940),pg_temp.u(21),'again')$q$, '%already waiting%')$zz$]);
+CREATE TEMP TABLE r2 AS SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(21),now()+interval '4 days') id;
+SELECT pg_temp.check('the approved reschedule moves the appointment and is used up, the free count stays at one', ARRAY[
+  $zz$(SELECT (pickup_answer_appointment(id,pg_temp.u(11),true,42.8864,-78.8784,'1 Test Plaza, Buffalo NY')->>'confirmed')::boolean FROM r2)$zz$,
+  $zz$(SELECT used_at IS NOT NULL FROM pickup_reschedule_grants WHERE order_id=pg_temp.u(940))$zz$,
+  $zz$(SELECT buyer_reschedules=1 AND seller_reschedules=0 FROM order_pickup_details WHERE order_id=pg_temp.u(940))$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(21),now()+interval '5 days')$q$, '%already used%')$zz$]);
+SELECT pg_temp.check('a staff approval never moves a pickup past its deadline', ARRAY[
+  $zz$pickup_grant_reschedule(pg_temp.u(1),pg_temp.u(940),pg_temp.u(21),'weather') IS NOT NULL$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(21),now()+interval '9 days')$q$, '%before the deadline%')$zz$]);
+UPDATE order_pickup_appointments SET starts_at = now()+interval '3 hours' WHERE order_id=pg_temp.u(940) AND status='confirmed';
+SELECT pg_temp.check('short notice stays refused unless staff waived it for that approval', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(21),now()+interval '2 days')$q$, '%12 hours notice%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(940),pg_temp.u(11),now()+interval '2 days',42.8864,-78.8784,'x')$q$, '%12 hours notice%')$zz$,
+  $zz$pickup_grant_reschedule(pg_temp.u(1),pg_temp.u(940),pg_temp.u(11),'car accident',true) IS NOT NULL$zz$,
+  $zz$pickup_propose_appointment(pg_temp.u(940),pg_temp.u(11),now()+interval '2 days',42.8864,-78.8784,'1 Test Plaza, Buffalo NY') IS NOT NULL$zz$,
+  $zz$(SELECT (pickup_answer_appointment(id,pg_temp.u(21),true)->>'confirmed')::boolean FROM order_pickup_appointments WHERE order_id=pg_temp.u(940) AND status='proposed')$zz$,
+  $zz$(SELECT seller_reschedules=0 FROM order_pickup_details WHERE order_id=pg_temp.u(940))$zz$,
+  $zz$(SELECT count(*)=1 FROM pickup_reschedule_grants WHERE order_id=pg_temp.u(940) AND user_id=pg_temp.u(11) AND used_at IS NOT NULL)$zz$]);
+
+SELECT pg_temp.ready(pg_temp.u(941), pg_temp.u(12), pg_temp.u(22), 5000);
+SELECT pg_temp.check('a valid earlier ID check is reused with no new check', ARRAY[
+  $zz$pickup_identity_valid(pg_temp.u(22)) AND pickup_identity_reason(pg_temp.u(22)) IS NULL$zz$,
+  $zz$pickup_identity_reason(pg_temp.u(24)) = 'not_verified'$zz$]);
+SELECT pg_temp.check('requiring a new ID check is a staff decision with a reason', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_require_reverification(pg_temp.u(30),pg_temp.u(22),'fraud_suspected','x')$q$, '%only the Owner or an Admin%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_require_reverification(NULL,pg_temp.u(22),'revoked','x')$q$, '%only the Owner or an Admin%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_require_reverification(pg_temp.u(2),pg_temp.u(22),'fraud_suspected','')$q$, '%reason is required%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_require_reverification(pg_temp.u(2),pg_temp.u(22),'because','x')$q$, '%unknown reason%')$zz$]);
+SELECT pg_temp.later(pg_temp.u(941), 1);
+SELECT pg_temp.arrive(pg_temp.u(941), pg_temp.u(12)); SELECT pg_temp.arrive(pg_temp.u(941), pg_temp.u(22));
+SELECT pg_temp.check('suspected fraud stops the ID counting at once: no handover, no new pickup, no address', ARRAY[
+  $zz$NOT (pickup_require_reverification(pg_temp.u(2),pg_temp.u(22),'fraud_suspected','document mismatch reported')->>'valid')::boolean$zz$,
+  $zz$pickup_identity_reason(pg_temp.u(22)) = 'fraud_suspected'$zz$,
+  $zz$(SELECT r->>'reason'='not_ready' AND r->'missing' ? 'identity' FROM pickup_accept_item(pg_temp.u(941),pg_temp.u(22)) r)$zz$,
+  $zz$(pickup_meeting_address(pg_temp.u(941),pg_temp.u(22))->>'reason')='identity_required'$zz$,
+  $zz$(SELECT count(*)=1 FROM pickup_identity_events WHERE user_id=pg_temp.u(22) AND kind='fraud_suspected' AND actor=pg_temp.u(2))$zz$]);
+INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status) VALUES (pg_temp.u(942),pg_temp.u(12),pg_temp.u(22),40,'paid',NULL,'pending_shipment');
+SELECT pg_temp.check('a member who must verify again cannot start a new pickup', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(942),4000,80,'v1_2026',now())$q$,'%identity verification is required%')$zz$]);
+SELECT pg_temp.check('a new provider pass restores the member, and an already-expired document is not accepted', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_identity_verified(pg_temp.u(22),current_date - 1,'test','ref-1')$q$, '%expired%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_identity_verified(pg_temp.u(22),current_date + 400,'','')$q$, '%provider result%')$zz$,
+  $zz$(pickup_identity_verified(pg_temp.u(22),current_date + 400,'test','ref-2')->>'valid')::boolean$zz$,
+  $zz$(pickup_accept_item(pg_temp.u(941),pg_temp.u(22))->>'ok')::boolean$zz$]);
+UPDATE pickup_identity_status SET document_expires_on = current_date - 1 WHERE user_id = pg_temp.u(22);
+SELECT pg_temp.check('when the document expires the ID stops counting until a new check', ARRAY[
+  $zz$NOT pickup_identity_valid(pg_temp.u(22)) AND pickup_identity_reason(pg_temp.u(22)) = 'expired'$zz$,
+  $zz$(SELECT code IS NULL FROM pickup_handoff_status(pg_temp.u(22), ARRAY[pg_temp.u(941)]))$zz$,
+  $zz$(SELECT r->>'reason'='not_ready' AND r->'missing' ? 'identity' FROM confirm_pickup_handoff(pg_temp.u(941),pg_temp.u(12),pg_temp.code(pg_temp.u(941))) r)$zz$]);
+SELECT pg_temp.check('a change of identity details reported by the server requires a new check; revocation too', ARRAY[
+  $zz$NOT (pickup_require_reverification(NULL,pg_temp.u(12),'identity_changed',NULL)->>'valid')::boolean$zz$,
+  $zz$pickup_identity_reason(pg_temp.u(12)) = 'identity_changed'$zz$,
+  $zz$NOT (pickup_require_reverification(pg_temp.u(1),pg_temp.u(13),'revoked','provider withdrew the result')->>'valid')::boolean$zz$,
+  $zz$pickup_identity_reason(pg_temp.u(13)) = 'revoked'$zz$]);
+SELECT pg_temp.check('the identity history is permanent and no browser role can read or change any of it', ARRAY[
+  $zz$pg_temp.fails($q$UPDATE pickup_identity_events SET note='x'$q$, '%permanent%')$zz$,
+  $zz$pg_temp.fails($q$DELETE FROM pickup_identity_events$q$, '%permanent%')$zz$,
+  $zz$NOT has_table_privilege('authenticated','pickup_identity_status','SELECT') AND NOT has_table_privilege('anon','pickup_reschedule_grants','SELECT')$zz$,
+  $zz$NOT has_function_privilege('authenticated','pickup_grant_reschedule(uuid,uuid,uuid,text,boolean)','EXECUTE') AND NOT has_function_privilege('authenticated','pickup_identity_verified(uuid,date,text,text)','EXECUTE') AND NOT has_function_privilege('anon','pickup_require_reverification(uuid,uuid,text,text)','EXECUTE')$zz$]);
+UPDATE pickup_protection_settings SET enabled = false;
