@@ -10,7 +10,7 @@ The shipping case records every amount settled, once.
 
 Rules proven in the rehearsal:
 - Off as installed; the Owner switches it on (`set_shipping_recovery_settings`, permanent history).
-- Nothing is owed during the dispute time (default 72 hours, Owner-adjustable 0-720; the Owner's choice is pending) or while disputed / under review.
+- Nothing is owed during the dispute time (72 hours, confirmed by the Owner Dec 11 2026; Owner-adjustable 0-720) or while disputed / under review.
 - A dispute before recovery removes the amount at once; a reviewer's decision posts only the seller's share, at once.
 - Label refund before recovery removes it; after recovery it is recorded once as due back to the seller and staff are alerted (no automatic return yet).
 - Duplicates, replays, four simultaneous scheduled runs and a recovery racing a dispute never double-charge.
