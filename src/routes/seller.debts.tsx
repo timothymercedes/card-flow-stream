@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeDollarSign, CheckCircle2, Lock, Receipt } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -7,6 +8,8 @@ import { ProgrammeNotice, SimpleTable, shortId, useServerLoad, when } from "@/co
 import { useAuth } from "@/hooks/useAuth";
 import { getSellerDebtFn } from "@/lib/pickupCenter.functions";
 import { DEBT_LABELS, money } from "@/lib/pickupCenter";
+import { disputeShippingShortfallFn, getMyShippingShortfallsFn } from "@/lib/shippingShortfall.functions";
+import { SHORTFALL_ORIGIN, shortfallOwedCents, shortfallStatus, type ShippingShortfallRow } from "@/lib/shippingShortfall";
 
 export const Route = createFileRoute("/seller/debts")({
   component: SellerDebts,
@@ -45,6 +48,7 @@ function SellerDebts() {
                 { head: "Left", right: true, cell: (r) => money(r.amountCents - r.recoveredCents) },
               ]} />
             </Panel>
+            <ShippingDifferences />
             <Panel title="Recovery history">
               <SimpleTable rows={d.recoveries} rowKey={(r) => r.id} empty="Nothing has been recovered." columns={[
                 { head: "Date", cell: (r) => when(r.createdAt) }, { head: "From order", cell: (r) => shortId(r.sourceOrderId) }, { head: "Recovered", right: true, cell: (r) => money(r.amountCents) },
@@ -54,5 +58,55 @@ function SellerDebts() {
         )}
       </section>
     </AppShell>
+  );
+}
+
+/** The seller's own shipping cost differences, itemized, with the dispute action the database allows. */
+function ShippingDifferences() {
+  const read = useServerFn(getMyShippingShortfallsFn);
+  const dispute = useServerFn(disputeShippingShortfallFn);
+  const { data, failed, reload } = useServerLoad(() => read(), true);
+  const [open, setOpen] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  if (failed) return <Panel title="Shipping cost differences"><p role="alert" className="py-4 text-center text-xs text-destructive">Couldn't load shipping cost differences.</p></Panel>;
+  if (!data?.installed) return null;
+  const send = async (row: ShippingShortfallRow) => {
+    setBusy(true); setMessage(null);
+    try {
+      const r = await dispute({ data: { orderId: row.orderId, note } });
+      if (r.ok) { setOpen(null); setNote(""); setMessage("Dispute sent. Nothing is charged while it is reviewed."); reload(); } else setMessage(r.message);
+    } catch { setMessage("The dispute could not be sent. Please try again."); }
+    setBusy(false);
+  };
+  return (
+    <Panel title="Shipping cost differences">
+      <p className="mb-2 text-xs text-muted-foreground">When a label costs more than the buyer paid for shipping, the difference is yours unless a review finds a PullBid Live error. You can dispute it before anything is recovered.</p>
+      {message && <p role="status" className="mb-2 text-xs font-semibold">{message}</p>}
+      <SimpleTable rows={data.rows} rowKey={(r) => r.orderId} empty="No shipping cost differences." columns={[
+        { head: "Date", cell: (r) => when(r.openedAt) }, { head: "Order", cell: (r) => shortId(r.orderId) },
+        { head: "Reason", cell: (r) => <>{SHORTFALL_ORIGIN[r.origin] ?? r.origin}{r.explanation && <span className="mt-1 block text-muted-foreground">{r.explanation}</span>}</> },
+        { head: "Buyer paid", right: true, cell: (r) => money(r.buyerShippingCents) }, { head: "Label", right: true, cell: (r) => money(r.labelChargeCents) },
+        { head: "Difference", right: true, cell: (r) => money(r.shortfallCents) }, { head: "Settled", right: true, cell: (r) => money(r.settledCents) },
+        { head: "Still owed", right: true, cell: (r) => money(shortfallOwedCents(r)) },
+        { head: "Status", cell: (r) => (
+          <div className="min-w-[10rem] space-y-1">
+            <span>{shortfallStatus(r)}</span>
+            {r.canDispute && open !== r.orderId && <button type="button" className="block font-semibold text-primary underline" onClick={() => { setOpen(r.orderId); setNote(""); setMessage(null); }}>Dispute</button>}
+            {open === r.orderId && (
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground" htmlFor={`dispute-${r.orderId}`}>Why is this wrong?</label>
+                <textarea id={`dispute-${r.orderId}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={3} className="w-full rounded-md border border-border bg-background p-2 text-xs" />
+                <div className="flex gap-2">
+                  <button type="button" disabled={busy || note.trim().length < 10} onClick={() => send(r)} className="rounded-md bg-primary px-2 py-1 font-semibold text-primary-foreground disabled:opacity-50">{busy ? "Sending…" : "Send dispute"}</button>
+                  <button type="button" disabled={busy} onClick={() => setOpen(null)} className="rounded-md border border-border px-2 py-1">Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) },
+      ]} />
+    </Panel>
   );
 }

@@ -20,11 +20,14 @@ export const Route = createFileRoute("/api/public/hooks/pickup-reminders" as nev
         const sweep = await supabaseAdmin.rpc("pickup_sweep_overdue" as any);
         // Available earnings of sellers who owe PullBid Live go to the debt first, without waiting for a withdrawal request.
         const debts = await supabaseAdmin.rpc("pickup_recover_debts_due" as any);
+        // Shipping shortfalls whose dispute time has passed join Amounts Owed (shipping-shortfall-recovery; absent or off = nothing happens).
+        const shipping = await supabaseAdmin.rpc("shipping_shortfall_debts_due" as any);
+        if (shipping.error && shipping.error.code !== "PGRST202") console.error("[pickup-reminders] shipping shortfalls", shipping.error.message);
         if (reminders.error || sweep.error || debts.error) {
           console.error("[pickup-reminders] failed", reminders.error?.message, sweep.error?.message, debts.error?.message);
           return json({ error: "pickup reminders failed" }, 500);
         }
-        return json({ ok: true, reminders: reminders.data, sweep: sweep.data, debts: debts.data });
+        return json({ ok: true, reminders: reminders.data, sweep: sweep.data, debts: debts.data, shipping: shipping.data ?? null });
       }),
     },
   },

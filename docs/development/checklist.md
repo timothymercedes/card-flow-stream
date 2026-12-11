@@ -2,6 +2,47 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
+## Status board — the one authoritative summary (updated Dec 11 2026 13:25 UTC)
+Five groups, as the Owner asked on Dec 11. The dated sections further down keep the evidence; this board never narrows the Owner's documents. "Isolated" = proven on a private throwaway database or Stripe test mode, not on the live site.
+
+**Completed (live and checked)**
+- Group chat files, pictures, stickers and GIFs (0155); automatic Community activity (0156-0157); Phase 1 platform parts — offer lengths, counteroffers, holds, Vault and trade value privacy (0161-0174); listing availability (0175); platform corrections (0176-0177); automatic Vault ownership (0178); negotiation window (0179); personal staff codes (0180); saved Stories (0181); private calling rules (0188); pickup handover code (0191); rewards repair and Daily Crate fix (0158-0159, existing Rewards stay active).
+- Home, Marketplace hero, navigation, Notification Center, Settings & Privacy Center, Saved Center base, Your Activity with device drafts, universal Create, profile sections, official slogan, seven-language coverage of page text.
+- Payment confirmation fix for first-time buyers (cause proven in Stripe test mode).
+
+**Awaiting testing (built; needs the team test project, two people or a real device)**
+- Order settlement from a test payment (guarded team-test switch) and one paid run each of Marketplace Buy Now, accepted offer, auction, Live Smart Checkout and Vault offer.
+- Shipping labels, tracking, delivery and payout countdown with test labels; label cost records and shipping margin (isolated, shipping-margin-revenue).
+- Shipping shortfall recovery into Amounts Owed with Dispute (isolated, 40 checks, Dec 11).
+- Local Pickup: listing option, pickup places, Explore Nearby with city/ZIP search, checkout with pickup-location tax, appointments, ID re-check, arrival, inspection, Accept Item, one-time code, no-show cases, strikes, reminders, Compensation Wallet, seller debt and withdrawal pause, Verification Fund, Pickup Protection Center, Owner pickup finance (isolated, 276 checks + 12 regression).
+- Company Protection Reserve and Owner reserve page (prepared, stays OFF).
+- Bids & Offers with real bids; competing-offer restoration; late-payment race.
+- Private calls with real sound and picture, groups of three or more; a full public broadcast with a separate viewer.
+- iPhone (TestFlight) and Android (Internal Testing) builds: the existing build configuration is reused; no new build has been run for this work.
+
+**In progress (partly built)**
+- Pickup: timed safety check-ins with six answers; commission and card-processing lines on pickup orders; Vault ownership on pickup completion; multi-quantity listings; wallet credit at checkout and Live bids; Home row and menu links; seven languages for the pickup pages; map.
+- Shipping Reserve reconciliation and its Owner page; automatic return of an over-recovered shipping amount; Owner screen for the shipping recovery switch.
+- One-time $5 seller verification fee enrollment page; unrecoverable processing cost allocation.
+- Saved Center price-drop and restock alerts; cross-device drafts; GIFs in new posts and Live Chat; recommendations; typo-tolerant full-catalogue search.
+- Settings entries still shown as unavailable: devices and sessions, remote sign-out, unfamiliar login alerts (rule written, not connected), account deactivation, privacy dashboard, personal data requests, muted accounts, Flex Live preferences.
+- Group Flex Live audiences and consent; locked-screen call ringing; platform-wide design, speed and accessibility pass; native branding.
+
+**Blocked (waiting on a decision, approval or outside service)**
+- Team test project: the Owner is creating it (setup notes: team-test-setup.md; guide and checklist: team-test-guide.md, team-test-checklist.md).
+- Stripe Tax state registrations and the accountant's confirmation for in-person sales (paid service; Owner authorization).
+- Liveness provider for pickup appointments (Stripe Identity not yet used on the account).
+- Production approval, one by one, for every isolated package above; none is applied live.
+- Dispute time for shipping shortfalls (question sent Dec 11; 72 hours in use meanwhile).
+- Live withdrawal rule does not subtract withdrawals in progress (fix offered Dec 11, not built).
+- Historical corrections PB-001000 and PB-001045 (Owner authorization).
+- Native geofencing, camera QR and locked-screen ringing need new phone builds and an Apple VoIP certificate.
+
+**Deferred (Owner's decision)**
+- Rewards redesign (existing Rewards stay active); Company Protection Reserve activation; seller-paid card processing; public seller sales with real money; PB Arena (retired).
+
+Credits: 317.65 at the Dec 11 authorization; pause-and-report point 100 remaining. Latest reading is in the Stage 1 section at the end.
+
 ## Owner corrections — Dec 8, 20:48 UTC
 A progress summary misstated requirements 3, 7, 12, 16, 18 and 19. The rows below were reconciled line by line against the master document and clarifications, which stay authoritative. Summaries to the owner must quote the documents' own lists, never a shortened interpretation.
 Do not stop between requirements to ask which approved one is next: security package preserved for separate approval, then all remaining Phase 1 (starting with counteroffer workflows and Vault offer checkout), then all 20 Phase 2 automatically, freeze, audit, QA, documentation. Pause only for assets, unresolved material business decisions, significant technical blockers or separate production approvals.
@@ -494,3 +535,6 @@ Combined credit tracking (main project + drafts + team test copy): balance 317.6
 - **Team test copy — WAITING ON THE OWNER to create it** (only the Owner can make the copy). Setup handover: docs/development/team-test-setup.md.
 - Still open in Stage 1: test accounts and seed listings in the copy; Marketplace, Vault-offer, auction and Live Smart Checkout settlement runs; shipping and label runs; guide and checklist for the team.
 - **Explore Nearby by city or ZIP — BUILT AND REHEARSED IN ISOLATION, not live:** shoppers type a ZIP code or a city (any state) and choose a distance; free public-domain Census list (33,791 ZIP areas, 32,109 cities and towns), no outside lookup service. Rehearsal 277 checks passed (3 new database checks, 2 through the app's own code, full list loaded and real places found). On screen signed in as the Owner at computer and phone width: search box and "Use my location" shown, no sideways overflow; the live answer is "isn't available yet" because the pickup package is not installed live. Real search results on screen are NOT seen yet (needs the team test copy). No spelling correction.
+- **Shipping shortfall recovery — BUILT AND REHEARSED IN ISOLATION (Dec 11 13:25 UTC), not live:** the earlier shortfall cases and the seller debt ledger are now connected (`release-candidates/shipping-shortfall-recovery`, 40 checks): confirmed seller share only, 72-hour dispute time in use until the Owner answers, dispute and review handling, label refunds, duplicates, simultaneous runs, a recovery racing a dispute, only the responsible seller, no revenue/tax/reserve entry, switch-off keeps records. Pickup rehearsal re-run after the one-line connection: 276 checks. Seller Hub → Amounts Owed gained an itemized "Shipping cost differences" section with Dispute (3 rule tests); it stays hidden until the records exist, so it has NOT been seen with rows on screen. Open: automatic return of an over-recovered amount, Owner screen for the switch.
+- **Team guide and pass/fail checklist — WRITTEN** (team-test-guide.md, team-test-checklist.md, 40 lines); they travel into the team test project.
+- **Credits (Dec 11 13:27 UTC):** balance 292.95; 24.70 used since the 317.65 at authorization (main project only; no draft or team-project spending yet). Estimate for the rest of the assignment: about 140–195. Pause-and-report point stays at 100 remaining.

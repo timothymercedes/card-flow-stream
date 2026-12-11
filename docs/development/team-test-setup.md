@@ -21,12 +21,16 @@ actual screens, with Stripe TEST payments and Shippo TEST labels only. Requireme
    Leave real-money and supplier-ordering keys out.
 6. Apply the Local Pickup package there (`release-candidates/local-pickup-protection/schema.sql`), switch the
    programme on, wire `activation/pickup-reminders.route.ts`, and load the city/ZIP list with `load-areas.sh`.
+6b. Shipping costs: apply `release-candidates/shipping-margin-revenue/migration.sql`, then
+   `release-candidates/shipping-shortfall-recovery/schema.sql`; set `shipping_recovery_settings.environment` to
+   `test` (test labels) and let the Owner account switch recovery on. Label purchases then record their cost and a
+   seller shortfall appears in Seller Hub → Amounts Owed.
 7. Create the team's accounts through normal sign-up; give roles through `user_roles` (Owner, Admin, staff,
    approved sellers, buyers). Identity and liveness results there are simulated and must be labelled as such.
 8. Seed test listings for every division (Marketplace Buy Now/offer/auction, Live, Vault, PB Hub, PB Bazaar,
    PB Trade, Local Pickup) using bundled or uploaded test photos.
 9. Run one purchase per division signed in, through the real screens, and record pass/fail in
-   `docs/development/team-test-checklist.md` (to be written there with the team guide).
+   `docs/development/team-test-checklist.md` (guide: `docs/development/team-test-guide.md`).
 
 ## Known points to verify first in the copy (not yet proven anywhere)
 - Marketplace, Vault-offer and Live payments settling through the signed test notification (in the main

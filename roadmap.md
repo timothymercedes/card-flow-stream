@@ -1,3 +1,9 @@
+# Continuation — Owner instruction Dec 11 2026 13:03 UTC (whole approved assignment; status board at the top of docs/development/checklist.md)
+- [x] Shipping shortfall recovery connected to Amounts Owed in isolation (40 checks); seller page section with Dispute; team guide and checklist written.
+- [ ] Waiting on the Owner: the team test project; the dispute time for shipping shortfalls (72 hours in use).
+- [ ] Next here, in order: pickup refunds calling the wallet and penalty steps, commission and processing lines on pickup orders, Vault ownership on pickup completion, timed safety check-ins, wallet credit at checkout and Live bids, Shipping Reserve reconciliation, automatic return of over-recovered shipping amounts, seven languages for pickup pages, then the "In progress" group of the status board.
+- [ ] In the team test project once it exists: setup notes, one paid run per division, labels, pickup end to end, record results.
+
 # Unified master assignment — approved for isolated work Dec 10 2026 18:57 UTC (docs/development/master-requirements-registry.md)
 Credit limit: up to 50 more from 116 (pause near 66; 72.9 left Dec 10 20:30 UTC). No live database change, paid service, real charge or publishing.
 - [x] Work orders filed word for word; registry created with separate Built / Proven columns.

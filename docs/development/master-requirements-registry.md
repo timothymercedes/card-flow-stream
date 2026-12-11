@@ -15,7 +15,8 @@ re-checked in this assignment, so it is NOT counted as proven here. Nothing belo
 | One-time $5 seller fee after $50 shipped + Live; pickup-only exempt; never twice | Partly (candidate database step) | Private rehearsal | Confirm which live orders qualify; call it when a sale is paid; enrollment page and progress bar |
 | Verification Fund | Partly (candidate ledger, summary, Owner outflow record) | Private rehearsal | Dashboard, provider bill import, free-allowance count, withdrawal history screen |
 | Shipping Reserve | Not built | Not proven | Shipment-level reconciliation from existing label records; dashboard. No price or policy change |
-| Seller debt, negative balance, recovery from earnings, withdrawal block | Partly (candidate) | Private rehearsal | Connect to the real payout step; Seller Hub statement; Owner dashboard |
+| Seller debt, negative balance, recovery from earnings, withdrawal block | Built in candidate (withdrawal rule, recovery from available earnings, Seller Hub Amounts Owed, Owner Seller Debt view) | Private rehearsal (276) | Stripe transfer step in the team copy; on-screen run |
+| Shipping shortfall recovery (seller pays undercharges; itemized; no duplicates; disputes) | Built in candidate `shipping-shortfall-recovery` + Amounts Owed section with Dispute | Private rehearsal (40) Dec 11 | Owner's dispute time; automatic return of over-recovered amounts; Owner switch screen; on-screen run in the team copy |
 | Compensation Wallet (available, pending, reserved, redeemed, restored) | Partly (candidate) | Private rehearsal | Wallet page, checkout split payment, auto-apply setting, Live bid holds, refund restore, Owner liability dashboard; payment-provider and regulatory check |
 | Unrecoverable processing cost to the responsible person | Not built | Not proven | Needs actual processor fee per payment and the disclosed terms |
 | Five Owner Finance dashboards | Not built | Not proven | All five |

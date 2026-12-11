@@ -312,6 +312,9 @@ BEGIN
       PERFORM public.pickup_penalty_collect(d.penalty_id, _take, _key || ':' || d.id::text);
     ELSIF d.kind = 'verification_fee' THEN
       PERFORM public.verification_fund_add('seller_verification_fee', _take, _source_order, _seller, 'svf:' || _key || ':' || d.id::text);
+    ELSIF d.kind = 'shipping_adjustment' AND to_regprocedure('public.shipping_shortfall_debt_recovered(uuid,bigint,text)') IS NOT NULL THEN
+      -- shipping-shortfall-recovery package, when installed: the shipping case records what was settled, once
+      EXECUTE 'SELECT public.shipping_shortfall_debt_recovered($1, $2, $3)' USING d.id, _take, _key || ':' || d.id::text;
     END IF;
     _left := _left - _take; _total := _total + _take;
   END LOOP;
