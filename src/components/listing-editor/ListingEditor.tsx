@@ -212,7 +212,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
 
   async function submit(kind: "publish" | "draft" | "save") {
     if (saving.current) return; // one save at a time, however often the button is pressed
-    const found = validateListingForm(f, { ...context, draft: kind === "draft" });
+    const found = validateListingForm(f, { ...context, draft: kind === "draft" || (kind === "save" && isDraftRow) });
     setProblem(found);
     if (found) { toast.error(found.message); goTo(found.section); return; }
     if (kind !== "draft" && !confirmOffPlatform(f.title, f.desc)) return;
@@ -422,7 +422,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
                 {f.fulfillment === "pickup" ? <p className="text-xs text-muted-foreground">No shipping is charged: the buyer collects the item in person.</p> : (
                   <div className="space-y-3 rounded-xl bg-muted/30 p-3 ring-1 ring-border/60">
                     <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{f.department === "automotive" ? "Package shipping (not used for vehicles)" : "Package and shipping"}</p>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
                       <label className={`${LABEL} col-span-2 sm:col-span-2`}>Package
                         <select aria-label="Package" className={FIELD} value={f.shippingPreset} onChange={(e) => { const v = e.target.value as ShipPreset; set({ shippingPreset: v, weightOz: ({ stamp: "1", pwe: "1", bubble: "4", small_box: "10" })[v] }); }}>
                           <option value="stamp">Stamp (single card)</option><option value="pwe">Plain envelope (1–3 cards)</option><option value="bubble">Bubble mailer</option><option value="small_box">Small box</option>

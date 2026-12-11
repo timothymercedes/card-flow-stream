@@ -1,11 +1,14 @@
 import { VaultBulkOffers } from "@/components/VaultBulkOffers";
 import { storedCategory } from "@/lib/homeHeroLinks";
+import { classifyShipItem } from "@/lib/shippingRules";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { PageTitle } from "@/components/PageKit";
 import { Lock as HeroIcon } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { getPickupPlacesFn, setListingPickupFn } from "@/lib/pickupSelling.functions";
+import { FULFILLMENT_LABEL, type Fulfillment } from "@/lib/listingEditor";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,6 +87,7 @@ function Vault() {
   const lockLabel = (id: string) => lockedIds.has(id) ? <span className="flex items-center gap-1 break-words text-[10px] font-semibold text-primary"><Lock className="h-3 w-3 shrink-0" />Locked in trade</span> : null;
   const nav = useNavigate();
   const propagatePrice = useServerFn(propagateIdentityPrice);
+  const savePickupChoice = useServerFn(setListingPickupFn);
   const resolveMaster = useServerFn(resolveMasterIdentity);
 
   // Ensure a vault card is registered into the master identity DB and linked.
@@ -2041,7 +2045,7 @@ function Vault() {
     toast.error(`Couldn't save card — ${lastErr?.message || "try again"}`);
   }
 
-  async function listForSale(card: Card, opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; photos: string[]; description?: string; shipping?: number }) {
+  async function listForSale(card: Card, opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; photos: string[]; description?: string; shipping?: number; fulfillment?: Fulfillment; pickupPlaceId?: string | null }) {
     if (cardLocked(card.id)) { toast.error("Locked in trade"); return; }
     const photoErr = validateSellerPhotos(opts.photos);
     if (photoErr) return toast.error(photoErr);
@@ -2084,6 +2088,16 @@ function Vault() {
           ? "Photo upload didn't save. Please re-upload your sale photos and try again."
           : error.message;
       return toast.error(msg);
+    }
+    // Local pickup is the seller's own choice for this one listing; nothing is switched on automatically.
+    if (opts.fulfillment && opts.fulfillment !== "shipping") {
+      const r = await savePickupChoice({ data: { listingId: data.id, mode: opts.fulfillment, placeId: opts.pickupPlaceId ?? null } }).catch(() => ({ ok: false as const }));
+      if (!r.ok) {
+        toast.error("Listed with shipping. The pickup choice didn't save — choose it again here.");
+        setSelling(null);
+        nav({ to: "/listings/$id/edit", params: { id: data.id } });
+        return;
+      }
     }
     toast.success("Listed!");
     setSelling(null);
@@ -3053,7 +3067,7 @@ function Vault() {
 function SellModal({ card, onClose, onSubmit }: {
   card: Card;
   onClose: () => void;
-  onSubmit: (opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; photos: string[]; description?: string; shipping?: number }) => void;
+  onSubmit: (opts: { buy_now: boolean; auction: boolean; offer: boolean; days: number; price: number; reserve?: number; photos: string[]; description?: string; shipping?: number; fulfillment?: Fulfillment; pickupPlaceId?: string | null }) => void;
 }) {
   const [saleType, setSaleType] = useState<"buy_now" | "auction" | "offer">("buy_now");
   const [days, setDays] = useState(3);
@@ -3063,6 +3077,20 @@ function SellModal({ card, onClose, onSubmit }: {
   // Only the seller's own uploads carry over; catalog and AI pictures never do.
   const [photos, setPhotos] = useState<string[]>(() => sellerPhotosOnly(realVaultPhotos(card)));
   const [desc, setDesc] = useState<string>(card.description || "");
+  // How the buyer receives it. Shipping unless the seller picks otherwise; pickup needs one of the seller's saved places.
+  const [fulfillment, setFulfillment] = useState<Fulfillment>("shipping");
+  const [pickup, setPickup] = useState<{ open: boolean; places: { id: string; label: string }[] } | null>(null);
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const readPlaces = useServerFn(getPickupPlacesFn);
+  useEffect(() => {
+    let live = true;
+    void readPlaces().then((r) => { if (!live) return; setPickup({ open: r.installed, places: r.places.map((p) => ({ id: p.id, label: p.label ?? p.areaLabel ?? "Saved place" })) }); setPlaceId(r.places[0]?.id ?? null); })
+      .catch(() => { if (live) setPickup({ open: false, places: [] }); });
+    return () => { live = false; };
+  }, [readPlaces]);
+  const pickupReady = fulfillment === "shipping" || !!placeId;
+  // Single cards follow the PullBid Live card rates, so there is no shipping amount to type for them.
+  const cardRates = classifyShipItem({ category: storedCategory(card.category), department: null, title: card.name, gradingCompany: card.is_graded ? card.grader ?? null : null, bulkLot: false }) === "single_card";
 
   const buyNow = saleType === "buy_now";
   const auction = saleType === "auction";
@@ -3141,10 +3169,38 @@ function SellModal({ card, onClose, onSubmit }: {
           </div>
         )}
 
-        <div>
-          <p className="mb-1 text-[10px] uppercase text-muted-foreground">Shipping ($)</p>
-          <input type="number" min="0" step="0.01" value={shipping} onChange={(e) => setShipping(e.target.value)} className="w-full rounded-lg bg-input px-3 py-2 text-sm" />
+        <div data-testid="vault-fulfillment">
+          <p className="mb-1 text-[10px] uppercase text-muted-foreground">How buyers receive it</p>
+          <div role="radiogroup" aria-label="How buyers receive this item" className="grid grid-cols-3 gap-1">
+            {(["shipping", "pickup", "both"] as const).map((m) => {
+              const unavailable = m !== "shipping" && !pickup?.open;
+              return (
+                <button key={m} type="button" role="radio" aria-checked={fulfillment === m} disabled={unavailable} onClick={() => setFulfillment(m)}
+                  className={`rounded-lg px-2 py-2 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-55 ${fulfillment === m ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                  {FULFILLMENT_LABEL[m]}{unavailable && <span className="block text-[10px] font-normal">Not open yet</span>}
+                </button>
+              );
+            })}
+          </div>
+          {pickup && !pickup.open && <p className="mt-1 text-[10px] text-muted-foreground">Local Pickup isn't open yet, so this item ships for now. Nothing is switched on automatically.</p>}
+          {pickup?.open && fulfillment !== "shipping" && (pickup.places.length > 0 ? (
+            <label className="mt-2 block text-[11px] text-muted-foreground">Handoff place
+              <select value={placeId ?? ""} onChange={(e) => setPlaceId(e.target.value)} className="mt-1 w-full rounded-lg bg-input px-2 py-2 text-sm text-foreground">
+                {pickup.places.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </label>
+          ) : <p className="mt-2 text-[11px] text-muted-foreground">Add a handoff place first in <Link to="/pickup" className="font-bold text-gold underline">Local Pickup</Link>.</p>)}
         </div>
+
+        {fulfillment !== "pickup" && cardRates && (
+          <p data-testid="vault-card-shipping" className="rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground ring-1 ring-border/60">Card shipping follows the PullBid Live card rates: 1–2 cards in a top loader cost the buyer $0.80 in total, 3 or more cost more by weight. There is no amount to type.</p>
+        )}
+        {fulfillment !== "pickup" && !cardRates && (
+          <div>
+            <p className="mb-1 text-[10px] uppercase text-muted-foreground">Shipping ($)</p>
+            <input type="number" min="0" step="0.01" value={shipping} onChange={(e) => setShipping(e.target.value)} className="w-full rounded-lg bg-input px-3 py-2 text-sm" />
+          </div>
+        )}
 
         <details className="text-xs">
           <summary className="cursor-pointer text-muted-foreground">Edit description</summary>
@@ -3169,10 +3225,11 @@ function SellModal({ card, onClose, onSubmit }: {
               reserve: reserve ? Number(reserve) : undefined,
               photos,
               description: desc,
-              shipping: Number(shipping) || 0,
+              shipping: fulfillment === "pickup" || cardRates ? 0 : Number(shipping) || 0,
+              fulfillment, pickupPlaceId: fulfillment === "shipping" ? null : placeId,
             });
           }}
-          disabled={photos.length < 2}
+          disabled={photos.length < 2 || !pickupReady}
           className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
           {photos.length < 2 ? `Add ${2 - photos.length} more photo${photos.length === 1 ? "" : "s"} to list` : "List for sale"}
