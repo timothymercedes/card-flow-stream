@@ -1,0 +1,26 @@
+PASS  1  the rehearsal starts from the Marketplace search exactly as it runs live
+PASS  2  before: a misspelled search finds nothing -> (none) [0]
+PASS  3  every ordinary search answers exactly as it does live: same items, same order, same total -> 15/15
+PASS  4  an ordinary search is not marked as close matches -> false
+PASS  5  a misspelled name finds the items -> Charizard Holo 1st Edition / Charizard VMAX Rainbow [2]
+PASS  6  and the answer says these are close matches -> true
+PASS  7  a misspelled category word works -> Charizard Holo 1st Edition / Charizard VMAX Rainbow [2]
+PASS  8  two words, one misspelled, in any order -> Charizard Holo 1st Edition [1]
+PASS  9  a misspelled shoe search -> Jordan 1 Retro High Sneakers [1]
+PASS 10  a misspelled shop name finds that shop's items -> Jordan 1 Retro High Sneakers / Makita Cordless Drill [2]
+PASS 11  a misspelled tool -> Makita Cordless Drill [1]
+PASS 12  a different real word is not treated as a misspelling -> (none) [0]
+PASS 13  nonsense still finds nothing -> (none) [0]
+PASS 14  a three-letter word is never guessed -> (none) [0]
+PASS 15  one wrong word out of two finds nothing rather than something unrelated -> (none) [0]
+PASS 16  close matches still respect the department -> (none) [0]
+PASS 17  close matches still respect a price filter -> Charizard VMAX Rainbow [1]
+PASS 18  close matches follow the chosen sort -> Charizard VMAX Rainbow / Charizard Holo 1st Edition [2]
+PASS 19  private, sold-out and closed items never appear, typed correctly or not -> 2/2
+PASS 20  paging works on close matches -> Charizard VMAX Rainbow [2]
+PASS 21  the start of a name still works as typed, as it does live -> Charizard Holo 1st Edition / Charizard VMAX Rainbow [2]
+PASS 22  wildcard characters are plain text, never patterns -> (none) [0] (none) [0]
+PASS 23  a misspelling of one word finds only that item -> Charizard VMAX Rainbow [1]
+PASS 24  undo puts the search back exactly as it runs live
+PASS 25  after undo every ordinary search still answers as before -> 15/15
+ALL 25 CHECKS PASSED

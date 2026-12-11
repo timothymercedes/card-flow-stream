@@ -1255,3 +1255,4 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] WAITING ON OWNER: team test project
 - [x] Pickup second pass (isolated, 366 checks, Dec 11 2026): protection fee apart from commission by database rule, wallet credit at pickup checkout with split refunds, automatic one-time seller fee, More menu and listing entry points, Owner shipping recovery controls
 - [ ] Next: account deactivation, Flex Live preferences, Saved Center price-drop and restock alerts, typo-tolerant search, pickup pages in seven languages, Home row of nearby pickups
+- [ ] Shipping shortfall: automatic return of an over-recovered amount — offset other amounts owed first, rest to the seller's next earnings release (Owner's rule Dec 11 14:47 UTC); isolated package + rehearsal

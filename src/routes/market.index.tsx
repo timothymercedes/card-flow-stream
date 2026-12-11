@@ -1,3 +1,4 @@
+import { tx } from "@/lib/phase2Text";
 import { HomeHero } from "@/components/HomeHero";
 import { HeroStats } from "@/components/HeroStats";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
@@ -57,6 +58,7 @@ function Market() {
   const filters = search.filters ?? {};
   const page = Math.max(1, search.page ?? 1);
   const [total, setTotal] = useState(0);
+  const [closeMatches, setCloseMatches] = useState(false);
   const [searchError, setSearchError] = useState('');
   const readVersion = useRef(0);
   const update = (next: Partial<typeof search>) => navigate({ search: prev => ({ ...prev, ...next, page: next.page ?? 1 }), replace: true });
@@ -80,6 +82,7 @@ function Market() {
       if (version !== readVersion.current) return;
       setItems(result.items);
       setTotal(result.total);
+      setCloseMatches(result.closeMatches);
       setSearchError('');
     } catch (error) { if (version === readVersion.current) {setItems([]);setTotal(0);setSearchError(error instanceof Error ? error.message : 'Search unavailable');} }
     finally { if (version === readVersion.current) setLoading(false); }
@@ -91,7 +94,7 @@ function Market() {
     const timer = setTimeout(async () => {
       try {
         const result = await searchMarketplace(q, department, { ...filters, ...(category !== 'all' ? { category } : {}), sort }, page);
-        if (active && version === readVersion.current) { setItems(result.items); setTotal(result.total); setSearchError(''); }
+        if (active && version === readVersion.current) { setItems(result.items); setTotal(result.total); setCloseMatches(result.closeMatches); setSearchError(''); }
       } catch (error) { if (active && version === readVersion.current) {setItems([]);setTotal(0);setSearchError(error instanceof Error ? error.message : 'Search unavailable');} }
       finally { if (active && version === readVersion.current) setLoading(false); }
     }, 250);
@@ -299,6 +302,8 @@ function Market() {
         </div>
 
         {failed && <p role="alert" className="mb-3 text-sm text-destructive">{failed} <Button variant="ghost" size="sm" onClick={() => (inTrending ? void trendingQ.refetch() : void loadMarket())}>Retry</Button></p>}
+
+        {!busy && !failed && !inTrending && closeMatches && shown.length > 0 && <p role="status" className="mb-3 text-sm text-muted-foreground">{tx("Nothing matched exactly, so these are the closest matches.")}</p>}
 
         {busy && (
           <div className="pb-product-grid">

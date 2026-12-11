@@ -172,6 +172,9 @@ function MarketplaceSaved({ query, page, setPage, collections, collectionsReady,
   page: number; setPage: (page: number) => void; collections: SavedCollection[]; collectionsReady: boolean; onToggle: (id: string, key: string) => void;
 }) {
   const items = query.data?.items ?? [];
+  const { user } = useAuth();
+  const choices = useListingAlerts(user?.id).data;
+  const alerts = user && choices ? { userId: user.id, choices } : null;
   return <QueryState pending={query.isPending} failed={query.isError} retry={() => void query.refetch()}><section className="mt-5">
     <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{tx("Saved Marketplace items")}</h2><p className="text-xs text-muted-foreground">Bookmarks are private; hearts on a listing are not public reactions.</p></div><span className="text-sm text-muted-foreground">{query.data?.total ?? 0}</span></div>
     {items.length === 0 ? <EmptySaved icon={Heart} title={tx("No saved Marketplace items yet")} text={tx("Use the heart on a Marketplace item to keep it here.")} to="/market" action="Browse Marketplace" />
