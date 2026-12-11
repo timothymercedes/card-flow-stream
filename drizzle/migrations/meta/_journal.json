@@ -1380,6 +1380,13 @@
       "when": 1797016764681,
       "tag": "0196_staff_timesheets_idle_time",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797016849560,
+      "tag": "0197_staff_activity_tracking",
+      "breakpoints": true
     }
   ]
 }

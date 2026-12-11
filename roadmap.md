@@ -189,11 +189,12 @@ Status key: [x] built and tested in isolation, [ ] not finished. Full report in 
 - Decided Dec 8: trade partners never see each other's values, comparisons or fairness indicators (app done in Preview; database candidate 11 rehearsed, 319/319, not applied)
 
 
-## Idle time tracking (Dec 7, 13:30 UTC) — preview only, database step NOT applied
+## Idle time tracking (Dec 7, 13:30 UTC) — APPLIED live Dec 11 2026 (0196 + 0197) together with activity tracking
 - [x] Idle rules, calculations, updated notice (version 2), idle detection on timesheet pages, personal and Owner idle reports
 - [x] Database candidate release-candidates/staff-timesheets-v4-idle: isolated rehearsal 325/325; app tests 1,975 passed
 - [x] Preview render checks before Owner clock-in plus isolated desktop/phone screenshots; later live checks stopped on detecting an active Owner shift (existing reporter may write interaction minutes)
-- [ ] Waiting on owner approval: apply database step 4 (everyone re-acknowledges the updated notice afterwards)
+- [x] Owner approved Dec 11 2026: steps 4 and 5 applied live; everyone re-acknowledges the updated notice before their next clock-in
+- [ ] Owner to check the activity screens once signed in behind the staff code (not yet seen working with real data)
 - [ ] Hosted isolated browser-to-server-to-database idle flow, multi-tab/offline/phone-sleep tests: blocked on a separately isolated backend; no real-employee test records allowed
 - [ ] After separate release approval: first actual idle period read back from a real working shift
 

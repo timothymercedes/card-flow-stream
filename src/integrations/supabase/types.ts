@@ -12290,6 +12290,51 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_idle_reviews: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          period_id: string
+          reason: string
+          staff_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          period_id: string
+          reason: string
+          staff_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          period_id?: string
+          reason?: string
+          staff_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_idle_reviews_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: true
+            referencedRelation: "staff_shift_idle_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_private_access_log: {
         Row: {
           created_at: string
@@ -12488,6 +12533,34 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_time_activity_settings: {
+        Row: {
+          away_seconds: number
+          id: string
+          idle_seconds: number
+          reminder_seconds: number
+          set_at: string
+          set_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          away_seconds: number
+          id?: string
+          idle_seconds: number
+          reminder_seconds: number
+          set_at?: string
+          set_by?: string | null
+        }
+        Update: {
+          away_seconds?: number
+          id?: string
+          idle_seconds?: number
+          reminder_seconds?: number
+          set_at?: string
+          set_by?: string | null
+        }
+        Relationships: []
+      }
       staff_time_corrections: {
         Row: {
           created_at: string
@@ -12583,6 +12656,34 @@ export type Database = {
           acknowledged_at?: string
           policy_version?: number
           user_id?: string
+        }
+        Relationships: []
+      }
+      staff_time_presence: {
+        Row: {
+          interaction_session: string | null
+          last_interaction_at: string | null
+          last_seen_at: string
+          reminded_for: string | null
+          session: string | null
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          interaction_session?: string | null
+          last_interaction_at?: string | null
+          last_seen_at?: string
+          reminded_for?: string | null
+          session?: string | null
+          staff_id: string
+        }
+        Update: {
+          interaction_session?: string | null
+          last_interaction_at?: string | null
+          last_seen_at?: string
+          reminded_for?: string | null
+          session?: string | null
+          staff_id?: string
         }
         Relationships: []
       }
@@ -17299,6 +17400,11 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string
       }
+      owner_idle_review_decide: {
+        Args: { _accept: boolean; _note?: string; _review: string }
+        Returns: Json
+      }
+      owner_idle_reviews: { Args: { _status?: string }; Returns: Json[] }
       owner_reserve_adjust: {
         Args: { _amount_cents: number; _note: string }
         Returns: string
@@ -17404,9 +17510,17 @@ export type Database = {
         Args: { _approve: boolean; _correction: string; _note: string }
         Returns: Json
       }
+      owner_time_live_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json[]
+      }
       owner_time_reviewers: {
         Args: Record<PropertyKey, never>
         Returns: Json[]
+      }
+      owner_time_set_activity_settings: {
+        Args: { _away: number; _idle: number; _reminder: number }
+        Returns: Json
       }
       owner_time_set_idle_threshold: {
         Args: { _seconds: number }
@@ -18317,9 +18431,26 @@ export type Database = {
         Args: { _event_at?: string; _seconds_ago?: number; _session: string }
         Returns: Json
       }
+      staff_idle_request_review: {
+        Args: { _period: string; _reason: string }
+        Returns: Json
+      }
+      staff_inactivity_begin: {
+        Args: {
+          _event_at?: string
+          _kind: string
+          _seconds_ago?: number
+          _session: string
+        }
+        Returns: Json
+      }
       staff_lift_private_call_restriction: {
         Args: { _id: number }
         Returns: undefined
+      }
+      staff_presence_beat: {
+        Args: { _interacted?: boolean; _session: string; _visible?: boolean }
+        Returns: Json
       }
       staff_restrict_private_calls: {
         Args: { _hours: number; _reason: string; _user: string }
@@ -18330,6 +18461,10 @@ export type Database = {
         Returns: undefined
       }
       staff_time_acknowledge: { Args: { _version: number }; Returns: undefined }
+      staff_time_activity_config: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       staff_time_apply_decision: {
         Args: {
           _approve: boolean
@@ -18352,6 +18487,11 @@ export type Database = {
         Returns: number
       }
       staff_time_is_reviewer: { Args: { _uid: string }; Returns: boolean }
+      staff_time_last_heard: {
+        Args: { _shift: string; _uid: string }
+        Returns: string
+      }
+      staff_time_live: { Args: { _uid: string }; Returns: Json }
       staff_time_me: { Args: Record<PropertyKey, never>; Returns: string }
       staff_time_my_corrections: {
         Args: Record<PropertyKey, never>
@@ -18364,6 +18504,10 @@ export type Database = {
       staff_time_notify: {
         Args: { _body: string; _user: string }
         Returns: undefined
+      }
+      staff_time_offline_after: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       staff_time_owner: { Args: Record<PropertyKey, never>; Returns: string }
       staff_time_policy_version: {

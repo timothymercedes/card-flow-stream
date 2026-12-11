@@ -1,6 +1,6 @@
-# Staff timesheets, step 5: activity status and inactivity records (candidate, NOT applied)
+# Staff timesheets, step 5: activity status and inactivity records (APPLIED live Dec 11 2026 as migrations 0196 + 0197)
 
-Waits for the Owner's separate approval. Applies **after** step 4 (`../staff-timesheets-v4-idle/schema.sql`), which is also not applied yet; the two go in together, in that order. Nothing in this folder is imported by the app or sits in a migration directory.
+Applied to the live database on Dec 11 2026 with the Owner's approval, after step 4 (`../staff-timesheets-v4-idle/schema.sql`), in that order. To switch off, use `recovery.sql` (keeps every record); never the destructive rollback once real records exist.
 
 What it adds (Owner's document of Dec 11 2026):
 - Six statuses: Active, Idle (default 5 minutes without interaction), Away (15 minutes), On Break, Offline, Clocked Out. Idle that becomes away is one stretch, counted once.
