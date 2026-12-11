@@ -13,7 +13,7 @@ DO $do$ DECLARE f record; BEGIN
     EXECUTE format('DROP FUNCTION IF EXISTS %s CASCADE', f.sig);
   END LOOP;
 END $do$;
-DROP TABLE IF EXISTS public.pickup_reschedule_grants, public.pickup_identity_events, public.pickup_identity_status, public.order_pickup_cases, public.order_pickup_events, public.order_pickup_appointments, public.order_pickup_details,
+DROP TABLE IF EXISTS public.order_pickup_places, public.listing_pickup_options, public.pickup_places, public.pickup_reschedule_grants, public.pickup_identity_events, public.pickup_identity_status, public.order_pickup_cases, public.order_pickup_events, public.order_pickup_appointments, public.order_pickup_details,
   public.pickup_suspensions, public.pickup_strikes, public.seller_verification_fees, public.seller_debt_recoveries, public.seller_debts,
   public.pickup_penalty_collections, public.pickup_penalties, public.verification_fund_ledger, public.compensation_prefs,
   public.compensation_reservations, public.compensation_ledger, public.pickup_protection_settings_history, public.pickup_protection_settings CASCADE;

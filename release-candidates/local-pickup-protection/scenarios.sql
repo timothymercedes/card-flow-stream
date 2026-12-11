@@ -16,6 +16,19 @@ CREATE FUNCTION pg_temp.code(_o uuid) RETURNS text LANGUAGE sql AS $$ SELECT cod
 CREATE FUNCTION pg_temp.wrong(_o uuid) RETURNS text LANGUAGE sql AS $$ SELECT lpad(((pg_temp.code(_o)::int + 1) % 1000000)::text, 6, '0') $$;
 CREATE FUNCTION pg_temp.wallet(_u uuid) RETURNS bigint LANGUAGE sql AS $$ SELECT available_cents FROM compensation_balance(_u) $$;
 CREATE FUNCTION pg_temp.appt(_o uuid) RETURNS uuid LANGUAGE sql AS $$ SELECT id FROM order_pickup_appointments WHERE order_id=_o AND status='confirmed' $$;
+-- Test stand-in for checkout: fix the seller's saved place (and a tax answer) for the order, then start the protected pickup.
+CREATE FUNCTION pg_temp.place(_s uuid) RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE _p uuid; BEGIN
+  SELECT id INTO _p FROM pickup_places WHERE seller_id=_s AND active ORDER BY created_at LIMIT 1;
+  IF _p IS NULL THEN _p := pickup_place_save(_s, NULL, 'Shop', '1 Test Plaza', 'Buffalo', 'NY', '14201', 'US', 42.8864, -78.8784, 'Downtown Buffalo, NY'); END IF;
+  RETURN _p;
+END $$;
+CREATE FUNCTION pg_temp.pb(_o uuid, _m bigint, _f bigint, _v text, _at timestamptz) RETURNS jsonb LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN PERFORM pickup_lock_place(_o, pg_temp.place((SELECT seller_id FROM orders WHERE id=_o)), round(_m*0.0875)::bigint, 'stripe_tax', 'taxcalc_test_'||_o::text, 'US-NY');
+  EXCEPTION WHEN OTHERS THEN NULL; END;
+  RETURN pickup_begin(_o,_m,_f,_v,_at);
+END $$;
 -- people: 1 owner, 2 admin, 10/11/12/13 sellers, 20..24 buyers (24 has no ID check), 30 outsider
 -- A paid pickup order with a confirmed appointment five minutes away and both liveness checks done.
 CREATE FUNCTION pg_temp.ready(_o uuid, _s uuid, _b uuid, _merch bigint) RETURNS void LANGUAGE plpgsql AS $$
@@ -23,7 +36,7 @@ DECLARE _a uuid;
 BEGIN
   INSERT INTO orders(id,seller_id,buyer_id,amount,shipping_amount,seller_payout_amount,tracking_number,shipping_status,title)
   VALUES (_o,_s,_b,_merch/100.0,0,_merch/100.0*0.9,NULL,'pending_shipment','Test item');
-  PERFORM pickup_begin(_o,_merch,pickup_protection_fee_cents(_merch),'v1_2026',now());
+  PERFORM pg_temp.pb(_o,_merch,pickup_protection_fee_cents(_merch),'v1_2026',now());
   _a := pickup_propose_appointment(_o,_s,now()+interval '2 days',42.8864,-78.8784,'1 Test Plaza, Buffalo NY');
   PERFORM pickup_answer_appointment(_a,_b,true);
   PERFORM pickup_record_liveness(_o,_s,'test','ref-s'); PERFORM pickup_record_liveness(_o,_b,'test','ref-b');
@@ -62,7 +75,7 @@ SELECT pg_temp.check('approved values: 300 ft, 500 ft, 30 m, 60 s, 15+15 minutes
   AND reschedule_notice_hours=12 AND no_show_response_hours=24 AND rejection_response_hours=48 AND strike_limit=3 AND payout_hours=4 FROM pickup_protection_settings)$zz$]);
 INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status) VALUES (pg_temp.u(900),pg_temp.u(10),pg_temp.u(20),40,NULL,'pending_shipment');
 SELECT pg_temp.check('the programme starts switched off', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(900),4000,80,'v1',now())$q$, '%switched off%')$zz$]);
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(900),4000,80,'v1',now())$q$, '%switched off%')$zz$]);
 INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status) VALUES (pg_temp.u(9901),pg_temp.u(30),pg_temp.u(24),40,NULL,'pending_shipment');
 SELECT pg_temp.check('while off, seller earnings pass through untouched and withdrawals stay allowed', ARRAY[
   $zz$(SELECT (r->>'payable_cents')::bigint=5000 AND (r->>'recovered_cents')::bigint=0 AND (r->>'off')::boolean FROM recover_seller_debt(pg_temp.u(10),5000,NULL,'off-1') r)$zz$,
@@ -114,14 +127,14 @@ SELECT pg_temp.check('no-show penalty: $200 -> $10, $300 -> $15, $1,000 -> $15 (
 -- ── Starting a protected pickup
 INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status) VALUES (pg_temp.u(901),pg_temp.u(10),pg_temp.u(24),40,NULL,'pending_shipment');
 SELECT pg_temp.check('a buyer without a valid ID check cannot start a pickup', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(901),4000,80,'v1',now())$q$, '%identity verification is required%')$zz$]);
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(901),4000,80,'v1',now())$q$, '%identity verification is required%')$zz$]);
 SELECT pg_temp.check('a fee above the approved rate is refused', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(900),4000,81,'v1',now())$q$, '%approved rate%')$zz$]);
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(900),4000,81,'v1',now())$q$, '%approved rate%')$zz$]);
 SELECT pg_temp.check('the pickup policy must have been accepted', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(900),4000,80,'',now())$q$, '%policy%')$zz$]);
-SELECT pickup_begin(pg_temp.u(900),4000,80,'v1_2026',now());
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(900),4000,80,'',now())$q$, '%policy%')$zz$]);
+SELECT pg_temp.pb(pg_temp.u(900),4000,80,'v1_2026',now());
 SELECT pg_temp.check('starting twice records the fee once', ARRAY[
-  $zz$(pickup_begin(pg_temp.u(900),4000,80,'v1_2026',now())->>'already')::boolean$zz$,
+  $zz$(pg_temp.pb(pg_temp.u(900),4000,80,'v1_2026',now())->>'already')::boolean$zz$,
   $zz$(SELECT count(*)=1 AND sum(amount_cents)=80 FROM verification_fund_ledger WHERE order_id=pg_temp.u(900))$zz$]);
 SELECT pg_temp.check('first day limit is 7 days after payment, last possible is 14', ARRAY[
   $zz$(SELECT deadline_at = paid_at + interval '7 days' AND max_deadline_at = paid_at + interval '14 days' FROM order_pickup_details WHERE order_id=pg_temp.u(900))$zz$]);
@@ -129,8 +142,8 @@ SELECT pg_temp.check('first day limit is 7 days after payment, last possible is 
 -- ── Agreeing a time and place
 SELECT pg_temp.check('the buyer cannot set the meeting place', ARRAY[
   $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(900),pg_temp.u(20),now()+interval '1 day',42.0,-78.0,'x')$q$, '%only the seller%')$zz$]);
-SELECT pg_temp.check('the seller must give the meeting place', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(900),pg_temp.u(10),now()+interval '1 day')$q$, '%must give the meeting place%')$zz$]);
+SELECT pg_temp.check('the seller cannot move the meeting place away from the one fixed before payment', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(900),pg_temp.u(10),now()+interval '1 day',42.9500,-78.7000,'9 Other Road, Amherst NY')$q$, '%fixed when the order was paid%')$zz$]);
 SELECT pg_temp.check('an outsider cannot propose', ARRAY[
   $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(900),pg_temp.u(30),now()+interval '1 day')$q$, '%order not found%')$zz$]);
 SELECT pg_temp.check('a time after day 7 is refused', ARRAY[
@@ -144,8 +157,8 @@ SELECT pg_temp.check('when both agree, day 10 is allowed and day 15 is not', ARR
 CREATE TEMP TABLE a1 AS SELECT pickup_propose_appointment(pg_temp.u(900),pg_temp.u(20),now()+interval '10 days') id;
 SELECT pg_temp.check('the person who proposed cannot confirm their own proposal', ARRAY[
   $zz$pg_temp.fails(format($q$SELECT pickup_answer_appointment(%L,pg_temp.u(20),true)$q$, (SELECT id FROM a1)), '%appointment not found%')$zz$]);
-SELECT pg_temp.check('the seller confirming must add the meeting place', ARRAY[
-  $zz$pg_temp.fails(format($q$SELECT pickup_answer_appointment(%L,pg_temp.u(10),true)$q$, (SELECT id FROM a1)), '%must give the meeting place%')$zz$]);
+SELECT pg_temp.check('the seller confirming cannot name a different place either', ARRAY[
+  $zz$pg_temp.fails(format($q$SELECT pickup_answer_appointment(%L,pg_temp.u(10),true,42.9500,-78.7000,'9 Other Road')$q$, (SELECT id FROM a1)), '%fixed when the order was paid%')$zz$]);
 SELECT pg_temp.check('both agreed: the appointment is confirmed', ARRAY[
   $zz$(SELECT (pickup_answer_appointment(id,pg_temp.u(10),true,42.8864,-78.8784,'1 Test Plaza, Buffalo NY')->>'confirmed')::boolean FROM a1)$zz$]);
 CREATE TEMP TABLE a2 AS SELECT pickup_propose_appointment(pg_temp.u(900),pg_temp.u(20),now()+interval '11 days') id;
@@ -175,7 +188,7 @@ SELECT pg_temp.check('11 minutes before is still too early', ARRAY[
   $zz$(pickup_meeting_address(pg_temp.u(900),pg_temp.u(10))->>'reason')='too_early'$zz$]);
 UPDATE order_pickup_appointments SET starts_at = now()+interval '9 minutes' WHERE id=(SELECT id FROM a2);
 SELECT pg_temp.check('inside 10 minutes both people get the address, and each view is logged', ARRAY[
-  $zz$(pickup_meeting_address(pg_temp.u(900),pg_temp.u(20))->>'address')='1 Test Plaza, Buffalo NY'$zz$,
+  $zz$(pickup_meeting_address(pg_temp.u(900),pg_temp.u(20))->>'address')='1 Test Plaza, Buffalo NY 14201'$zz$,
   $zz$(pickup_meeting_address(pg_temp.u(900),pg_temp.u(10))->>'available')::boolean$zz$,
   $zz$(SELECT count(*)=2 FROM order_pickup_events WHERE order_id=pg_temp.u(900) AND kind='address_view')$zz$]);
 SELECT pg_temp.check('an outsider never gets the address', ARRAY[
@@ -447,13 +460,13 @@ SELECT pg_temp.check('third confirmed strike suspends Local Pickup and asks the 
   $zz$EXISTS (SELECT 1 FROM notifications WHERE user_id=pg_temp.u(1) AND body LIKE '%suspended from Local Pickup. Review required%')$zz$]);
 INSERT INTO orders(id,seller_id,buyer_id,amount,tracking_number,shipping_status) VALUES (pg_temp.u(911),pg_temp.u(10),pg_temp.u(21),40,NULL,'pending_shipment');
 SELECT pg_temp.check('a suspended member cannot start a new pickup', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(911),4000,80,'v1',now())$q$, '%suspended%')$zz$]);
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(911),4000,80,'v1',now())$q$, '%suspended%')$zz$]);
 SELECT pg_temp.check('a member cannot lift a suspension', ARRAY[
   $zz$pg_temp.fails($q$SELECT pickup_review_suspension(pg_temp.u(21),pg_temp.u(21),true,'please')$q$, '%only the Owner or an Admin%')$zz$]);
 SELECT pg_temp.check('after Owner/Admin review the member can use Local Pickup again', ARRAY[
   $zz$(pickup_review_suspension(pg_temp.u(2),pg_temp.u(21),true,'Reviewed; reinstated')->>'lifted')::boolean$zz$,
   $zz$NOT pickup_suspended(pg_temp.u(21))$zz$,
-  $zz$NOT (pickup_begin(pg_temp.u(911),4000,80,'v1',now())->>'already')::boolean$zz$]);
+  $zz$NOT (pg_temp.pb(pg_temp.u(911),4000,80,'v1',now())->>'already')::boolean$zz$]);
 
 -- ── One-time $5 seller verification fee
 INSERT INTO orders(seller_id,buyer_id,amount,payment_status,status) VALUES (pg_temp.u(13),pg_temp.u(20),30,'paid','delivered'),(pg_temp.u(13),pg_temp.u(20),19,'paid','delivered');
@@ -554,7 +567,7 @@ SELECT pg_temp.check('a provider bill and an Owner withdrawal are each recorded 
 -- ── Owner's switch-off rule: no new pickups, but one already paid can complete normally
 INSERT INTO orders(id,seller_id,buyer_id,amount,shipping_amount,seller_payout_amount,payment_status,tracking_number,shipping_status,title)
 VALUES (pg_temp.u(930),pg_temp.u(10),pg_temp.u(20),40,0,36,'paid',NULL,'pending_shipment','Paid before switch-off');
-SELECT pickup_begin(pg_temp.u(930),4000,80,'v1_2026',now());
+SELECT pg_temp.pb(pg_temp.u(930),4000,80,'v1_2026',now());
 SELECT set_pickup_protection_settings(pg_temp.u(1),'{"enabled":false}','Owner switch-off rule rehearsal');
 CREATE TEMP TABLE off_appointment AS SELECT pickup_propose_appointment(pg_temp.u(930),pg_temp.u(10),now()+interval '2 days',42.8864,-78.8784,'1 Test Plaza, Buffalo NY') id;
 SELECT pg_temp.check('while off, an already-paid pickup can still propose and confirm its appointment', ARRAY[
@@ -578,7 +591,7 @@ SELECT pg_temp.check('while off, the seller can complete the paid pickup and sta
   $zz$(SELECT o.status='delivered' AND h.picked_up_at IS NOT NULL AND o.payout_eligible_at BETWEEN now()+interval '3.9 hours' AND now()+interval '4.1 hours' FROM orders o JOIN order_pickup_handoffs h ON h.order_id=o.id WHERE o.id=pg_temp.u(930))$zz$]);
 INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status) VALUES (pg_temp.u(931),pg_temp.u(10),pg_temp.u(20),40,'paid',NULL,'pending_shipment');
 SELECT pg_temp.check('while off, a new pickup still cannot start', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(931),4000,80,'v1_2026',now())$q$,'%switched off%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(931),4000,80,'v1_2026',now())$q$,'%switched off%')$zz$,
   $zz$NOT EXISTS (SELECT 1 FROM order_pickup_details WHERE order_id=pg_temp.u(931))$zz$]);
 
 -- ── Owner settings of Dec 10 23:41 UTC: staff-approved extra reschedules and ID reverification
@@ -636,7 +649,7 @@ SELECT pg_temp.check('suspected fraud stops the ID counting at once: no handover
   $zz$(SELECT count(*)=1 FROM pickup_identity_events WHERE user_id=pg_temp.u(22) AND kind='fraud_suspected' AND actor=pg_temp.u(2))$zz$]);
 INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status) VALUES (pg_temp.u(942),pg_temp.u(12),pg_temp.u(22),40,'paid',NULL,'pending_shipment');
 SELECT pg_temp.check('a member who must verify again cannot start a new pickup', ARRAY[
-  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(942),4000,80,'v1_2026',now())$q$,'%identity verification is required%')$zz$]);
+  $zz$pg_temp.fails($q$SELECT pg_temp.pb(pg_temp.u(942),4000,80,'v1_2026',now())$q$,'%identity verification is required%')$zz$]);
 SELECT pg_temp.check('a new provider pass restores the member, and an already-expired document is not accepted', ARRAY[
   $zz$pg_temp.fails($q$SELECT pickup_identity_verified(pg_temp.u(22),current_date - 1,'test','ref-1')$q$, '%expired%')$zz$,
   $zz$pg_temp.fails($q$SELECT pickup_identity_verified(pg_temp.u(22),current_date + 400,'','')$q$, '%provider result%')$zz$,
@@ -658,3 +671,87 @@ SELECT pg_temp.check('the identity history is permanent and no browser role can 
   $zz$NOT has_table_privilege('authenticated','pickup_identity_status','SELECT') AND NOT has_table_privilege('anon','pickup_reschedule_grants','SELECT')$zz$,
   $zz$NOT has_function_privilege('authenticated','pickup_grant_reschedule(uuid,uuid,uuid,text,boolean)','EXECUTE') AND NOT has_function_privilege('authenticated','pickup_identity_verified(uuid,date,text,text)','EXECUTE') AND NOT has_function_privilege('anon','pickup_require_reverification(uuid,uuid,text,text)','EXECUTE')$zz$]);
 UPDATE pickup_protection_settings SET enabled = false;
+
+-- ── Pickup places, listing options, Explore Nearby and the fixed, taxed meeting place
+UPDATE pickup_protection_settings SET enabled = true;
+INSERT INTO profiles(id) VALUES (pg_temp.u(50)),(pg_temp.u(51)); UPDATE profiles SET id_status='approved' WHERE id IN (pg_temp.u(50),pg_temp.u(51));
+INSERT INTO listings(id,seller_id,title) VALUES (pg_temp.u(600),pg_temp.u(50),'Pickup only'),(pg_temp.u(601),pg_temp.u(50),'Ship or pickup'),(pg_temp.u(602),pg_temp.u(51),'Other seller'),(pg_temp.u(603),pg_temp.u(24),'Unverified seller');
+SELECT pg_temp.check('a pickup place needs a US address, a ZIP, a map position and a public area that hides the address', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_place_save(pg_temp.u(50),NULL,'Shop','5 King St','Toronto','ON','M5H','CA',43.65,-79.38,'Downtown Toronto')$q$, '%United States only%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_place_save(pg_temp.u(50),NULL,'Shop','77 Elm Street','Buffalo','NY','1420','US',42.90,-78.87,'North Buffalo, NY')$q$, '%ZIP code%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_place_save(pg_temp.u(50),NULL,'Shop','77 Elm Street','Buffalo','NY','14216','US',NULL,NULL,'North Buffalo, NY')$q$, '%map position%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_place_save(pg_temp.u(50),NULL,'Shop','77 Elm Street','Buffalo','NY','14216','US',42.90,-78.87,'Near 77 Elm Street')$q$, '%must not contain the address%')$zz$]);
+CREATE TEMP TABLE pl AS SELECT pickup_place_save(pg_temp.u(50),NULL,'Shop','77 Elm Street','Buffalo','NY','14216','US',42.9000,-78.8700,'North Buffalo, NY') id;
+SELECT pg_temp.check('another seller cannot edit, use or remove the place', ARRAY[
+  $zz$pg_temp.fails(format($q$SELECT pickup_place_save(pg_temp.u(51),%L,'x','1 A St','Buffalo','NY','14216','US',42.9,-78.87,'North Buffalo, NY')$q$, (SELECT id FROM pl)), '%place not found%')$zz$,
+  $zz$pg_temp.fails(format($q$SELECT pickup_listing_set(pg_temp.u(51),pg_temp.u(602),'both',%L)$q$, (SELECT id FROM pl)), '%one of your pickup places%')$zz$,
+  $zz$pg_temp.fails(format($q$SELECT pickup_place_archive(pg_temp.u(51),%L)$q$, (SELECT id FROM pl)), '%place not found%')$zz$]);
+SELECT pg_temp.check('a seller sets pickup only on their own listing, and only with a valid ID', ARRAY[
+  $zz$pg_temp.fails(format($q$SELECT pickup_listing_set(pg_temp.u(50),pg_temp.u(602),'both',%L)$q$, (SELECT id FROM pl)), '%listing not found%')$zz$,
+  $zz$pg_temp.fails(format($q$SELECT pickup_listing_set(pg_temp.u(24),pg_temp.u(603),'pickup',%L)$q$, (SELECT id FROM pl)), '%identity verification is required%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_listing_set(pg_temp.u(50),pg_temp.u(600),'collect',NULL)$q$, '%shipping, pickup or both%')$zz$,
+  $zz$(SELECT pickup_listing_set(pg_temp.u(50),pg_temp.u(600),'pickup',id)->>'mode'='pickup' FROM pl)$zz$,
+  $zz$(SELECT pickup_listing_set(pg_temp.u(50),pg_temp.u(601),'both',id)->>'mode'='both' FROM pl)$zz$]);
+SELECT pg_temp.check('shoppers learn the mode and the public area only: never the address or the map position', ARRAY[
+  $zz$(SELECT count(*)=2 AND bool_and(area_label='North Buffalo, NY') FROM pickup_listing_public(ARRAY[pg_temp.u(600),pg_temp.u(601),pg_temp.u(602)]))$zz$,
+  $zz$(SELECT bool_and(to_jsonb(x)::text NOT LIKE '%Elm%' AND to_jsonb(x)::text NOT LIKE '%42.9%' AND to_jsonb(x)::text NOT LIKE '%78.87%') FROM pickup_listing_public(ARRAY[pg_temp.u(600),pg_temp.u(601)]) x)$zz$,
+  $zz$(SELECT bool_and(to_jsonb(x)::text NOT LIKE '%Elm%' AND to_jsonb(x)::text NOT LIKE '%42.9%' AND to_jsonb(x)::text NOT LIKE '%78.87%') FROM pickup_nearby(42.92,-78.87,25) x)$zz$]);
+SELECT pg_temp.check('Explore Nearby finds pickups inside the chosen distance, in whole miles, and nothing beyond it', ARRAY[
+  $zz$(SELECT count(*)=2 AND bool_and(distance_miles=2) FROM pickup_nearby(42.92,-78.87,25) WHERE listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$,
+  $zz$(SELECT bool_and(distance_miles=1) FROM pickup_nearby(42.9001,-78.8701,25) WHERE listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_nearby(43.80,-78.87,25) WHERE listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_nearby(NULL,NULL,25))$zz$,
+  $zz$(SELECT count(*)=1 FROM pickup_nearby(42.92,-78.87,25,1,0))$zz$]);
+SELECT pg_temp.check('a seller who must verify their ID again disappears from Explore Nearby until they do', ARRAY[
+  $zz$NOT (pickup_require_reverification(pg_temp.u(2),pg_temp.u(50),'fraud_suspected','test')->>'valid')::boolean$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_nearby(42.92,-78.87,25) WHERE listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_listing_public(ARRAY[pg_temp.u(600)]))$zz$,
+  $zz$(pickup_identity_verified(pg_temp.u(50),current_date+900,'test','ref-50')->>'valid')::boolean$zz$,
+  $zz$(SELECT count(*)=2 FROM pickup_nearby(42.92,-78.87,25) WHERE listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$]);
+-- the fixed, taxed place
+INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status,title) VALUES
+ (pg_temp.u(610),pg_temp.u(50),pg_temp.u(21),40,'awaiting_payment',NULL,'pending_shipment','Pickup only'),
+ (pg_temp.u(611),pg_temp.u(50),pg_temp.u(21),40,'paid',NULL,'pending_shipment','No place fixed');
+SELECT pg_temp.check('the server-only tax place carries the full address for the tax service', ARRAY[
+  $zz$(SELECT r->>'address'='77 Elm Street' AND r->>'postal_code'='14216' AND r->>'state'='NY' FROM pickup_listing_tax_place(pg_temp.u(600)) r)$zz$,
+  $zz$pickup_listing_tax_place(pg_temp.u(602)) IS NULL$zz$]);
+SELECT pg_temp.check('pickup tax is accepted only as the tax service''s answer for the exact address, never an estimate', ARRAY[
+  $zz$pg_temp.fails(format($q$SELECT pickup_lock_place(pg_temp.u(610),%L,350,'state_table','x','US-NY')$q$, (SELECT id FROM pl)), '%must come from the tax service%')$zz$,
+  $zz$pg_temp.fails(format($q$SELECT pickup_lock_place(pg_temp.u(610),%L,350,'stripe_tax','','US-NY')$q$, (SELECT id FROM pl)), '%must come from the tax service%')$zz$,
+  $zz$pg_temp.fails(format($q$SELECT pickup_lock_place(pg_temp.u(610),%L,NULL,'stripe_tax','taxcalc_1','US-NY')$q$, (SELECT id FROM pl)), '%must come from the tax service%')$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_lock_place(pg_temp.u(610),pg_temp.place(pg_temp.u(10)),350,'stripe_tax','taxcalc_1','US-NY')$q$, '%does not belong to this seller%')$zz$]);
+SELECT pg_temp.check('before payment the place and tax can be fixed and corrected; a repeat changes nothing', ARRAY[
+  $zz$(SELECT NOT (pickup_lock_place(pg_temp.u(610),id,350,'stripe_tax','taxcalc_1','US-NY')->>'already')::boolean FROM pl)$zz$,
+  $zz$(SELECT (pickup_lock_place(pg_temp.u(610),id,350,'stripe_tax','taxcalc_1','US-NY')->>'already')::boolean FROM pl)$zz$,
+  $zz$(SELECT NOT (pickup_lock_place(pg_temp.u(610),id,353,'stripe_tax','taxcalc_2','US-NY')->>'already')::boolean FROM pl)$zz$,
+  $zz$(SELECT count(*)=1 AND bool_and(tax_cents=353 AND tax_reference='taxcalc_2' AND address='77 Elm Street') FROM order_pickup_places WHERE order_id=pg_temp.u(610))$zz$]);
+SELECT pg_temp.check('a paid pickup cannot start unless its place and tax were fixed before payment', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_begin(pg_temp.u(611),4000,80,'v1_2026',now())$q$, '%not fixed before payment%')$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM order_pickup_details WHERE order_id=pg_temp.u(611))$zz$]);
+UPDATE orders SET payment_status='paid' WHERE id=pg_temp.u(610);
+SELECT pickup_begin(pg_temp.u(610),4000,80,'v1_2026',now());
+SELECT pg_temp.check('after payment the place and its tax cannot be changed', ARRAY[
+  $zz$pg_temp.fails(format($q$SELECT pickup_lock_place(pg_temp.u(610),%L,0,'stripe_tax','taxcalc_3','US-PA')$q$, (SELECT id FROM pl)), '%fixed when the order was paid%')$zz$,
+  $zz$(SELECT tax_cents=353 AND tax_reference='taxcalc_2' FROM order_pickup_places WHERE order_id=pg_temp.u(610))$zz$]);
+SELECT pickup_place_save(pg_temp.u(50),(SELECT id FROM pl),'Shop','900 Moved Avenue','Erie','PA','16501','US',42.1292,-80.0851,'Downtown Erie, PA');
+CREATE TEMP TABLE a610 AS SELECT pickup_propose_appointment(pg_temp.u(610),pg_temp.u(50),now()+interval '2 days') id;
+SELECT pg_temp.check('the seller editing their saved place later does not move a paid order: same address, same tax', ARRAY[
+  $zz$(SELECT address='77 Elm Street, Buffalo NY 14216' AND latitude=42.9 AND longitude=-78.87 FROM order_pickup_appointments WHERE id=(SELECT id FROM a610))$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_propose_appointment(pg_temp.u(610),pg_temp.u(50),now()+interval '3 days',42.1292,-80.0851,'900 Moved Avenue')$q$, '%fixed when the order was paid%')$zz$,
+  $zz$(SELECT state='NY' AND postal_code='14216' AND tax_cents=353 FROM order_pickup_places WHERE order_id=pg_temp.u(610))$zz$,
+  $zz$(SELECT bool_and(area_label='Downtown Erie, PA') FROM pickup_listing_public(ARRAY[pg_temp.u(600),pg_temp.u(601)]))$zz$]);
+SELECT pg_temp.check('a place cannot be removed while pickup-only listings use it; removing it turns ship-or-pickup listings into shipping', ARRAY[
+  $zz$pg_temp.fails(format($q$SELECT pickup_place_archive(pg_temp.u(50),%L)$q$, (SELECT id FROM pl)), '%pickup-only listings still use this place%')$zz$,
+  $zz$(pickup_listing_set(pg_temp.u(50),pg_temp.u(600),'shipping',NULL)->>'mode')='shipping'$zz$,
+  $zz$(SELECT (pickup_place_archive(pg_temp.u(50),id)->>'listings_changed')::int=1 FROM pl)$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_listing_public(ARRAY[pg_temp.u(600),pg_temp.u(601)]))$zz$,
+  $zz$(SELECT address='77 Elm Street' FROM order_pickup_places WHERE order_id=pg_temp.u(610))$zz$]);
+SELECT pg_temp.check('no browser role can read a place, a listing option or a fixed place, or run any of these steps', ARRAY[
+  $zz$NOT has_table_privilege('authenticated','pickup_places','SELECT') AND NOT has_table_privilege('anon','pickup_places','SELECT') AND NOT has_table_privilege('authenticated','order_pickup_places','SELECT') AND NOT has_table_privilege('anon','listing_pickup_options','SELECT')$zz$,
+  $zz$NOT has_function_privilege('anon','pickup_nearby(double precision,double precision,integer,integer,integer)','EXECUTE') AND NOT has_function_privilege('authenticated','pickup_listing_tax_place(uuid)','EXECUTE') AND NOT has_function_privilege('authenticated','pickup_lock_place(uuid,uuid,bigint,text,text,text)','EXECUTE')$zz$]);
+UPDATE pickup_protection_settings SET enabled = false;
+SELECT pg_temp.check('while the programme is off: no pickup listing can be set, nothing shows nearby, shipping stays possible', ARRAY[
+  $zz$pg_temp.fails($q$SELECT pickup_listing_set(pg_temp.u(51),pg_temp.u(602),'both',pg_temp.place(pg_temp.u(51)))$q$, '%switched off%')$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_nearby(42.92,-78.87,100))$zz$,
+  $zz$pg_temp.fails($q$SELECT pickup_lock_place(pg_temp.u(611),pg_temp.place(pg_temp.u(50)),1,'stripe_tax','t','US-NY')$q$, '%switched off%')$zz$,
+  $zz$(pickup_listing_set(pg_temp.u(51),pg_temp.u(602),'shipping',NULL)->>'mode')='shipping'$zz$]);

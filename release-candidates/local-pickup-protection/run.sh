@@ -32,6 +32,7 @@ LC_ALL=C sort -o "$1" "$1"; }
 q -f $S/payout-isolated/harness.sql
 q -c "ALTER TABLE orders ADD COLUMN carrier text, ADD COLUMN shipping_amount numeric DEFAULT 0, ADD COLUMN label_transaction_id text, ADD COLUMN carrier_delivered_at timestamptz, ADD COLUMN payout_hold_reason text" 2>/dev/null || true
 q -c "ALTER TABLE profiles ADD COLUMN id_status text NOT NULL DEFAULT 'none'"
+q -c "CREATE TABLE IF NOT EXISTS public.listings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, title text)"
 q -f $S/payout-isolated/migration.sql >/dev/null
 q -f $S/envelope-release/migration.sql >/dev/null
 q -f ../local-pickup/schema.sql >/dev/null

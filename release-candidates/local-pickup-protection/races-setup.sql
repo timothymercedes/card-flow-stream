@@ -8,6 +8,7 @@ SELECT pg_temp.arrive(pg_temp.u(950), pg_temp.u(40)); SELECT pg_temp.arrive(pg_t
 SELECT pg_temp.arrive(pg_temp.u(951), pg_temp.u(40)); SELECT pg_temp.arrive(pg_temp.u(951), pg_temp.u(41));
 SELECT pickup_accept_item(pg_temp.u(950), pg_temp.u(41));
 INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status) VALUES (pg_temp.u(952),pg_temp.u(40),pg_temp.u(41),40,'paid',NULL,'pending_shipment'); -- paid, not begun
+SELECT pickup_lock_place(pg_temp.u(952), pg_temp.place(pg_temp.u(40)), 350, 'stripe_tax', 'taxcalc_race_952', 'US-NY');
 -- penalties: 960 seller owes $5 (as debt), 961 buyer penalty already collected ($12.50 -> $10.00 credit for member 41), 962 $5 to be collected in parts
 INSERT INTO pickup_penalties(id, order_id, responsible, responsible_id, affected_id, merchandise_cents, penalty_cents, refund_merchandise_cents, compensation_bps) VALUES
  (pg_temp.u(960), pg_temp.u(9960), 'seller', pg_temp.u(40), pg_temp.u(41), 10000, 500, 10000, 8000),

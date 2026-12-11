@@ -420,6 +420,26 @@ CREATE INDEX IF NOT EXISTS order_pickup_cases_order_idx ON public.order_pickup_c
 CREATE INDEX IF NOT EXISTS order_pickup_cases_open_idx ON public.order_pickup_cases(status, created_at) WHERE status IN ('awaiting_response','under_review');
 ALTER TABLE public.order_pickup_handoffs ADD COLUMN IF NOT EXISTS accepted_at timestamptz, ADD COLUMN IF NOT EXISTS code_expires_at timestamptz;
 
+-- A seller's private pickup locations. Only the area label is ever shown publicly; the address and coordinates stay on the server.
+CREATE TABLE IF NOT EXISTS public.pickup_places (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, label text, address text NOT NULL, city text NOT NULL,
+  state text NOT NULL, postal_code text NOT NULL, country text NOT NULL DEFAULT 'US', latitude double precision NOT NULL, longitude double precision NOT NULL,
+  area_label text NOT NULL, active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS pickup_places_seller_idx ON public.pickup_places(seller_id) WHERE active;
+-- How each listing can be received: shipping only (no row needed), pickup only, or both. Inventory stays the listing's own.
+CREATE TABLE IF NOT EXISTS public.listing_pickup_options (
+  listing_id uuid PRIMARY KEY, seller_id uuid NOT NULL, mode text NOT NULL CHECK (mode IN ('shipping','pickup','both')),
+  place_id uuid REFERENCES public.pickup_places(id), updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (mode = 'shipping' OR place_id IS NOT NULL));
+CREATE INDEX IF NOT EXISTS listing_pickup_options_place_idx ON public.listing_pickup_options(place_id) WHERE mode <> 'shipping';
+-- The meeting place fixed for one order before payment, with the sales tax the tax service answered for that exact address.
+-- It is a copy, so later edits to the seller's saved place can never change where this order is taxed or handed over.
+CREATE TABLE IF NOT EXISTS public.order_pickup_places (
+  order_id uuid PRIMARY KEY REFERENCES public.orders(id) ON DELETE RESTRICT, place_id uuid NOT NULL REFERENCES public.pickup_places(id), seller_id uuid NOT NULL,
+  address text NOT NULL, city text NOT NULL, state text NOT NULL, postal_code text NOT NULL, country text NOT NULL,
+  latitude double precision NOT NULL, longitude double precision NOT NULL,
+  tax_cents bigint NOT NULL CHECK (tax_cents >= 0), tax_provider text NOT NULL CHECK (tax_provider IN ('stripe_tax')), tax_reference text NOT NULL,
+  tax_jurisdiction text, locked_at timestamptz NOT NULL DEFAULT now());
 -- Extra reschedules that authorized staff approved for a legitimate reason (the one free reschedule each stays as it is).
 CREATE TABLE IF NOT EXISTS public.pickup_reschedule_grants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.order_pickup_details(order_id) ON DELETE RESTRICT,
@@ -529,6 +549,106 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
 CREATE OR REPLACE FUNCTION public.pickup_live_checked(_appointment uuid, _user uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   SELECT EXISTS (SELECT 1 FROM public.order_pickup_events e WHERE e.appointment_id = _appointment AND e.user_id = _user AND e.kind = 'liveness') $function$;
+-- Seller saves or edits one of their own pickup locations (United States only: that is where pickup sales tax can be worked out).
+CREATE OR REPLACE FUNCTION public.pickup_place_save(_seller uuid, _id uuid, _label text, _address text, _city text, _state text, _postal_code text, _country text,
+  _lat double precision, _lng double precision, _area_label text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _out uuid;
+BEGIN
+  IF _seller IS NULL THEN RAISE EXCEPTION 'a seller is required'; END IF;
+  IF COALESCE(btrim(_address),'') = '' OR COALESCE(btrim(_city),'') = '' OR COALESCE(btrim(_area_label),'') = '' THEN RAISE EXCEPTION 'the address, city and public area are required'; END IF;
+  IF upper(COALESCE(btrim(_country),'')) <> 'US' THEN RAISE EXCEPTION 'local pickup is available in the United States only'; END IF;
+  IF COALESCE(btrim(_state),'') !~ '^[A-Za-z]{2}$' OR COALESCE(btrim(_postal_code),'') !~ '^[0-9]{5}(-[0-9]{4})?$' THEN RAISE EXCEPTION 'a two-letter state and a ZIP code are required'; END IF;
+  IF _lat IS NULL OR _lng IS NULL OR _lat NOT BETWEEN -90 AND 90 OR _lng NOT BETWEEN -180 AND 180 THEN RAISE EXCEPTION 'the map position is required'; END IF;
+  IF position(lower(btrim(_address)) IN lower(_area_label)) > 0 THEN RAISE EXCEPTION 'the public area must not contain the address'; END IF;
+  IF _id IS NULL THEN
+    INSERT INTO public.pickup_places(seller_id, label, address, city, state, postal_code, country, latitude, longitude, area_label)
+    VALUES (_seller, NULLIF(btrim(_label),''), btrim(_address), btrim(_city), upper(btrim(_state)), btrim(_postal_code), 'US', _lat, _lng, btrim(_area_label)) RETURNING id INTO _out;
+  ELSE
+    UPDATE public.pickup_places SET label = NULLIF(btrim(_label),''), address = btrim(_address), city = btrim(_city), state = upper(btrim(_state)),
+      postal_code = btrim(_postal_code), latitude = _lat, longitude = _lng, area_label = btrim(_area_label), updated_at = now()
+    WHERE id = _id AND seller_id = _seller AND active RETURNING id INTO _out;
+    IF _out IS NULL THEN RAISE EXCEPTION 'place not found'; END IF;
+  END IF;
+  RETURN _out;
+END $function$;
+-- Removing a place takes pickup off the listings that used it; orders already fixed to it keep their own copy.
+CREATE OR REPLACE FUNCTION public.pickup_place_archive(_seller uuid, _id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _n integer;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.pickup_places WHERE id = _id AND seller_id = _seller AND active) THEN RAISE EXCEPTION 'place not found'; END IF;
+  IF EXISTS (SELECT 1 FROM public.listing_pickup_options WHERE place_id = _id AND mode = 'pickup') THEN
+    RAISE EXCEPTION 'pickup-only listings still use this place: move or end them first'; END IF;
+  UPDATE public.pickup_places SET active = false, updated_at = now() WHERE id = _id;
+  UPDATE public.listing_pickup_options SET mode = 'shipping', place_id = NULL, updated_at = now() WHERE place_id = _id AND mode = 'both';
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  RETURN jsonb_build_object('listings_changed', _n);
+END $function$;
+-- Seller chooses how one of their own listings can be received. Refused while the programme is off or the seller cannot use pickup.
+CREATE OR REPLACE FUNCTION public.pickup_listing_set(_seller uuid, _listing_id uuid, _mode text, _place_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  IF _mode IS NULL OR _mode NOT IN ('shipping','pickup','both') THEN RAISE EXCEPTION 'choose shipping, pickup or both'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.listings l WHERE l.id = _listing_id AND l.seller_id = _seller) THEN RAISE EXCEPTION 'listing not found'; END IF;
+  IF _mode = 'shipping' THEN
+    DELETE FROM public.listing_pickup_options WHERE listing_id = _listing_id;
+    RETURN jsonb_build_object('mode', 'shipping');
+  END IF;
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
+  IF NOT public.pickup_identity_valid(_seller) THEN RAISE EXCEPTION 'identity verification is required'; END IF;
+  IF public.pickup_suspended(_seller) THEN RAISE EXCEPTION 'local pickup is suspended on this account'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pickup_places p WHERE p.id = _place_id AND p.seller_id = _seller AND p.active) THEN RAISE EXCEPTION 'choose one of your pickup places'; END IF;
+  INSERT INTO public.listing_pickup_options(listing_id, seller_id, mode, place_id) VALUES (_listing_id, _seller, _mode, _place_id)
+  ON CONFLICT (listing_id) DO UPDATE SET mode = EXCLUDED.mode, place_id = EXCLUDED.place_id, seller_id = EXCLUDED.seller_id, updated_at = now();
+  RETURN jsonb_build_object('mode', _mode);
+END $function$;
+-- What a shopper may know about a listing's pickup: the mode and the public area. Never the address or the map position.
+CREATE OR REPLACE FUNCTION public.pickup_listing_public(_listing_ids uuid[])
+RETURNS TABLE(listing_id uuid, mode text, area_label text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT o.listing_id, o.mode, p.area_label FROM public.listing_pickup_options o JOIN public.pickup_places p ON p.id = o.place_id AND p.active
+  WHERE o.listing_id = ANY(_listing_ids) AND o.mode <> 'shipping' AND public.pickup_programme_enabled()
+    AND public.pickup_identity_valid(o.seller_id) AND NOT public.pickup_suspended(o.seller_id) $function$;
+-- Explore Nearby: listings with pickup within a distance of a point. Distance is rounded up to whole miles so a place cannot be pinpointed.
+CREATE OR REPLACE FUNCTION public.pickup_nearby(_lat double precision, _lng double precision, _radius_miles integer, _limit integer DEFAULT 24, _offset integer DEFAULT 0)
+RETURNS TABLE(listing_id uuid, mode text, area_label text, distance_miles integer) LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT x.listing_id, x.mode, x.area_label, GREATEST(1, ceil(x.ft / 5280.0))::integer FROM (
+    SELECT o.listing_id, o.mode, p.area_label, public.pickup_distance_ft(_lat, _lng, p.latitude, p.longitude) ft
+    FROM public.listing_pickup_options o JOIN public.pickup_places p ON p.id = o.place_id AND p.active
+    WHERE o.mode <> 'shipping' AND public.pickup_programme_enabled() AND _lat IS NOT NULL AND _lng IS NOT NULL
+      AND public.pickup_identity_valid(o.seller_id) AND NOT public.pickup_suspended(o.seller_id)) x
+  WHERE x.ft <= LEAST(GREATEST(COALESCE(_radius_miles, 25), 1), 100) * 5280.0
+  ORDER BY ceil(x.ft / 5280.0), x.listing_id LIMIT LEAST(GREATEST(COALESCE(_limit, 24), 1), 60) OFFSET GREATEST(COALESCE(_offset, 0), 0) $function$;
+-- The address the server must send to the tax service for a listing's pickup, for trusted checkout code only. Never returned to a browser.
+CREATE OR REPLACE FUNCTION public.pickup_listing_tax_place(_listing_id uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT jsonb_build_object('place_id', p.id, 'address', p.address, 'city', p.city, 'state', p.state, 'postal_code', p.postal_code, 'country', p.country)
+  FROM public.listing_pickup_options o JOIN public.pickup_places p ON p.id = o.place_id AND p.active WHERE o.listing_id = _listing_id AND o.mode <> 'shipping' $function$;
+-- Trusted checkout code fixes the meeting place and the tax answered for that exact address BEFORE payment.
+-- Only the tax service's own answer is accepted (never a state or ZIP estimate). Once the order is paid the place cannot change.
+CREATE OR REPLACE FUNCTION public.pickup_lock_place(_order_id uuid, _place_id uuid, _tax_cents bigint, _tax_provider text, _tax_reference text, _tax_jurisdiction text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE o public.orders%ROWTYPE; p public.pickup_places%ROWTYPE; x public.order_pickup_places%ROWTYPE;
+BEGIN
+  IF NOT public.pickup_programme_enabled() THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
+  SELECT * INTO o FROM public.orders WHERE id = _order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF _tax_provider IS DISTINCT FROM 'stripe_tax' OR COALESCE(btrim(_tax_reference),'') = '' OR COALESCE(_tax_cents,-1) < 0 THEN
+    RAISE EXCEPTION 'pickup sales tax must come from the tax service for the exact address'; END IF;
+  SELECT * INTO p FROM public.pickup_places WHERE id = _place_id AND seller_id = o.seller_id AND active;
+  IF NOT FOUND THEN RAISE EXCEPTION 'the pickup place does not belong to this seller'; END IF;
+  SELECT * INTO x FROM public.order_pickup_places WHERE order_id = _order_id;
+  IF FOUND THEN
+    IF x.place_id = _place_id AND x.tax_cents = _tax_cents AND x.tax_reference = _tax_reference THEN RETURN jsonb_build_object('already', true); END IF;
+    IF o.payment_status = 'paid' OR EXISTS (SELECT 1 FROM public.order_pickup_details WHERE order_id = _order_id) THEN
+      RAISE EXCEPTION 'the meeting place was fixed when the order was paid'; END IF;
+    DELETE FROM public.order_pickup_places WHERE order_id = _order_id;
+  END IF;
+  INSERT INTO public.order_pickup_places(order_id, place_id, seller_id, address, city, state, postal_code, country, latitude, longitude, tax_cents, tax_provider, tax_reference, tax_jurisdiction)
+  VALUES (_order_id, p.id, p.seller_id, p.address, p.city, p.state, p.postal_code, p.country, p.latitude, p.longitude, _tax_cents, _tax_provider, _tax_reference, NULLIF(btrim(_tax_jurisdiction),''));
+  RETURN jsonb_build_object('already', false);
+END $function$;
+
 CREATE OR REPLACE FUNCTION public.pickup_window_close(_appointment public.order_pickup_appointments) RETURNS timestamptz
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   SELECT _appointment.starts_at + make_interval(mins => s.grace_minutes + CASE WHEN _appointment.coordination_extended_at IS NOT NULL THEN s.coordination_minutes ELSE 0 END)
@@ -549,6 +669,7 @@ BEGIN
   IF COALESCE(btrim(_policy_version),'') = '' OR _accepted_at IS NULL THEN RAISE EXCEPTION 'the pickup policy was not accepted'; END IF;
   IF NOT public.pickup_identity_valid(o.buyer_id) OR NOT public.pickup_identity_valid(o.seller_id) THEN RAISE EXCEPTION 'identity verification is required'; END IF;
   IF public.pickup_suspended(o.buyer_id) OR public.pickup_suspended(o.seller_id) THEN RAISE EXCEPTION 'local pickup is suspended for a participant'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.order_pickup_places WHERE order_id = o.id) THEN RAISE EXCEPTION 'the pickup place and its sales tax were not fixed before payment'; END IF;
   PERFORM public.register_pickup_order(o.id);
   INSERT INTO public.order_pickup_details(order_id, merchandise_cents, protection_fee_cents, policy_version, policy_accepted_at, deadline_at, max_deadline_at)
   VALUES (o.id, _merchandise_cents, _fee_cents, _policy_version, _accepted_at, now() + make_interval(days => s.schedule_days), now() + make_interval(days => s.max_extension_days))
@@ -577,7 +698,7 @@ END $function$;
 CREATE OR REPLACE FUNCTION public.pickup_propose_appointment(_order_id uuid, _user uuid, _starts_at timestamptz, _lat double precision DEFAULT NULL, _lng double precision DEFAULT NULL, _address text DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; h public.order_pickup_handoffs%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
-  s public.pickup_protection_settings%ROWTYPE; _last timestamptz; _id uuid; _used integer;
+  s public.pickup_protection_settings%ROWTYPE; _last timestamptz; _id uuid; x public.order_pickup_places%ROWTYPE;
 BEGIN
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO o FROM public.orders WHERE id = _order_id;
@@ -591,8 +712,13 @@ BEGIN
   _last := CASE WHEN d.buyer_extension_at IS NOT NULL AND d.seller_extension_at IS NOT NULL THEN d.max_deadline_at ELSE d.deadline_at END;
   IF _starts_at IS NULL OR _starts_at <= now() THEN RAISE EXCEPTION 'choose a time in the future'; END IF;
   IF _starts_at > _last THEN RAISE EXCEPTION 'the pickup must happen before the deadline'; END IF;
-  IF _user = o.seller_id AND (_lat IS NULL OR _lng IS NULL OR COALESCE(btrim(_address),'') = '') THEN RAISE EXCEPTION 'the seller must give the meeting place'; END IF;
   IF _user = o.buyer_id AND (_lat IS NOT NULL OR _lng IS NOT NULL OR _address IS NOT NULL) THEN RAISE EXCEPTION 'only the seller sets the meeting place'; END IF;
+  -- The meeting place is the one fixed (and taxed) before payment. A seller who names another place is refused.
+  SELECT * INTO x FROM public.order_pickup_places WHERE order_id = _order_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'the meeting place is missing'; END IF;
+  IF _lat IS NOT NULL AND _lng IS NOT NULL AND public.pickup_distance_ft(_lat, _lng, x.latitude, x.longitude) > 100 THEN
+    RAISE EXCEPTION 'the meeting place was fixed when the order was paid'; END IF;
+  IF _user = o.seller_id THEN _lat := x.latitude; _lng := x.longitude; _address := x.address || ', ' || x.city || ' ' || x.state || ' ' || x.postal_code; END IF;
   SELECT * INTO c FROM public.order_pickup_appointments WHERE order_id = _order_id AND status = 'confirmed';
   IF FOUND THEN
     PERFORM public.pickup_reschedule_basis(_order_id, _user, _user = o.buyer_id, c.starts_at);
@@ -607,7 +733,7 @@ END $function$;
 CREATE OR REPLACE FUNCTION public.pickup_answer_appointment(_appointment uuid, _user uuid, _accept boolean, _lat double precision DEFAULT NULL, _lng double precision DEFAULT NULL, _address text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE a public.order_pickup_appointments%ROWTYPE; o public.orders%ROWTYPE; d public.order_pickup_details%ROWTYPE; c public.order_pickup_appointments%ROWTYPE;
-  s public.pickup_protection_settings%ROWTYPE; _g uuid;
+  s public.pickup_protection_settings%ROWTYPE; _g uuid; x public.order_pickup_places%ROWTYPE;
 BEGIN
   SELECT * INTO s FROM public.pickup_protection_settings;
   SELECT * INTO a FROM public.order_pickup_appointments WHERE id = _appointment;
@@ -624,11 +750,13 @@ BEGIN
     RETURN jsonb_build_object('confirmed', false);
   END IF;
   IF a.starts_at <= now() THEN RAISE EXCEPTION 'that time has passed'; END IF;
-  IF _user = o.seller_id THEN
-    IF _lat IS NULL OR _lng IS NULL OR COALESCE(btrim(_address),'') = '' THEN RAISE EXCEPTION 'the seller must give the meeting place'; END IF;
-    UPDATE public.order_pickup_appointments SET latitude = _lat, longitude = _lng, address = btrim(_address) WHERE id = _appointment;
-  ELSIF a.latitude IS NULL OR a.longitude IS NULL OR a.address IS NULL THEN RAISE EXCEPTION 'the meeting place is missing';
-  END IF;
+  SELECT * INTO x FROM public.order_pickup_places WHERE order_id = a.order_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'the meeting place is missing'; END IF;
+  IF _user = o.buyer_id AND (_lat IS NOT NULL OR _lng IS NOT NULL OR _address IS NOT NULL) THEN RAISE EXCEPTION 'only the seller sets the meeting place'; END IF;
+  IF _lat IS NOT NULL AND _lng IS NOT NULL AND public.pickup_distance_ft(_lat, _lng, x.latitude, x.longitude) > 100 THEN
+    RAISE EXCEPTION 'the meeting place was fixed when the order was paid'; END IF;
+  UPDATE public.order_pickup_appointments SET latitude = x.latitude, longitude = x.longitude,
+    address = x.address || ', ' || x.city || ' ' || x.state || ' ' || x.postal_code WHERE id = _appointment;
   SELECT * INTO c FROM public.order_pickup_appointments WHERE order_id = a.order_id AND status = 'confirmed' FOR UPDATE;
   IF FOUND THEN
     _g := public.pickup_reschedule_basis(a.order_id, a.proposed_by, a.proposed_by = o.buyer_id, c.starts_at);
@@ -1068,7 +1196,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
 DO $do$ DECLARE t text; f record; BEGIN
   FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
     'verification_fund_ledger','pickup_penalties','pickup_penalty_collections','seller_debts','seller_debt_recoveries','seller_verification_fees','pickup_strikes',
-    'pickup_suspensions','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
+    'pickup_suspensions','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
     EXECUTE format('GRANT ALL ON public.%I TO service_role', t);
