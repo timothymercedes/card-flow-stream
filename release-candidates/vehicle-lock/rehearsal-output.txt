@@ -1,0 +1,108 @@
+PASS   1  the package applies twice without error
+PASS   2  no existing column or function was changed by the package
+PASS   3  example: "2015 Honda Civic" in automotive is a vehicle
+PASS   4  example: "2015 Honda Civic EX for sale" in automotive is a vehicle
+PASS   5  example: "2018 Ford F-150 XLT 82,000 miles" in electronics is a vehicle
+PASS   6  example: "Harley Davidson Sportster" in collectibles is a vehicle
+PASS   7  example: "2019 Polaris RZR side by side" in tools is a vehicle
+PASS   8  example: "Camper for the family" in home is a vehicle
+PASS   9  example: "2021 travel trailer sleeps six" in sports_outdoors is a vehicle
+PASS  10  example: "2012 Freightliner box truck 210k miles" in business is a vehicle
+PASS  11  example: "Toyota Camry" in automotive is a vehicle
+PASS  12  example: "2008 Yamaha R6 motorcycle" in fashion is a vehicle
+PASS  13  example: "Front bumper for 2015 Honda Civic" in automotive is not a vehicle
+PASS  14  example: "Set of 4 wheels 18 inch fits 2019 Ford Mustang" in automotive is not a vehicle
+PASS  15  example: "Michelin tires 225/45R17" in automotive is not a vehicle
+PASS  16  example: "2015 Honda Civic engine 60,000 miles" in automotive is not a vehicle
+PASS  17  example: "Car wax and detailing cleaner" in automotive is not a vehicle
+PASS  18  example: "Motorcycle helmet 2023 size L" in automotive is not a vehicle
+PASS  19  example: "Dash cam for trucks" in automotive is not a vehicle
+PASS  20  example: "Hot Wheels 1969 Ford Mustang" in collectibles is not a vehicle
+PASS  21  example: "1999 Pokemon Charizard card" in collectibles is not a vehicle
+PASS  22  example: "2020 laptop 16GB RAM" in electronics is not a vehicle
+PASS  23  example: "2019 Yamaha acoustic guitar" in music is not a vehicle
+PASS  24  example: "Ford Racing video game 2004" in gaming is not a vehicle
+PASS  25  example: "Camping tent 2022" in sports_outdoors is not a vehicle
+PASS  26  example: "Milwaukee impact wrench" in tools is not a vehicle
+PASS  27  example: "Harley Davidson leather jacket" in fashion is not a vehicle
+PASS  28  example: "Truck bed toolbox" in home is not a vehicle
+PASS  29  example: "Diecast 2020 Chevrolet Corvette 1:24" in collectibles is not a vehicle
+PASS  30  example: "Tesla wall charger 2022" in electronics is not a vehicle
+PASS  31  example: "2016 Jeep Wrangler 40,000 miles" in automotive is a vehicle
+PASS  32  example: "Front bumper" in automotive is not a vehicle
+PASS  33  example: "Great deal" in automotive is a vehicle
+PASS  34  the lock is on by default
+PASS  35  a seller lists an automotive part
+PASS  36  a seller lists wheels
+PASS  37  a seller lists detailing supplies
+PASS  38  electronics are unaffected
+PASS  39  trading cards are unaffected
+PASS  40  a listing with no department is unaffected
+PASS  41  a part can be edited and repriced
+PASS  42  a car listing is refused
+PASS  43  each vehicle subcategory is refused
+PASS  44  the Cars & SUVs subcategory counts as a vehicle
+PASS  45  the Trucks subcategory counts as a vehicle
+PASS  46  the Motorcycles subcategory counts as a vehicle
+PASS  47  the ATVs & UTVs subcategory counts as a vehicle
+PASS  48  the RVs & Campers subcategory counts as a vehicle
+PASS  49  the Commercial Vehicles subcategory counts as a vehicle
+PASS  50  the Trailers & Other Vehicles subcategory counts as a vehicle
+PASS  51  the Vehicles subcategory counts as a vehicle
+PASS  52  the Parts subcategory stays open
+PASS  53  the Tires & Wheels subcategory stays open
+PASS  54  the Automotive Electronics subcategory stays open
+PASS  55  the Tools subcategory stays open
+PASS  56  the Detailing Supplies subcategory stays open
+PASS  57  the Accessories subcategory stays open
+PASS  58  a vehicle hidden under Parts by its details is refused
+PASS  59  a vehicle hidden under Parts by its title is refused
+PASS  60  a vehicle hidden in Electronics is refused
+PASS  61  a vehicle described only in the description is refused
+PASS  62  the server is refused as well
+PASS  63  a part cannot be turned into a vehicle afterwards
+PASS  64  the earlier vehicle listing is still there
+PASS  65  it cannot be repriced
+PASS  66  it can be hidden
+PASS  67  it cannot be made public again
+PASS  68  it can be closed
+PASS  69  it cannot be reopened
+PASS  70  no bid on a vehicle
+PASS  71  no offer on a vehicle
+PASS  72  no vehicle in a cart
+PASS  73  no new order for a vehicle
+PASS  74  no promotion for a vehicle
+PASS  75  a bid on tires goes through
+PASS  76  an offer on tires goes through
+PASS  77  tires go in a cart
+PASS  78  an order for tires is created
+PASS  79  an order with no listing (a live sale) is created
+PASS  80  the earlier vehicle order can still be resolved
+PASS  81  a vehicle cannot be queued in an automotive show
+PASS  82  a vehicle cannot be queued in any other show
+PASS  83  wheels can be queued in an automotive show
+PASS  84  a card can be queued
+PASS  85  a queued item cannot be renamed into a vehicle
+PASS  86  a queued item still runs (status changes pass)
+PASS  87  a vehicle kept in the Vault is not open to offers or trades
+PASS  88  a part kept in the Vault stays open to offers
+PASS  89  a card kept in the Vault stays open to trades
+PASS  90  a member cannot read the Owner control
+PASS  91  an administrator cannot switch vehicles on
+PASS  92  a visitor cannot switch vehicles on
+PASS  93  a member cannot write the switch directly
+PASS  94  the Owner sees the earlier vehicle listing and its order
+PASS  95  the Owner must type the confirmation
+PASS  96  the Owner must give a reason
+PASS  97  still locked after the refused attempts
+PASS  98  the Owner switches vehicles on
+PASS  99  a car listing is then accepted
+PASS 100  the Owner switches vehicles off again
+PASS 101  both changes are in the history
+PASS 102  a car listing is refused again
+PASS 103  no offer on the car listed while open
+PASS 104  guards removed: the listing table accepts a vehicle again
+PASS 105  guards removed: the switch and its history are kept
+PASS 106  guards removed: no record was deleted
+PASS 107  guards restored: a car listing is refused again
+ALL 107 CHECKS PASSED

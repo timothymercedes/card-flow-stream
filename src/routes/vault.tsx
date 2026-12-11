@@ -22,6 +22,8 @@ import { AppShell } from "@/components/AppShell";
 import { VaultItemAudience } from "@/components/VaultItemAudience";
 import { Trash2, Plus, Camera, Tag, Pencil, X, DollarSign, Lock, Users, UserCheck, Globe, Search, Mic, MicOff, ArrowLeft, LayoutGrid, Grid3x3, List, Rows, AlertTriangle, Layers, History, ShieldCheck, Flag, Image as ImageIcon, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { readsAsVehicle, vehicleLockMessage, VEHICLE_COMING_SOON } from "@/lib/vehicleLock";
+import { readVehicleSalesOpen } from "@/hooks/useVehicleSales";
 import { categoryToGameId } from "@/lib/scannerGame";
 const CardScanner = lazy(() => import("@/components/CardScanner").then(m => ({ default: m.CardScanner })));
 import { WatchTutorial } from "@/components/WatchTutorial";
@@ -2050,6 +2052,7 @@ function Vault() {
     const photoErr = validateSellerPhotos(opts.photos);
     if (photoErr) return toast.error(photoErr);
     if (!opts.buy_now && !opts.auction && !opts.offer) return toast.error("Pick at least one sale type");
+    if (!(await readVehicleSalesOpen()) && readsAsVehicle({ department: card.category, title: card.name, description: opts.description ?? null })) return toast.error(VEHICLE_COMING_SOON.seller);
     if (opts.buy_now && opts.price <= 0) return toast.error("Set a Buy Now price");
     if (opts.auction && opts.price <= 0) return toast.error("Set a starting bid");
 
@@ -2082,11 +2085,11 @@ function Vault() {
       vault_card_id: card.id,
     }).select().single();
     if (error) {
-      const msg = /duplicate|unique/i.test(error.message)
+      const msg = vehicleLockMessage(error) ?? (/duplicate|unique/i.test(error.message)
         ? "This vault card already has an active listing. Edit or remove the existing listing first."
         : /image|url/i.test(error.message)
           ? "Photo upload didn't save. Please re-upload your sale photos and try again."
-          : error.message;
+          : error.message);
       return toast.error(msg);
     }
     // Local pickup is the seller's own choice for this one listing; nothing is switched on automatically.

@@ -1,4 +1,5 @@
 import { validateVehicleDetails } from './vehicleListing';
+import { isVehicleSubcategory, VEHICLE_ONLY_DETAILS } from './vehicleLock';
 export const MARKET_DEPARTMENTS = [
   { value: 'automotive', label: 'Automotive', emoji: '🚘' },
   { value: 'electronics', label: 'Electronics', emoji: '💻' },
@@ -17,15 +18,22 @@ export const GENERAL_CONDITIONS = ['New', 'Like new', 'Good', 'Fair', 'For parts
 export function listingDepartment(listing: { department?: string | null; category?: string | null }) {
   return listing.department || (MARKET_DEPARTMENTS.find(d => d.value !== 'collectibles' && d.value === listing.category)?.value ?? 'collectibles');
 }
-export function detailFields(department: string) {
-  if (department === 'automotive') return ['make', 'model', 'year', 'mileage', 'location'];
+/** True when automotive details describe a complete vehicle rather than a part or accessory. */
+export function describesVehicle(details: ProductDetails) {
+  return isVehicleSubcategory(details['type']) || VEHICLE_ONLY_DETAILS.some(k => (details[k] ?? '').trim() !== '');
+}
+/** Detail fields per department. Automotive parts use brand, part number and fitment; only complete vehicles (type) use vehicle fields. */
+export function detailFields(department: string, type?: string) {
+  if (department === 'automotive') return isVehicleSubcategory(type) ? ['make', 'model', 'year', 'mileage', 'location'] : ['brand', 'part_number', 'fits'];
   if (department === 'electronics') return ['brand', 'model'];
   if (department === 'tools') return ['brand', 'type'];
   if (department === 'collectibles') return ['grading_company', 'grade'];
   return ['brand', 'model'];
 }
-export function filterFields(department: string) {
-  return department === 'all' ? ['brand'] : detailFields(department).map(f => f === 'mileage' ? 'max_mileage' : f);
+/** Search filters per department; vehicle filters appear only once the Owner has opened vehicle sales. */
+export function filterFields(department: string, vehiclesOpen = false) {
+  if (department === 'automotive') return vehiclesOpen ? ['make', 'model', 'year', 'max_mileage', 'location'] : ['brand'];
+  return department === 'all' ? ['brand'] : detailFields(department);
 }
 export function retainCommonFilters(filters: ProductDetails) {
   return Object.fromEntries(Object.entries(filters).filter(([k]) => ['min_price','max_price','brand','kind','sort','sale_format'].includes(k)));
@@ -41,12 +49,12 @@ export function validateProductDetails(details: ProductDetails, department?: str
     if (value.length > 200) return `${key.replaceAll('_', ' ')} must be at most 200 characters`;
     if (['year','mileage'].includes(key) && value && (!/^\d+$/.test(value) || Number(value) < 0)) return `Enter a valid ${key}`;
   }
-  if (department === 'automotive') return validateVehicleDetails(details);
+  if (department === 'automotive' && describesVehicle(details)) return validateVehicleDetails(details);
   return null;
 }
 /** The detail that names who made the product: the make for vehicles, the brand for everything else; none for collectibles. */
-export function makerField(department: string): 'make' | 'brand' | null {
-  return department === 'collectibles' ? null : department === 'automotive' ? 'make' : 'brand';
+export function makerField(department: string, type?: string): 'make' | 'brand' | null {
+  return department === 'collectibles' ? null : department === 'automotive' && isVehicleSubcategory(type) ? 'make' : 'brand';
 }
 /** Honest answers a seller may give when a product has no brand or it is not known. */
 export const NO_BRAND_CHOICES = ['Unbranded', 'Unknown'] as const;
@@ -62,7 +70,7 @@ export function cleanSearchTags(value: string): string {
 export function classificationProblem(department: string, category: string, details: ProductDetails): string | null {
   if (department === 'collectibles') return category ? null : 'Pick a category';
   if (!details['type']) return 'Pick a subcategory';
-  const maker = makerField(department);
+  const maker = makerField(department, details['type']);
   if (maker && !(details[maker] ?? '').trim()) return maker === 'make' ? 'Add the make' : 'Add a brand, or choose Unbranded or Unknown';
   return null;
 }

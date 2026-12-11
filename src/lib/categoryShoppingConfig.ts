@@ -1,8 +1,9 @@
 import { MARKET_DEPARTMENTS, type ProductDetails } from './marketplaceDepartments';
 import { LISTING_CATEGORIES } from './listingCategories';
+import { AUTO_PART_SUBCATEGORIES, VEHICLE_SUBCATEGORIES, isVehicleSubcategory } from './vehicleLock';
 
 const content: Record<string, { slug: string; description: string; subcategories: string[] }> = {
-  automotive: { slug: 'automotive', description: 'Vehicles, parts and accessories.', subcategories: ['Vehicles', 'Parts', 'Accessories', 'Tires & Wheels'] },
+  automotive: { slug: 'automotive', description: 'Parts, tires, wheels, tools and accessories. Vehicles are coming soon.', subcategories: [...AUTO_PART_SUBCATEGORIES, ...VEHICLE_SUBCATEGORIES] },
   electronics: { slug: 'electronics', description: 'Phones, computers, cameras and everyday technology.', subcategories: ['Phones', 'Computers', 'TVs', 'Cameras', 'Audio', 'Accessories'] },
   collectibles: { slug: 'collectibles', description: 'Trading cards, rare finds and collectibles for your next discovery.', subcategories: [] },
   fashion: { slug: 'fashion', description: 'Clothing, sneakers and accessories with individual style.', subcategories: ['Clothing', 'Sneakers', 'Shoes', 'Bags', 'Accessories'] },
@@ -21,8 +22,9 @@ export const SHOPPING_DEPARTMENTS = order.flatMap(value => {
   const config = content[value];
   if (!base || !config) return [];
   return [{ ...base, ...config, canList: value !== 'garden_outdoors', subcategories: value === 'collectibles'
-    ? LISTING_CATEGORIES.map(c => ({ value: c.value, label: c.label }))
-    : config.subcategories.map(label => ({ value: label, label })) }];
+    ? LISTING_CATEGORIES.map(c => ({ value: c.value, label: c.label, vehicle: false }))
+    // vehicle: a complete-vehicle subcategory, shown as Coming Soon until the Owner opens vehicle sales.
+    : config.subcategories.map(label => ({ value: label, label, vehicle: value === 'automotive' && isVehicleSubcategory(label) })) }];
 });
 
 export function shoppingDepartment(slug: string) {

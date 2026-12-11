@@ -24,6 +24,8 @@ import {
   EDITOR_SECTIONS, FULFILLMENT_LABEL, LISTING_DURATIONS, emptyListingForm, formFromListing, isFormEmpty, listingInsertRow, listingLocks,
   listingUpdateRow, validateListingForm, type CardCondition, type EditorSection, type Fulfillment, type ListingForm, type ListingRow, type ShipMode, type ShipPreset,
 } from "@/lib/listingEditor";
+import { vehicleLockMessage } from "@/lib/vehicleLock";
+import { useVehicleSales } from "@/hooks/useVehicleSales";
 
 const CardScanner = lazy(() => import("@/components/CardScanner").then((m) => ({ default: m.CardScanner })));
 const NO_FILES: never[] = [];
@@ -74,6 +76,7 @@ type Place = { id: string; label: string | null; areaLabel: string; city: string
  */
 export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mode: "create" | "edit"; listing?: ListingRow; userId: string; isSeller: boolean; onSaved?: () => void }) {
   const nav = useNavigate();
+  const vehiclesOpen = useVehicleSales();
   const screenListing = useServerFn(screenListingFn), estimatePkg = useServerFn(estimatePackage);
   const readPlaces = useServerFn(getPickupPlacesFn), readPickup = useServerFn(getListingPickupFn), savePickup = useServerFn(setListingPickupFn);
   const initial = useMemo(() => (listing ? formFromListing(listing) : emptyListingForm()), [listing?.id]);
@@ -194,7 +197,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
   }
   const goTo = (id: EditorSection) => { setActive(id); document.getElementById(`listing-${id}`)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
 
-  const context = { mode, ...(locks ? { locks } : {}), tradeCardIds: tradeCards.map((c) => c.id), pickupOpen: !!pickup?.open, pickupPlaceIds: pickup?.places.map((p) => p.id) ?? [] };
+  const context = { mode, ...(locks ? { locks } : {}), tradeCardIds: tradeCards.map((c) => c.id), pickupOpen: !!pickup?.open, pickupPlaceIds: pickup?.places.map((p) => p.id) ?? [], vehiclesOpen };
   const done: Record<EditorSection, boolean> = {
     details: !!f.title.trim() && !!f.desc.trim() && (cards ? !!f.condition : !!f.productDetails["condition"]),
     photos: f.photos.length >= 2,
@@ -221,7 +224,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
       if (mode === "create") {
         if (!isSeller) await supabase.from("profiles").update({ is_seller: true }).eq("id", userId);
         const { data: created, error } = await supabase.from("listings").insert(listingInsertRow(f, userId, isCard) as never).select("id").single();
-        if (error || !created) { toast.error(/image/i.test(error?.message ?? "") ? "Photo upload didn't save. Please re-upload your photos and try again." : error?.message ?? "The listing could not be saved."); return; }
+        if (error || !created) { toast.error(vehicleLockMessage(error) ?? (/image/i.test(error?.message ?? "") ? "Photo upload didn't save. Please re-upload your photos and try again." : error?.message ?? "The listing could not be saved.")); return; }
         await deviceDraft.clear();
         const pickupOk = await applyPickup(created.id);
         if (kind === "draft") toast.success("Draft saved. Publish it from My Listings when you're ready.");
@@ -238,7 +241,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
       }
       if (!listing || !locks) return;
       const { error } = await supabase.from("listings").update(listingUpdateRow(f, listing, isCard, locks) as never).eq("id", listing.id);
-      if (error) { toast.error(error.message); return; }
+      if (error) { toast.error(vehicleLockMessage(error) ?? error.message); return; }
       const pickupOk = await applyPickup(listing.id);
       if (!pickupOk) toast.error("Your changes were saved, but the pickup choice could not be. Check Delivery and save again.");
       if (kind === "publish" && pickupOk) {

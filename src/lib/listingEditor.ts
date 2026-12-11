@@ -1,6 +1,7 @@
 // Shared rules for the Create and Edit Listing editor (pure, client-safe). The database still refuses
 // anything a protected listing may not change; these rules decide what the editor offers and saves.
 import type { ProductDetails } from "./marketplaceDepartments";
+import { vehicleLockProblem } from "./vehicleLock";
 import { classificationProblem, listingDepartment, validateProductDetails } from "./marketplaceDepartments";
 import { listingAvailability, type AvailabilityState } from "./listingAvailability";
 import { validateListingPhotos } from "./listingPhotos";
@@ -107,6 +108,8 @@ export type ValidateContext = {
   mode: "create" | "edit"; locks?: ListingLocks; tradeCardIds?: string[];
   /** Local Pickup is open for this seller and the chosen place is one of theirs. */
   pickupOpen: boolean; pickupPlaceIds: string[]; draft?: boolean; now?: number;
+  /** The Owner has opened vehicle sales. Absent or false: complete vehicles cannot be listed. */
+  vehiclesOpen?: boolean;
 };
 
 /** The first thing that stops this listing from being saved, with the section to show; null when it is ready. */
@@ -114,6 +117,8 @@ export function validateListingForm(f: ListingForm, ctx: ValidateContext): FormP
   const at = (section: EditorSection, message: string): FormProblem => ({ section, message });
   if (ctx.locks?.closed) return at("details", "This listing has a sale in progress or is closed, so it can't be changed.");
   if (!f.title.trim()) return at("details", "Add a title");
+  const locked = vehicleLockProblem({ department: f.department, title: f.title, description: f.desc, product_details: f.productDetails }, !!ctx.vehiclesOpen);
+  if (locked) return at("details", locked);
   if (ctx.draft) return null;
   if (!f.desc.trim()) return at("details", "Add a description");
   if (!f.category) return at("details", "Pick a category");

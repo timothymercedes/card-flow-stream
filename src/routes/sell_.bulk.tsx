@@ -12,6 +12,7 @@ import { ListingPhotoManager } from "@/components/ListingPhotoManager";
 import { Button } from "@/components/ui/button";
 import { LISTING_CATEGORIES } from "@/lib/listingCategories";
 import { bulkItemToListing, validateBulkItem, type BulkItem } from "@/lib/bulkListings";
+import { vehicleLockMessage } from "@/lib/vehicleLock";
 import { MAX_LISTING_PHOTOS } from "@/lib/listingPhotos";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -88,7 +89,7 @@ function BulkSell() {
       // One insert = all listings publish together or none do.
       // Rows start as drafts; each goes public only after the same safety screening single listings get.
       const { data: created, error } = await supabase.from("listings").insert(items.map((it) => ({ ...bulkItemToListing(it, user.id), visibility: "draft" })) as any).select("id");
-      if (error) return toast.error(`Batch not published: ${error.message}`);
+      if (error) return toast.error(vehicleLockMessage(error) ?? `Batch not published: ${error.message}`);
       let held = 0;
       for (const row of (created ?? []) as { id: string }[]) {
         const r = await screenListing({ data: { listingId: row.id } }).catch(() => null);

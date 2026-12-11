@@ -21,11 +21,11 @@ describe('shared marketplace departments', () => {
     expect(matchesProductSearch({department:'home'},'Furniture')).toBe(true);
     expect(matchesProductSearch({storefront_name:'Silvestre Shop'},'Silvestre')).toBe(true);
   });
-  it('has automotive make model year mileage location filters', () => expect(detailFields('automotive')).toEqual(['make','model','year','mileage','location']));
+  it('has vehicle make model year mileage location fields only for complete vehicles', () => { expect(detailFields('automotive','Cars & SUVs')).toEqual(['make','model','year','mileage','location']); expect(detailFields('automotive','Parts')).toEqual(['brand','part_number','fits']); });
   it('has electronics brand and model filters', () => expect(detailFields('electronics')).toEqual(['brand','model']));
   it('has tool brand and type filters', () => expect(detailFields('tools')).toEqual(['brand','type']));
   it('has grading company and grade filters', () => expect(detailFields('collectibles')).toEqual(['grading_company','grade']));
-  it('uses a maximum mileage search bound', () => expect(filterFields('automotive')).toContain('max_mileage'));
+  it('uses a maximum mileage search bound once vehicle sales are open', () => { expect(filterFields('automotive', true)).toContain('max_mileage'); expect(filterFields('automotive')).not.toContain('max_mileage'); });
   it('clears incompatible filters and preserves price ranges', () => expect(retainCommonFilters({make:'Ford',min_price:'100',max_price:'500',brand:'Sony',grade:'10'})).toEqual({min_price:'100',max_price:'500',brand:'Sony'}));
   it('rejects invalid mileage but allows recorded values', () => {
     expect(validateProductDetails({mileage:'-10'})).toBeTruthy();

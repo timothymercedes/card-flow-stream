@@ -7,6 +7,10 @@ import { availabilityNotice, listingAvailability } from "@/lib/listingAvailabili
 import { recordViewed } from "@/hooks/useActivityHistory";
 import { getSavedSoldDetail } from "@/lib/listingFavorites.functions";
 import { AppShell } from "@/components/AppShell";
+import { VehicleComingSoon } from "@/components/VehicleComingSoon";
+import { readsAsVehicle } from "@/lib/vehicleLock";
+import { tx } from "@/lib/phase2Text";
+import { useVehicleSales } from "@/hooks/useVehicleSales";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { RecommendedListings } from "@/components/RecommendedListings";
 import { useCallback, useEffect, useState, useRef } from "react";
@@ -69,6 +73,7 @@ function ListingDetail() {
   const notifyActivity = useServerFn(notifyActivityFn);
   const nav = useNavigate();
   const { user, profile } = useAuth();
+  const vehiclesOpen = useVehicleSales();
   const { requireAuth } = useAuthGate();
   const [listing, setListing] = useState<any>(null);
   const [readState, setReadState] = useState<DetailReadState>('pending');
@@ -359,6 +364,17 @@ function ListingDetail() {
   }, [offers, user?.id, listing]);
   useHashHighlight(readState === 'ready' && listing ? offers : null, offerTarget);
   if (readState !== 'ready' || !listing || listing.id !== id) return <div className="flex min-h-screen items-center justify-center bg-background px-4 text-center"><div aria-live="polite"><h1 className="text-xl font-bold">{readState === 'pending' ? 'Loading listing…' : readState === 'error' ? 'Listing could not be loaded' : 'Listing unavailable'}</h1>{readState !== 'pending' && <><p className="mt-2 text-sm text-muted-foreground">{readState === 'error' ? 'Please try again.' : 'This item is not available for public shopping.'}</p>{readState === 'error' && <Button className="mt-4" onClick={() => void load()}>Try again</Button>}<Button asChild variant="outline" className="mt-4 ml-2"><Link to="/market">Browse Marketplace</Link></Button></>}</div></div>;
+
+  // Temporary Automotive Vehicle Lock: a vehicle opened by direct link shows the announcement and no way to buy, bid or offer.
+  if (!vehiclesOpen && readsAsVehicle(listing)) return (
+    <AppShell>
+      <div className="mx-auto max-w-2xl space-y-4 p-4">
+        <VehicleComingSoon />
+        <p className="text-sm text-muted-foreground">{tx("This vehicle listing is not available yet.")}</p>
+        <Link to="/marketplace/$department" params={{ department: "automotive" }} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">{tx("Shop automotive parts and accessories")}</Link>
+      </div>
+    </AppShell>
+  );
 
   const galleryView = galleryWithPresentation(listing);
   const gallery = galleryView.entries;

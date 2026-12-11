@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
 import { toast } from "sonner";
+import { readsAsVehicle, vehicleLockMessage, VEHICLE_COMING_SOON } from "@/lib/vehicleLock";
+import { useVehicleSales } from "@/hooks/useVehicleSales";
 import { Plus, Trash2, Play, ChevronUp, ChevronDown, ListOrdered, RotateCw, Eye, EyeOff, Package, Zap, Pencil, X, Library, Check } from "lucide-react";
 
 import { ListingPhotoManager } from "@/components/ListingPhotoManager";
@@ -59,6 +61,7 @@ export function AuctionQueuePanel({
   /** When set, items are scoped to a scheduled show (pre-stream editing). */
   scheduledShowId?: string | null;
 }) {
+  const vehiclesOpen = useVehicleSales();
   const [items, setItems] = useState<QueueItem[]>([]);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -110,6 +113,7 @@ export function AuctionQueuePanel({
     if (!isHost) return;
     const title = draft.title.trim();
     if (!title) return toast.error("Add a title");
+    if (!vehiclesOpen && readsAsVehicle({ title })) return toast.error(VEHICLE_COMING_SOON.seller);
     const photoErr = validateQueuePhotos(draftPhotos);
     if (photoErr) return toast.error(photoErr);
     const qty = Math.max(1, Math.min(999, Number(draft.quantity) || 1));
@@ -152,7 +156,7 @@ export function AuctionQueuePanel({
     }
 
     const { error } = await insertQueue([base]);
-    if (error) return toast.error(error.message || "Couldn't add the item");
+    if (error) return toast.error(vehicleLockMessage(error) ?? (error.message || "Couldn't add the item"));
     setDraftPhotos([]);
     setDraft({ title: "", sale_type: "prebid", starting_bid: 1, duration_seconds: 30, snipe_price: "", buy_now_price: "", min_offer: "", quantity: 1, image_url: "", trigger_word: "" });
     setAdding(false);

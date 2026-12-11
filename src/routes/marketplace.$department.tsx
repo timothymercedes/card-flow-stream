@@ -18,6 +18,9 @@ import { filterFields, GENERAL_CONDITIONS } from '@/lib/marketplaceDepartments';
 import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 import { DepartmentPhoto } from '@/components/DepartmentPhoto';
 import { VEHICLE_TYPES, TRANSMISSIONS, TITLE_STATUSES, MILEAGE_PRESETS } from '@/lib/vehicleListing';
+import { VEHICLE_COMING_SOON, VEHICLE_SUBCATEGORIES } from '@/lib/vehicleLock';
+import { useVehicleSales } from '@/hooks/useVehicleSales';
+import { ComingSoonBadge, VehicleComingSoon } from '@/components/VehicleComingSoon';
 import { departmentDisplayLabel } from '@/lib/departmentPhotography';
 import { BAZAAR_DEPT } from '@/components/DepartmentChoiceDialog';
 
@@ -94,6 +97,7 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
   const [queryDraft,setQueryDraft] = useState(search.q ?? '');
   useEffect(() => { setQueryDraft(search.q ?? ''); }, [search.q]);
   const update = (next:Partial<ShoppingSearch>) => navigate({search:prev=>({...prev,...next,page:next.page ?? 1}),resetScroll:false});
+  const vehiclesOpen = useVehicleSales();
   const filters = search.filters ?? {};
   const page = Math.max(1,Math.floor(search.page ?? 1));
   const brands = inventoryBrands(overview.recent.items);
@@ -105,8 +109,8 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
   const field = (key:string) => update({filters:{...filters,[key]:''}});
   const controls = <div className="space-y-4">
     <label className="block text-xs text-muted-foreground">Listing type<select aria-label="Listing type" className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground" value={filters.kind ?? ''} onChange={e=>update({filters:{...filters,kind:e.target.value}})}><option value="">All listings</option><option value="auction">Auction</option><option value="buy_now">Buy now</option><option value="make_offer">Make offer</option><option value="trending">Active bidding</option></select></label>
-    {['min_price','max_price',...filterFields(department.value),...(department.value === 'collectibles'?['set','number']:[])].map(key=><label key={key} className="block text-xs capitalize text-muted-foreground">{key.replaceAll('_',' ')}<input aria-label={`Filter ${key.replaceAll('_',' ')}`} value={filters[key]??''} type={['min_price','max_price','year','max_mileage'].includes(key)?'number':'text'} min="0" className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground" onChange={e=>update({filters:{...filters,[key]:e.target.value}})}/></label>)}
-    {department.value === 'automotive' && <div className="space-y-4" aria-label="Vehicle filters">
+    {['min_price','max_price',...filterFields(department.value, vehiclesOpen),...(department.value === 'collectibles'?['set','number']:[])].map(key=><label key={key} className="block text-xs capitalize text-muted-foreground">{key.replaceAll('_',' ')}<input aria-label={`Filter ${key.replaceAll('_',' ')}`} value={filters[key]??''} type={['min_price','max_price','year','max_mileage'].includes(key)?'number':'text'} min="0" className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground" onChange={e=>update({filters:{...filters,[key]:e.target.value}})}/></label>)}
+    {department.value === 'automotive' && vehiclesOpen && <div className="space-y-4" aria-label="Vehicle filters">
       {([['vehicle_type','Vehicle type',VEHICLE_TYPES],['transmission','Transmission',TRANSMISSIONS],['title_status','Title status',TITLE_STATUSES]] as const).map(([key,label,opts])=><label key={key} className="block text-xs text-muted-foreground">{label}<select aria-label={label} className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground" value={filters[key]??''} onChange={e=>update({filters:{...filters,[key]:e.target.value}})}><option value="">Any</option>{opts.map(o=><option key={o}>{o}</option>)}</select></label>)}
       <label className="block text-xs text-muted-foreground">Mileage<select aria-label="Mileage preset" className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground" value={filters.max_mileage??''} onChange={e=>update({filters:{...filters,max_mileage:e.target.value}})}><option value="">Any mileage</option>{MILEAGE_PRESETS.map(m=><option key={m} value={String(m)}>Under {m.toLocaleString()} mi</option>)}</select></label>
     </div>}
@@ -130,7 +134,8 @@ function DepartmentContent({department}: {department:NonNullable<ReturnType<type
           </form>
           <Link to="/market" search={{q:queryDraft,department:'all'}} className="text-xs font-semibold text-primary">Global search</Link>
         </div>
-        <nav aria-label="Subcategories" className="mt-3 flex gap-1 overflow-x-auto pb-1"><Link to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,subcategory:undefined,page:1})} resetScroll={false} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold text-primary">All {department.label}</Link>{department.subcategories.map(s=><Link key={s.value} to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,subcategory:s.value,page:1})} resetScroll={false} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${search.subcategory===s.value?'bg-primary text-primary-foreground':'bg-muted text-muted-foreground'}`}>{s.label}</Link>)}</nav>
+        <nav aria-label="Subcategories" className="mt-3 flex gap-1 overflow-x-auto pb-1"><Link to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,subcategory:undefined,page:1})} resetScroll={false} className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold text-primary">All {department.label}</Link>{department.subcategories.map(s=> s.vehicle && !vehiclesOpen ? <span key={s.value} aria-disabled="true" title={VEHICLE_COMING_SOON.title} className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-full bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">{s.label}<ComingSoonBadge/></span> : <Link key={s.value} to="/marketplace/$department" params={{department:department.slug}} search={prev=>({...prev,subcategory:s.value,page:1})} resetScroll={false} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${search.subcategory===s.value?'bg-primary text-primary-foreground':'bg-muted text-muted-foreground'}`}>{s.label}</Link>)}</nav>
+        {department.value==='automotive' && !vehiclesOpen && <VehicleComingSoon className="mt-4" categories={VEHICLE_SUBCATEGORIES}/>}
         {department.value==='collectibles' && <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-primary"><Link to="/vault">Vault</Link><Link to="/vault" search={{scan:true}}>Scan a card</Link><Link to="/collection">Collection books</Link></div>}
         </>}
       </header>

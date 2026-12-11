@@ -9,7 +9,7 @@ describe('vehicle listings', () => {
   it('requires odometer status', () => expect(validateVehicleDetails({ mileage: '1000' })).toMatch(/Odometer/));
   it('accepts all four odometer statuses', () => { for (const s of ['actual','exceeds_mechanical_limits','not_actual','unknown']) expect(validateVehicleDetails({ mileage: '5', odometer_status: s })).toBeNull(); });
   it('refuses to save a full VIN publicly', () => expect(validateVehicleDetails({ mileage: '5', odometer_status: 'actual', vin: VIN })).toBeTruthy());
-  it('automotive validation enforces vehicle rules; other departments do not', () => { expect(validateProductDetails({}, 'automotive')).toBeTruthy(); expect(validateProductDetails({}, 'electronics')).toBeNull(); });
+  it('automotive validation enforces vehicle rules; other departments do not', () => { expect(validateProductDetails({ type: 'Cars & SUVs' }, 'automotive')).toBeTruthy(); expect(validateProductDetails({ type: 'Parts' }, 'automotive')).toBeNull(); expect(validateProductDetails({}, 'electronics')).toBeNull(); });
   it('decodes NHTSA results', async () => {
     const f = (async () => new Response(JSON.stringify({ Results: [{ ModelYear: '2003', Make: 'HONDA', Model: 'Accord' }] }))) as typeof fetch;
     expect(await decodeVin(VIN, f)).toMatchObject({ year: '2003', make: 'HONDA', model: 'Accord' });
