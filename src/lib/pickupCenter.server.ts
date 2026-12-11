@@ -187,7 +187,7 @@ export async function staffOverview(db: Db, actorId: string): Promise<StaffOverv
     db.from("order_pickup_details").select("order_id,hold_reason,held_at,merchandise_cents,orders!inner(title)").not("hold_reason", "is", null).order("held_at", { ascending: false }).limit(200),
     db.from("pickup_strikes").select("id,user_id,reason,voided_at,created_at").order("created_at", { ascending: false }).limit(200),
     db.from("pickup_suspensions").select("user_id,suspended_at,strike_count,reviewed_at,lifted_at,review_note").order("suspended_at", { ascending: false }).limit(200),
-    db.from("order_pickup_appointments").select("id,order_id,starts_at,status").in("status", ["proposed", "confirmed"]).order("starts_at", { ascending: true }).limit(200),
+    db.from("order_pickup_appointments").select("id,order_id,starts_at,status,order_pickup_details!inner(orders!inner(title,buyer_id,seller_id))").in("status", ["proposed", "confirmed"]).order("starts_at", { ascending: true }).limit(200),
     db.from("order_pickup_events").select("id,order_id,user_id,kind,distance_ft,created_at").order("id", { ascending: false }).limit(150),
   ]);
   for (const r of [cases, pens, holds, strikes, susp, appts, events]) if (r.error) console.error("[pickup-center] staff", r.error.code, r.error.message);
@@ -198,7 +198,7 @@ export async function staffOverview(db: Db, actorId: string): Promise<StaffOverv
     holds: ((holds.data ?? []) as any[]).map((h) => ({ orderId: String(h.order_id), title: h.orders?.title || "Item", reason: String(h.hold_reason), heldAt: iso(h.held_at), merchandiseCents: n(h.merchandise_cents) })),
     strikes: ((strikes.data ?? []) as any[]).map((s) => ({ id: String(s.id), userId: String(s.user_id), reason: String(s.reason), voided: !!s.voided_at, createdAt: String(s.created_at) })),
     suspensions: ((susp.data ?? []) as any[]).map((s) => ({ userId: String(s.user_id), suspendedAt: String(s.suspended_at), strikeCount: n(s.strike_count), reviewedAt: iso(s.reviewed_at), liftedAt: iso(s.lifted_at), reviewNote: s.review_note ?? null })),
-    appointments: ((appts.data ?? []) as any[]).map((a) => ({ id: String(a.id), orderId: String(a.order_id), startsAt: String(a.starts_at), status: String(a.status) })),
+    appointments: ((appts.data ?? []) as any[]).map((a) => { const o = a.order_pickup_details?.orders; return { id: String(a.id), orderId: String(a.order_id), startsAt: String(a.starts_at), status: String(a.status), title: o?.title || "Item", buyerId: o?.buyer_id ? String(o.buyer_id) : null, sellerId: o?.seller_id ? String(o.seller_id) : null }; }),
     events: ((events.data ?? []) as any[]).map((e) => ({ id: n(e.id), orderId: String(e.order_id), userId: e.user_id ?? null, kind: String(e.kind), distanceFt: e.distance_ft == null ? null : n(e.distance_ft), createdAt: String(e.created_at) })),
   };
 }

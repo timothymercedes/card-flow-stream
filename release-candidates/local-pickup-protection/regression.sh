@@ -34,7 +34,7 @@ if P after -v ON_ERROR_STOP=1 -f schema.sql >"$D/apply.log" 2>&1 && P after -v O
   echo "PASS: the package applies twice, cleanly, on the copy of the live structure"
 else echo "FAIL: the package did not apply on the copy of the live structure"; grep -E "ERROR" "$D/apply.log" | head -5; exit 1; fi
 P after -v ON_ERROR_STOP=1 -c "UPDATE pickup_protection_settings SET enabled = true"
-norm(){ sed -E 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[1-9a-f][0-9a-f]{11}/UUID/g; s/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]*[1-9a-f][0-9a-f]{0,11}([^0-9a-f]|$)/\0/g; s/20[0-9]{2}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+(\+[0-9:]+|Z)?/TS/g; s/PB-[0-9]+/PB-N/g; s/psql:[^ ]+:[0-9]+: //'; }
+norm(){ perl -pe 's/(?!00000000-0000-0000-0000-)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/UUID/g; s/20[0-9]{2}-[0-9]{2}-[0-9]{2}[T ][0-9:.]+(\+[0-9:]+|Z)?/TS/g; s/PB-[0-9]+/PB-N/g; s/psql:[^ ]+:[0-9]+: //'; }
 for db in before after; do
   P $db -At -f regression-scenarios.sql 2>&1 | norm > "$D/$db.out"
   P $db -At -f regression-fingerprint.sql 2>&1 | grep -vE "^(pickup_|compensation_|verification_fund_|seller_debt|seller_verification_fees|order_pickup_(details|appointments|events|cases))" > "$D/$db.fp"
@@ -45,6 +45,6 @@ N=$(grep -c "^STEP" "$D/before.out"); E=$(grep -c "ERROR" "$D/before.out")
 for want in "STEP marketplace payment.*orders_paid\": 2" "STEP marketplace payment replay.*duplicate\": true" "STEP live buy now.*instant_win\": true" "STEP live buy now replay.*already_finalized\": true" "STEP live round closes.*order_id" "STEP live order paid -> paid/"; do
   grep -qE "$want" "$D/before.out" && echo "PASS: the live rules behave as expected on the copy: $(echo "$want" | sed -E "s/^STEP ([a-z ]+).*/\1/")" || echo "FAIL: scenario did not behave as the live rules should: $want"
 done
-if diff "$D/before.out" "$D/after.out" >"$D/out.diff"; then echo "PASS: every step answers exactly the same with the package installed and switched on"; else echo "FAIL: a step answers differently with the package"; head -10 "$D/out.diff"; fi
+if diff "$D/before.out" "$D/after.out" >"$D/out.diff"; then echo "PASS: every step answers exactly the same with the package installed and switched on"; else echo "FAIL: a step answers differently with the package"; head -10 "$D/out.diff" | cut -c1-400; fi
 if diff "$D/before.fp" "$D/after.fp" >"$D/fp.diff"; then echo "PASS: every row in every existing table is identical afterwards ($(wc -l < "$D/before.fp") tables with records: orders, revenue, commission, payouts, bids, receipts, notices, audit)"; else echo "FAIL: records differ with the package"; head -10 "$D/fp.diff"; fi
 [ "$(P after -Atc "select (select count(*) from order_pickup_details)+(select count(*) from compensation_ledger)+(select count(*) from seller_debts)+(select count(*) from verification_fund_ledger)+(select count(*) from pickup_penalties)")" = "0" ] && echo "PASS: Marketplace and Live activity wrote nothing into the pickup, wallet, debt or fund records" || echo "FAIL: ordinary sales wrote pickup records"

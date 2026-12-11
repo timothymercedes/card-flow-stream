@@ -10,7 +10,6 @@ import { answerAppointmentFn, meetingAddressFn, pickupLocationFn, pickupStepFn, 
 import { ADDRESS_REASONS, ARRIVAL_REASONS, BLOCKER_LABELS, CASE_LABELS, REJECTION_REASONS, money, pickupStep, type PickupSummary } from "@/lib/pickupCenter";
 import { useRun, when } from "./PickupKit";
 
-type Place = { latitude: number; longitude: number; address: string };
 function readPosition(): Promise<{ latitude: number; longitude: number; accuracyM: number; readingAt: string }> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) { reject(new Error("unsupported")); return; }
@@ -34,8 +33,6 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
   const address = useServerFn(meetingAddressFn), locate = useServerFn(pickupLocationFn), reject = useServerFn(rejectItemFn);
   const unsafe = useServerFn(reportUnsafeFn), respond = useServerFn(respondCaseFn);
   const [startsAt, setStartsAt] = useState("");
-  const [place, setPlace] = useState<Place | null>(null);
-  const [addressText, setAddressText] = useState("");
   const [shown, setShown] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState(REJECTION_REASONS[0]?.value ?? "other");
@@ -45,12 +42,7 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
   const handoffs = usePickupHandoffs(step === "handover" || step === "complete" ? [p.orderId] : []);
   const open = !["closed", "complete"].includes(step);
   const seller = p.role === "seller";
-  const fullPlace = (): Place | null => (place && addressText.trim().length >= 5 ? { ...place, address: addressText.trim() } : null);
 
-  async function useMyLocation() {
-    try { const r = await readPosition(); setPlace({ latitude: r.latitude, longitude: r.longitude, address: addressText }); toast.success("Meeting point set from your current location."); }
-    catch { toast.error(LOCATION_HELP); }
-  }
   async function showAddress() {
     const r = await address({ data: { orderId: p.orderId } });
     if (!r.ok) { toast.error(r.error); return; }
@@ -70,16 +62,9 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
       <label className="block text-xs font-semibold">Date and time
         <Input type="datetime-local" className="mt-1" value={startsAt} max={p.maxDeadlineAt.slice(0, 16)} onChange={(e) => setStartsAt(e.target.value)} />
       </label>
-      {seller && (
-        <div className="space-y-2 rounded-lg border border-border p-2">
-          <label className="block text-xs font-semibold">Meeting address (kept private until 10 minutes before)
-            <Input className="mt-1" value={addressText} maxLength={300} onChange={(e) => setAddressText(e.target.value)} placeholder="Street, city, state" />
-          </label>
-          <Button type="button" size="sm" variant="outline" onClick={useMyLocation}><MapPin className="mr-1 h-3.5 w-3.5" />{place ? "Meeting point set — set again" : "I'm at the meeting place: use my location"}</Button>
-        </div>
-      )}
-      <Button size="sm" disabled={busy || !startsAt || (seller && !fullPlace())}
-        onClick={() => run(() => propose({ data: { orderId: p.orderId, startsAt: new Date(startsAt).toISOString(), place: seller ? fullPlace() : null } }), "Time proposed.")}>Propose this time</Button>
+      {seller && <p className="text-xs text-muted-foreground">The meeting place is the pickup place fixed when this order was paid. It stays private until 10 minutes before the appointment.</p>}
+      <Button size="sm" disabled={busy || !startsAt}
+        onClick={() => run(() => propose({ data: { orderId: p.orderId, startsAt: new Date(startsAt).toISOString(), place: null } }), "Time proposed.")}>Propose this time</Button>
     </div>
   );
 
@@ -108,17 +93,9 @@ export function PickupCard({ p, onChanged }: { p: PickupSummary; onChanged: () =
       {step === "answer" && p.proposal && (
         <div className="space-y-2">
           <p className="text-xs">The other person proposed <span className="font-semibold">{when(p.proposal.startsAt)}</span>.</p>
-          {seller && !counter && (
-            <div className="space-y-2 rounded-lg border border-border p-2">
-              <label className="block text-xs font-semibold">Meeting address (kept private until 10 minutes before)
-                <Input className="mt-1" value={addressText} maxLength={300} onChange={(e) => setAddressText(e.target.value)} placeholder="Street, city, state" />
-              </label>
-              <Button type="button" size="sm" variant="outline" onClick={useMyLocation}><MapPin className="mr-1 h-3.5 w-3.5" />{place ? "Meeting point set — set again" : "I'm at the meeting place: use my location"}</Button>
-            </div>
-          )}
           {counter ? scheduleForm : (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={busy || (seller && !fullPlace())} onClick={() => run(() => answer({ data: { appointmentId: p.proposal!.id, accept: true, place: seller ? fullPlace() : null } }), "Appointment confirmed.")}>Accept this time</Button>
+              <Button size="sm" disabled={busy} onClick={() => run(() => answer({ data: { appointmentId: p.proposal!.id, accept: true, place: null } }), "Appointment confirmed.")}>Accept this time</Button>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setCounter(true)}>Suggest another time</Button>
             </div>
           )}

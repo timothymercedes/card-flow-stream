@@ -33,7 +33,7 @@ export type StaffPenalty = { id: string; orderId: string; responsible: "buyer" |
 export type StaffHold = { orderId: string; title: string; reason: string; heldAt: string | null; merchandiseCents: number };
 export type StaffStrike = { id: string; userId: string; reason: string; voided: boolean; createdAt: string };
 export type StaffSuspension = { userId: string; suspendedAt: string; strikeCount: number; reviewedAt: string | null; liftedAt: string | null; reviewNote: string | null };
-export type StaffAppointment = { id: string; orderId: string; startsAt: string; status: string };
+export type StaffAppointment = { id: string; orderId: string; startsAt: string; status: string; title: string; buyerId: string | null; sellerId: string | null };
 export type StaffEvent = { id: number; orderId: string; userId: string | null; kind: string; distanceFt: number | null; createdAt: string };
 export type StaffOverview = { state: ProgrammeState; cases: StaffCase[]; penalties: StaffPenalty[]; holds: StaffHold[]; strikes: StaffStrike[]; suspensions: StaffSuspension[]; appointments: StaffAppointment[]; events: StaffEvent[] };
 

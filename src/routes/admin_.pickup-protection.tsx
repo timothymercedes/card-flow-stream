@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
 import { decidePickupCaseFn, getPickupStaffFn, reviewPickupSuspensionFn } from "@/lib/pickupCenter.functions";
-import { CASE_LABELS, money, type StaffCase, type StaffSuspension } from "@/lib/pickupCenter";
+import { grantRescheduleFn, requireReverificationFn } from "@/lib/pickupSelling.functions";
+import { CASE_LABELS, money, type StaffAppointment, type StaffCase, type StaffSuspension } from "@/lib/pickupCenter";
 
 export const Route = createFileRoute("/admin_/pickup-protection")({
   validateSearch: (s: Record<string, unknown>): { view?: string } => (typeof s["view"] === "string" ? { view: s["view"] } : {}),
@@ -21,6 +22,39 @@ export const Route = createFileRoute("/admin_/pickup-protection")({
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
   ] }),
 });
+
+/** One more reschedule for one person on one pickup, approved by staff with a written reason (kept on record). */
+function GrantReschedule({ a, onDone }: { a: StaffAppointment; onDone: () => void }) {
+  const grant = useServerFn(grantRescheduleFn);
+  const { busy, run } = useRun(onDone);
+  const [reason, setReason] = useState(""), [who, setWho] = useState<"buyer" | "seller">("buyer"), [waive, setWaive] = useState(false);
+  const userId = who === "buyer" ? a.buyerId : a.sellerId;
+  return (
+    <div className="min-w-[240px] space-y-1">
+      <Textarea value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Why another reschedule is fair (kept on record)" className="min-h-[48px] text-xs" />
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <select aria-label="Who may reschedule" className="rounded-md border border-border bg-background px-2 py-1" value={who} onChange={(e) => setWho(e.target.value as "buyer" | "seller")}><option value="buyer">Buyer</option><option value="seller">Seller</option></select>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} />Allow inside 12 hours</label>
+        <Button size="sm" disabled={busy || !userId || reason.trim().length < 5} onClick={() => run(async () => { const r = await grant({ data: { orderId: a.orderId, userId: userId!, reason, waiveNotice: waive } }); if (r.ok) setReason(""); return r; }, "One more reschedule approved.")}>Approve</Button>
+      </div>
+    </div>
+  );
+}
+/** Requires a member to pass the ID check again before any further pickup step. */
+function Reverify({ userId, onDone }: { userId: string; onDone: () => void }) {
+  const require = useServerFn(requireReverificationFn);
+  const { busy, run } = useRun(onDone);
+  const [note, setNote] = useState(""), [kind, setKind] = useState<"fraud_suspected" | "revoked">("fraud_suspected");
+  return (
+    <div className="min-w-[220px] space-y-1">
+      <Textarea value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Reason (kept on record)" className="min-h-[48px] text-xs" />
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <select aria-label="Reason type" className="rounded-md border border-border bg-background px-2 py-1" value={kind} onChange={(e) => setKind(e.target.value as "fraud_suspected" | "revoked")}><option value="fraud_suspected">Suspected fraud</option><option value="revoked">Verification revoked</option></select>
+        <Button size="sm" variant="outline" disabled={busy || note.trim().length < 5} onClick={() => run(async () => { const r = await require({ data: { userId, kind, note } }); if (r.ok) setNote(""); return r; }, "A new ID check is now required.")}>Require new ID check</Button>
+      </div>
+    </div>
+  );
+}
 
 const VIEWS: [string, string][] = [["open", "Open cases"], ["buyer", "Buyer no-shows"], ["seller", "Seller no-shows"], ["rejections", "Rejections"], ["safety", "Safety reports"], ["decided", "Decided cases"],
   ["holds", "Financial Holds"], ["penalties", "Penalties"], ["compensation", "Compensation"], ["strikes", "Strikes"], ["suspensions", "Suspensions"], ["appointments", "Appointments"], ["activity", "Activity record"]];
@@ -118,6 +152,7 @@ function PickupProtectionCenter() {
                   <TabsContent value="strikes"><Panel title="Strikes">
                     <SimpleTable rows={data.strikes} rowKey={(s) => s.id} empty="No strikes." columns={[
                       { head: "Date", cell: (s) => when(s.createdAt) }, { head: "Member", cell: (s) => shortId(s.userId) }, { head: "Reason", cell: (s) => s.reason }, { head: "Status", cell: (s) => (s.voided ? "Voided" : "Counts") },
+                      { head: "ID check", cell: (s) => <Reverify userId={s.userId} onDone={reload} /> },
                     ]} /></Panel></TabsContent>
                   <TabsContent value="suspensions"><Panel title="Local Pickup suspensions">
                     <SimpleTable rows={data.suspensions} rowKey={(s) => s.userId} empty="No suspensions." columns={[
@@ -126,7 +161,8 @@ function PickupProtectionCenter() {
                     ]} /></Panel></TabsContent>
                   <TabsContent value="appointments"><Panel title="Proposed and confirmed appointments">
                     <SimpleTable rows={data.appointments} rowKey={(a) => a.id} empty="No appointments." columns={[
-                      { head: "When", cell: (a) => when(a.startsAt) }, { head: "Order", cell: (a) => shortId(a.orderId) }, { head: "Status", cell: (a) => a.status },
+                      { head: "When", cell: (a) => when(a.startsAt) }, { head: "Item", cell: (a) => `${a.title} · ${shortId(a.orderId)}` }, { head: "Status", cell: (a) => a.status },
+                      { head: "Approve another reschedule", cell: (a) => <GrantReschedule a={a} onDone={reload} /> },
                     ]} /></Panel></TabsContent>
                   <TabsContent value="activity"><Panel title="Latest recorded steps">
                     <SimpleTable rows={data.events} rowKey={(e) => e.id} empty="Nothing recorded." columns={[

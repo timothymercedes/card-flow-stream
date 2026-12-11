@@ -5,6 +5,8 @@ import { AppShell } from "@/components/AppShell";
 import { EmptyPanel, PageTitle, Panel } from "@/components/PageKit";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PickupCard } from "@/components/pickup/PickupCard";
+import { ExploreNearby } from "@/components/pickup/ExploreNearby";
+import { PickupSelling } from "@/components/pickup/PickupSelling";
 import { ProgrammeNotice, useServerLoad, when } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
 import { getPickupsFn } from "@/lib/pickupCenter.functions";
@@ -52,9 +54,9 @@ function PickupCenter() {
                 <TabsTrigger value="sales">Pickup Sales{selling.length ? ` (${selling.length})` : ""}</TabsTrigger>
                 <TabsTrigger value="calendar">Pickup Calendar</TabsTrigger>
               </TabsList>
-              <TabsContent value="explore"><EmptyPanel compact icon={MapPin} title="No pickup listings yet">Sellers can't offer Local Pickup on their listings yet. Items available for pickup near you will appear here.</EmptyPanel></TabsContent>
+              <TabsContent value="explore"><ExploreNearby /></TabsContent>
               <TabsContent value="mine">{list(buying, "You have no pickups to collect")}</TabsContent>
-              <TabsContent value="sales">{list(selling, "You have no pickup sales")}</TabsContent>
+              <TabsContent value="sales"><div className="space-y-4">{list(selling, "You have no pickup sales")}<PickupSelling userId={user.id} /></div></TabsContent>
               <TabsContent value="calendar">
                 <Panel title="Upcoming appointments">
                   {dated.length ? <ul className="space-y-2">{dated.map((p) => (
