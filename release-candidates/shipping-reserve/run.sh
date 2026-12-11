@@ -35,6 +35,9 @@ q -f "$HERE/scenarios.sql"
 one "INSERT INTO orders (id, buyer_id, seller_id, listing_id, amount, shipping_amount, payment_status) VALUES ('20000000-0000-4000-8000-000000000047','00000000-0000-4000-8000-000000000061','00000000-0000-4000-8000-000000000051','10000000-0000-4000-8000-000000000001',13.00,8.00,'paid'); SELECT ship('20000000-0000-4000-8000-000000000047','r47',500)" >/dev/null
 for i in 1 2 3 4; do one "SET test.uid='00000000-0000-4000-8000-0000000000aa'; SET ROLE authenticated; SELECT request_shipping_reserve_withdrawal(300, 'platform_bank', 'race')" >/dev/null 2>&1 & done; wait
 [ "$(one "select count(*) from platform_payouts where notes='race'")" = "1" ] && echo "PASS: four Owner requests at the same moment for the same \$3.00 create one withdrawal" || echo "FAIL: simultaneous withdrawals"
+# The team test records are refused here (seed-check.sh proves them on a fresh copy)
+[ "$(psql -h "$D" -U postgres -d postgres -X -At -f "$HERE/team-test-seed.sql" 2>&1 | grep -c REFUSED)" = "1" ] && [ "$(one "select count(*) from shipping_label_costs where transaction_id like 'teamtest-%'")" = "0" ] && echo "PASS: the team test records are refused without the explicit team-test confirmation" || echo "FAIL: seed confirmation"
+psql -h "$D" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 -v team_test_copy=yes -f "$HERE/team-test-seed.sql" >/dev/null 2>&1 && echo "FAIL: the team test records were added although other label records exist" || echo "PASS: the team test records are refused where label records it did not make already exist"
 # Production switch-off keeps every record
 FP(){ one "select (select count(*)||':'||coalesce(sum(amount_cents),0) from platform_payouts)||'/'||(select count(*) from shipping_label_costs)||'/'||(select count(*) from shipping_shortfall_debt_events)"; }
 B=$(FP); q -f "$HERE/recovery.sql"

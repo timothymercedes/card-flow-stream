@@ -1355,50 +1355,111 @@ END $function$;
 -- withdrawn. Nothing is ever taken from a bank account or card. The same reference never recovers twice.
 CREATE OR REPLACE FUNCTION public.pickup_settle_debt_from_available(_seller uuid, _key text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE _avail bigint; _inflight bigint; r jsonb; _rec bigint; _left bigint; o record; _share bigint; _pct integer;
+DECLARE _avail bigint; _inflight bigint; r jsonb; _rec bigint; _held bigint; _credit bigint; _left bigint; o record; _share bigint; _pct integer;
+  _part record; _back bigint := 0; _carry bigint := 0; _done boolean;
+  -- shipping-shortfall-recovery package, when installed: this same step also keeps back amounts a seller may still
+  -- dispute and gives back amounts that were held or recovered above what is owed
+  _ship boolean := to_regclass('public.seller_shipping_holds') IS NOT NULL AND to_regclass('public.seller_earnings_credits') IS NOT NULL;
 BEGIN
   IF _seller IS NULL OR COALESCE(_key,'') = '' THEN RAISE EXCEPTION 'a seller and a reference are required'; END IF;
-  IF NOT public.pickup_programme_enabled() OR public.seller_debt_balance(_seller) = 0 THEN
+  IF NOT public.pickup_programme_enabled() OR (public.seller_debt_balance(_seller) = 0 AND NOT _ship) THEN
     RETURN jsonb_build_object('recovered_cents', 0, 'debt_left_cents', public.seller_debt_balance(_seller));
   END IF;
   PERFORM pg_advisory_xact_lock(hashtext('payout:' || _seller::text));   -- the same lock a withdrawal request takes
   SELECT COALESCE(available_cents,0) INTO _avail FROM public.v_seller_available_balance WHERE seller_id = _seller;
   SELECT COALESCE(sum(amount_cents),0) INTO _inflight FROM public.payout_requests WHERE user_id = _seller AND status IN ('requested','processing');
+  -- the same reference asked again changes no order: what it did the first time is already on the payout record
+  _done := EXISTS (SELECT 1 FROM public.payout_ledger_events e WHERE e.seller_id = _seller AND e.details->>'reference' = _key
+                     AND e.reason IN ('seller_debt_recovered','shipping_amount_held','shipping_amount_returned'));
+  IF _ship AND NOT _done THEN EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.seller_earnings_credits WHERE reference = $1)' INTO _done USING 'carry:' || _key; END IF;
   r := public.recover_seller_debt(_seller, GREATEST(COALESCE(_avail,0) - _inflight, 0), NULL, _key);
-  _rec := (r->>'recovered_cents')::bigint;
-  IF _rec > 0 AND NOT (r->>'already')::boolean THEN
-    _left := _rec; _pct := public.seller_release_pct(_seller);
-    FOR o IN SELECT id, GREATEST(0, floor(COALESCE(seller_payout_amount,0) * _pct) - COALESCE(payout_paid_amount_cents,0))::bigint AS owed
-      FROM public.orders WHERE seller_id = _seller AND payment_status = 'paid' AND COALESCE(refunded_amount,0) = 0
-        AND (carrier_delivered_at IS NOT NULL OR envelope_mailed_at IS NOT NULL) AND payout_eligible_at <= now() AND payout_paid_at IS NULL
-        AND public.order_payout_block_reason(id) IS NULL
-      ORDER BY payout_eligible_at, id FOR UPDATE LOOP
-      EXIT WHEN _left <= 0;
-      CONTINUE WHEN o.owed <= 0;
-      _share := LEAST(_left, o.owed);
-      UPDATE public.orders SET payout_paid_amount_cents = COALESCE(payout_paid_amount_cents,0) + _share,
-        payout_paid_at = CASE WHEN COALESCE(payout_paid_amount_cents,0) + _share >= COALESCE(seller_payout_amount,0)*100 THEN now() ELSE payout_paid_at END
-      WHERE id = o.id;
-      INSERT INTO public.payout_ledger_events(seller_id, order_id, event, amount_cents, reason, details)
-      VALUES (_seller, o.id, 'payout_allocated', _share, 'seller_debt_recovered', jsonb_build_object('reference', _key, 'release_pct', _pct));
-      _left := _left - _share;
+  _rec := (r->>'recovered_cents')::bigint; _held := COALESCE((r->>'held_cents')::bigint, 0); _credit := COALESCE((r->>'credit_cents')::bigint, 0);
+  IF NOT (r->>'already')::boolean AND NOT _done THEN
+    _pct := public.seller_release_pct(_seller);
+    -- Earnings applied to an amount owed, and earnings kept back during a dispute time, are marked as used on the
+    -- seller's orders, so neither can also be withdrawn. Each is recorded under its own reason.
+    FOR _part IN SELECT * FROM (VALUES (_rec, 'seller_debt_recovered'), (_held, 'shipping_amount_held')) v(cents, reason) LOOP
+      _left := _part.cents;
+      CONTINUE WHEN _left <= 0;
+      FOR o IN SELECT id, GREATEST(0, floor(COALESCE(seller_payout_amount,0) * _pct) - COALESCE(payout_paid_amount_cents,0))::bigint AS owed
+        FROM public.orders WHERE seller_id = _seller AND payment_status = 'paid' AND COALESCE(refunded_amount,0) = 0
+          AND (carrier_delivered_at IS NOT NULL OR envelope_mailed_at IS NOT NULL) AND payout_eligible_at <= now() AND payout_paid_at IS NULL
+          AND public.order_payout_block_reason(id) IS NULL
+        ORDER BY payout_eligible_at, id FOR UPDATE LOOP
+        EXIT WHEN _left <= 0;
+        CONTINUE WHEN o.owed <= 0;
+        _share := LEAST(_left, o.owed);
+        UPDATE public.orders SET payout_paid_amount_cents = COALESCE(payout_paid_amount_cents,0) + _share,
+          payout_paid_at = CASE WHEN COALESCE(payout_paid_amount_cents,0) + _share >= COALESCE(seller_payout_amount,0)*100 THEN now() ELSE payout_paid_at END
+        WHERE id = o.id;
+        INSERT INTO public.payout_ledger_events(seller_id, order_id, event, amount_cents, reason, details)
+        VALUES (_seller, o.id, 'payout_allocated', _share, _part.reason, jsonb_build_object('reference', _key, 'release_pct', _pct));
+        _left := _left - _share;
+      END LOOP;
+      IF _left > 0 THEN RAISE EXCEPTION 'recovered earnings could not be matched to orders'; END IF;
     END LOOP;
-    IF _left > 0 THEN RAISE EXCEPTION 'recovered earnings could not be matched to orders'; END IF;
-    PERFORM public.pickup_notify(_seller, 'Part of your available earnings was applied to an amount you owe PullBid Live. See Amounts Owed for the details.', '/seller/debts');
+    -- An amount given back (held but not owed, or recovered above what was owed) becomes available earnings again on
+    -- the very orders it was kept from, newest first, and never more than was kept from each order.
+    _left := _credit;
+    IF _left > 0 THEN
+      FOR o IN SELECT x.id, LEAST(COALESCE(x.payout_paid_amount_cents,0),
+                 (SELECT COALESCE(sum(CASE WHEN e.reason = 'shipping_amount_returned' THEN -e.amount_cents ELSE e.amount_cents END),0)
+                    FROM public.payout_ledger_events e WHERE e.order_id = x.id AND e.seller_id = _seller
+                     AND e.reason IN ('seller_debt_recovered','shipping_amount_held','shipping_amount_returned')))::bigint AS kept
+        FROM public.orders x WHERE x.seller_id = _seller AND x.payment_status = 'paid' AND COALESCE(x.refunded_amount,0) = 0
+          AND COALESCE(x.payout_paid_amount_cents,0) > 0 AND public.order_payout_block_reason(x.id) IS NULL
+        ORDER BY x.payout_eligible_at DESC NULLS LAST, x.id FOR UPDATE LOOP
+        EXIT WHEN _left <= 0;
+        CONTINUE WHEN o.kept <= 0;
+        _share := LEAST(_left, o.kept);
+        UPDATE public.orders SET payout_paid_amount_cents = payout_paid_amount_cents - _share,
+          payout_paid_at = CASE WHEN payout_paid_amount_cents - _share >= COALESCE(seller_payout_amount,0)*100 THEN payout_paid_at ELSE NULL END
+        WHERE id = o.id;
+        INSERT INTO public.payout_ledger_events(seller_id, order_id, event, amount_cents, reason, details)
+        VALUES (_seller, o.id, 'adjustment', _share, 'shipping_amount_returned', jsonb_build_object('reference', _key, 'direction', 'back_to_available_earnings'));
+        _left := _left - _share; _back := _back + _share;
+      END LOOP;
+      -- Whatever could not be placed right now (its order is refunded or on hold) is never lost: it waits for the next release.
+      IF _left > 0 THEN
+        _carry := _left;
+        EXECUTE 'INSERT INTO public.seller_earnings_credits(seller_id, amount_cents, environment, reason, reference)
+                 VALUES ($1, $2, (SELECT environment FROM public.shipping_recovery_settings WHERE id), $3, $4) ON CONFLICT (reference) DO NOTHING'
+          USING _seller, _carry, 'Shipping amount waiting to be returned', 'carry:' || _key;
+      END IF;
+    END IF;
+    IF _rec > 0 THEN
+      PERFORM public.pickup_notify(_seller, 'Part of your available earnings was applied to an amount you owe PullBid Live. See Amounts Owed for the details.', '/seller/debts');
+    END IF;
+    IF _back > 0 THEN
+      PERFORM public.pickup_notify(_seller, '$' || to_char(_back / 100.0, 'FM999990.00') || ' for a shipping cost difference was added back to your available earnings.', '/seller/debts');
+    END IF;
   END IF;
-  RETURN jsonb_build_object('recovered_cents', _rec, 'debt_left_cents', public.seller_debt_balance(_seller));
+  RETURN jsonb_build_object('recovered_cents', _rec, 'debt_left_cents', public.seller_debt_balance(_seller),
+    'held_cents', _held, 'returned_cents', CASE WHEN _done OR (r->>'already')::boolean THEN 0 ELSE _back END, 'carried_cents', _carry);
 END $function$;
 -- Scheduled: applies available earnings to every open debt, so recovery does not wait for the seller to ask for a withdrawal.
+-- With the shipping package installed it also visits sellers who have an amount to keep back during a dispute time
+-- or an amount waiting to be returned.
 CREATE OR REPLACE FUNCTION public.pickup_recover_debts_due() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE s record; _n integer := 0; _total bigint := 0; r jsonb;
+DECLARE s record; _n integer := 0; _total bigint := 0; _held bigint := 0; _returned bigint := 0; r jsonb;
+  _q text := 'SELECT DISTINCT seller_id FROM public.seller_debts WHERE recovered_cents < amount_cents';
 BEGIN
   IF NOT public.pickup_programme_enabled() THEN RETURN jsonb_build_object('sellers', 0, 'recovered_cents', 0); END IF;
-  FOR s IN SELECT DISTINCT seller_id FROM public.seller_debts WHERE recovered_cents < amount_cents LOOP
-    r := public.pickup_settle_debt_from_available(s.seller_id, 'sweep:' || s.seller_id::text || ':' || gen_random_uuid()::text);
+  IF to_regclass('public.seller_earnings_credits') IS NOT NULL AND to_regclass('public.seller_shipping_holds') IS NOT NULL THEN
+    _q := _q || ' UNION SELECT seller_id FROM public.seller_earnings_credits WHERE used_cents < amount_cents'
+             || ' UNION SELECT c.seller_id FROM public.shipping_shortfall_cases c, public.shipping_recovery_settings s WHERE s.id AND s.enabled'
+             || ' AND c.environment = s.environment AND c.state = ''seller_responsible'' AND c.created_at + make_interval(hours => s.dispute_window_hours) > now()';
+  END IF;
+  FOR s IN EXECUTE _q LOOP
+    BEGIN
+      r := public.pickup_settle_debt_from_available(s.seller_id, 'sweep:' || s.seller_id::text || ':' || gen_random_uuid()::text);
+    EXCEPTION WHEN serialization_failure THEN CONTINUE;   -- a shipping record was being changed at that moment; the next run looks again
+    END;
     IF (r->>'recovered_cents')::bigint > 0 THEN _n := _n + 1; _total := _total + (r->>'recovered_cents')::bigint; END IF;
+    _held := _held + COALESCE((r->>'held_cents')::bigint, 0); _returned := _returned + COALESCE((r->>'returned_cents')::bigint, 0);
   END LOOP;
-  RETURN jsonb_build_object('sellers', _n, 'recovered_cents', _total);
+  RETURN jsonb_build_object('sellers', _n, 'recovered_cents', _total, 'held_cents', _held, 'returned_cents', _returned);
 END $function$;
 -- The live withdrawal rule with one addition (marked): a seller who still owes PullBid Live cannot request a withdrawal.
 CREATE OR REPLACE FUNCTION public.assert_payout_within_available_balance()

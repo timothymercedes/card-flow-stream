@@ -26,12 +26,18 @@ q -c "CREATE TABLE pickup_protection_settings(enabled boolean NOT NULL); INSERT 
 awk '/^CREATE TABLE IF NOT EXISTS public.seller_debts /{on=1} /^-- One-time seller verification fee/{on=0} on' $P > "$D/debts.sql"
 grep -q "shipping_shortfall_debt_recovered" "$D/debts.sql" && grep -q "FUNCTION public.recover_seller_debt" "$D/debts.sql" || { echo "FAIL: seller debt steps not found in the pickup package"; exit 1; }
 q -f "$D/debts.sql"
+# The earnings release step the app calls, word for word from the pickup package, on stand-ins for the live payout pieces.
+q -f "$HERE/release-base.sql"
+awk '/^-- ───────────── Seller debt and withdrawals/{on=1} /^-- The live withdrawal rule with one addition/{on=0} on' $P > "$D/release-step.sql"
+grep -q "FUNCTION public.pickup_settle_debt_from_available" "$D/release-step.sql" && grep -q "shipping_amount_held" "$D/release-step.sql" || { echo "FAIL: the earnings release step was not found in the pickup package"; exit 1; }
+q -f "$D/release-step.sql"
 [ "$(one "select md5(pg_get_functiondef('public.recover_seller_debt(uuid,bigint,uuid,text)'::regprocedure))")" != "" ] && echo "PASS: the seller debt recovery step under test is the one in the pickup package"
 PRE=$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f'")
 q -f "$HERE/schema.sql"; q -f "$HERE/schema.sql"
 POST=$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.proname not in ('set_shipping_recovery_settings','shipping_shortfall_sync_debt','shipping_shortfall_debt_recovered','shipping_shortfall_case_sync_debt','shipping_shortfall_debts_due','shipping_recovery_records_permanent','seller_earnings_credits_apply','shipping_shortfall_hold_take')")
 [ "$PRE" = "$POST" ] && echo "PASS: installing it (twice) replaces no existing step" || echo "FAIL: an existing step changed"
 q -f "$HERE/${SCEN:-scenarios.sql}"
+q -f "$HERE/release.sql"
 # Two scheduled runs at the same moment
 one "UPDATE orders SET shipping_status='shipped', shipped_at=now() WHERE id='20000000-0000-4000-8000-000000000025'" >/dev/null
 one "SELECT record_label_purchase('20000000-0000-4000-8000-000000000025','b11',200,'USPS','Ground Advantage','production'); SELECT age_case('20000000-0000-4000-8000-000000000025')" >/dev/null
@@ -58,7 +64,7 @@ q -f "$HERE/recovery-undo.sql"
 [ "$(one "select has_function_privilege('service_role','public.shipping_shortfall_debts_due()','EXECUTE') and not has_function_privilege('authenticated','public.shipping_shortfall_debts_due()','EXECUTE') and (select not enabled from shipping_recovery_settings)")" = "t" ] && echo "PASS: the switch-off can be reversed and recovery stays off until the Owner switches it on" || echo "FAIL: undo"
 if psql -h "$D" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 -f "$HERE/rollback.sql" >/dev/null 2>&1; then echo "FAIL: destructive rollback ran with records present"; else echo "PASS: destructive rollback is refused while records exist"; fi
 PGOPTIONS="-c rehearsal.allow_destroy=yes" psql -h "$D" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 -f "$HERE/rollback.sql" >/dev/null 2>&1
-[ "$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.proname not in ('ship','age_case','debt_for','ev','mk','held_for')")" = "$PRE" ] && echo "PASS: rehearsal rollback leaves every earlier step exactly as it was" || echo "FAIL: rollback left changes"
+[ "$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.proname not in ('ship','age_case','debt_for','ev','mk','held_for','deliv','avail','led','settle')")" = "$PRE" ] && echo "PASS: rehearsal rollback leaves every earlier step exactly as it was" || echo "FAIL: rollback left changes"
 [ "$(one "select (recover_seller_debt('00000000-0000-4000-8000-000000000052', 50, NULL, 'after-rollback')->>'recovered_cents')::int")" = "50" ] && echo "PASS: without this package the seller debt step still works on its own" || echo "FAIL: debt step after rollback"
 } 2>&1 | tee "$D/out"
 if grep -qE "FAIL|ERROR" "$D/out"; then echo "REHEARSAL FAILED"; exit 1; fi

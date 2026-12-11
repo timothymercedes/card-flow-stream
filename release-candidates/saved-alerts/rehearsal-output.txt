@@ -5,9 +5,9 @@ PASS  4  LIVE DEFECT: a saved-search match creates the listing but the alert is 
 PASS  5  LIVE DEFECT: the saved-search member received nothing -> 0
 PASS  6  the package applies twice without error
 PASS  7  repaired: the same listing is now created -> 1
-PASS  8  repaired: the wishlist member is told once -> 1 | listing: A card on your wishlist "Charizard" was just listed for $45. /market/70763afc-966c-4f45-97a8-7c48
+PASS  8  repaired: the wishlist member is told once -> 1 | listing: A card on your wishlist "Charizard" was just listed for $45. /market/dc4851ee-9d75-4789-a437-99b9
 PASS  9  repaired: a saved-search match is delivered -> 1
-PASS 10  repaired: the saved-search member is told once -> 1 | listing: New match for "pikachu": Pikachu VMAX /market/c785e8e0-244d-4f8c-8fea-647699bf5f6a
+PASS 10  repaired: the saved-search member is told once -> 1 | listing: New match for "pikachu": Pikachu VMAX /market/8d2362e4-ca5e-423f-9b02-ef93b05cb959
 PASS 11  a second match within ten minutes does not alert again (unchanged live rule) -> 1
 PASS 12  still one saved-search alert -> 1
 PASS 13  a busy seller at the hourly notice limit can still list; the wishlist notice is skipped, not the listing -> 1
@@ -41,9 +41,21 @@ PASS 40  still four alerts -> 4
 PASS 41  a seller at the hourly notice limit can still lower a price -> 20
 PASS 42  that alert was skipped and will be tried at the next drop (nothing recorded as sent) -> 4/0
 PASS 43  every alert is a kind the notice rules accept -> listing
-PASS 44  switch-off: a price drop no longer alerts -> 1/4
-PASS 45  switch-off: the per-item switch is closed -> ERROR: permission denied for function set_listing_alerts
-PASS 46  switch-off: saved items, their choices and the alert history are kept -> 17/1/true
-PASS 47  switch-off: sellers can still list when a wishlist matches (the repair stays) -> 1
-PASS 48  switched on again: the per-item switch works -> true
-ALL 48 CHECKS PASSED
+PASS 44  the seller opens a saved item to trades -> 1
+PASS 45  the member who saved it is told it is open for trades -> 1
+PASS 46  closing and reopening trades within six hours does not alert again -> 1
+PASS 47  reopened -> 1
+PASS 48  still one trade alert, and none for the member who switched this item off or for the seller -> 1/0
+PASS 49  an auction ending in three hours alerts nobody yet -> 1/0
+PASS 50  the saved auction now ends in thirty minutes -> 1
+PASS 51  the scheduled step alerts the members who saved it -> true
+PASS 52  the member is told when it ends -> 1
+PASS 53  a second run alerts nobody again, and the seller was never alerted -> 0/0
+PASS 54  a member cannot run the auction step -> ERROR: permission denied for function saved_auction_ending_alerts_due
+PASS 55  switch-off: a price drop no longer alerts -> 1/6
+PASS 56  switch-off: the per-item switch is closed -> ERROR: permission denied for function set_listing_alerts
+PASS 57  switch-off: saved items, their choices and the alert history are kept -> 17/1/true
+PASS 58  switch-off: sellers can still list when a wishlist matches (the repair stays) -> 1
+PASS 59  switched off: the auction step can no longer be run by the server -> false
+PASS 60  switched on again: the per-item switch works -> true
+ALL 60 CHECKS PASSED

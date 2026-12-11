@@ -20,7 +20,7 @@ export function useListingAlerts(userId: string | undefined) {
   });
 }
 
-/** Price-drop and back-in-stock alerts for one saved item. The database changes only the member's own row. */
+/** Price-drop, back-in-stock, open-for-trades and auction-ending alerts for one saved item. The database changes only the member's own row. */
 export function SavedListingAlertSwitch({ userId, listingId, on }: { userId: string; listingId: string; on: boolean }) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);

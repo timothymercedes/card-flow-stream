@@ -12,10 +12,12 @@ COMMENT ON COLUMN public.listing_favorites.alerts_enabled IS 'The member wants p
 -- When each alert was last sent, so a seller moving a price up and down cannot flood anyone. Server-only.
 CREATE TABLE IF NOT EXISTS public.saved_listing_alerts (
   user_id uuid NOT NULL, listing_id uuid NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('price_drop', 'restock')),
+  kind text NOT NULL,
   last_price numeric, sent_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, listing_id, kind)
 );
+ALTER TABLE public.saved_listing_alerts DROP CONSTRAINT IF EXISTS saved_listing_alerts_kind_check;
+ALTER TABLE public.saved_listing_alerts ADD CONSTRAINT saved_listing_alerts_kind_check CHECK (kind IN ('price_drop', 'restock', 'trade_open', 'auction_ending'));
 CREATE INDEX IF NOT EXISTS saved_listing_alerts_listing ON public.saved_listing_alerts (listing_id);
 REVOKE ALL ON public.saved_listing_alerts FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.saved_listing_alerts TO service_role;
@@ -39,7 +41,7 @@ GRANT EXECUTE ON FUNCTION public.set_listing_alerts(uuid, boolean) TO authentica
 -- every failure is swallowed, one member at a time, so one refused notice never costs the others theirs.
 CREATE OR REPLACE FUNCTION public.notify_saved_listing_changes() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE f record; _old numeric; _new numeric; _dropped boolean; _restocked boolean; _hit boolean;
+DECLARE f record; _old numeric; _new numeric; _dropped boolean; _restocked boolean; _trade boolean; _hit boolean; _kind text;
 BEGIN
   BEGIN
     IF COALESCE(NEW.is_demo, false) OR NEW.visibility <> 'public' OR NEW.closed_at IS NOT NULL
@@ -49,19 +51,23 @@ BEGIN
     _dropped := _old IS NOT NULL AND _new IS NOT NULL AND _new > 0 AND _new < _old;
     _restocked := COALESCE(OLD.sold_count, 0) >= GREATEST(1, COALESCE(OLD.quantity, 1))
               AND COALESCE(NEW.sold_count, 0) < GREATEST(1, COALESCE(NEW.quantity, 1));
-    IF NOT _dropped AND NOT _restocked THEN RETURN NULL; END IF;
+    -- the seller newly accepts trades for it (PB Trade); the column is read by name so an older table is tolerated
+    _trade := COALESCE((to_jsonb(NEW)->>'accepts_trades')::boolean, false) AND NOT COALESCE((to_jsonb(OLD)->>'accepts_trades')::boolean, false);
+    IF NOT _dropped AND NOT _restocked AND NOT _trade THEN RETURN NULL; END IF;
+    _kind := CASE WHEN _restocked THEN 'restock' WHEN _dropped THEN 'price_drop' ELSE 'trade_open' END;
     FOR f IN SELECT lf.user_id FROM public.listing_favorites lf
               WHERE lf.listing_id = NEW.id AND lf.alerts_enabled AND lf.user_id <> NEW.seller_id
               ORDER BY lf.created_at LIMIT 500 LOOP
       BEGIN
         INSERT INTO public.saved_listing_alerts (user_id, listing_id, kind, last_price, sent_at)
-        VALUES (f.user_id, NEW.id, CASE WHEN _restocked THEN 'restock' ELSE 'price_drop' END, _new, now())
+        VALUES (f.user_id, NEW.id, _kind, _new, now())
         ON CONFLICT (user_id, listing_id, kind) DO UPDATE SET sent_at = now(), last_price = EXCLUDED.last_price
           WHERE saved_listing_alerts.sent_at < now() - interval '6 hours';
         GET DIAGNOSTICS _hit = ROW_COUNT;
         IF _hit THEN
           PERFORM public.notify_user(_user_id => f.user_id, _type => 'listing', _category => 'system',
             _body => CASE WHEN _restocked THEN 'Back in stock: ' || left(NEW.title, 80)
+                          WHEN _kind = 'trade_open' THEN 'Now open for trades: ' || left(NEW.title, 80)
                           ELSE 'Price drop: ' || left(NEW.title, 80) || ' is now $' || to_char(_new, 'FM999999990.00') || ' (was $' || to_char(_old, 'FM999999990.00') || ')' END,
             _link => '/market/' || NEW.id);
         END IF;
@@ -74,8 +80,45 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.notify_saved_listing_changes() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS listings_saved_item_alerts ON public.listings;
-CREATE TRIGGER listings_saved_item_alerts AFTER UPDATE OF price, buy_now_price, quantity, sold_count ON public.listings
-  FOR EACH ROW EXECUTE FUNCTION public.notify_saved_listing_changes();
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'listings' AND column_name = 'accepts_trades') THEN
+    CREATE TRIGGER listings_saved_item_alerts AFTER UPDATE OF price, buy_now_price, quantity, sold_count, accepts_trades ON public.listings
+      FOR EACH ROW EXECUTE FUNCTION public.notify_saved_listing_changes();
+  ELSE
+    CREATE TRIGGER listings_saved_item_alerts AFTER UPDATE OF price, buy_now_price, quantity, sold_count ON public.listings
+      FOR EACH ROW EXECUTE FUNCTION public.notify_saved_listing_changes();
+  END IF;
+END $$;
+
+-- Auction ending soon, for members who saved the auction. Scheduled, server only. One alert per member and auction
+-- (again only after six hours, which covers a relisted auction); the seller is never alerted, switched-off items
+-- are skipped, and one refused notice never costs the other members theirs.
+CREATE OR REPLACE FUNCTION public.saved_auction_ending_alerts_due(_within_minutes integer DEFAULT 60) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE f record; _sent integer := 0; _hit integer;
+BEGIN
+  FOR f IN SELECT lf.user_id, l.id, l.title, l.auction_ends_at FROM public.listings l JOIN public.listing_favorites lf ON lf.listing_id = l.id
+            WHERE l.is_auction AND l.auction_status = 'active' AND l.visibility = 'public' AND l.closed_at IS NULL AND NOT COALESCE(l.is_demo, false)
+              AND l.auction_ends_at > now() AND l.auction_ends_at <= now() + make_interval(mins => LEAST(GREATEST(COALESCE(_within_minutes, 60), 5), 1440))
+              AND lf.alerts_enabled AND lf.user_id <> l.seller_id
+            ORDER BY l.auction_ends_at, lf.created_at LIMIT 2000 LOOP
+    BEGIN
+      INSERT INTO public.saved_listing_alerts (user_id, listing_id, kind, sent_at) VALUES (f.user_id, f.id, 'auction_ending', now())
+      ON CONFLICT (user_id, listing_id, kind) DO UPDATE SET sent_at = now() WHERE saved_listing_alerts.sent_at < now() - interval '6 hours';
+      GET DIAGNOSTICS _hit = ROW_COUNT;
+      IF _hit > 0 THEN
+        PERFORM public.notify_user(_user_id => f.user_id, _type => 'listing', _category => 'system',
+          _body => 'Ending soon: the auction for ' || left(f.title, 80) || ' that you saved ends in '
+                   || GREATEST(1, ceil(extract(epoch FROM f.auction_ends_at - now()) / 60))::int || ' minutes', _link => '/market/' || f.id);
+        _sent := _sent + 1;
+      END IF;
+    EXCEPTION WHEN OTHERS THEN NULL;
+    END;
+  END LOOP;
+  RETURN _sent;
+END $$;
+REVOKE ALL ON FUNCTION public.saved_auction_ending_alerts_due(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.saved_auction_ending_alerts_due(integer) TO service_role;
 
 -- Repair 1: wishlist matches. Same matching as live; the notice kind is one the notice rules accept, and a
 -- refused notice can no longer stop the listing from being created.

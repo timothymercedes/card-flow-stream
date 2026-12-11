@@ -26,11 +26,13 @@ export const Route = createFileRoute("/api/public/hooks/pickup-reminders" as nev
         // The one-time seller verification fee is recorded as an amount owed once shipped sales reach the threshold (never twice, never up front).
         const fees = await supabaseAdmin.rpc("pickup_assess_seller_fees_due" as any);
         if (fees.error && fees.error.code !== "PGRST202") console.error("[pickup-reminders] seller fees", fees.error.message);
-        // Available earnings of sellers who owe PullBid Live go to the debt first, without waiting for a withdrawal request.
-        const debts = await supabaseAdmin.rpc("pickup_recover_debts_due" as any);
         // Shipping shortfalls whose dispute time has passed join Amounts Owed (shipping-shortfall-recovery; absent or off = nothing happens).
         const shipping = await supabaseAdmin.rpc("shipping_shortfall_debts_due" as any);
         if (shipping.error && shipping.error.code !== "PGRST202") console.error("[pickup-reminders] shipping shortfalls", shipping.error.message);
+        // The earnings release: available earnings go to amounts owed first, amounts a seller may still dispute for shipping are
+        // kept back (not deducted), and amounts held or recovered above what is owed go back to available earnings.
+        // It runs after the shipping step above so it works from the amounts that step just confirmed.
+        const debts = await supabaseAdmin.rpc("pickup_recover_debts_due" as any);
         if (reminders.error || sweep.error || debts.error) {
           console.error("[pickup-reminders] failed", reminders.error?.message, sweep.error?.message, debts.error?.message);
           return json({ error: "pickup reminders failed" }, 500);

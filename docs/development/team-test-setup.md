@@ -22,6 +22,8 @@ actual screens, with Stripe TEST payments and Shippo TEST labels only. Requireme
 6. Apply the Local Pickup package there (`release-candidates/local-pickup-protection/schema.sql`), switch the
    programme on, wire `activation/pickup-reminders.route.ts`, and load the city/ZIP list with `load-areas.sh`.
 6c. Shipping Reserve: after 6b, apply `release-candidates/shipping-reserve/schema.sql`; withdrawals stay off until the Owner switches them on in Owner Finance → Shipping Reserve → Withdrawals.
+6d. Shipping Reserve test records: after the team has made at least 12 paid test orders with shipping, run
+   `release-candidates/shipping-reserve/team-test-seed.sql` with `-v team_test_copy=yes` (copy only, never production), then open Owner Finance → Shipping Reserve.
 6b. Shipping costs: apply `release-candidates/shipping-margin-revenue/migration.sql`, then
    `release-candidates/shipping-shortfall-recovery/schema.sql`; set `shipping_recovery_settings.environment` to
    `test` (test labels) and let the Owner account switch recovery on. Label purchases then record their cost and a

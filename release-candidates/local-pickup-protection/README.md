@@ -30,7 +30,7 @@ Still to do before this can be proposed for the live database:
 - Found in TODAY's live withdrawal rule (not changed here): each request is compared with the available balance, but requests still in progress are not subtracted and no lock is taken, so two requests can each pass. Owner informed Dec 11 2026; a fix would be one more change to the same rule.
 - Stripe Tax must be switched on with registrations for pickup tax to answer anything but "not set up" (a paid Stripe service: needs Owner authorization). Confirm with the accountant that an in-person handover is taxed at the pickup address.
 - ZIP or city search for Explore Nearby and address-to-map-position for sellers need a geocoding source; today both use the device's location.
-- Checkout, payout and refund code do not call these steps yet (nothing writes `pickup_begin`, `recover_seller_debt`, `pickup_buyer_refund_recorded`).
+- The withdrawal request and the scheduled job call the release step `pickup_settle_debt_from_available` (debts, shipping holds, returns); it is absent live, so nothing happens there.
 - `assess_seller_verification_fee` counts every paid, unrefunded, non-pickup row in `orders`; confirm against live data that PB Hub orders are excluded and `orders.amount` is merchandise only.
 - Document expiry is only known for checks recorded through `pickup_identity_verified`; members verified earlier have no expiry date on file.
 - Owner-confirmed switch-off rule: no new pickups start, but already-paid pickups can complete normally. Handover codes last 15 minutes and the buyer can request a fresh one.

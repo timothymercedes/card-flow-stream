@@ -563,3 +563,12 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 - [x] Clarifications 7 and 9: cash, accounting balance, pending, receivable, reconciled and available shown apart; withdrawals Owner only, off by default, never above reconciled funds (rehearsed R18–R30).
 - [ ] Awaiting interactive testing: dashboard with real records, and the earnings release calling the hold and credit steps, in the team test project.
 - [ ] Awaiting Owner approval: applying shipping-margin-revenue, shipping-shortfall-recovery and shipping-reserve to the live database; switching withdrawals on.
+
+### Dec 11 2026 15:24 UTC — Shipping Reserve financial integration, team test records, saved-item alerts
+- [x] Owner approved both Shipping Reserve decisions (existing hold kept during a dispute with no additional hold; existing withdrawal records with a Shipping Reserve designation).
+- [x] Earnings release connected to holds, recoveries, dispute outcomes and corrected deductions (isolated; shipping-shortfall-recovery 82 checks, pickup 241, reserve 39).
+- [x] Realistic Shipping Reserve test records prepared for the team test copy (team-test-seed.sql, 7 checks on a fresh private copy).
+- [x] Saved Center: open-for-trades and auction-ending alerts added to the saved-alerts package (60 checks); auction job calls the step once applied.
+- [ ] Awaiting interactive testing: the release with real test orders and the dashboard with figures, in the team test project.
+- [ ] Awaiting Owner approval: applying the shipping packages and saved-alerts live; switching withdrawals on.
+- [ ] In progress: Local Pickup seven languages (about 230 sentences), Home row of nearby items, safe-exchange map, wallet credit on Live bids.

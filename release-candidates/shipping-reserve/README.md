@@ -11,7 +11,7 @@ Needs, in order: `shipping-margin-revenue`, `local-pickup-protection` (seller de
 - `admin_shipping_reserve_position()`: balances as of today, Owner only.
 - `request_shipping_reserve_withdrawal`: Owner only, refused while off, refused above the available amount, one at a time.
 
-## Accounting rules proven by `run.sh` (37 checks)
+## Accounting rules proven by `run.sh` (39 checks)
 - Every line satisfies: collected - label cost + recovered = earned - label money still out + not yet recognised.
 - The lines add up to the existing Owner Finance shipping report, and the earnings ledger agrees with the rules.
 - A seller recovery lowers label money still out and adds nothing to earnings (ledger fingerprint unchanged).
@@ -24,3 +24,11 @@ Needs, in order: `shipping-margin-revenue`, `local-pickup-protection` (seller de
 - `rollback.sql` is rehearsal-only and refuses to run once a record exists.
 
 Not included: PB Bazaar supplier shipping, the Company Protection Reserve, any change to shipping prices, combined shipping, signature confirmation or insurance.
+
+## Team test records (`team-test-seed.sql`, proven by `seed-check.sh`, 7 checks)
+For the team test copy ONLY, after at least 12 paid test orders with shipping exist: `psql -v team_test_copy=yes -f team-test-seed.sql`.
+It creates no orders or payments. It records label costs against those orders and lets the real steps run: surplus,
+a pending package, shortfalls (owed, inside the dispute time, disputed, partly decided), a carrier adjustment, two label
+refunds, the earnings release (recovery, hold) and a corrected deduction. It refuses without the confirmation, when label
+records it did not make exist, when it already ran, and while withdrawals are on. Labels are entered as the kind the
+balance counts so every indicator fills — the reason it must never be run on the production database.

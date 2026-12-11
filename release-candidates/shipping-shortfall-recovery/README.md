@@ -34,10 +34,23 @@ difference is returned without review: it first reduces anything else the seller
 becomes a credit (`seller_earnings_credits`) that the next earnings release adds to what is paid out, once per release
 reference. The shipping record stops counting the returned part as settled, the seller is told, and the Owner's
 figures show offsets and credits apart. Rehearsal: 49 checks (B17, B30-B39 cover it); Local Pickup re-run: 241.
-Not wired yet: the app's earnings-release code does not call `recover_seller_debt`, so a credit is recorded and shown
+Superseded by the fifth pass below (the release step now does this). Earlier note: the app's earnings-release code does not call `recover_seller_debt`, so a credit is recorded and shown
 but paid only once that call is connected and tested on the team test project.
 
 ## Fourth pass (Dec 11 2026, Owner's clarifications) — 66 checks
 - **Held, not deducted, during the dispute time.** At each earnings release, after amounts already owed are taken, only the seller's possible share of an undisputed difference still inside its dispute time is kept back (`seller_shipping_holds`). When the time ends or a reviewer decides, the held amount settles what is confirmed, once; anything above it goes back to the seller's next earnings. A disputed amount keeps its existing hold but nothing new is held. Switching the package off releases every open hold.
 - **Returns offset shipping amounts only.** An over-recovered amount may reduce only the same seller's other confirmed, undisputed shipping amounts; penalties, fees and other kinds are never touched. The rest is added to their next earnings.
 - `recover_seller_debt` in the pickup package gained the hold hook and answers `held_cents`; the pickup rehearsal was re-run (241 checks).
+
+## Fifth pass (Dec 11 2026, Owner approved both decisions) — 82 checks
+The earnings release is now connected end to end. `pickup_settle_debt_from_available` (in the pickup package; the step
+`requestPayout` and the scheduled job already call) does, in one transaction under the seller's payout lock:
+1. applies available earnings to amounts owed (`seller_debt_recovered` on the payout record);
+2. keeps back, without deducting, what the seller may still dispute for shipping (`shipping_amount_held`) — so it
+   leaves the withdrawable balance; an amount already disputed gets no additional hold and the existing hold stays;
+3. gives back what was held but not owed, or recovered above what is owed (`shipping_amount_returned`), on the orders
+   it was kept from, never more than was kept; what cannot be placed right now is carried to the next release.
+Earnings promised to a withdrawal in progress are never used. The same reference changes no order twice.
+`pickup_recover_debts_due` also visits sellers with an amount to hold or to return, after `shipping_shortfall_debts_due`.
+Proof: `release.sql` (E1–E16) on `release-base.sql` (the live balance view and payout-record rules, word for word).
+Not yet seen with real orders: that happens in the team test project.

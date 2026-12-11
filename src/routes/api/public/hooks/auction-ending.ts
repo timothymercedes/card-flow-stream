@@ -38,7 +38,11 @@ async function run() {
     if (awake.length) await sendPushToUsers(awake, { title: "Auction ending soon", body, url: link, tag: `ending-${w}-${l.id}` }, "bids");
     sent += ids.length;
   }
-  return { sent };
+  // Members who saved an auction (and kept its alerts on) are told once when it is about to end. The step exists only
+  // after the saved-alerts package is approved and applied; until then it is absent and nothing happens.
+  const saved = await (supabaseAdmin as any).rpc("saved_auction_ending_alerts_due", { _within_minutes: 60 });
+  if (saved.error && !["PGRST202", "42883"].includes(saved.error.code ?? "")) console.error("[auction-ending] saved-item alerts", saved.error.code, saved.error.message);
+  return { sent, savedItemAlerts: saved.error ? null : Number(saved.data ?? 0) };
 }
 
 export const Route = createFileRoute("/api/public/hooks/auction-ending")({

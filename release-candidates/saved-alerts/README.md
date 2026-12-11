@@ -1,6 +1,6 @@
 # Saved Center alerts (review candidate — NOT applied to the live database)
 
-Rehearsed Dec 11 2026: `bash release-candidates/saved-alerts/run.sh` — throwaway local Postgres, 48 checks.
+Rehearsed Dec 11 2026: `bash release-candidates/saved-alerts/run.sh` — throwaway local Postgres, 60 checks (Dec 11 second pass: open-for-trades alert on the same trigger; `saved_auction_ending_alerts_due`, server only, called by the existing auction-ending job once applied).
 
 ## Two live defects this repairs (found Dec 11 2026, both proven in the rehearsal on exact copies of the live steps)
 1. **A seller's new listing is refused** when a member with notices on has a matching wishlist entry: the wishlist step
