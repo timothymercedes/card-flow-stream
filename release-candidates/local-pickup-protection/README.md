@@ -35,3 +35,11 @@ Still to do before this can be proposed for the live database:
 - Document expiry is only known for checks recorded through `pickup_identity_verified`; members verified earlier have no expiry date on file.
 - Owner-confirmed switch-off rule: no new pickups start, but already-paid pickups can complete normally. Handover codes last 15 minutes and the buyer can request a fresh one.
 - Not in this candidate: Shipping Reserve reconciliation, timed safety check-in prompts with six answers, unrecoverable processing-cost allocation, appeals, wallet credit at checkout and Live bids, pickup checkout screens.
+
+## Pickup checkout (Dec 11 2026, Test Mode only, not live)
+- Steps: `pickup_checkout_open` (ID, suspension, own-item and hold checks; creates the unpaid order) → tax service answers for the seller's exact place → `pickup_lock_place` → `pickup_checkout_price` (item + 2% fee + tax, shipping $0) → payment form for exactly that total → `pickup_checkout_paid` (order paid, tax set apart, fee to the Verification Fund and `pickup_begin`, all together or not at all).
+- A payment the rules refuse (wrong amount, closed or expired checkout, ID no longer valid, programme off) is sent back in full by the server and recorded with `pickup_checkout_returned`.
+- Sales tax lives only in `pickup_tax_ledger` (permanent): never in seller earnings, never in revenue. Refunds go through `pickup_checkout_refund`, capped per part, recorded only after the card processor confirms.
+- `environment` must be `sandbox`; a real pickup payment needs a new approved change to `pickup_checkout_open`.
+- `checkout-e2e.sh` runs the whole rehearsal plus `checkout-flow.ts` against Stripe Test Mode for real: tax for a Buffalo NY street address, a payment made in a browser with the 4242 card, the sale filed with the tax service, a partial refund with full tax reversal, and a late payment sent back.
+- Not connected yet: Marketplace commission and the card-processing line on pickup orders, Vault ownership on completion, the main Owner tax report, and listing stock for multi-quantity items (one pickup sale per listing here).

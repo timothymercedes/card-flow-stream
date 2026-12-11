@@ -1,0 +1,207 @@
+// Local Pickup checkout: one itemized price before payment, sales tax from the tax service for the seller's exact pickup
+// place (kept apart from earnings and revenue), server-verified payment, refunds and receipts.
+// Test Mode only: the database refuses a real pickup payment until a separately approved release.
+// The buyer never receives the pickup address from here, only amounts.
+import type Stripe from "stripe";
+import { fixPickupPlaceAndTax } from "./pickupSelling.server";
+import type { PickupTaxApi } from "./pickupTax.server";
+
+type Db = any;
+const MISSING = new Set(["PGRST202", "PGRST205", "42P01", "42883", "42501"]);
+export const PICKUP_POLICY_VERSION = "v1_2026";
+/** Stripe's general code for physical goods, until the accountant confirms a code per department. */
+const GOODS_TAX_CODE = "txcd_99999999";
+export type PickupEnv = "sandbox" | "live";
+export type PickupBreakdown = { merchandiseCents: number; protectionFeeCents: number; taxCents: number; shippingCents: 0; totalCents: number; taxJurisdiction: string | null };
+export type PickupStart = { ok: true; orderId: string; clientSecret: string; breakdown: PickupBreakdown } | { ok: false; unavailable: boolean; error: string };
+export type PickupReceipt = {
+  orderId: string; title: string; status: "open" | "quoted" | "paid" | "cancelled" | "expired" | "returned"; role: "buyer" | "seller"; test: boolean;
+  merchandiseCents: number; paidAt: string | null; createdAt: string; refundedMerchandiseCents: number;
+  protectionFeeCents?: number; taxCents?: number | null; totalCents?: number | null; taxJurisdiction?: string | null;
+  refundedFeeCents?: number; refundedTaxCents?: number; refundedTotalCents?: number; closedReason?: string | null;
+  refunds?: { at: string; cents: number; reason: string }[];
+};
+
+function refuse(error: { code?: string; message?: string }): { ok: false; unavailable: boolean; error: string } {
+  if (MISSING.has(error.code ?? "") || /switched off|not released/i.test(error.message ?? "")) return { ok: false, unavailable: true, error: "Local Pickup checkout isn't open yet." };
+  if (error.code === "P0001" && error.message) { const m = error.message.trim(); return { ok: false, unavailable: false, error: m.charAt(0).toUpperCase() + m.slice(1) + (m.endsWith(".") ? "" : ".") }; }
+  console.error("[pickup-checkout]", error.code, error.message);
+  return { ok: false, unavailable: false, error: "That didn't go through. Please try again. No payment was taken." };
+}
+const cents = (v: unknown) => Math.round(Number(v ?? 0));
+
+/**
+ * Holds the item, fixes the meeting place with its sales tax, and opens the payment form for exactly that total.
+ * `sellerPayoutCents` is what the existing earnings rules give the seller for this price; it never includes tax or the buyer's fee.
+ */
+export async function startPickupCheckout(db: Db, stripe: Stripe, p: {
+  buyerId: string; listingId: string; environment: PickupEnv; policyAccepted: boolean; returnUrl: string; customerId?: string;
+  sellerPayoutCents?: (merchandiseCents: number) => number;
+}): Promise<PickupStart> {
+  if (!p.policyAccepted) return { ok: false, unavailable: false, error: "Please accept the Local Pickup rules to continue." };
+  const listing = await db.from("listings").select("id,title,price").eq("id", p.listingId).maybeSingle();
+  if (listing.error) return refuse(listing.error);
+  const merchandiseCents = Math.round(Number(listing.data?.price ?? 0) * 100);
+  if (!listing.data || !Number.isInteger(merchandiseCents) || merchandiseCents <= 0) return { ok: false, unavailable: false, error: "This item isn't available for local pickup." };
+  const title = String(listing.data.title ?? "Local Pickup item");
+  const open = await db.rpc("pickup_checkout_open", {
+    _buyer: p.buyerId, _listing: p.listingId, _merchandise_cents: merchandiseCents, _seller_payout_cents: (p.sellerPayoutCents ?? ((m) => m))(merchandiseCents),
+    _environment: p.environment, _policy_version: PICKUP_POLICY_VERSION, _accepted_at: new Date().toISOString(),
+  });
+  if (open.error) return refuse(open.error);
+  const orderId = String((open.data as any).order_id);
+  const previous = (open.data as any).previous_session as string | null;
+  if (previous) { try { await stripe.checkout.sessions.expire(previous); } catch { /* it expires by itself; a payment on it is sent back */ } }
+  const abandon = async () => { await db.rpc("pickup_checkout_cancel", { _order_id: orderId, _buyer: p.buyerId }); };
+
+  const tax = await fixPickupPlaceAndTax(db, stripe.tax as unknown as PickupTaxApi, { orderId, listingId: p.listingId, merchandiseCents, environment: p.environment, taxCode: GOODS_TAX_CODE });
+  if (!tax.ok) { await abandon(); return { ok: false, unavailable: tax.reason === "unavailable", error: tax.buyerMessage }; }
+  const priced = await db.rpc("pickup_checkout_price", { _order_id: orderId, _buyer: p.buyerId });
+  if (priced.error) { await abandon(); return refuse(priced.error); }
+  const q = priced.data as any;
+  const breakdown: PickupBreakdown = { merchandiseCents: cents(q.merchandise_cents), protectionFeeCents: cents(q.protection_fee_cents), taxCents: cents(q.tax_cents), shippingCents: 0, totalCents: cents(q.total_cents), taxJurisdiction: q.tax_jurisdiction ?? null };
+
+  let session: Stripe.Checkout.Session;
+  try {
+    // Stripe's shortest payment window is 30 minutes; the hold in the database outlasts it slightly.
+    const expiresAt = Math.min(Math.floor(Date.now() / 1000) + 30 * 60 + 20, Math.floor(new Date(q.expires_at).getTime() / 1000) - 20);
+    const line = (name: string, amount: number) => ({ quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: name.slice(0, 250) } } });
+    session = await stripe.checkout.sessions.create({
+      mode: "payment", ui_mode: "embedded_page", payment_method_types: ["card"], expires_at: expiresAt, client_reference_id: orderId, return_url: p.returnUrl.replace("{ORDER}", orderId),
+      ...(p.customerId ? { customer: p.customerId } : {}),
+      line_items: [
+        line(title, breakdown.merchandiseCents),
+        ...(breakdown.protectionFeeCents > 0 ? [line("Local Pickup Protection fee", breakdown.protectionFeeCents)] : []),
+        ...(breakdown.taxCents > 0 ? [line(`Sales tax (${breakdown.taxJurisdiction ?? "pickup location"})`, breakdown.taxCents)] : []),
+      ],
+      metadata: { pickup_order_id: orderId, environment: p.environment },
+      payment_intent_data: { description: `Local Pickup: ${title}`.slice(0, 250), metadata: { pickup_order_id: orderId } },
+    }, { idempotencyKey: `pickup_cs_${orderId}` });
+  } catch (e) {
+    console.error("[pickup-checkout] session", (e as Error).message);
+    await abandon();
+    return { ok: false, unavailable: false, error: "The payment form couldn't be opened. No payment was taken. Please try again." };
+  }
+  if (session.livemode !== (p.environment === "live") || session.amount_total !== breakdown.totalCents || session.currency !== "usd" || !session.client_secret) {
+    try { await stripe.checkout.sessions.expire(session.id); } catch { /* expires by itself */ }
+    await abandon();
+    return { ok: false, unavailable: false, error: "Payment couldn't be started safely. No payment was taken. Please try again." };
+  }
+  const attached = await db.rpc("pickup_checkout_attach", { _order_id: orderId, _session_reference: session.id });
+  if (attached.error) { try { await stripe.checkout.sessions.expire(session.id); } catch { /* */ } await abandon(); return refuse(attached.error); }
+  return { ok: true, orderId, clientSecret: session.client_secret, breakdown };
+}
+
+export type PickupSettle = { outcome: "paid"; orderId: string; taxRecorded: boolean } | { outcome: "pending" } | { outcome: "returned"; orderId: string; reason: string } | { outcome: "not_pickup" };
+/**
+ * Called by the signed payment notification and by the return page. Trusts nothing from the caller but the session id:
+ * the session and its payment are read back from the card processor. A payment the rules refuse (wrong amount, ended
+ * checkout, identity no longer valid, programme switched off) is sent back in full straight away.
+ */
+export async function settlePickupSession(db: Db, stripe: Stripe, sessionId: string, environment: PickupEnv): Promise<PickupSettle> {
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const orderId = session.metadata?.["pickup_order_id"];
+  if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) return { outcome: "not_pickup" };
+  if (session.livemode !== (environment === "live") || session.payment_status !== "paid") return { outcome: "pending" };
+  const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (!piId) return { outcome: "pending" };
+  const pi = await stripe.paymentIntents.retrieve(piId);
+  if (pi.status !== "succeeded" || pi.livemode !== session.livemode) return { outcome: "pending" };
+  const paid = await db.rpc("pickup_checkout_paid", { _order_id: orderId, _payment_reference: pi.id, _paid_cents: pi.amount_received, _currency: pi.currency, _environment: environment });
+  if (paid.error) {
+    const msg = String(paid.error.message ?? "");
+    if (!/PICKUP_PAYMENT_REJECTED/.test(msg)) throw new Error(`pickup settlement failed: ${paid.error.code ?? ""} ${msg}`);
+    const refund = await stripe.refunds.create({ payment_intent: pi.id, reason: "requested_by_customer", metadata: { pickup_order_id: orderId, kind: "payment_returned" } }, { idempotencyKey: `pickup_return_${pi.id}` });
+    if (refund.status === "failed" || refund.status === "canceled") throw new Error("pickup payment could not be sent back; needs staff review");
+    const reason = msg.replace(/^.*PICKUP_PAYMENT_REJECTED:\s*/, "");
+    const rec = await db.rpc("pickup_checkout_returned", { _order_id: orderId, _payment_reference: pi.id, _refund_reference: refund.id, _reason: reason });
+    if (rec.error && !/order not found/.test(String(rec.error.message))) throw new Error(`pickup return not recorded: ${rec.error.message}`);
+    return { outcome: "returned", orderId, reason };
+  }
+  // Tell the tax service the sale really happened, so the tax it worked out appears in the tax reports. Retried on every replay until it sticks.
+  const r = paid.data as any;
+  let taxRecorded = cents(r.tax_cents) === 0 || !!r.tax_transaction_reference;
+  if (!taxRecorded && r.tax_reference) {
+    try {
+      const tx = await stripe.tax.transactions.createFromCalculation({ calculation: String(r.tax_reference), reference: `pickup-${orderId}` }, { idempotencyKey: `pickup_tax_${orderId}` });
+      const saved = await db.rpc("pickup_checkout_tax_recorded", { _order_id: orderId, _tax_transaction_reference: tx.id });
+      taxRecorded = !saved.error;
+    } catch (e) { console.error("[pickup-checkout] tax record", (e as Error).message); }
+  }
+  return { outcome: "paid", orderId, taxRecorded };
+}
+
+export type PickupRefundResult = { ok: true; refundedCents: number; already: boolean } | { ok: false; pending: boolean; error: string };
+/**
+ * Sends money back on a paid pickup, in parts (item, protection fee, sales tax). Recorded only once the card processor
+ * confirms it. Sales tax is returned in full or not at all, and the tax service is told, so tax records stay exact.
+ */
+export async function refundPickup(db: Db, stripe: Stripe, p: { orderId: string; merchandiseCents: number; feeCents: number; tax: "all" | "none"; reason: string; key: string }): Promise<PickupRefundResult> {
+  const row = await db.from("pickup_checkouts").select("status,payment_reference,merchandise_cents,protection_fee_cents,refunded_merchandise_cents,refunded_fee_cents,tax_cents,refunded_tax_cents,tax_transaction_reference").eq("order_id", p.orderId).maybeSingle();
+  if (row.error || !row.data) return { ok: false, pending: false, error: "This pickup payment was not found." };
+  const c = row.data as any;
+  if (c.status !== "paid" || !c.payment_reference) return { ok: false, pending: false, error: "This pickup was not paid." };
+  const taxCents = p.tax === "all" ? cents(c.tax_cents) - cents(c.refunded_tax_cents) : 0;
+  const amount = p.merchandiseCents + p.feeCents + taxCents;
+  if (!Number.isInteger(amount) || amount <= 0 || p.merchandiseCents < 0 || p.feeCents < 0) return { ok: false, pending: false, error: "The refund amount is not valid." };
+  // Checked before any money moves: no part may go back for more than was paid for it.
+  if (cents(c.refunded_merchandise_cents) + p.merchandiseCents > cents(c.merchandise_cents) || cents(c.refunded_fee_cents) + p.feeCents > cents(c.protection_fee_cents)) return { ok: false, pending: false, error: "A refund cannot be more than was paid." };
+  let refund: Stripe.Refund;
+  try {
+    refund = await stripe.refunds.create({ payment_intent: String(c.payment_reference), amount, metadata: { pickup_order_id: p.orderId, kind: "pickup_refund" } }, { idempotencyKey: `pickup_refund_${p.orderId}_${p.key}` });
+  } catch (e) { console.error("[pickup-checkout] refund", (e as Error).message); return { ok: false, pending: false, error: "The refund could not be sent. Nothing was changed." }; }
+  if (refund.status !== "succeeded") return { ok: false, pending: refund.status === "pending", error: refund.status === "pending" ? "The refund is on its way; it will be recorded once the card processor confirms it." : "The card processor refused the refund. Nothing was changed." };
+  let reversal: string | null = null;
+  if (taxCents > 0 && c.tax_transaction_reference) {
+    try { reversal = (await stripe.tax.transactions.createReversal({ mode: "full", original_transaction: String(c.tax_transaction_reference), reference: `pickup-${p.orderId}-reversal` }, { idempotencyKey: `pickup_taxrev_${p.orderId}` })).id; }
+    catch (e) { console.error("[pickup-checkout] tax reversal", (e as Error).message); }
+  }
+  const rec = await db.rpc("pickup_checkout_refund", { _order_id: p.orderId, _merchandise_cents: p.merchandiseCents, _fee_cents: p.feeCents, _tax_cents: taxCents, _refund_reference: refund.id, _tax_reversal_reference: reversal, _reason: p.reason });
+  if (rec.error) { const r = refuse(rec.error); return { ok: false, pending: false, error: r.error }; }
+  return { ok: true, refundedCents: amount, already: !!(rec.data as any)?.already };
+}
+
+/** The buyer leaves before paying: the payment form is closed and the item is free again. */
+export async function cancelPickupCheckout(db: Db, stripe: Stripe, buyerId: string, orderId: string): Promise<{ ok: true } | { ok: false; unavailable: boolean; error: string }> {
+  const { data, error } = await db.rpc("pickup_checkout_cancel", { _order_id: orderId, _buyer: buyerId });
+  if (error) return refuse(error);
+  const s = (data as any)?.session as string | null;
+  if (s && !(data as any)?.already) { try { await stripe.checkout.sessions.expire(s); } catch { /* already closed */ } }
+  return { ok: true };
+}
+
+export async function pickupReceipt(db: Db, userId: string, orderId: string): Promise<{ ok: true; receipt: PickupReceipt; session: string | null } | { ok: false; unavailable: boolean; error: string }> {
+  const { data, error } = await db.rpc("pickup_checkout_receipt", { _order_id: orderId, _user: userId });
+  if (error) return refuse(error);
+  const r = data as any, buyer = r.role === "buyer";
+  const receipt: PickupReceipt = {
+    orderId: String(r.order_id), title: String(r.title ?? "Local Pickup item"), status: r.status, role: buyer ? "buyer" : "seller", test: !!r.test,
+    merchandiseCents: cents(r.merchandise_cents), paidAt: r.paid_at ?? null, createdAt: String(r.created_at), refundedMerchandiseCents: cents(r.refunded_merchandise_cents),
+    ...(buyer ? {
+      protectionFeeCents: cents(r.protection_fee_cents), taxCents: r.tax_cents == null ? null : cents(r.tax_cents), totalCents: r.total_cents == null ? null : cents(r.total_cents),
+      taxJurisdiction: r.tax_jurisdiction ?? null, refundedFeeCents: cents(r.refunded_fee_cents), refundedTaxCents: cents(r.refunded_tax_cents), refundedTotalCents: cents(r.refunded_total_cents),
+      closedReason: r.closed_reason ?? null, refunds: ((r.refunds ?? []) as any[]).map((x) => ({ at: String(x.at), cents: cents(x.cents), reason: String(x.reason) })),
+    } : {}),
+  };
+  let session: string | null = null;
+  if (buyer && receipt.status === "quoted") { const s = await db.from("pickup_checkouts").select("session_reference").eq("order_id", orderId).maybeSingle(); session = (s.data as any)?.session_reference ?? null; }
+  return { ok: true, receipt, session };
+}
+
+export async function pickupTaxSummary(db: Db): Promise<Record<string, { collectedCents: number; refundedCents: number; heldCents: number; orders: number }> | null> {
+  const { data, error } = await db.rpc("pickup_tax_summary");
+  if (error) return null;
+  return Object.fromEntries(Object.entries((data ?? {}) as Record<string, any>).map(([k, v]) => [k, { collectedCents: cents(v.collected_cents), refundedCents: cents(v.refunded_cents), heldCents: cents(v.held_cents), orders: cents(v.orders) }]));
+}
+
+/** Signed payment notifications for pickup checkouts. Anything that is not a Test Mode pickup payment is left to the other handlers. */
+export async function handlePickupStripeEvent(event: { type: string; livemode: boolean; data: { object: any } }, env: PickupEnv): Promise<Response | null> {
+  const obj = event.data.object;
+  if (typeof obj?.metadata?.pickup_order_id !== "string") return null;
+  if (env !== "sandbox" || event.livemode) return Response.json({ received: true, ignored: "pickup_test_only" });
+  if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") return Response.json({ received: true });
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { createStripeClient } = await import("@/lib/stripe.server");
+  const r = await settlePickupSession(supabaseAdmin, createStripeClient("sandbox"), String(obj.id), "sandbox");
+  return Response.json({ received: true, pickup: r.outcome });
+}

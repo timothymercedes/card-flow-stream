@@ -155,6 +155,8 @@ import { Route as BazaarStoresSlugRouteImport } from './routes/bazaar.stores.$sl
 import { Route as JoinCamStreamIdTokenRouteImport } from './routes/join-cam.$streamId.$token'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MessagesGroupGroupIdRouteImport } from './routes/messages.group.$groupId'
+import { Route as PickupCheckoutListingIdRouteImport } from './routes/pickup_.checkout.$listingId'
+import { Route as PickupReceiptOrderIdRouteImport } from './routes/pickup_.receipt.$orderId'
 import { Route as PostKindIdRouteImport } from './routes/post.$kind.$id'
 import { Route as ShowsIdEditRouteImport } from './routes/shows.$id.edit'
 import { Route as ApiPublicHooksAuctionEndingRouteImport } from './routes/api/public/hooks/auction-ending'
@@ -915,6 +917,16 @@ const MessagesGroupGroupIdRoute = MessagesGroupGroupIdRouteImport.update({
   path: '/messages/group/$groupId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PickupCheckoutListingIdRoute = PickupCheckoutListingIdRouteImport.update({
+  id: '/pickup_/checkout/$listingId',
+  path: '/pickup/checkout/$listingId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PickupReceiptOrderIdRoute = PickupReceiptOrderIdRouteImport.update({
+  id: '/pickup_/receipt/$orderId',
+  path: '/pickup/receipt/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PostKindIdRoute = PostKindIdRouteImport.update({
   id: '/post/$kind/$id',
   path: '/post/$kind/$id',
@@ -1189,6 +1201,8 @@ export interface FileRoutesByFullPath {
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
+  '/pickup/checkout/$listingId': typeof PickupCheckoutListingIdRoute
+  '/pickup/receipt/$orderId': typeof PickupReceiptOrderIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
@@ -1357,6 +1371,8 @@ export interface FileRoutesByTo {
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
+  '/pickup/checkout/$listingId': typeof PickupCheckoutListingIdRoute
+  '/pickup/receipt/$orderId': typeof PickupReceiptOrderIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders': typeof BazaarOrdersIndexRoute
@@ -1528,6 +1544,8 @@ export interface FileRoutesById {
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
+  '/pickup_/checkout/$listingId': typeof PickupCheckoutListingIdRoute
+  '/pickup_/receipt/$orderId': typeof PickupReceiptOrderIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
@@ -1700,6 +1718,8 @@ export interface FileRouteTypes {
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
     | '/messages/group/$groupId'
+    | '/pickup/checkout/$listingId'
+    | '/pickup/receipt/$orderId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders/'
@@ -1868,6 +1888,8 @@ export interface FileRouteTypes {
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
     | '/messages/group/$groupId'
+    | '/pickup/checkout/$listingId'
+    | '/pickup/receipt/$orderId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders'
@@ -2038,6 +2060,8 @@ export interface FileRouteTypes {
     | '/join-cam/$streamId/$token'
     | '/lovable/email/events'
     | '/messages/group/$groupId'
+    | '/pickup_/checkout/$listingId'
+    | '/pickup_/receipt/$orderId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
     | '/bazaar/orders/'
@@ -2180,6 +2204,8 @@ export interface RootRouteChildren {
   JoinCamStreamIdTokenRoute: typeof JoinCamStreamIdTokenRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   MessagesGroupGroupIdRoute: typeof MessagesGroupGroupIdRoute
+  PickupCheckoutListingIdRoute: typeof PickupCheckoutListingIdRoute
+  PickupReceiptOrderIdRoute: typeof PickupReceiptOrderIdRoute
   PostKindIdRoute: typeof PostKindIdRoute
   BazaarOrdersIndexRoute: typeof BazaarOrdersIndexRoute
   ApiPublicHooksAuctionEndingRoute: typeof ApiPublicHooksAuctionEndingRoute
@@ -3228,6 +3254,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MessagesGroupGroupIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pickup_/checkout/$listingId': {
+      id: '/pickup_/checkout/$listingId'
+      path: '/pickup/checkout/$listingId'
+      fullPath: '/pickup/checkout/$listingId'
+      preLoaderRoute: typeof PickupCheckoutListingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pickup_/receipt/$orderId': {
+      id: '/pickup_/receipt/$orderId'
+      path: '/pickup/receipt/$orderId'
+      fullPath: '/pickup/receipt/$orderId'
+      preLoaderRoute: typeof PickupReceiptOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/post/$kind/$id': {
       id: '/post/$kind/$id'
       path: '/post/$kind/$id'
@@ -3607,6 +3647,8 @@ const rootRouteChildren: RootRouteChildren = {
   JoinCamStreamIdTokenRoute: JoinCamStreamIdTokenRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   MessagesGroupGroupIdRoute: MessagesGroupGroupIdRoute,
+  PickupCheckoutListingIdRoute: PickupCheckoutListingIdRoute,
+  PickupReceiptOrderIdRoute: PickupReceiptOrderIdRoute,
   PostKindIdRoute: PostKindIdRoute,
   BazaarOrdersIndexRoute: BazaarOrdersIndexRoute,
   ApiPublicHooksAuctionEndingRoute: ApiPublicHooksAuctionEndingRoute,

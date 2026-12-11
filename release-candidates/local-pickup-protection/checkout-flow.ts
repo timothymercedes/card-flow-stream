@@ -1,0 +1,133 @@
+// Local Pickup checkout end to end: the app's real server code, the rehearsed database, and Stripe TEST MODE for real
+// (tax worked out for the pickup address, a payment form paid with the 4242 test card in a browser, a refund and a tax reversal).
+// Started only by checkout-e2e.sh. Never touches the shared database and can never take real money.
+import { createHmac } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { PostgrestClient } from "@supabase/postgrest-js";
+import { createStripeClient } from "../../src/lib/stripe.server";
+import * as co from "../../src/lib/pickupCheckout.server";
+import * as pc from "../../src/lib/pickupCenter.server";
+import { pickupStep } from "../../src/lib/pickupCenter";
+
+const b64 = (s: string | Buffer) => Buffer.from(s).toString("base64url");
+const head = b64(JSON.stringify({ alg: "HS256", typ: "JWT" })), body = b64(JSON.stringify({ role: "service_role", exp: Math.floor(Date.now() / 1000) + 1800 }));
+const jwt = `${head}.${body}.${createHmac("sha256", process.env["PICKUP_TEST_JWT_SECRET"]!).update(`${head}.${body}`).digest("base64url")}`;
+const db: any = new PostgrestClient(process.env["PICKUP_TEST_URL"]!, { headers: { Authorization: `Bearer ${jwt}` } });
+const stripe = createStripeClient("sandbox");
+const PK = process.env["PICKUP_TEST_PK"]!;
+const u = (k: number) => `00000000-0000-0000-0000-${String(k).padStart(12, "0")}`;
+const OWNER = u(1), SELLER = u(8001), BUYER = u(8002), OTHER = u(8003), UNVERIFIED = u(8004), L1 = u(8101), L2 = u(8102), L3 = u(8103);
+let failed = 0;
+const check = (name: string, ok: unknown) => { if (ok) console.log(`PASS: checkout: ${name}`); else { failed++; console.log(`FAIL: checkout: ${name}`); } };
+const must = async (q: PromiseLike<{ error: any; data?: any }>) => { const r = await q; if (r.error) throw new Error(`setup: ${r.error.message}`); return r as any; };
+const pay = (secret: string) => execFileSync("python3", ["/tmp/browser/pickup-pay/pay.py", PK, secret], { encoding: "utf8", timeout: 150000 });
+const row = async (id: string) => (await must(db.from("pickup_checkouts").select("*").eq("order_id", id).single())).data;
+const sessionOf = async (id: string) => String((await row(id)).session_reference);
+const start = (buyerId: string, listingId: string, policyAccepted = true, environment: co.PickupEnv = "sandbox") =>
+  co.startPickupCheckout(db, stripe, { buyerId, listingId, environment, policyAccepted, returnUrl: "http://127.0.0.1:55470/done.html?session_id={CHECKOUT_SESSION_ID}" });
+
+await must(db.from("profiles").insert([SELLER, BUYER, OTHER].map((id) => ({ id, id_status: "approved" })).concat([{ id: UNVERIFIED, id_status: "none" }])));
+await must(db.rpc("set_pickup_protection_settings", { _actor: OWNER, _patch: { enabled: true }, _reason: "checkout-flow setup" }));
+await must(db.from("listings").insert([{ id: L1, seller_id: SELLER, title: "Graded card (pickup test)", price: 200 }, { id: L2, seller_id: SELLER, title: "Sealed box (pickup test)", price: 80 }, { id: L3, seller_id: SELLER, title: "Shipping-only item", price: 50 }]));
+// A real street address in a state where the Test Mode tax registration is active (New York): Buffalo City Hall.
+const placeId = (await must(db.rpc("pickup_place_save", { _seller: SELLER, _id: null, _label: "Shop", _address: "65 Niagara Square", _city: "Buffalo", _state: "NY", _postal_code: "14202", _country: "US", _lat: 42.8867, _lng: -78.8792, _area_label: "Downtown Buffalo, NY" }))).data as string;
+for (const l of [L1, L2]) await must(db.rpc("pickup_listing_set", { _seller: SELLER, _listing_id: l, _mode: "pickup", _place_id: placeId }));
+
+// ── Refusals before any price or payment form ──
+check("a real-money pickup payment cannot start (Test Mode only)", (await start(BUYER, L1, true, "live")).ok === false);
+check("the buyer must accept the pickup rules first", (await start(BUYER, L1, false)).ok === false);
+check("a buyer without a verified ID is refused before payment", (await start(UNVERIFIED, L1)).ok === false);
+check("a seller cannot buy their own item", (await start(SELLER, L1)).ok === false);
+check("an item not offered for pickup is refused", (await start(BUYER, L3)).ok === false);
+check("none of those refusals left an order or a hold behind", (await must(db.from("pickup_checkouts").select("order_id"))).data.length === 0);
+
+// ── The price the buyer sees, with real tax for the pickup address ──
+const s1 = await start(BUYER, L1);
+check("checkout opens with an itemized price", s1.ok);
+if (!s1.ok) { console.log("FAIL: checkout: stopped: " + s1.error); process.exit(1); }
+const b = s1.breakdown;
+console.log(`INFO: checkout: item $${b.merchandiseCents / 100}, protection fee $${b.protectionFeeCents / 100}, sales tax $${b.taxCents / 100} (${b.taxJurisdiction}), total $${b.totalCents / 100}`);
+check("the protection fee is 2% ($4.00 on $200.00) and shipping is $0", b.merchandiseCents === 20000 && b.protectionFeeCents === 400 && b.shippingCents === 0);
+check("sales tax is Buffalo's 8.75% on the item ($17.50), answered by the tax service for the street address", b.taxCents === 1750 && /^US-NY/.test(b.taxJurisdiction ?? "") && /Erie|New York/i.test(b.taxJurisdiction ?? ""));
+check("the total is item + fee + tax and nothing else", b.totalCents === b.merchandiseCents + b.protectionFeeCents + b.taxCents);
+check("what the buyer receives carries no address", !/Niagara|14202/.test(JSON.stringify(s1)));
+const sess1 = await stripe.checkout.sessions.retrieve(await sessionOf(s1.orderId), { expand: ["line_items"] });
+check("the payment form is a Test Mode one for exactly that total, with the tax on its own line", sess1.livemode === false && sess1.amount_total === b.totalCents && (sess1.line_items?.data ?? []).some((l) => /^Sales tax/.test(l.description ?? "") && l.amount_total === 1750));
+check("someone else is told the item is being paid for", (await start(OTHER, L1)).ok === false);
+check("nothing is paid and no pickup exists before payment", (await row(s1.orderId)).status === "quoted" && (await pc.listPickups(db, BUYER)).pickups.length === 0);
+check("settling before the buyer pays does nothing", (await co.settlePickupSession(db, stripe, sess1.id, "sandbox")).outcome === "pending");
+let rc = await co.pickupReceipt(db, BUYER, s1.orderId);
+check("the buyer can see the pending price; an outsider cannot", rc.ok && rc.receipt.status === "quoted" && rc.receipt.totalCents === b.totalCents && (await co.pickupReceipt(db, OTHER, s1.orderId)).ok === false);
+
+// ── A real Test Mode payment through the payment form ──
+console.log("INFO: checkout: " + pay(s1.clientSecret).trim());
+const set1 = await co.settlePickupSession(db, stripe, sess1.id, "sandbox");
+check("the payment is confirmed with the card processor and accepted", set1.outcome === "paid" && set1.taxRecorded);
+check("confirming it again changes nothing", (await co.settlePickupSession(db, stripe, sess1.id, "sandbox")).outcome === "paid" && (await must(db.from("pickup_tax_ledger").select("id").eq("order_id", s1.orderId))).data.length === 1);
+const paid1 = await row(s1.orderId);
+const pi1 = await stripe.paymentIntents.retrieve(String(paid1.payment_reference));
+check("the card processor received exactly the total shown", pi1.status === "succeeded" && pi1.amount_received === b.totalCents && pi1.livemode === false);
+const tax = async () => (await co.pickupTaxSummary(db))?.["sandbox"];
+check("sales tax is held on its own record: $17.50 collected, $17.50 held", (await tax())?.collectedCents === 1750 && (await tax())?.heldCents === 1750);
+const ord1 = (await must(db.from("orders").select("payment_status,amount,seller_payout_amount").eq("id", s1.orderId).single())).data;
+check("the seller's earnings are the item price only: no tax, no buyer fee", ord1.payment_status === "paid" && Number(ord1.amount) === 200 && Number(ord1.seller_payout_amount) <= 200);
+const fund = (await must(db.from("verification_fund_ledger").select("kind,amount_cents").eq("order_id", s1.orderId))).data as any[];
+check("the $4.00 protection fee went to the Verification Fund, not to the seller or the tax record", fund.length === 1 && fund[0].kind === "pickup_protection_fee" && Number(fund[0].amount_cents) === 400);
+const tx = await stripe.tax.transactions.retrieve(String(paid1.tax_transaction_reference));
+check("the sale is filed in the tax service's reports for that order", tx.type === "transaction" && tx.reference === `pickup-${s1.orderId}`);
+rc = await co.pickupReceipt(db, BUYER, s1.orderId);
+check("the buyer's receipt lists item, fee, tax and total", rc.ok && rc.receipt.status === "paid" && rc.receipt.merchandiseCents === 20000 && rc.receipt.protectionFeeCents === 400 && rc.receipt.taxCents === 1750 && rc.receipt.totalCents === 22150 && !!rc.receipt.paidAt);
+const src = await co.pickupReceipt(db, SELLER, s1.orderId);
+check("the seller's copy shows the item price only", src.ok && src.receipt.merchandiseCents === 20000 && src.receipt.taxCents === undefined && src.receipt.protectionFeeCents === undefined);
+check("the item cannot be sold a second time", (await start(OTHER, L1)).ok === false);
+check("a paid pickup cannot be cancelled from checkout", (await co.cancelPickupCheckout(db, stripe, BUYER, s1.orderId)).ok === false);
+
+// ── Every protection still applies after payment ──
+let mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === s1.orderId);
+check("the paid pickup appears in the Local Pickup Center with scheduling as the next step", mine.length === 1 && pickupStep(mine[0]!) === "schedule" && mine[0]!.protectionFeeCents === 400);
+check("the address is still hidden right after payment", (await pc.meetingAddress(db, BUYER, s1.orderId) as any).available !== true);
+check("Accept Item and the handover code are still refused before meeting", (await pc.acceptItem(db, BUYER, s1.orderId)).ok === false);
+check("the seller proposes and the buyer accepts a time at the fixed place", (await pc.proposeAppointment(db, SELLER, s1.orderId, new Date(Date.now() + 2 * 864e5).toISOString(), { latitude: 42.8867, longitude: -78.8792, address: "65 Niagara Square" })).ok);
+mine = (await pc.listPickups(db, BUYER)).pickups.filter((p) => p.orderId === s1.orderId);
+check("the buyer confirms it; the live check is next and the address stays hidden", (await pc.answerAppointment(db, BUYER, mine[0]!.proposal!.id, true, null)).ok && (await pc.meetingAddress(db, BUYER, s1.orderId) as any).reason === "liveness_required");
+
+// ── Refund after a staff-confirmed buyer no-show: real refund, real tax reversal ──
+const bad = await co.refundPickup(db, stripe, { orderId: s1.orderId, merchandiseCents: 20001, feeCents: 0, tax: "none", reason: "too much", key: "bad" });
+check("a refund larger than the item price is refused", bad.ok === false);
+check("and that refusal sent nothing to the card processor", (await stripe.refunds.list({ payment_intent: pi1.id })).data.length === 0);
+const rf = await co.refundPickup(db, stripe, { orderId: s1.orderId, merchandiseCents: 19400, feeCents: 0, tax: "all", reason: "Confirmed buyer no-show: $10.00 penalty kept ($4.00 fee counted toward it), tax returned in full", key: "noshow" });
+check("the no-show refund goes out: $194.00 of the item plus all $17.50 of tax", rf.ok && rf.refundedCents === 21150);
+const refunds = await stripe.refunds.list({ payment_intent: pi1.id });
+check("the card processor confirms that refund", refunds.data.length === 1 && refunds.data[0]!.status === "succeeded" && refunds.data[0]!.amount === 21150);
+check("returned tax leaves the tax record only: $17.50 collected, $17.50 returned, $0 held", (await tax())?.refundedCents === 1750 && (await tax())?.heldCents === 0);
+const after = await row(s1.orderId);
+check("the tax service's report shows the sale reversed", !!(await must(db.from("pickup_checkout_refunds").select("tax_reversal_reference").eq("order_id", s1.orderId).single())).data.tax_reversal_reference);
+check("no part can be refunded twice", (await co.refundPickup(db, stripe, { orderId: s1.orderId, merchandiseCents: 700, feeCents: 0, tax: "none", reason: "again", key: "again" })).ok === false && Number(after.refunded_merchandise_cents) === 19400);
+rc = await co.pickupReceipt(db, BUYER, s1.orderId);
+check("the receipt shows the refund", rc.ok && rc.receipt.refundedTotalCents === 21150 && rc.receipt.refunds?.length === 1);
+
+// ── Cancelling before payment, then a late payment on the old form is sent straight back ──
+const s2 = await start(BUYER, L2);
+check("a second item opens its own checkout ($80.00 + $1.60 fee + $7.00 tax)", s2.ok && s2.breakdown.totalCents === 8000 + 160 + 700);
+if (s2.ok) {
+  await must(db.from("pickup_checkouts").update({ status: "cancelled", closed_reason: "test: closed while the form stayed open" }).eq("order_id", s2.orderId));
+  const sid = (await must(db.from("pickup_checkouts").select("session_reference").eq("order_id", s2.orderId).single())).data.session_reference;
+  console.log("INFO: checkout: " + pay(s2.clientSecret).trim());
+  const late = await co.settlePickupSession(db, stripe, sid, "sandbox");
+  check("a payment that arrives after the checkout closed is not accepted", late.outcome === "returned");
+  const s = await stripe.checkout.sessions.retrieve(sid);
+  const back = await stripe.refunds.list({ payment_intent: String(s.payment_intent) });
+  check("that payment was sent back in full by the card processor", back.data.length === 1 && back.data[0]!.amount === 8860 && back.data[0]!.status === "succeeded");
+  check("it left no order paid, no pickup, no tax and no fee on the books", (await row(s2.orderId)).status === "returned" && (await must(db.from("orders").select("payment_status").eq("id", s2.orderId).single())).data.payment_status !== "paid"
+    && (await must(db.from("pickup_tax_ledger").select("id").eq("order_id", s2.orderId))).data.length === 0 && (await must(db.from("verification_fund_ledger").select("id").eq("order_id", s2.orderId))).data.length === 0);
+  check("replaying the late payment does not refund twice", (await co.settlePickupSession(db, stripe, sid, "sandbox")).outcome === "returned" && (await stripe.refunds.list({ payment_intent: String(s.payment_intent) })).data.length === 1);
+  const s3 = await start(OTHER, L2);
+  check("the item is free again for another buyer", s3.ok);
+  if (s3.ok) {
+    const sid3 = await sessionOf(s3.orderId);
+    check("that buyer cancels before paying: the payment form is closed and nothing was charged", (await co.cancelPickupCheckout(db, stripe, OTHER, s3.orderId)).ok && (await stripe.checkout.sessions.retrieve(sid3)).status === "expired" && (await row(s3.orderId)).status === "cancelled");
+  }
+}
+await must(db.rpc("set_pickup_protection_settings", { _actor: OWNER, _patch: { enabled: false }, _reason: "checkout-flow off" }));
+check("with Local Pickup switched off no checkout can start", (await start(OTHER, L2)).ok === false);
+console.log(failed ? `FAIL: checkout: ${failed} failed` : "PASS: checkout: every step above ran against Stripe Test Mode with no real money");

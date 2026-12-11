@@ -35,7 +35,7 @@ q -c "ALTER TABLE profiles ADD COLUMN id_status text NOT NULL DEFAULT 'none'"
 q -c "CREATE TABLE IF NOT EXISTS public.payout_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, amount_cents integer NOT NULL, status text NOT NULL DEFAULT 'requested', created_at timestamptz DEFAULT now()); CREATE TABLE IF NOT EXISTS public.account_holds(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, status text, balance_owed_cents bigint DEFAULT 0)"
 q -f "$HERE/base-assert-payout.sql"
 q -c "CREATE TRIGGER trg_payout_within_balance BEFORE INSERT ON public.payout_requests FOR EACH ROW EXECUTE FUNCTION assert_payout_within_available_balance()"
-q -c "CREATE TABLE IF NOT EXISTS public.listings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, title text)"
+q -c "CREATE TABLE IF NOT EXISTS public.listings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL, title text, price numeric)"
 q -f $S/payout-isolated/migration.sql >/dev/null
 q -f $S/envelope-release/migration.sql >/dev/null
 q -f ../local-pickup/schema.sql >/dev/null
@@ -46,7 +46,7 @@ q -f ../local-pickup/schema.sql >/dev/null
   snap "$D/post"
   LOST=$(comm -23 "$D/pre" "$D/post" | grep -vE "^fn (pickup_handoff_status|confirm_pickup_handoff|assert_payout_within_available_balance)\(" || true)
   [ -s "$D/pre" ] && [ -z "$LOST" ] && echo "PASS: every step, column, trigger, rule and permission that existed before is unchanged ($(wc -l < "$D/pre") items; only the two handover steps and the withdrawal rule differ)" || { echo "FAIL: existing structure changed"; echo "$LOST" | head -5; }
-  [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (pickup_identity_events|compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
+  [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (pickup_tax_ledger|pickup_checkout_refunds|pickup_identity_events|compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
   q -f "${SCEN:-scenarios.sql}" -f races-setup.sql 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
   bash races.sh
   # The app's own server code, run against this rehearsed database through a private data service (never the shared one).
@@ -56,6 +56,8 @@ q -f ../local-pickup/schema.sql >/dev/null
     PGRST_DB_URI="postgres://postgres@/postgres?host=$D&port=55462" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET="$JWT" PGRST_SERVER_HOST=127.0.0.1 PGRST_SERVER_PORT=55463 "$PGRST_BIN" >"$D/pgrst.log" 2>&1 & PGRST_PID=$!
     for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:55463/ && break; sleep 0.25; done
     (cd "$APP_ROOT" && PICKUP_TEST_URL=http://127.0.0.1:55463 PICKUP_TEST_JWT_SECRET="$JWT" bun run release-candidates/local-pickup-protection/app-flow.ts 2>&1 | grep -E "PASS|FAIL|rror" | head -80) || echo "FAIL: the app flow did not run"
+    # checkout-e2e.sh pays a real Test Mode checkout against this same database while it is up.
+    if [ -n "${PICKUP_HOLD:-}" ]; then echo "$JWT" > "$PICKUP_HOLD/ready"; for i in $(seq 1 900); do [ -f "$PICKUP_HOLD/done" ] && break; sleep 1; done; grep -E "PASS|FAIL|rror" "$PICKUP_HOLD/checkout.out" || echo "FAIL: checkout: no result"; fi
     kill $PGRST_PID 2>/dev/null || true
   fi
   # Production switch-off keeps every record

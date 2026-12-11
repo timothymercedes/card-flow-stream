@@ -71,14 +71,14 @@ export function ExploreNearby() {
         : state === "closed" ? <EmptyPanel compact icon={MapPin} title="No pickup listings yet">Local Pickup isn't open for new orders yet. Items available for pickup near you will appear here.</EmptyPanel>
         : !cards.length ? <EmptyPanel compact icon={MapPin} title={`Nothing to pick up within ${radius} miles`}>Try a wider distance.</EmptyPanel>
         : <div className="pb-product-grid">{cards.map((c) => (
-          <Link key={c.id} to="/market/$id" params={{ id: c.id }} className="pb-card block min-w-0 overflow-hidden">
+          <div key={c.id} className="pb-card min-w-0 overflow-hidden"><Link to="/market/$id" params={{ id: c.id }} className="block">
             <div className="aspect-square bg-muted">{c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
             <div className="space-y-0.5 p-2">
               <p className="truncate text-xs font-bold">{c.title}</p>
               <p className="text-xs">{c.price == null ? "—" : `$${Number(c.price).toFixed(2)}`}</p>
               <p className="truncate text-[11px] text-muted-foreground"><MapPin className="mr-0.5 inline h-3 w-3" />{c.areaLabel} · about {c.distanceMiles} mi{c.mode === "both" ? " · ships too" : ""}</p>
             </div>
-          </Link>))}</div>}
+          </Link><Link to="/pickup/checkout/$listingId" params={{ listingId: c.id }} className="block border-t border-border p-2 text-center text-xs font-bold text-gold">Buy for pickup</Link></div>))}</div>}
       <div ref={sentinel} aria-hidden="true" />
     </div>
   );

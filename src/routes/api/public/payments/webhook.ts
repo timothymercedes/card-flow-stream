@@ -22,6 +22,12 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
       const bazaar = await handleBazaarStripeEvent(event as never, environment);
       if (bazaar) return bazaar;
     } catch (e) { console.error("bazaar webhook failed", (e as Error).message); return new Response("Bazaar processing failed", { status: 500 }); }
+    // Local Pickup checkouts (test mode only) settle through their own isolated records.
+    try {
+      const { handlePickupStripeEvent } = await import("@/lib/pickupCheckout.server");
+      const pickup = await handlePickupStripeEvent(event as never, environment);
+      if (pickup) return pickup;
+    } catch (e) { console.error("pickup webhook failed", (e as Error).message); return new Response("Pickup processing failed", { status: 500 }); }
     // Test payments never change shared production orders or balances.
     if (environment === "sandbox") return Response.json({ received: true, test: true });
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {

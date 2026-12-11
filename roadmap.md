@@ -1228,3 +1228,11 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] @timmy013120: Admin role added (recorded), already an approved seller with onboarding done, added to the designated test accounts list with history. Checked signed in: feed, profiles and Home open. Seller Hub was captured before sign-in finished loading, so it is NOT confirmed. The staff portal asks this account to choose its own private six-digit code, which only the Owner may set, so staff pages were not opened.
 - [x] Profile post layout corrections (Owner, Dec 10 11:19 UTC; memory features/profile-post-layout.md): same width, real picture, compact merchandise/achievement/Vault announcements with exact item links, shared header and controls; checked as owner and signed-out visitor at 1122px and 390px.
   - [ ] Open: pin for Community Feed posts (no pin field exists; needs a database addition and approval); post video proportions not confirmable in the sandbox browser; Community Feed page itself still draws single merchandise posts its own way
+
+## Owner and team acceptance testing (requested Dec 11 2026)
+- [ ] Report first: what already supports full team testing, what is missing, outside services and costs, credits needed (no spending past the checkpoint)
+- [ ] One access-restricted test environment for the Owner and team with separate test accounts: every division (Marketplace Buy Now/offers/auctions, Live, Vault offers, PB Hub, PB Bazaar, PB Trade, Local Pickup), buyer + seller + shipping + Owner/staff flows, Stripe test mode, Shippo test labels, simulated carrier events clearly marked
+- [ ] Team testing guide and shared pass/fail checklist
+- [x] Local Pickup checkout in isolation: Stripe Tax at the pickup place, itemized price, tax kept apart, refunds, receipts, real Test Mode payment (320 checks, checkout-e2e.sh, Dec 11 2026)
+- [ ] Pickup checkout still to connect: Marketplace commission + card-processing line, Vault ownership on completion, main Owner tax report, multi-quantity stock, staff refund button, re-run regression.sh with the checkout steps; live Stripe Tax needs the Owner's NY registration added and the default product type corrected (waits on Owner approval)
+- [ ] Explore Nearby by city or ZIP: compare free address lookup services and report before using any (Owner asked Dec 11 2026)

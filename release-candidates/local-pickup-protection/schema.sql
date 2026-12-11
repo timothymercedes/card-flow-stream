@@ -1397,11 +1397,225 @@ BEGIN
 END;
 $function$;
 
+-- ───────────── Pickup checkout: one itemized price, payment, sales tax held apart, refunds and receipts ─────────────
+-- Test Mode only. A real pickup payment cannot start until a separately approved change removes that refusal.
+CREATE TABLE IF NOT EXISTS public.pickup_checkouts (
+  order_id uuid PRIMARY KEY, buyer_id uuid NOT NULL, seller_id uuid NOT NULL, listing_id uuid NOT NULL,
+  environment text NOT NULL CHECK (environment IN ('sandbox','live')),
+  merchandise_cents bigint NOT NULL CHECK (merchandise_cents > 0), seller_payout_cents bigint NOT NULL CHECK (seller_payout_cents >= 0),
+  protection_fee_cents bigint NOT NULL CHECK (protection_fee_cents >= 0), tax_cents bigint, total_cents bigint, tax_reference text, tax_jurisdiction text,
+  policy_version text NOT NULL, policy_accepted_at timestamptz NOT NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','quoted','paid','cancelled','expired','returned')),
+  session_reference text, expires_at timestamptz NOT NULL, payment_reference text, paid_at timestamptz, tax_transaction_reference text,
+  refunded_merchandise_cents bigint NOT NULL DEFAULT 0, refunded_fee_cents bigint NOT NULL DEFAULT 0, refunded_tax_cents bigint NOT NULL DEFAULT 0,
+  closed_reason text, created_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS pickup_checkouts_one_hold ON public.pickup_checkouts(listing_id) WHERE status IN ('open','quoted');
+CREATE UNIQUE INDEX IF NOT EXISTS pickup_checkouts_one_payment ON public.pickup_checkouts(payment_reference) WHERE payment_reference IS NOT NULL;
+CREATE INDEX IF NOT EXISTS pickup_checkouts_buyer ON public.pickup_checkouts(buyer_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS public.pickup_checkout_refunds (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL REFERENCES public.pickup_checkouts(order_id),
+  merchandise_cents bigint NOT NULL CHECK (merchandise_cents >= 0), fee_cents bigint NOT NULL CHECK (fee_cents >= 0), tax_cents bigint NOT NULL CHECK (tax_cents >= 0),
+  refund_reference text NOT NULL UNIQUE, tax_reversal_reference text, reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+-- Sales tax is money held for the tax authority: its own permanent record, never seller earnings, never PullBid Live revenue.
+CREATE TABLE IF NOT EXISTS public.pickup_tax_ledger (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id uuid NOT NULL, environment text NOT NULL CHECK (environment IN ('sandbox','live')),
+  kind text NOT NULL CHECK (kind IN ('collected','refunded')), amount_cents bigint NOT NULL CHECK ((kind = 'collected' AND amount_cents > 0) OR (kind = 'refunded' AND amount_cents < 0)),
+  jurisdiction text, reference text NOT NULL, idem_key text NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now());
+DROP TRIGGER IF EXISTS pickup_tax_ledger_permanent ON public.pickup_tax_ledger;
+CREATE TRIGGER pickup_tax_ledger_permanent BEFORE UPDATE OR DELETE ON public.pickup_tax_ledger FOR EACH ROW EXECUTE FUNCTION public.pickup_append_only();
+DROP TRIGGER IF EXISTS pickup_checkout_refunds_permanent ON public.pickup_checkout_refunds;
+CREATE TRIGGER pickup_checkout_refunds_permanent BEFORE UPDATE OR DELETE ON public.pickup_checkout_refunds FOR EACH ROW EXECUTE FUNCTION public.pickup_append_only();
+
+-- Payment windows that ran out: the item is free again and the unpaid order is closed. Safe to repeat.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_expire_due(_listing uuid DEFAULT NULL)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _n integer;
+BEGIN
+  WITH x AS (UPDATE public.pickup_checkouts SET status = 'expired', closed_reason = 'the payment window ended'
+              WHERE status IN ('open','quoted') AND expires_at < now() AND (_listing IS NULL OR listing_id = _listing) RETURNING order_id)
+  UPDATE public.orders o SET status = 'cancelled' FROM x WHERE o.id = x.order_id AND o.payment_status <> 'paid';
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  RETURN _n;
+END $function$;
+
+-- Step 1, before any price is shown: both people must already be allowed to do a pickup, and the item is held for this buyer.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_open(_buyer uuid, _listing uuid, _merchandise_cents bigint, _seller_payout_cents bigint, _environment text, _policy_version text, _accepted_at timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _seller uuid; _title text; _order uuid; c public.pickup_checkouts%ROWTYPE; s public.pickup_protection_settings%ROWTYPE;
+BEGIN
+  SELECT * INTO s FROM public.pickup_protection_settings;
+  IF NOT s.enabled THEN RAISE EXCEPTION 'local pickup protection is switched off'; END IF;
+  IF _environment IS DISTINCT FROM 'sandbox' THEN RAISE EXCEPTION 'real pickup payments are not released'; END IF;
+  SELECT l.seller_id, l.title INTO _seller, _title FROM public.listings l JOIN public.listing_pickup_options o ON o.listing_id = l.id AND o.mode <> 'shipping'
+    JOIN public.pickup_places p ON p.id = o.place_id AND p.active WHERE l.id = _listing;
+  IF NOT FOUND THEN RAISE EXCEPTION 'this item is not offered for local pickup'; END IF;
+  IF _buyer IS NULL OR _buyer = _seller THEN RAISE EXCEPTION 'you cannot buy your own item'; END IF;
+  IF COALESCE(_merchandise_cents,0) <= 0 OR COALESCE(_seller_payout_cents,-1) < 0 OR _seller_payout_cents > _merchandise_cents THEN RAISE EXCEPTION 'the item price is not valid'; END IF;
+  IF COALESCE(btrim(_policy_version),'') = '' OR _accepted_at IS NULL THEN RAISE EXCEPTION 'the pickup policy was not accepted'; END IF;
+  IF NOT public.pickup_identity_valid(_buyer) THEN RAISE EXCEPTION 'verify your ID before paying for a local pickup'; END IF;
+  IF NOT public.pickup_identity_valid(_seller) THEN RAISE EXCEPTION 'this seller cannot offer local pickup right now'; END IF;
+  IF public.pickup_suspended(_buyer) OR public.pickup_suspended(_seller) THEN RAISE EXCEPTION 'local pickup is suspended for a participant'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('pickup-checkout:' || _listing::text, 0));
+  PERFORM public.pickup_checkout_expire_due(_listing);
+  IF EXISTS (SELECT 1 FROM public.pickup_checkouts WHERE listing_id = _listing AND status = 'paid'
+              AND refunded_merchandise_cents < merchandise_cents) THEN RAISE EXCEPTION 'this item has already been sold'; END IF;
+  SELECT * INTO c FROM public.pickup_checkouts WHERE listing_id = _listing AND status IN ('open','quoted') FOR UPDATE;
+  IF FOUND THEN
+    IF c.buyer_id <> _buyer THEN RAISE EXCEPTION 'someone else is paying for this item right now'; END IF;
+    -- The same buyer starting again: the earlier attempt is closed so only one payment page can ever be valid.
+    UPDATE public.pickup_checkouts SET status = 'cancelled', closed_reason = 'the buyer started again' WHERE order_id = c.order_id;
+    UPDATE public.orders SET status = 'cancelled' WHERE id = c.order_id AND payment_status <> 'paid';
+  END IF;
+  INSERT INTO public.orders(seller_id, buyer_id, title, amount, seller_payout_amount, payment_status, status, shipping_amount, tracking_number, shipping_status)
+  VALUES (_seller, _buyer, COALESCE(_title, 'Local Pickup item'), _merchandise_cents / 100.0, _seller_payout_cents / 100.0, 'pending', 'pending', 0, NULL, 'pending_shipment') RETURNING id INTO _order;
+  INSERT INTO public.pickup_checkouts(order_id, buyer_id, seller_id, listing_id, environment, merchandise_cents, seller_payout_cents, protection_fee_cents, policy_version, policy_accepted_at, expires_at)
+  VALUES (_order, _buyer, _seller, _listing, _environment, _merchandise_cents, _seller_payout_cents, public.pickup_protection_fee_cents(_merchandise_cents), btrim(_policy_version), _accepted_at, now() + interval '32 minutes');
+  RETURN jsonb_build_object('order_id', _order, 'previous_session', c.session_reference);
+END $function$;
+
+-- Step 2, after the tax service answered for the seller's exact place: the full price the buyer sees before paying.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_price(_order_id uuid, _buyer uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.pickup_checkouts%ROWTYPE; x public.order_pickup_places%ROWTYPE;
+BEGIN
+  SELECT * INTO c FROM public.pickup_checkouts WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND OR c.buyer_id IS DISTINCT FROM _buyer THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF c.status NOT IN ('open','quoted') OR c.expires_at < now() THEN RAISE EXCEPTION 'this checkout has ended'; END IF;
+  SELECT * INTO x FROM public.order_pickup_places WHERE order_id = _order_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'the pickup place and its sales tax were not fixed before payment'; END IF;
+  UPDATE public.pickup_checkouts SET tax_cents = x.tax_cents, tax_reference = x.tax_reference, tax_jurisdiction = x.tax_jurisdiction,
+    total_cents = merchandise_cents + protection_fee_cents + x.tax_cents, status = 'quoted' WHERE order_id = _order_id RETURNING * INTO c;
+  RETURN jsonb_build_object('order_id', c.order_id, 'merchandise_cents', c.merchandise_cents, 'protection_fee_cents', c.protection_fee_cents, 'tax_cents', c.tax_cents,
+    'shipping_cents', 0, 'total_cents', c.total_cents, 'tax_jurisdiction', c.tax_jurisdiction, 'expires_at', c.expires_at);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_checkout_attach(_order_id uuid, _session_reference text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+BEGIN
+  UPDATE public.pickup_checkouts SET session_reference = _session_reference WHERE order_id = _order_id AND status = 'quoted' AND COALESCE(btrim(_session_reference),'') <> '';
+  IF NOT FOUND THEN RAISE EXCEPTION 'this checkout has ended'; END IF;
+END $function$;
+
+-- The buyer leaves before paying: nothing was charged, the item is free again.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_cancel(_order_id uuid, _buyer uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.pickup_checkouts%ROWTYPE;
+BEGIN
+  SELECT * INTO c FROM public.pickup_checkouts WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND OR c.buyer_id IS DISTINCT FROM _buyer THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF c.status = 'paid' THEN RAISE EXCEPTION 'this pickup is already paid; ask for help in the Local Pickup Center'; END IF;
+  IF c.status IN ('open','quoted') THEN
+    UPDATE public.pickup_checkouts SET status = 'cancelled', closed_reason = 'cancelled by the buyer before payment' WHERE order_id = _order_id;
+    UPDATE public.orders SET status = 'cancelled' WHERE id = _order_id AND payment_status <> 'paid';
+  END IF;
+  RETURN jsonb_build_object('session', c.session_reference, 'already', c.status NOT IN ('open','quoted'));
+END $function$;
+
+-- Step 3, only from server code that has confirmed the payment with the card processor. Everything happens together or not at all:
+-- the order is paid, the sales tax is set apart, the protection fee enters the Verification Fund and the protected pickup begins.
+-- A payment that does not match exactly is refused here with PICKUP_PAYMENT_REJECTED so the server sends the money straight back.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_paid(_order_id uuid, _payment_reference text, _paid_cents bigint, _currency text, _environment text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.pickup_checkouts%ROWTYPE;
+BEGIN
+  IF COALESCE(btrim(_payment_reference),'') = '' THEN RAISE EXCEPTION 'a payment reference is required'; END IF;
+  SELECT * INTO c FROM public.pickup_checkouts WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'PICKUP_PAYMENT_REJECTED: no pickup checkout exists for this payment'; END IF;
+  IF c.status = 'paid' AND c.payment_reference = _payment_reference THEN RETURN jsonb_build_object('already', true, 'tax_cents', c.tax_cents, 'tax_reference', c.tax_reference, 'tax_transaction_reference', c.tax_transaction_reference); END IF;
+  IF c.status = 'returned' AND c.payment_reference = _payment_reference THEN RAISE EXCEPTION 'PICKUP_PAYMENT_REJECTED: this payment was already sent back'; END IF;
+  IF c.status <> 'quoted' THEN RAISE EXCEPTION 'PICKUP_PAYMENT_REJECTED: the checkout is %', c.status; END IF;
+  IF c.expires_at + interval '10 minutes' < now() THEN RAISE EXCEPTION 'PICKUP_PAYMENT_REJECTED: the payment window ended'; END IF;
+  IF _environment IS DISTINCT FROM c.environment OR lower(COALESCE(_currency,'')) <> 'usd' OR _paid_cents IS DISTINCT FROM c.total_cents THEN
+    RAISE EXCEPTION 'PICKUP_PAYMENT_REJECTED: the payment does not match the price shown'; END IF;
+  UPDATE public.orders SET payment_status = 'paid' WHERE id = _order_id;
+  UPDATE public.pickup_checkouts SET status = 'paid', payment_reference = _payment_reference, paid_at = now() WHERE order_id = _order_id;
+  IF c.tax_cents > 0 THEN
+    INSERT INTO public.pickup_tax_ledger(order_id, environment, kind, amount_cents, jurisdiction, reference, idem_key)
+    VALUES (_order_id, c.environment, 'collected', c.tax_cents, c.tax_jurisdiction, c.tax_reference, 'collected:' || _order_id::text);
+  END IF;
+  BEGIN
+    PERFORM public.pickup_begin(_order_id, c.merchandise_cents, c.protection_fee_cents, c.policy_version, c.policy_accepted_at);
+  EXCEPTION WHEN raise_exception THEN RAISE EXCEPTION 'PICKUP_PAYMENT_REJECTED: %', SQLERRM; END;
+  RETURN jsonb_build_object('already', false, 'tax_cents', c.tax_cents, 'tax_reference', c.tax_reference, 'tax_transaction_reference', NULL);
+END $function$;
+
+-- A refused payment has really gone back to the buyer in full: the checkout is closed and nothing stays on the books.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_returned(_order_id uuid, _payment_reference text, _refund_reference text, _reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.pickup_checkouts%ROWTYPE;
+BEGIN
+  IF COALESCE(btrim(_refund_reference),'') = '' OR COALESCE(btrim(_payment_reference),'') = '' THEN RAISE EXCEPTION 'a refund reference is required'; END IF;
+  SELECT * INTO c FROM public.pickup_checkouts WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'order not found'; END IF;
+  IF c.status = 'paid' AND c.payment_reference = _payment_reference THEN RAISE EXCEPTION 'this payment was accepted; use a refund instead'; END IF;
+  IF c.status = 'returned' AND c.payment_reference = _payment_reference THEN RETURN jsonb_build_object('already', true); END IF;
+  IF c.status = 'paid' THEN RETURN jsonb_build_object('already', false, 'second_payment', true); END IF;
+  UPDATE public.pickup_checkouts SET status = 'returned', payment_reference = _payment_reference, closed_reason = left('payment sent back (' || _refund_reference || '): ' || COALESCE(_reason,''), 400) WHERE order_id = _order_id;
+  UPDATE public.orders SET status = 'cancelled' WHERE id = _order_id AND payment_status <> 'paid';
+  PERFORM public.pickup_notify(c.buyer_id, 'Your Local Pickup payment could not be accepted and was sent back in full.', '/pickup');
+  RETURN jsonb_build_object('already', false);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.pickup_checkout_tax_recorded(_order_id uuid, _tax_transaction_reference text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $function$
+  UPDATE public.pickup_checkouts SET tax_transaction_reference = _tax_transaction_reference
+   WHERE order_id = _order_id AND status = 'paid' AND tax_transaction_reference IS NULL AND COALESCE(btrim(_tax_transaction_reference),'') <> '' $function$;
+
+-- Recorded only after the card processor confirmed the refund. Each part (item, protection fee, sales tax) can never go back
+-- for more than was paid, and returned tax leaves the tax record, not seller earnings or revenue.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_refund(_order_id uuid, _merchandise_cents bigint, _fee_cents bigint, _tax_cents bigint, _refund_reference text, _tax_reversal_reference text, _reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.pickup_checkouts%ROWTYPE;
+BEGIN
+  IF COALESCE(btrim(_refund_reference),'') = '' OR COALESCE(btrim(_reason),'') = '' THEN RAISE EXCEPTION 'a refund reference and a reason are required'; END IF;
+  SELECT * INTO c FROM public.pickup_checkouts WHERE order_id = _order_id FOR UPDATE;
+  IF NOT FOUND OR c.status <> 'paid' THEN RAISE EXCEPTION 'this pickup was not paid'; END IF;
+  IF EXISTS (SELECT 1 FROM public.pickup_checkout_refunds WHERE refund_reference = _refund_reference) THEN RETURN jsonb_build_object('already', true); END IF;
+  IF COALESCE(_merchandise_cents,-1) < 0 OR COALESCE(_fee_cents,-1) < 0 OR COALESCE(_tax_cents,-1) < 0 OR _merchandise_cents + _fee_cents + _tax_cents = 0 THEN RAISE EXCEPTION 'the refund amount is not valid'; END IF;
+  IF c.refunded_merchandise_cents + _merchandise_cents > c.merchandise_cents OR c.refunded_fee_cents + _fee_cents > c.protection_fee_cents OR c.refunded_tax_cents + _tax_cents > c.tax_cents THEN
+    RAISE EXCEPTION 'a refund cannot be more than was paid'; END IF;
+  INSERT INTO public.pickup_checkout_refunds(order_id, merchandise_cents, fee_cents, tax_cents, refund_reference, tax_reversal_reference, reason)
+  VALUES (_order_id, _merchandise_cents, _fee_cents, _tax_cents, _refund_reference, NULLIF(btrim(_tax_reversal_reference),''), btrim(_reason));
+  UPDATE public.pickup_checkouts SET refunded_merchandise_cents = refunded_merchandise_cents + _merchandise_cents, refunded_fee_cents = refunded_fee_cents + _fee_cents,
+    refunded_tax_cents = refunded_tax_cents + _tax_cents WHERE order_id = _order_id RETURNING * INTO c;
+  IF _tax_cents > 0 THEN
+    INSERT INTO public.pickup_tax_ledger(order_id, environment, kind, amount_cents, jurisdiction, reference, idem_key)
+    VALUES (_order_id, c.environment, 'refunded', -_tax_cents, c.tax_jurisdiction, COALESCE(NULLIF(btrim(_tax_reversal_reference),''), _refund_reference), 'refunded:' || _refund_reference);
+  END IF;
+  UPDATE public.orders SET refunded_amount = (c.refunded_merchandise_cents + c.refunded_fee_cents + c.refunded_tax_cents) / 100.0 WHERE id = _order_id;
+  PERFORM public.pickup_notify(c.buyer_id, 'A Local Pickup refund of $' || to_char((_merchandise_cents + _fee_cents + _tax_cents) / 100.0, 'FM999999990.00') || ' was sent to your card.', '/pickup');
+  RETURN jsonb_build_object('already', false, 'refunded_total_cents', c.refunded_merchandise_cents + c.refunded_fee_cents + c.refunded_tax_cents);
+END $function$;
+
+-- The receipt. The buyer sees every line they paid; the seller sees the item price and status only, never the buyer's tax or fee lines.
+CREATE OR REPLACE FUNCTION public.pickup_checkout_receipt(_order_id uuid, _user uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.pickup_checkouts%ROWTYPE; _title text; _base jsonb;
+BEGIN
+  SELECT * INTO c FROM public.pickup_checkouts WHERE order_id = _order_id;
+  IF NOT FOUND OR _user IS NULL OR _user NOT IN (c.buyer_id, c.seller_id) THEN RAISE EXCEPTION 'order not found'; END IF;
+  SELECT title INTO _title FROM public.orders WHERE id = _order_id;
+  _base := jsonb_build_object('order_id', c.order_id, 'title', _title, 'status', c.status, 'role', CASE WHEN _user = c.buyer_id THEN 'buyer' ELSE 'seller' END,
+    'test', c.environment = 'sandbox', 'merchandise_cents', c.merchandise_cents, 'paid_at', c.paid_at, 'created_at', c.created_at, 'refunded_merchandise_cents', c.refunded_merchandise_cents);
+  IF _user = c.seller_id THEN RETURN _base; END IF;
+  RETURN _base || jsonb_build_object('protection_fee_cents', c.protection_fee_cents, 'tax_cents', c.tax_cents, 'shipping_cents', 0, 'total_cents', c.total_cents,
+    'tax_jurisdiction', c.tax_jurisdiction, 'refunded_fee_cents', c.refunded_fee_cents, 'refunded_tax_cents', c.refunded_tax_cents,
+    'refunded_total_cents', c.refunded_merchandise_cents + c.refunded_fee_cents + c.refunded_tax_cents, 'closed_reason', c.closed_reason, 'expires_at', c.expires_at,
+    'refunds', COALESCE((SELECT jsonb_agg(jsonb_build_object('at', r.created_at, 'cents', r.merchandise_cents + r.fee_cents + r.tax_cents, 'reason', r.reason) ORDER BY r.created_at) FROM public.pickup_checkout_refunds r WHERE r.order_id = _order_id), '[]'::jsonb));
+END $function$;
+
+-- Owner view: sales tax collected, returned and still held, per payment environment. Always kept apart from earnings and revenue.
+CREATE OR REPLACE FUNCTION public.pickup_tax_summary()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT COALESCE(jsonb_object_agg(environment, jsonb_build_object('collected_cents', collected, 'refunded_cents', refunded, 'held_cents', collected - refunded, 'orders', orders)), '{}'::jsonb)
+  FROM (SELECT environment, COALESCE(sum(amount_cents) FILTER (WHERE kind = 'collected'),0) collected, COALESCE(-sum(amount_cents) FILTER (WHERE kind = 'refunded'),0) refunded,
+          count(DISTINCT order_id) orders FROM public.pickup_tax_ledger GROUP BY environment) t $function$;
+
 -- ───────────── Nobody but the trusted server may touch any of this ─────────────
 DO $do$ DECLARE t text; f record; BEGIN
   FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
     'verification_fund_ledger','pickup_penalties','pickup_penalty_collections','seller_debts','seller_debt_recoveries','seller_verification_fees','pickup_strikes',
-    'pickup_suspensions','pickup_notices_sent','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases'] LOOP
+    'pickup_suspensions','pickup_notices_sent','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases','pickup_checkouts','pickup_checkout_refunds','pickup_tax_ledger'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
     EXECUTE format('GRANT ALL ON public.%I TO service_role', t);
