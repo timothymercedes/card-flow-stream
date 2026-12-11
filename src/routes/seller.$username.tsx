@@ -29,8 +29,10 @@ import { readIdentityLogFilters } from "@/lib/identityAuditFilters";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
+import { StorefrontSections } from "@/components/StorefrontSections";
+import { LOGO_PX, logoRadius, lookStyle, normalizeDraft, type StoreDraft, type StoreLook } from "@/lib/storeAppearance";
+import { getMyStoreDesign } from "@/lib/storeAppearance.functions";
+import { STORE_BANNER_BUCKET } from "@/lib/storefrontPresentation";
 import { Paintbrush, Eye, Store } from "lucide-react";
 import { storefrontPath, storefrontSocialUrl } from '@/lib/storefrontPresentation';
 import { StoreShareQR, StoreShareSheet } from '@/components/StoreShareQR';
@@ -42,7 +44,7 @@ import { StorefrontTradeItem } from '@/components/StorefrontTradeItem';
 import { listingBuyable } from '@/lib/listingAvailability';
 
 export const Route = createFileRoute("/seller/$username")({
-  validateSearch: zodValidator(z.object({ logFp: z.string().optional(), logUser: z.string().optional(), logFrom: z.string().optional(), logTo: z.string().optional(), fromIdentityAudit: z.boolean().optional() })),
+  validateSearch: zodValidator(z.object({ logFp: z.string().optional(), logUser: z.string().optional(), logFrom: z.string().optional(), logTo: z.string().optional(), fromIdentityAudit: z.boolean().optional(), preview: z.string().optional() })),
   head: ({ params }) => {
     const handle = params.username;
     const title = `@${handle} on PullBid Live — marketplace storefront & live shows`;
@@ -85,7 +87,7 @@ function PublicStore() {
 
 function StoreContent() {
   const { username } = Route.useParams();
-  const { fromIdentityAudit, ...auditFilters } = Route.useSearch();
+  const { fromIdentityAudit, preview, ...auditFilters } = Route.useSearch();
   const nav = useNavigate();
   const { user, profile: myProfile } = useAuth();
   const { requireAuth } = useAuthGate();
@@ -105,8 +107,9 @@ function StoreContent() {
   const [followingList, setFollowingList] = useState<any[] | null>(null);
   const [listOpen, setListOpen] = useState<null | "followers" | "following">(null);
   const [tab, setTab] = useState<"shop" | "trade" | "live" | "reviews" | "sold" | "about">("shop");
-  const [buyerView, setBuyerView] = useState(false);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [buyerViewChosen, setBuyerView] = useState(false);
+  const [publishedLook, setPublishedLook] = useState<StoreLook | null>(null);
+  const [previewDraft, setPreviewDraft] = useState<StoreDraft | null>(null);
 
   const [vaultCards, setVaultCards] = useState<any[]>([]);
   const [vaultReadFailed, setVaultReadFailed] = useState(false);
@@ -194,7 +197,7 @@ function StoreContent() {
     if (prof.username !== username) { await nav({to:'/seller/$username',params:{username:prof.username},replace:true}); return; }
     setSeller(prof);
     recordViewed(user?.id, { kind: "store", id: String(prof.username), title: String(prof.shop_name || prof.username), image: null });
-    void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) setStoreLogo(l.store_logo_url); }).catch(() => {});
+    void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) { setStoreLogo(l.store_logo_url); setPublishedLook(l.look); } }).catch(() => {});
     // Statistics and the live-show lookup depend only on the seller, so they load with everything else.
     const [l, o, r, fr, fg, sc, bc, vc, statsRes, liveRes] = await Promise.all([
       supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at,quantity,sold_count,closed_by,closed_winner_id,closed_at,auction_status").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(200),
@@ -229,6 +232,25 @@ function StoreContent() {
     finally { if (version === readVersion.current) setLoading(false); }
   }
   useEffect(() => { loadSeller(); }, [username]);
+  // Owner-only draft preview: the editor sends the unsaved design to this page, which checks it like any stored value.
+  const previewing = preview === "draft" && !!user && !!seller && user.id === seller.id;
+  const readDraft = useServerFn(getMyStoreDesign);
+  useEffect(() => {
+    if (!previewing || !user) return;
+    const prefix = supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(`${user.id}/`).data.publicUrl;
+    let live = true, received = false;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== window.parent || (e.data as { type?: string } | null)?.type !== "pb-store-draft") return;
+      const next = normalizeDraft((e.data as { draft?: unknown }).draft, prefix);
+      if (next) { received = true; setPreviewDraft(next); }
+    };
+    window.addEventListener("message", onMessage);
+    if (window.parent !== window) window.parent.postMessage({ type: "pb-store-ready" }, window.location.origin);
+    void readDraft().then(d => { if (live && !received && d.draft) setPreviewDraft(d.draft); }).catch(() => {});
+    return () => { live = false; window.removeEventListener("message", onMessage); };
+  }, [previewing, user?.id]);
+  const buyerView = buyerViewChosen || previewing;
+  const embedded = previewing && typeof window !== "undefined" && window.parent !== window;
 
   // Realtime: listings/sold/reviews/follows update profile instantly
   const sellerId = seller?.id as string | undefined;
@@ -257,20 +279,25 @@ function StoreContent() {
     </AppShell>
   );
 
+  const look = previewDraft?.look ?? publishedLook;
+  const shown = previewDraft ? { ...seller, bio: previewDraft.identity.bio || null, social_links: previewDraft.identity.social, featured_listing_ids: previewDraft.identity.featured, banner_url: previewDraft.identity.banner } : seller;
+  const shownLogo = previewDraft ? previewDraft.identity.logo : storeLogo;
+  const logoStyle = look ? { width: `min(${LOGO_PX[look.logo.size]}px, 30vw)`, height: `min(${LOGO_PX[look.logo.size]}px, 30vw)`, borderRadius: logoRadius(look.logo.shape) } : undefined;
+
   return (
     <AppShell>
-      <main className="seller-boutique mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6">
-        {user?.id === seller.id && buyerView && (
+      <main className={`seller-boutique mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6${look ? " store-themed" : ""}`} style={look ? lookStyle(look) as React.CSSProperties : undefined} data-buttons={look?.buttons} data-cards={look?.cards} data-font={look?.font} data-logo={look?.logo.placement} data-align={look?.align}>
+        {user?.id === seller.id && buyerView && !embedded && (
           <div className="mb-4 grid min-w-0 gap-3 rounded-lg bg-primary p-3 text-primary-foreground shadow-lg sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <strong className="min-w-0 text-sm">Previewing as Buyer — this is how shoppers see your store</strong>
-            <Button variant="secondary" className="min-h-11 whitespace-normal sm:min-h-9" onClick={() => setBuyerView(false)}>Return to Owner View</Button>
+            <strong className="min-w-0 text-sm">{previewing && previewDraft ? "Previewing your unpublished design — only you can see this" : "Previewing as Buyer — this is how shoppers see your store"}</strong>
+            {previewing ? <Button variant="secondary" className="min-h-11 whitespace-normal sm:min-h-9" asChild><Link to="/store-editor">Back to the editor</Link></Button> : <Button variant="secondary" className="min-h-11 whitespace-normal sm:min-h-9" onClick={() => setBuyerView(false)}>Return to Owner View</Button>}
           </div>
         )}
         {user?.id === seller.id && !buyerView && (
           <div className="store-owner-toolbar pb-panel mb-4 p-3" data-profile-component="PublicStore">
             <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><strong className="text-primary">OWNER VIEW · YOUR STORE</strong><span className="text-xs text-muted-foreground">Only you see these controls.</span></div>
             <div className="no-scrollbar -mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible [&>*]:shrink-0">
-              <Button size="sm" className="min-h-11 sm:min-h-9" onClick={() => setCustomizeOpen(true)}><Paintbrush /> Customize Store</Button>
+              <Button size="sm" className="min-h-11 sm:min-h-9" asChild><Link to="/store-editor"><Paintbrush /> Customize Store</Link></Button>
               <Button size="sm" className="min-h-11 sm:min-h-9" variant="outline" onClick={() => setBuyerView(true)}><Eye /> Preview as Buyer</Button>
               <Button size="sm" className="min-h-11 sm:min-h-9" asChild variant="outline"><Link to="/store">Seller Hub</Link></Button>
               <Button size="sm" className="min-h-11 sm:min-h-9" asChild variant="outline"><Link to="/my-listings"><Package />Manage listings</Link></Button>
@@ -282,14 +309,6 @@ function StoreContent() {
             <details className="mt-2 border-t border-border/60 pt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary sm:min-h-9">Store QR · download &amp; print</summary><StoreShareQR username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`} /></details>
           </div>
         )}
-        <Dialog open={customizeOpen && user?.id === seller.id && !buyerView} onOpenChange={setCustomizeOpen}>
-          <DialogContent className="studio-dialog max-h-[90dvh] w-[calc(100%-2rem)] max-w-6xl overflow-y-auto overscroll-contain p-4 sm:p-6 [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center">
-            <DialogTitle>Customize your store</DialogTitle>
-            <DialogDescription>Changes apply only to your own store. Use Preview as Buyer to check how it looks.</DialogDescription>
-            <StorefrontBrandingEditor key={customizeOpen ? "editing" : "closed"} branding={{...seller,store_logo_url:storeLogo}} onSaved={loadSeller} />
-            <Button variant="outline" onClick={() => { setCustomizeOpen(false); setBuyerView(true); }}><Eye /> Preview as Buyer</Button>
-          </DialogContent>
-        </Dialog>
         {fromIdentityAudit ? (
           <Link to="/admin/identity-audit" search={readIdentityLogFilters(auditFilters)} className="mb-3 inline-flex items-center gap-1 text-xs text-primary"><ArrowLeft className="h-3.5 w-3.5" /> Back to action log</Link>
         ) : (
@@ -312,8 +331,8 @@ function StoreContent() {
 
         {!(user?.id===seller.id&&!buyerView)&&<div className="mb-4 flex flex-wrap gap-2"><StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/></div>}
         <div className="store-brand-cover relative mb-3 overflow-hidden rounded-lg ring-1 ring-border">
-          {seller.banner_url ? (
-            <img src={seller.banner_url} alt="" className="h-40 w-full object-cover sm:h-64" />
+          {shown.banner_url ? (
+            <img src={shown.banner_url} alt="" className={look ? "store-banner-img w-full object-cover" : "h-40 w-full object-cover sm:h-64"} style={look ? { objectPosition: `50% ${look.banner.focal}%` } : undefined} />
           ) : (
             <div className="store-cover-empty w-full bg-linear-to-r from-primary/25 via-card to-highlight/25" style={seller.accent_color ? { backgroundImage: `linear-gradient(90deg, ${seller.accent_color}55, transparent 70%)` } : undefined}>
               <div className="flex h-full flex-col justify-end p-4">
@@ -337,15 +356,15 @@ function StoreContent() {
 
         <div className="store-brand-identity mb-4 border-b border-border p-4" style={seller.accent_color ? { boxShadow: `inset 0 2px 0 0 ${seller.accent_color}` } : undefined}>
 
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex">
+          <div className="store-id-row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex">
             <div className="relative z-10 -mt-12 shrink-0">
-            {storeLogo ? (
-              <img src={storeLogo} alt={`${seller.shop_name || seller.username} store logo`} className="h-20 w-20 rounded-2xl bg-card object-cover ring-4 ring-background sm:h-24 sm:w-24" />
+            {shownLogo ? (
+              <img src={shownLogo} alt={`${seller.shop_name || seller.username} store logo`} style={logoStyle} className="h-20 w-20 rounded-2xl bg-card object-cover ring-4 ring-background sm:h-24 sm:w-24" />
             ) : (
-            <span aria-label="Store logo not set" className="flex h-20 w-20 items-center justify-center rounded-2xl bg-muted text-muted-foreground ring-4 ring-background sm:h-24 sm:w-24"><Store className="size-8" /></span>
+            <span aria-label="Store logo not set" style={logoStyle} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-muted text-muted-foreground ring-4 ring-background sm:h-24 sm:w-24"><Store className="size-8" /></span>
             )}
             {user && seller.id === user.id && !buyerView && (
-              <Button variant="ghost" size="sm" className="mt-1 min-h-11 px-0 text-xs" onClick={()=>setCustomizeOpen(true)}>{storeLogo ? "Edit logo" : "Add logo"}</Button>
+              <Button variant="ghost" size="sm" className="mt-1 min-h-11 px-0 text-xs" asChild><Link to="/store-editor">{shownLogo ? "Edit logo" : "Add logo"}</Link></Button>
             )}
             </div>
 
@@ -538,7 +557,8 @@ function StoreContent() {
           </div>
         )}
 
-        {(seller.bio || (seller.social_links && Object.keys(seller.social_links).length > 0)) && (
+        {look && <StorefrontSections look={look} listings={listings} featuredIds={shown.featured_listing_ids ?? []} reviews={reviews} sold={user?.id === seller.id && !buyerView ? soldOrders : []} bio={shown.bio} social={(shown.social_links ?? {}) as Record<string, string>} sellerId={seller.id} liveStreamId={liveStreamId} username={seller.username} editing={user?.id === seller.id && !buyerView} />}
+        {!look && (seller.bio || (seller.social_links && Object.keys(seller.social_links).length > 0)) && (
           <div className="store-biography mb-3 py-4 text-sm">
             {seller.bio && <p className="whitespace-pre-wrap text-foreground">{seller.bio}</p>}
             {seller.social_links && Object.keys(seller.social_links).length > 0 && (
@@ -568,7 +588,7 @@ function StoreContent() {
           ))}
         </nav>
 
-        {tab === "shop" && <StorefrontListingsBrowser listings={listings} featuredIds={seller.featured_listing_ids ?? []} sellerId={seller.id} isOwner={!!user && user.id === seller.id} />}
+        {tab === "shop" && <StorefrontListingsBrowser listings={listings} featuredIds={look ? [] : seller.featured_listing_ids ?? []} sellerId={seller.id} isOwner={!!user && user.id === seller.id} />}
         {tab === "trade" && vaultReadFailed && <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Trade items are unavailable. Please try again later.</p>}
         {tab === "trade" && (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -586,7 +606,7 @@ function StoreContent() {
         {tab === "about" && (
           <div className="store-about space-y-3 py-6 text-sm">
             <h2 className="font-bold">About @{seller.username}</h2>
-            {seller.bio ? <p className="whitespace-pre-wrap">{seller.bio}</p> : <p className="text-muted-foreground">This seller hasn't added a store description yet.</p>}
+            {shown.bio ? <p className="whitespace-pre-wrap">{shown.bio}</p> : <p className="text-muted-foreground">This seller hasn't added a store description yet.</p>}
             <p className="text-xs text-muted-foreground">{sellerCompleted} completed sales{seller.created_at ? ` · member since ${new Date(seller.created_at).toLocaleDateString()}` : ""}</p>
           </div>
         )}

@@ -1394,6 +1394,13 @@
       "when": 1797021642509,
       "tag": "0198_vehicle_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1797022104363,
+      "tag": "0199_store_appearance",
+      "breakpoints": true
     }
   ]
 }

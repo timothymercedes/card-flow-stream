@@ -53,6 +53,7 @@ import { Route as ShowoffRouteImport } from './routes/showoff'
 import { Route as SoldRouteImport } from './routes/sold'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as StoreRouteImport } from './routes/store'
+import { Route as StoreEditorRouteImport } from './routes/store-editor'
 import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TradesRouteImport } from './routes/trades'
@@ -401,6 +402,11 @@ const StatusRoute = StatusRouteImport.update({
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoreEditorRoute = StoreEditorRouteImport.update({
+  id: '/store-editor',
+  path: '/store-editor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoriesRoute = StoriesRouteImport.update({
@@ -1112,6 +1118,7 @@ export interface FileRoutesByFullPath {
   '/sold': typeof SoldRoute
   '/status': typeof StatusRoute
   '/store': typeof StoreRouteWithChildren
+  '/store-editor': typeof StoreEditorRoute
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
   '/trades': typeof TradesRouteWithChildren
@@ -1285,6 +1292,7 @@ export interface FileRoutesByTo {
   '/sold': typeof SoldRoute
   '/status': typeof StatusRoute
   '/store': typeof StoreRouteWithChildren
+  '/store-editor': typeof StoreEditorRoute
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
   '/trending': typeof TrendingRoute
@@ -1459,6 +1467,7 @@ export interface FileRoutesById {
   '/sold': typeof SoldRoute
   '/status': typeof StatusRoute
   '/store': typeof StoreRouteWithChildren
+  '/store-editor': typeof StoreEditorRoute
   '/stories': typeof StoriesRoute
   '/support': typeof SupportRoute
   '/trades': typeof TradesRouteWithChildren
@@ -1635,6 +1644,7 @@ export interface FileRouteTypes {
     | '/sold'
     | '/status'
     | '/store'
+    | '/store-editor'
     | '/stories'
     | '/support'
     | '/trades'
@@ -1808,6 +1818,7 @@ export interface FileRouteTypes {
     | '/sold'
     | '/status'
     | '/store'
+    | '/store-editor'
     | '/stories'
     | '/support'
     | '/trending'
@@ -1981,6 +1992,7 @@ export interface FileRouteTypes {
     | '/sold'
     | '/status'
     | '/store'
+    | '/store-editor'
     | '/stories'
     | '/support'
     | '/trades'
@@ -2156,6 +2168,7 @@ export interface RootRouteChildren {
   SoldRoute: typeof SoldRoute
   StatusRoute: typeof StatusRoute
   StoreRoute: typeof StoreRouteWithChildren
+  StoreEditorRoute: typeof StoreEditorRoute
   StoriesRoute: typeof StoriesRoute
   SupportRoute: typeof SupportRoute
   TradesRoute: typeof TradesRouteWithChildren
@@ -2564,6 +2577,13 @@ declare module '@tanstack/react-router' {
       path: '/store'
       fullPath: '/store'
       preLoaderRoute: typeof StoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/store-editor': {
+      id: '/store-editor'
+      path: '/store-editor'
+      fullPath: '/store-editor'
+      preLoaderRoute: typeof StoreEditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stories': {
@@ -3614,6 +3634,7 @@ const rootRouteChildren: RootRouteChildren = {
   SoldRoute: SoldRoute,
   StatusRoute: StatusRoute,
   StoreRoute: StoreRouteWithChildren,
+  StoreEditorRoute: StoreEditorRoute,
   StoriesRoute: StoriesRoute,
   SupportRoute: SupportRoute,
   TradesRoute: TradesRouteWithChildren,

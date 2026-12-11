@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { publicStoreLogo } from './profileLookAccess';
+import { isApprovedPublicStore } from './storeSharing';
 
 /**
  * Visitor-safe storefront branding only. Personal design settings (layout,
@@ -12,5 +13,9 @@ export const getProfileLook = createServerFn({ method: 'GET' })
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: p } = await supabaseAdmin.from('profiles')
       .select('id,username,is_seller,seller_status,store_logo_url').eq('id', data.userId).maybeSingle();
-    return { store_logo_url: publicStoreLogo(p) };
+    const { publicStoreLook } = await import('./storeAppearance.server');
+    const logo = publicStoreLogo(p);
+    // The custom look belongs to approved public stores only; anything else keeps the standard storefront.
+    const look = isApprovedPublicStore(p) ? await publicStoreLook(supabaseAdmin, data.userId) : null;
+    return { store_logo_url: logo, look };
   });

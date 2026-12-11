@@ -30,8 +30,10 @@ export type SyncWrite = "ok" | "unavailable" | "error";
 const outcome = (error: Failure): SyncWrite => (!error ? "ok" : syncUnavailable(error) ? "unavailable" : "error");
 
 /** The member's saved copy of one kind: null when they have none yet. */
-export function readSynced(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncRead> {
+export function readSynced(client: SyncClient, userId: string, kind: SyncKind, fresh = false): Promise<SyncRead> {
   // Several parts of every page ask for the same saved copy at once; they share one read for a few seconds.
+  // A deliberate refresh (fresh) always asks the account again, so another device's change is never missed.
+  if (fresh) forgetRecent(`synced:${userId}:${kind}`);
   return recentRead(`synced:${userId}:${kind}`, 20_000, () => readSyncedNow(client, userId, kind));
 }
 async function readSyncedNow(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncRead> {

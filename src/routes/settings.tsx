@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { groupSettings, searchSettings, visibleSettings, type SettingsEntry } from "@/lib/settingsCenter";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { ShippingAddressForm } from "@/components/ShippingAddressForm";
-import { StorefrontBrandingEditor } from "@/components/StorefrontBrandingEditor";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useTour } from "@/components/MascotGuide";
 import { DataRequestSection, MutedSection, PrivacyDashboardSection, SessionsSection } from "@/components/settings/SafetySections";
@@ -317,7 +316,10 @@ function SellerSection() {
           {locked ? tx("Already used your one change") : t("settings.shop_name_change")}
         </button>
       </div>
-      <StorefrontBrandingEditor />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+        <p className="min-w-0 text-sm">{tx("Design your store: logo, banner, colours, layout, featured products and collections.")}</p>
+        <Link to="/store-editor" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">{tx("Open Store Editor")}</Link>
+      </div>
     </div>
   );
 }

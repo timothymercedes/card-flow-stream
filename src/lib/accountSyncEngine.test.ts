@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { forgetRecent } from "@/lib/recentRead";
 import { startAccountSync, type AccountSyncStatus } from "@/lib/accountSyncEngine";
 import { savedCollectionsKey, SAVED_COLLECTIONS_CHANGED } from "@/lib/accountSyncStores";
 
@@ -21,6 +22,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const grails = [{ id: "c1", name: "Grails", itemKeys: [] }];
 
 describe("account sync engine", () => {
+  // Each case is its own member session: the short shared memory of recent reads starts empty.
+  beforeEach(() => forgetRecent("synced:"));
   it("a new device receives the account copy and the page is told to re-read it", async () => {
     const acc = account({ saved_collections: grails }); const dev = device(); const events = new EventTarget();
     let announced = 0; events.addEventListener(SAVED_COLLECTIONS_CHANGED, () => { announced++; });

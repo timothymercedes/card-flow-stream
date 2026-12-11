@@ -1271,3 +1271,34 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 
 /* The exact offer, order or saved item a notice opened: a short-lived outline so it is easy to spot. */
 [data-notice-highlight="true"] { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 0.75rem; }
+
+/* Storefront designs: scoped to one store's container, so PullBid Live's own look never changes. */
+.store-themed { border-radius: 1rem; padding-bottom: 2rem; }
+.store-themed .bg-primary { background-color: var(--store-button); color: var(--store-button-fg); }
+.store-themed[data-buttons="pill"] :is(button, a.bg-primary, a.store-cta) { border-radius: 9999px; }
+.store-themed[data-buttons="square"] :is(button, a.bg-primary, a.store-cta) { border-radius: 3px; }
+.store-themed[data-buttons="outline"] .bg-primary { background-color: transparent; color: var(--primary); box-shadow: inset 0 0 0 2px var(--store-button); }
+.store-themed[data-cards="elevated"] .store-product { border-color: transparent; box-shadow: 0 10px 28px -14px color-mix(in oklab, var(--foreground) 45%, transparent); }
+.store-themed[data-cards="bordered"] .store-product { border: 1px solid var(--border); box-shadow: none; }
+.store-themed[data-cards="minimal"] .store-product { border-color: transparent; background: transparent; box-shadow: none; }
+.store-themed[data-cards="glass"] .store-product { background: color-mix(in oklab, var(--card) 62%, transparent); backdrop-filter: blur(10px); border-color: color-mix(in oklab, var(--border) 70%, transparent); }
+.store-themed[data-font="editorial"] :is(h1, h2, h3) { font-family: Georgia, "Times New Roman", serif; letter-spacing: -0.01em; }
+.store-themed[data-font="classic"] { font-family: Georgia, "Times New Roman", serif; }
+.store-themed[data-font="rounded"] { font-family: ui-rounded, "Nunito", "Quicksand", system-ui, sans-serif; }
+.store-themed .store-banner-img { height: min(var(--store-banner-h), 46vw); min-height: 140px; }
+.store-themed .store-brand-identity { padding: var(--store-gap); }
+.store-themed[data-logo="center"] .store-id-row { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.store-themed[data-logo="center"] .store-id-row :is(.flex, .grid) { justify-content: center; justify-items: center; }
+@media (min-width: 640px) { .store-themed[data-logo="right"] .store-id-row { flex-direction: row-reverse; } }
+.store-sections { display: grid; gap: var(--store-gap, 20px); margin-bottom: var(--store-gap, 20px); min-width: 0; }
+.store-sections > section { min-width: 0; }
+.store-themed[data-align="center"] :is(.store-section-head, .store-welcome, .store-about-text) { text-align: center; justify-content: center; }
+.store-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin-bottom: .6rem; }
+.store-section-head h2 { font-size: 1.05rem; font-weight: 700; }
+.store-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 42%); gap: .75rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .25rem; }
+.store-rail::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) { .store-rail { grid-auto-columns: minmax(170px, 22%); } }
+@media (min-width: 1024px) { .store-rail { grid-auto-columns: minmax(180px, 16%); } }
+.store-themed[data-align="center"] .store-social { justify-content: center; }
+.store-sections > section[data-store-section="upcoming"]:not(:has(> :nth-child(2))) { display: none; }
+.store-themed.seller-boutique .store-brand-cover > div.store-cover-empty { height: min(var(--store-banner-h), 46vw); min-height: 140px; }

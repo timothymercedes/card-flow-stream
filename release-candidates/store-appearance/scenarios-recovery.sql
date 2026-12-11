@@ -1,0 +1,3 @@
+select t('switched off: saving is closed', '00000000-0000-0000-0000-000000000011', $$select public.store_appearance_save('{"look":{}}')::text$$, 'ERROR: permission denied%');
+select t('switched off: visitors get no custom look', 'anon', $$select public.store_appearance_public('00000000-0000-0000-0000-000000000011')::text$$, 'ERROR: permission denied%');
+select t('switched off: every saved look is kept', null, $$select count(*)::text || ':' || (select published->>'template' from public.store_appearance where seller_id = '00000000-0000-0000-0000-000000000011') from public.store_appearance$$, '2:minimal');

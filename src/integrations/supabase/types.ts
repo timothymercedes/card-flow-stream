@@ -12715,6 +12715,34 @@ export type Database = {
         }
         Relationships: []
       }
+      store_appearance: {
+        Row: {
+          draft: Json | null
+          draft_saved_at: string | null
+          published: NonNullable<Json>
+          published_at: string | null
+          seller_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          draft?: Json | null
+          draft_saved_at?: string | null
+          published?: NonNullable<Json>
+          published_at?: string | null
+          seller_id: string
+          updated_at?: string
+        }
+        Update: {
+          draft?: Json | null
+          draft_saved_at?: string | null
+          published?: NonNullable<Json>
+          published_at?: string | null
+          seller_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       store_coupons: {
         Row: {
           active: boolean
@@ -18635,6 +18663,13 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      store_appearance_allowed: { Args: { _seller: string }; Returns: boolean }
+      store_appearance_mine: { Args: Record<PropertyKey, never>; Returns: Json }
+      store_appearance_public: { Args: { _seller: string }; Returns: Json }
+      store_appearance_save: {
+        Args: { _draft: Json; _published?: Json }
+        Returns: Json
       }
       story_highlight_has_visible_item: {
         Args: { _highlight_id: string }

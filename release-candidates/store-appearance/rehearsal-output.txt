@@ -1,0 +1,46 @@
+PASS   1  the package applies twice without error
+PASS   2  no existing column or function was changed by the package
+PASS   3  a visitor sees the standard look for a store with nothing saved
+PASS   4  a visitor cannot read the records directly
+PASS   5  a member cannot read the records directly
+PASS   6  a member cannot write the records directly
+PASS   7  a visitor cannot save a look
+PASS   8  a visitor cannot read an owner record
+PASS   9  an owner with nothing saved reads an empty record
+PASS  10  a seller awaiting approval is told the store is not approved
+PASS  11  a member who is not a seller is refused
+PASS  12  a seller awaiting approval is shown as not allowed
+PASS  13  an approved seller saves a draft
+PASS  14  the draft time is recorded
+PASS  15  a draft is not public
+PASS  16  a draft is not shown to another seller
+PASS  17  another member also sees only the public look
+PASS  18  the owner reads the draft back after signing in again
+PASS  19  saving a newer draft replaces the older one
+PASS  20  publishing makes the look public and clears the draft
+PASS  21  a visitor now sees the published look
+PASS  22  a signed-in member sees the published look
+PASS  23  the publish time is recorded
+PASS  24  a later draft leaves the public look unchanged
+PASS  25  visitors still see the earlier published look
+PASS  26  discarding the draft keeps the published look
+PASS  27  the discarded draft is gone
+PASS  28  one seller cannot change another store
+PASS  29  the first store is untouched by the second seller
+PASS  30  each store has exactly one record
+PASS  31  a look that is not a settings object is refused
+PASS  32  a published look that is not a settings object is refused
+PASS  33  an oversized draft is refused
+PASS  34  an oversized published look is refused
+PASS  35  the refused saves changed nothing
+PASS  36  a store that is no longer approved shows the standard look
+PASS  37  and its owner can no longer save
+PASS  38  the saved look returns when the store is approved again
+PASS  39  an unknown store shows the standard look
+PASS  40  the internal approval check cannot be called by a member
+PASS  41  no store profile was changed by saving or publishing
+PASS  42  switched off: saving is closed
+PASS  43  switched off: visitors get no custom look
+PASS  44  switched off: every saved look is kept
+PASS  45  switched back on: visitors see the saved look again
+ALL 45 CHECKS PASSED

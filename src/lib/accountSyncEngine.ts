@@ -62,13 +62,13 @@ export function startAccountSync(env: SyncEnvironment) {
     sending.set(store.kind, work);
     return work;
   }
-  async function pull(store: SyncStore) {
+  async function pull(store: SyncStore, fresh: boolean) {
     // A refused write stays on this device until it is confirmed; an old account read must not erase it.
     if (dirty.has(store.kind) || timers.has(store.kind) || sending.has(store.kind)) {
       await push(store);
       return;
     }
-    const answer = await readSynced(client, userId, store.kind).catch(() => ({ status: 'error' as const }));
+    const answer = await readSynced(client, userId, store.kind, fresh).catch(() => ({ status: 'error' as const }));
     if (stopped) return;
     if (answer.status === "unavailable") return off();
     if (answer.status === "error") { failed.add(store.kind); announce(); return; }
@@ -81,7 +81,9 @@ export function startAccountSync(env: SyncEnvironment) {
     if (written !== before) events.dispatchEvent(new Event(store.event));
   }
   async function refresh() {
-    for (const store of SYNC_STORES) { if (stopped || !available) return; await pull(store); }
+    // The first read may share the page's recent answer; every later refresh asks the account again.
+    const fresh = initialized;
+    for (const store of SYNC_STORES) { if (stopped || !available) return; await pull(store, fresh); }
     initialized = true; announce();
   }
   const handlers = SYNC_STORES.map((store) => {
