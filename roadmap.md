@@ -1,3 +1,4 @@
+- [x] Shipping Reserve dashboard in Owner Finance + isolated shipping-reserve package (37 checks); holds during dispute time and shipping-only offsets in shipping-shortfall-recovery (66 checks). Not live; awaits team test project and Owner approval.
 # Continuation — Owner instruction Dec 11 2026 13:03 UTC (whole approved assignment; status board at the top of docs/development/checklist.md)
 - [x] Shipping shortfall recovery connected to Amounts Owed in isolation (40 checks); seller page section with Dispute; team guide and checklist written.
 - [ ] Waiting on the Owner: the team test project. (Dispute time confirmed: 3 days.)

@@ -1,7 +1,7 @@
 // Server-only reads and the dispute action for a seller's own shipping cost differences.
 // Both run as the signed-in seller, so the database decides whose rows these are.
 import { labelEnvironment } from "./shippingMargin";
-import { openCreditCents, type ShippingShortfallView } from "./shippingShortfall";
+import { openCreditCents, openHeldCents, type ShippingShortfallView } from "./shippingShortfall";
 
 type Db = { rpc: (fn: string, args?: any) => any; from?: (table: string) => any };
 const notInstalled = (e: any) => e?.code === "PGRST202" || e?.code === "42883";
@@ -13,12 +13,14 @@ export async function readMyShippingShortfalls(db: Db, sellerId?: string): Promi
   const { data, error } = await db.rpc("my_shipping_shortfalls");
   if (error) {
     if (!notInstalled(error)) console.error("[shipping-shortfall] read", error.code, error.message);
-    return { installed: false, rows: [], creditCents: 0 };
+    return { installed: false, rows: [], creditCents: 0, heldCents: 0 };
   }
   const env = environment();
   // Staff may read every seller's credits, so the seller's own are asked for by name; a missing table means none.
   const credits = sellerId && db.from ? await db.from("seller_earnings_credits").select("amount_cents,used_cents").eq("seller_id", sellerId).eq("environment", env).limit(1000) : null;
+  const holds = sellerId && db.from ? await db.from("seller_shipping_holds").select("amount_cents,applied_cents,released_cents").eq("seller_id", sellerId).eq("environment", env).limit(1000) : null;
   return {
+    heldCents: holds && !holds.error ? openHeldCents(holds.data ?? []) : 0,
     installed: true, creditCents: credits && !credits.error ? openCreditCents(credits.data ?? []) : 0,
     rows: ((data ?? []) as any[]).filter((r) => r.environment === env).map((r) => ({
       orderId: String(r.order_id), shortfallCents: n(r.shortfall_cents), yourShareCents: n(r.your_share_cents), underReviewCents: n(r.under_review_cents),

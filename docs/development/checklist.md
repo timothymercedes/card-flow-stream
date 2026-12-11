@@ -13,7 +13,9 @@ Statuses are the six the Owner set in the priority completion directive (priorit
 **Awaiting interactive testing (built; needs the team test project, two people or a real device)**
 - Order settlement from a test payment (guarded team-test switch) and one paid run each of Marketplace Buy Now, accepted offer, auction, Live Smart Checkout and Vault offer.
 - Shipping labels, tracking, delivery and payout countdown with test labels; label cost records and shipping margin (isolated).
-- Shipping shortfall recovery into Amounts Owed with a 72-hour dispute time (isolated, 40 checks).
+- Shipping shortfall recovery into Amounts Owed with a 72-hour dispute time; amounts are held, not deducted, during that time; returns offset shipping amounts only (isolated, 66 checks).
+- Shipping Reserve package: Owner-only lines, balances and withdrawals (off by default), no new ledger (isolated, 37 checks).
+- Shipping Reserve dashboard in Owner Finance: 12 indicators, nine sections, charts, date range, order and seller search, order detail, CSV and PDF reports, audit history. On the live site it shows dashes until the shipping packages are approved; figures view proven by tests, not yet seen on screen with real records.
 - Local Pickup, whole sale (isolated, 347 checks incl. a real Test Mode payment; one full sale also passes on a copy of the live order rules): listing option, pickup places, Explore Nearby with city/ZIP search, checkout with item + protection fee + card processing + pickup-location tax, seller commission and earnings, shared stock (multi-quantity), appointments, ID re-check, arrival, timed safety check-ins with six answers, inspection, Accept Item, one-time code, Vault ownership at handover, no-show cases, strikes, reminders, Compensation Wallet, seller debt and withdrawal pause, Verification Fund, refunds in parts (staff form), Protection Center, Owner pickup finance with sales and tax.
 - Pickup second pass (isolated, 366 checks incl. three real Test Mode payments): the 2% protection fee is recorded in the Verification Fund and a database rule makes it impossible to record it inside the seller commission or seller earnings; Compensation Wallet credit at pickup checkout (held, spent once on payment, returned on cancel/expiry/restart; refunds go to the card first and credit returns to the wallet, never as cash; at least $0.50 by card); the one-time $5 seller fee is recorded automatically by the scheduled check and explained on the seller's Amounts Owed page; Local Pickup in the More menu and a pickup offer on listings that have one (shown only once the package is live).
 - Third pass (Dec 11, 14:55 UTC):
@@ -552,3 +554,12 @@ Combined credit tracking (main project + drafts + team test copy): balance 317.6
 - Dec 11 14:08 UTC — second pickup pass: protection fee structurally apart from commission (database rule + rehearsal), wallet credit at checkout with split refunds, automatic seller fee check, More menu and listing entry points, Owner shipping recovery controls. Rehearsals: pickup 241 database checks, 366 with app flow and test payments; live-rules regression green. Credits: balance 255.64; 62.01 used since the 317.65 at authorization; estimate for the rest about 105–155; pause-and-report at 100 remaining.
 
 Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65 at authorization; pause-and-report at 100.
+
+## Dec 11 2026 15:25 UTC — Shipping Reserve dashboard and Owner's ten clarifications
+- [x] Dashboard built inside Owner Finance (Shipping Reserve tab), Owner only, desktop and phone checked in the browser in its not-switched-on state.
+- [x] Clarification 2: returns offset only the same seller's confirmed shipping amounts (rehearsed, H16/B34).
+- [x] Clarification 3: hold during the dispute time, deduction final only afterwards or on a reviewer's decision (rehearsed, H1–H15).
+- [x] Clarification 4: recoveries repay label costs and are never counted as profit or extra withdrawable funds (rehearsed R14, unit tests).
+- [x] Clarifications 7 and 9: cash, accounting balance, pending, receivable, reconciled and available shown apart; withdrawals Owner only, off by default, never above reconciled funds (rehearsed R18–R30).
+- [ ] Awaiting interactive testing: dashboard with real records, and the earnings release calling the hold and credit steps, in the team test project.
+- [ ] Awaiting Owner approval: applying shipping-margin-revenue, shipping-shortfall-recovery and shipping-reserve to the live database; switching withdrawals on.

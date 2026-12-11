@@ -40,6 +40,7 @@ import {
 import { runStripeReconciliationFn } from "@/lib/stripe-reconcile.functions";
 import { TAX_DIVISION_LABEL, type SalesTaxReport } from "@/lib/revenueKinds";
 import { SHIPPING_DIVISION_LABEL, type ShippingRevenueReport } from "@/lib/shippingMargin";
+import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDashboard";
 
 
 export const Route = createFileRoute("/admin_/finance")({
@@ -268,7 +269,7 @@ function OwnerFinanceDashboard() {
             ["audit", "All Sales"],
             ["streams", "Per Stream"],
             ["sellers", "Per Seller"],
-            ["shipping", "Shipping"],
+            ["shipping", "Shipping Reserve"],
             ["refunds", "Refunds"],
             ["transactions", "Transactions"],
             ["integrity", "Integrity"],
@@ -853,8 +854,7 @@ function SellersTab({ rows, loading }: { rows: any[]; loading: boolean }) {
 }
 
 function ShippingTab({ overview }: any) {
-  if (!overview) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  return <ShippingRevenue report={overview.shippingRevenue} />;
+  return <ShippingReserveDashboard tools={overview ? <ShippingRevenue report={overview.shippingRevenue} /> : undefined} />;
 }
 
 function RefundsTab({ ledger, overview }: any) {

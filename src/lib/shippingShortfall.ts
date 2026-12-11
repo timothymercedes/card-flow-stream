@@ -5,7 +5,11 @@ export type ShippingShortfallRow = {
   explanation: string | null; canDispute: boolean; openedAt: string;
 };
 /** creditCents: returned shipping amounts waiting to be added to the seller's next earnings (0 when none or not installed). */
-export type ShippingShortfallView = { installed: boolean; rows: ShippingShortfallRow[]; creditCents: number };
+export type ShippingShortfallView = { installed: boolean; rows: ShippingShortfallRow[]; creditCents: number; heldCents: number };
+/** What is being kept back during a dispute time: held, not deducted. A malformed row counts as nothing. */
+export function openHeldCents(rows: readonly { amount_cents?: unknown; applied_cents?: unknown; released_cents?: unknown }[]): number {
+  return rows.reduce((sum, r) => sum + Math.max(0, (Number(r.amount_cents) || 0) - (Number(r.applied_cents) || 0) - (Number(r.released_cents) || 0)), 0);
+}
 /** What is still waiting to be paid out of a seller's credits; a malformed row counts as nothing. */
 export function openCreditCents(rows: readonly { amount_cents?: unknown; used_cents?: unknown }[]): number {
   return rows.reduce((sum, r) => sum + Math.max(0, (Number(r.amount_cents) || 0) - (Number(r.used_cents) || 0)), 0);
@@ -30,7 +34,7 @@ export const SHORTFALL_ORIGIN: Record<string, string> = {
 };
 
 /** One step in the record of a shipping amount owed: added, taken back off, recovered from earnings, or due back to the seller. */
-export type ShippingRecoveryEvent = { kind: "posted" | "reduced" | "recovered" | "return_due" | "returned_offset" | "returned_credit"; amountCents: number };
+export type ShippingRecoveryEvent = { kind: "posted" | "reduced" | "recovered" | "return_due" | "returned_offset" | "returned_credit" | "held" | "hold_applied" | "hold_released"; amountCents: number };
 export type ShippingRecoveryView =
   | { installed: false }
   | { installed: true; canChange: boolean; enabled: boolean; environment: "production" | "test"; disputeWindowHours: number; updatedAt: string | null;

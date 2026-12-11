@@ -230,3 +230,5 @@
 - Checkout confirmation reads the one session directly and checks its labels and its expanded customer (checkoutSessionOwnedBy); never Stripe Search, which lags for a new customer and refused first-time buyers.
 - Flex Live preferences live inside the account-synced activity record (flexPreferences.ts) and only prefill the start screen; they never decide audience, consent or permissions, which stay server rules.
 - Account deactivation runs only through accountDeactivation.server.ts after identity confirmation (password, or a sign-in within 10 minutes for accounts without one) and service-only database steps; pages report "not available yet" until the candidate is applied, never success.
+
+- Shipping Reserve figures come only from shippingReserve.ts over the lines returned by admin_shipping_reserve_entries/position (Owner-only, paged past the 1000-row cap); seller recoveries are reported as repaying label costs and never added to surplus or available funds, and withdrawals go only through request_shipping_reserve_withdrawal, which the database refuses while its switch is off.

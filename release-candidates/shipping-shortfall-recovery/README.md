@@ -36,3 +36,8 @@ reference. The shipping record stops counting the returned part as settled, the 
 figures show offsets and credits apart. Rehearsal: 49 checks (B17, B30-B39 cover it); Local Pickup re-run: 241.
 Not wired yet: the app's earnings-release code does not call `recover_seller_debt`, so a credit is recorded and shown
 but paid only once that call is connected and tested on the team test project.
+
+## Fourth pass (Dec 11 2026, Owner's clarifications) — 66 checks
+- **Held, not deducted, during the dispute time.** At each earnings release, after amounts already owed are taken, only the seller's possible share of an undisputed difference still inside its dispute time is kept back (`seller_shipping_holds`). When the time ends or a reviewer decides, the held amount settles what is confirmed, once; anything above it goes back to the seller's next earnings. A disputed amount keeps its existing hold but nothing new is held. Switching the package off releases every open hold.
+- **Returns offset shipping amounts only.** An over-recovered amount may reduce only the same seller's other confirmed, undisputed shipping amounts; penalties, fees and other kinds are never touched. The rest is added to their next earnings.
+- `recover_seller_debt` in the pickup package gained the hold hook and answers `held_cents`; the pickup rehearsal was re-run (241 checks).

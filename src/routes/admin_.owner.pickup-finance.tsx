@@ -105,7 +105,7 @@ function ShippingRecovery() {
   const [hours, setHours] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const reconciliation = <p className="text-sm text-muted-foreground">Shipment-by-shipment figures (what buyers paid for shipping against what each label cost, by division) are in <Link to="/admin/finance" className="font-semibold text-primary">Owner finance</Link> under shipping revenue.</p>;
+  const reconciliation = <p className="text-sm text-muted-foreground">Shipment-by-shipment figures (what buyers paid for shipping against what each label cost, by division) are in <Link to="/admin/finance" className="font-semibold text-primary">Owner finance</Link> under Shipping Reserve.</p>;
   if (data === undefined) return <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load shipping recovery" : "Loading…"} />;
   if (!data || !data.installed) return <EmptyPanel icon={Landmark} tone="gold" title="Shipping shortfall recovery is not installed yet">Its records and switch appear here once the prepared package is applied. Nothing is being recovered from sellers for shipping today.<span className="mt-2 block">{reconciliation}</span></EmptyPanel>;
   const t = data.totals, enabled = on ?? data.enabled, h = hours ?? String(data.disputeWindowHours), hoursN = Number(h);
@@ -122,7 +122,7 @@ function ShippingRecovery() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MetricCard tone="gold" label="Still owed by sellers" value={money(t.stillOwedCents)} /><MetricCard label="Added to Amounts Owed" value={money(t.postedCents)} /><MetricCard label="Taken back off" value={money(t.reducedCents)} hint="Disputes, reviews, label refunds" />
-        <MetricCard label="Recovered from earnings" value={money(t.recoveredCents)} /><MetricCard label="Returned to sellers" value={money(t.returnedOffsetCents + t.returnedCreditCents)} hint={`${money(t.returnedOffsetCents)} reduced other amounts owed; ${money(t.returnedCreditCents)} added to earnings`} />{t.returnDueCents > 0 && <MetricCard label="Due back, needs review" value={money(t.returnDueCents)} hint="Recorded before automatic returns" />}
+        <MetricCard label="Recovered from earnings" value={money(t.recoveredCents)} /><MetricCard label="Returned to sellers" value={money(t.returnedOffsetCents + t.returnedCreditCents)} hint={`${money(t.returnedOffsetCents)} reduced the same seller's other shipping amounts; ${money(t.returnedCreditCents)} added to earnings`} />{t.returnDueCents > 0 && <MetricCard label="Due back, needs review" value={money(t.returnDueCents)} hint="Recorded before automatic returns" />}
       </div>
       {!data.complete && <p role="status" className="text-xs text-muted-foreground">These figures cover the most recent records only.</p>}
       <Panel title="Recovery switch">
