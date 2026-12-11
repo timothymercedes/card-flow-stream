@@ -58,4 +58,4 @@
 - Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI-install: src/lib/AGENTS.md
-- Listing editor, hero category filtering, card shipping: src/lib/AGENTS.md
+- Listing editor/hero/card shipping: src/lib/AGENTS.md
