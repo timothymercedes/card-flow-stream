@@ -4,6 +4,7 @@ import { Radio, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 /**
  * Permanent host-only floating button. If the signed-in user has an
@@ -19,21 +20,23 @@ export function ReturnToLiveBadge() {
 
   const onLivePage = loc.pathname.startsWith("/live/") && loc.pathname !== "/live" && loc.pathname !== "/live/";
 
-  async function refresh() {
+  async function refresh(fresh = true) {
     if (!user) { setStream(null); return; }
-    const { data } = await supabase
+    const key = `host-active:${user.id}`;
+    if (fresh) forgetRecent(key);
+    const { data } = await recentRead(key, 15_000, () => supabase
       .from("live_streams")
       .select("id, title, status")
       .eq("seller_id", user.id)
       .in("status", ["live", "paused"])
       .order("started_at", { ascending: false })
       .limit(1)
-      .maybeSingle();
+      .maybeSingle());
     setStream((data as any) || null);
   }
 
   useEffect(() => {
-    refresh();
+    refresh(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 

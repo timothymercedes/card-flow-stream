@@ -106,3 +106,81 @@ DROP TRIGGER IF EXISTS trg_roles_end_privileged_sessions ON public.user_roles;
 CREATE TRIGGER trg_roles_end_privileged_sessions AFTER DELETE ON public.user_roles FOR EACH ROW EXECUTE FUNCTION public.management_end_privileged_sessions();
 DROP TRIGGER IF EXISTS trg_suspension_end_privileged_sessions ON public.user_suspensions;
 CREATE TRIGGER trg_suspension_end_privileged_sessions AFTER INSERT OR UPDATE OF active, expires_at ON public.user_suspensions FOR EACH ROW EXECUTE FUNCTION public.management_end_privileged_sessions();
+
+-- ───────────── 5. Only the Owner grants, changes, suspends or removes staff ─────────────
+-- Approved Dec 11 2026. Before this an Administrator could appoint and remove Moderators and Support, and suspend
+-- any staff member. Now every staff role change and every staff suspension needs the Owner, checked in the database.
+CREATE OR REPLACE FUNCTION public.admin_assign_role(_target_user uuid, _role app_role)
+ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
+DECLARE _caller uuid := auth.uid();
+BEGIN
+  LOCK TABLE public.user_roles IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE public.user_suspensions IN SHARE MODE;
+  PERFORM 1 FROM auth.users WHERE id=_caller FOR SHARE;
+  IF NOT public.security_actor_active() THEN RAISE EXCEPTION 'Caller is not active'; END IF;
+  IF _role='owner' OR EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=_target_user AND role='owner') THEN
+    RAISE EXCEPTION 'Cannot modify owner roles';
+  END IF;
+  IF _target_user = _caller THEN RAISE EXCEPTION 'Staff cannot change their own role'; END IF;
+  IF public.has_role(_caller,'owner') THEN NULL;
+  ELSIF public.has_role(_caller,'admin') THEN
+    IF _role::text IN ('admin','moderator','support') OR public.is_staff_member(_target_user) THEN
+      RAISE EXCEPTION 'Only the Owner can change staff roles';
+    END IF;
+  ELSE RAISE EXCEPTION 'Insufficient permissions'; END IF;
+  INSERT INTO public.user_roles(user_id,role) VALUES (_target_user,_role) ON CONFLICT(user_id,role) DO NOTHING;
+END;
+$function$;
+CREATE OR REPLACE FUNCTION public.admin_remove_role(_target_user uuid, _role app_role)
+ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
+DECLARE _caller uuid := auth.uid();
+BEGIN
+  LOCK TABLE public.user_roles IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE public.user_suspensions IN SHARE MODE;
+  PERFORM 1 FROM auth.users WHERE id=_caller FOR SHARE;
+  IF NOT public.security_actor_active() THEN RAISE EXCEPTION 'Caller is not active'; END IF;
+  IF _role='owner' OR EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=_target_user AND role='owner') THEN
+    RAISE EXCEPTION 'Cannot modify owner roles';
+  END IF;
+  IF public.has_role(_caller,'owner') THEN NULL;
+  ELSIF public.has_role(_caller,'admin') THEN
+    IF _role::text IN ('admin','moderator','support') OR public.is_staff_member(_target_user) THEN
+      RAISE EXCEPTION 'Only the Owner can change staff roles';
+    END IF;
+  ELSE RAISE EXCEPTION 'Insufficient permissions'; END IF;
+  DELETE FROM public.user_roles WHERE user_id=_target_user AND role=_role;
+END;
+$function$;
+
+-- The same rule on the table itself, so no other step run by a signed-in account can create, change or remove a
+-- staff role. The server (no signed-in account) is unaffected.
+CREATE OR REPLACE FUNCTION public.staff_role_owner_only() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
+DECLARE _staff boolean := false;
+BEGIN
+  IF auth.uid() IS NULL THEN RETURN COALESCE(NEW, OLD); END IF;
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN _staff := NEW.role::text IN ('owner', 'admin', 'moderator', 'support'); END IF;
+  IF TG_OP IN ('UPDATE', 'DELETE') THEN _staff := _staff OR OLD.role::text IN ('owner', 'admin', 'moderator', 'support'); END IF;
+  IF _staff AND NOT public.has_role(auth.uid(), 'owner') THEN RAISE EXCEPTION 'Only the Owner can change staff roles'; END IF;
+  RETURN COALESCE(NEW, OLD);
+END $$;
+DROP TRIGGER IF EXISTS trg_staff_role_owner_only ON public.user_roles;
+CREATE TRIGGER trg_staff_role_owner_only BEFORE INSERT OR UPDATE OR DELETE ON public.user_roles FOR EACH ROW EXECUTE FUNCTION public.staff_role_owner_only();
+
+-- Suspending or reinstating a staff member needs the Owner. Members are suspended exactly as before.
+CREATE OR REPLACE FUNCTION public.staff_suspension_owner_only() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND public.is_staff_member(NEW.user_id) AND NOT public.has_role(auth.uid(), 'owner') THEN
+    RAISE EXCEPTION 'Only the Owner can suspend or reinstate a staff member';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS trg_staff_suspension_owner_only ON public.user_suspensions;
+CREATE TRIGGER trg_staff_suspension_owner_only BEFORE INSERT OR UPDATE ON public.user_suspensions FOR EACH ROW EXECUTE FUNCTION public.staff_suspension_owner_only();
+
+-- A suspended, banned or deleted staff account has no staff role for the access-code step either, so it can neither
+-- keep nor open a staff-area session. (has_role is already false for those accounts.)
+CREATE OR REPLACE FUNCTION public.staff_auth_role(_uid uuid)
+ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  SELECT role::text FROM public.user_roles WHERE user_id = _uid AND role::text IN ('owner','admin','moderator','support')
+    AND public.has_role(user_id, role)
+  ORDER BY array_position(ARRAY['owner','admin','moderator','support'], role::text) LIMIT 1 $function$;

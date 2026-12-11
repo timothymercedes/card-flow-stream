@@ -23,7 +23,9 @@ function callerQuery(table: string) {
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   const b: any = { middleware: () => b, inputValidator: () => b, handler: (fn: any) => async () => {
     if (!state.userId) throw new Error("Authentication required.");
-    return fn({ context: { userId: state.userId, supabase: { from: callerQuery } } });
+    // The owner-only Vault function returns the caller's own Vault rows, exactly as the member's access rules would.
+    const rpc = (name: string) => { if (name !== "my_vault_cards") throw new Error(`Unexpected function ${name}`); return callerQuery("vault_cards"); };
+    return fn({ context: { userId: state.userId, supabase: { from: callerQuery, rpc } } });
   } }; return b;
 } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
@@ -34,7 +36,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from:
   throw new Error("Privileged listing access forbidden.");
 } } }));
 import { getMissingCardCenter } from "./collection.functions";
-beforeEach(() => { state.userId = "member"; state.calls = []; state.failListings = false; });
+import { resetOwnVaultSource } from "./ownVault";
+beforeEach(() => { resetOwnVaultSource(); state.userId = "member"; state.calls = []; state.failListings = false; });
 describe("actual Missing Cards Center with caller RLS fixture", () => {
   it("returns real missing-card counts with no privileged client reads", async () => {
     const result = await getMissingCardCenter();

@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 type Counts = {
   reports: number;
@@ -41,8 +42,9 @@ export function AdminAlertBanner() {
   });
   const lastTotalRef = useRef(0);
 
-  const refresh = useCallback(async () => {
-    const [reports, disputes, verifications, shipping, payments] = await Promise.all([
+  const refresh = useCallback(async (fresh = true) => {
+    if (fresh) forgetRecent("admin-alert-banner");
+    const [reports, disputes, verifications, shipping, payments] = await recentRead("admin-alert-banner", 15_000, () => Promise.all([
       supabase.from("user_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
       supabase.from("disputes").select("id", { count: "exact", head: true }).in("status", ["open", "investigating"]),
       supabase.from("profiles").select("id", { count: "exact", head: true }).in("verification_status", ["pending", "reverify_required"]),
@@ -54,7 +56,7 @@ export function AdminAlertBanner() {
       supabase.from("orders").select("id", { count: "exact", head: true })
         .gt("payment_failure_count", 0)
         .not("payment_status", "in", "(paid,refunded,cancelled)"),
-    ]);
+    ]));
     const next: Counts = {
       reports: reports.count || 0,
       disputes: disputes.count || 0,
@@ -83,7 +85,7 @@ export function AdminAlertBanner() {
       const staff = set.has("admin") || set.has("owner") || set.has("moderator") || set.has("support");
       if (cancelled) return;
       setIsStaff(staff);
-      if (staff) refresh();
+      if (staff) refresh(false);
     })();
     return () => { cancelled = true; };
   }, [user?.id, refresh]);

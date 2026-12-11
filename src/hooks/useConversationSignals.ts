@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { recentRead } from "@/lib/recentRead";
 
 export type ConversationSignal = "idle" | "typing" | "recording";
 
@@ -61,7 +62,8 @@ export function usePresenceHeartbeat(userId: string | undefined) {
   useEffect(() => {
     if (!userId || typeof document === "undefined") return;
     let stopped = false;
-    const beat = () => { if (!stopped && document.visibilityState === "visible") void (supabase.rpc as any)("touch_presence").then(({ error }: any) => { if (error) stopped = true; }); };
+    // Every page starts this heartbeat again; one beat a minute per member is enough to show them as active.
+    const beat = () => { if (!stopped && document.visibilityState === "visible") void recentRead(`presence-beat:${userId}`, 60_000, () => (supabase.rpc as any)("touch_presence") as PromiseLike<{ error: unknown }>).then(({ error }: any) => { if (error) stopped = true; }); };
     beat();
     const t = setInterval(beat, 120_000);
     document.addEventListener("visibilitychange", beat);

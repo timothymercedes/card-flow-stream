@@ -6001,6 +6001,28 @@ export type Database = {
           },
         ]
       }
+      listing_category_corrections: {
+        Row: {
+          corrected_at: string
+          listing_id: string
+          old_category: string | null
+          old_department: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          corrected_at?: string
+          listing_id: string
+          old_category?: string | null
+          old_department?: string | null
+        }
+        Update: {
+          corrected_at?: string
+          listing_id?: string
+          old_category?: string | null
+          old_department?: string | null
+        }
+        Relationships: []
+      }
       listing_favorites: {
         Row: {
           created_at: string
@@ -16770,6 +16792,10 @@ export type Database = {
       }
       is_bid_restricted: { Args: { _user: string }; Returns: boolean }
       is_in_quiet_hours: { Args: { _user_id: string }; Returns: boolean }
+      is_management_follow: {
+        Args: { _manager: string; _member: string }
+        Returns: boolean
+      }
       is_seller_verified: { Args: { _user_id: string }; Returns: boolean }
       is_server_age_verified: { Args: { _uid: string }; Returns: boolean }
       is_staff_member: { Args: { _user_id: string }; Returns: boolean }
@@ -17009,6 +17035,22 @@ export type Database = {
         }
         Returns: string
       }
+      management_follow_managers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          role: string
+        }[]
+      }
+      management_followers: {
+        Args: { _member: string }
+        Returns: {
+          avatar_url: string
+          id: string
+          role: string
+          username: string
+        }[]
+      }
       mark_chat_group_read: { Args: { _group_id: string }; Returns: Json }
       mark_chat_groups_delivered: {
         Args: Record<PropertyKey, never>
@@ -17126,6 +17168,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      notify_official: {
+        Args: { _body: string; _kind: string; _link: string; _user_id: string }
+        Returns: string
       }
       notify_payout_reviewers: {
         Args: { _body: string; _link: string }

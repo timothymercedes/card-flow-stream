@@ -60,6 +60,13 @@ export function ManagementShell({ children }: { children: ReactNode }) {
   useEffect(() => { try { setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1'); } catch { /* private browsing */ } }, []);
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1'); } catch { /* private browsing */ } return !c; });
   const tier = staffTier(roles);
+  // The browser tab carries the confirmed portal name; until the role is known the page's own neutral title stays.
+  const toolLabel = active?.tool.label;
+  useEffect(() => {
+    if (!tier) return;
+    const portal = STAFF_PORTAL_TITLE[tier];
+    document.title = toolLabel && toolLabel !== 'Dashboard' ? `${toolLabel} — ${portal} — PullBid Live` : `${portal} — PullBid Live`;
+  }, [tier, toolLabel, pathname, tab]);
   // On a phone the workspaces scroll sideways; the chosen one is brought into view.
   const workspaces = useRef<HTMLElement>(null);
   useEffect(() => { workspaces.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [pathname, tab]);
@@ -68,7 +75,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
   const menu = (slim: boolean, close?: () => void) => (
     <div className="flex h-full min-h-0 flex-col">
       <div className={`flex items-center gap-2 border-b border-border px-3 py-4 ${slim ? 'justify-center' : ''}`}>
-        {slim ? <span className="text-sm font-bold text-primary" aria-hidden="true">PB</span> : <AdministrationBrand />}
+        {slim ? <span className="text-sm font-bold text-primary" aria-hidden="true">PB</span> : <AdministrationBrand label={tier ? STAFF_PORTAL_TITLE[tier] : null} />}
       </div>
       {!slim && (
         <div className="border-b border-border p-3">
@@ -144,7 +151,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
           <div className="flex min-h-14 items-center gap-3 px-4 lg:px-8">
             <button type="button" onClick={() => setDrawer(true)} aria-label="Open the management menu" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border lg:hidden"><Menu className="h-5 w-5" aria-hidden="true" /></button>
             <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-              <span className="hidden sm:inline">Management Center</span>
+              {tier ? <span className="hidden sm:inline" data-testid="mgmt-portal-name">{STAFF_PORTAL_TITLE[tier]}</span> : <span className="hidden h-3 w-24 animate-pulse rounded bg-foreground/10 align-middle sm:inline-block" aria-hidden="true" />}
               {active && <><span className="hidden sm:inline"> / </span><span className="font-semibold text-foreground">{active.department.label}</span>{active.tool.label !== active.department.label && <> / {active.tool.label}</>}</>}
             </p>
             <span className="hidden shrink-0 text-xs text-muted-foreground md:block">Authorized personnel only</span>

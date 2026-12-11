@@ -69,9 +69,9 @@ const ADMIN_TABS: AdminTab[] = ["timesheets", "reports", "support", "lookup", "v
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [
-    { title: "Admin — PullBid Live" },
+    { title: "Management — PullBid Live" },
     { name: "description", content: "PullBid Live administration and platform health." },
-    { property: "og:title", content: "Admin — PullBid Live" },
+    { property: "og:title", content: "Management — PullBid Live" },
     { property: "og:description", content: "Manage PullBid Live moderation and platform health." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

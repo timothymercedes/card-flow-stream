@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import shield from '@/assets/administration/shield.asset.json';
 
-export function AdministrationBrand({ large = false }: { large?: boolean }) {
+/** label: the confirmed portal name (Owner Portal, Admin Portal…); without it the neutral word is shown. */
+export function AdministrationBrand({ large = false, label }: { large?: boolean; label?: string | null }) {
   return <div className={`flex items-center gap-3 ${large ? 'flex-col text-center' : ''}`}>
     <img src={shield.url} alt="PB Shield" className={`${large ? 'h-28 w-24' : 'h-12 w-10'} shrink-0 object-contain`} />
-    <div className="min-w-0"><p className={`${large ? 'text-2xl' : 'text-sm'} font-bold`}>PULLBID LIVE</p><p className="text-xs font-semibold">ADMINISTRATION</p></div>
+    <div className="min-w-0"><p className={`${large ? 'text-2xl' : 'text-sm'} font-bold`}>PULLBID LIVE</p><p className="text-xs font-semibold uppercase">{label ?? 'Management'}</p></div>
   </div>;
 }
 

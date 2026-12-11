@@ -77,6 +77,9 @@ describe('private Flex authenticated playback authorization', () => {
     await expect(handler({ data: { streamId }, context: { userId: 'removed', supabase: database(privateStream, { id: 'stale-membership' }, false, false) } })).rejects.toThrow('host and accepted participants');
   });
   it('fails closed with an explicit provider setup blocker when signing is absent', async () => {
+    // The machine running the tests may hold real signing settings; this case is about their absence.
+    vi.stubEnv('CLOUDFLARE_STREAM_SIGNING_KEY_ID', '');
+    vi.stubEnv('CLOUDFLARE_STREAM_SIGNING_JWK', '');
     await expect(handler({ data: { streamId }, context: { userId: 'host', supabase: database(privateStream) } })).rejects.toThrow('signing setup');
   });
   it('does not leak database or signing errors', async () => {

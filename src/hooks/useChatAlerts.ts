@@ -5,6 +5,7 @@ import { useGroupInbox } from "@/hooks/useGroupChat";
 import { splitInbox } from "@/lib/groupChat";
 import { chatBadge, messageSoundAllowed, type SoundPrefs } from "@/lib/messageRules";
 import { playMessageSound } from "@/lib/messageSound";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 export type ChatAlert = { id: string; type: string; body: string; link: string | null; created_at: string };
 
@@ -17,20 +18,22 @@ export type ChatAlert = { id: string; type: string; body: string; link: string |
 export function useChatAlerts(userId: string | undefined, dmUnread: number, channel: string) {
   const groups = useGroupInbox(userId, `${channel}-groups`);
   const [alerts, setAlerts] = useState<ChatAlert[]>([]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = true) => {
     if (!userId) return setAlerts([]);
-    const { data } = await supabase.from("notifications").select("id,type,body,link,created_at")
+    const key = `chat-alerts:${userId}`;
+    if (fresh) forgetRecent(key);
+    const { data } = await recentRead(key, 15_000, () => supabase.from("notifications").select("id,type,body,link,created_at")
       .eq("user_id", userId).eq("read", false).like("link", "/messages%").in("type", ["like", "reaction", "reply"])
-      .order("created_at", { ascending: false }).limit(20);
+      .order("created_at", { ascending: false }).limit(20));
     setAlerts((data ?? []) as ChatAlert[]);
   }, [userId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(false); }, [load]);
   useRealtimeChannel({ name: `${channel}-alerts-${userId ?? "anon"}`, enabled: !!userId }, (ch) => ch
     .on("postgres_changes" as never, { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId ?? ""}` } as never, () => void load()));
   const split = splitInbox(groups.rows);
   return {
     total: chatBadge({ dm: dmUnread, groups: split.unread, invitations: split.invitations.length, alerts: alerts.length }),
-    groupUnread: split.unread, invitations: split.invitations.length, alerts, reload: load,
+    groupUnread: split.unread, invitations: split.invitations.length, alerts, reload: () => load(),
   };
 }
 
@@ -41,9 +44,9 @@ export function useMessageSound(userId: string | undefined, total: number) {
   useEffect(() => {
     before.current = null; prefs.current = null;
     if (!userId) return;
-    const read = () => void (supabase as unknown as { from: (t: string) => any }).from("notification_preferences") // eslint-disable-line @typescript-eslint/no-explicit-any
-      .select("event_prefs, quiet_start, quiet_end, timezone").eq("user_id", userId).maybeSingle()
-      .then(({ data }: { data: SoundPrefs | null }) => { prefs.current = data ?? {}; });
+    const read = () => void recentRead(`sound-prefs:${userId}`, 20_000, () => (supabase as unknown as { from: (t: string) => any }).from("notification_preferences") // eslint-disable-line @typescript-eslint/no-explicit-any
+      .select("event_prefs, quiet_start, quiet_end, timezone").eq("user_id", userId).maybeSingle() as PromiseLike<{ data: SoundPrefs | null }>)
+      .then(({ data }) => { prefs.current = data ?? {}; }, () => undefined);
     read();
     window.addEventListener("focus", read);
     return () => window.removeEventListener("focus", read);

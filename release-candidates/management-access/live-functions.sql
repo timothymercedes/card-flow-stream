@@ -206,3 +206,57 @@ BEGIN
   RETURN NEW;
 END;
 $function$;
+
+-- Live Dec 11 2026: the steps section 5 replaces.
+
+CREATE OR REPLACE FUNCTION public.security_actor_active()
+ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT auth.uid() IS NOT NULL
+    AND EXISTS (SELECT 1 FROM auth.users u WHERE u.id=auth.uid() AND u.deleted_at IS NULL
+      AND (u.banned_until IS NULL OR u.banned_until <= now()))
+    AND NOT public.is_user_suspended(auth.uid());
+$function$;
+
+CREATE OR REPLACE FUNCTION public.admin_assign_role(_target_user uuid, _role app_role)
+ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE _caller uuid := auth.uid();
+BEGIN
+  LOCK TABLE public.user_roles IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE public.user_suspensions IN SHARE MODE;
+  PERFORM 1 FROM auth.users WHERE id=_caller FOR SHARE;
+  IF NOT public.security_actor_active() THEN RAISE EXCEPTION 'Caller is not active'; END IF;
+  IF _role='owner' OR EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=_target_user AND role='owner') THEN
+    RAISE EXCEPTION 'Cannot modify owner roles';
+  END IF;
+  IF public.has_role(_caller,'owner') THEN NULL;
+  ELSIF public.has_role(_caller,'admin') THEN
+    IF _role='admin' OR EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=_target_user AND role='admin') THEN
+      RAISE EXCEPTION 'Only the owner can modify administrators';
+    END IF;
+  ELSE RAISE EXCEPTION 'Insufficient permissions'; END IF;
+  INSERT INTO public.user_roles(user_id,role) VALUES (_target_user,_role) ON CONFLICT(user_id,role) DO NOTHING;
+END;
+$function$;
+CREATE OR REPLACE FUNCTION public.admin_remove_role(_target_user uuid, _role app_role)
+ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE _caller uuid := auth.uid();
+BEGIN
+  LOCK TABLE public.user_roles IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE public.user_suspensions IN SHARE MODE;
+  PERFORM 1 FROM auth.users WHERE id=_caller FOR SHARE;
+  IF NOT public.security_actor_active() THEN RAISE EXCEPTION 'Caller is not active'; END IF;
+  IF _role='owner' OR EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=_target_user AND role='owner') THEN
+    RAISE EXCEPTION 'Cannot modify owner roles';
+  END IF;
+  IF public.has_role(_caller,'owner') THEN NULL;
+  ELSIF public.has_role(_caller,'admin') THEN
+    IF _role='admin' OR EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=_target_user AND role='admin') THEN
+      RAISE EXCEPTION 'Only the owner can modify administrators';
+    END IF;
+  ELSE RAISE EXCEPTION 'Insufficient permissions'; END IF;
+  DELETE FROM public.user_roles WHERE user_id=_target_user AND role=_role;
+END;
+$function$;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { loadGroupInbox, loadGroupMemberLimit, markGroupsDelivered, type GroupDb, type GroupSummary } from "@/lib/groupChat";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 export const groupDb = supabase as unknown as GroupDb;
 export type GroupInboxState = { status: "loading" | "ok" | "unavailable" | "error"; rows: GroupSummary[] };
@@ -14,10 +15,13 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
   const [state, setState] = useState<GroupInboxState>({ status: "loading", rows: [] });
   const latest = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (fresh = true) => {
     if (!userId) return;
     const run = ++latest.current;
-    const r = await loadGroupInbox(groupDb);
+    const key = `group-inbox:${userId}`;
+    if (fresh) forgetRecent(key);
+    // Every page redraws the frame that shows this count; the list read a moment ago is reused, live updates re-read.
+    const r = await recentRead(key, 15_000, () => loadGroupInbox(groupDb));
     if (run !== latest.current) return;
     // This device now holds the waiting messages: record delivery (changes a row only when something new arrived).
     if (r.status === "ok" && (r.value ?? []).some((g) => g.status === "active")) void markGroupsDelivered(groupDb);
@@ -25,7 +29,7 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
   }, [userId]);
   useEffect(() => {
     ++latest.current; setState({ status: "loading", rows: [] });
-    if (userId) void reload();
+    if (userId) void reload(false);
     const focus = () => { if (userId && document.visibilityState === "visible") void reload(); };
     window.addEventListener("focus", focus); document.addEventListener("visibilitychange", focus);
     return () => { ++latest.current; window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); };

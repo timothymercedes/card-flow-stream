@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Users2, Check, X, PhoneIncoming } from "lucide-react";
 import { toast } from "sonner";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 type Invite = {
   id: string;
@@ -31,20 +32,22 @@ export function CollabInviteBanner() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = true) => {
     if (!user) { setInvites([]); return; }
-    const { data } = await supabase
+    const key = `collab-invites:${user.id}`;
+    if (fresh) forgetRecent(key);
+    const { data } = await recentRead(key, 15_000, () => supabase
       .from("stream_collab_invites")
       .select("id, stream_id, host_username, invitee_id, status, created_at")
       .eq("invitee_id", user.id)
       .eq("status", "pending")
       .order("created_at", { ascending: false })
-      .limit(5);
+      .limit(5));
     setInvites((data as any) || []);
   }, [user?.id]);
 
   useEffect(() => {
-    load();
+    load(false);
     if (!user) return;
     const ch = supabase
       .channel(`my-collab-invites-${user.id}`)

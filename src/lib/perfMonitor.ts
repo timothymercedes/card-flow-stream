@@ -9,6 +9,8 @@ type Kind =
   | "server_fn"
   | "server_route"
   | "client_nav"
+  | "route_change"
+  | "msg_delivery"
   | "db_query"
   | "external_api"
   | "ws"
@@ -200,4 +202,33 @@ export function installGlobalPerfHandlers() {
   window.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void flush();
   });
+}
+
+// ---------- Message delivery ----------
+// Measured on the sender's own device, so no two clocks are compared: from tapping Send until the live update
+// carrying that same message comes back. A recipient's device receives the message on that same live-update path.
+const sentAt = new Map<string, number>();
+export function noteMessageSent(id: string) {
+  if (typeof window === "undefined") return;
+  if (sentAt.size > 200) sentAt.clear();
+  sentAt.set(id, performance.now());
+}
+export function noteMessageArrived(id: string, where: string) {
+  const start = sentAt.get(id);
+  if (start === undefined) return;
+  sentAt.delete(id);
+  recordMetric({ route: `message:${where}`, kind: "msg_delivery", duration_ms: performance.now() - start, status_code: 200 });
+}
+
+// ---------- Moving between pages inside the app ----------
+let navStart: { at: number; to: string } | null = null;
+export function noteRouteChangeStart(to: string) { if (typeof window !== "undefined") navStart = { at: performance.now(), to }; }
+/** Called once the new page has been drawn. Dynamic parts of an address are folded so pages of one kind are measured together. */
+export function noteRouteChangeDone(to: string) {
+  const start = navStart; navStart = null;
+  if (!start || start.to !== to) return;
+  recordMetric({ route: routeShape(to), kind: "route_change", duration_ms: performance.now() - start.at, status_code: 200 });
+}
+export function routeShape(path: string): string {
+  return path.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id").replace(/\/@[^/]+/, "/@:name").replace(/\/\d+(?=\/|$)/g, "/:n");
 }

@@ -1,3 +1,4 @@
+import { forgetRecent, recentRead } from "./recentRead";
 // Account synchronization for a member's own preferences and private bookmarks (client-safe, no imports so the
 // isolated rehearsal can run this exact file against a throwaway database).
 // The two tables are a release candidate (release-candidates/member-account-sync). Until the owner approves
@@ -29,7 +30,11 @@ export type SyncWrite = "ok" | "unavailable" | "error";
 const outcome = (error: Failure): SyncWrite => (!error ? "ok" : syncUnavailable(error) ? "unavailable" : "error");
 
 /** The member's saved copy of one kind: null when they have none yet. */
-export async function readSynced(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncRead> {
+export function readSynced(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncRead> {
+  // Several parts of every page ask for the same saved copy at once; they share one read for a few seconds.
+  return recentRead(`synced:${userId}:${kind}`, 20_000, () => readSyncedNow(client, userId, kind));
+}
+async function readSyncedNow(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncRead> {
   const { data, error } = await (client.from("member_synced_state").select("payload").eq("user_id", userId).eq("kind", kind).maybeSingle() as Answer);
   if (error) return syncUnavailable(error) ? { status: "unavailable" } : { status: "error" };
   const row = data as { payload?: unknown } | null;
@@ -39,11 +44,13 @@ export async function readSynced(client: SyncClient, userId: string, kind: SyncK
 export async function writeSynced(client: SyncClient, userId: string, kind: SyncKind, payload: unknown): Promise<SyncWrite> {
   if (payload === null || typeof payload !== "object" || JSON.stringify(payload).length > MAX_SYNC_BYTES) return "error";
   const { error } = await (client.from("member_synced_state").upsert({ user_id: userId, kind, payload }, { onConflict: "user_id,kind" }) as Answer);
+  forgetRecent(`synced:${userId}:${kind}`);
   return outcome(error);
 }
 
 export async function eraseSynced(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncWrite> {
   const { error } = await (client.from("member_synced_state").delete().eq("user_id", userId).eq("kind", kind) as Answer);
+  forgetRecent(`synced:${userId}:${kind}`);
   return outcome(error);
 }
 

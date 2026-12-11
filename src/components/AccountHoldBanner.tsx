@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 type Hold = {
   id: string;
@@ -23,18 +24,21 @@ export function AccountHoldBanner() {
   const [hold, setHold] = useState<Hold | null>(null);
   const [collapsed, setCollapsed] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (fresh = true) => {
     if (!user) { setHold(null); return; }
-    const { data } = await supabase
+    const key = `account-hold:${user.id}`;
+    if (fresh) forgetRecent(key);
+    // Opening another page redraws this banner; the answer read a moment ago is reused, live updates always re-read.
+    const { data } = await recentRead(key, 15_000, () => supabase
       .from("account_holds" as any)
       .select("id,balance_owed_cents,reason,source,opened_at")
       .eq("user_id", user.id)
       .eq("status", "active")
-      .maybeSingle();
+      .maybeSingle());
     setHold((data as any) || null);
   }, [user]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { refresh(false); }, [refresh]);
 
   useRealtimeChannel(
     { name: `account-hold-${user?.id ?? "none"}`, enabled: !!user },

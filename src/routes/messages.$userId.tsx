@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
 import { ReportDialog } from "@/components/ReportDialog";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { noteMessageArrived, noteMessageSent } from "@/lib/perfMonitor";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmojiPicker } from "@/components/messaging/EmojiPicker";
 import { StickerPicker } from "@/components/messaging/StickerPicker";
@@ -153,6 +154,7 @@ function ChatThread() {
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "direct_messages" } as any, (p: any) => {
       const m = p.new as Msg;
       if (!user || !m?.id) return;
+      if (p.eventType === "INSERT") noteMessageArrived(m.id, "direct");
       if (!((m.sender_id === user.id && m.recipient_id === userId) || (m.sender_id === userId && m.recipient_id === user.id))) return;
       setMessages((prev) => {
         if (prev.some((x) => x.id === m.id)) return prev.map((x) => (x.id === m.id ? { ...x, ...m, _optimistic: false } : x));
@@ -174,6 +176,7 @@ function ChatThread() {
   async function deliver(row: Partial<Msg> & { content: string; kind: string }, optimisticExtra: Partial<Msg> = {}) {
     if (!user) return false;
     const id = crypto.randomUUID();
+    noteMessageSent(id);
     // The server stamps the real sender name; this is only a stand-in while the profile is still loading.
     const base = { id, sender_id: user.id, sender_username: profile?.username || "user", recipient_id: userId, content: row.content };
     const full = {

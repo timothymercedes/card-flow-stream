@@ -1345,6 +1345,20 @@
       "when": 1796898832175,
       "tag": "0191_local_pickup_handoff_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797013188602,
+      "tag": "0192_management_access_owner_only_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797013227374,
+      "tag": "0193_listing_category_names_to_keys",
+      "breakpoints": true
     }
   ]
 }

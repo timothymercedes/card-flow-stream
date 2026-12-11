@@ -5,18 +5,21 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
 import { useRealtimeChannel } from "@/lib/realtime";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 export function AdminAlertBadge() {
   const { user } = useAuth();
   const [show, setShow] = useState(false);
   const [count, setCount] = useState(0);
 
-  const refresh = useCallback(async () => {
-    const [{ count: r }, { count: d }, { count: v }] = await Promise.all([
+  const refresh = useCallback(async (fresh = true) => {
+    if (fresh) forgetRecent("admin-alert-badge");
+    // Opening another page redraws this badge; the counts read a moment ago are reused, live updates always re-read.
+    const [{ count: r }, { count: d }, { count: v }] = await recentRead("admin-alert-badge", 15_000, () => Promise.all([
       supabase.from("user_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
       supabase.from("disputes").select("id", { count: "exact", head: true }).in("status", ["open", "investigating"]),
       supabase.from("profiles").select("id", { count: "exact", head: true }).in("verification_status", ["pending", "reverify_required"]),
-    ]);
+    ]));
     setCount((r || 0) + (d || 0) + (v || 0));
   }, []);
 
@@ -28,7 +31,7 @@ export function AdminAlertBadge() {
       const isStaff = set.has("admin") || set.has("owner") || set.has("moderator") || set.has("support");
       if (!isStaff || cancelled) return;
       setShow(true);
-      refresh();
+      refresh(false);
     })();
     return () => { cancelled = true; };
   }, [user?.id, refresh]);

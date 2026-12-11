@@ -49,7 +49,8 @@ import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/co
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
 import { brandHeaderLogo as logo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
-import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
+import { forgetRecent, recentRead } from '@/lib/recentRead';
+import { staffPortalTitle } from '@/lib/staffPortal';
 import { ManagementShell } from '@/components/admin/ManagementShell';
 import { tx } from "@/lib/phase2Text";
 
@@ -101,7 +102,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   // The profile the header already loaded carries the seller status; no second read.
   const isSeller = tutorial || (!!user && (profile as { seller_status?: string } | null)?.seller_status === "approved");
   const [isStaff, setIsStaff] = useState(false);
-  const [staffTitle, setStaffTitle] = useState("Admin Portal");
+  // Unknown until the roles are read: no portal name is shown before the role is confirmed.
+  const [staffTitle, setStaffTitle] = useState<string | null>(null);
   const [cartCount, setCartCount] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -117,16 +119,19 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   useEffect(() => {
     if (tutorial) { setCartCount(2); return; }
     if (!user) { setCartCount(0); return; }
-    void memberRoles(user.id).then((roles) => { const staff = roles.filter((r) => ["owner","admin","moderator","support"].includes(r)); setIsStaff(staff.length > 0); setStaffTitle(STAFF_PORTAL_TITLE[staffTier(staff as never) ?? "admin"]); });
-    refreshCart();
+    void memberRoles(user.id).then((roles) => { const staff = roles.filter((r) => ["owner","admin","moderator","support"].includes(r)); setIsStaff(staff.length > 0); setStaffTitle(staffPortalTitle(staff)); });
+    refreshCart(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tutorial]);
 
-  function refreshCart() {
+  function refreshCart(fresh = true) {
     if (!user) return;
-    supabase.from("orders").select("id", { count: "exact", head: true })
-      .eq("buyer_id", user.id).eq("payment_status", "awaiting_payment")
-      .then(({ count }) => setCartCount(count || 0));
+    const key = `cart-count:${user.id}`;
+    if (fresh) forgetRecent(key);
+    // Every page draws this frame again; the count read a moment ago is reused, and live updates always re-read.
+    void recentRead(key, 15_000, () => supabase.from("orders").select("id", { count: "exact", head: true })
+      .eq("buyer_id", user.id).eq("payment_status", "awaiting_payment"))
+      .then(({ count }) => setCartCount(count || 0), () => undefined);
   }
 
   useRealtimeChannel(
@@ -276,7 +281,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   signedIn={!!user}
                   username={profile?.username ?? null}
                   isSeller={isSeller}
-                  isStaff={isStaff}
+                  isStaff={isStaff} portalTitle={staffTitle}
                   onSignOut={() => { setAccountOpen(false); setSignOutOpen(true); }}
                 />
               </SheetContent>
@@ -386,7 +391,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   navLayout={navLayout}
                   onNavigate={() => setMoreOpen(false)}
                   isSeller={isSeller}
-                  isStaff={isStaff}
+                  isStaff={isStaff} portalTitle={staffTitle}
                   signedIn={!!user}
                   username={profile?.username ?? null}
                   cartCount={cartCount}
@@ -589,17 +594,17 @@ function SheetMenu({ sections, onNavigate }: { sections: MenuSection[]; onNaviga
 }
 
 /* Staff-only shortcuts shared by the phone account and More sheets. */
-const ADMIN_SECTION: MenuSection = {
-  title: "Administration",
+const adminSection = (portalTitle: string): MenuSection => ({
+  title: "Management",
   items: [
-    { to: "/admin", icon: Crown, label: "Admin Portal" },
+    { to: "/admin", icon: Crown, label: portalTitle },
     { to: "/admin-control", icon: ShieldCheck, label: "Command Center" },
     { to: "/admin/bazaar", icon: ShoppingBag, label: "PB Bazaar review" },
     { to: "/admin/bazaar-orders", icon: Package, label: "Bazaar fulfillment" },
     { to: "/admin/finance", icon: Wallet, label: "Finance" },
     { to: "/admin/identity-audit", icon: User, label: "Identity audit" },
   ],
-};
+});
 
 /* ----------- Account sheet (top-right avatar menu) ----------- */
 function AccountSheet({
@@ -610,6 +615,7 @@ function AccountSheet({
   username,
   isSeller,
   isStaff = false,
+  portalTitle = null,
 }: {
   onNavigate: () => void;
   email: string | null;
@@ -618,11 +624,12 @@ function AccountSheet({
   username: string | null;
   isSeller: boolean;
   isStaff?: boolean;
+  portalTitle?: string | null;
 }) {
   const { t } = useTranslation();
 
   const sections: MenuSection[] = [
-    ...(isStaff ? [ADMIN_SECTION] : []),
+    ...(isStaff && portalTitle ? [adminSection(portalTitle)] : []),
     {
       title: t("nav.account", "Account"),
       items: [
@@ -678,6 +685,7 @@ function PlatformSheet({
   onNavigate,
   isSeller,
   isStaff = false,
+  portalTitle = null,
   signedIn,
   username,
   cartCount,
@@ -686,6 +694,7 @@ function PlatformSheet({
   onNavigate: () => void;
   isSeller: boolean;
   isStaff?: boolean;
+  portalTitle?: string | null;
   signedIn: boolean;
   username: string | null;
   cartCount: number;
@@ -700,7 +709,7 @@ function PlatformSheet({
       title: g.title,
       items: g.items.map((i) => { const b = badge(i.key); return { to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label, ...(b ? { badge: b } : {}) }; }),
     })),
-    ...(isStaff ? [ADMIN_SECTION] : []),
+    ...(isStaff && portalTitle ? [adminSection(portalTitle)] : []),
   ];
   // The help assistant and guided tours open from here on phones, where the floating help button is not shown.
   sections.find((x) => x.title === "Account & Support")?.items.push({ onClick: () => { onNavigate(); openHelp(); }, icon: MessageCircleHeart, label: "Help assistant & guided tours" });
