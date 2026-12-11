@@ -306,10 +306,10 @@ function Market() {
         {/* Category chips: the same categories as the hero tiles, to switch or clear without scrolling back up. */}
         <nav aria-label="Marketplace categories" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:-mx-6 lg:px-6">
           <button type="button" aria-pressed={!tile} onClick={() => selectHero('more')}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${!tile ? 'bg-gold text-black ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>All categories</button>
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${!tile ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>All categories</button>
           {HERO_TILES.filter((t) => t.key !== 'more').map((t) => (
             <button key={t.key} type="button" aria-pressed={tile?.key === t.key} data-market-chip={t.key} onClick={() => selectHero(tile?.key === t.key ? 'more' : t.key)}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tile?.key === t.key ? 'bg-gold text-black ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tile?.key === t.key ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>
               {t.label}{tile?.key === t.key && <X className="h-3 w-3" aria-label="Clear category" />}
             </button>
           ))}

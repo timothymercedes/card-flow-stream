@@ -108,6 +108,7 @@ import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as LegalSellerAgreementRouteImport } from './routes/legal.seller-agreement'
 import { Route as LegalSellerHostAgreementRouteImport } from './routes/legal.seller-host-agreement'
 import { Route as LegalTosRouteImport } from './routes/legal.tos'
+import { Route as ListingsNewRouteImport } from './routes/listings.new'
 import { Route as LiveIndexRouteImport } from './routes/live.index'
 import { Route as LiveIdRouteImport } from './routes/live.$id'
 import { Route as MarketIndexRouteImport } from './routes/market.index'
@@ -153,6 +154,7 @@ import { Route as BazaarOrdersIdRouteImport } from './routes/bazaar.orders.$id'
 import { Route as BazaarProductsIdRouteImport } from './routes/bazaar.products.$id'
 import { Route as BazaarStoresSlugRouteImport } from './routes/bazaar.stores.$slug'
 import { Route as JoinCamStreamIdTokenRouteImport } from './routes/join-cam.$streamId.$token'
+import { Route as ListingsIdEditRouteImport } from './routes/listings.$id.edit'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as MessagesGroupGroupIdRouteImport } from './routes/messages.group.$groupId'
 import { Route as PickupCheckoutListingIdRouteImport } from './routes/pickup_.checkout.$listingId'
@@ -680,6 +682,11 @@ const LegalTosRoute = LegalTosRouteImport.update({
   path: '/legal/tos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ListingsNewRoute = ListingsNewRouteImport.update({
+  id: '/listings/new',
+  path: '/listings/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LiveIndexRoute = LiveIndexRouteImport.update({
   id: '/live/',
   path: '/live/',
@@ -905,6 +912,11 @@ const BazaarStoresSlugRoute = BazaarStoresSlugRouteImport.update({
 const JoinCamStreamIdTokenRoute = JoinCamStreamIdTokenRouteImport.update({
   id: '/join-cam/$streamId/$token',
   path: '/join-cam/$streamId/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListingsIdEditRoute = ListingsIdEditRouteImport.update({
+  id: '/listings/$id/edit',
+  path: '/listings/$id/edit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
@@ -1152,6 +1164,7 @@ export interface FileRoutesByFullPath {
   '/legal/seller-agreement': typeof LegalSellerAgreementRoute
   '/legal/seller-host-agreement': typeof LegalSellerHostAgreementRoute
   '/legal/tos': typeof LegalTosRoute
+  '/listings/new': typeof ListingsNewRoute
   '/live/$id': typeof LiveIdRoute
   '/market/$id': typeof MarketIdRoute
   '/marketplace/$department': typeof MarketplaceDepartmentRoute
@@ -1199,6 +1212,7 @@ export interface FileRoutesByFullPath {
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
+  '/listings/$id/edit': typeof ListingsIdEditRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
   '/pickup/checkout/$listingId': typeof PickupCheckoutListingIdRoute
@@ -1322,6 +1336,7 @@ export interface FileRoutesByTo {
   '/legal/seller-agreement': typeof LegalSellerAgreementRoute
   '/legal/seller-host-agreement': typeof LegalSellerHostAgreementRoute
   '/legal/tos': typeof LegalTosRoute
+  '/listings/new': typeof ListingsNewRoute
   '/live/$id': typeof LiveIdRoute
   '/market/$id': typeof MarketIdRoute
   '/marketplace/$department': typeof MarketplaceDepartmentRoute
@@ -1369,6 +1384,7 @@ export interface FileRoutesByTo {
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
+  '/listings/$id/edit': typeof ListingsIdEditRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
   '/pickup/checkout/$listingId': typeof PickupCheckoutListingIdRoute
@@ -1495,6 +1511,7 @@ export interface FileRoutesById {
   '/legal/seller-agreement': typeof LegalSellerAgreementRoute
   '/legal/seller-host-agreement': typeof LegalSellerHostAgreementRoute
   '/legal/tos': typeof LegalTosRoute
+  '/listings/new': typeof ListingsNewRoute
   '/live/$id': typeof LiveIdRoute
   '/market/$id': typeof MarketIdRoute
   '/marketplace/$department': typeof MarketplaceDepartmentRoute
@@ -1542,6 +1559,7 @@ export interface FileRoutesById {
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
   '/join-cam/$streamId/$token': typeof JoinCamStreamIdTokenRoute
+  '/listings/$id/edit': typeof ListingsIdEditRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/messages/group/$groupId': typeof MessagesGroupGroupIdRoute
   '/pickup_/checkout/$listingId': typeof PickupCheckoutListingIdRoute
@@ -1669,6 +1687,7 @@ export interface FileRouteTypes {
     | '/legal/seller-agreement'
     | '/legal/seller-host-agreement'
     | '/legal/tos'
+    | '/listings/new'
     | '/live/$id'
     | '/market/$id'
     | '/marketplace/$department'
@@ -1716,6 +1735,7 @@ export interface FileRouteTypes {
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
+    | '/listings/$id/edit'
     | '/lovable/email/events'
     | '/messages/group/$groupId'
     | '/pickup/checkout/$listingId'
@@ -1839,6 +1859,7 @@ export interface FileRouteTypes {
     | '/legal/seller-agreement'
     | '/legal/seller-host-agreement'
     | '/legal/tos'
+    | '/listings/new'
     | '/live/$id'
     | '/market/$id'
     | '/marketplace/$department'
@@ -1886,6 +1907,7 @@ export interface FileRouteTypes {
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
+    | '/listings/$id/edit'
     | '/lovable/email/events'
     | '/messages/group/$groupId'
     | '/pickup/checkout/$listingId'
@@ -2011,6 +2033,7 @@ export interface FileRouteTypes {
     | '/legal/seller-agreement'
     | '/legal/seller-host-agreement'
     | '/legal/tos'
+    | '/listings/new'
     | '/live/$id'
     | '/market/$id'
     | '/marketplace/$department'
@@ -2058,6 +2081,7 @@ export interface FileRouteTypes {
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
     | '/join-cam/$streamId/$token'
+    | '/listings/$id/edit'
     | '/lovable/email/events'
     | '/messages/group/$groupId'
     | '/pickup_/checkout/$listingId'
@@ -2161,6 +2185,7 @@ export interface RootRouteChildren {
   LegalSellerAgreementRoute: typeof LegalSellerAgreementRoute
   LegalSellerHostAgreementRoute: typeof LegalSellerHostAgreementRoute
   LegalTosRoute: typeof LegalTosRoute
+  ListingsNewRoute: typeof ListingsNewRoute
   LiveIdRoute: typeof LiveIdRoute
   MarketIdRoute: typeof MarketIdRoute
   MarketplaceDepartmentRoute: typeof MarketplaceDepartmentRoute
@@ -2202,6 +2227,7 @@ export interface RootRouteChildren {
   BazaarProductsIdRoute: typeof BazaarProductsIdRoute
   BazaarStoresSlugRoute: typeof BazaarStoresSlugRoute
   JoinCamStreamIdTokenRoute: typeof JoinCamStreamIdTokenRoute
+  ListingsIdEditRoute: typeof ListingsIdEditRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   MessagesGroupGroupIdRoute: typeof MessagesGroupGroupIdRoute
   PickupCheckoutListingIdRoute: typeof PickupCheckoutListingIdRoute
@@ -2925,6 +2951,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalTosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/listings/new': {
+      id: '/listings/new'
+      path: '/listings/new'
+      fullPath: '/listings/new'
+      preLoaderRoute: typeof ListingsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/live/': {
       id: '/live/'
       path: '/live'
@@ -3238,6 +3271,13 @@ declare module '@tanstack/react-router' {
       path: '/join-cam/$streamId/$token'
       fullPath: '/join-cam/$streamId/$token'
       preLoaderRoute: typeof JoinCamStreamIdTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/listings/$id/edit': {
+      id: '/listings/$id/edit'
+      path: '/listings/$id/edit'
+      fullPath: '/listings/$id/edit'
+      preLoaderRoute: typeof ListingsIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/events': {
@@ -3604,6 +3644,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalSellerAgreementRoute: LegalSellerAgreementRoute,
   LegalSellerHostAgreementRoute: LegalSellerHostAgreementRoute,
   LegalTosRoute: LegalTosRoute,
+  ListingsNewRoute: ListingsNewRoute,
   LiveIdRoute: LiveIdRoute,
   MarketIdRoute: MarketIdRoute,
   MarketplaceDepartmentRoute: MarketplaceDepartmentRoute,
@@ -3645,6 +3686,7 @@ const rootRouteChildren: RootRouteChildren = {
   BazaarProductsIdRoute: BazaarProductsIdRoute,
   BazaarStoresSlugRoute: BazaarStoresSlugRoute,
   JoinCamStreamIdTokenRoute: JoinCamStreamIdTokenRoute,
+  ListingsIdEditRoute: ListingsIdEditRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   MessagesGroupGroupIdRoute: MessagesGroupGroupIdRoute,
   PickupCheckoutListingIdRoute: PickupCheckoutListingIdRoute,
