@@ -92,6 +92,7 @@ function ShippingDifferences() {
   return (
     <Panel title="Shipping cost differences">
       <p className="mb-2 text-xs text-muted-foreground">When a label costs more than the buyer paid for shipping, the difference is yours unless a review finds a PullBid Live error. You can dispute it before anything is recovered.</p>
+      {data.creditCents > 0 && <p role="status" className="mb-2 rounded-md border border-border bg-muted/40 p-2 text-xs font-semibold">{money(data.creditCents)} from a returned shipping cost difference will be added to your next earnings.</p>}
       {message && <p role="status" className="mb-2 text-xs font-semibold">{message}</p>}
       <SimpleTable rows={data.rows} rowKey={(r) => r.orderId} empty="No shipping cost differences." columns={[
         { head: "Date", cell: (r) => when(r.openedAt) }, { head: "Order", cell: (r) => shortId(r.orderId) },

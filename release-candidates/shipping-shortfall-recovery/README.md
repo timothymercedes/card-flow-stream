@@ -27,3 +27,12 @@ records exist. The scheduled step is called from `local-pickup-protection/activa
 
 Not done: automatic return of an over-recovered amount; Owner screen for the switch and dispute time; the page
 has not been seen with real rows (needs the team test copy).
+
+## Automatic return (added Dec 11 2026, Owner's rule)
+When the seller's confirmed share falls below what was already recovered (a carrier refund, a later decision), the
+difference is returned without review: it first reduces anything else the seller owes (oldest first), and the rest
+becomes a credit (`seller_earnings_credits`) that the next earnings release adds to what is paid out, once per release
+reference. The shipping record stops counting the returned part as settled, the seller is told, and the Owner's
+figures show offsets and credits apart. Rehearsal: 49 checks (B17, B30-B39 cover it); Local Pickup re-run: 241.
+Not wired yet: the app's earnings-release code does not call `recover_seller_debt`, so a credit is recorded and shown
+but paid only once that call is connected and tested on the team test project.

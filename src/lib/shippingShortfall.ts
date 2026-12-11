@@ -4,7 +4,12 @@ export type ShippingShortfallRow = {
   buyerShippingCents: number; labelChargeCents: number; origin: string; state: string; reasonCode: string | null;
   explanation: string | null; canDispute: boolean; openedAt: string;
 };
-export type ShippingShortfallView = { installed: boolean; rows: ShippingShortfallRow[] };
+/** creditCents: returned shipping amounts waiting to be added to the seller's next earnings (0 when none or not installed). */
+export type ShippingShortfallView = { installed: boolean; rows: ShippingShortfallRow[]; creditCents: number };
+/** What is still waiting to be paid out of a seller's credits; a malformed row counts as nothing. */
+export function openCreditCents(rows: readonly { amount_cents?: unknown; used_cents?: unknown }[]): number {
+  return rows.reduce((sum, r) => sum + Math.max(0, (Number(r.amount_cents) || 0) - (Number(r.used_cents) || 0)), 0);
+}
 
 /** What the seller still owes for one difference: only their confirmed share, less what was settled. Amounts under review or disputed are never owed. */
 export function shortfallOwedCents(row: Pick<ShippingShortfallRow, "yourShareCents" | "settledCents">): number {
@@ -25,7 +30,7 @@ export const SHORTFALL_ORIGIN: Record<string, string> = {
 };
 
 /** One step in the record of a shipping amount owed: added, taken back off, recovered from earnings, or due back to the seller. */
-export type ShippingRecoveryEvent = { kind: "posted" | "reduced" | "recovered" | "return_due"; amountCents: number };
+export type ShippingRecoveryEvent = { kind: "posted" | "reduced" | "recovered" | "return_due" | "returned_offset" | "returned_credit"; amountCents: number };
 export type ShippingRecoveryView =
   | { installed: false }
   | { installed: true; canChange: boolean; enabled: boolean; environment: "production" | "test"; disputeWindowHours: number; updatedAt: string | null;
@@ -35,6 +40,6 @@ export type ShippingRecoveryView =
 /** Added − taken back − recovered = still owed. Amounts due back to sellers are reported apart and never netted against what is owed. */
 export function shippingRecoveryTotals(events: ShippingRecoveryEvent[]) {
   const sum = (k: ShippingRecoveryEvent["kind"]) => events.reduce((s, e) => (e.kind === k ? s + e.amountCents : s), 0);
-  const postedCents = sum("posted"), reducedCents = sum("reduced"), recoveredCents = sum("recovered"), returnDueCents = sum("return_due");
-  return { postedCents, reducedCents, recoveredCents, returnDueCents, stillOwedCents: Math.max(0, postedCents - reducedCents - recoveredCents) };
+  const postedCents = sum("posted"), reducedCents = sum("reduced"), recoveredCents = sum("recovered"), returnDueCents = sum("return_due"), returnedOffsetCents = sum("returned_offset"), returnedCreditCents = sum("returned_credit");
+  return { postedCents, reducedCents, recoveredCents, returnDueCents, returnedOffsetCents, returnedCreditCents, stillOwedCents: Math.max(0, postedCents - reducedCents - recoveredCents) };
 }

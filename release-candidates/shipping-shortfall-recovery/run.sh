@@ -29,7 +29,7 @@ q -f "$D/debts.sql"
 [ "$(one "select md5(pg_get_functiondef('public.recover_seller_debt(uuid,bigint,uuid,text)'::regprocedure))")" != "" ] && echo "PASS: the seller debt recovery step under test is the one in the pickup package"
 PRE=$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f'")
 q -f "$HERE/schema.sql"; q -f "$HERE/schema.sql"
-POST=$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.proname not in ('set_shipping_recovery_settings','shipping_shortfall_sync_debt','shipping_shortfall_debt_recovered','shipping_shortfall_case_sync_debt','shipping_shortfall_debts_due','shipping_recovery_records_permanent')")
+POST=$(one "select md5(string_agg(p.oid::regprocedure::text||md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text)) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f' and p.proname not in ('set_shipping_recovery_settings','shipping_shortfall_sync_debt','shipping_shortfall_debt_recovered','shipping_shortfall_case_sync_debt','shipping_shortfall_debts_due','shipping_recovery_records_permanent','seller_earnings_credits_apply')")
 [ "$PRE" = "$POST" ] && echo "PASS: installing it (twice) replaces no existing step" || echo "FAIL: an existing step changed"
 q -f "$HERE/${SCEN:-scenarios.sql}"
 # Two scheduled runs at the same moment

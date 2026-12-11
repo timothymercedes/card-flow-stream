@@ -122,7 +122,7 @@ function ShippingRecovery() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MetricCard tone="gold" label="Still owed by sellers" value={money(t.stillOwedCents)} /><MetricCard label="Added to Amounts Owed" value={money(t.postedCents)} /><MetricCard label="Taken back off" value={money(t.reducedCents)} hint="Disputes, reviews, label refunds" />
-        <MetricCard label="Recovered from earnings" value={money(t.recoveredCents)} /><MetricCard label="Due back to sellers" value={money(t.returnDueCents)} hint="Needs your review; not returned automatically" />
+        <MetricCard label="Recovered from earnings" value={money(t.recoveredCents)} /><MetricCard label="Returned to sellers" value={money(t.returnedOffsetCents + t.returnedCreditCents)} hint={`${money(t.returnedOffsetCents)} reduced other amounts owed; ${money(t.returnedCreditCents)} added to earnings`} />{t.returnDueCents > 0 && <MetricCard label="Due back, needs review" value={money(t.returnDueCents)} hint="Recorded before automatic returns" />}
       </div>
       {!data.complete && <p role="status" className="text-xs text-muted-foreground">These figures cover the most recent records only.</p>}
       <Panel title="Recovery switch">

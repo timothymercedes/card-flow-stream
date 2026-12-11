@@ -89,10 +89,42 @@ SELECT (recover_seller_debt(:seller, 10000, NULL, 'k5')->>'recovered_cents')::in
 SELECT t('B16 two orders owed ($1.20 + $1.20) are recovered oldest first from one release', :r = 240
   AND (SELECT recovered_cents = 120 FROM shipping_shortfall_cases WHERE order_id = :o3) AND (SELECT recovered_cents = 120 FROM shipping_shortfall_cases WHERE order_id = :o5));
 SELECT record_label_refund('b5', 'rf5', 'SUCCESS'); SELECT shipping_shortfall_debts_due(); SELECT shipping_shortfall_debts_due();
-SELECT t('B17 the carrier refunds a label AFTER recovery: $1.20 is recorded once as due back to the seller and staff are alerted; no negative amount',
-  ev(:o5, 'return_due') = 120 AND (SELECT count(*) = 1 FROM shipping_shortfall_debt_events WHERE order_id = :o5 AND kind = 'return_due')
-  AND (SELECT count(*) = 1 FROM financial_integrity_alerts WHERE kind = 'shipping_recovery_return_due' AND order_id = :o5)
+SELECT t('B17 the carrier refunds a label AFTER recovery and the seller owes nothing else: the $1.20 becomes a credit for the next earnings, once, with no review needed',
+  ev(:o5, 'returned_credit') = 120 AND ev(:o5, 'returned_offset') = 0 AND ev(:o5, 'return_due') = 0
+  AND (SELECT count(*) = 1 AND sum(amount_cents) = 120 AND sum(used_cents) = 0 FROM seller_earnings_credits WHERE seller_id = :seller AND order_id = :o5)
+  AND (SELECT recovered_cents = 0 FROM shipping_shortfall_cases WHERE order_id = :o5)
+  AND (SELECT count(*) = 0 FROM financial_integrity_alerts WHERE kind = 'shipping_recovery_return_due' AND order_id = :o5)
   AND (SELECT bool_and(amount_cents > 0 AND recovered_cents <= amount_cents) FROM seller_debts));
+SELECT t('B31 the seller is told it will be added to their next earnings', EXISTS (SELECT 1 FROM notifications WHERE user_id = :seller AND body LIKE '%$1.20 was returned to you. It will be added to your next earnings.%'));
+SELECT (r->>'payable_cents')::int AS pay, (r->>'credit_cents')::int AS credit, (r->>'recovered_cents')::int AS rec FROM recover_seller_debt(:seller, 500, NULL, 'k5b') r \gset
+SELECT t('B32 the next release of $5.00 pays $6.20: the earnings plus the $1.20 credit', :pay = 620 AND :credit = 120 AND :rec = 0
+  AND (SELECT sum(used_cents) = 120 FROM seller_earnings_credits WHERE seller_id = :seller));
+SELECT (r->>'payable_cents')::int AS pay, (r->>'credit_cents')::int AS credit FROM recover_seller_debt(:seller, 500, NULL, 'k5b') r \gset
+SELECT (r->>'payable_cents')::int AS pay2, (r->>'credit_cents')::int AS credit2 FROM recover_seller_debt(:seller, 500, NULL, 'k5c') r \gset
+SELECT t('B33 the same release replayed answers $6.20 again without using the credit twice; a later release pays only its own $5.00',
+  :pay = 620 AND :credit = 120 AND :pay2 = 500 AND :credit2 = 0 AND (SELECT count(*) = 1 AND sum(amount_cents) = 120 FROM seller_earnings_credit_uses WHERE seller_id = :seller));
+-- The seller owes $0.50 of something else when a second label (order 1, $1.20 already recovered) is refunded.
+SELECT seller_debt_add(:seller, 'commission', 50, NULL, NULL, 'rehearsal-other-debt', 'Another amount owed');
+SELECT record_label_refund('b1', 'rf1', 'SUCCESS'); SELECT shipping_shortfall_debts_due(); SELECT shipping_shortfall_debts_due(); SELECT sync_shipping_shortfall_case(:o1, 'production');
+SELECT t('B34 a return when the seller owes something else: $0.50 first clears that amount, the other $0.70 becomes a credit',
+  ev(:o1, 'returned_offset') = 50 AND ev(:o1, 'returned_credit') = 70 AND seller_debt_balance(:seller) = 0
+  AND (SELECT recovered_cents = 50 AND amount_cents = 50 FROM seller_debts WHERE idempotency_key = 'rehearsal-other-debt')
+  AND (SELECT sum(amount_cents - used_cents) = 70 FROM seller_earnings_credits WHERE seller_id = :seller)
+  AND (SELECT recovered_cents = 0 FROM shipping_shortfall_cases WHERE order_id = :o1));
+SELECT t('B35 repeated scheduled runs and re-checks never return it twice',
+  (SELECT count(*) = 2 FROM seller_earnings_credits WHERE seller_id = :seller) AND ev(:o1, 'returned_offset') + ev(:o1, 'returned_credit') = 120
+  AND EXISTS (SELECT 1 FROM notifications WHERE user_id = :seller AND body LIKE '%$1.20 was returned to you: $0.50 reduced other amounts you owe and $0.70 will be added to your next earnings.%'));
+SELECT (r->>'credit_cents')::int AS credit FROM recover_seller_debt(:other, 1000, NULL, 'k-other') r \gset
+SELECT t('B36 another seller''s release never receives this seller''s credit', :credit = 0 AND (SELECT sum(amount_cents - used_cents) = 70 FROM seller_earnings_credits WHERE seller_id = :seller));
+SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-000000000051';
+SELECT t('B37 a seller reads their own credits and cannot change them or run the credit step',
+  (SELECT count(*) = 2 AND bool_and(seller_id = auth.uid()) FROM seller_earnings_credits)
+  AND denied($$UPDATE seller_earnings_credits SET amount_cents = 99999$$, 'permission denied') AND denied($$INSERT INTO seller_earnings_credits(seller_id, amount_cents, reason, reference) VALUES (auth.uid(), 99999, 'x', 'x')$$, 'permission denied')
+  AND denied($$SELECT seller_earnings_credits_apply(auth.uid(), NULL, 'mine')$$, 'permission denied'));
+SET test.uid = '00000000-0000-4000-8000-000000000071';
+SELECT t('B38 another member reads no credits', (SELECT count(*) = 0 FROM seller_earnings_credits) AND (SELECT count(*) = 0 FROM seller_earnings_credit_uses));
+RESET ROLE;
+SELECT t('B39 the record of a credit being paid is permanent', denied($$UPDATE seller_earnings_credit_uses SET amount_cents = 1$$, 'permanent') AND denied($$DELETE FROM seller_earnings_credit_uses$$, 'permanent'));
 
 -- ===== Only the responsible seller, only real labels, nothing else touched =====
 SELECT ship(:o10, 'b10', 200); SELECT age_case(:o10); SELECT shipping_shortfall_debts_due();
@@ -147,7 +179,8 @@ SELECT t('B29 with the dispute time set to none, the amount is owed as soon as t
 SET ROLE authenticated; SET test.uid = '00000000-0000-4000-8000-0000000000aa';
 SELECT set_shipping_recovery_settings(true, 72);
 RESET ROLE;
-SELECT t('B30 totals agree: owed = added - taken back, and settled on the cases = recovered in the ledger',
+SELECT t('B30 totals agree: owed = added - taken back, settled on the cases = recovered in the ledger less what was returned, and returns = offsets + credits',
   (SELECT COALESCE(sum(amount_cents),0) FROM seller_debts WHERE kind = 'shipping_adjustment') = (SELECT COALESCE(sum(CASE kind WHEN 'posted' THEN amount_cents WHEN 'reduced' THEN -amount_cents ELSE 0 END),0) FROM shipping_shortfall_debt_events)
-  AND (SELECT COALESCE(sum(recovered_cents),0) FROM seller_debts WHERE kind = 'shipping_adjustment') = (SELECT COALESCE(sum(recovered_cents),0) FROM shipping_shortfall_cases WHERE environment = 'production')
-  AND (SELECT COALESCE(sum(recovered_cents),0) FROM seller_debts WHERE kind = 'shipping_adjustment') = (SELECT COALESCE(sum(amount_cents),0) FROM shipping_shortfall_debt_events WHERE kind = 'recovered'));
+  AND (SELECT COALESCE(sum(recovered_cents),0) FROM seller_debts WHERE kind = 'shipping_adjustment') - (SELECT COALESCE(sum(amount_cents),0) FROM shipping_shortfall_debt_events WHERE kind IN ('returned_offset','returned_credit')) = (SELECT COALESCE(sum(recovered_cents),0) FROM shipping_shortfall_cases WHERE environment = 'production')
+  AND (SELECT COALESCE(sum(recovered_cents),0) FROM seller_debts WHERE kind = 'shipping_adjustment') = (SELECT COALESCE(sum(amount_cents),0) FROM shipping_shortfall_debt_events WHERE kind = 'recovered')
+  AND (SELECT COALESCE(sum(amount_cents),0) FROM seller_earnings_credits) = (SELECT COALESCE(sum(amount_cents),0) FROM shipping_shortfall_debt_events WHERE kind = 'returned_credit'));

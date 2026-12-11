@@ -23,11 +23,21 @@ import { shippingRecoveryTotals } from "./shippingShortfall";
 describe("Owner shipping recovery figures", () => {
   it("still owed is what was added, less what was taken back and what was recovered", () => {
     const t = shippingRecoveryTotals([{ kind: "posted", amountCents: 500 }, { kind: "posted", amountCents: 120 }, { kind: "reduced", amountCents: 200 }, { kind: "recovered", amountCents: 300 }]);
-    expect(t).toEqual({ postedCents: 620, reducedCents: 200, recoveredCents: 300, returnDueCents: 0, stillOwedCents: 120 });
+    expect(t).toEqual({ postedCents: 620, reducedCents: 200, recoveredCents: 300, returnDueCents: 0, returnedOffsetCents: 0, returnedCreditCents: 0, stillOwedCents: 120 });
   });
   it("an amount due back to a seller is shown apart and never lowers what others owe", () => {
     const t = shippingRecoveryTotals([{ kind: "posted", amountCents: 500 }, { kind: "recovered", amountCents: 500 }, { kind: "return_due", amountCents: 150 }]);
     expect(t.stillOwedCents).toBe(0);
     expect(t.returnDueCents).toBe(150);
+    const returned = shippingRecoveryTotals([{ kind: "recovered", amountCents: 120 }, { kind: "returned_offset", amountCents: 50 }, { kind: "returned_credit", amountCents: 70 }]);
+    expect([returned.returnedOffsetCents, returned.returnedCreditCents, returned.returnDueCents]).toEqual([50, 70, 0]);
+  });
+});
+
+describe("returned shipping amounts waiting for the next earnings", () => {
+  it("adds up only what has not been paid out yet and ignores malformed rows", async () => {
+    const { openCreditCents } = await import("./shippingShortfall");
+    expect(openCreditCents([{ amount_cents: 120, used_cents: 120 }, { amount_cents: 70, used_cents: 0 }, { amount_cents: "x" }, { amount_cents: 10, used_cents: 50 }])).toBe(70);
+    expect(openCreditCents([])).toBe(0);
   });
 });

@@ -73,11 +73,64 @@ GRANT EXECUTE ON FUNCTION public.set_shipping_recovery_settings(boolean, integer
 --   less is owed  -> unrecovered amounts are taken back off, newest first (dispute, review, label refund, PullBid share)
 --   already recovered more than is owed now -> recorded as due back to the seller for staff; never a negative debt
 -- Running it again changes nothing.
+-- Automatic return of an amount recovered above the seller's confirmed share (Owner's rule, Dec 11 2026):
+-- first it reduces anything else the seller owes, and the rest is added to their next earnings release.
+ALTER TABLE public.shipping_shortfall_debt_events DROP CONSTRAINT IF EXISTS shipping_shortfall_debt_events_kind_check;
+ALTER TABLE public.shipping_shortfall_debt_events ADD CONSTRAINT shipping_shortfall_debt_events_kind_check
+  CHECK (kind IN ('posted','reduced','recovered','return_due','returned_offset','returned_credit'));
+CREATE TABLE IF NOT EXISTS public.seller_earnings_credits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), seller_id uuid NOT NULL,
+  amount_cents bigint NOT NULL CHECK (amount_cents > 0), used_cents bigint NOT NULL DEFAULT 0,
+  order_id uuid, environment text, reason text NOT NULL, reference text NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (used_cents BETWEEN 0 AND amount_cents));
+CREATE INDEX IF NOT EXISTS seller_earnings_credits_open_idx ON public.seller_earnings_credits(seller_id, created_at) WHERE used_cents < amount_cents;
+CREATE TABLE IF NOT EXISTS public.seller_earnings_credit_uses (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, credit_id uuid NOT NULL REFERENCES public.seller_earnings_credits(id), seller_id uuid NOT NULL,
+  amount_cents bigint NOT NULL CHECK (amount_cents > 0), source_order_id uuid, reference text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (reference, credit_id));
+CREATE INDEX IF NOT EXISTS seller_earnings_credit_uses_reference_idx ON public.seller_earnings_credit_uses(reference);
+REVOKE ALL ON public.seller_earnings_credits, public.seller_earnings_credit_uses FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.seller_earnings_credits, public.seller_earnings_credit_uses TO authenticated;
+GRANT ALL ON public.seller_earnings_credits, public.seller_earnings_credit_uses TO service_role;
+ALTER TABLE public.seller_earnings_credits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.seller_earnings_credit_uses ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Seller, owner and admins read earnings credits" ON public.seller_earnings_credits;
+CREATE POLICY "Seller, owner and admins read earnings credits" ON public.seller_earnings_credits FOR SELECT TO authenticated
+  USING (seller_id = auth.uid() OR public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
+DROP POLICY IF EXISTS "Seller, owner and admins read earnings credit uses" ON public.seller_earnings_credit_uses;
+CREATE POLICY "Seller, owner and admins read earnings credit uses" ON public.seller_earnings_credit_uses FOR SELECT TO authenticated
+  USING (seller_id = auth.uid() OR public.has_role(auth.uid(), 'owner'::public.app_role) OR public.has_role(auth.uid(), 'admin'::public.app_role));
+DROP TRIGGER IF EXISTS seller_earnings_credit_uses_permanent ON public.seller_earnings_credit_uses;
+CREATE TRIGGER seller_earnings_credit_uses_permanent BEFORE UPDATE OR DELETE ON public.seller_earnings_credit_uses
+  FOR EACH ROW EXECUTE FUNCTION public.shipping_recovery_records_permanent();
+
+-- Called by recover_seller_debt at every earnings release: adds the seller's waiting credits to what is paid out.
+-- The same release reference always answers with the same amount and never uses a credit twice.
+CREATE OR REPLACE FUNCTION public.seller_earnings_credits_apply(_seller uuid, _source_order uuid, _key text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE c public.seller_earnings_credits%ROWTYPE; _total bigint := 0; _take bigint;
+BEGIN
+  IF _seller IS NULL OR COALESCE(_key,'') = '' THEN RETURN 0; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('seller_debt:' || _seller::text, 0));
+  IF EXISTS (SELECT 1 FROM public.seller_earnings_credit_uses WHERE reference = _key) THEN
+    RETURN (SELECT COALESCE(sum(amount_cents),0)::bigint FROM public.seller_earnings_credit_uses WHERE reference = _key AND seller_id = _seller);
+  END IF;
+  FOR c IN SELECT * FROM public.seller_earnings_credits WHERE seller_id = _seller AND used_cents < amount_cents ORDER BY created_at, id FOR UPDATE LOOP
+    _take := c.amount_cents - c.used_cents;
+    UPDATE public.seller_earnings_credits SET used_cents = amount_cents WHERE id = c.id;
+    INSERT INTO public.seller_earnings_credit_uses(credit_id, seller_id, amount_cents, source_order_id, reference) VALUES (c.id, _seller, _take, _source_order, _key);
+    _total := _total + _take;
+  END LOOP;
+  RETURN _total;
+END $function$;
+REVOKE ALL ON FUNCTION public.seller_earnings_credits_apply(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.seller_earnings_credits_apply(uuid, uuid, text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.shipping_shortfall_sync_debt(_order_id uuid, _environment text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
 DECLARE s public.shipping_recovery_settings%ROWTYPE; c public.shipping_shortfall_cases%ROWTYPE; p record; d public.seller_debts%ROWTYPE;
   _prefix text := 'shipfall:' || _order_id::text || ':' || COALESCE(_environment,'') || ':';
-  _posted bigint; _target bigint; _n bigint; _debt uuid; _cut bigint; _take bigint; _due bigint; _add bigint := 0; _less bigint := 0; _until timestamptz;
+  _posted bigint; _target bigint; _n bigint; _debt uuid; _cut bigint; _take bigint; _due bigint; _add bigint := 0; _less bigint := 0; _until timestamptz; _ret bigint; _r jsonb; _off bigint; _rest bigint;
 BEGIN
   SELECT * INTO s FROM public.shipping_recovery_settings WHERE id;
   IF NOT FOUND OR NOT s.enabled OR s.environment IS DISTINCT FROM _environment OR NOT public.pickup_programme_enabled() THEN
@@ -118,16 +171,33 @@ BEGIN
       _cut := _cut - _take; _less := _less + _take;
     END LOOP;
     IF _cut > 0 THEN
+      -- What is left was already recovered from the seller. Counting every earlier return keeps this to once.
       SELECT COALESCE(sum(amount_cents), 0) INTO _due FROM public.shipping_shortfall_debt_events e
-       WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind = 'return_due';
+       WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind IN ('return_due','returned_offset','returned_credit');
       IF _cut > _due THEN
-        SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_debt_events e WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind = 'return_due';
-        INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, kind, amount_cents, reference)
-        VALUES (_order_id, _environment, c.seller_id, 'return_due', _cut - _due, _prefix || 'return_due:' || _n::text);
-        BEGIN
-          INSERT INTO public.financial_integrity_alerts(severity, kind, order_id, details)
-          VALUES ('high', 'shipping_recovery_return_due', _order_id, jsonb_build_object('amount_cents', _cut - _due, 'seller_id', c.seller_id));
-        EXCEPTION WHEN OTHERS THEN NULL; END;
+        _ret := _cut - _due;
+        SELECT count(*) + 1 INTO _n FROM public.shipping_shortfall_debt_events e WHERE e.order_id = _order_id AND e.environment = _environment AND e.kind IN ('returned_offset','returned_credit');
+        -- First: anything else this seller owes is reduced, oldest first, exactly as an earnings release would do it.
+        _r := public.recover_seller_debt(c.seller_id, _ret, _order_id, 'shipreturn:' || _order_id::text || ':' || COALESCE(_environment,'') || ':' || _n::text);
+        _off := COALESCE((_r->>'recovered_cents')::bigint, 0); _rest := _ret - _off;
+        IF _off > 0 THEN
+          INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, kind, amount_cents, reference)
+          VALUES (_order_id, _environment, c.seller_id, 'returned_offset', _off, _prefix || 'returned_offset:' || _n::text);
+        END IF;
+        -- Then: the rest waits as a credit and is added to the seller's next earnings release.
+        IF _rest > 0 THEN
+          INSERT INTO public.seller_earnings_credits(seller_id, amount_cents, order_id, environment, reason, reference)
+          VALUES (c.seller_id, _rest, _order_id, _environment, 'Shipping cost difference returned', _prefix || 'credit:' || _n::text);
+          INSERT INTO public.shipping_shortfall_debt_events(order_id, environment, seller_id, kind, amount_cents, reference)
+          VALUES (_order_id, _environment, c.seller_id, 'returned_credit', _rest, _prefix || 'returned_credit:' || _n::text);
+        END IF;
+        -- The shipping record no longer counts the returned part as settled by the seller.
+        UPDATE public.shipping_shortfall_cases x SET recovered_cents = GREATEST(x.recovered_cents - _ret, 0), updated_at = now()
+         WHERE x.order_id = _order_id AND x.environment = _environment;
+        PERFORM public.shipping_shortfall_notify(c.seller_id, _order_id, 'A shipping cost difference of $' || to_char(_ret / 100.0, 'FM999990.00')
+          || ' was returned to you'
+          || CASE WHEN _off > 0 AND _rest > 0 THEN ': $' || to_char(_off / 100.0, 'FM999990.00') || ' reduced other amounts you owe and $' || to_char(_rest / 100.0, 'FM999990.00') || ' will be added to your next earnings.'
+                  WHEN _off > 0 THEN '. It reduced other amounts you owe.' ELSE '. It will be added to your next earnings.' END);
       END IF;
     END IF;
   END IF;

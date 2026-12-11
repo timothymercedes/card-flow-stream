@@ -291,7 +291,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$ S
 -- Returns what was recovered and what is left to pay out; the same reference never recovers twice.
 CREATE OR REPLACE FUNCTION public.recover_seller_debt(_seller uuid, _earnings_cents bigint, _source_order uuid, _key text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE d public.seller_debts%ROWTYPE; _left bigint := GREATEST(COALESCE(_earnings_cents,0),0); _take bigint; _total bigint := 0;
+DECLARE d public.seller_debts%ROWTYPE; _left bigint := GREATEST(COALESCE(_earnings_cents,0),0); _take bigint; _total bigint := 0; _credit bigint := 0;
+  -- shipping-shortfall-recovery package, when installed: waiting credits are added to this release (never to a return itself)
+  _credits boolean := COALESCE(_key,'') NOT LIKE 'shipreturn:%' AND to_regprocedure('public.seller_earnings_credits_apply(uuid,uuid,text)') IS NOT NULL;
 BEGIN
   IF NOT public.pickup_programme_enabled() THEN  -- off: earnings pass through exactly as they do today
     RETURN jsonb_build_object('recovered_cents', 0, 'payable_cents', GREATEST(COALESCE(_earnings_cents,0),0), 'debt_left_cents', public.seller_debt_balance(_seller), 'already', false, 'off', true);
@@ -300,8 +302,9 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('seller_debt:' || _seller::text, 0));
   IF EXISTS (SELECT 1 FROM public.seller_debt_recoveries WHERE idempotency_key = _key) THEN
     SELECT COALESCE(sum(amount_cents),0) INTO _total FROM public.seller_debt_recoveries WHERE idempotency_key = _key;
-    RETURN jsonb_build_object('recovered_cents', _total, 'payable_cents', GREATEST(COALESCE(_earnings_cents,0) - _total, 0),
-      'debt_left_cents', public.seller_debt_balance(_seller), 'already', true);
+    IF _credits THEN EXECUTE 'SELECT public.seller_earnings_credits_apply($1, $2, $3)' INTO _credit USING _seller, _source_order, _key; END IF;
+    RETURN jsonb_build_object('recovered_cents', _total, 'payable_cents', GREATEST(COALESCE(_earnings_cents,0) - _total, 0) + COALESCE(_credit,0),
+      'debt_left_cents', public.seller_debt_balance(_seller), 'already', true, 'credit_cents', COALESCE(_credit,0));
   END IF;
   FOR d IN SELECT * FROM public.seller_debts WHERE seller_id = _seller AND recovered_cents < amount_cents ORDER BY created_at, id FOR UPDATE LOOP
     EXIT WHEN _left <= 0;
@@ -318,7 +321,8 @@ BEGIN
     END IF;
     _left := _left - _take; _total := _total + _take;
   END LOOP;
-  RETURN jsonb_build_object('recovered_cents', _total, 'payable_cents', _left, 'debt_left_cents', public.seller_debt_balance(_seller), 'already', false);
+  IF _credits THEN EXECUTE 'SELECT public.seller_earnings_credits_apply($1, $2, $3)' INTO _credit USING _seller, _source_order, _key; END IF;
+  RETURN jsonb_build_object('recovered_cents', _total, 'payable_cents', _left + COALESCE(_credit,0), 'debt_left_cents', public.seller_debt_balance(_seller), 'already', false, 'credit_cents', COALESCE(_credit,0));
 END $function$;
 
 -- One-time seller verification fee: owed once combined shipped Marketplace and Live sales reach the threshold.
