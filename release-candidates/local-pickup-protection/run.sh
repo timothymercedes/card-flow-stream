@@ -49,6 +49,11 @@ q -f ../local-pickup/schema.sql >/dev/null
   [ "$(comm -13 "$D/pre" "$D/post" | grep -cE "^(trg|pol) " || true)" = "$(comm -13 "$D/pre" "$D/post" | grep -cE "^trg (pickup_tax_ledger|pickup_checkout_refunds|pickup_identity_events|compensation_ledger|verification_fund_ledger|order_pickup_events|seller_debt_recoveries|pickup_penalty_collections|pickup_protection_settings_history) " || true)" ] && echo "PASS: no trigger or access rule is added to any existing table (orders, payouts, shipping, listings untouched)" || echo "FAIL: a trigger or rule was added to an existing table"
   q -f "${SCEN:-scenarios.sql}" -f races-setup.sql 2>&1 | grep -E "PASS|FAIL|ERROR" | sed -E "s/^.*NOTICE:  //"
   bash races.sh
+  # Optional: load the complete public ZIP and city list (AREAS_TSV from load-areas.sh) and look real places up in it.
+  if [ -n "${AREAS_TSV:-}" ] && [ -f "${AREAS_TSV:-}" ]; then
+    q -c "DELETE FROM pickup_area_lookup WHERE id IS NOT NULL" -c "\\copy pickup_area_lookup(kind,code,name,state,latitude,longitude,search_key,weight) FROM '$AREAS_TSV'"
+    [ "$(psql -X -Atc "select (select count(*) from pickup_area_lookup where kind='zip') > 33000 and (select count(*) from pickup_area_lookup where kind='city') > 30000 and (select label from pickup_area_find('buffalo') limit 1)='Buffalo, NY' and (select label from pickup_area_find('14216'))='ZIP 14216' and (select label from pickup_area_find('los angeles, ca') limit 1)='Los Angeles, CA' and (select count(*) from pickup_area_find('spring'))=8 and (select abs(latitude-42.95)<0.1 from pickup_area_find('14216'))")" = "t" ] && echo "PASS: the complete public list loads ($(psql -X -Atc "select count(*) from pickup_area_lookup") areas) and finds real ZIP codes and cities, larger same-named city first" || echo "FAIL: complete area list"
+  fi
   # The app's own server code, run against this rehearsed database through a private data service (never the shared one).
   if [ -n "${APP_TEST:-}" ]; then
     JWT=rehearsal-only-secret-rehearsal-only-secret-0123456789

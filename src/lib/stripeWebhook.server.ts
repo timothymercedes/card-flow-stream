@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkOrderPaymentSettled, splitByPaidInventory } from "@/lib/orderSettlement";
 import { getStripe } from "@/lib/stripe.server";
 import { saveConnectSnapshot } from "@/lib/connectStatus";
+import { teamTestBackend } from "@/lib/teamTestEnvironment";
 import { confirmRecoveryRefund, lateRecoveryReleased, recoverPayment, type RecoveryKind, type RecoveryRefund } from "@/lib/paymentRecovery.server";
 
 /**
@@ -75,7 +76,8 @@ async function idsPassingPaidInventory(pi: any, ids: string[]): Promise<string[]
 
 export async function processStripeEvent(event: Stripe.Event): Promise<Response> {
         // Also protect the retained legacy signed endpoint, not just managed webhooks.
-        if (event.livemode !== true) return Response.json({ received: true, test: true });
+        // The only exception is the separate team test copy, which has its own backend and no real-money credential.
+        if (event.livemode !== true && !teamTestBackend(process.env)) return Response.json({ received: true, test: true });
         // Marketplace payment + required accounting + completion marker commit
         // together. Route before the legacy event guard so partially fulfilled
         // older deliveries can recover even when their marker already exists.

@@ -708,6 +708,30 @@ SELECT pg_temp.check('a seller who must verify their ID again disappears from Ex
   $zz$NOT EXISTS (SELECT 1 FROM pickup_listing_public(ARRAY[pg_temp.u(600)]))$zz$,
   $zz$(pickup_identity_verified(pg_temp.u(50),current_date+900,'test','ref-50')->>'valid')::boolean$zz$,
   $zz$(SELECT count(*)=2 FROM pickup_nearby(42.92,-78.87,25) WHERE listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$]);
+-- city and ZIP search (public reference data)
+INSERT INTO pickup_area_lookup(kind,code,name,state,latitude,longitude,search_key) VALUES
+ ('zip','14216','14216',NULL,42.9497,-78.8605,'14216'),('zip','14217','14217',NULL,42.9719,-78.8769,'14217'),('zip','90210','90210',NULL,34.1030,-118.4105,'90210'),
+ ('city',NULL,'Buffalo','NY',42.8925,-78.8597,'buffalo'),('city',NULL,'Buffalo','MN',45.1795,-93.8747,'buffalo'),('city',NULL,'Buffalo Grove','IL',42.1675,-87.9615,'buffalo grove'),
+ ('city',NULL,'New York','NY',40.6635,-73.9387,'new york');
+UPDATE pickup_area_lookup SET weight = 104000000 WHERE name='Buffalo' AND state='NY';
+SELECT pg_temp.check('a shopper can search by ZIP code or by city, with or without a state', ARRAY[
+  $zz$(SELECT count(*)=1 AND bool_and(label='ZIP 14216' AND latitude=42.9497) FROM pickup_area_find('14216'))$zz$,
+  $zz$(SELECT count(*)=1 FROM pickup_area_find(' 14216-1234 '))$zz$,
+  $zz$(SELECT count(*)=2 FROM pickup_area_find('1421'))$zz$,
+  $zz$(SELECT count(*)=3 FROM pickup_area_find('buffalo'))$zz$,
+  $zz$(SELECT label FROM pickup_area_find('Buffalo') LIMIT 1)='Buffalo, NY'$zz$,
+  $zz$(SELECT count(*)=1 AND bool_and(label='Buffalo, NY') FROM pickup_area_find('Buffalo, NY'))$zz$,
+  $zz$(SELECT count(*)=1 AND bool_and(label='Buffalo, NY') FROM pickup_area_find('buffalo ny'))$zz$,
+  $zz$(SELECT count(*)=1 AND bool_and(label='New York, NY') FROM pickup_area_find('new york'))$zz$,
+  $zz$(SELECT count(*)=1 AND bool_and(label='Buffalo Grove, IL') FROM pickup_area_find('buffalo gr'))$zz$]);
+SELECT pg_temp.check('an empty, one-letter, wildcard or unknown search finds nothing', ARRAY[
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find(''))$zz$, $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find(NULL))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find('b'))$zz$, $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find('%%'))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find('zzzz'))$zz$, $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find('00000'))$zz$]);
+SELECT pg_temp.check('a city search leads to the same nearby results as standing there, and never shows an address', ARRAY[
+  $zz$(SELECT count(*)=2 FROM pickup_area_find('Buffalo, NY') a, LATERAL pickup_nearby(a.latitude,a.longitude,25) n WHERE n.listing_id IN (pg_temp.u(600),pg_temp.u(601)))$zz$,
+  $zz$NOT EXISTS (SELECT 1 FROM pickup_area_find('90210') a, LATERAL pickup_nearby(a.latitude,a.longitude,100) n)$zz$,
+  $zz$NOT has_table_privilege('anon','pickup_area_lookup','SELECT') AND NOT has_table_privilege('authenticated','pickup_area_lookup','INSERT') AND NOT has_function_privilege('anon','pickup_area_find(text)','EXECUTE')$zz$]);
 -- the fixed, taxed place
 INSERT INTO orders(id,seller_id,buyer_id,amount,payment_status,tracking_number,shipping_status,title) VALUES
  (pg_temp.u(610),pg_temp.u(50),pg_temp.u(21),40,'awaiting_payment',NULL,'pending_shipment','Pickup only'),

@@ -613,6 +613,36 @@ RETURNS TABLE(listing_id uuid, mode text, area_label text) LANGUAGE sql STABLE S
   WHERE o.listing_id = ANY(_listing_ids) AND o.mode <> 'shipping' AND public.pickup_programme_enabled()
     AND public.pickup_identity_valid(o.seller_id) AND NOT public.pickup_suspended(o.seller_id) $function$;
 -- Explore Nearby: listings with pickup within a distance of a point. Distance is rounded up to whole miles so a place cannot be pinpointed.
+-- City and ZIP search for Explore Nearby. Public reference data only (U.S. Census Bureau Gazetteer, public domain):
+-- the centre of each ZIP code area and each city or town. Loaded by load-areas.sh; holds nothing about any member.
+CREATE TABLE IF NOT EXISTS public.pickup_area_lookup (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('zip','city')),
+  code text, name text NOT NULL, state text, latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180), search_key text NOT NULL,
+  weight bigint NOT NULL DEFAULT 0, -- land area, used only to list the larger of two same-named places first
+  CHECK ((kind = 'zip' AND code ~ '^[0-9]{5}$') OR (kind = 'city' AND state ~ '^[A-Z]{2}$')));
+CREATE INDEX IF NOT EXISTS pickup_area_lookup_key_idx ON public.pickup_area_lookup (kind, search_key text_pattern_ops);
+-- Up to eight matching areas for what the shopper typed: a ZIP code (or its first digits), or a city with an optional state ("Buffalo", "Buffalo, NY").
+CREATE OR REPLACE FUNCTION public.pickup_area_find(_query text)
+RETURNS TABLE(label text, latitude double precision, longitude double precision) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE q text := lower(btrim(regexp_replace(COALESCE(_query,''), '\s+', ' ', 'g'))); _city text; _state text;
+BEGIN
+  IF length(q) < 2 OR length(q) > 80 THEN RETURN; END IF;
+  IF q ~ '^[0-9]{3,5}' THEN
+    RETURN QUERY SELECT 'ZIP ' || a.code, a.latitude, a.longitude FROM public.pickup_area_lookup a
+      WHERE a.kind = 'zip' AND a.search_key LIKE left(q, 5) || '%' ORDER BY a.search_key LIMIT 8;
+    RETURN;
+  END IF;
+  IF q ~ ',' THEN _city := btrim(split_part(q, ',', 1)); _state := upper(btrim(split_part(q, ',', 2)));
+  ELSIF q ~ ' [a-z]{2}$' AND EXISTS (SELECT 1 FROM public.pickup_area_lookup a WHERE a.kind = 'city' AND a.state = upper(right(q, 2)) AND a.search_key LIKE replace(replace(left(q, length(q) - 3), '%', ''), '_', '') || '%') THEN
+    _city := left(q, length(q) - 3); _state := upper(right(q, 2));
+  ELSE _city := q; _state := ''; END IF;
+  _city := replace(replace(_city, '%', ''), '_', '');
+  IF length(_city) < 2 THEN RETURN; END IF;
+  RETURN QUERY SELECT a.name || ', ' || a.state, a.latitude, a.longitude FROM public.pickup_area_lookup a
+    WHERE a.kind = 'city' AND a.search_key LIKE _city || '%' AND (_state = '' OR a.state LIKE _state || '%')
+    ORDER BY (a.search_key = _city) DESC, a.weight DESC, length(a.search_key), a.state, a.id LIMIT 8;
+END $function$;
 CREATE OR REPLACE FUNCTION public.pickup_nearby(_lat double precision, _lng double precision, _radius_miles integer, _limit integer DEFAULT 24, _offset integer DEFAULT 0)
 RETURNS TABLE(listing_id uuid, mode text, area_label text, distance_miles integer) LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   SELECT x.listing_id, x.mode, x.area_label, GREATEST(1, ceil(x.ft / 5280.0))::integer FROM (
@@ -1615,7 +1645,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
 DO $do$ DECLARE t text; f record; BEGIN
   FOREACH t IN ARRAY ARRAY['pickup_protection_settings','pickup_protection_settings_history','compensation_ledger','compensation_reservations','compensation_prefs',
     'verification_fund_ledger','pickup_penalties','pickup_penalty_collections','seller_debts','seller_debt_recoveries','seller_verification_fees','pickup_strikes',
-    'pickup_suspensions','pickup_notices_sent','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases','pickup_checkouts','pickup_checkout_refunds','pickup_tax_ledger'] LOOP
+    'pickup_suspensions','pickup_notices_sent','pickup_area_lookup','pickup_places','listing_pickup_options','order_pickup_places','pickup_reschedule_grants','pickup_identity_status','pickup_identity_events','order_pickup_details','order_pickup_appointments','order_pickup_events','order_pickup_cases','pickup_checkouts','pickup_checkout_refunds','pickup_tax_ledger'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', t);
     EXECUTE format('GRANT ALL ON public.%I TO service_role', t);

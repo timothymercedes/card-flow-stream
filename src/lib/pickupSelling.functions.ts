@@ -31,6 +31,9 @@ export const getListingPickupFn = createServerFn({ method: "POST" }).middleware(
 export const exploreNearbyFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), radiusMiles: z.number().int().min(1).max(100), offset: z.number().int().min(0).max(5000) }).parse(d))
   .handler(async ({ data }) => { const { db, s } = await tools(); return s.exploreNearby(db, { ...data, limit: 24 }); });
+export const findPickupAreaFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ query: z.string().trim().min(2).max(80) }).parse(d))
+  .handler(async ({ data }) => { const { db, s } = await tools(); return s.findArea(db, data.query); });
 export const grantRescheduleFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ orderId: z.string().uuid(), userId: z.string().uuid(), reason: z.string().trim().min(5).max(500), waiveNotice: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => { const { db, s } = await tools(); return s.grantReschedule(db, context.userId, data.orderId, data.userId, data.reason, data.waiveNotice); });

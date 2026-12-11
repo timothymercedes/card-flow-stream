@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { paymentState } from "./paymentConfirmation";
+import { checkoutSessionOwnedBy, paymentState } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 
 export const getCheckoutConfirmation = createServerFn({ method: "POST" })
@@ -10,17 +10,13 @@ export const getCheckoutConfirmation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
     try {
-      // Only look inside the caller's own Stripe customers; never fetch an arbitrary session ID.
       if (!/^[0-9a-f-]{36}$/i.test(context.userId)) return { error: "This payment does not belong to your account." };
       const stripe = createStripeClient(data.environment);
-      const customers = await stripe.customers.search({ query: `metadata['userId']:'${context.userId}'`, limit: 10 });
-      let session: Awaited<ReturnType<typeof stripe.checkout.sessions.list>>["data"][number] | undefined;
-      for (const customer of customers.data) {
-        const sessions = await stripe.checkout.sessions.list({ customer: customer.id, limit: 100 });
-        session = sessions.data.find((s) => s.id === data.sessionId);
-        if (session) break;
-      }
-      if (!session || (session.metadata?.userId !== context.userId && session.metadata?.buyer_id !== context.userId)) return { error: "This payment does not belong to your account." };
+      // Read this one payment directly and show it only if its labels and its payment account both name the caller.
+      let session: Awaited<ReturnType<typeof stripe.checkout.sessions.retrieve>>;
+      try { session = await stripe.checkout.sessions.retrieve(data.sessionId, { expand: ["customer"] }); }
+      catch { return { error: "This payment does not belong to your account." }; }
+      if (!checkoutSessionOwnedBy(session, context.userId)) return { error: "This payment does not belong to your account." };
       return { status: paymentState(session.payment_status), test: !session.livemode };
     } catch (error) { return { error: getStripeErrorMessage(error) }; }
   });

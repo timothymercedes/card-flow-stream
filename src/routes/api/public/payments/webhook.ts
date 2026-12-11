@@ -28,8 +28,11 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
       const pickup = await handlePickupStripeEvent(event as never, environment);
       if (pickup) return pickup;
     } catch (e) { console.error("pickup webhook failed", (e as Error).message); return new Response("Pickup processing failed", { status: 500 }); }
-    // Test payments never change shared production orders or balances.
-    if (environment === "sandbox") return Response.json({ received: true, test: true });
+    // Test payments never change shared production orders or balances; they settle orders only in the separate team test copy.
+    if (environment === "sandbox") {
+      const { teamTestBackend } = await import("@/lib/teamTestEnvironment");
+      if (!teamTestBackend(process.env)) return Response.json({ received: true, test: true });
+    }
     if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object;
       if (paymentState(session.payment_status) === "pending") return Response.json({ received: true, pending: true });

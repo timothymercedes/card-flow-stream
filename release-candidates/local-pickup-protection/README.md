@@ -43,3 +43,12 @@ Still to do before this can be proposed for the live database:
 - `environment` must be `sandbox`; a real pickup payment needs a new approved change to `pickup_checkout_open`.
 - `checkout-e2e.sh` runs the whole rehearsal plus `checkout-flow.ts` against Stripe Test Mode for real: tax for a Buffalo NY street address, a payment made in a browser with the 4242 card, the sale filed with the tax service, a partial refund with full tax reversal, and a late payment sent back.
 - Not connected yet: Marketplace commission and the card-processing line on pickup orders, Vault ownership on completion, the main Owner tax report, and listing stock for multi-quantity items (one pickup sale per listing here).
+
+## City and ZIP search for Explore Nearby (Dec 11 2026)
+`pickup_area_lookup` holds public reference places only (centre of each ZIP code area and each city or town) and
+`pickup_area_find(text)` answers up to eight matches for a ZIP code, its first digits, or a city with an optional state.
+Source: U.S. Census Bureau Gazetteer Files 2024 (public domain; no fee, no lookups to an outside service, no account).
+`load-areas.sh` downloads and prepares the list (33,791 ZIP areas, 32,109 cities and towns, about 3 MB) and loads it into
+the database named on its command line; `AREAS_TSV=<file> bash run.sh` loads the complete list into the rehearsal and
+looks real places up. Shoppers may search any state; results still show only the public area and whole miles.
+Not included: spelling correction (a wrong spelling finds nothing) and addresses outside the United States.

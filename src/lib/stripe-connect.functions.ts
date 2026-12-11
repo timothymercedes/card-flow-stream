@@ -12,6 +12,7 @@ import { LIVE_SALES_CLOSED_MESSAGE, controlledTestCapCents, CONTROLLED_TEST_CAP_
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
+import { teamTestBackend } from "./teamTestEnvironment";
 import { assertActiveBearer, requestReadClient } from "./securityAccount.server";
 import { deliverySelectionSchema } from "./buyerDelivery";
 import { connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectStatus";
@@ -396,7 +397,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const commissionByOrder = await allocateOrderCommissions(
       supabaseAdmin, data.sellerId,
       [...(orderRows as any[])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((o) => ({ id: o.id, itemCents: itemCentsOf(o) })),
-      mayPersistMarketplacePayment(data.environment),
+      mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env)),
     );
     const nextCommission = (orderId: string) => commissionByOrder.get(orderId) ?? 0;
     const fees = isLiveCheckout
@@ -520,7 +521,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // so the webhook can reconcile and payout dashboards stay accurate.
     const taxByOrder = new Map(orderTaxQuotes.map((t) => [t.orderId, t.quote]));
     const liveParts = (fees as any).liveParts as Array<any> | undefined;
-    if (mayPersistMarketplacePayment(data.environment) && isLiveCheckout && liveParts?.length) {
+    if (mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env)) && isLiveCheckout && liveParts?.length) {
       await Promise.all(liveParts.map((part) => {
         const tq = taxByOrder.get(part.orderId);
         return supabaseAdmin.from("orders").update({
@@ -554,7 +555,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         }).eq("id", part.orderId).eq("buyer_id", userId).eq("seller_id", data.sellerId)
           .eq("payment_status", "awaiting_payment").not("status", "in", "(cancelled,canceled,refunded,closed)");
       }));
-    } else if (mayPersistMarketplacePayment(data.environment)) {
+    } else if (mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env))) {
       // Persist per-order tax even on non-live grouped checkouts.
       const firstOrderId = [...(orderRows as any[])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0]?.id;
       await Promise.all((orderRows as any[]).map((o) => {

@@ -105,6 +105,9 @@ const pub = await ps.listingPickupPublic(db, [L1, L2]);
 check("shoppers see 'pickup offered' and the public area only", pub[L1]?.mode === "both" && pub[L1]?.areaLabel === "North Buffalo, NY" && !pub[L2] && !/Elm|42\.9|78\.87/.test(JSON.stringify(pub)));
 const nb = await ps.exploreNearby(db, { latitude: 42.92, longitude: -78.87, radiusMiles: 25, limit: 24, offset: 0 });
 check("Explore Nearby lists it two miles away, with no address or map position", nb.open && nb.items.some((i) => i.listingId === L1 && i.distanceMiles === 2) && !/Elm|42\.9|78\.87/.test(JSON.stringify(nb)));
+{ const z = await ps.findArea(db, "14216"); check("city and ZIP search answers through the app with a public place only", z.open && z.areas[0]?.label === "ZIP 14216" && Object.keys(z.areas[0] ?? {}).sort().join() === "label,latitude,longitude");
+  const c = await ps.findArea(db, "Buffalo, NY"); const near = c.areas[0] ? await ps.exploreNearby(db, { latitude: c.areas[0].latitude, longitude: c.areas[0].longitude, radiusMiles: 25, limit: 24, offset: 0 }) : { items: [] as { listingId: string }[] };
+  check("searching a city shows that city's pickups", c.areas[0]?.label === "Buffalo, NY" && near.items.some((i) => i.listingId === L1)); }
 check("Explore Nearby shows nothing far away", !(await ps.exploreNearby(db, { latitude: 44.5, longitude: -78.87, radiusMiles: 25, limit: 24, offset: 0 })).items.some((i) => i.listingId === L1));
 await must(db.from("orders").insert([{ ...order(O4), seller_id: S2, buyer_id: B2, amount: 40 }, { ...order(O5), seller_id: S2, buyer_id: B2, payment_status: "awaiting_payment", amount: 40 }]));
 let asked: any = null;

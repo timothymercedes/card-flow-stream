@@ -1,10 +1,14 @@
 import Stripe from "stripe";
 import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
 import { isStripeTestKey } from "./connectStatus";
+import { teamTestBackend } from "./teamTestEnvironment";
 
 let _stripe: Stripe | null = null;
+let _teamTestStripe: Stripe | null = null;
 
 export function getStripe(): Stripe {
+  // The separate team test copy has no real-money credential: every payment step there uses Stripe test mode.
+  if (teamTestBackend(process.env)) return (_teamTestStripe ??= createStripeClient("sandbox"));
   if (!_stripe) {
     const key = process.env.STRIPE_SECRET_KEY;
     if (!key) throw new Error("STRIPE_SECRET_KEY is not configured");

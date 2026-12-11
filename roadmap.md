@@ -1235,4 +1235,8 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Team testing guide and shared pass/fail checklist
 - [x] Local Pickup checkout in isolation: Stripe Tax at the pickup place, itemized price, tax kept apart, refunds, receipts, real Test Mode payment (320 checks, checkout-e2e.sh, Dec 11 2026)
 - [ ] Pickup checkout still to connect: Marketplace commission + card-processing line, Vault ownership on completion, main Owner tax report, multi-quantity stock, staff refund button, re-run regression.sh with the checkout steps; live Stripe Tax needs the Owner's NY registration added and the default product type corrected (waits on Owner approval)
-- [ ] Explore Nearby by city or ZIP: compare free address lookup services and report before using any (Owner asked Dec 11 2026)
+- [x] Explore Nearby by city or ZIP: built with the free public-domain Census list in the isolated pickup package (277 checks); results on screen wait for the team test copy
+- [x] Dec 11 12:55 UTC: payment confirmation "does not belong to your account" fixed (direct read instead of Stripe search; proven in test mode); guarded team-test switch added so test payments settle orders only in a separate copy
+- [ ] WAITING ON OWNER: create the separate team test copy (remix); then follow docs/development/team-test-setup.md there
+- [ ] After the copy exists: settlement runs for Marketplace, Vault offers, auctions, Live Smart Checkout; shipping/label runs; team guide + checklist
+- [ ] Meanwhile in the main project (isolated): pickup checkout commission + processing line, Vault ownership on pickup completion, multi-quantity stock, staff refund button, pickup tax in the Owner tax report, re-run regression.sh

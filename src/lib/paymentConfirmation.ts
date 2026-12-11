@@ -8,8 +8,26 @@ export function paymentEnvironment(token: string | undefined): "sandbox" | "live
   throw new Error("Complete Stripe go-live before accepting payments.");
 }
 
-export function mayPersistMarketplacePayment(environment: "sandbox" | "live"): boolean {
-  return environment === "live";
+/** Test payments write order payment fields only in the separate team test copy (see teamTestEnvironment.ts). */
+export function mayPersistMarketplacePayment(environment: "sandbox" | "live", teamTest = false): boolean {
+  return environment === "live" || teamTest === true;
+}
+
+/**
+ * A payment confirmation is shown only to the member who paid: the payment's own labels and the payment
+ * account it was made from must both name the caller. The account is read directly (never through Stripe's
+ * search, which lags behind for a brand-new account and wrongly refused first-time buyers).
+ */
+export function checkoutSessionOwnedBy(
+  session: { metadata?: Record<string, string> | null; customer?: unknown },
+  userId: string,
+): boolean {
+  if (!userId) return false;
+  const md = session.metadata ?? {};
+  if (md["userId"] !== userId && md["buyer_id"] !== userId) return false;
+  const c = session.customer as { deleted?: unknown; metadata?: Record<string, string> | null } | string | null | undefined;
+  if (!c || typeof c === "string" || c.deleted) return false;
+  return c.metadata?.["userId"] === userId;
 }
 
 /**

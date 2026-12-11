@@ -51,6 +51,14 @@ export async function exploreNearby(db: Db, q: { latitude: number; longitude: nu
   return { open: true, items: ((data ?? []) as any[]).map((r) => ({ listingId: String(r.listing_id), mode: r.mode === "pickup" ? "pickup" : "both", areaLabel: String(r.area_label), distanceMiles: Number(r.distance_miles) })) };
 }
 
+export type PickupArea = { label: string; latitude: number; longitude: number };
+/** City or ZIP search for Explore Nearby: public reference places only (centre of a ZIP area or a city), never a member's place. */
+export async function findArea(db: Db, query: string): Promise<{ open: boolean; areas: PickupArea[] }> {
+  const { data, error } = await db.rpc("pickup_area_find", { _query: query });
+  if (error) { if (!MISSING.has(error.code ?? "")) console.error("[pickup-selling] area", error.code, error.message); return { open: false, areas: [] }; }
+  return { open: true, areas: ((data ?? []) as any[]).map((r) => ({ label: String(r.label), latitude: Number(r.latitude), longitude: Number(r.longitude) })) };
+}
+
 export type PickupCheckoutQuote =
   | { ok: true; merchandiseCents: number; protectionFeeCents: number; taxCents: number; shippingCents: 0; subtotalCents: number }
   | { ok: false; reason: "not_pickup" | "bad_place" | "tax_unavailable" | "not_set_up" | "unavailable"; buyerMessage: string };
