@@ -4,7 +4,7 @@ import { HeroStats } from "@/components/HeroStats";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
 import { useAuth } from "@/hooks/useAuth";
 import { Link } from "@tanstack/react-router";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/AppShell";
@@ -52,11 +52,19 @@ type ListingFilter = "all" | "auction" | "buy_now" | "make_offer" | "for_trade" 
 
 // Shuffle seed rotates every 5 minutes (see @/lib/shuffle).
 
+/** The last results shown, kept while the browser tab is open, so coming back from an item shows the same list at once and the page can return to where it was. */
+let lastMarket: { key: string; items: any[]; total: number; closeMatches: boolean } | null = null;
+/** History entries of this page already seen: coming back to one restores its place instead of jumping to the results. */
+const seenEntries = new Set<string>();
+
 function Market() {
   const { user } = useAuth();
-  const [items, setItems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const search = Route.useSearch();
+  const searchKey = JSON.stringify(search);
+  const remembered = lastMarket?.key === searchKey ? lastMarket : null;
+  const [items, setItems] = useState<any[]>(remembered?.items ?? []);
+  const [loading, setLoading] = useState(!remembered);
+  const entryKey = useRouterState({ select: (st) => (st.location.state as { __TSR_key?: string; key?: string }).__TSR_key ?? (st.location.state as { key?: string }).key ?? '' });
   const navigate = useNavigate({ from: '/market/' });
   const q = search.q ?? '';
   // A hero category (Collectibles, Trading Cards, …) narrows this same page; it never opens another one.
@@ -66,11 +74,11 @@ function Market() {
   const noMarketDepartment = !!tile && tile.department === null;
   const filters = search.filters ?? {};
   const page = Math.max(1, search.page ?? 1);
-  const [total, setTotal] = useState(0);
-  const [closeMatches, setCloseMatches] = useState(false);
+  const [total, setTotal] = useState(remembered?.total ?? 0);
+  const [closeMatches, setCloseMatches] = useState(remembered?.closeMatches ?? false);
   const [searchError, setSearchError] = useState('');
   const readVersion = useRef(0);
-  const update = (next: Partial<typeof search>) => navigate({ search: prev => ({ ...prev, ...next, page: next.page ?? 1 }), replace: true });
+  const update = (next: Partial<typeof search>) => navigate({ search: prev => ({ ...prev, ...next, page: next.page ?? 1 }), replace: true, resetScroll: false });
   const setQ = (q: string) => update({ q });
   const setCategory = (category: string) => update({ category });
   const category = search.category ?? 'all';
@@ -96,12 +104,21 @@ function Market() {
     const items = all.filter(inGroup);
     return { items, total: items.length, closeMatches: false };
   }
-  const selectHero = (key: string) => {
+  /** Set by a hero choice: once the new results are in, line the page up with them again in case the list changed height on the way down. */
+  const alignAfterLoad = useRef(false);
+  const toResults = (smooth: boolean) => document.getElementById('market-listings')?.scrollIntoView({ behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto', block: 'start' });
+  /** A category chosen in the hero glides down to its results; the chips above the results already sit there, so they leave the page where it is. */
+  const selectHero = (key: string, from: 'hero' | 'chips' = 'hero') => {
     void update({ hero: key === 'more' ? undefined : key, department: undefined, category: 'all', filters: retainCommonFilters(filters) });
-    document.getElementById('market-listings')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (from === 'hero') { toResults(true); alignAfterLoad.current = true; }
   };
-  // Arriving with a category already chosen (a shared link, the Back button) shows its results straight away.
-  useEffect(() => { if (search.hero) document.getElementById('market-listings')?.scrollIntoView({ block: 'start' }); }, []);
+  // Arriving by a shared link with a category already chosen shows its results straight away; coming back to this page keeps its own place.
+  useEffect(() => {
+    const returning = !!entryKey && seenEntries.has(entryKey);
+    if (entryKey) seenEntries.add(entryKey);
+    if (search.hero && !returning) toResults(false);
+  }, []);
+  useEffect(() => { if (!loading && alignAfterLoad.current) { alignAfterLoad.current = false; toResults(true); } }, [loading]);
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [quickView, setQuickView] = useState<any | null>(null);
@@ -127,7 +144,7 @@ function Market() {
     const timer = setTimeout(async () => {
       try {
         const result = await readMarket();
-        if (active && version === readVersion.current) { setItems(result.items); setTotal(result.total); setCloseMatches(result.closeMatches); setSearchError(''); }
+        if (active && version === readVersion.current) { lastMarket = { key: searchKey, ...result }; setItems(result.items); setTotal(result.total); setCloseMatches(result.closeMatches); setSearchError(''); }
       } catch (error) { if (active && version === readVersion.current) {setItems([]);setTotal(0);setSearchError(error instanceof Error ? error.message : 'Search unavailable');} }
       finally { if (active && version === readVersion.current) setLoading(false); }
     }, 250);
@@ -272,7 +289,8 @@ function Market() {
     <AppShell fullBleed>
       {/* The premium hero replaces the old Marketplace introduction, search bar and category strips. */}
       <HomeHero signedIn={!!user} market={{ query: q, onQuery: setQ, listingsId: "market-listings", exploreId: "explore-pullbid", category: tile?.key ?? "", onCategory: selectHero }} extras={<HeroStats />} />
-      <div id="market-listings" className="mx-auto w-full max-w-7xl scroll-mt-4 px-4 py-4 lg:px-6">
+      {/* The results area is always at least one screen tall, so a short or still-loading list never pulls the page upward when the category changes. */}
+      <div id="market-listings" className={`mx-auto w-full max-w-7xl scroll-mt-4 px-4 py-4 lg:px-6 min-h-[100svh]`}>
         {/* Sticky filters, department, saved searches, saved items, How It Works and selling */}
         <div className="sticky top-0 z-20 -mx-4 mb-4 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70 lg:-mx-6 lg:px-6">
           <div className="flex flex-wrap items-center gap-2">
@@ -305,10 +323,10 @@ function Market() {
 
         {/* Category chips: the same categories as the hero tiles, to switch or clear without scrolling back up. */}
         <nav aria-label="Marketplace categories" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:-mx-6 lg:px-6">
-          <button type="button" aria-pressed={!tile} onClick={() => selectHero('more')}
+          <button type="button" aria-pressed={!tile} onClick={() => selectHero('more', 'chips')}
             className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${!tile ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>All categories</button>
           {HERO_TILES.filter((t) => t.key !== 'more').map((t) => (
-            <button key={t.key} type="button" aria-pressed={tile?.key === t.key} data-market-chip={t.key} onClick={() => selectHero(tile?.key === t.key ? 'more' : t.key)}
+            <button key={t.key} type="button" aria-pressed={tile?.key === t.key} data-market-chip={t.key} onClick={() => selectHero(tile?.key === t.key ? 'more' : t.key, 'chips')}
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tile?.key === t.key ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>
               {t.label}{tile?.key === t.key && <X className="h-3 w-3" aria-label="Clear category" />}
             </button>
