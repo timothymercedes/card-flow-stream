@@ -1288,3 +1288,5 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Home Quick Access: department-category rail above Stories, all 11 departments plus All, real department pages, personalized ordering without hiding choices; verified on desktop and phone.
 - [x] Personalization window extended with departments, card categories, sports leagues, franchises and buy/sell/trade intent; existing account fields synchronize choices, unrelated interests survive, and title-led interests guide Recommended For You. Signed-in save/readback checked on the authorized test account, then its original choices were restored.
 - [ ] Platform-wide launch readiness audit (docs/development/launch-readiness-audit-directive.md) — waits on the Owner's go-ahead.
+
+- [ ] Profile/Home release: exact seven-file repair applied to main; 45 targeted tests and signed-in desktop/phone checks passed (large-camera preparation, invalid-file rejection, identity validation, Home order, Quick Access and personalization). Publish/live confirmation pending; all ten drafts preserved.

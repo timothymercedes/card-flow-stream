@@ -3,6 +3,15 @@ import { z } from 'zod';
 export const CANDIDATE_PATH = '/preview/personal-profile-candidate';
 export const candidateAudience = z.enum(['public', 'followers', 'friends', 'only_me']);
 export const candidateIdentity = z.object({ username: z.string().regex(/^[a-z0-9_.]{3,40}$/), display_name: z.string().trim().min(1).max(100), bio: z.string().max(1000), audience: candidateAudience }).strict();
+/** The reason these profile details cannot be saved, in words a member can act on; null when they are fine. */
+export function identityProblem(v: { username: string; display_name: string; bio: string }): string | null {
+  const name = v.display_name.trim();
+  if (!name) return 'Enter a display name.';
+  if (name.length > 100) return 'Keep your display name to 100 characters or fewer.';
+  if (!/^[a-z0-9_.]{3,40}$/.test(v.username)) return 'Your username needs 3 to 40 lowercase letters, numbers, underscores or periods, with no spaces.';
+  if (v.bio.length > 1000) return 'Keep your bio to 1,000 characters or fewer.';
+  return null;
+}
 export const candidatePost = z.object({ id: z.string().uuid().optional(), caption: z.string().trim().min(1).max(5000), audience: candidateAudience, collectible_id: z.string().uuid().nullable().default(null) });
 /** A post that holds a photo or video may have no words; a words-only post still needs some. */
 export const candidateMediaPost = candidatePost.extend({ caption: z.string().trim().max(5000) });

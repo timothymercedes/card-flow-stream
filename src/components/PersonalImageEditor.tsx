@@ -22,7 +22,7 @@ type CoverTarget = 'single' | (typeof COVER_SLOTS)[number];
 /** Draws exactly what the editor shows: the cropped area, plus the readability shade for covers. */
 async function renderCrop(src: string, crop: Crop, ratio: number, width: number, shade: number) {
   const image = new Image(); image.crossOrigin = 'anonymous'; image.src = src;
-  await image.decode();
+  await image.decode().catch(() => { throw new Error('This picture cannot be re-framed here. Upload a new one to change it.'); });
   const box = cropRectangle(image.naturalWidth, image.naturalHeight, ratio, crop);
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = Math.round(width / ratio);
   const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Image editing is unavailable in this browser.');
@@ -90,6 +90,7 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
   const hasSaved = mode === 'avatar' ? !!avatarUrl || media.some(m => m.slot === 'avatar') : existingCovers.length > 0;
   const imageChanged = picked || crop.x !== DEFAULT_CROP.x || crop.y !== DEFAULT_CROP.y || crop.zoom !== DEFAULT_CROP.zoom || (mode === 'cover' && overlay !== 'none');
   const lookChanged = mode === 'cover' && (look !== layout || focal !== coverPosition);
+  const nothingToSave = !imageChanged && !lookChanged;
 
   async function save() {
     if (saving.current) return; saving.current = true; setError('');
@@ -155,12 +156,14 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
             <figure className="min-w-0"><div className="overflow-hidden rounded-md bg-muted" style={{ aspectRatio: look === 'compact' ? 2.4 : look === 'centered' ? 1.57 : 1.8 }}>{preview && <img src={preview} alt="Phone cover preview" className="h-full w-full object-cover" style={{ objectPosition: `50% ${focal}%` }} />}</div><figcaption className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Smartphone className="size-3.5" />Phone</figcaption></figure>
           </div>}
     </div>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && confirmRemove && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {confirmRemove
       ? <div role="alertdialog" aria-label={`Remove ${label.toLowerCase()}`} className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm"><span className="min-w-0 flex-1">Remove your {label.toLowerCase()}? This can't be undone.</span><Button variant="outline" disabled={!!busy} onClick={() => setConfirmRemove(false)}>Keep it</Button><Button variant="destructive" disabled={!!busy} onClick={() => void removeSaved()}>Remove</Button></div>
       : <div className="personal-dialog-footer">
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          {!error && !busy && nothingToSave && <p id={`save-hint-${mode}`} role="status" className="text-muted-foreground">{src ? `To save, upload a new ${label.toLowerCase()} or move and zoom this one.` : `Tap Upload or Camera above to choose your ${label.toLowerCase()}.`}</p>}
           <Button type="button" variant="outline" disabled={!!busy} onClick={close}>Cancel</Button>
-          <Button type="button" disabled={!!busy || (!imageChanged && !lookChanged)} onClick={() => void save()}>{busy ? <><Loader2 className="animate-spin" />{busy}</> : `Save ${label.toLowerCase()}`}</Button>
+          <Button type="button" disabled={!!busy || nothingToSave} aria-describedby={nothingToSave ? `save-hint-${mode}` : undefined} onClick={() => void save()}>{busy ? <><Loader2 className="animate-spin" />{busy}</> : `Save ${label.toLowerCase()}`}</Button>
         </div>}
     {!confirmRemove && hasSaved && <Button type="button" variant="ghost" className="w-full text-destructive" disabled={!!busy} onClick={() => setConfirmRemove(true)}><Trash2 />Remove {label.toLowerCase()}</Button>}
   </div>;

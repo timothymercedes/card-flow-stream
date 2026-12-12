@@ -908,8 +908,10 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .personal-dialog form,.personal-dialog label { min-width:0; }
 .personal-dialog input,.personal-dialog textarea,.personal-dialog select { min-width:0;max-width:100%; }
 .personal-dialog input[type=file] { height:auto;min-height:44px;white-space:normal;padding-block:10px; }
-.personal-dialog-footer { position:sticky;bottom:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;z-index:3;background:var(--background);border-top:1px solid var(--border);padding:12px 0 max(12px,env(safe-area-inset-bottom)); }
+.personal-dialog-footer { position:sticky;bottom:0;box-shadow:0 48px 0 0 var(--background);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;z-index:3;background:var(--background);border-top:1px solid var(--border);padding:12px 0 max(12px,env(safe-area-inset-bottom)); }
 .personal-dialog-footer > button { min-height:44px;height:auto;white-space:normal; }
+.personal-dialog-footer > p { grid-column:1/-1;margin:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere; }
+.personal-dialog .studio-upload { display:inline-flex;min-height:44px;font-size:14px;padding:8px 16px; }
 .personal-upload-status { font-size:12px;line-height:1.6;color:var(--muted-foreground);border-left:2px solid var(--primary);padding-left:12px; }
 @media(max-width:760px) {
  .personal-page--approved .personal-identity-actions { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px; }
