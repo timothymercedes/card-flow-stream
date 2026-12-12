@@ -12,6 +12,7 @@ import { HOME_SECTION_LABEL, visibleHomeSections, type HomeSectionKey } from "@/
 import { HomeSection, HomeNote } from "@/components/HomeSection";
 import { HomeIntro } from "@/components/HomeIntro";
 import { PersonalizeBanner } from "@/components/PersonalizeBanner";
+import { HomeQuickAccess } from "@/components/HomeQuickAccess";
 import { HomeSocialPreview } from "@/components/HomeSocialPreview";
 import { HomeReels } from "@/components/HomeReels";
 import { HomeRecentlySold } from "@/components/HomeDiscoveryRows";
@@ -141,6 +142,7 @@ function Home() {
           </div>
         ) : <HomeIntro />}
         <PersonalizeBanner />
+        <HomeQuickAccess />
 
         {fx && (
           <div className="mx-auto w-full max-w-7xl px-4 pb-3 lg:px-6" data-testid="sample-banner">

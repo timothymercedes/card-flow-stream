@@ -2,6 +2,7 @@
 // any visitor may already read (store reviews, public shows); nothing financial is involved.
 import { SHOPPING_DEPARTMENTS } from './categoryShoppingConfig';
 import { LISTING_CATEGORIES } from './listingCategories';
+import { personalizationInterestLabel } from './personalizationChoices';
 
 export type RatingSummary = { count: number; average: number | null };
 
@@ -27,5 +28,9 @@ export function interestLabels(interests: readonly string[] = []): string[] {
   const names = new Map<string, string>();
   for (const d of SHOPPING_DEPARTMENTS) names.set(d.value, d.label);
   for (const c of LISTING_CATEGORIES) if (!names.has(c.value)) names.set(c.value, c.label);
+  for (const value of interests) {
+    const label = personalizationInterestLabel(value);
+    if (label && !names.has(value)) names.set(value, label);
+  }
   return [...new Set(interests.map(v => names.get(v)).filter((v): v is string => !!v))];
 }

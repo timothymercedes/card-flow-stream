@@ -20,7 +20,9 @@ export function prioritizeInterestListings<T extends {department?: string | null
   return [...items].sort((a,b) => Number(departments.includes(listingDepartment(b))) - Number(departments.includes(listingDepartment(a))));
 }
 
-// Keep specific collectible preferences from existing accounts when department selections change.
+// Keep specific collectible preferences and unrelated existing interests when department selections change.
 export function mergeDepartmentInterests(previous: readonly string[], selected: readonly string[]) {
-  return [...new Set([...selected, ...previous.filter(value => selected.includes('collectibles') && LISTING_CATEGORIES.some(c => c.value === value))])];
+  const departments = new Set<string>(SHOPPING_DEPARTMENTS.map(d => d.value));
+  const preserved = previous.filter(value => !departments.has(value) && (!LISTING_CATEGORIES.some(c => c.value === value) || selected.includes('collectibles')));
+  return [...new Set([...selected, ...preserved])];
 }

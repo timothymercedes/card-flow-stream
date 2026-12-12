@@ -16,6 +16,7 @@ describe('department interest rules', () => {
   it('preserves existing collectible preferences when editing department interests', () => {
     expect(mergeDepartmentInterests(['pokemon','electronics'],['collectibles','gaming'])).toEqual(['collectibles','gaming','pokemon']);
     expect(mergeDepartmentInterests(['pokemon'],[])).toEqual([]);
+    expect(mergeDepartmentInterests(['comedy','pokemon'],['collectibles'])).toEqual(['collectibles','comedy','pokemon']);
     expect(interestDepartments(['sports'])).toEqual(['collectibles']);
   });
   it('reorders matching products without hiding other departments', () => {

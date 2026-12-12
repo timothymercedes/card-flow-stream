@@ -4,7 +4,7 @@ import { TUTORIAL_DEMO_USER, useTutorialMode } from "@/lib/tutorialMode";
 import type { Session, User } from "@supabase/supabase-js";
 import { forgetSharedReads } from "@/lib/sharedRead";
 
-type Profile = { id: string; username: string; is_seller: boolean; avatar_url: string | null; interests?: string[]; onboarding_completed?: boolean; current_streak?: number; longest_streak?: number; last_login_date?: string | null };
+type Profile = { id: string; username: string; is_seller: boolean; avatar_url: string | null; interests?: string[]; onboarding_reasons?: string[]; collector_goals?: string[]; onboarding_completed?: boolean; created_at?: string; current_streak?: number; longest_streak?: number; last_login_date?: string | null };
 
 type Ctx = {
   user: User | null;

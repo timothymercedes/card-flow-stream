@@ -25,5 +25,6 @@ describe('profile About helpers', () => {
     const labels = interestLabels(['collectibles', 'collectibles', 'not-a-real-interest']);
     expect(labels).toHaveLength(1);
     expect(labels[0]).not.toBe('collectibles');
+    expect(interestLabels(['nfl', 'star_wars'])).toEqual(['NFL', 'Star Wars']);
   });
 });

@@ -21,6 +21,7 @@ import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDis
 import { PUBLIC_LIVE_STREAM_COLUMNS } from "@/lib/liveStreamAccess";
 import { useShuffleBucket } from "@/lib/shuffle";
 import { tx } from "@/lib/phase2Text";
+import { recommendationTopics } from "@/lib/personalizationChoices";
 
 /** `ref` is what the card opens: an item id, or the member's username for a public Vault item. */
 export type RecCard = RecItem & { ref: string; mediaId?: string; reason?: string };
@@ -112,7 +113,8 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
   const shown = useMemo(() => {
     const chosen = preferences.enabled && interestKey ? interestKey.split(",") : [];
     const eligible = (pool ?? []).filter(c => discoveryAllowed(preferences, c.title, c.topics));
-    const ranked = eligible.map(c => ({ ...c, topics: [...c.topics, ...learned.filter(term => matchesDiscoveryTerm(c.title, term))] }));
+    const personalized = eligible.map(c => ({ ...c, topics: recommendationTopics(c.title, c.topics, chosen) }));
+    const ranked = personalized.map(c => ({ ...c, topics: [...c.topics, ...learned.filter(term => matchesDiscoveryTerm(c.title, term))] }));
     return (mixRecommended(ranked, { interests: [...chosen, ...learned], skipIds: excludeKey ? excludeKey.split(",") : [], limit, seed: bucket }) as RecCard[]).map(c => ({ ...c, reason: c.topics.some(t => chosen.includes(t)) ? tx("Based on your chosen interests") : learned.some(t => matchesDiscoveryTerm(c.title, t)) ? tx("Based on your viewing activity") : tx("Explore something new") }));
   }, [pool, interestKey, excludeKey, limit, bucket, preferences, learned]);
   if (!sample && q.isError) return <HomeNote role="alert" tone="error">{tx("Recommendations couldn’t load.")}</HomeNote>;

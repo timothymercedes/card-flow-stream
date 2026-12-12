@@ -57,7 +57,7 @@ export function PersonalizeBanner() {
         <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
           <DialogTitle className="sr-only">{tx("Personalize your experience")}</DialogTitle>
           <DialogDescription className="sr-only">{tx("Choose your interests. You can change these anytime.")}</DialogDescription>
-          <DepartmentInterestPicker completes onSkip={() => setOpen(false)} onDone={() => { setOpen(false); setGone(true); window.dispatchEvent(new Event("pb:profile-changed")); }} />
+          <DepartmentInterestPicker detailed completes onSkip={() => setOpen(false)} onDone={() => { setOpen(false); setGone(true); window.dispatchEvent(new Event("pb:profile-changed")); }} />
         </DialogContent>
       </Dialog>
     </>

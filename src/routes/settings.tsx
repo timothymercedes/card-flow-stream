@@ -95,7 +95,7 @@ function SettingsPage() {
         )}
 
         {section === "language" && <LanguageSection />}
-        {section === "interests" && profile && <><DiscoveryPreferencesSection /><DepartmentInterestPicker key={profile.id}/></>}
+        {section === "interests" && profile && <><DiscoveryPreferencesSection /><DepartmentInterestPicker detailed key={profile.id}/></>}
         {section === "community-activity" && <CommunityActivityPreferencesSection userId={user.id} />}
         {section === "accessibility" && <AccessibilitySection />}
         {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label={tx("Seller settings open once your seller account is approved")} />)}

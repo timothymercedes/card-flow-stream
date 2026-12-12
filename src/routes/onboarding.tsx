@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
 import { Button } from '@/components/ui/button';
 import { AppShell } from '@/components/AppShell';
+import { ONBOARDING_REASONS } from '@/lib/personalizationChoices';
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({ meta: [{ title: "Pick your interests — PullBid Live" }, {name:'description',content:'Choose optional shopping interests across collectibles and PullBid Live departments.'}, {property:'og:title',content:'Your interests — PullBid Live'}, {property:'og:description',content:'Personalize your discoveries while keeping every department available.'}, {property:'og:type',content:'website'}, {name:'twitter:card',content:'summary_large_image'}] }),
@@ -45,7 +46,7 @@ function Onboarding() {
 
   if (step === "reasons" || step === "goals") {
     const isReasons = step === "reasons";
-    const options = isReasons ? REASONS : GOALS;
+    const options = isReasons ? ONBOARDING_REASONS : GOALS;
     const picked = isReasons ? reasons : goals;
     const set = isReasons ? setReasons : setGoals;
     return (
@@ -93,15 +94,6 @@ function Onboarding() {
   );
 }
 
-const REASONS = [
-  { key: "collecting", label: "Collecting", emoji: "🗂️" },
-  { key: "trading", label: "Trading", emoji: "🔁" },
-  { key: "buying", label: "Buying", emoji: "🛍️" },
-  { key: "selling", label: "Selling", emoji: "💰" },
-  { key: "live_shows", label: "Live shows", emoji: "📺" },
-  { key: "building", label: "Building collections", emoji: "🧱" },
-  { key: "communities", label: "Joining communities", emoji: "👥" },
-];
 const GOALS = [
   { key: "complete_sets", label: "Complete sets", emoji: "✅" },
   { key: "build_value", label: "Build value", emoji: "📈" },
