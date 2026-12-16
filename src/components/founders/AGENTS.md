@@ -1,2 +1,6 @@
 - Founder UI reads authenticated owner/member projections only; never query the service-only ledger from browsers, so member history cannot reveal company savings.
 - Export stored reports only after full-document and section fingerprint verification; no real payout/transfer controls until separately reviewed provider implementation.
+- A Founder exists only through founder_enroll after an Owner approval or an accepted Owner invitation; members apply at /founders/join and never claim a number, so no screen or server path may insert a founder or call founder_join.
+- Applications, badges and referral links depend only on the Owner's enrollment_open / referrals_enabled switches; earnings, payouts, spins and bonuses stay behind FOUNDER_PROGRAM_RELEASED, so enrollment never activates money.
+- Classification, individual limit, agreement note, suspension and removal change only through founder_owner_manage (Owner role + staff code on the server, Owner role and "not your own record" again in the database); staff who are Founders use only the member dashboard at /founders.
+- A founder's monthly limit is read with founder_cap_cents / effectiveCapCents (own limit, else the program's), never the program setting directly, so Legendary limits hold wherever shares or screens use it.

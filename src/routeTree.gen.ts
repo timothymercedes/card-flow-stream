@@ -106,6 +106,8 @@ import { Route as CollectionIndexRouteImport } from './routes/collection.index'
 import { Route as CollectionMissingRouteImport } from './routes/collection.missing'
 import { Route as CommunitiesIndexRouteImport } from './routes/communities.index'
 import { Route as CommunitiesSlugRouteImport } from './routes/communities.$slug'
+import { Route as FoundersIndexRouteImport } from './routes/founders.index'
+import { Route as FoundersJoinRouteImport } from './routes/founders.join'
 import { Route as LegalAccountDeletionRouteImport } from './routes/legal.account-deletion'
 import { Route as LegalBuyerTermsRouteImport } from './routes/legal.buyer-terms'
 import { Route as LegalCommunityGuidelinesRouteImport } from './routes/legal.community-guidelines'
@@ -685,6 +687,16 @@ const CommunitiesIndexRoute = CommunitiesIndexRouteImport.update({
 const CommunitiesSlugRoute = CommunitiesSlugRouteImport.update({
   id: '/communities/$slug',
   path: '/communities/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundersIndexRoute = FoundersIndexRouteImport.update({
+  id: '/founders/',
+  path: '/founders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundersJoinRoute = FoundersJoinRouteImport.update({
+  id: '/founders/join',
+  path: '/founders/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalAccountDeletionRoute = LegalAccountDeletionRouteImport.update({
@@ -1270,6 +1282,7 @@ export interface FileRoutesByFullPath {
   '/checkout/return': typeof CheckoutReturnRoute
   '/collection/missing': typeof CollectionMissingRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
+  '/founders/join': typeof FoundersJoinRoute
   '/legal/account-deletion': typeof LegalAccountDeletionRoute
   '/legal/buyer-terms': typeof LegalBuyerTermsRoute
   '/legal/community-guidelines': typeof LegalCommunityGuidelinesRoute
@@ -1305,6 +1318,7 @@ export interface FileRoutesByFullPath {
   '/bazaar/': typeof BazaarIndexRoute
   '/collection/': typeof CollectionIndexRoute
   '/communities/': typeof CommunitiesIndexRoute
+  '/founders/': typeof FoundersIndexRoute
   '/live/': typeof LiveIndexRoute
   '/market/': typeof MarketIndexRoute
   '/messages/': typeof MessagesIndexRoute
@@ -1459,6 +1473,7 @@ export interface FileRoutesByTo {
   '/checkout/return': typeof CheckoutReturnRoute
   '/collection/missing': typeof CollectionMissingRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
+  '/founders/join': typeof FoundersJoinRoute
   '/legal/account-deletion': typeof LegalAccountDeletionRoute
   '/legal/buyer-terms': typeof LegalBuyerTermsRoute
   '/legal/community-guidelines': typeof LegalCommunityGuidelinesRoute
@@ -1494,6 +1509,7 @@ export interface FileRoutesByTo {
   '/bazaar': typeof BazaarIndexRoute
   '/collection': typeof CollectionIndexRoute
   '/communities': typeof CommunitiesIndexRoute
+  '/founders': typeof FoundersIndexRoute
   '/live': typeof LiveIndexRoute
   '/market': typeof MarketIndexRoute
   '/messages': typeof MessagesIndexRoute
@@ -1651,6 +1667,7 @@ export interface FileRoutesById {
   '/checkout/return': typeof CheckoutReturnRoute
   '/collection/missing': typeof CollectionMissingRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
+  '/founders/join': typeof FoundersJoinRoute
   '/legal/account-deletion': typeof LegalAccountDeletionRoute
   '/legal/buyer-terms': typeof LegalBuyerTermsRoute
   '/legal/community-guidelines': typeof LegalCommunityGuidelinesRoute
@@ -1686,6 +1703,7 @@ export interface FileRoutesById {
   '/bazaar/': typeof BazaarIndexRoute
   '/collection/': typeof CollectionIndexRoute
   '/communities/': typeof CommunitiesIndexRoute
+  '/founders/': typeof FoundersIndexRoute
   '/live/': typeof LiveIndexRoute
   '/market/': typeof MarketIndexRoute
   '/messages/': typeof MessagesIndexRoute
@@ -1844,6 +1862,7 @@ export interface FileRouteTypes {
     | '/checkout/return'
     | '/collection/missing'
     | '/communities/$slug'
+    | '/founders/join'
     | '/legal/account-deletion'
     | '/legal/buyer-terms'
     | '/legal/community-guidelines'
@@ -1879,6 +1898,7 @@ export interface FileRouteTypes {
     | '/bazaar/'
     | '/collection/'
     | '/communities/'
+    | '/founders/'
     | '/live/'
     | '/market/'
     | '/messages/'
@@ -2033,6 +2053,7 @@ export interface FileRouteTypes {
     | '/checkout/return'
     | '/collection/missing'
     | '/communities/$slug'
+    | '/founders/join'
     | '/legal/account-deletion'
     | '/legal/buyer-terms'
     | '/legal/community-guidelines'
@@ -2068,6 +2089,7 @@ export interface FileRouteTypes {
     | '/bazaar'
     | '/collection'
     | '/communities'
+    | '/founders'
     | '/live'
     | '/market'
     | '/messages'
@@ -2224,6 +2246,7 @@ export interface FileRouteTypes {
     | '/checkout/return'
     | '/collection/missing'
     | '/communities/$slug'
+    | '/founders/join'
     | '/legal/account-deletion'
     | '/legal/buyer-terms'
     | '/legal/community-guidelines'
@@ -2259,6 +2282,7 @@ export interface FileRouteTypes {
     | '/bazaar/'
     | '/collection/'
     | '/communities/'
+    | '/founders/'
     | '/live/'
     | '/market/'
     | '/messages/'
@@ -2393,6 +2417,7 @@ export interface RootRouteChildren {
   BazaarDashboardRoute: typeof BazaarDashboardRoute
   CheckoutReturnRoute: typeof CheckoutReturnRoute
   CommunitiesSlugRoute: typeof CommunitiesSlugRoute
+  FoundersJoinRoute: typeof FoundersJoinRoute
   LegalAccountDeletionRoute: typeof LegalAccountDeletionRoute
   LegalBuyerTermsRoute: typeof LegalBuyerTermsRoute
   LegalCommunityGuidelinesRoute: typeof LegalCommunityGuidelinesRoute
@@ -2425,6 +2450,7 @@ export interface RootRouteChildren {
   VaultDiscoverRoute: typeof VaultDiscoverRoute
   BazaarIndexRoute: typeof BazaarIndexRoute
   CommunitiesIndexRoute: typeof CommunitiesIndexRoute
+  FoundersIndexRoute: typeof FoundersIndexRoute
   LiveIndexRoute: typeof LiveIndexRoute
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
@@ -3162,6 +3188,20 @@ declare module '@tanstack/react-router' {
       path: '/communities/$slug'
       fullPath: '/communities/$slug'
       preLoaderRoute: typeof CommunitiesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/founders/': {
+      id: '/founders/'
+      path: '/founders'
+      fullPath: '/founders/'
+      preLoaderRoute: typeof FoundersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/founders/join': {
+      id: '/founders/join'
+      path: '/founders/join'
+      fullPath: '/founders/join'
+      preLoaderRoute: typeof FoundersJoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal/account-deletion': {
@@ -3988,6 +4028,7 @@ const rootRouteChildren: RootRouteChildren = {
   BazaarDashboardRoute: BazaarDashboardRoute,
   CheckoutReturnRoute: CheckoutReturnRoute,
   CommunitiesSlugRoute: CommunitiesSlugRoute,
+  FoundersJoinRoute: FoundersJoinRoute,
   LegalAccountDeletionRoute: LegalAccountDeletionRoute,
   LegalBuyerTermsRoute: LegalBuyerTermsRoute,
   LegalCommunityGuidelinesRoute: LegalCommunityGuidelinesRoute,
@@ -4020,6 +4061,7 @@ const rootRouteChildren: RootRouteChildren = {
   VaultDiscoverRoute: VaultDiscoverRoute,
   BazaarIndexRoute: BazaarIndexRoute,
   CommunitiesIndexRoute: CommunitiesIndexRoute,
+  FoundersIndexRoute: FoundersIndexRoute,
   LiveIndexRoute: LiveIndexRoute,
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,

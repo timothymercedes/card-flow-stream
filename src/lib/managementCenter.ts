@@ -95,7 +95,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
     { key: "launch-readiness", label: "Launch Readiness", about: "Launch checklist with recorded test evidence, failures and blockers.", to: "/admin/owner/launch-readiness", min: "owner" },
     { key: "pb-hub-phase2", label: "PB Hub · Phase 2", about: "Private inventory and Owner-only activation; public shopping is off until Phase 2 prerequisites pass.", to: "/admin/owner/pb-hub", min: "owner" },
     { key: "protection-reserve", label: "Company Protection Reserve", about: "Prepared and kept switched off.", to: "/admin/owner/protection-reserve", min: "owner" },
-    { key: "founders", label: "Founder Program", about: "Founders, referrals, earnings, agreements and reports. Switched off.", to: "/admin/owner/founders", min: "owner" },
+    { key: "founders", label: "Founder Program", about: "Applications, Founders, referrals, earnings, agreements and reports.", to: "/admin/owner/founders", min: "owner" },
     { key: "founder-account", label: "PullBid Founder Account", about: "Company-owned savings from unearned founder shares, by source.", to: "/admin/owner/founder-account", min: "owner" },
     { key: "tax", label: "Sales tax", about: "Tax collected and held for the authorities.", to: "/admin/tax", min: "owner" },
     finance("refunds", "Refunds", "Refunds and what they returned."),

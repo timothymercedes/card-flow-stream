@@ -2,6 +2,14 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
+## Founder enrollment — December 16 2026
+
+- [x] Applied live (migration 0246, Owner-approved): applications with Owner approval, invitations, Founder / Legendary Founder, individual monthly limits, Owner suspension and removal, enrollment limit or unlimited, monthly planning budget. 123-check private rehearsal.
+- [x] @MeekM #1, @TheOnePieceShop #2, @timmy013120 #3 enrolled as Legendary Founders, $1,000 monthly limit each; badge confirmed on a public profile.
+- [x] Screens built: /founders/join (public), /founders (personal dashboard with Copy Link and Share Link), Owner Enrollment tab and per-founder management. Checked in a browser: visitor enrollment page, Legendary badge, Owner's own dashboard page, staff-code gate on the Management Center.
+- [ ] Awaiting the Owner's hands-on test: Enrollment tab and per-founder controls behind the personal staff code; a Legendary Founder's own dashboard; a real application from a second account.
+- [ ] Not published. Applications closed; earnings, payouts, spins and bonuses off.
+
 ## Founder Program — current draft, December 12 2026
 
 **Partly implemented; not launch-ready.** Approved consolidated rules replace the obsolete twelve-month/seller-first plan. Detail and full blockers: [Founder Program](founding-member-plan.md). No merge, publish, activation, real money or production migration.

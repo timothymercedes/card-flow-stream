@@ -1723,6 +1723,13 @@
       "when": 1797382567732,
       "tag": "0245_security_publish_guard_and_settings_read",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1797388353991,
+      "tag": "0246_founder_enrollment",
+      "breakpoints": true
     }
   ]
 }

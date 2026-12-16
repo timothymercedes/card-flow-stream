@@ -15,7 +15,7 @@ function Founders() {
   return <AppShell><section className="mx-auto max-w-7xl space-y-5 px-4 py-6">
     <Link to="/admin/finance" className="text-sm text-primary">Owner finance</Link>
     <h1 className="flex items-center gap-2 text-2xl font-black"><Gem className="h-6 w-6 text-primary" />Founder Management Center</h1>
-    <p className="max-w-3xl text-sm text-muted-foreground">Confidential. The first 1,000 verified members, their referrals, what each sale earned or did not earn and why, agreements, cases and reports.</p>
+    <p className="max-w-3xl text-sm text-muted-foreground">Confidential. Applications, Founders and Legendary Founders, their referrals, what each sale earned or did not earn and why, agreements, cases and reports.</p>
     <FounderCenter />
   </section></AppShell>;
 }

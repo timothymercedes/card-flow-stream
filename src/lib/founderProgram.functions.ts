@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { assertStaffCodeUnlocked } from "./staffCode.server";
+import { answerInvite, applyFounder, ownerDecideApplication, ownerEnrollment, ownerInvite, ownerManage, ownerSetEnrollment, withdrawApplication } from "./founderEnrollment.server";
 import { attributeReferral, decideAgreement, founderProgramStatus, joinFounder, myFounder, openFounderCase, ownerAccount, ownerCreateReport, ownerDecideCase, ownerDirectory, ownerFounder, ownerFounderAction, ownerGetReport, ownerLists, ownerOverview, ownerPublishAgreement, ownerSetSettings, ownerSetVerification, ownerSimulateTransfer, ownerVoidReferral, requestWithdrawal } from "./founderProgram.server";
 
 const reason = z.string().trim().min(5).max(500);
@@ -75,3 +76,32 @@ export const createFounderReportFn = createServerFn({ method: "POST" }).middlewa
 export const getFounderReportFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), format: z.enum(["pdf", "xlsx", "csv"]) }).parse(d))
   .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerGetReport(context.userId, data.id, data.format); });
+
+// ---- Enrollment. Members act only on their own account; the member always comes from the session.
+export const applyFounderFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ message: z.string().trim().max(2000), agreementVersion: z.number().int().positive().nullable() }).parse(d))
+  .handler(async ({ data, context }) => applyFounder(context.userId, data.message, data.agreementVersion, evidence()));
+export const answerFounderInviteFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ accept: z.boolean(), agreementVersion: z.number().int().positive().nullable() }).parse(d))
+  .handler(async ({ data, context }) => answerInvite(context.userId, data.accept, data.agreementVersion, evidence()));
+export const withdrawFounderApplicationFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => withdrawApplication(context.userId));
+
+// Owner only: Owner role, unlocked personal staff code, and the database checks the Owner role again. Administrators, moderators
+// and support get nothing here, including when they are Founders themselves, and nobody can act on their own record.
+const cap = z.number().int().min(0).max(100_000_000).nullable();
+export const getFounderEnrollmentFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ status: z.string().max(20), q: z.string().max(120), page: z.number().int() }).parse(d))
+  .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerEnrollment(context.userId, data); });
+export const decideFounderApplicationFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ applicationId: z.string().uuid(), decision: z.enum(["approve", "reject", "waitlist"]), reason, legendary: z.boolean(), capCents: cap }).parse(d))
+  .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerDecideApplication(context.userId, data); });
+export const inviteFounderFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ username: z.string().trim().min(2).max(60), legendary: z.boolean(), capCents: cap, reason }).parse(d))
+  .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerInvite(context.userId, data); });
+export const manageFounderFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ founderId: z.string().uuid(), action: z.enum(["set_classification", "set_monthly_cap", "set_agreement_note", "suspend", "unsuspend", "remove", "restore"]), reason, legendary: z.boolean().optional(), capCents: cap.optional(), note: z.string().max(4000).optional() }).parse(d))
+  .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerManage(context.userId, data); });
+export const setFounderEnrollmentFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ limit: z.number().int().min(0).max(10_000_000).nullable().optional(), budgetCents: z.number().int().min(0).max(10_000_000_000).nullable().optional(), reason }).parse(d))
+  .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerSetEnrollment(context.userId, data); });

@@ -11,12 +11,13 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { createFounderReportFn, decideFounderCaseFn, founderOwnerActionFn, getFounderDetailFn, getFounderDirectoryFn, getFounderListsFn, getFounderOverviewFn, getFounderReportFn, publishFounderAgreementFn, setFounderSettingsFn, setFounderVerificationFn, voidFounderReferralFn } from "@/lib/founderProgram.functions";
+import { FounderEnrollment, FounderManage } from "./FounderEnrollment";
 import { DataTable, dateOnly, Empty, ExportButtons, GateMessage, money, Pager, Section, SIDE_STATE_LABEL, Stat, StatusPill, TierPill, when } from "./founderUi";
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 const noFilter = { q: "", reason: "", status: "", tier: "", from: null, to: null, founderId: null, minCents: null, maxCents: null, page: 0 };
-const TABS = [["overview", "Overview"], ["directory", "Directory"], ["founder", "Founder"], ["payouts", "Payouts"], ["expiration", "Expiration"], ["investigations", "Investigations"], ["agreements", "Agreements"], ["tax", "Tax"], ["reports", "Reports"], ["settings", "Settings"], ["audit", "Audit"]] as const;
-const SWITCHES = [["enrollment_open", "Joining open", "Members can claim a Founder number."], ["referrals_enabled", "Referrals", "Referral links are recorded."], ["earnings_enabled", "Earnings", "Sales by referred members are recorded and shares calculated."], ["payouts_enabled", "Payouts and transfers", "Founders can withdraw; Owner transfers can be confirmed."], ["spins_enabled", "Complimentary spins", "Needs the wheel repair and prize rules first."], ["seller_bonus_enabled", "Referred seller bonus", "Proposed: 7 extra days at 3%. Not built."], ["buyer_credit_enabled", "Referred buyer credit", "Proposed: $2 spend-only credit. Not built."]] as const;
+const TABS = [["overview", "Overview"], ["enrollment", "Enrollment"], ["directory", "Directory"], ["founder", "Founder"], ["payouts", "Payouts"], ["expiration", "Expiration"], ["investigations", "Investigations"], ["agreements", "Agreements"], ["tax", "Tax"], ["reports", "Reports"], ["settings", "Settings"], ["audit", "Audit"]] as const;
+const SWITCHES = [["enrollment_open", "Applications open", "Members can apply; you approve each one."], ["referrals_enabled", "Referrals", "Referral links are recorded."], ["earnings_enabled", "Earnings", "Sales by referred members are recorded and shares calculated."], ["payouts_enabled", "Payouts and transfers", "Founders can withdraw; Owner transfers can be confirmed."], ["spins_enabled", "Complimentary spins", "Needs the wheel repair and prize rules first."], ["seller_bonus_enabled", "Referred seller bonus", "Proposed: 7 extra days at 3%. Not built."], ["buyer_credit_enabled", "Referred buyer credit", "Proposed: $2 spend-only credit. Not built."]] as const;
 const NUMBERS = [["monthly_cap_cents", "Monthly limit per founder", "$"], ["withdrawal_min_cents", "Minimum withdrawal", "$"], ["emergency_floor_cents", "Emergency floor (company savings)", "$"], ["qualify_sales_cents", "Qualifying referred sales", "$"], ["qualify_referrals", "Qualifying new referrals", ""], ["qualify_purchasers", "…of which buyers", ""], ["qualify_sellers", "Qualifying sellers with a completed sale", ""], ["conversion_days", "New converting referral every (days)", ""], ["referral_expiry_days", "Referral expiry (days)", ""], ["attribution_window_days", "Referral must be recorded within (days of signup)", ""], ["hold_days", "Hold before release (days, 30 or more)", ""], ["termination_notice_days", "Termination notice (days, 30 or more)", ""], ["agreement_notice_days", "Terms change notice (days, 30 or more)", ""]] as const;
 
 export function FounderCenter() {
@@ -34,7 +35,7 @@ export function FounderCenter() {
     <div className="space-y-4" data-testid="founder-center">
       <div role="status" className={`rounded-xl border p-3 text-sm ${anyOn ? "border-emerald-500/40 bg-emerald-500/10" : "border-amber-500/40 bg-amber-500/10"}`}>
         <p className="font-bold">{anyOn ? "Parts of the Founder Program are switched on." : "The Founder Program is switched off."}</p>
-        <p className="text-muted-foreground">{anyOn ? "See Settings for what is on." : "No one can join, no referral is recorded, nothing is earned and nothing is paid. Members see nothing about it."}</p>
+        <p className="text-muted-foreground">{anyOn ? "See Settings for what is on." : "Applications are closed, no referral is recorded, nothing is earned and nothing is paid."}</p>
       </div>
       <form role="search" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2" onSubmit={(e) => { e.preventDefault(); setDir((x) => ({ ...x, q: draft, page: 0 })); setTab("directory"); }}>
         <div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden /><Input className="pl-8" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={120} placeholder="Search founders: name, current or earlier username, founder number, ID or code. Exact email or phone also works." aria-label="Search founders" /></div>
@@ -45,7 +46,7 @@ export function FounderCenter() {
         <TabsContent value="overview" className="space-y-4">
           <Section title="Overview" about={`As of ${when(d.asOf)}. Refreshes every 30 seconds.`} actions={<Button asChild variant="outline" size="sm"><Link to="/admin/owner/founder-account">Open the PullBid Founder Account</Link></Button>}>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label="Founders" value={d.founders.toLocaleString()} note={`${d.spotsLeft.toLocaleString()} spots left of 1,000`} />
+              <Stat label="Founders" value={d.founders.toLocaleString()} note="Limit and applications are under Enrollment" />
               <Stat label="Diamond / Gold / Silver" value={`${d.byTier["diamond"] ?? 0} / ${d.byTier["gold"] ?? 0} / ${d.byTier["silver"] ?? 0}`} />
               <Stat label="Referred members" value={d.referrals.toLocaleString()} />
               <Stat label="Open cases" value={d.openCases} tone={d.openCases ? "warn" : undefined} />
@@ -61,6 +62,7 @@ export function FounderCenter() {
             <DataTable label="Founders by status" empty="No founders yet." head={["Status", "Founders"]} rows={Object.entries(d.byStatus).map(([k, v]) => [<StatusPill key={k} status={k} />, v])} />
           </Section>
         </TabsContent>
+        <TabsContent value="enrollment"><FounderEnrollment /></TabsContent>
         <TabsContent value="directory"><Directory filter={dir} setFilter={setDir} onOpen={openFounder} /></TabsContent>
         <TabsContent value="founder">{founderId ? <FounderDetail id={founderId} onChanged={() => void qc.invalidateQueries({ queryKey: ["founder-overview"] })} /> : <Empty>Choose a founder from the Directory, or search above.</Empty>}</TabsContent>
         <TabsContent value="payouts"><Lists part="payouts" onOpen={openFounder} /></TabsContent>
@@ -93,7 +95,7 @@ function Directory({ filter, setFilter, onOpen }: { filter: { q: string; tier: s
         {filter.q || filter.tier || filter.status ? <Button variant="outline" size="sm" onClick={() => setFilter({ q: "", tier: "", status: "", page: 0 })}>Clear</Button> : null}
       </div>
       <DataTable label="Founder directory" empty={d ? "No founder matches." : "Loading…"} head={["Founder", "Name", "Username", "Joined", "Status", "Since", "Missed months", "Identity", "Tax", "Payout", ""]}
-        rows={(d?.rows ?? []).map((r) => [<TierPill key="t" tier={r.tier} number={r.number} />, r.name ?? "—", r.username ? `@${r.username}` : r.usernameAtJoin ? `@${r.usernameAtJoin} (when joined)` : "—", dateOnly(r.joinedAt), <StatusPill key="s" status={r.status} />, dateOnly(r.statusSince), r.missedMonths, r.identityVerified ? "Verified" : "No", r.taxStatus.replace("_", " "), r.payoutVerified ? "Verified" : "No", <Button key="o" size="sm" variant="outline" onClick={() => onOpen(r.id)}>Open</Button>])} />
+        rows={(d?.rows ?? []).map((r) => [<span key="t" className="flex items-center gap-1"><TierPill tier={r.tier} number={r.number} />{r.legendary ? <span className="rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-xs font-bold text-fuchsia-700 ring-1 ring-fuchsia-500/40 dark:text-fuchsia-200">Legendary</span> : null}{r.removed ? <span className="text-xs text-muted-foreground">removed</span> : r.ownerSuspended ? <span className="text-xs text-orange-600 dark:text-orange-300">suspended</span> : null}</span>, r.name ?? "—", r.username ? `@${r.username}` : r.usernameAtJoin ? `@${r.usernameAtJoin} (when joined)` : "—", dateOnly(r.joinedAt), <StatusPill key="s" status={r.status} />, dateOnly(r.statusSince), r.missedMonths, r.identityVerified ? "Verified" : "No", r.taxStatus.replace("_", " "), r.payoutVerified ? "Verified" : "No", <Button key="o" size="sm" variant="outline" onClick={() => onOpen(r.id)}>Open</Button>])} />
       {d ? <Pager page={d.page} pages={d.pages} onPage={(page) => setFilter({ ...filter, page })} /> : null}
     </Section>
   );
@@ -141,6 +143,7 @@ function FounderDetail({ id, onChanged }: { id: string; onChanged: () => void })
             <Stat label="Paid" value={money(b.paidCents)} /><Stat label="Reversed" value={money(b.reversedCents)} /><Stat label="Owes back" value={money(b.owedCents)} tone={b.owedCents ? "bad" : undefined} /><Stat label="To company savings" value={money(d.companyContributedCents)} note={`${money(d.companyTransferredCents)} already transferred`} />
           </div>
           <DataTable label="Founder facts" empty="" head={["Joined", "Status since", "Not eligible since", "Reason", "Missed months", "Termination notice", "Termination effective", "Last converting referral", "Spins recorded"]} rows={[[when(f.joinedAt), when(f.statusSince), when(f.ineligibleSince), f.ineligibleReason ?? "—", f.missedMonths, when(f.terminationNoticeAt), when(f.terminationEffectiveAt), when(f.lastConversionAt), f.spinsGranted]]} />
+          <FounderManage founder={f} programCapCents={null} onChanged={done} />
           <Section title="Owner actions" about="Each one needs a reason and is recorded with your name and the time. Nothing here changes what was already earned, except a confirmed fraud reversal.">
             <Textarea value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} placeholder="Reason (at least 5 characters)" aria-label="Reason for the action" />
             <div className="flex flex-wrap gap-2">
@@ -240,10 +243,10 @@ function Settings({ settings, released }: { settings: Record<string, unknown>; r
   const val = (k: string) => (k in patch ? patch[k] : settings[k]);
   return (
     <div className="space-y-4">
-      <Section title="Switches" about={released ? "Each part can be switched on separately." : "Locked: switching any part on needs the launch approvals (legal, tax, payment provider, funding and profitability) to be recorded first. Switching off is always possible."}>
-        <ul className="grid gap-2 sm:grid-cols-2">{SWITCHES.map(([k, label, about]) => <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border p-3"><div className="min-w-0"><p className="text-sm font-bold">{label}</p><p className="text-xs text-muted-foreground">{about}</p></div><Switch checked={val(k) === true} disabled={!released && val(k) !== true} onCheckedChange={(v) => setPatch((p) => ({ ...p, [k]: v }))} aria-label={label} /></li>)}</ul>
+      <Section title="Switches" about={released ? "Each part can be switched on separately." : "Applications and referral links can be switched on now. Earnings, payouts, spins and bonuses stay locked until the launch approvals (legal, tax, payment provider, funding and profitability) are recorded. Switching off is always possible."}>
+        <ul className="grid gap-2 sm:grid-cols-2">{SWITCHES.map(([k, label, about]) => <li key={k} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border p-3"><div className="min-w-0"><p className="text-sm font-bold">{label}</p><p className="text-xs text-muted-foreground">{about}</p></div><Switch checked={val(k) === true} disabled={!released && val(k) !== true && k !== "enrollment_open" && k !== "referrals_enabled"} onCheckedChange={(v) => setPatch((p) => ({ ...p, [k]: v }))} aria-label={label} /></li>)}</ul>
       </Section>
-      <Section title="Limits and thresholds" about="Draft defaults pending your final review. A change applies only to future sales and months. The 1,000 spots, the tier ranges, the 10% / 7.5% / 5% shares and the 10% ceiling per sale are fixed and cannot be changed here.">
+      <Section title="Limits and thresholds" about="Draft defaults pending your final review. A change applies only to future sales and months. The tier ranges, the 10% / 7.5% / 5% shares and the 10% ceiling per sale are fixed and cannot be changed here.">
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{NUMBERS.map(([k, label, unit]) => { const raw = Number(val(k) ?? 0); return <li key={k} className="grid gap-1"><label className="text-xs font-semibold text-muted-foreground" htmlFor={`fs-${k}`}>{label}</label><Input id={`fs-${k}`} inputMode="decimal" value={unit === "$" ? (raw / 100).toString() : raw.toString()} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0) setPatch((p) => ({ ...p, [k]: unit === "$" ? Math.round(v * 100) : Math.round(v) })); }} /></li>; })}</ul>
         <Textarea value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} placeholder="Reason for this change (at least 5 characters)" aria-label="Reason for this change" />
         <div className="flex flex-wrap gap-2"><Button disabled={m.isPending || !Object.keys(patch).length || why.trim().length < 5} onClick={() => m.mutate()}>Save changes</Button>{Object.keys(patch).length ? <Button variant="outline" onClick={() => setPatch({})}>Discard</Button> : null}</div>

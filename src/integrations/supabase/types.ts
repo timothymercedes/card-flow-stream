@@ -5707,6 +5707,67 @@ export type Database = {
         }
         Relationships: []
       }
+      founder_applications: {
+        Row: {
+          agreement_version: number | null
+          classification: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_reason: string | null
+          evidence: NonNullable<Json>
+          flags: NonNullable<Json>
+          id: string
+          identity_keys: string[]
+          kind: string
+          linked_user_ids: string[]
+          message: string | null
+          monthly_cap_cents: number | null
+          status: string
+          submitted_at: string
+          user_id: string
+          username_at_apply: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agreement_version?: number | null
+          classification?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          evidence?: NonNullable<Json>
+          flags?: NonNullable<Json>
+          id?: string
+          identity_keys?: string[]
+          kind?: string
+          linked_user_ids?: string[]
+          message?: string | null
+          monthly_cap_cents?: number | null
+          status?: string
+          submitted_at?: string
+          user_id: string
+          username_at_apply?: string | null
+        }
+        Update: {
+          agreement_version?: number | null
+          classification?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_reason?: string | null
+          evidence?: NonNullable<Json>
+          flags?: NonNullable<Json>
+          id?: string
+          identity_keys?: string[]
+          kind?: string
+          linked_user_ids?: string[]
+          message?: string | null
+          monthly_cap_cents?: number | null
+          status?: string
+          submitted_at?: string
+          user_id?: string
+          username_at_apply?: string | null
+        }
+        Relationships: []
+      }
       founder_audit: {
         Row: {
           action: string
@@ -6053,9 +6114,11 @@ export type Database = {
           conversion_days: number
           earnings_enabled: boolean
           emergency_floor_cents: number
+          enrollment_limit: number | null
           enrollment_open: boolean
           hold_days: number
           id: boolean
+          monthly_budget_cents: number | null
           monthly_cap_cents: number
           opened_at: string | null
           payouts_enabled: boolean
@@ -6081,9 +6144,11 @@ export type Database = {
           conversion_days?: number
           earnings_enabled?: boolean
           emergency_floor_cents?: number
+          enrollment_limit?: number | null
           enrollment_open?: boolean
           hold_days?: number
           id?: boolean
+          monthly_budget_cents?: number | null
           monthly_cap_cents?: number
           opened_at?: string | null
           payouts_enabled?: boolean
@@ -6108,9 +6173,11 @@ export type Database = {
           conversion_days?: number
           earnings_enabled?: boolean
           emergency_floor_cents?: number
+          enrollment_limit?: number | null
           enrollment_open?: boolean
           hold_days?: number
           id?: boolean
+          monthly_budget_cents?: number | null
           monthly_cap_cents?: number
           opened_at?: string | null
           payouts_enabled?: boolean
@@ -6482,6 +6549,10 @@ export type Database = {
       founders: {
         Row: {
           account_closed_at: string | null
+          agreement_note: string | null
+          application_id: string | null
+          approved_by: string | null
+          classification: string
           failed_months: number
           financial_status: string
           founder_no: number
@@ -6492,10 +6563,15 @@ export type Database = {
           joined_at: string
           last_conversion_at: string | null
           linked_user_ids: string[]
+          monthly_cap_cents: number | null
+          owner_suspended_at: string | null
+          owner_suspended_reason: string | null
           payout_verified_at: string | null
           recognition_revoked_at: string | null
           recognition_revoked_reason: string | null
           referral_code: string
+          removed_at: string | null
+          removed_reason: string | null
           spins_granted: number
           status_since: string
           tax_status: string
@@ -6508,6 +6584,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           account_closed_at?: string | null
+          agreement_note?: string | null
+          application_id?: string | null
+          approved_by?: string | null
+          classification?: string
           failed_months?: number
           financial_status?: string
           founder_no: number
@@ -6518,10 +6598,15 @@ export type Database = {
           joined_at?: string
           last_conversion_at?: string | null
           linked_user_ids?: string[]
+          monthly_cap_cents?: number | null
+          owner_suspended_at?: string | null
+          owner_suspended_reason?: string | null
           payout_verified_at?: string | null
           recognition_revoked_at?: string | null
           recognition_revoked_reason?: string | null
           referral_code: string
+          removed_at?: string | null
+          removed_reason?: string | null
           spins_granted?: number
           status_since?: string
           tax_status?: string
@@ -6533,6 +6618,10 @@ export type Database = {
         }
         Update: {
           account_closed_at?: string | null
+          agreement_note?: string | null
+          application_id?: string | null
+          approved_by?: string | null
+          classification?: string
           failed_months?: number
           financial_status?: string
           founder_no?: number
@@ -6543,10 +6632,15 @@ export type Database = {
           joined_at?: string
           last_conversion_at?: string | null
           linked_user_ids?: string[]
+          monthly_cap_cents?: number | null
+          owner_suspended_at?: string | null
+          owner_suspended_reason?: string | null
           payout_verified_at?: string | null
           recognition_revoked_at?: string | null
           recognition_revoked_reason?: string | null
           referral_code?: string
+          removed_at?: string | null
+          removed_reason?: string | null
           spins_granted?: number
           status_since?: string
           tax_status?: string
@@ -21194,6 +21288,30 @@ export type Database = {
         Args: { _at: string; _founder: string }
         Returns: boolean
       }
+      founder_answer_invite: {
+        Args: {
+          _accept: boolean
+          _agreement_version: number
+          _at?: string
+          _evidence?: Json
+          _keys: string[]
+          _linked: string[]
+          _user: string
+        }
+        Returns: Json
+      }
+      founder_apply: {
+        Args: {
+          _agreement_version: number
+          _at?: string
+          _evidence?: Json
+          _keys: string[]
+          _linked: string[]
+          _message: string
+          _user: string
+        }
+        Returns: Json
+      }
       founder_apply_terminations: { Args: { _at?: string }; Returns: number }
       founder_attribute: {
         Args: {
@@ -21213,6 +21331,7 @@ export type Database = {
         Args: { _at: string; _founder: string }
         Returns: boolean
       }
+      founder_cap_cents: { Args: { _founder: string }; Returns: number }
       founder_company_position: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -21239,12 +21358,50 @@ export type Database = {
         }
         Returns: Json
       }
+      founder_decide_application: {
+        Args: {
+          _actor: string
+          _application: string
+          _at?: string
+          _cap?: number
+          _classification?: string
+          _decision: string
+          _reason: string
+        }
+        Returns: Json
+      }
+      founder_enroll: {
+        Args: {
+          _agreement_version: number
+          _application: string
+          _approved_by: string
+          _at: string
+          _cap: number
+          _classification: string
+          _evidence: Json
+          _keys: string[]
+          _linked: string[]
+          _user: string
+        }
+        Returns: Json
+      }
       founder_evaluate_month: {
         Args: { _month: string; _now?: string }
         Returns: number
       }
       founder_inactivity_sweep: { Args: { _at?: string }; Returns: number }
       founder_integrity: { Args: Record<PropertyKey, never>; Returns: Json }
+      founder_invite: {
+        Args: {
+          _actor: string
+          _at?: string
+          _cap: number
+          _classification: string
+          _reason: string
+          _user: string
+        }
+        Returns: Json
+      }
       founder_join: {
         Args: {
           _agreement_version: number
@@ -21306,6 +21463,17 @@ export type Database = {
         }
         Returns: Json
       }
+      founder_owner_manage: {
+        Args: {
+          _action: string
+          _actor: string
+          _at?: string
+          _founder: string
+          _reason: string
+          _value?: Json
+        }
+        Returns: Json
+      }
       founder_post: {
         Args: {
           _account: string
@@ -21359,6 +21527,10 @@ export type Database = {
         }
         Returns: Json
       }
+      founder_set_enrollment: {
+        Args: { _actor: string; _patch: Json; _reason: string }
+        Returns: Json
+      }
       founder_set_settings: {
         Args: { _actor: string; _patch: Json; _reason: string }
         Returns: Json
@@ -21401,6 +21573,11 @@ export type Database = {
         Args: { _at: string; _founder: string }
         Returns: string
       }
+      founder_tell_member: {
+        Args: { _body: string; _link: string; _user: string }
+        Returns: undefined
+      }
+      founder_tell_owners: { Args: { _body: string }; Returns: undefined }
       founder_tier: { Args: { _no: number }; Returns: string }
       founder_tier_bps: { Args: { _tier: string }; Returns: number }
       founder_tier_spins: { Args: { _tier: string }; Returns: number }
@@ -21417,6 +21594,10 @@ export type Database = {
           _status: string
         }
         Returns: number
+      }
+      founder_withdraw_application: {
+        Args: { _at?: string; _user: string }
+        Returns: Json
       }
       fulfill_marketplace_payment_atomic: {
         Args: {

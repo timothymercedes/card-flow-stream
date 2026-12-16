@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { identityLookupKey, personIdentity } from "./accountSecurity.server";
 import { founderMonth } from "./foundingMember";
+import { effectiveCapCents, placesLeft } from "./founderEnrollment";
+import { myApplication } from "./founderEnrollment.server";
 import { canonicalReportJson } from "./founderReportIntegrity";
 
 const db = supabaseAdmin as any;
@@ -43,6 +45,7 @@ export type FounderSettings = {
   seller_bonus_enabled: boolean; buyer_credit_enabled: boolean; monthly_cap_cents: number; withdrawal_min_cents: number; hold_days: number;
   qualify_referrals: number; qualify_purchasers: number; qualify_sellers: number; qualify_sales_cents: number; conversion_days: number; referral_expiry_days: number;
   attribution_window_days: number; termination_notice_days: number; agreement_notice_days: number; emergency_floor_cents: number; updated_at: string;
+  enrollment_limit?: number | null; monthly_budget_cents?: number | null;
 };
 async function settings(): Promise<FounderSettings | null> {
   const r = await db.from("founder_program_settings").select("*").maybeSingle();
@@ -50,13 +53,23 @@ async function settings(): Promise<FounderSettings | null> {
   return r.data as FounderSettings;
 }
 
-/** Public: whether joining is open and the true number of spots left. Nothing else. */
+/**
+ * Public: whether applications are open, places left and the agreement in force. Nothing else.
+ * Applying, approval, badges and referral links depend only on the Owner's enrollment and referral switches; earnings, payouts and
+ * every other money feature stay behind the separate release setting.
+ */
 export async function founderProgramStatus() {
   const s = await settings();
   if (!s) return { installed: false as const };
-  const c = await db.from("founders").select("user_id", { count: "exact", head: true });
-  const taken = n(c.count);
-  return { installed: true as const, enrollmentOpen: founderProgramReleased() && s.enrollment_open, referralsEnabled: founderProgramReleased() && s.referrals_enabled, spotsTaken: taken, spotsLeft: Math.max(0, 1000 - taken) };
+  const c = await db.from("founders").select("user_id,removed_at");
+  const rows = (c.data ?? []) as any[];
+  const enrolled = c.error ? n((await db.from("founders").select("user_id", { count: "exact", head: true })).count) : rows.filter((x) => !x.removed_at).length;
+  const limit = s.enrollment_limit === undefined ? 1000 : s.enrollment_limit === null ? null : n(s.enrollment_limit);
+  const left = placesLeft(limit, enrolled);
+  const v = await db.from("founder_agreement_versions").select("version,title,body,effective_at").lte("effective_at", new Date().toISOString()).order("version", { ascending: false }).limit(1);
+  const t = ((v.data ?? []) as any[])[0];
+  return { installed: true as const, enrollmentOpen: s.enrollment_open === true, referralsEnabled: s.referrals_enabled === true, spotsTaken: enrolled, spotsLeft: left ?? 1_000_000, unlimited: left === null,
+    terms: t ? { version: n(t.version), title: String(t.title), body: String(t.body) } : null };
 }
 
 async function agreementsFor(founderId: string | null) {
@@ -88,10 +101,11 @@ export async function myFounder(userId: string) {
   const status = await founderProgramStatus();
   const f = (await db.from("founders").select("*").eq("user_id", userId).maybeSingle()).data as any;
   const agreements = await agreementsFor(f ? userId : null);
-  const program = { enrollmentOpen: founderProgramReleased() && s.enrollment_open, referralsEnabled: founderProgramReleased() && s.referrals_enabled, earningsEnabled: founderProgramReleased() && s.earnings_enabled, payoutsEnabled: false, spinsEnabled: false,
-    spotsLeft: status.installed ? status.spotsLeft : 0, monthlyCapCents: n(s.monthly_cap_cents), withdrawalMinCents: n(s.withdrawal_min_cents), holdDays: n(s.hold_days),
+  const application = await myApplication(userId);
+  const program = { enrollmentOpen: s.enrollment_open === true, referralsEnabled: s.referrals_enabled === true, earningsEnabled: founderProgramReleased() && s.earnings_enabled, payoutsEnabled: false, spinsEnabled: false,
+    spotsLeft: status.installed ? status.spotsLeft : 0, monthlyCapCents: effectiveCapCents(f?.monthly_cap_cents === null || f?.monthly_cap_cents === undefined ? null : n(f.monthly_cap_cents), n(s.monthly_cap_cents)), withdrawalMinCents: n(s.withdrawal_min_cents), holdDays: n(s.hold_days),
     qualifyReferrals: n(s.qualify_referrals), qualifyPurchasers: n(s.qualify_purchasers), qualifySellers: n(s.qualify_sellers), qualifySalesCents: n(s.qualify_sales_cents), conversionDays: n(s.conversion_days), referralExpiryDays: n(s.referral_expiry_days) };
-  if (!f) return { installed: true as const, program, founder: null, agreements };
+  if (!f) return { installed: true as const, program, founder: null, agreements, application };
   const month = `${founderMonth(new Date())}-01`;
   const [balances, earned, metrics, refs, ledger, notices, withdrawals, cases, results] = await Promise.all([
     balancesOf(userId),
@@ -108,8 +122,9 @@ export async function myFounder(userId: string) {
   const sales = await byIdOrders(uniq(lines.map((x) => x.order_id)));
   const m = (metrics.data ?? {}) as Record<string, unknown>;
   return {
-    installed: true as const, program, agreements,
-    founder: { number: n(f.founder_no), tier: String(f.tier), code: String(f.referral_code), joinedAt: String(f.joined_at), status: String(f.financial_status), statusSince: String(f.status_since),
+    installed: true as const, program, agreements, application,
+    founder: { classification: f.classification === "legendary" ? "legendary" as const : "founder" as const, ownCap: f.monthly_cap_cents !== null && f.monthly_cap_cents !== undefined, agreementNote: f.agreement_note ?? null,
+      ownerSuspended: !!f.owner_suspended_at, removed: !!f.removed_at, number: n(f.founder_no), tier: String(f.tier), code: String(f.referral_code), joinedAt: String(f.joined_at), status: String(f.financial_status), statusSince: String(f.status_since),
       ineligibleSince: f.ineligible_since ?? null, ineligibleReason: f.ineligible_reason ?? null, terminationEffectiveAt: f.termination_effective_at ?? null, spinsGranted: n(f.spins_granted),
       identityVerified: !!f.identity_verified_at, taxStatus: String(f.tax_status), payoutVerified: !!f.payout_verified_at, recognition: !f.recognition_revoked_at },
     balances: { ...balances, monthEarnedCents: n(earned.data) },
@@ -133,17 +148,12 @@ const JOIN_REASONS: Record<string, string> = {
   not_verified: "Confirm your email and verify your phone number first.", not_in_good_standing: "Your account cannot join right now.",
   duplicate_person: "A Founder spot is already held by this person.", agreement_required: "Accept the current Founder terms to join.", full: "All 1,000 Founder spots are taken.",
 };
-export async function joinFounder(userId: string, agreementVersion: number | null, evidence: Record<string, unknown>) {
-  if (!founderProgramReleased()) return { ok: false as const, reason: "closed", message: JOIN_REASONS["closed"]! };
-  const id = await personIdentity(userId);
-  const r = await db.rpc("founder_join", { _user_id: userId, _identity_keys: id.keys, _linked: id.linked, _agreement_version: agreementVersion, _evidence: evidence });
-  if (r.error) throw new Error("Joining could not be completed. Please try again.");
-  const out = (r.data ?? {}) as Record<string, unknown>;
-  return out["ok"] === true ? { ok: true as const, number: n(out["founder_no"]), tier: String(out["tier"]) } : { ok: false as const, reason: String(out["reason"]), message: JOIN_REASONS[String(out["reason"])] ?? "Joining is not available." };
+/** Claiming a number without the Owner's approval no longer exists; members apply at /founders/join. */
+export async function joinFounder(_userId: string, _agreementVersion: number | null, _evidence: Record<string, unknown>) {
+  return { ok: false as const, reason: "approval_required", message: "Founder places are given by the Owner. Apply on the Founder Program page." };
 }
 /** Records who referred this member: only the first valid referral ever counts, and only for a verified, genuinely new member. */
 export async function attributeReferral(userId: string, code: string) {
-  if (!founderProgramReleased()) return { ok: false as const, reason: "closed" };
   const id = await personIdentity(userId);
   const r = await db.rpc("founder_attribute", { _referred: userId, _code: code, _identity_keys: id.keys, _linked: id.linked });
   if (r.error) return { ok: false as const, reason: "unavailable" };
@@ -196,7 +206,7 @@ type DirFilter = { q: string; tier: string; status: string; page: number };
 /** Founder directory with server-side search and paging. An exact email or phone is matched through its protected key only and the lookup is audited. */
 export async function ownerDirectory(actor: string, f: DirFilter) {
   await requireOwner(actor);
-  const { rows } = await all<any>((a, b) => db.from("founders").select("user_id,founder_no,tier,joined_at,referral_code,username_at_join,financial_status,status_since,ineligible_since,ineligible_reason,termination_effective_at,failed_months,identity_keys,identity_verified_at,tax_status,payout_verified_at,recognition_revoked_at,account_closed_at").order("founder_no").range(a, b));
+  const { rows } = await all<any>((a, b) => db.from("founders").select("*").order("founder_no").range(a, b));
   const profiles = await byId("profiles", "id,username,full_name", rows.map((r) => r.user_id));
   const q = f.q.trim().toLowerCase();
   let key: string | null = null;
@@ -215,7 +225,8 @@ export async function ownerDirectory(actor: string, f: DirFilter) {
   return { total: rows.length, count: hit.length, page, pages: Math.max(1, Math.ceil(hit.length / size)),
     rows: hit.slice(page * size, page * size + size).map((r) => ({ id: String(r.user_id), number: n(r.founder_no), tier: String(r.tier), joinedAt: String(r.joined_at), code: String(r.referral_code), usernameAtJoin: r.username_at_join ?? null,
       username: profiles.get(r.user_id)?.username ?? null, name: profiles.get(r.user_id)?.full_name ?? null, status: String(r.financial_status), statusSince: String(r.status_since), ineligibleSince: r.ineligible_since ?? null,
-      ineligibleReason: r.ineligible_reason ?? null, terminationEffectiveAt: r.termination_effective_at ?? null, missedMonths: n(r.failed_months), identityVerified: !!r.identity_verified_at, taxStatus: String(r.tax_status), payoutVerified: !!r.payout_verified_at, recognition: !r.recognition_revoked_at, closed: !!r.account_closed_at })) };
+      ineligibleReason: r.ineligible_reason ?? null, terminationEffectiveAt: r.termination_effective_at ?? null, missedMonths: n(r.failed_months), identityVerified: !!r.identity_verified_at, taxStatus: String(r.tax_status), payoutVerified: !!r.payout_verified_at, recognition: !r.recognition_revoked_at, closed: !!r.account_closed_at,
+      legendary: r.classification === "legendary", capCents: r.monthly_cap_cents === null || r.monthly_cap_cents === undefined ? null : n(r.monthly_cap_cents), ownerSuspended: !!r.owner_suspended_at, removed: !!r.removed_at })) };
 }
 
 async function saleRows(allocs: any[]) {
@@ -268,7 +279,9 @@ export async function ownerFounder(actor: string, founderId: string) {
     founder: { id: founderId, number: n(f.founder_no), tier: String(f.tier), code: String(f.referral_code), joinedAt: String(f.joined_at), usernameAtJoin: f.username_at_join ?? null, username: profile.data?.username ?? null, name: profile.data?.full_name ?? null,
       status: String(f.financial_status), statusSince: String(f.status_since), ineligibleSince: f.ineligible_since ?? null, ineligibleReason: f.ineligible_reason ?? null, missedMonths: n(f.failed_months),
       terminationNoticeAt: f.termination_notice_at ?? null, terminationEffectiveAt: f.termination_effective_at ?? null, lastConversionAt: f.last_conversion_at ?? null, spinsGranted: n(f.spins_granted),
-      identityVerified: !!f.identity_verified_at, taxStatus: String(f.tax_status), payoutVerified: !!f.payout_verified_at, recognition: !f.recognition_revoked_at, recognitionReason: f.recognition_revoked_reason ?? null, closed: !!f.account_closed_at },
+      identityVerified: !!f.identity_verified_at, taxStatus: String(f.tax_status), payoutVerified: !!f.payout_verified_at, recognition: !f.recognition_revoked_at, recognitionReason: f.recognition_revoked_reason ?? null, closed: !!f.account_closed_at,
+      legendary: f.classification === "legendary", capCents: f.monthly_cap_cents === null || f.monthly_cap_cents === undefined ? null : n(f.monthly_cap_cents), agreementNote: f.agreement_note ?? null,
+      ownerSuspendedAt: f.owner_suspended_at ?? null, ownerSuspendedReason: f.owner_suspended_reason ?? null, removedAt: f.removed_at ?? null, removedReason: f.removed_reason ?? null },
     balances, companyContributedCents: contributed, companyTransferredCents: companyLines.filter((l) => l.kind === "owner_transfer").reduce((a, l) => a + n(l.amount_cents), 0),
     referrals: refs.rows.map(referral), sales, salesComplete: allocs.complete,
     ledger: ledger.rows.map((l) => ({ seq: n(l.seq), at: String(l.created_at), account: String(l.account), kind: String(l.kind), from: l.from_bucket ?? null, to: l.to_bucket ?? null, amountCents: n(l.amount_cents), reason: String(l.reason), orderId: l.order_id ?? null, side: l.side ?? null, providerRef: l.provider_ref ?? null, transferId: l.transfer_id ?? null, hash: String(l.row_hash).slice(0, 16) })),
@@ -353,7 +366,9 @@ export async function ownerAccount(actor: string, f: AccountFilter) {
 export const founderProgramReleased = () => process.env["FOUNDER_PROGRAM_RELEASED"] === "true";
 export async function ownerSetSettings(actor: string, patch: Record<string, boolean | number>, reason: string) {
   await requireOwner(actor);
-  if (!founderProgramReleased() && Object.values(patch).some((v) => v === true)) return { ok: false as const, message: "Switching the Founder Program on is locked until its launch approvals are recorded. Thresholds and limits can still be prepared." };
+  // Applications and referral links are not money features, so the Owner can open them at any time. Earnings, payouts, spins and bonuses stay locked.
+  const moneyOn = Object.entries(patch).some(([k, v]) => v === true && k !== "enrollment_open" && k !== "referrals_enabled");
+  if (!founderProgramReleased() && moneyOn) return { ok: false as const, message: "Earnings, payouts, spins and bonuses are locked until their launch approvals are recorded. Applications, referral links, thresholds and limits can be changed now." };
   const r = await db.rpc("founder_set_settings", { _actor: actor, _patch: patch, _reason: reason });
   if (r.error) throw new Error(r.error.message?.includes("violates check") ? "That value is outside the allowed range." : "The settings could not be saved.");
   return { ok: true as const };

@@ -3,28 +3,26 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Gem, Loader2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Copy, Gem, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
-import { decideFounderAgreementFn, getMyFounderFn, joinFounderFn, openFounderCaseFn, requestFounderWithdrawalFn } from "@/lib/founderProgram.functions";
-import { FOUNDER_TIERS, FOUNDING_SPOTS } from "@/lib/foundingMember";
-const PUBLIC_ORIGIN = "https://pullbidlive.com";
+import { decideFounderAgreementFn, getMyFounderFn, openFounderCaseFn, requestFounderWithdrawalFn } from "@/lib/founderProgram.functions";
+import { APPLICATION_STATUS_LABEL, founderReferralLink } from "@/lib/founderEnrollment";
 import { DataTable, dateOnly, Empty, money, Section, Stat, StatusPill, TierPill, when } from "./founderUi";
 
 const KIND: Record<string, string> = { accrual: "Earned", reversal: "Reversed", release: "Became available", withdrawal_request: "Withdrawal requested", withdrawal_paid: "Paid out", withdrawal_failed: "Payout failed, returned" };
 const daysUntil = (s: string) => Math.max(0, Math.ceil((Date.parse(s) - Date.now()) / 86_400_000));
 
-export function FounderPanel({ userId }: { userId: string }) {
+export function FounderPanel({ userId, standalone = false }: { userId: string; standalone?: boolean }) {
   const qc = useQueryClient();
-  const load = useServerFn(getMyFounderFn), join = useServerFn(joinFounderFn), decide = useServerFn(decideFounderAgreementFn), withdraw = useServerFn(requestFounderWithdrawalFn), openCase = useServerFn(openFounderCaseFn);
+  const load = useServerFn(getMyFounderFn), decide = useServerFn(decideFounderAgreementFn), withdraw = useServerFn(requestFounderWithdrawalFn), openCase = useServerFn(openFounderCaseFn);
   const q = useQuery({ queryKey: ["founder-me", userId], queryFn: () => load(), refetchInterval: 60_000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ["founder-me", userId] });
-  const [agree, setAgree] = useState(false), [amount, setAmount] = useState(""), [caseText, setCaseText] = useState("");
-  const joinM = useMutation({ mutationFn: (version: number | null) => join({ data: { agreementVersion: version } }), onSuccess: (r) => { if (r.ok) toast.success(`Welcome, Founder #${r.number}`); else toast.error(r.message); void refresh(); }, onError: (e) => toast.error(e.message) });
+  const [amount, setAmount] = useState(""), [caseText, setCaseText] = useState("");
   const decideM = useMutation({ mutationFn: (v: { version: number; decision: "accepted" | "declined" }) => decide({ data: v }), onSuccess: () => { toast.success("Your answer was saved"); void refresh(); }, onError: (e) => toast.error(e.message) });
   const withdrawM = useMutation({ mutationFn: (cents: number) => withdraw({ data: { amountCents: cents, key: crypto.randomUUID() } }), onSuccess: (r) => { if (r.ok) { toast.success("Withdrawal requested"); setAmount(""); } else toast.error(r.message); void refresh(); }, onError: (e) => toast.error(e.message) });
   const caseM = useMutation({ mutationFn: (kind: "founder_dispute" | "reinstatement_request") => openCase({ data: { kind, summary: caseText } }), onSuccess: (r) => { if (r.ok) { toast.success("Sent to the PullBid Live team"); setCaseText(""); } else toast.error(r.message); void refresh(); }, onError: (e) => toast.error(e.message) });
@@ -33,28 +31,22 @@ export function FounderPanel({ userId }: { userId: string }) {
   if (!d || !d.installed) return null;
   const { program, agreements } = d;
   if (!d.founder) {
-    if (!program.enrollmentOpen) return null;
-    const terms = agreements.versions.find((v) => v.inForce) ?? null;
+    // Nothing is advertised inside Rewards: only a member with an application, an invitation or an open program sees a pointer.
+    const app = d.application;
+    if (!standalone && !app && !program.enrollmentOpen) return null;
     return (
-      <Section title="Founding Member" about={`The first ${FOUNDING_SPOTS.toLocaleString()} verified members get a permanent Founder number and recognition.`}>
-        <div className="grid gap-3 sm:grid-cols-3" data-testid="founder-join">
-          <Stat label="Spots left" value={program.spotsLeft.toLocaleString()} note={`of ${FOUNDING_SPOTS.toLocaleString()}`} />
-          {(["diamond", "gold", "silver"] as const).map((t) => <Stat key={t} label={`${t[0]!.toUpperCase()}${t.slice(1)} · #${FOUNDER_TIERS[t].firstRank}–${FOUNDER_TIERS[t].lastRank}`} value={`${FOUNDER_TIERS[t].referralBps / 100}%`} note="of PullBid Live's final commission on sales you refer" />).slice(0, 2)}
-        </div>
-        <p className="text-sm text-muted-foreground">Your number is given in the order members join and never changes. You need a confirmed email and a verified phone number, and each person can hold one spot. A share is earned only on real, completed sales by members you referred, never for signing people up, and it comes out of PullBid Live's own commission: buyers and sellers pay nothing extra.</p>
-        {terms ? (
-          <div className="space-y-2">
-            <p className="text-sm font-bold">{terms.title} (version {terms.version})</p>
-            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm" tabIndex={0} aria-label="Founder terms">{terms.body}</div>
-            <label className="flex items-start gap-2 text-sm"><Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" /><span>I have read and accept these Founder terms.</span></label>
-          </div>
-        ) : null}
-        <Button disabled={joinM.isPending || program.spotsLeft === 0 || (!!terms && !agree)} onClick={() => joinM.mutate(terms?.version ?? null)}>{joinM.isPending ? <Loader2 className="animate-spin" /> : <Gem />}{program.spotsLeft === 0 ? "All spots are taken" : "Claim my Founder number"}</Button>
+      <Section title="Founder Program" about={app ? `Your application: ${APPLICATION_STATUS_LABEL[app.status]}.` : program.enrollmentOpen ? "Applications are open. The Owner approves every Founder personally." : "You are not a Founder. Applications are closed right now."}>
+        <Button asChild variant={app?.status === "invited" ? "default" : "outline"}><Link to="/founders/join"><Gem />{app?.status === "invited" ? "Open my invitation" : app ? "See my application" : "About the Founder Program"}</Link></Button>
       </Section>
     );
   }
   const f = d.founder, b = d.balances, p = d.progress, earning = f.status === "active" || f.status === "grace";
-  const link = `${PUBLIC_ORIGIN}/?ref=${f.code}`;
+  const link = founderReferralLink(f.code);
+  const share = async () => {
+    const text = "Join me on PullBid Live. I may earn from PullBid Live if you buy or sell.";
+    try { if (navigator.share) { await navigator.share({ title: "PullBid Live", text, url: link }); return; } } catch { return; }
+    await navigator.clipboard.writeText(`${text} ${link}`).then(() => toast.success("Message and link copied"), () => toast.error("The link could not be copied. Select it and copy it by hand."));
+  };
   const pending = agreements.upcoming.filter((v) => agreements.decisions[v.version]?.decision !== "accepted");
   const inForce = agreements.versions.find((v) => v.inForce) ?? null, needsCurrent = inForce && agreements.decisions[inForce.version]?.decision !== "accepted";
   const cents = Math.round(Number(amount) * 100);
@@ -65,7 +57,9 @@ export function FounderPanel({ userId }: { userId: string }) {
   ];
   return (
     <div className="space-y-4" data-testid="founder-dashboard">
-      <Section title="Founder" about={`Member since ${dateOnly(f.joinedAt)}. Your number and recognition are permanent.`} actions={<div className="flex flex-wrap items-center gap-2">{f.recognition ? <TierPill tier={f.tier} number={f.number} /> : null}<StatusPill status={f.status} /></div>}>
+      <Section title={f.classification === "legendary" ? "Legendary Founder" : "Founder"} about={`Founder #${f.number} since ${dateOnly(f.joinedAt)}. Your number and referral link are permanent.`} actions={<div className="flex flex-wrap items-center gap-2">{f.recognition && !f.removed ? (f.classification === "legendary" ? <span className="inline-flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-xs font-bold text-fuchsia-700 ring-1 ring-fuchsia-500/40 dark:text-fuchsia-200"><Gem className="h-3.5 w-3.5" aria-hidden />Legendary Founder</span> : <TierPill tier={f.tier} number={f.number} />) : null}{f.removed ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground ring-1 ring-border">Removed</span> : f.ownerSuspended ? <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-bold text-orange-700 ring-1 ring-orange-500/40 dark:text-orange-300">Suspended</span> : <StatusPill status={f.status} />}</div>}>
+        {f.removed ? <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">You have been removed from the Founder Program. Your history and everything you earned before then are kept. You can dispute this below.</div>
+          : f.ownerSuspended ? <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Your Founder participation is suspended, so new earnings are paused. Everything already earned is unchanged. You can respond below.</div> : null}
         {!earning ? (
           <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             {f.status === "fraud_hold" ? "Your earnings are under review. They keep adding up, and releases and withdrawals wait for the decision. You can respond below."
@@ -77,7 +71,7 @@ export function FounderPanel({ userId }: { userId: string }) {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Available" value={money(b.availableCents)} tone="good" />
           <Stat label="Pending" value={money(b.pendingCents)} note={`Released ${program.holdDays} days after delivery and final reconciliation`} />
-          <Stat label="This month" value={money(b.monthEarnedCents)} note={`Limit ${money(program.monthlyCapCents)}, no rollover`} />
+          <Stat label="This month" value={money(b.monthEarnedCents)} note={`${f.ownCap ? "Your limit" : "Limit"} ${money(program.monthlyCapCents)}, no rollover`} />
           <Stat label="Lifetime earned" value={money(b.lifetimeCents)} />
           <Stat label="Being paid" value={money(b.processingCents)} />
           <Stat label="Paid" value={money(b.paidCents)} />
@@ -86,12 +80,15 @@ export function FounderPanel({ userId }: { userId: string }) {
         </div>
       </Section>
 
-      {program.referralsEnabled && f.status !== "terminated" ? (
-        <Section title="Your referral link" about="A new member counts as your referral when they join through this link and verify their email and phone. Only the first valid referral ever counts for a member.">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><Input readOnly value={link} aria-label="Your referral link" onFocus={(e) => e.currentTarget.select()} /><Button variant="outline" onClick={() => { void navigator.clipboard.writeText(link).then(() => toast.success("Link copied")); }}><Copy />Copy</Button></div>
-          <p className="text-xs text-muted-foreground">Code {f.code}. When you share it, say that you may earn from PullBid Live if the person buys or sells.</p>
+      {!f.removed ? (
+        <Section title="Your referral link" about="This link is yours for good and keeps working if you change your username. Only the first valid referral ever counts for a member, and you cannot refer yourself.">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2"><Input readOnly value={link} aria-label="Your referral link" onFocus={(e) => e.currentTarget.select()} />
+            <Button variant="outline" onClick={() => { void navigator.clipboard.writeText(link).then(() => toast.success("Link copied"), () => toast.error("The link could not be copied. Select it and copy it by hand.")); }}><Copy />Copy Link</Button>
+            <Button variant="outline" onClick={() => void share()}><Share2 />Share Link</Button></div>
+          <p className="text-xs text-muted-foreground">Code {f.code}. {program.referralsEnabled ? "When you share it, say that you may earn from PullBid Live if the person buys or sells." : "Referral recording is not switched on yet, so sign-ups through this link are not counted until it is."}</p>
         </Section>
       ) : null}
+      {f.agreementNote ? <Section title="Your individual agreement" about="Set by the Owner. Only the Owner can change it."><p className="whitespace-pre-wrap text-sm">{f.agreementNote}</p></Section> : null}
 
       <Section title="This month" about={`Eastern calendar month ${p.month.slice(0, 7)}. Any one of the three ways qualifies, together with a new converting referral in the last ${program.conversionDays} days.`} actions={<span className={`rounded-full px-2 py-0.5 text-xs font-bold ring-1 ${p.qualified ? "bg-emerald-500/15 text-emerald-700 ring-emerald-500/40 dark:text-emerald-300" : "bg-muted text-muted-foreground ring-border"}`}>{p.qualified ? "Qualified" : "Not yet qualified"}</span>}>
         <div className="grid gap-3 sm:grid-cols-3">{ways.map((w) => <div key={w.label} className="rounded-xl border border-border p-3"><p className="text-sm font-semibold">{w.label}</p><Progress value={w.value * 100} className="mt-2" aria-label={w.label} /><p className="mt-1 text-xs text-muted-foreground">{w.detail}</p></div>)}</div>

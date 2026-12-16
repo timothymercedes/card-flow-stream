@@ -7,7 +7,7 @@ export type ProfileBadge = { badge: string; label: string; tier: string };
 const ICON: Record<string, typeof Crown> = {
   owner: Crown, admin: ShieldCheck, moderator: Shield, support: LifeBuoy,
   verified: BadgeCheck, approved_seller: Store, trusted_seller: Star,
-  founder_diamond: Gem, founder_gold: Gem, founder_silver: Gem,
+  founder_diamond: Gem, founder_gold: Gem, founder_silver: Gem, founder_legendary: Gem,
 };
 
 const HINT: Record<string, string> = {
@@ -16,6 +16,7 @@ const HINT: Record<string, string> = {
   approved_seller: "Approved to sell on PullBid Live",
   trusted_seller: "Earned: 25+ delivered orders, 95%+ fulfillment, low cancellations, no open disputes",
   founder_diamond: "One of the first 100 Founding Members", founder_gold: "One of the first 500 Founding Members", founder_silver: "One of the first 1,000 Founding Members",
+  founder_legendary: "Legendary Founder, named personally by the Owner",
 };
 
 const CLS: Record<string, string> = {
@@ -29,6 +30,7 @@ const CLS: Record<string, string> = {
   founder_diamond: "bg-cyan-500/15 text-cyan-700 ring-cyan-500/40 dark:text-cyan-200",
   founder_gold: "bg-amber-500/15 text-amber-700 ring-amber-500/50 dark:text-amber-300",
   founder_silver: "bg-slate-400/20 text-slate-700 ring-slate-400/50 dark:text-slate-200",
+  founder_legendary: "bg-fuchsia-500/15 text-fuchsia-700 ring-fuchsia-500/40 dark:text-fuchsia-200",
 };
 
 export function profileBadgesQuery(userId: string) {
