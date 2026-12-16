@@ -5,6 +5,7 @@
 - [ ] 2. Private profile lock for staff (built) — check on screen.
 - [ ] 3. Content Archive submit step (built); Owner Access Audit Center with PDF/CSV — in progress.
 - [ ] 4. Staff seller onboarding: Owner-only approval of staff applications (database done); screens, Management Center / Seller Hub switch, conflict-of-interest checks.
+- [x] Dispute safeguard live Dec 16 2026 (Owner-approved, migration 0252): nobody records a first or appeal decision on a dispute where they are the buyer or seller. Switch-off: release-candidates/staff-conflict-guards/recovery.sql. Not yet tried on screen with a real dispute.
 - [ ] 6. Production Testing Center, limits enforced at checkout incl. Live Auction wins, REAL PAYMENT warning.
 - [ ] 7. iOS app: profile editor opens half off-screen with the left side cut off (Owner screenshot Dec 16 17:02 UTC). Earlier fix did NOT hold on the real device. Find the real cause (WebView, viewport, dialog positioning, transforms, cached files), fix every editor/upload/crop dialog, say whether a new Codemagic build is needed. Not resolved until the Owner confirms on an iPhone.
 - [ ] Tests, rules, completion report with activation and manual test steps.
