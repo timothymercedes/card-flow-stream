@@ -6514,7 +6514,7 @@ function LiveDetail() {
           <div
             ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef}
             onScroll={onChatScroll}
-            className={`chat-scroll overflow-y-auto overscroll-contain ${isSeller ? "max-h-[22dvh]" : "max-h-[40dvh]"}`}
+            className={`chat-scroll overflow-y-auto overscroll-contain ${isSeller ? "max-h-[15dvh]" : "max-h-[40dvh]"}`}
           >
             <div className="flex flex-col items-start gap-1.5 pr-1">
               {activeChatTab === "public" && <LivePinnedComment extras={chatExtras} isStaff={isStaff} />}
