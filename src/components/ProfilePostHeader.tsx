@@ -1,3 +1,4 @@
+import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Globe2, Lock, Pin } from 'lucide-react';
@@ -14,7 +15,7 @@ export function ProfilePostHeader({ userId, username, iso, audience, pinned = fa
     <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5" data-testid="profile-post-header">
       {userId ? <FeedAuthorAvatar userId={userId} username={username} sizeClass="h-10 w-10" /> : <span className="h-10 w-10 rounded-full bg-muted" aria-hidden="true" />}
       <div className="min-w-0">
-        <p className="break-words text-sm font-semibold"><Link to="/@{$username}" params={{ username }} className="text-primary">@{username}</Link>{context}</p>
+        <p className="break-words text-sm font-semibold"><Link to="/@{$username}" params={{ username }} className="text-primary">@{username}</Link>{userId ? <> <EarlyMemberMark userId={userId} /></> : null}{context}</p>
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           {pinned && <Pin className="h-3 w-3 text-primary" aria-label="Pinned" />}
           <PostTime iso={iso} />

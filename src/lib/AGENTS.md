@@ -341,3 +341,5 @@
 - Shared card data is written only by trusted callers: card-prices refresh is staff-only, card-catalog search needs sign-in, and card-price lets a member's lookup set the shared identity price only when pricing_tier is "verified" (service-key jobs always may), so members cannot steer shared values.
 - cf-calls authorizes every remote sessionId in tracks/new: the session's recorded creator must have published it on a show the caller may watch (public, or host/on-stage for private) or in a private call the caller has joined; a published row alone is never proof.
 - Bazaar products become Published only for Owner/Admin or a server job (bazaar_products_publish_guard); tips on private shows and paid certificate checks recheck the audience/standing on the server before any provider call.
+
+- Marketplace previous/next uses the identifier list remembered by src/lib/listingSequence.ts and replaces history on each step; the listing page is keyed by id so no bid, offer or checkout state carries over, and every listing is still read and authorized on its own page.

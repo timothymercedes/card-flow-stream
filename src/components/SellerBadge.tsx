@@ -1,3 +1,4 @@
+import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -68,7 +69,7 @@ export function SellerBadge({ sellerId, username, avatarUrl, shopName, size = "s
   if (!linkable) {
     return (
       <div className={`inline-flex min-w-0 max-w-full items-center gap-2 ${className}`} data-testid="seller-identity">
-        <span className="flex min-w-0 items-center gap-1.5">{picture}{name}{badges}</span>
+        <span className="flex min-w-0 items-center gap-1.5">{picture}{name}{badges}<EarlyMemberMark userId={sellerId} interactive={false} /></span>
         {shop}
       </div>
     );
@@ -79,6 +80,7 @@ export function SellerBadge({ sellerId, username, avatarUrl, shopName, size = "s
       <Link to="/@{$username}" params={{ username: data.username }} aria-label={`@${data.username} — profile`} className="flex min-w-0 items-center gap-1.5 hover:opacity-80" onClick={stop}>
         {picture}{name}{badges}
       </Link>
+      <EarlyMemberMark userId={sellerId} />
       {shop && (
         <Link to="/seller/$username" params={{ username: data.username }} aria-label={`${data.shop_name} — store`} className="min-w-0 hover:opacity-80" onClick={stop}>
           {shop}

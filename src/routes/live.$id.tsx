@@ -1,3 +1,4 @@
+import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { AuctionHype } from "@/components/AuctionHype";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { MatureRoomGate } from "@/components/MatureRoomGate";
@@ -6238,6 +6239,7 @@ function LiveDetail() {
                         @{m.username}
                       </span>
                     )}
+                    <EarlyMemberMark userId={m.user_id} className="mr-1.5" />
                     {gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : <span className="break-words">
                       {parts.map((p, i) =>
                         p.startsWith("@") ? (

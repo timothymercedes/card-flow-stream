@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { BackButton } from "@/components/BackButton";
+import { ListingSequenceNav } from "@/components/ListingSequenceNav";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { IntlWarningBanner, useIntlAck } from "@/components/InternationalShippingWarning";
 import { InternationalBadge } from "@/components/InternationalBadge";
@@ -73,7 +74,13 @@ function fmtCountdown(ms: number) {
   return `${m}m ${ss.toString().padStart(2, "0")}s`;
 }
 
+/** Each listing gets a fresh page: stepping to the previous or next one can never carry over a bid, an offer, a quantity or an open window. */
 function ListingDetail() {
+  const { id } = Route.useParams();
+  return <ListingDetailPage key={id} />;
+}
+
+function ListingDetailPage() {
   const readHubStatus = useServerFn(getPbHubPublicStatus);
   const hubStatus = useQuery({ queryKey: ["pb-hub-public"], queryFn: () => readHubStatus(), retry: false, staleTime: 0 });
   const { id } = Route.useParams();
@@ -417,7 +424,8 @@ function ListingDetail() {
     <AppShell>
     <div className="mx-auto min-h-screen max-w-md bg-background pb-8">
       {ackHook.modal}
-      <div className="relative aspect-square bg-muted">
+      <ListingSequenceNav id={id} />
+      <div className="relative aspect-square bg-muted" data-listing-swipe-skip>
         {gallery.length ? <StorageImage src={gallery[shownPhotoIndex]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-contain" alt={shownPhotoIndex === galleryView.coverIndex ? `${listing.title} — AI presentation` : `${listing.title} — authentic item photo ${shownPhotoIndex + 1}`} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
         {shownPhotoIndex === galleryView.coverIndex && <PresentationCoverLabel />}
       </div>

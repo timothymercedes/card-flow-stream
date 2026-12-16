@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { assertStaffCodeUnlocked } from "./staffCode.server";
 import { answerInvite, applyFounder, ownerDecideApplication, ownerEnrollment, ownerInvite, ownerManage, ownerSetEnrollment, withdrawApplication } from "./founderEnrollment.server";
-import { attributeReferral, decideAgreement, founderProgramStatus, joinFounder, myFounder, openFounderCase, ownerAccount, ownerCreateReport, ownerDecideCase, ownerDirectory, ownerFounder, ownerFounderAction, ownerGetReport, ownerLists, ownerOverview, ownerPublishAgreement, ownerSetSettings, ownerSetVerification, ownerSimulateTransfer, ownerVoidReferral, requestWithdrawal } from "./founderProgram.server";
+import { attributeReferral, decideAgreement, founderProgramStatus, joinFounder, myFounder, openFounderCase, ownerAccount, ownerCreateReport, ownerDecideCase, ownerDirectory, ownerFounder, ownerFounderAction, ownerGetReport, ownerLists, ownerOverview, ownerPublishAgreement, ownerSetSettings, ownerSetVerification, ownerSimulateTransfer, ownerStatement, ownerVoidReferral, requestWithdrawal } from "./founderProgram.server";
 
 const reason = z.string().trim().min(5).max(500);
 const filter = z.object({ q: z.string().max(120), reason: z.string().max(40), status: z.string().max(40), tier: z.string().max(20), from: z.string().max(10).nullable(), to: z.string().max(10).nullable(),
@@ -46,6 +46,10 @@ export const getFounderDetailFn = createServerFn({ method: "POST" }).middleware(
 export const getFounderAccountFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => filter.parse(d))
   .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerAccount(context.userId, data); });
+/** The Founder Account as a bank-style statement. Owner only, behind the personal staff code; it reads and never moves money. */
+export const getFounderStatementFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ filter, type: z.enum(["", "contribution", "reversal", "cleared", "withdrawal", "correction"]) }).parse(d))
+  .handler(async ({ data, context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerStatement(context.userId, data.filter, data.type); });
 export const getFounderListsFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .handler(async ({ context }) => { await assertStaffCodeUnlocked(context.supabase); return ownerLists(context.userId); });
 export const setFounderSettingsFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

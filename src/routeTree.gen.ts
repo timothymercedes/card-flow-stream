@@ -147,6 +147,7 @@ import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as VaultDiscoverRouteImport } from './routes/vault_.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as AdminOwnerEarlyMembersRouteImport } from './routes/admin_.owner.early-members'
 import { Route as AdminOwnerFounderAccountRouteImport } from './routes/admin_.owner.founder-account'
 import { Route as AdminOwnerFoundersRouteImport } from './routes/admin_.owner.founders'
 import { Route as AdminOwnerLaunchReadinessRouteImport } from './routes/admin_.owner.launch-readiness'
@@ -897,6 +898,11 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOwnerEarlyMembersRoute = AdminOwnerEarlyMembersRouteImport.update({
+  id: '/admin_/owner/early-members',
+  path: '/admin/owner/early-members',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminOwnerFounderAccountRoute =
   AdminOwnerFounderAccountRouteImport.update({
     id: '/admin_/owner/founder-account',
@@ -1326,6 +1332,7 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/early-members': typeof AdminOwnerEarlyMembersRoute
   '/admin/owner/founder-account': typeof AdminOwnerFounderAccountRoute
   '/admin/owner/founders': typeof AdminOwnerFoundersRoute
   '/admin/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
@@ -1517,6 +1524,7 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/early-members': typeof AdminOwnerEarlyMembersRoute
   '/admin/owner/founder-account': typeof AdminOwnerFounderAccountRoute
   '/admin/owner/founders': typeof AdminOwnerFoundersRoute
   '/admin/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
@@ -1711,6 +1719,7 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin_/owner/early-members': typeof AdminOwnerEarlyMembersRoute
   '/admin_/owner/founder-account': typeof AdminOwnerFounderAccountRoute
   '/admin_/owner/founders': typeof AdminOwnerFoundersRoute
   '/admin_/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
@@ -1906,6 +1915,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/early-members'
     | '/admin/owner/founder-account'
     | '/admin/owner/founders'
     | '/admin/owner/launch-readiness'
@@ -2097,6 +2107,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/early-members'
     | '/admin/owner/founder-account'
     | '/admin/owner/founders'
     | '/admin/owner/launch-readiness'
@@ -2290,6 +2301,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin_/owner/early-members'
     | '/admin_/owner/founder-account'
     | '/admin_/owner/founders'
     | '/admin_/owner/launch-readiness'
@@ -2455,6 +2467,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  AdminOwnerEarlyMembersRoute: typeof AdminOwnerEarlyMembersRoute
   AdminOwnerFounderAccountRoute: typeof AdminOwnerFounderAccountRoute
   AdminOwnerFoundersRoute: typeof AdminOwnerFoundersRoute
   AdminOwnerLaunchReadinessRoute: typeof AdminOwnerLaunchReadinessRoute
@@ -3477,6 +3490,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/owner/early-members': {
+      id: '/admin_/owner/early-members'
+      path: '/admin/owner/early-members'
+      fullPath: '/admin/owner/early-members'
+      preLoaderRoute: typeof AdminOwnerEarlyMembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/owner/founder-account': {
       id: '/admin_/owner/founder-account'
       path: '/admin/owner/founder-account'
@@ -4066,6 +4086,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  AdminOwnerEarlyMembersRoute: AdminOwnerEarlyMembersRoute,
   AdminOwnerFounderAccountRoute: AdminOwnerFounderAccountRoute,
   AdminOwnerFoundersRoute: AdminOwnerFoundersRoute,
   AdminOwnerLaunchReadinessRoute: AdminOwnerLaunchReadinessRoute,

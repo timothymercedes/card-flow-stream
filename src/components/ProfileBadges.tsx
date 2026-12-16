@@ -1,4 +1,5 @@
 import { BadgeCheck, Crown, Gem, LifeBuoy, Shield, ShieldCheck, Star, Store } from "lucide-react";
+import { EarlyMemberPill } from "@/components/EarlyMemberMark";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -52,6 +53,8 @@ export function ProfileBadges({ userId, className = "" }: { userId: string | nul
   return (
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`} aria-label="Profile badges">
       {data.map((b) => {
+        // The Early Member badge is drawn by its own component: emblem, permanent number and a description on tap.
+        if (b.tier === "early_member") return <EarlyMemberPill key={b.badge} userId={userId} />;
         const Icon = ICON[b.badge] ?? BadgeCheck;
         return (
           <span key={b.badge} title={HINT[b.badge] ?? b.label}

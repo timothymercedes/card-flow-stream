@@ -34,6 +34,7 @@ import { MarketHubShelf } from "@/components/MarketHubShelf";
 import { BAZAAR_DEPT } from "@/components/DepartmentChoiceDialog";
 import { BAZAAR_DEPARTMENTS, type BazaarDepartment } from "@/lib/bazaarDepartments";
 import { EmptyPanel } from "@/components/PageKit";
+import { buildSequence, rememberListingSequence } from "@/lib/listingSequence";
 
 export const Route = createFileRoute("/market/")({
   validateSearch: zodValidator(z.object({ q: z.string().optional(), hero: z.string().optional(), department: z.string().optional(), category: z.string().optional(), filters: z.record(z.string(), z.string()).optional(), sort: z.string().optional(), page: z.number().optional() })),
@@ -248,6 +249,14 @@ function Market() {
   const busy = inTrending ? trendingQ.isPending : loading;
   const failed = inTrending ? (trendingQ.isError ? 'Trending products couldn’t load.' : '') : searchError;
   const shownTotal = inTrending ? trendingFeed.length : total;
+  // The list on screen, in this order, is what a listing page steps through with its previous and next arrows.
+  const shownIds = shown.map((l) => String(l.id)).join(',');
+  useEffect(() => {
+    if (busy || !shownIds) return;
+    const plain = !inTrending && !groupKeys && listingFilter === 'all';
+    rememberListingSequence(buildSequence(shownIds.split(','), plain ? total : 0, plain ? (page - 1) * 40 : 0,
+      plain ? { q, department, filters: { ...filters, ...(tile?.type ? { type: tile.type } : {}), sort }, page: page + 1, seed: sort === 'shuffled' ? seed : null } : null));
+  }, [shownIds, busy, total, page]);
 
   const trendingCount = items.filter((l) => l.is_auction && (l.current_bid || 0) > (l.starting_bid || 0)).length;
   const endingSoonCount = items.filter((l) => {

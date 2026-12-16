@@ -2,6 +2,8 @@ import { promoAnnouncementQuery } from "@/lib/promoAnnouncement.functions";
 import { FounderReferralCapture } from "@/components/founders/FounderReferralCapture";
 import { Outlet, createRootRouteWithContext, HeadContent, Scripts, Link, useRouter } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { EarlyMemberClaim } from "@/components/EarlyMemberMark";
+import { ViewportVars } from "@/components/ViewportVars";
 import { useEffect, useState } from "react";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/useAuth";
@@ -145,6 +147,8 @@ function RootComponent() {
             <TutorialModeBootstrap />
             <PerfMonitorBootstrap />
             <CapacitorBootstrap />
+            <ViewportVars />
+            <EarlyMemberClaim />
             <SessionSignalRecorder />
             <BetaGate>
               <div data-navigation-root className="contents">

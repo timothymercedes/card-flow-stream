@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createFounderReportFn, getFounderAccountFn, simulateFounderTransferFn } from "@/lib/founderProgram.functions";
+import { FounderStatement } from "./FounderStatement";
 import { DataTable, dateOnly, Empty, ExportButtons, GateMessage, money, Pager, REASON_LABEL, Section, Stat, StatusPill, TierPill, when } from "./founderUi";
 
 const blank = { q: "", reason: "", status: "", tier: "", from: null as string | null, to: null as string | null, founderId: null as string | null, minCents: null as number | null, maxCents: null as number | null, page: 0 };
@@ -45,13 +46,15 @@ export function FounderAccount() {
         <p className="text-xs text-muted-foreground">No bank account or deposit is shown here because none exists yet: these are ledger amounts until a funding plan is approved and a provider confirms the money.</p>
       </Section>
 
-      <Section title="Transfer to the operating account" about="Only reconciled, company-owned savings above the emergency floor can move, oldest contribution first, each cent tied to its source. In this build a transfer is a simulation: it records the plan and moves nothing.">
+      <FounderStatement />
+
+      <Section title="Withdrawal history and transfers to the operating account" about="Only reconciled, company-owned savings above the emergency floor can move, oldest contribution first, each cent tied to its source. In this build a transfer is a simulation: it records the plan and moves nothing.">
         <div className="grid gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
           <Input inputMode="decimal" placeholder="Amount in dollars" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount to transfer" />
           <Input placeholder="Reason (required)" value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} aria-label="Reason for the transfer" />
           <Button disabled={sim.isPending || !(cents > 0) || why.trim().length < 5} onClick={() => sim.mutate()}>Simulate transfer</Button>
         </div>
-        <DataTable label="Transfers" empty="No transfers or simulations yet." head={["Date", "Amount", "Status", "Reason", "Provider reference", "Sources"]}
+        <DataTable label="Transfers" empty="No withdrawals, transfers or simulations yet." head={["Date", "Amount", "Status", "Reason", "Provider reference", "Sources"]}
           rows={d.transfers.map((t) => [when(t.at), money(t.amountCents), t.status === "simulated" ? "Simulated (nothing moved)" : "Confirmed", t.reason, t.providerRef ?? "—", `${t.sources.length} contribution${t.sources.length === 1 ? "" : "s"}`])} />
       </Section>
 

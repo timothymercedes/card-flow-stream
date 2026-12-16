@@ -1,3 +1,4 @@
+import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { StorageImage } from '@/components/StorageMedia';
 import { PostTime } from "@/components/PageKit";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
@@ -195,6 +196,7 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <AuthorLink username={post.author_username} className="text-sm font-semibold" />
+            <EarlyMemberMark userId={post.user_id} />
             <PostTime iso={post.created_at} />
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>

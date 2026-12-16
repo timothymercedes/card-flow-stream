@@ -1332,3 +1332,9 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Smart Welcome and Daily Inspiration brought into the consolidated draft's Home heading (Dec 15 2026). The premium draft's separate Light/Dark setting was NOT brought in: this draft already has the newer Dark/Light/Auto theme in Appearance, and two theme systems would conflict; Owner informed.
 - [ ] At the approved release, after publishing: create the five-minute schedule for /api/public/hooks/live-tracking-sync (288 runs a day) and confirm the carrier service is in live mode on pullbidlive.com/admin/shipping-health.
 - [ ] Owner decision: PB Bazaar "CJ only" versus the Shopify catalogue sync (every 3 hours) and Shopify items at checkout that exist today.
+
+## Dec 16 additions
+- [x] Founder Account statement (balances, running balance, search, filters, details, PDF) — built; on-screen check behind the Owner staff code still to do by the Owner.
+- [x] Editing windows and pop-ups stay inside the screen (shared fix) — verified in a phone-sized browser; real iPhone/Android check by the Owner after publishing.
+- [x] Marketplace previous/next listing — verified in the browser on phone and desktop sizes.
+- [ ] Early Member badges: built and rehearsed (57 checks); waits on the Owner's approval to add the records and run scripts/early-members/open.ts.

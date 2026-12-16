@@ -1,3 +1,4 @@
+import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -246,6 +247,7 @@ function UserRow({ u, onOpen, subtitle }: { u: UserRow; onOpen: (username: strin
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-bold">@{u.username}</p>
+            <EarlyMemberMark userId={u.id} interactive={false} />
             {u.live_verified && <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-label="Verified" />}
             {u.seller_status === "approved" && <Store className="h-3.5 w-3.5 text-amber-500" aria-label="Seller" />}
           </div>

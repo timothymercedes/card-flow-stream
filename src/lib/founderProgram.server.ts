@@ -1,6 +1,7 @@
 // Server-only side of the Founder Program. Every record is unreachable from browsers; these functions read and act with the
 // service connection after checking who is asking. Owner-only steps are checked here and again inside the database.
 // Default OFF: while the program settings are off the database refuses joins, referrals, earnings and payouts by itself.
+import { buildStatement, easternTime, filterStatement, signedMoney, statementTotals, type CompanyLine, type StatementEntry } from "./founderStatement";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { identityLookupKey, personIdentity } from "./accountSecurity.server";
@@ -362,6 +363,39 @@ export async function ownerAccount(actor: string, f: AccountFilter) {
     funding: ((funding.data ?? []) as any[]).map((x) => ({ id: String(x.id), amountCents: n(x.amount_cents), providerRef: String(x.provider_ref), confirmedAt: String(x.confirmed_at), note: x.note ?? null })), asOf: new Date().toISOString() };
 }
 
+type StatementRow = StatementEntry & { founderName: string | null; founderUsername: string | null; founderNumber: number | null; orderNumber: string | null; saleCents: number | null; commissionCents: number | null;
+  commissionAtPaymentCents: number | null; shareBps: number | null; paidAt: string | null; seller: string | null; buyer: string | null; agreementVersion: number | null };
+/** Every entry of the company account in ledger order with the founder and the original sale beside it. Reads only; never posts. */
+async function statementRows(): Promise<{ rows: StatementRow[]; complete: boolean }> {
+  const led = await all<any>((a, b) => db.from("founder_ledger").select("seq,kind,from_bucket,to_bucket,amount_cents,reason,side,order_id,source_founder_id,transfer_id,provider_ref,created_at,row_hash").eq("account", "company").order("seq", { ascending: true }).range(a, b));
+  const entries = buildStatement(led.rows.map((l): CompanyLine => ({ seq: n(l.seq), kind: String(l.kind), from: l.from_bucket ?? null, to: l.to_bucket ?? null, amountCents: n(l.amount_cents), reason: String(l.reason ?? ""), side: l.side ?? null,
+    orderId: l.order_id ?? null, founderId: l.source_founder_id ?? null, transferId: l.transfer_id ?? null, providerRef: l.provider_ref ?? null, at: String(l.created_at), hash: String(l.row_hash ?? "") })));
+  const founderIds = uniq(entries.map((e) => e.founderId ?? "")), sales = await byIdOrders(uniq(entries.map((e) => e.orderId ?? "")));
+  const founders = await byId("founders", "user_id,founder_no,username_at_join", founderIds);
+  const people = await byId("profiles", "id,username,full_name", [...founderIds, ...[...sales.values()].flatMap((a) => [a.buyer_id, a.seller_id])]);
+  return { complete: led.complete, rows: entries.map((e) => {
+    const a = e.orderId ? sales.get(e.orderId) : null, f = e.founderId ? founders.get(e.founderId) : null, who = e.founderId ? people.get(e.founderId) : null;
+    return { ...e, founderName: who?.full_name ?? null, founderUsername: who?.username ?? f?.username_at_join ?? null, founderNumber: f ? n(f.founder_no) : null, orderNumber: a?.order_number ?? null,
+      saleCents: a ? n(a.merch_cents) : null, commissionCents: a ? n(a.final_commission_cents) : null, commissionAtPaymentCents: a ? n(a.commission_at_payment_cents) : null,
+      shareBps: a ? n(e.side === "buyer" ? a.buyer_bps : a.seller_bps) : null, paidAt: a?.paid_at ?? null, seller: a ? people.get(a.seller_id)?.username ?? null : null, buyer: a ? people.get(a.buyer_id)?.username ?? null : null,
+      agreementVersion: a ? (e.side === "buyer" ? a.buyer_agreement_version : a.seller_agreement_version) ?? null : null };
+  }) };
+}
+const statementWords = (e: StatementRow) => [e.founderName ?? "", e.founderUsername ?? "", e.founderNumber !== null ? `#${e.founderNumber}` : "", e.orderNumber ?? "", e.orderId ?? ""];
+/** The Founder Account as a statement, newest first. Owner only; the search and every filter run on the server and totals never depend on the filter. */
+export async function ownerStatement(actor: string, f: AccountFilter, type: string) {
+  if (!(await isOwner(actor))) return null;
+  if (!(await settings())) return { installed: false as const };
+  const all_ = await statementRows(), size = 25, page = Math.max(0, f.page);
+  const hit = filterStatement(all_.rows, { q: f.q, reason: f.reason, type, from: f.from, to: f.to, founderId: f.founderId }, statementWords).reverse();
+  const seen = new Map<string, { id: string; number: number | null; name: string | null; username: string | null }>();
+  for (const r of all_.rows) if (r.founderId && !seen.has(r.founderId)) seen.set(r.founderId, { id: r.founderId, number: r.founderNumber, name: r.founderName, username: r.founderUsername });
+  if (f.q.trim()) await log(actor, "search", "founder_statement", { length: f.q.trim().length });
+  return { installed: true as const, totals: statementTotals(all_.rows), complete: all_.complete, filtered: !!(f.q.trim() || f.reason || type || f.from || f.to || f.founderId), count: hit.length,
+    creditsCents: hit.reduce((a, r) => a + Math.max(0, r.amountCents), 0), debitsCents: hit.reduce((a, r) => a + Math.max(0, -r.amountCents), 0),
+    page, pages: Math.max(1, Math.ceil(hit.length / size)), rows: hit.slice(page * size, page * size + size), founders: [...seen.values()].sort((a, b) => (a.number ?? 0) - (b.number ?? 0)), asOf: new Date().toISOString() };
+}
+
 /** Switching any part of the program on needs the server release setting, which is only set after the legal, tax, funding and profitability gates are approved. */
 export const founderProgramReleased = () => process.env["FOUNDER_PROGRAM_RELEASED"] === "true";
 export async function ownerSetSettings(actor: string, patch: Record<string, boolean | number>, reason: string) {
@@ -465,13 +499,17 @@ async function accountDataset(actor: string, kind: "full_account" | "filtered_se
   if (!a || !a.installed) throw new Error("The Founder Account could not be read.");
   const c = await contributions(), rows = kind === "full_account" ? c.rows : filterContributions(c.rows, f), sub = sumBy(rows), p = a.position;
   const founderNo = new Map(c.rows.map((r) => [r.founderId, r.founderNumber]));
+  const st = await statementRows(), stRows = kind === "full_account" ? st.rows : filterStatement(st.rows, { q: f.q, reason: f.reason, type: "", from: f.from, to: f.to, founderId: f.founderId }, statementWords), tot = statementTotals(st.rows);
   return finish({ title: kind === "full_account" ? "PullBid Founder Account: full report" : "PullBid Founder Account: filtered search", kind, asOf: a.asOf,
     range: f.from || f.to ? `${f.from ?? "start"} to ${f.to ?? "today"}` : "All dates", confidentiality: "Confidential. Owner only. Company-owned savings are separate from money owed to founders.", filters: kind === "full_account" ? {} : { q: f.q, reason: f.reason, status: f.status, tier: f.tier, from: f.from, to: f.to, founderId: f.founderId, minCents: f.minCents, maxCents: f.maxCents },
     summary: [["Lifetime contributed (gross)", money(n(p["lifetime_gross_cents"]))], ["Lifetime reversed", money(n(p["lifetime_reversed_cents"]))], ["Lifetime net", money(n(p["lifetime_net_cents"]))], ["Provisional (not yet reconciled)", money(n(p["provisional_cents"]))],
       ["Reconciled and held", money(n(p["reconciled_cents"]))], ["Transferred to operating account", money(n(p["transferred_cents"]))], ["Emergency floor", money(n(p["floor_cents"]))], ["Free above the floor", money(n(p["free_cents"]))], ["Deficit", money(n(p["deficit_cents"]))],
       ["Owed to founders (separate liability)", money(n(p["founder_liabilities_cents"]))], ["Provider-confirmed funding", money(n(p["provider_funded_cents"]))], ["Ledger-only (unfunded)", money(n(p["unfunded_cents"]))],
-      ["Rows in this report", String(sub.count)], ["Subtotal of this report (net)", money(sub.netCents)], ["Records complete", c.complete ? "yes" : "no: most recent 20,000 only"]],
+["Account balance", money(tot.balanceCents)], ["Pending balance", money(tot.pendingCents)], ["Available balance", money(tot.availableCents)], ["Contributions this month (net, Eastern Time)", money(tot.monthContributedCents)], ["Statement entries in this report", String(stRows.length)],
+            ["Rows in this report", String(sub.count)], ["Subtotal of this report (net)", money(sub.netCents)], ["Records complete", c.complete ? "yes" : "no: most recent 20,000 only"]],
     sections: [
+      { name: "Account statement", columns: ["Reference", "Date (Eastern Time)", "Founder", "Username", "Founder #", "Reason", "Type", "Order", "Original commission", "Amount", "Pending", "Available", "Balance", "Status"],
+        rows: stRows.map((r) => [r.reference, easternTime(r.at), r.founderName ?? "", r.founderUsername ? `@${r.founderUsername}` : "", r.founderNumber ?? "", r.reasonLabel, r.typeLabel, r.orderNumber ?? r.orderId ?? "", r.commissionCents !== null ? money(r.commissionCents) : "", signedMoney(r.amountCents), money(r.pendingCents), money(r.availableCents), money(r.balanceCents), r.status]) },
       { name: "By original founder", columns: ["Founder #", "Founder", "Username", "Status", "Inactive since", "Reasons", "Sales", "Contributed", "Reversed", "Net", "Held", "Transferred", "After cutoff"], rows: groupByFounder(rows).map((g) => [g.founderNumber, g.name ?? "", g.username ?? g.usernameAtJoin ?? "", g.status, day(g.inactiveSince), g.reasons.join(", "), g.count, money(g.grossCents), money(g.reversedCents), money(g.netCents), money(g.heldCents), money(g.transferredCents), money(g.afterCutoffCents)]) },
       { name: "Contributions", columns: contributionCols, rows: rows.map(contributionRow) },
       { name: "Owner transfers", columns: ["Date", "Transfer", "Status", "Amount", "Reason", "Provider ref", "Free before", "Floor"], rows: a.transfers.map((t) => [day(t.at), t.id, t.status, money(t.amountCents), t.reason, t.providerRef ?? "", money(t.freeBeforeCents), money(t.floorCents)]) },
