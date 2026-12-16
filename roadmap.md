@@ -1337,4 +1337,4 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Founder Account statement (balances, running balance, search, filters, details, PDF) — built; on-screen check behind the Owner staff code still to do by the Owner.
 - [x] Editing windows and pop-ups stay inside the screen (shared fix) — verified in a phone-sized browser; real iPhone/Android check by the Owner after publishing.
 - [x] Marketplace previous/next listing — verified in the browser on phone and desktop sizes.
-- [ ] Early Member badges: built and rehearsed (57 checks); waits on the Owner's approval to add the records and run scripts/early-members/open.ts.
+- [x] Early Member badges: applied live with Owner approval Dec 16 2026; nine exclusions recorded and Original 50 #1-#8 assigned in exact registration order. Live badge reads verified; all 57 isolated checks and five app tests passed.

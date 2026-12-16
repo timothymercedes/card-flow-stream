@@ -5390,6 +5390,121 @@ export type Database = {
         }
         Relationships: []
       }
+      early_member_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          event: string
+          id: number
+          member_no: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          event: string
+          id?: number
+          member_no?: number | null
+          user_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          event?: string
+          id?: number
+          member_no?: number | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      early_member_exclusions: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          note: string | null
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          note?: string | null
+          reason: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          note?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      early_member_settings: {
+        Row: {
+          assigning: boolean
+          id: boolean
+          opened_at: string | null
+          opened_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigning?: boolean
+          id?: boolean
+          opened_at?: string | null
+          opened_by?: string | null
+        }
+        Update: {
+          assigning?: boolean
+          id?: boolean
+          opened_at?: string | null
+          opened_by?: string | null
+        }
+        Relationships: []
+      }
+      early_members: {
+        Row: {
+          assigned_at: string
+          basis: string
+          member_no: number
+          registered_at: string
+          revoked_at: string | null
+          revoked_by: string | null
+          revoked_reason: string | null
+          tier: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_at?: string
+          basis: string
+          member_no: number
+          registered_at: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          revoked_reason?: string | null
+          tier: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          basis?: string
+          member_no?: number
+          registered_at?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          revoked_reason?: string | null
+          tier?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -21207,6 +21322,32 @@ export type Database = {
       dm_receipts_pair: { Args: { _a: string; _b: string }; Returns: boolean }
       dm_unsend: { Args: { _id: string }; Returns: undefined }
       draw_giveaway_winner: { Args: { _giveaway_id: string }; Returns: Json }
+      early_member_assign: {
+        Args: { _basis?: string; _user: string }
+        Returns: number
+      }
+      early_member_badges: {
+        Args: { _ids: string[] }
+        Returns: {
+          member_no: number
+          tier: string
+          user_id: string
+        }[]
+      }
+      early_member_check: { Args: Record<PropertyKey, never>; Returns: number }
+      early_member_eligible: { Args: { _user: string }; Returns: boolean }
+      early_member_exclude: {
+        Args: { _actor: string; _note?: string; _reason: string; _user: string }
+        Returns: Json
+      }
+      early_member_is_owner: { Args: { _user: string }; Returns: boolean }
+      early_member_open: { Args: { _actor: string }; Returns: Json }
+      early_member_revoke: {
+        Args: { _actor: string; _member_no: number; _reason: string }
+        Returns: Json
+      }
+      early_member_tier: { Args: { _no: number }; Returns: string }
+      early_member_tier_name: { Args: { _tier: string }; Returns: string }
       edit_chat_group_message: {
         Args: { _content: string; _message_id: string }
         Returns: Json

@@ -1730,6 +1730,20 @@
       "when": 1797388353991,
       "tag": "0246_founder_enrollment",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1797392409616,
+      "tag": "0247_early_member_collection",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797392490521,
+      "tag": "0248_early_member_open_target_setting",
+      "breakpoints": true
     }
   ]
 }
