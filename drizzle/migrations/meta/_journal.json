@@ -1695,6 +1695,13 @@
       "when": 1797377361651,
       "tag": "0241_published_app_compatibility_bridge",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1797380269702,
+      "tag": "0242_live_checkout_settings_server_only",
+      "breakpoints": true
     }
   ]
 }
