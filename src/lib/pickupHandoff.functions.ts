@@ -20,5 +20,14 @@ export const confirmPickupHandoffFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { confirmPickupHandoff } = await import("./pickupHandoff.server");
-    return confirmPickupHandoff(supabaseAdmin, context.userId, data.orderId, data.code, Date.now());
+    const r = await confirmPickupHandoff(supabaseAdmin, context.userId, data.orderId, data.code, Date.now());
+    if (r.ok) {
+      const { data: o } = await (supabaseAdmin as any).from("orders").select("buyer_id,seller_id,order_number").eq("id", data.orderId).maybeSingle();
+      if (o?.buyer_id && o.seller_id === context.userId) {
+        const { sendEventEmail } = await import("./eventEmails.server");
+        await sendEventEmail(supabaseAdmin, o.buyer_id, "pickup", { eventId: `handover-${data.orderId}`, headline: "Your Local Pickup is complete", path: `/orders?pickup=${data.orderId}`,
+          detail: "The seller confirmed the handover with your pickup code. Open your order if anything was not as described.", ...(o.order_number ? { reference: String(o.order_number) } : {}) });
+      }
+    }
+    return r;
   });

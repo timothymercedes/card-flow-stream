@@ -1,6 +1,8 @@
+import { recordMediaReference } from './storageMedia';
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertStaffCodeUnlocked } from "./staffCode.server";
 import { mediaReference } from "./securityMediaPolicy";
 import { POST_PHOTO_BUCKET } from "./personalPostPhoto";
 import { notInDatabase } from "./personalPostRemoval.server";
@@ -11,6 +13,7 @@ import { ARCHIVE_PAGE_SIZE, RECORDED_FOLDERS, canOpenArchive, easternDayBounds, 
 async function archiveStaff(ctx: { supabase: any; userId: string }) {
   const active = await ctx.supabase.rpc("security_actor_active");
   if (active.error || active.data !== true) throw new Error("forbidden");
+  await assertStaffCodeUnlocked(ctx.supabase);
   const { data, error } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId);
   if (error || !canOpenArchive(((data ?? []) as { role: string }[]).map((r) => r.role))) throw new Error("forbidden");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -83,11 +86,7 @@ export const listAdminContentArchive = createServerFn({ method: "POST" })
       const people = [...new Set(rows.map((r) => r.user_id))];
       const { data: profs } = people.length ? await db.from("profiles").select("id,username").in("id", people) : { data: [] };
       const nameOf = new Map(((profs ?? []) as any[]).map((p) => [p.id, p.username as string]));
-      // Short-lived links to the staff-only copies; they stop working after five minutes.
-      const paths = rows.flatMap((r) => ((r.media ?? []) as any[]).map((m) => m.object_path as string));
-      const signed = paths.length ? await db.storage.from(POST_PHOTO_BUCKET).createSignedUrls(paths, 300) : { data: [] };
-      const urlOf = new Map(((signed.data ?? []) as any[]).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl as string]));
-      records = rows.map((r) => { const urls = ((r.media ?? []) as any[]).map((m) => urlOf.get(m.object_path)).filter(Boolean) as string[];
+      records = rows.map((r) => { const urls = ((r.media ?? []) as any[]).map((_m, i) => recordMediaReference("archive", r.id, String(i)));
         return { ...blank(data.folder, "post", r.id), author_id: r.user_id, author_username: nameOf.get(r.user_id) ?? null, content: r.caption, media_url: urls[0] ?? null, media_urls: urls,
           created_at: r.created_at, removed_at: r.removed_at, removed_by: r.removed_by === r.user_id ? "owner" : r.removed_by, comment_count: ((r.comments ?? []) as any[]).length }; });
     } else if (data.folder === "removed_stories") {

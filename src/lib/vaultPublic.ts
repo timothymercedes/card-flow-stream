@@ -1,3 +1,4 @@
+import { recordMediaReference } from './storageMedia';
 /**
  * What anyone other than the owner may see of a Vault item (pure, client-safe).
  * Only the fields named here ever leave the server for a visitor. What the owner paid, estimated or market
@@ -33,7 +34,7 @@ export function toPublicVaultItem(row: Record<string, unknown>, extra: { ownerNa
   if (!id || !ownerId || !name || row["is_sold"] === true || row["is_demo"] === true) return null;
   const graded = row["is_graded"] === true && str(row["grader"]);
   return {
-    id, ownerId, ownerName: extra.ownerName ?? null, name, imageUrl: https(row["image_url"]), category: str(row["category"]), condition: str(row["condition"]),
+    id, ownerId, ownerName: extra.ownerName ?? null, name, imageUrl: str(row["image_url"]) ? recordMediaReference("vault", id) : null, category: str(row["category"]), condition: str(row["condition"]),
     grade: graded ? `${str(row["grader"])}${str(row["grade"]) ? ` ${str(row["grade"])}` : ""}` : null,
     set: str(row["tcg_set"]), number: str(row["tcg_number"]), year: str(row["tcg_year"]), rarity: str(row["rarity"]), description: str(row["description"]),
     visibility: visibilityOf(row["visibility"]), acceptsOffers: row["accept_offers"] === true, acceptsTrades: row["accept_trades"] === true,

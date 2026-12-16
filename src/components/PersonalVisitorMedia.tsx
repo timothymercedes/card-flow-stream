@@ -1,3 +1,4 @@
+import { StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from 'react';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { supabase } from '@/integrations/supabase/client';
@@ -37,5 +38,5 @@ export function PersonalVisitorMedia({ id, kind, viewer }: { id: string; kind: s
     return () => { cancelled = true; ++generation; inFlight?.abort(); clear(); window.clearInterval(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [id, viewer, near]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{unavailable ? 'Media unavailable' : 'Loading media…'}</div>;
-  return kind === 'video' ? <video src={url} controls playsInline preload="metadata" className="pb-video" aria-label="Post video" /> : <PersonalPhotoViewer key={url} src={url} alt="Profile photograph" />;
+  return kind === 'video' ? <StorageVideo src={url} controls playsInline preload="metadata" className="pb-video" aria-label="Post video" /> : <PersonalPhotoViewer key={url} src={url} alt="Profile photograph" />;
 }

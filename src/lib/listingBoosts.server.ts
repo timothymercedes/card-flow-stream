@@ -1,6 +1,6 @@
 /** Signed payment notifications for listing boosts. Returns null for non-boost events. */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { createStripeClient } from "@/lib/stripe.server";
+import { createStripeClient } from "@/lib/paymentClients.server";
 
 export async function handleBoostStripeEvent(event: { id: string; type: string; livemode: boolean; data: { object: any } }, env: "sandbox" | "live"): Promise<Response | null> {
   const obj = event.data.object;

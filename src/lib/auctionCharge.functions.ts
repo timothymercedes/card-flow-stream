@@ -1,6 +1,6 @@
 import { livePlatformFeeCents, liveProcessingMode } from "@/lib/feePolicy";
 import { trustedCommissionRate } from "@/lib/marketplaceCommission";
-import { LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, liveFeeRules } from "@/lib/processingPolicy";
+import { liveFeeRules } from "@/lib/processingPolicy";
 /**
  * Auction-win auto-charge (Phase 3 + 3.1 stabilization).
  *
@@ -29,17 +29,16 @@ import { LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, liveFeeRules } from "
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import {
-  calculateFees,
-  LIVE_BUYER_FEE_THRESHOLD,
-  getStripe,
-} from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
+import { calculateFees, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
-import { LIVE_SALES_CLOSED_MESSAGE, liveSellerSalesOpen } from "./paymentConfirmation";
+import { LIVE_SALES_CLOSED_MESSAGE } from "./paymentConfirmation";
+import { sellerAccountTable, sellerSalesOpenHere } from "./sellerSalesGate.server";
 
 type ChargeResult =
   | { status: "paid"; paymentIntentId: string }
+  | { status: "authorized"; paymentIntentId: string }
   | { status: "processing"; paymentIntentId: string }
   | { status: "requires_action"; clientSecret: string; paymentIntentId: string }
   | { status: "failed"; message: string };
@@ -83,7 +82,7 @@ async function loadDefaultPaymentMethod(userId: string, overrideId?: string) {
 
 async function loadSellerStripe(sellerId: string) {
   const { data, error } = await supabaseAdmin
-    .from("stripe_accounts")
+    .from(sellerAccountTable())
     .select("stripe_account_id,charges_enabled,country")
     .eq("seller_id", sellerId)
     .maybeSingle();
@@ -144,8 +143,20 @@ async function performCharge(opts: {
   paymentMethodOverrideId?: string;
 }): Promise<ChargeResult> {
   const { orderId, userId, paymentMethodOverrideId } = opts;
+  const hubOrder = await supabaseAdmin.from("orders").select("listing_id,company_retail").eq("id", orderId).eq("buyer_id", userId).maybeSingle();
+  if (hubOrder.error || !hubOrder.data) throw new Error("Order not found");
+  const { assertPbHubOrdersOpen } = await import("./pbHubLaunch.server");
+  await assertPbHubOrdersOpen(supabaseAdmin, [hubOrder.data]);
+  // Smart Checkout on: a win gets a card hold captured at the end of the show. The direct charge below is never used then.
+  {
+    const smart = await import("./liveSmartCheckout.server");
+    if (await smart.smartCheckoutOn()) {
+      const { data: row } = await supabaseAdmin.from("orders").select("stream_id").eq("id", orderId).maybeSingle();
+      if (row?.stream_id) return smart.authorizeWin({ orderId, userId, paymentMethodRowId: paymentMethodOverrideId ?? null });
+    }
+  }
   // Stage 1: real live-show charges stay closed until the owner releases them.
-  if (!liveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"])) return { status: "failed", message: LIVE_SALES_CLOSED_MESSAGE };
+  if (!sellerSalesOpenHere()) return { status: "failed", message: LIVE_SALES_CLOSED_MESSAGE };
   const stripe = getStripe();
   const order = await loadOrderForCharge(orderId, userId);
 
@@ -171,6 +182,9 @@ async function performCharge(opts: {
 
   const pm = await loadDefaultPaymentMethod(userId, paymentMethodOverrideId);
   const seller = await loadSellerStripe(order.seller_id);
+  // Payout control: once released, only a seller whose account pays out on PullBid Live's request can take the sale.
+  try { const { assertSellerPayoutControlled } = await import("./payoutControl.server"); await assertSellerPayoutControlled(order.seller_id); }
+  catch (e) { return { status: "failed", message: (e as Error).message }; }
   await verifyBuyerPayment(stripe, pm.stripe_customer_id, pm.stripe_payment_method_id, userId);
   await verifyConnectOwner(stripe, seller.stripe_account_id, order.seller_id);
 
@@ -227,10 +241,12 @@ async function performCharge(opts: {
     feeIndex = await liveTransactionIndex(supabaseAdmin, userId, order.stream_id);
   }
   let feeSplitMode: "buyer" | "seller_absorbed" = "buyer";
+  let buyerProcessingCapRate: number | undefined;
   if (order.stream_id && feeIndex != null) {
     // Earlier rule until the owner releases the Smart Checkout fee rules; then no platform fee on any Live
     // payment and buyer-paid processing only where the buyer's card and location allow it.
-    const released = feeRulesReleased(process.env[LIVE_FEE_RULES_RELEASE_SETTING]);
+    const { liveFeeRulesReleasedHere } = await import("@/lib/liveOfferPayment.server");
+    const released = liveFeeRulesReleasedHere();
     const funding = released
       ? await stripe.paymentMethods.retrieve(pm.stripe_payment_method_id).then((m) => m.card?.funding ?? null).catch(() => null)
       : null;
@@ -240,7 +256,14 @@ async function performCharge(opts: {
     });
     feeSplitMode = rules.mode;
     platformFeeOverride = rules.platformFeeCents;
+    buyerProcessingCapRate = rules.buyerProcessingCapRate;
   }
+
+  // Tax — computed via swappable provider (state table today, Stripe Tax later).
+  // Shipping is included in the auction amount on this path (order.amount
+  // is the total bid; shipping is stored separately as shipping_amount).
+  const tax = await quoteTax({ itemCents, shippingCents, buyerCountry, buyerState, sellerId: order.seller_id });
+  const taxCents = tax.taxCents;
 
   const commissionRate = trustedCommissionRate(order.commission_rate);
   const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
@@ -252,16 +275,13 @@ async function performCharge(opts: {
     commissionRate,
     commissionCentsOverride: commissionByOrder.get(order.id) ?? 0,
     feeSplitMode,
+    // Processing is worked out on the whole charge (item, shipping and sales tax), fixed fee once.
+    extraChargeCents: shippingCents + taxCents,
+    ...(buyerProcessingCapRate != null ? { buyerProcessingCapRate } : {}),
   });
   const feeAbsorbedBy: "buyer" | "seller" = fees.buyerProcessingFee > 0 ? "buyer" : "seller";
   const commissionCents = fees.commissionCents;
   const sellerPayoutCents = fees.sellerNet;
-
-  // Tax — computed via swappable provider (state table today, Stripe Tax later).
-  // Shipping is included in the auction amount on this path (order.amount
-  // is the total bid; shipping is stored separately as shipping_amount).
-  const tax = await quoteTax({ itemCents, shippingCents, buyerCountry, buyerState, sellerId: order.seller_id });
-  const taxCents = tax.taxCents;
 
   // Tax flows on TOP of buyerTotal and into application_fee_amount —
   // platform collects it (marketplace facilitator) and remits separately.
@@ -295,6 +315,7 @@ async function performCharge(opts: {
         processing_fee_cents: String(fees.processingFee),
         buyer_processing_fee_cents: String(fees.buyerProcessingFee),
         seller_processing_fee_cents: String(fees.sellerProcessingFee),
+        company_processing_fee_cents: String(fees.companyProcessingFee),
         fee_split_mode: fees.feeSplitMode,
         intl_fee_cents: String(fees.intlFee),
         seller_payout_cents: String(sellerPayoutCents),

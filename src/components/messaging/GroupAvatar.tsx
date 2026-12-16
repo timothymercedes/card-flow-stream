@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, Trash2, Users } from "lucide-react";
@@ -14,7 +15,7 @@ import { uploadMessageFile, useMessageMedia } from "./media";
 export function GroupAvatar({ groupId, picturePath, name, size = "md" }: { groupId: string; picturePath: string | null | undefined; name: string; size?: "sm" | "md" | "lg" }) {
   const { url } = useMessageMedia(picturePath ? groupId : null, "group-picture", !!picturePath, picturePath ?? null);
   const box = size === "lg" ? "h-20 w-20" : size === "sm" ? "h-9 w-9" : "h-10 w-10";
-  if (picturePath && url) return <img src={url} alt={tx("{{label}} group picture", { label: name })} data-testid="group-picture" className={`${box} shrink-0 rounded-full object-cover ring-1 ring-gold/40`} />;
+  if (picturePath && url) return <StorageImage src={url} alt={tx("{{label}} group picture", { label: name })} data-testid="group-picture" className={`${box} shrink-0 rounded-full object-cover ring-1 ring-gold/40`} />;
   return <span className={`${box} flex shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/30`}><Users className={size === "lg" ? "h-8 w-8" : "h-5 w-5"} aria-hidden="true" /></span>;
 }
 

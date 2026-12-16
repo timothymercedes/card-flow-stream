@@ -97,7 +97,7 @@ export async function recordSessionSignal(s: SignalInput) {
 }
 
 /** Protected identity keys for a person: verified phone, normalised email, payout account. */
-async function identityKeys(userId: string): Promise<{ keys: string[]; verified: boolean; username: string | null }> {
+async function identityKeys(userId: string): Promise<{ keys: string[]; username: string | null }> {
   const { data: p } = await db.from("profiles").select("username,phone,phone_verified,stripe_account_id").eq("id", userId).maybeSingle();
   if (!p) throw new Error("user_not_found");
   const keys: string[] = [];
@@ -106,7 +106,7 @@ async function identityKeys(userId: string): Promise<{ keys: string[]; verified:
   const { data: u } = await db.auth.admin.getUserById(userId);
   const email = u?.user?.email_confirmed_at ? u.user.email : null;
   if (email) keys.push(`email:${protectId("email", normalizeEmail(email))}`);
-  return { keys, verified: !!(p.phone_verified || p.stripe_account_id), username: p.username ?? null };
+  return { keys, username: p.username ?? null };
 }
 
 async function promoLog(enrollmentId: string | null, userId: string | null, actorId: string, action: string, note: string | null, details: Record<string, unknown> = {}) {
@@ -122,14 +122,39 @@ async function resolveUser(term: string): Promise<string> {
   return data.id as string;
 }
 
-/** Enroll a verified seller. Any shared identity key with an existing enrollment blocks it and opens a review. */
+/** Accounts staff confirmed belong to the same person as `userId`. */
+async function confirmedLinkedAccounts(userId: string): Promise<string[]> {
+  const { data } = await db.from("account_link_reviews").select("user_a,user_b").eq("status", "confirmed_duplicate").or(`user_a.eq.${userId},user_b.eq.${userId}`).limit(50);
+  return [...new Set(((data ?? []) as any[]).map((r) => (r.user_a === userId ? r.user_b : r.user_a) as string).filter((x) => x && x !== userId))];
+}
+
+/** Why the database would refuse to start the promotion for this seller; empty when they qualify. */
+async function promoBlockers(userId: string | null, linked: string[]): Promise<string[]> {
+  if (!userId) return ["no_account"];
+  const { data, error } = await db.rpc("intro_promo_eligibility", { _user_id: userId, _linked: linked });
+  if (error) throw new Error("eligibility_check_failed");
+  return (data ?? []) as string[];
+}
+
+/**
+ * Enroll a new seller: approved, identity verified, payout setup complete, no earlier successful sale.
+ * Accounts already confirmed as the same person are recorded with it and their identity keys are included,
+ * so any shared identity with an existing enrollment blocks it and opens a review.
+ */
 export async function enrollSeller(adminId: string, userTerm: string, note: string) {
   await assertOwnerOrAdmin(adminId);
   const userId = await resolveUser(userTerm);
-  const { keys, verified } = await identityKeys(userId);
-  if (!verified) return { ok: false as const, reason: "not_verified" as const };
-  const { data: byUser } = await db.from("promotion_enrollments").select("id").eq("program", "intro_3pct").or(`user_id.eq.${userId},linked_user_ids.cs.{${userId}}`).limit(1);
-  const { data: byKey } = keys.length ? await db.from("promotion_enrollments").select("id,user_id").eq("program", "intro_3pct").overlaps("identity_keys", keys).limit(5) : { data: [] };
+  const own = await identityKeys(userId);
+  const linked = await confirmedLinkedAccounts(userId);
+  const keys = new Set(own.keys);
+  for (const other of linked) {
+    const k = await identityKeys(other).catch(() => null);
+    for (const key of k?.keys ?? []) keys.add(key);
+  }
+  const allKeys = [...keys];
+  const everyone = [userId, ...linked];
+  const { data: byUser } = await db.from("promotion_enrollments").select("id").eq("program", "intro_3pct").or(everyone.map((id) => `user_id.eq.${id},linked_user_ids.cs.{${id}}`).join(",")).limit(1);
+  const { data: byKey } = allKeys.length ? await db.from("promotion_enrollments").select("id,user_id").eq("program", "intro_3pct").overlaps("identity_keys", allKeys).limit(5) : { data: [] };
   const existing = [...(byUser ?? []), ...(byKey ?? [])][0];
   if (existing) {
     const other = (byKey ?? []).find((e: any) => e.user_id && e.user_id !== userId)?.user_id as string | undefined;
@@ -138,9 +163,19 @@ export async function enrollSeller(adminId: string, userTerm: string, note: stri
     await promoLog(existing.id, userId, adminId, "duplicate_blocked", note);
     return { ok: false as const, reason: "already_enrolled" as const };
   }
-  const { data: row, error } = await db.from("promotion_enrollments").insert({ user_id: userId, identity_keys: keys, status: "eligible", cap_cents: INTRO_PROMO_CAP_CENTS, created_by: adminId, note }).select("id").single();
+  const blockers = await promoBlockers(userId, linked);
+  if (blockers.length) {
+    await promoLog(null, userId, adminId, "enrollment_refused", note, { blockers });
+    return { ok: false as const, reason: "not_qualified" as const, blockers };
+  }
+  const { data: row, error } = await db.from("promotion_enrollments").insert({ user_id: userId, linked_user_ids: linked, identity_keys: allKeys, status: "eligible", cap_cents: INTRO_PROMO_CAP_CENTS, created_by: adminId, note }).select("id").single();
+  // The database refuses a second enrollment for the same seller (0200); that is the answer even when two staff enroll at once.
+  if (error?.code === "23505") {
+    await event(userId, "duplicate_promotion_attempt", "medium", { refused_by: "database" });
+    return { ok: false as const, reason: "already_enrolled" as const };
+  }
   if (error) throw new Error("enroll_failed");
-  await promoLog(row.id, userId, adminId, "enrolled", note);
+  await promoLog(row.id, userId, adminId, "enrolled", note, { linked_accounts: linked.length });
   return { ok: true as const, id: row.id as string };
 }
 
@@ -152,10 +187,37 @@ export function promotionReleased(): boolean {
 export async function activateEnrollment(adminId: string, id: string, note: string) {
   await assertOwnerOrAdmin(adminId);
   if (!promotionReleased()) return { ok: false as const, reason: "not_released" as const };
-  const { data: e } = await db.from("promotion_enrollments").select("id,user_id,status").eq("id", id).maybeSingle();
+  const { data: e } = await db.from("promotion_enrollments").select("id,user_id,status,identity_keys,linked_user_ids").eq("id", id).maybeSingle();
   if (!e || e.status !== "eligible") return { ok: false as const, reason: "not_eligible" as const };
+  // Keep the identity history current: details verified since enrollment are added, never removed.
+  if (e.user_id) {
+    const known = new Set<string>((e.identity_keys ?? []) as string[]);
+    const linked = new Set<string>((e.linked_user_ids ?? []) as string[]);
+    const before = known.size + linked.size;
+    for (const other of await confirmedLinkedAccounts(e.user_id)) linked.add(other);
+    for (const who of [e.user_id as string, ...linked]) for (const key of (await identityKeys(who).catch(() => null))?.keys ?? []) known.add(key);
+    if (known.size + linked.size !== before) {
+      const upd = await db.from("promotion_enrollments").update({ identity_keys: [...known], linked_user_ids: [...linked] }).eq("id", id);
+      if (upd.error?.code === "23505") {
+        await event(e.user_id, "duplicate_promotion_attempt", "medium", { enrollment_id: id, refused_by: "database", at: "activation" });
+        await promoLog(id, e.user_id, adminId, "duplicate_blocked", note);
+        return { ok: false as const, reason: "already_enrolled" as const };
+      }
+      if (upd.error) throw new Error("activate_failed");
+      e.linked_user_ids = [...linked];
+    }
+  }
+  const blockers = await promoBlockers(e.user_id, (e.linked_user_ids ?? []) as string[]);
+  if (blockers.length) {
+    await promoLog(id, e.user_id, adminId, "activation_refused", note, { blockers });
+    return { ok: false as const, reason: "not_qualified" as const, blockers };
+  }
   const at = new Date();
-  await db.from("promotion_enrollments").update({ status: "active", activated_at: at.toISOString(), expires_at: promoExpiresAt(at).toISOString(), activated_by: adminId }).eq("id", id).eq("status", "eligible");
+  const started = await db.from("promotion_enrollments").update({ status: "active", activated_at: at.toISOString(), expires_at: promoExpiresAt(at).toISOString(), activated_by: adminId }).eq("id", id).eq("status", "eligible").select("id");
+  // The database repeats the same checks (0201) and has the final say.
+  if (started.error?.code === "23514") return { ok: false as const, reason: "not_qualified" as const, blockers: await promoBlockers(e.user_id, (e.linked_user_ids ?? []) as string[]) };
+  if (started.error) throw new Error("activate_failed");
+  if (!started.data?.length) return { ok: false as const, reason: "not_eligible" as const };
   await promoLog(id, e.user_id, adminId, "activated", note);
   return { ok: true as const };
 }
@@ -221,4 +283,20 @@ export async function promotionOverview(adminId: string): Promise<PromotionOverv
     events: (evs.data ?? []).map((e: any) => ({ id: e.id as string, username: n.get(e.user_id) ?? null, event: e.event as string, level: e.risk_level as string, country: (e.details?.country ?? e.details?.to ?? null) as string | null, status: e.status as string, note: e.resolution_note as string | null, createdAt: e.created_at as string })),
     history: (hist.data ?? []).map((h: any) => ({ id: h.id as string, action: h.action as string, username: n.get(h.user_id) ?? null, actor: n.get(h.actor_id) ?? null, note: h.note as string | null, createdAt: h.created_at as string })),
   };
+}
+
+/** A person's protected identity keys (their own and those of accounts confirmed as theirs) and those linked accounts. Used for "one per person" checks; raw identifiers are never returned. */
+export async function personIdentity(userId: string): Promise<{ keys: string[]; linked: string[] }> {
+  const own = await identityKeys(userId);
+  const linked = await confirmedLinkedAccounts(userId);
+  const keys = new Set(own.keys);
+  for (const other of linked) {
+    const k = await identityKeys(other).catch(() => null);
+    for (const key of k?.keys ?? []) keys.add(key);
+  }
+  return { keys: [...keys], linked };
+}
+/** The protected key an exact email or phone would have, for an authorised lookup that never stores or returns the value itself. */
+export function identityLookupKey(kind: "email" | "phone", value: string): string {
+  return `${kind}:${protectId(kind, kind === "email" ? normalizeEmail(value) : normalizePhone(value))}`;
 }

@@ -1,21 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { signBetaCookie } from "@/server/betaToken.server";
+
+const admissionInput = z.object({ password: z.string().max(256).optional(), code: z.string().max(64).optional() }).strict();
 
 
 export const Route = createFileRoute("/api/public/beta-verify")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let body: { password?: string; code?: string } = {};
+        let body: z.infer<typeof admissionInput>;
         try {
-          body = await request.json();
+          body = admissionInput.parse(await request.json());
         } catch {
           return new Response("Bad request", { status: 400 });
         }
         const password = (body.password || "").trim();
         const code = (body.code || "").trim().toUpperCase();
-        const expected = process.env.BETA_PASSWORD || "";
+        const expected = process.env["BETA_PASSWORD"] || "";
 
         // Password path
         if (password && expected && password === expected) {
@@ -28,29 +31,16 @@ export const Route = createFileRoute("/api/public/beta-verify")({
           });
         }
 
-        // Invite code path
+        // One conditional database update decides capacity and redemption atomically.
+        // A code at its limit cannot be re-used for another browser or account.
         if (code) {
-          const { data: invite } = await supabaseAdmin
-            .from("beta_invites")
-            .select("id, max_uses, use_count, active")
-            .eq("code", code)
-            .maybeSingle();
-          // Already-redeemed active codes re-admit their tester (needed after the signed-cookie change);
-          // only unused capacity is counted, and deactivating the code revokes access.
-          const fresh = !!invite && invite.use_count < invite.max_uses;
-          if (invite && invite.active && (fresh || invite.use_count > 0)) {
-            if (fresh) await supabaseAdmin
-              .from("beta_invites")
-              .update({
-                use_count: invite.use_count + 1,
-                last_used_at: new Date().toISOString(),
-              })
-              .eq("id", invite.id);
+          const { data: inviteId, error } = await supabaseAdmin.rpc("redeem_beta_invite", { _code: code });
+          if (!error && inviteId) {
             return new Response(JSON.stringify({ ok: true, via: "code" }), {
               status: 200,
               headers: {
                 "Content-Type": "application/json",
-                "Set-Cookie": (await signBetaCookie({ via: "code", inviteId: invite.id })) ?? "",
+                "Set-Cookie": (await signBetaCookie({ via: "code", inviteId })) ?? "",
               },
             });
           }

@@ -139,6 +139,7 @@ function PickupProtectionCenter() {
     <AppShell>
       <section className="mx-auto max-w-7xl space-y-5 px-4 py-6">
         <Link to="/admin" className="text-sm text-primary">Administration</Link>
+        <Link to="/admin/pickup-safety" className="ml-4 text-sm font-semibold text-gold">Safety Center (Safe Exit)</Link>
         <PageTitle icon={ShieldCheck} tone="gold" title="Pickup Protection Center" subtitle="Every report is decided by a person. Confirming a no-show applies the approved penalty; nothing is automatic." />
         {!user ? <EmptyPanel title={loading ? "Loading…" : "Sign in as the Owner or an Admin"} />
           : data === null ? <p role="alert" className="pb-panel p-6 text-sm">The Pickup Protection Center is available to the Owner and Admins only.</p>

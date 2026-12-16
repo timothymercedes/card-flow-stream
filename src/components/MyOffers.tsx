@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * MyOffers — buyer-side list of active/recent offers.
  *
@@ -26,6 +27,8 @@ import {
 } from "@/lib/offers.functions";
 import { OfferCountdown } from "@/components/OfferCountdown";
 import { CounterOfferDialog } from "@/components/CounterOfferDialog";
+import { OfferPriceLines } from "@/components/OfferPriceLines";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export function MyOffers() {
   const { user } = useAuth();
@@ -33,6 +36,8 @@ export function MyOffers() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [counterFor, setCounterFor] = useState<any | null>(null);
+  const [acceptFor, setAcceptFor] = useState<any | null>(null);
+  const [acceptTotal, setAcceptTotal] = useState<number | null>(null);
 
   const doCancel = useServerFn(cancelOffer);
   const doAccept = useServerFn(buyerAcceptCounter);
@@ -95,7 +100,7 @@ export function MyOffers() {
           <div key={r.id} className="rounded-lg border bg-card p-2.5 space-y-2">
             <div className="flex items-center gap-3">
               {aq?.image_url ? (
-                <img src={aq.image_url} alt="" className="h-12 w-12 rounded object-cover" />
+                <StorageImage src={aq.image_url} alt="" className="h-12 w-12 rounded object-cover" />
               ) : (
                 <div className="h-12 w-12 rounded bg-muted" />
               )}
@@ -164,7 +169,7 @@ export function MyOffers() {
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() => wrap(r.id, () => doAccept({ data: { offerId: r.id } }), "Counter accepted — payment captured")}
+                  onClick={() => { setAcceptTotal(null); setAcceptFor(r); }}
                   disabled={busy === r.id}
                 >
                   {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="h-3 w-3 mr-1" /> Accept ${Number(r.counter_amount).toFixed(2)}</>}
@@ -175,6 +180,33 @@ export function MyOffers() {
         );
       })}
 
+      {acceptFor && (
+        <Dialog open onOpenChange={(o) => { if (!o) setAcceptFor(null); }}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-base">Accept ${Number(acceptFor.counter_amount).toFixed(2)} for {acceptFor.auction_queue?.title || "this item"}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <OfferPriceLines queueItemId={acceptFor.queue_item_id} amount={Number(acceptFor.counter_amount)} onTotal={setAcceptTotal} />
+              <p className="text-xs text-muted-foreground">Accepting charges your saved card this total now. Your earlier hold is released.</p>
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setAcceptFor(null)}>Cancel</Button>
+                <Button
+                  disabled={acceptTotal == null || busy === acceptFor.id}
+                  onClick={() => {
+                    const id = acceptFor.id; const total = acceptTotal ?? undefined;
+                    setAcceptFor(null);
+                    wrap(id, () => doAccept({ data: { offerId: id, expectedTotalCents: total } }), "Counter accepted — payment captured");
+                  }}
+                >
+                  {acceptTotal != null ? `Pay $${(acceptTotal / 100).toFixed(2)}` : "Working out the price…"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
       {counterFor && (
         <CounterOfferDialog
           open={!!counterFor}
@@ -183,10 +215,11 @@ export function MyOffers() {
           currentAmount={Number(counterFor.counter_amount ?? counterFor.amount)}
           minAmount={counterFor.auction_queue?.min_offer ?? undefined}
           side="buyer"
+          priceForQueueItemId={counterFor.queue_item_id}
           busy={busy === counterFor.id}
-          onSubmit={(amt, hours) => {
+          onSubmit={(amt, hours, totalCents) => {
             const id = counterFor.id;
-            wrap(id, () => doCounter({ data: { offerId: id, newAmount: amt, expiresInHours: hours } }), "Counter sent");
+            wrap(id, () => doCounter({ data: { offerId: id, newAmount: amt, expiresInHours: hours, expectedTotalCents: totalCents } }), "Counter sent");
             setCounterFor(null);
           }}
         />

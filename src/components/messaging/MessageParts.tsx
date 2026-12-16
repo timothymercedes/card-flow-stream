@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 // Shared pieces for private and group conversations: the compact time/delivery mark inside a bubble with its
 // small information popover, day separators, the right-click / press-and-hold action menu, Delete for me,
 // Forward and pasted-photo preview. Limits and permissions are decided by the database; see messageRules.ts.
@@ -190,7 +191,7 @@ export function PastedPhoto({ file, busy, onSend, onCancel }: { file: File; busy
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   return (
     <div data-testid="pasted-photo" className="mb-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted p-2 text-xs">
-      <img src={url} alt={tx("Pasted photo preview")} className="h-14 w-14 rounded-md object-cover" />
+      <StorageImage src={url} alt={tx("Pasted photo preview")} className="h-14 w-14 rounded-md object-cover" />
       <span className="min-w-0"><span className="block truncate font-semibold">{tx("Pasted photo")}</span><span className="text-muted-foreground">{tx("Send it, or remove it to keep typing.")}</span></span>
       <span className="flex items-center gap-1">
         <button type="button" onClick={onSend} disabled={busy} className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50">{tx("Send photo")}</button>
@@ -269,7 +270,7 @@ export function ForwardDialog({ userId, username, text, onClose }: { userId: str
           {people.map((t) => (
             <button key={t.uid} type="button" disabled={!!busy} onClick={() => void toPerson(t)} className={row}>
               <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-xs font-bold text-primary">
-                {t.profile?.avatar_url ? <img src={t.profile.avatar_url} alt="" className="h-full w-full object-cover" /> : String(t.profile?.username?.[0] ?? "U").toUpperCase()}
+                {t.profile?.avatar_url ? <StorageImage src={t.profile.avatar_url} alt="" className="h-full w-full object-cover" /> : String(t.profile?.username?.[0] ?? "U").toUpperCase()}
               </span>
               <span className="min-w-0 truncate text-sm font-semibold">@{t.profile?.username ?? "user"}</span>
             </button>

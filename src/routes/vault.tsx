@@ -1,3 +1,5 @@
+import { recordMediaReference } from '@/lib/storageMedia';
+import { StorageImage } from '@/components/StorageMedia';
 import { VaultBulkOffers } from "@/components/VaultBulkOffers";
 import { storedCategory } from "@/lib/homeHeroLinks";
 import { classifyShipItem } from "@/lib/shippingRules";
@@ -934,7 +936,7 @@ function Vault() {
     const { error } = await supabase.from("vault_settings").upsert({ user_id: user.id, visibility: v, updated_at: new Date().toISOString() });
     setSavingVis(false);
     if (error) toast.error(error.message);
-    else toast.success(v === "private" ? "Vault is private" : `Vault visible to ${v}`);
+    else { window.dispatchEvent(new Event("pb:media-permissions-changed")); toast.success(v === "private" ? "Vault is private" : `Vault visible to ${v}`); }
   }
 
   // "Wrong Match" / "Fix match" → open the visual matcher instead of forcing
@@ -2235,12 +2237,12 @@ function Vault() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <p className="text-[10px] text-muted-foreground">Front photo</p>
-                {imageUrl && <img src={imageUrl} className="mt-1 h-24 w-full rounded-lg object-cover" alt="" />}
+                {imageUrl && <StorageImage src={imageUrl} className="mt-1 h-24 w-full rounded-lg object-cover" alt="" />}
                 <input type="file" accept="image/*" onChange={(e) => handleFile(e, setImageUrl)} className="mt-1 block w-full text-[10px]" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground">Back photo</p>
-                {backImageUrl && <img src={backImageUrl} className="mt-1 h-24 w-full rounded-lg object-cover" alt="" />}
+                {backImageUrl && <StorageImage src={backImageUrl} className="mt-1 h-24 w-full rounded-lg object-cover" alt="" />}
                 <input type="file" accept="image/*" onChange={(e) => handleFile(e, setBackImageUrl)} className="mt-1 block w-full text-[10px]" />
               </div>
             </div>
@@ -2284,7 +2286,7 @@ function Vault() {
                       title={`${a.name}${a.set ? ` · ${a.set}` : ""}${a.number ? ` · #${a.number}` : ""}`}
                     >
                       {a.image ? (
-                        <img src={a.image} alt={a.name} className="h-24 w-16 object-cover" loading="lazy" />
+                        <StorageImage src={a.image} alt={a.name} className="h-24 w-16 object-cover" loading="lazy" />
                       ) : (
                         <div className="flex h-24 w-16 items-center justify-center bg-muted text-[9px] text-muted-foreground">No img</div>
                       )}
@@ -2437,7 +2439,7 @@ function Vault() {
               return (
                 <button key={c.id} onClick={() => setActionFor(c)} className="flex items-center gap-3 overflow-hidden pb-panel p-2 text-left active:scale-[0.99]">
                   <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {displayImage(c) ? <img src={displayImage(c)} loading="lazy" decoding="async" className="h-full w-full object-cover" alt={c.name} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}{isAiVisual(c) && <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1 text-[9px] font-bold text-foreground">AI visual</span>}
+                    {displayImage(c) ? <StorageImage src={recordMediaReference("vault",c.id, c.ai_image_url === displayImage(c) ? "ai_image_url" : "image_url")} loading="lazy" decoding="async" className="h-full w-full object-cover" alt={c.name} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}{isAiVisual(c) && <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1 text-[9px] font-bold text-foreground">AI visual</span>}
                   </div>
                   <span title={`${confidenceTier(c.confidence_score).label} confidence`} className={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${confidenceTier(c.confidence_score).dot}`} />
                   <div className="min-w-0 flex-1">
@@ -2463,7 +2465,7 @@ function Vault() {
             return (
               <button key={c.id} onClick={() => setActionFor(c)} className="overflow-hidden rounded-xl bg-card text-left active:scale-[0.98]">
                 <div className="relative aspect-square bg-muted">
-                  {displayImage(c) ? <img src={displayImage(c)} loading="lazy" decoding="async" className="h-full w-full object-cover" alt={c.name} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}{isAiVisual(c) && <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1 text-[9px] font-bold text-foreground">AI visual</span>}
+                  {displayImage(c) ? <StorageImage src={recordMediaReference("vault",c.id, c.ai_image_url === displayImage(c) ? "ai_image_url" : "image_url")} loading="lazy" decoding="async" className="h-full w-full object-cover" alt={c.name} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}{isAiVisual(c) && <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1 text-[9px] font-bold text-foreground">AI visual</span>}
                   <span title={`${confidenceTier(c.confidence_score).label} confidence`} className={`absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-black/40 ${confidenceTier(c.confidence_score).dot}`} />
                   <span className="absolute left-1.5 top-1.5 flex flex-col items-start gap-0.5">
                     {(c as any).listed_listing_id && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[8px] font-black uppercase text-primary-foreground">For sale</span>}
@@ -2579,7 +2581,7 @@ function Vault() {
                       </div>
                       <div className="relative">
                         {url
-                          ? <img src={url} className="aspect-[3/4] w-full rounded-lg object-cover" alt={actionFor.name} />
+                          ? <StorageImage src={url} className="aspect-[3/4] w-full rounded-lg object-cover" alt={actionFor.name} />
                           : <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg bg-muted text-[10px] text-muted-foreground">No photo</div>}
                         {parseVariant(actionFor.description).edition === "1st Edition" ? (
                           <span className="absolute bottom-2 left-2 rounded-md border border-yellow-300/80 bg-black/85 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-yellow-300 shadow-lg">1st Edition</span>
@@ -2594,7 +2596,7 @@ function Vault() {
               <div>
                 <p className="mb-1 text-[10px] uppercase text-muted-foreground">Back</p>
                 {actionFor.back_image_url
-                  ? <img src={actionFor.back_image_url} className="aspect-[3/4] w-full rounded-lg object-cover" alt="" />
+                  ? <StorageImage src={actionFor.back_image_url} className="aspect-[3/4] w-full rounded-lg object-cover" alt="" />
                   : <div className="flex aspect-[3/4] w-full items-center justify-center rounded-lg bg-muted text-center text-[10px] text-muted-foreground">No back photo<br/>(needed to sell)</div>}
               </div>
             </div>
@@ -2962,7 +2964,7 @@ function Vault() {
               <div><p className="font-bold">Edit card</p>{lockLabel(editing.id)}</div>
               <button onClick={() => setEditing(null)}><X className="h-4 w-4" /></button>
             </div>
-            {editing.image_url && <img src={editing.image_url} className="mx-auto h-32 rounded-lg object-cover" alt="" />}
+            {editing.image_url && <StorageImage src={editing.image_url} className="mx-auto h-32 rounded-lg object-cover" alt="" />}
             {/* Re-open the visual matcher for ANY saved card — even verified ones —
                 so the user can fix a wrong image / set / rarity / variant / price. */}
             <button

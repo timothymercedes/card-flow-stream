@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
@@ -194,7 +195,7 @@ export function AuctionQueuePanel({
     setVaultOpen(true);
     setVaultLoading(true);
     const { data } = await readOwnVault<any[]>(supabase, (src) => src
-      .select(`id, name, estimated_value, tcg_set, tcg_number, ${VAULT_PHOTO_COLUMNS}`)
+      .select(`id, name, estimated_value, tcg_set, tcg_number, created_at, ${VAULT_PHOTO_COLUMNS}`)
       .eq("user_id", hostId)
       .eq("status", "available")
       .order("created_at", { ascending: false })
@@ -481,7 +482,7 @@ export function AuctionQueuePanel({
                             {picked && <Check className="h-3 w-3" />}
                           </span>
                           {v.image_url
-                            ? <img src={v.image_url} alt="" className="h-10 w-10 rounded object-cover" />
+                            ? <StorageImage src={v.image_url} alt="" className="h-10 w-10 rounded object-cover" />
                             : <div className="h-10 w-10 rounded bg-white/10" />}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[12px] font-bold text-white">{v.name}</p>
@@ -529,7 +530,7 @@ export function AuctionQueuePanel({
             <button key={l.id} onClick={() => importListing(l)}
               className="flex w-full items-center gap-2 rounded-md bg-white/5 p-1.5 text-left hover:bg-white/10">
               {l.image_url
-                ? <img src={l.image_url} alt="" className="h-8 w-8 rounded object-cover" />
+                ? <StorageImage src={l.image_url} alt="" className="h-8 w-8 rounded object-cover" />
                 : <div className="h-8 w-8 rounded bg-white/10" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-bold">{l.title}</p>
@@ -681,7 +682,7 @@ export function AuctionQueuePanel({
         return (
           <div key={it.id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2">
             {it.image_url
-              ? <img src={it.image_url} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
+              ? <StorageImage src={it.image_url} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
               : <span className="grid h-10 w-10 shrink-0 place-items-center rounded bg-white/10 text-[11px] font-extrabold text-amber-300">#{i + 1}</span>}
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold">

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * ReviewCard — rich review row with sub-ratings, verified badges,
  * seller/buyer response thread, and a Respond composer for the seller.
@@ -139,7 +140,7 @@ export function ReviewCard({
       {!!review.photo_urls?.length && (
         <div className="mt-1.5 flex gap-1 overflow-x-auto">
           {review.photo_urls.slice(0, 4).map((u, i) => (
-            <img key={i} src={u} alt="review photo" className="h-14 w-14 rounded-md object-cover ring-1 ring-border/40" loading="lazy" />
+            <StorageImage key={i} src={u} alt="review photo" className="h-14 w-14 rounded-md object-cover ring-1 ring-border/40" loading="lazy" />
           ))}
         </div>
       )}

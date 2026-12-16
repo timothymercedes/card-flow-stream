@@ -1,3 +1,4 @@
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Eye, Loader2, Pencil, Plus, Trash2, Video } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -29,7 +30,7 @@ function Row({ draft, current, task, onResume, onPreview, onPublish, onDelete }:
   return (
     <li data-testid="reel-draft" className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-2xl bg-card p-3 ring-1 ring-border">
       <div className="relative aspect-[9/16] w-16 overflow-hidden rounded-lg bg-muted">
-        {thumb ? <img src={thumb} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-muted-foreground"><Video className="h-5 w-5" /></span>}
+        {thumb ? <StorageImage src={thumb} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-muted-foreground"><Video className="h-5 w-5" /></span>}
       </div>
       <div className="min-w-0">
         <p className="truncate text-sm font-black">{title}{current && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold text-primary">Open now</span>}</p>
@@ -52,7 +53,7 @@ function PreviewVideo({ draft }: { draft: ReelDraftRecord }) {
   const caption = draftCaption(draft);
   return (
     <div className="space-y-3">
-      <div className="mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-2xl bg-muted">{url && <video src={url} controls playsInline loop className="h-full w-full object-contain" />}</div>
+      <div className="mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-2xl bg-muted">{url && <StorageVideo src={url} controls playsInline loop className="h-full w-full object-contain" />}</div>
       <p className="whitespace-pre-wrap break-words text-sm">{caption || <span className="text-muted-foreground">No caption yet</span>}</p>
       <p className="text-xs text-muted-foreground">{REEL_RATINGS.find((r) => r.key === draft.rating)?.label ?? "No rating chosen"} · {draft.categories.map(reelCategoryLabel).join(", ") || "No category"}</p>
     </div>

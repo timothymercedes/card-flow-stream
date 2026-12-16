@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock } from "lucide-react";
@@ -45,7 +46,7 @@ export function UpcomingShowsList() {
             {list.map(s => (
               <Link key={s.id} to="/shows/$id" params={{ id: s.id }} className="flex items-center gap-3 rounded-xl bg-card p-2.5 ring-1 ring-border hover:bg-muted/50">
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
-                  {(s.thumbnail_url || s.banner_url) && <img src={s.thumbnail_url || s.banner_url!} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                  {(s.thumbnail_url || s.banner_url) && <StorageImage src={s.thumbnail_url || s.banner_url!} alt="" loading="lazy" className="h-full w-full object-cover" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{s.title}</p>

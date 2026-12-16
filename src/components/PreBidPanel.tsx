@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * PreBidPanel — viewer-facing "Pre-B" experience.
  *
@@ -208,7 +209,7 @@ export function PreBidPanel({
               <div key={it.id} className="rounded-xl border border-border bg-background p-3">
                 <div className="flex gap-3">
                   {it.image_url ? (
-                    <img src={it.image_url} alt={cardName} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                    <StorageImage src={it.image_url} alt={cardName} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
                   ) : (
                     <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-lg font-extrabold text-muted-foreground">
                       #{i + 1}
@@ -296,14 +297,18 @@ export function PreBidPanel({
         </div>
       </div>
       {offerItem && (
-        <OfferDialog
-          open={!!offerItem}
-          onClose={() => setOfferItem(null)}
-          queueItemId={offerItem.id}
-          itemTitle={offerItem.title}
-          minOffer={offerItem.min_offer ?? null}
-          suggestedPrice={offerItem.buy_now_price ?? offerItem.snipe_price ?? null}
-        />
+        // Clicks inside the offer window bubble to this panel's backdrop (React events pass through portals);
+        // without this wrapper any click in the window, even on its amount box, closed the panel and the window with it.
+        <div onClick={(e) => e.stopPropagation()}>
+          <OfferDialog
+            open={!!offerItem}
+            onClose={() => setOfferItem(null)}
+            queueItemId={offerItem.id}
+            itemTitle={offerItem.title}
+            minOffer={offerItem.min_offer ?? null}
+            suggestedPrice={offerItem.buy_now_price ?? offerItem.snipe_price ?? null}
+          />
+        </div>
       )}
     </div>
   );

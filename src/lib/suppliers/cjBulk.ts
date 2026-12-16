@@ -2,13 +2,14 @@
 import type { PricingRule } from "@/lib/bazaarPricing";
 import { guessBazaarDepartment } from "@/lib/bazaarDepartments";
 import { landedPrice, profitBreakdown, type ProfitBreakdown } from "./cjImport";
+import { cjPricingRule } from "./cjProfitPolicy";
 
 export const BULK_PAGE_SIZE = 100;
 /** Options per product that get their own live US shipping quote (each quote is a separate CJ request). */
 export const BULK_MAX_OPTIONS = Number.POSITIVE_INFINITY;
 export const REJECT_REASONS = ["duplicate", "no_image", "no_options", "out_of_stock", "no_us_shipping", "below_floor", "error"] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
-export const REJECT_LABEL: Record<RejectReason, string> = { duplicate: "Already imported", no_image: "No product photo", no_options: "No priced options", out_of_stock: "Out of stock", no_us_shipping: "No US shipping", below_floor: "Under $2 profit", error: "CJ error" };
+export const REJECT_LABEL: Record<RejectReason, string> = { duplicate: "Already imported", no_image: "No product photo", no_options: "No priced options", out_of_stock: "Out of stock", no_us_shipping: "No US shipping", below_floor: "Under $3 profit", error: "CJ error" };
 
 export type Cursor = { catIndex: number; page: number; offset: number; variantOffset?: number; done?: boolean };
 export type CatCounts = { discovered: number; eligible: number; imported: number; rejected: Partial<Record<RejectReason, number>> };
@@ -60,7 +61,7 @@ export type Priced = { priceCents: number; profitCents: number; marginPercent: n
 export function priceOption(itemCostCents: number, shippingCents: number, rule: PricingRule): Priced {
   const p = landedPrice(itemCostCents, shippingCents, rule);
   const b = profitBreakdown(itemCostCents, shippingCents, rule);
-  return { priceCents: p.priceCents, profitCents: b.netProfitCents, marginPercent: b.marginPercent, belowFloor: p.belowFloor || b.netProfitCents < Math.max(200, rule.min_profit_cents), breakdown: b };
+  return { priceCents: p.priceCents, profitCents: b.netProfitCents, marginPercent: b.marginPercent, belowFloor: p.belowFloor || b.netProfitCents < cjPricingRule(rule).min_profit_cents, breakdown: b };
 }
 
 /** Scan outcomes are mutually exclusive per CJ product, so totals reconcile: discovered = sum of outcomes. */

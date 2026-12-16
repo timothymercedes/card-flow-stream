@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
     });
   }
 
-  const voiceUrl = ttsVoiceUrl(body.voiceId ?? DEFAULT_VOICE);
+  // Voice and model are server-controlled; callers cannot spend against arbitrary provider models/voices.
+  const voiceUrl = ttsVoiceUrl(DEFAULT_VOICE);
   if (!voiceUrl) {
     return new Response(JSON.stringify({ error: "Invalid voice identifier" }), {
       status: 400,
@@ -50,7 +51,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  const modelId = body.modelId || "eleven_multilingual_v2";
+  const modelId = "eleven_multilingual_v2";
 
   const r = await fetch(
     voiceUrl,

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { searchUsersFn } from "@/lib/moderation.functions";
@@ -51,7 +52,7 @@ export function AdminUserPicker({ value, onChange }: { value: string; onChange: 
                 onClick={() => { onChange(r.username); setOpen(false); }}
                 className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 py-2 text-left hover:bg-muted">
                 <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-muted text-center text-[11px] font-bold leading-7">
-                  {r.avatar_url ? <img src={r.avatar_url} alt="" className="h-full w-full object-cover" /> : (r.username?.[0] ?? "?").toUpperCase()}
+                  {r.avatar_url ? <StorageImage src={r.avatar_url} alt="" className="h-full w-full object-cover" /> : (r.username?.[0] ?? "?").toUpperCase()}
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-bold">@{r.username}{r.full_name ? <span className="font-normal text-muted-foreground"> · {r.full_name}</span> : null}</span>

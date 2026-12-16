@@ -4,7 +4,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "Pull Bid Live", body: event.data?.text?.() || "" }; }
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "PullBid Live", body: event.data?.text?.() || "" }; }
   if (data.callId && (!data.expiresAt || !Number.isFinite(Date.parse(data.expiresAt)) || Date.parse(data.expiresAt) <= Date.now())) return;
   const title = data.title || "Going live now 🔴";
   const opts = {

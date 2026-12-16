@@ -1,5 +1,6 @@
-/** Stage 2 qualification rules (pure). A variant is sellable only with live stock, a confirmed US shipping quote and >= $2 net profit. */
-export const MIN_NET_PROFIT_CENTS = 200;
+import { CJ_MIN_NET_PROFIT_CENTS } from "./cjProfitPolicy";
+/** Stage 2 qualification rules (pure). A variant is sellable only with live stock, a confirmed US shipping quote and >= $3 net profit. */
+export const MIN_NET_PROFIT_CENTS = CJ_MIN_NET_PROFIT_CENTS;
 export const REQUALIFY_AFTER_HOURS = 20; // public projection hides options after 24h without a fresh check
 
 export type QualifyInput = { stock: number | null; shippingConfirmed: boolean; shippingCents: number | null; priceCents: number | null; profitCents: number | null; belowFloor: boolean };

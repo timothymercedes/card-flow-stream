@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Move, RotateCcw, Upload, Minus, Plus, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,7 @@ export function ImageCropEditor({ label, src, crop, ratio, onChange, onSource, o
       onPointerDown={e => { if (disabled || !src) return; e.currentTarget.setPointerCapture(e.pointerId); drag.current = { crop, x: e.clientX, y: e.clientY }; }}
       onPointerMove={e => { const d = drag.current; if (!d) return; const rect = e.currentTarget.getBoundingClientRect(); onChange(dragCrop(d.crop, e.clientX - d.x, e.clientY - d.y, rect.width, rect.height)); }}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-      {src && failedSource !== src ? <img src={src} alt={`${label} crop preview`} draggable={false} className="studio-crop-image" style={imageStyle} onLoad={e => setDimensions({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} onError={() => { setFailedSource(src); setError('Image unavailable. Upload an image to edit.'); }} /> : <span className="text-sm text-muted-foreground">{src ? 'Picture unavailable — upload a new one' : 'No picture yet — tap Upload or Camera'}</span>}
+      {src && failedSource !== src ? <StorageImage src={src} alt={`${label} crop preview`} draggable={false} className="studio-crop-image" style={imageStyle} onLoad={e => setDimensions({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} onError={() => { setFailedSource(src); setError('Image unavailable. Upload an image to edit.'); }} /> : <span className="text-sm text-muted-foreground">{src ? 'Picture unavailable — upload a new one' : 'No picture yet — tap Upload or Camera'}</span>}
       {circularMask && src && <span className="studio-circular-mask" aria-hidden="true" />}
       {src && <Move className="studio-focal-mark" aria-hidden="true" />}
     </div>

@@ -1,3 +1,4 @@
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { useProtectedMediaState } from "@/components/ProtectedMedia";
 import { cancelPreloadedMedia, preloadProtectedMedia } from "@/lib/protectedMedia";
 import { StoryOverlayLayer } from "@/components/StoryOverlayLayer";
@@ -221,12 +222,12 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
         <div className="absolute inset-0 flex touch-none items-center justify-center [container-type:size]" style={{ background: storyBackground(s.overlays) }} onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; setPaused(false); }} data-testid="story-stage">
           <div className="@container relative aspect-[9/16] overflow-hidden" style={{ width: "min(100cqw, calc(100cqh * 9 / 16))" }}>
             {media.status === "ready" && media.url ? (s.media_type === "video" ? (
-              <video key={s.id} ref={videoRef} src={media.url} autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture
+              <StorageVideo key={s.id} ref={videoRef} src={media.url} autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture
                 className="pointer-events-none h-full w-full object-contain"
                 onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(Math.min(1, v.currentTime / Math.min(v.duration, 60))); if (v.currentTime >= 60) next(); }}
                 onEnded={next} />
             ) : (
-              <img key={s.id} src={media.url} alt={s.caption || `Story by @${s.username}`} draggable={false} className="pointer-events-none h-full w-full object-contain" data-testid="story-media" />
+              <StorageImage key={s.id} src={media.url} alt={s.caption || `Story by @${s.username}`} draggable={false} className="pointer-events-none h-full w-full object-contain" data-testid="story-media" />
             )) : media.status === "error" ? (
               <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white">
                 <p className="text-sm font-bold">This story couldn't load.</p>
@@ -251,7 +252,7 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
         {/* header */}
         <div className="absolute inset-x-2 top-5 z-30 flex items-center gap-2">
           <Link to="/@{$username}" params={{ username: s.username }} onClick={onClose} className={`flex items-center gap-2 p-1 pr-3 ${pill}`}>
-            <span className="h-8 w-8 overflow-hidden rounded-full bg-muted">{s.avatar_url ? <img src={s.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{s.username[0]?.toUpperCase()}</span>}</span>
+            <span className="h-8 w-8 overflow-hidden rounded-full bg-muted">{s.avatar_url ? <StorageImage src={s.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{s.username[0]?.toUpperCase()}</span>}</span>
             <span className="text-left leading-tight"><span className="block text-sm font-bold">@{s.username}</span><span className="block text-[10px] opacity-75">{timeAgo(s.created_at)} · {pos.index + 1}/{group.length}{groups.length > 1 ? ` · ${groups.length - pos.group - 1} more` : ""}</span></span>
           </Link>
           {paused && <Pause className="h-4 w-4 text-white" aria-label="Paused" />}
@@ -314,7 +315,7 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
               <ul className="space-y-1">
                 {(drawer === "viewers" ? viewers.map((v) => ({ id: v.viewer_id, tail: timeAgo(v.viewed_at) })) : rows.map((r) => ({ id: r.user_id, tail: STORY_REACTIONS.find((x) => x.key === r.reaction)?.emoji || "" }))).map((x) => (
                   <li key={x.id}><Link to="/@{$username}" params={{ username: people[x.id]?.username || "" }} onClick={onClose} className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-muted">
-                    <span className="h-8 w-8 overflow-hidden rounded-full bg-muted">{people[x.id]?.avatar_url && <img src={people[x.id]!.avatar_url!} alt="" className="h-full w-full object-cover" />}</span>
+                    <span className="h-8 w-8 overflow-hidden rounded-full bg-muted">{people[x.id]?.avatar_url && <StorageImage src={people[x.id]!.avatar_url!} alt="" className="h-full w-full object-cover" />}</span>
                     <span className="flex-1 truncate text-sm">@{people[x.id]?.username || "member"}</span><span className="text-xs text-muted-foreground">{x.tail}</span>
                   </Link></li>
                 ))}

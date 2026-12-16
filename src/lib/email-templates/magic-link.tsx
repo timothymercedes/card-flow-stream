@@ -10,6 +10,7 @@ import {
   Preview,
   Text,
 } from '@react-email/components'
+import { EmailLogo } from './email-logo'
 
 interface MagicLinkEmailProps {
   siteName: string
@@ -25,6 +26,7 @@ export const MagicLinkEmail = ({
     <Preview>Your login link for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
+        <EmailLogo />
         <Heading style={h1}>Your login link</Heading>
         <Text style={text}>
           Click the button below to log in to {siteName}. This link will expire
@@ -58,11 +60,11 @@ const text = {
   margin: '0 0 25px',
 }
 const button = {
-  backgroundColor: '#10b981',
-  color: '#ffffff',
+  backgroundColor: '#d4af37',
+  color: '#111111', fontWeight: 700 as const,
   fontSize: '14px',
   borderRadius: '8px',
   padding: '12px 20px',
   textDecoration: 'none',
 }
-const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }
+const footer = { fontSize: '12px', color: '#5f6368', margin: '30px 0 0' }

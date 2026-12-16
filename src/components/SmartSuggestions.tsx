@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { Clock, LayoutGrid, Radio, Search, Store, Tag, X } from "lucide-react";
 import { userSuggestionTarget } from "@/lib/userSearch";
@@ -51,7 +52,7 @@ export function SmartSuggestions({ scope, term, open, onPick, onDone }: { scope:
         const price = suggestionPrice(p);
         return (
           <Link key={p.id} to="/market/$id" params={{ id: p.id }} onMouseDown={keep} onClick={() => leave(typed)} className={ROW}>
-            {p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="h-10 w-10 rounded object-cover" /> : <span className="h-10 w-10 rounded bg-muted" />}
+            {p.image_url ? <StorageImage src={p.image_url} alt="" loading="lazy" className="h-10 w-10 rounded object-cover" /> : <span className="h-10 w-10 rounded bg-muted" />}
             <span className="min-w-0"><span className="block truncate text-sm font-medium">{p.title}</span>{p.storefront_name && <span className="block truncate text-xs text-muted-foreground">{p.storefront_name}</span>}</span>
             <span className="text-sm font-bold text-primary">{price == null ? "—" : `$${price.toFixed(2)}`}{p.is_auction && price != null && <span className="ml-1 text-[10px] font-semibold text-muted-foreground">bid</span>}</span>
           </Link>
@@ -85,7 +86,7 @@ export function SmartSuggestions({ scope, term, open, onPick, onDone }: { scope:
       {s.people.slice(0, 4).map((u) => {
         const target = userSuggestionTarget(u);
         const body = (<>
-          <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted text-center text-xs font-bold leading-8">{u.avatar_url ? <img src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : u.username[0]?.toUpperCase()}</span>
+          <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted text-center text-xs font-bold leading-8">{u.avatar_url ? <StorageImage src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : u.username[0]?.toUpperCase()}</span>
           <span className="min-w-0"><span className="block truncate text-sm font-semibold">{target.kind === "store" ? u.shop_name : (u.full_name || `@${u.username}`)}</span><span className="block truncate text-xs text-muted-foreground">@{u.username}</span></span>
           {target.kind === "store" ? <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-primary"><Store className="h-3 w-3" />{tx("Store")}</span> : <span />}
         </>);
@@ -100,7 +101,7 @@ export function SmartSuggestions({ scope, term, open, onPick, onDone }: { scope:
       <p className={HEAD}>{tx("Live now")}</p>
       {s.live.map((l) => (
         <Link key={l.id} to="/live/$id" params={{ id: l.id }} onMouseDown={keep} onClick={() => leave()} className={ROW}>
-          {l.thumbnail_url ? <img src={l.thumbnail_url} alt="" loading="lazy" className="h-10 w-10 rounded object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded bg-muted"><Radio className="h-4 w-4 text-live" aria-hidden="true" /></span>}
+          {l.thumbnail_url ? <StorageImage src={l.thumbnail_url} alt="" loading="lazy" className="h-10 w-10 rounded object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded bg-muted"><Radio className="h-4 w-4 text-live" aria-hidden="true" /></span>}
           <span className="min-w-0"><span className="block truncate text-sm font-medium">{l.title}</span>{l.current_item && <span className="block truncate text-xs text-muted-foreground">{l.current_item}</span>}</span>
           <span className="text-[10px] font-bold text-live">{tx("LIVE")}</span>
         </Link>

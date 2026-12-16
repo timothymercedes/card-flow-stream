@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeftRight, Package } from 'lucide-react';
@@ -14,7 +15,7 @@ export function StorefrontTradeItem({ item, ownerId, ownerName, viewerId }: { it
     : <Button asChild variant="outline" className="min-h-11"><Link to="/auth" search={{ returnTo: `/seller/${ownerName}` }}>Sign in to trade</Link></Button>);
   return <article className="pb-card flex min-w-0 flex-col overflow-hidden" data-testid="store-trade-item">
     <Button variant="ghost" className="aspect-square h-auto w-full rounded-none bg-muted p-0" onClick={() => setOpen(true)} aria-label={`View ${item.name}`}>
-      {item.image ? <img src={item.image} alt={item.name} loading="lazy" className="h-full w-full object-contain" /> : <Package className="size-10 text-muted-foreground" />}
+      {item.image ? <StorageImage src={item.image} alt={item.name} loading="lazy" className="h-full w-full object-contain" /> : <Package className="size-10 text-muted-foreground" />}
     </Button>
     <div className="flex flex-1 flex-col gap-2 p-3">
       <Button variant="link" className="h-auto justify-start whitespace-normal p-0 text-left text-sm" onClick={() => setOpen(true)}>{item.name}</Button>
@@ -24,7 +25,7 @@ export function StorefrontTradeItem({ item, ownerId, ownerName, viewerId }: { it
     </div>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto" data-testid="store-trade-details">
       <DialogHeader><DialogTitle>{item.name}</DialogTitle><DialogDescription>{item.category ?? 'Merchandise'} · {item.available ? 'Open to trade' : 'Unavailable for trade'}</DialogDescription></DialogHeader>
-      {item.image && <img src={item.image} alt={item.name} className="mx-auto max-h-[40dvh] max-w-full object-contain" />}
+      {item.image && <StorageImage src={item.image} alt={item.name} className="mx-auto max-h-[40dvh] max-w-full object-contain" />}
       <Link to="/@{$username}" params={{ username: ownerName }} className="font-semibold text-primary">@{ownerName}</Link>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">{tradeItemAttributes(item.category, item.details, item.condition).map(a => <div key={a.label} className="contents"><dt className="text-muted-foreground">{a.label}</dt><dd className="break-words">{a.value}</dd></div>)}</dl>
       {item.description && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}

@@ -41,3 +41,16 @@ export function promoDisplayStatus(e: PromoEnrollment | null, at: Date): "not_en
   if (at.getTime() >= promoExpiresAt(e.activatedAt).getTime()) return "expired";
   return promoRemainingCents(e, at) === 0 ? "cap_reached" : "active";
 }
+
+/** Plain-language reasons a seller cannot start the promotion (codes come from intro_promo_eligibility). */
+export const PROMO_BLOCKER_TEXT: Record<string, string> = {
+  no_account: "the account no longer exists",
+  seller_not_approved: "not an approved seller yet",
+  identity_not_verified: "identity is not verified yet",
+  payout_not_ready: "payout setup is not complete",
+  has_prior_sales: "already has a successful sale, so is not a new seller",
+};
+export function promoBlockerMessage(blockers: readonly string[] | undefined): string {
+  const parts = (blockers ?? []).map((b) => PROMO_BLOCKER_TEXT[b] ?? b);
+  return parts.length ? `This seller can't get the promotion: ${parts.join("; ")}.` : "This seller doesn't qualify for the promotion.";
+}

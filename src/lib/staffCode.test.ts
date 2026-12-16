@@ -34,9 +34,9 @@ describe("personal staff codes", () => {
     expect(staffCodeFailureText({ ok: false, reason: "locked", locked_until: "2026-12-07T12:05:00Z" }, now)).toBe("Too many wrong tries. Try again in 5 minutes.");
     expect(staffCodeFailureText({ ok: false, reason: "wrong", tries_before_lock: 1 })).toBe("That code isn't right. 1 more try before a short pause.");
   });
-  it("stays out of the way only when the records are not installed, and fails closed on any other error", async () => {
+  it("keeps legacy display fallback but staff operations fail closed on missing schema or errors", async () => {
     expect(await readStaffCodeStatus(db(null, { code: "PGRST202" }))).toEqual({ installed: false });
-    await expect(assertStaffCodeUnlocked(db(null, { code: "PGRST202" }))).resolves.toBeUndefined();
+    await expect(assertStaffCodeUnlocked(db(null, { code: "PGRST202" }))).rejects.toThrow("Enter your staff authorization code");
     expect(await readStaffCodeStatus(db(null, { code: "57014", message: "timeout" }))).toMatchObject({ installed: true, unlocked: false });
     await expect(assertStaffCodeUnlocked(db(null, { code: "57014" }))).rejects.toThrow("Enter your staff authorization code");
     await expect(assertStaffCodeUnlocked(db(false))).rejects.toThrow("Enter your staff authorization code");
@@ -53,3 +53,8 @@ describe("personal staff codes", () => {
     expect(await ownerStaffCodeCall(db(null, { message: "internal xyz" }), "staff_code_overview")).toEqual({ installed: true, data: null, error: "This could not be completed." });
   });
 });
+
+ it("gives safe normal-sign-in instructions only for the recognized session failure", () => {
+  expect(staffCodeFailureText({ ok: false, reason: "unavailable", message: "Sign in again to continue." })).toBe("Sign out, then sign in again with your Team Testing email or username and password. Nothing was unlocked.");
+  expect(staffCodeFailureText({ ok: false, reason: "unavailable", message: "Untrusted provider error" })).toBe("The check could not be completed. Nothing was unlocked. Please try again.");
+ });

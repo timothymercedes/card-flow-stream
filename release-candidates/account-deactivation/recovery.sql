@@ -3,4 +3,6 @@
 REVOKE EXECUTE ON FUNCTION public.account_deactivate(uuid, text) FROM service_role;
 DROP POLICY IF EXISTS "Deactivated accounts are hidden" ON public.posts;
 DROP POLICY IF EXISTS "Deactivated accounts are hidden" ON public.stories;
+DROP POLICY IF EXISTS "Deactivated accounts are hidden from visitors" ON public.posts;
+DROP POLICY IF EXISTS "Deactivated accounts are hidden from visitors" ON public.stories;
 \ir live-functions.sql

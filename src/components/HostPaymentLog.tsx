@@ -1,3 +1,5 @@
+import { recordMediaReference } from '@/lib/storageMedia';
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -7,6 +9,7 @@ import { X, AlertCircle, CheckCircle2, RefreshCw, XCircle, Clock, Activity, Bell
 import { FloatingBox, type FloatingBoxRect } from "@/components/FloatingBox";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { cancelOrderAction } from "@/lib/order-actions.functions";
+import { memberErrorText, tx } from "@/lib/phase2Text";
 
 type Order = {
   id: string;
@@ -143,7 +146,7 @@ export function HostPaymentLog({
     setBusy(o.id);
     const res = await notifyActivity({ data: { event: "payment_retry", orderId: o.id } }).catch(() => null);
     setBusy(null);
-    if (!res?.ok) return toast.error("Couldn't notify the buyer. Please try again.");
+    if (!res?.ok) return toast.error(tx("Couldn't notify the buyer. Please try again."));
     toast.success(res.sent ? "Buyer notified to retry" : "Buyer was already notified recently");
   }
 
@@ -154,7 +157,7 @@ export function HostPaymentLog({
       { onConflict: "stream_id,user_id" },
     );
     setBusy(null);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(memberErrorText(error));
     toast.success("Bidder blocked from this stream");
   }
 
@@ -170,7 +173,7 @@ export function HostPaymentLog({
       void notifyActivity({ data: { event: "order_payment_resolved", orderId: o.id, variant: "live" } }).catch(() => {});
     }
     setBusy(null);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(memberErrorText(error));
     toast.success("Marked resolved · bidder unblocked");
   }
 
@@ -276,7 +279,7 @@ export function HostPaymentLog({
                     >
                       <div className="flex items-start gap-2">
                         {o.item_image_url && (
-                          <img src={o.item_image_url} alt="" className="h-10 w-10 rounded object-cover" />
+                          <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-10 w-10 rounded object-cover" />
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">

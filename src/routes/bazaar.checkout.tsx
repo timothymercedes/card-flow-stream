@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { loadStripe } from "@stripe/stripe-js";
+import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -15,13 +15,14 @@ import { loadCheckoutProducts } from "@/lib/bazaarProductLoader";
 import { startBazaarCheckout } from "@/lib/bazaarCheckout.functions";
 import { variantLabel } from "@/lib/bazaarShopping";
 import { formatCents } from "@/lib/bazaar";
-import { paymentEnvironment } from "@/lib/paymentConfirmation";
 import type { CheckoutLine, ShippingAddress } from "@/lib/bazaarCheckout";
 import { Lock as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
-const token = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN;
-const stripePromise = token ? loadStripe(token) : null;
+// PB Bazaar is sandbox-only here. Both the browser key and payment environment come from the
+// server's verified test configuration, never a missing build-time token or a caller-selected mode.
+const stripePromise = typeof window !== "undefined" ? checkoutStripeJs("sandbox").catch(() => null) : null;
 const PENDING_CART_ORDER_KEY = "pbl-bazaar-pending-cart-order";
 
 type Search = { product?: string; variant?: string; qty?: number; from?: "cart" };
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/bazaar/checkout")({
 });
 
 function CheckoutPage() {
+  useTxLanguage();
   const search = Route.useSearch();
   const { user, loading } = useAuth();
   const cart = useBazaarCart();
@@ -49,17 +51,18 @@ function CheckoutPage() {
     : search.from === "cart" ? cart.items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })) : [];
   const ready = buyNow || cart.ready;
   return <AppShell><div className="mx-auto max-w-3xl space-y-6 px-3 py-5 sm:px-5">
-    <Button asChild variant="ghost" size="sm"><Link to={buyNow ? "/bazaar/products/$id" : "/bazaar/cart"} params={{ id: search.product ?? "" }}><ArrowLeft />Back</Link></Button>
-    <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Checkout</>} subtitle={<>PB Bazaar retail order</>} /></div>
-    {token?.startsWith("pk_test_") && <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">Test mode — use card 4242 4242 4242 4242. No real money is charged.</p>}
-    {loading || !ready ? <p>Loading…</p>
-      : !user ? <section className="space-y-3 border-t border-border pt-5"><p>Sign in to check out. Your cart stays saved.</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/checkout" }}>Sign in</Link></Button></section>
-      : !lines.length ? <section className="space-y-3 border-t border-border pt-5"><p className="text-muted-foreground">Nothing to check out.</p><Button asChild><Link to="/bazaar">Browse PB Bazaar</Link></Button></section>
+    <Button asChild variant="ghost" size="sm"><Link to={buyNow ? "/bazaar/products/$id" : "/bazaar/cart"} params={{ id: search.product ?? "" }}><ArrowLeft />{tx("Back")}</Link></Button>
+    <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Checkout</>} subtitle={<>{tx("PB Bazaar retail order")}</>} /></div>
+    <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">{tx("Test mode — use card 4242 4242 4242 4242. No real money is charged.")}</p>
+    {loading || !ready ? <p>{tx("Loading…")}</p>
+      : !user ? <section className="space-y-3 border-t border-border pt-5"><p>{tx("Sign in to check out. Your cart stays saved.")}</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/checkout" }}>{tx("Sign in")}</Link></Button></section>
+      : !lines.length ? <section className="space-y-3 border-t border-border pt-5"><p className="text-muted-foreground">{tx("Nothing to check out.")}</p><Button asChild><Link to="/bazaar">{tx("Browse PB Bazaar")}</Link></Button></section>
       : <CheckoutForm source={source} lines={lines} email={user.email ?? ""} />}
   </div></AppShell>;
 }
 
 function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; lines: { productId: string; variantId: string; quantity: number }[]; email: string }) {
+  useTxLanguage();
   const ids = [...new Set(lines.map((l) => l.productId))].sort();
   const products = useQuery({ queryKey: ["bazaar-checkout-products", ids], queryFn: () => loadCheckoutProducts(ids, true) });
   const start = useServerFn(startBazaarCheckout);
@@ -76,9 +79,8 @@ function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; li
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError(undefined);
     try {
-      const environment = paymentEnvironment(token);
       const items: CheckoutLine[] = lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity }));
-      const result = await start({ data: { source, items, address: { ...address, line2: address.line2 || undefined, phone: address.phone || undefined }, environment } });
+      const result = await start({ data: { source, items, address: { ...address, line2: address.line2 || undefined, phone: address.phone || undefined }, environment: "sandbox" } });
       if ("error" in result) throw new Error(result.error);
       if (source === "cart") sessionStorage.setItem(PENDING_CART_ORDER_KEY, JSON.stringify({ orderId: result.orderId, lines: items }));
       setSecret(result.clientSecret);
@@ -86,24 +88,24 @@ function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; li
     finally { setBusy(false); }
   };
 
-  if (secret) return <section aria-label="Payment" className="space-y-3"><p className="text-sm text-muted-foreground">Your items are held for about 30 minutes while you pay.</p><EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider></section>;
+  if (secret) return <section aria-label={tx("Payment")} className="space-y-3"><p className="text-sm text-muted-foreground">{tx("Your items are held for about 30 minutes while you pay.")}</p><EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider></section>;
 
-  const field = (k: keyof ShippingAddress, label: string, props: React.ComponentProps<typeof Input> = {}) => <div className="space-y-1"><Label htmlFor={`addr-${k}`}>{label}</Label><Input id={`addr-${k}`} value={(address[k] as string) ?? ""} onChange={(e) => setAddress((a) => ({ ...a, [k]: e.target.value }))} {...props} /></div>;
+  const field = (k: keyof ShippingAddress, label: string, props: React.ComponentProps<typeof Input> = {}) => <div className="space-y-1"><Label htmlFor={`addr-${k}`}>{tx(label)}</Label><Input id={`addr-${k}`} value={(address[k] as string) ?? ""} onChange={(e) => setAddress((a) => ({ ...a, [k]: e.target.value }))} {...props} /></div>;
   return <form onSubmit={submit} className="space-y-6">
-    <section className="space-y-3 border-t border-border pt-4"><h2 className="font-semibold">{source === "buy_now" ? "Buy Now" : "Items from your cart"}</h2>
-      {products.isLoading ? <p>Checking items…</p> : <ul className="divide-y divide-border">{rows.map((r) => <li key={r.variantId} className="flex justify-between gap-3 py-3"><div className="min-w-0"><p className="break-words font-medium">{r.product?.title ?? "Unavailable item"}</p><p className="text-xs text-muted-foreground">{r.variant ? variantLabel(r.variant.options) : "This option is unavailable"} · Qty {r.quantity}</p></div><p className="shrink-0 font-semibold">{r.variant ? formatCents(r.variant.price_cents * r.quantity) : "—"}</p></li>)}</ul>}
-      <div className="flex justify-between"><span>Items subtotal</span><strong>{formatCents(subtotal)}</strong></div>
-      <p className="text-sm text-muted-foreground">Shipping for some items is calculated for your address and shown, with sales tax, on the next step before you pay. Prices and stock are rechecked before payment.</p>
+    <section className="space-y-3 border-t border-border pt-4"><h2 className="font-semibold">{tx(source === "buy_now" ? "Buy Now" : "Items from your cart")}</h2>
+      {products.isLoading ? <p>{tx("Checking items…")}</p> : <ul className="divide-y divide-border">{rows.map((r) => <li key={r.variantId} className="flex justify-between gap-3 py-3"><div className="min-w-0"><p className="break-words font-medium">{r.product?.title ?? tx("Unavailable item")}</p><p className="text-xs text-muted-foreground">{r.variant ? variantLabel(r.variant.options) : tx("This option is unavailable")} · {tx("Qty")} {r.quantity}</p></div><p className="shrink-0 font-semibold">{r.variant ? formatCents(r.variant.price_cents * r.quantity) : "—"}</p></li>)}</ul>}
+      <div className="flex justify-between"><span>{tx("Items subtotal")}</span><strong>{formatCents(subtotal)}</strong></div>
+      <p className="text-sm text-muted-foreground">{tx("Shipping for some items is calculated for your address and shown, with sales tax, on the next step before you pay. Prices and stock are rechecked before payment.")}</p>
     </section>
-    <section className="space-y-3 border-t border-border pt-4"><h2 className="font-semibold">Shipping address (US only)</h2>
-      <p className="text-sm text-muted-foreground">Receipt goes to {email || "your account email"}.</p>
+    <section className="space-y-3 border-t border-border pt-4"><h2 className="font-semibold">{tx("Shipping address (US only)")}</h2>
+      <p className="text-sm text-muted-foreground">{tx("Receipt goes to")} {email || tx("your account email")}.</p>
       {field("name", "Full name", { required: true, autoComplete: "name" })}
       {field("line1", "Street address", { required: true, autoComplete: "address-line1" })}
       {field("line2", "Apartment, suite (optional)", { autoComplete: "address-line2" })}
       <div className="grid gap-3 sm:grid-cols-3">{field("city", "City", { required: true, autoComplete: "address-level2" })}{field("state", "State (e.g. CA)", { required: true, maxLength: 2, autoComplete: "address-level1" })}{field("postalCode", "ZIP code", { required: true, inputMode: "numeric", autoComplete: "postal-code" })}</div>
       {field("phone", "Phone (optional)", { type: "tel", autoComplete: "tel" })}
     </section>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <Button type="submit" size="lg" className="w-full" disabled={busy || products.isLoading || rows.some((r) => !r.variant)}>{busy ? <><Loader2 className="animate-spin" />Checking stock, price and tax…</> : "Continue to payment"}</Button>
+    {error && <p role="alert" className="text-sm text-destructive">{memberErrorText(error, "Checkout couldn't start.")}</p>}
+    <Button type="submit" size="lg" className="w-full" disabled={busy || products.isLoading || rows.some((r) => !r.variant)}>{busy ? <><Loader2 className="animate-spin" />{tx("Checking stock, price and tax…")}</> : tx("Continue to payment")}</Button>
   </form>;
 }

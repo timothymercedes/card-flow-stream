@@ -56,6 +56,14 @@ export async function authorizeMedia(db: any, actor: MediaActor, kind: string, r
     const blocks = actor && actor.id !== story.user_id ? await db.from("user_blocks").select("blocker_id,blocked_id").in("blocker_id", [actor.id, story.user_id]).in("blocked_id", [actor.id, story.user_id]).limit(1) : { data: [], error: null };
     if (privacy.error || highlighted.error || blocks.error || (!review && blocks.data?.length)) return null;
     if (!storyMediaAllowed(actor, story, privacy.data === true, highlighted.data === true, review)) return null;
+    // Deactivated members' stories stay hidden from everyone except the owner and staff review.
+    if (!review && actor?.id !== story.user_id) {
+      const deactivated = await db.rpc("account_is_deactivated", { _user: story.user_id });
+      if (deactivated.error || deactivated.data === true) return null;
+      const { testerHiddenFrom } = await import("./testerScope.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      if (await testerHiddenFrom(supabaseAdmin, actor?.id ?? null, story.user_id)) return null;
+    }
     const path = storageObjectPath(story.image_url, "stories");
     return path && path.split("/")[0] === story.user_id ? { bucket: "stories", path } : null;
   }

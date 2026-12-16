@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * /shows/$id — public scheduled show detail. Shows banner/info, bookmark
  * button (with realtime count), and a viewer Pre-B preview of items.
@@ -99,7 +100,7 @@ function ShowDetail() {
         </div>
 
         {show.banner_url && (
-          <img src={show.banner_url} alt={show.title} className="h-44 w-full rounded-xl object-cover ring-1 ring-border" />
+          <StorageImage src={show.banner_url} alt={show.title} className="h-44 w-full rounded-xl object-cover ring-1 ring-border" />
         )}
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -152,7 +153,7 @@ function ShowDetail() {
               {items.map((it, i) => (
                 <li key={it.id} className="flex items-center gap-2 pb-panel p-2 ring-1 ring-border">
                   {it.image_url
-                    ? <img src={it.image_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                    ? <StorageImage src={it.image_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                     : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-muted text-xs font-bold text-muted-foreground">#{i + 1}</div>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{it.title}</p>

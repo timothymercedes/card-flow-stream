@@ -1,3 +1,5 @@
+import { StorageImage } from '@/components/StorageMedia';
+import { tx } from "@/lib/phase2Text";
 /**
  * MoreFromSeller — bottom-of-listing recommendations.
  * Shows two horizontally-scrolling rails:
@@ -29,7 +31,7 @@ function Rail({ title, items }: { title: string; items: any[] }) {
               >
                 <div className="aspect-square overflow-hidden bg-muted">
                   {l.image_url ? (
-                    <img src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+                    <StorageImage src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
                   ) : (
                     <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />
                   )}
@@ -39,7 +41,7 @@ function Rail({ title, items }: { title: string; items: any[] }) {
                   {d.kind === "price" ? (
                     <p className="mt-0.5 text-xs font-bold text-primary">{d.label}</p>
                   ) : d.kind === "offer" ? (
-                    <p className="mt-0.5 text-[10px] font-bold text-primary">Make Offer</p>
+                    <p className="mt-0.5 text-[10px] font-bold text-primary">{tx("Make Offer")}</p>
                   ) : null}
                 </div>
               </Link>

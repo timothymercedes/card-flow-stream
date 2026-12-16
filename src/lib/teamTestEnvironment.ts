@@ -10,15 +10,36 @@
 export const PRODUCTION_BACKEND_REF = "yklpitgmqyclscnsswte";
 export const TEAM_TEST_SETTING = "TEAM_TEST_ENVIRONMENT";
 
-function backendRef(url: string | undefined): string | null {
+/** Controlled carrier testing forbids even unused non-sandbox payment configuration. */
+export function nonSandboxPaymentSettingsPresent(env: Record<string, string | undefined>): boolean {
+  return ["STRIPE_SECRET_KEY", "STRIPE_LIVE_API_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET", "PAYMENTS_LIVE_WEBHOOK_SECRET"].some(key => !!env[key]);
+}
+
+export function backendRef(url: string | undefined): string | null {
   if (!url) return null;
   try {
-    const ref = new URL(url).hostname.split(".")[0] ?? "";
+    const hostname = new URL(url).hostname;
+    // Exact alias verified against the testing project; never classify arbitrary Cloud hosts as isolated.
+    if (hostname === "c--e00a2396-263e-486b-95d3-5b2a18492b6e-prod.lovable.cloud") return "hfwpskyiedlcxnkvqvdt";
+    const ref = hostname.split(".")[0] ?? "";
     return /^[a-z0-9]{8,}$/.test(ref) ? ref : null;
   } catch { return null; }
 }
 
+/**
+ * A draft's own disposable backend answers on the sandbox loopback address. The app's records are never there, and a
+ * published or preview build never points at it, so test payments may mark that draft's test orders paid.
+ * Real-money clients are refused separately (paymentClients.server.ts), whatever credentials are stored.
+ */
+export function isolatedDraftBackend(env: Record<string, string | undefined>): boolean {
+  try {
+    const u = new URL(env["SUPABASE_URL"] ?? "");
+    return u.hostname === "127.0.0.1" || u.hostname === "localhost";
+  } catch { return false; }
+}
+
 export function teamTestBackend(env: Record<string, string | undefined>): boolean {
+  if (isolatedDraftBackend(env)) return true;
   if (env[TEAM_TEST_SETTING] !== "true") return false;
   const ref = backendRef(env["SUPABASE_URL"]);
   if (!ref || ref === PRODUCTION_BACKEND_REF) return false;
@@ -26,4 +47,51 @@ export function teamTestBackend(env: Record<string, string | undefined>): boolea
   const direct = env["STRIPE_SECRET_KEY"];
   if (direct && !/^(sk|rk)_test_/.test(direct)) return false;
   return true;
+}
+
+/**
+ * True on a backend known NOT to be the app's own: a draft's loopback backend or a separate copy with its own backend.
+ * An unknown address answers false, so the app itself behaves exactly as before.
+ */
+export function outsideProduction(env: Record<string, string | undefined>): boolean {
+  if (isolatedDraftBackend(env)) return true;
+  const ref = backendRef(env["SUPABASE_URL"]);
+  return !!ref && ref !== PRODUCTION_BACKEND_REF;
+}
+
+/**
+ * Outside the app's own backend the accounts are test accounts with made-up phone numbers and devices, and a supplier
+ * order or a real carrier label costs real money. There, texts, push alerts and supplier orders are never attempted,
+ * whatever keys are stored, and no setting turns this off.
+ */
+export const OUTBOUND_BLOCKED_REASON = "test_environment_blocked";
+export function outboundBlocked(env: Record<string, string | undefined>): boolean { return outsideProduction(env); }
+
+/** The carrier key this backend may use: outside the app's own backend only a carrier TEST key, so no real label is bought. */
+export function carrierKey(env: Record<string, string | undefined>): string | undefined {
+  const key = env["SHIPPO_API_KEY"];
+  if (!key) return undefined;
+  if (outsideProduction(env) && !key.startsWith("shippo_test_")) return undefined;
+  return key;
+}
+
+/**
+ * The address a separate team test copy returns shoppers to after a test payment: its own address, stored by the Owner
+ * as TEAM_TEST_PUBLIC_ORIGIN. Honoured only where test payments may settle (never on the app's own backend), only for
+ * an https lovable.app address, and never for one of the app's published addresses.
+ */
+export const TEAM_TEST_ORIGIN_SETTING = "TEAM_TEST_PUBLIC_ORIGIN";
+export function teamTestOrigin(env: Record<string, string | undefined>, published: ReadonlySet<string>): string | null {
+  if (!teamTestBackend(env) || isolatedDraftBackend(env)) return null;
+  const raw = env[TEAM_TEST_ORIGIN_SETTING];
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash) return null;
+    if (!/^[a-z0-9-]+\.lovable\.app$/.test(url.hostname) || published.has(url.origin)) return null;
+    // The external-caller host serves webhooks, not browser pages. Keep the stored
+    // webhook address intact, but send payment/onboarding visitors to this copy's preview.
+    const external = /^project--([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-dev\.lovable\.app$/i.exec(url.hostname);
+    return external ? `https://id-preview--${external[1]}.lovable.app` : url.origin;
+  } catch { return null; }
 }

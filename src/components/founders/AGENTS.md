@@ -1,0 +1,2 @@
+- Founder UI reads authenticated owner/member projections only; never query the service-only ledger from browsers, so member history cannot reveal company savings.
+- Export stored reports only after full-document and section fingerprint verification; no real payout/transfer controls until separately reviewed provider implementation.

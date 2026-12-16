@@ -1,3 +1,5 @@
+import type { SafeExitState } from "./safeExit";
+
 /** Local Pickup Center, Compensation Wallet, seller debt and Owner/Admin protection views: shapes and wording shared by server and screens. */
 export type ProgrammeState = { installed: boolean; enabled: boolean };
 
@@ -15,7 +17,38 @@ export type PickupSummary = {
   openCase: PickupCase | null;
   /** A safety check-in waiting for this person's answer (asked by the server 10, 20 and 30 minutes after both arrived, or after leaving the area). */
   safetyCheck?: { askedAt: string; source: "timed" | "departure" } | null;
+  /** This person's PullBid Safe Exit state for the current appointment (never includes any code). */
+  safeExit?: SafeExitState | null;
+  /** The other person's public username, when they have one. */
+  counterpart?: string | null;
+  counterpartId?: string | null;
+  postponedAt?: string | null;
+  /** The confirmed appointment's windows, from the database settings (server clock at read time). */
+  timing?: AppointmentTiming | null;
+  /** Each person's own progress for the confirmed appointment, so a finished step never shows as still to do. */
+  progress?: PickupProgress | null;
+  /** The seller's choice for the meeting address of the confirmed appointment. The address itself is never part of this. */
+  addressMode?: AddressMode | null;
 };
+export type AddressMode = "automatic" | "released" | "disabled";
+export type AppointmentTiming = { checkInOpensAt: string; addressOpensAt: string; codesOpenAt: string; closesAt: string };
+export type PickupProgress = { myLive: boolean; otherLive: boolean; myArrived: boolean; otherArrived: boolean; myFound?: boolean; otherFound?: boolean; metByMutualConfirmation?: boolean };
+export type MutualFindResult = { ok: true; state: "none" | "waiting" | "met" } | { ok: false; unavailable: boolean; error: string };
+/** Why "I've found them" was refused, in the member's words. */
+export const MUTUAL_FIND_REASONS: Record<string, string> = {
+  closed: "This pickup is already closed.",
+  paused: "This pickup is paused for review.",
+  no_appointment: "There's no confirmed appointment for this pickup.",
+  safety_required: "Both people need their ID check, safety selfie and Safe Exit code before confirming you've met.",
+  location_conflict: "A recent precise location reading puts one of you far from the meeting place. Try the GPS arrival check again.",
+};
+/** Mutual confirmation is offered only once every safety step before arrival is done. */
+export function canConfirmFound(p: { blockers: string[]; appointment: unknown; safeExit?: { status: string; otherCodeSet?: boolean } | null }): boolean {
+  if (!p.appointment) return false;
+  if (["identity", "liveness", "on_hold", "dispute_open", "not_paid", "not_protected"].some((b) => p.blockers.includes(b))) return false;
+  if (!p.safeExit || p.safeExit.status === "awaiting_code" || !p.safeExit.otherCodeSet) return false;
+  return p.blockers.includes("buyer_arrival") || p.blockers.includes("seller_arrival");
+}
 export type ActionResult = { ok: true } | { ok: false; unavailable: boolean; error: string };
 export type AddressResult =
   | { ok: true; available: true; address: string | null; latitude: number | null; longitude: number | null; startsAt: string }
@@ -57,7 +90,7 @@ export const BLOCKER_LABELS: Record<string, string> = {
   dispute_open: "A dispute is open on this order",
   identity: "Both people need a completed ID check",
   appointment: "A confirmed appointment",
-  liveness: "A live check by both people for this appointment",
+  liveness: "A safety selfie by both people for this appointment",
   buyer_arrival: "The buyer's arrival at the meeting place",
   seller_arrival: "The seller's arrival at the meeting place",
   buyer_acceptance: "The buyer's inspection and Accept Item",
@@ -65,13 +98,20 @@ export const BLOCKER_LABELS: Record<string, string> = {
 export const ADDRESS_REASONS: Record<string, string> = {
   closed: "This pickup is closed.", completed: "This pickup is complete, so the address is no longer shown.",
   paused: "This pickup is paused for review.", no_appointment: "Agree on an appointment first.",
-  identity_required: "Both people need a completed ID check first.", liveness_required: "Both people need to pass the live check for this appointment first.",
-  too_early: "The exact address appears 10 minutes before your appointment.", expired: "The appointment window has passed.",
+  identity_required: "Both people need a completed ID check first.", liveness_required: "The safety selfie for this appointment is needed first.",
+  too_early: "The exact address appears 10 minutes before your appointment, unless the seller releases it earlier.",
+  seller_disabled: "The seller has turned off access to the meeting address.", expired: "The appointment window has passed.",
 };
 export const ARRIVAL_REASONS: Record<string, string> = {
-  inaccurate: "Your location isn't accurate enough yet (it must be within 30 metres). Move into the open and try again.",
+  inaccurate: "Your location is not accurate enough yet. Move outdoors, enable precise location, and try again.",
+  uncertain: "Your location uncertainty extends beyond 300 feet. Move closer or use a phone with precise location, then try again. An approximate reading cannot confirm arrival.",
+  safety_required: "Both people need verified identities, a safety selfie and a private safety code before arrival.",
+  paused: "This pickup is paused for review.",
+  closed: "This pickup is closed.",
+  no_appointment: "Agree on an appointment first.",
   stale: "That location reading is too old. Try again.", too_far: "You're not within 300 feet of the meeting place yet.",
   too_early: "Check-in isn't open yet.", expired: "The appointment window has passed.",
+  window_closed: "The arrival window for this appointment has closed. Agree on a new time.",
 };
 export const CASE_LABELS: Record<PickupCase["kind"], string> = { no_show_buyer: "Buyer no-show report", no_show_seller: "Seller no-show report", rejection: "Item rejected at inspection", safety: "Safety report" };
 export const DEBT_LABELS: Record<string, string> = { verification_fee: "Seller verification fee", no_show_penalty: "No-show penalty", commission: "Commission", processing: "Card processing", shipping_adjustment: "Shipping adjustment" };
@@ -81,19 +121,33 @@ export const FUND_LABELS: Record<string, string> = { seller_verification_fee: "S
 export const money = (cents: number | null | undefined) => cents == null ? "—" : `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
 
 /** The step a pickup is at, for the guided screen. Decided only from what the database reported. */
-export type PickupStep = "closed" | "complete" | "paused" | "schedule" | "answer" | "waiting_answer" | "identity" | "live_check" | "arrive" | "wait_other" | "inspect" | "handover";
-export function pickupStep(p: PickupSummary): PickupStep {
+export type PickupStep = "closed" | "complete" | "paused" | "schedule" | "answer" | "waiting_answer" | "expired" | "identity" | "live_check" | "wait_live" | "safety_code" | "arrive" | "wait_other" | "inspect" | "handover" | "safe_exit";
+
+/** The scheduled time is coordination only, never an appointment expiration. */
+export function appointmentTimePassed(p: PickupSummary, now = Date.now()): boolean {
+  return !!p.appointment && now > Date.parse(p.appointment.startsAt);
+}
+/** Last moment a new appointment may start (the 14-day date only once both people agreed to extend). */
+export function effectiveDeadline(p: PickupSummary): string {
+  return p.extensionAgreedByMe && p.extensionAgreedByOther ? p.maxDeadlineAt : p.deadlineAt;
+}
+
+export function pickupStep(p: PickupSummary, now = Date.now()): PickupStep {
+  // A due safe-departure check comes first, even when the sale was cancelled, rejected or completed.
+  if (p.safeExit && (p.safeExit.status === "due" || p.safeExit.status === "locked")) return "safe_exit";
   if (p.cancelledAt) return "closed";
   if (p.pickedUpAt) return "complete";
   if (p.holdReason || p.blockers.includes("on_hold") || p.blockers.includes("dispute_open")) return "paused";
   if (p.blockers.includes("not_paid") || p.blockers.includes("not_protected")) return "closed";
-  if (!p.appointment) return p.proposal ? (p.proposal.proposedByMe ? "waiting_answer" : "answer") : "schedule";
+  const proposalStep = p.proposal ? (p.proposal.proposedByMe ? "waiting_answer" : "answer") : null;
+  if (!p.appointment) return proposalStep ?? "schedule";
   if (p.blockers.includes("identity")) return "identity";
-  if (p.blockers.includes("liveness")) return "live_check";
+  if (p.blockers.includes("liveness")) return p.progress?.myLive ? "wait_live" : "live_check";
+  if (p.safeExit && (p.safeExit.status === "awaiting_code" || !p.safeExit.otherCodeSet) && p.blockers.some((b) => b === "buyer_arrival" || b === "seller_arrival")) return "safety_code";
   const mine = p.role === "buyer" ? "buyer_arrival" : "seller_arrival";
   if (p.blockers.includes(mine)) return "arrive";
   if (p.blockers.includes(p.role === "buyer" ? "seller_arrival" : "buyer_arrival")) return "wait_other";
-  if (!p.acceptedAt || !p.codeExpiresAt || Date.parse(p.codeExpiresAt) <= Date.now()) return "inspect";
+  if (!p.acceptedAt || !p.codeExpiresAt || Date.parse(p.codeExpiresAt) <= now) return "inspect";
   return "handover";
 }
 

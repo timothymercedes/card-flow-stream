@@ -89,8 +89,13 @@ import { Route as AdminVehiclesRouteImport } from './routes/admin.vehicles'
 import { Route as AdminFinanceRouteImport } from './routes/admin_.finance'
 import { Route as AdminPerformanceRouteImport } from './routes/admin_.performance'
 import { Route as AdminPickupProtectionRouteImport } from './routes/admin_.pickup-protection'
+import { Route as AdminPickupSafetyRouteImport } from './routes/admin_.pickup-safety'
 import { Route as AdminTimesheetRouteImport } from './routes/admin_.timesheet'
+import { Route as ApiOwnerInspectionLabelRouteImport } from './routes/api/owner-inspection-label'
+import { Route as ApiPageWallpaperRouteImport } from './routes/api/page-wallpaper'
+import { Route as ApiPrivateFlexPlaybackRouteImport } from './routes/api/private-flex-playback'
 import { Route as ApiSecureMediaRouteImport } from './routes/api/secure-media'
+import { Route as ApiStorageMediaRouteImport } from './routes/api/storage-media'
 import { Route as BazaarIndexRouteImport } from './routes/bazaar.index'
 import { Route as BazaarApplyRouteImport } from './routes/bazaar.apply'
 import { Route as BazaarCartRouteImport } from './routes/bazaar.cart'
@@ -120,6 +125,7 @@ import { Route as MessagesUserIdRouteImport } from './routes/messages.$userId'
 import { Route as PreviewPersonalProfileRouteImport } from './routes/preview.personal-profile'
 import { Route as PreviewPersonalProfileCandidateRouteImport } from './routes/preview.personal-profile-candidate'
 import { Route as PreviewVaultPrivacyRouteImport } from './routes/preview.vault-privacy'
+import { Route as PromotionsSellerLaunchRouteImport } from './routes/promotions.seller-launch'
 import { Route as ReelsNewRouteImport } from './routes/reels_.new'
 import { Route as SellBulkRouteImport } from './routes/sell_.bulk'
 import { Route as SellerUsernameRouteImport } from './routes/seller.$username'
@@ -139,10 +145,15 @@ import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as VaultDiscoverRouteImport } from './routes/vault_.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as AdminOwnerFounderAccountRouteImport } from './routes/admin_.owner.founder-account'
+import { Route as AdminOwnerFoundersRouteImport } from './routes/admin_.owner.founders'
+import { Route as AdminOwnerLaunchReadinessRouteImport } from './routes/admin_.owner.launch-readiness'
+import { Route as AdminOwnerPbHubRouteImport } from './routes/admin_.owner.pb-hub'
 import { Route as AdminOwnerPickupFinanceRouteImport } from './routes/admin_.owner.pickup-finance'
 import { Route as AdminOwnerProtectionReserveRouteImport } from './routes/admin_.owner.protection-reserve'
 import { Route as AdminOwnerStaffActivityRouteImport } from './routes/admin_.owner.staff-activity'
 import { Route as AdminOwnerTimesheetsRouteImport } from './routes/admin_.owner.timesheets'
+import { Route as AdminOwnerWithdrawalsRouteImport } from './routes/admin_.owner.withdrawals'
 import { Route as ApiMessageMediaIdRouteImport } from './routes/api/message-media.$id'
 import { Route as ApiPersonalMediaIdRouteImport } from './routes/api/personal-media.$id'
 import { Route as ApiPublicBetaRequestRouteImport } from './routes/api/public/beta-request'
@@ -150,6 +161,7 @@ import { Route as ApiPublicBetaStatusRouteImport } from './routes/api/public/bet
 import { Route as ApiPublicBetaVerifyRouteImport } from './routes/api/public/beta-verify'
 import { Route as ApiSaleEvidenceIdRouteImport } from './routes/api/sale-evidence.$id'
 import { Route as ApiSaleEvidenceUploadRouteImport } from './routes/api/sale-evidence.upload'
+import { Route as ApiSmartScanMediaIdRouteImport } from './routes/api/smart-scan-media.$id'
 import { Route as BazaarOrdersIndexRouteImport } from './routes/bazaar.orders.index'
 import { Route as BazaarOrdersIdRouteImport } from './routes/bazaar.orders.$id'
 import { Route as BazaarProductsIdRouteImport } from './routes/bazaar.products.$id'
@@ -169,12 +181,16 @@ import { Route as ApiPublicHooksDailyBuyerDigestRouteImport } from './routes/api
 import { Route as ApiPublicHooksExpireOffersRouteImport } from './routes/api/public/hooks/expire-offers'
 import { Route as ApiPublicHooksFinancialReconciliationRouteImport } from './routes/api/public/hooks/financial-reconciliation'
 import { Route as ApiPublicHooksFraudSweepRouteImport } from './routes/api/public/hooks/fraud-sweep'
+import { Route as ApiPublicHooksLiveTrackingSyncRouteImport } from './routes/api/public/hooks/live-tracking-sync'
+import { Route as ApiPublicHooksPayoutControlMonitorRouteImport } from './routes/api/public/hooks/payout-control-monitor'
+import { Route as ApiPublicHooksPickupSafeExitRouteImport } from './routes/api/public/hooks/pickup-safe-exit'
 import { Route as ApiPublicHooksRefreshVaultValuesRouteImport } from './routes/api/public/hooks/refresh-vault-values'
 import { Route as ApiPublicHooksShippingRemindersRouteImport } from './routes/api/public/hooks/shipping-reminders'
 import { Route as ApiPublicHooksShippoTrackingRouteImport } from './routes/api/public/hooks/shippo-tracking'
 import { Route as ApiPublicHooksShowRemindersRouteImport } from './routes/api/public/hooks/show-reminders'
 import { Route as ApiPublicHooksStripeReconciliationRouteImport } from './routes/api/public/hooks/stripe-reconciliation'
 import { Route as ApiPublicHooksSyncTcgcsvRouteImport } from './routes/api/public/hooks/sync-tcgcsv'
+import { Route as ApiPublicHooksWithdrawalSenderRouteImport } from './routes/api/public/hooks/withdrawal-sender'
 import { Route as ApiPublicJobsSaleEvidenceRetentionRouteImport } from './routes/api/public/jobs/sale-evidence-retention'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicStripeTestWebhookRouteImport } from './routes/api/public/stripe/test-webhook'
@@ -586,14 +602,39 @@ const AdminPickupProtectionRoute = AdminPickupProtectionRouteImport.update({
   path: '/admin/pickup-protection',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminPickupSafetyRoute = AdminPickupSafetyRouteImport.update({
+  id: '/admin_/pickup-safety',
+  path: '/admin/pickup-safety',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminTimesheetRoute = AdminTimesheetRouteImport.update({
   id: '/admin_/timesheet',
   path: '/admin/timesheet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOwnerInspectionLabelRoute = ApiOwnerInspectionLabelRouteImport.update({
+  id: '/api/owner-inspection-label',
+  path: '/api/owner-inspection-label',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPageWallpaperRoute = ApiPageWallpaperRouteImport.update({
+  id: '/api/page-wallpaper',
+  path: '/api/page-wallpaper',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPrivateFlexPlaybackRoute = ApiPrivateFlexPlaybackRouteImport.update({
+  id: '/api/private-flex-playback',
+  path: '/api/private-flex-playback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSecureMediaRoute = ApiSecureMediaRouteImport.update({
   id: '/api/secure-media',
   path: '/api/secure-media',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStorageMediaRoute = ApiStorageMediaRouteImport.update({
+  id: '/api/storage-media',
+  path: '/api/storage-media',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BazaarIndexRoute = BazaarIndexRouteImport.update({
@@ -744,6 +785,11 @@ const PreviewVaultPrivacyRoute = PreviewVaultPrivacyRouteImport.update({
   path: '/preview/vault-privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PromotionsSellerLaunchRoute = PromotionsSellerLaunchRouteImport.update({
+  id: '/promotions/seller-launch',
+  path: '/promotions/seller-launch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReelsNewRoute = ReelsNewRouteImport.update({
   id: '/reels_/new',
   path: '/reels/new',
@@ -839,6 +885,28 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOwnerFounderAccountRoute =
+  AdminOwnerFounderAccountRouteImport.update({
+    id: '/admin_/owner/founder-account',
+    path: '/admin/owner/founder-account',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AdminOwnerFoundersRoute = AdminOwnerFoundersRouteImport.update({
+  id: '/admin_/owner/founders',
+  path: '/admin/owner/founders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminOwnerLaunchReadinessRoute =
+  AdminOwnerLaunchReadinessRouteImport.update({
+    id: '/admin_/owner/launch-readiness',
+    path: '/admin/owner/launch-readiness',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AdminOwnerPbHubRoute = AdminOwnerPbHubRouteImport.update({
+  id: '/admin_/owner/pb-hub',
+  path: '/admin/owner/pb-hub',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminOwnerPickupFinanceRoute = AdminOwnerPickupFinanceRouteImport.update({
   id: '/admin_/owner/pickup-finance',
   path: '/admin/owner/pickup-finance',
@@ -858,6 +926,11 @@ const AdminOwnerStaffActivityRoute = AdminOwnerStaffActivityRouteImport.update({
 const AdminOwnerTimesheetsRoute = AdminOwnerTimesheetsRouteImport.update({
   id: '/admin_/owner/timesheets',
   path: '/admin/owner/timesheets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminOwnerWithdrawalsRoute = AdminOwnerWithdrawalsRouteImport.update({
+  id: '/admin_/owner/withdrawals',
+  path: '/admin/owner/withdrawals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMessageMediaIdRoute = ApiMessageMediaIdRouteImport.update({
@@ -893,6 +966,11 @@ const ApiSaleEvidenceIdRoute = ApiSaleEvidenceIdRouteImport.update({
 const ApiSaleEvidenceUploadRoute = ApiSaleEvidenceUploadRouteImport.update({
   id: '/api/sale-evidence/upload',
   path: '/api/sale-evidence/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSmartScanMediaIdRoute = ApiSmartScanMediaIdRouteImport.update({
+  id: '/api/smart-scan-media/$id',
+  path: '/api/smart-scan-media/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BazaarOrdersIndexRoute = BazaarOrdersIndexRouteImport.update({
@@ -997,6 +1075,24 @@ const ApiPublicHooksFraudSweepRoute =
     path: '/api/public/hooks/fraud-sweep',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksLiveTrackingSyncRoute =
+  ApiPublicHooksLiveTrackingSyncRouteImport.update({
+    id: '/api/public/hooks/live-tracking-sync',
+    path: '/api/public/hooks/live-tracking-sync',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksPayoutControlMonitorRoute =
+  ApiPublicHooksPayoutControlMonitorRouteImport.update({
+    id: '/api/public/hooks/payout-control-monitor',
+    path: '/api/public/hooks/payout-control-monitor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksPickupSafeExitRoute =
+  ApiPublicHooksPickupSafeExitRouteImport.update({
+    id: '/api/public/hooks/pickup-safe-exit',
+    path: '/api/public/hooks/pickup-safe-exit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRefreshVaultValuesRoute =
   ApiPublicHooksRefreshVaultValuesRouteImport.update({
     id: '/api/public/hooks/refresh-vault-values',
@@ -1031,6 +1127,12 @@ const ApiPublicHooksSyncTcgcsvRoute =
   ApiPublicHooksSyncTcgcsvRouteImport.update({
     id: '/api/public/hooks/sync-tcgcsv',
     path: '/api/public/hooks/sync-tcgcsv',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksWithdrawalSenderRoute =
+  ApiPublicHooksWithdrawalSenderRouteImport.update({
+    id: '/api/public/hooks/withdrawal-sender',
+    path: '/api/public/hooks/withdrawal-sender',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicJobsSaleEvidenceRetentionRoute =
@@ -1154,8 +1256,13 @@ export interface FileRoutesByFullPath {
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
   '/admin/pickup-protection': typeof AdminPickupProtectionRoute
+  '/admin/pickup-safety': typeof AdminPickupSafetyRoute
   '/admin/timesheet': typeof AdminTimesheetRoute
+  '/api/owner-inspection-label': typeof ApiOwnerInspectionLabelRoute
+  '/api/page-wallpaper': typeof ApiPageWallpaperRoute
+  '/api/private-flex-playback': typeof ApiPrivateFlexPlaybackRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
+  '/api/storage-media': typeof ApiStorageMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1179,6 +1286,7 @@ export interface FileRoutesByFullPath {
   '/preview/personal-profile': typeof PreviewPersonalProfileRoute
   '/preview/personal-profile-candidate': typeof PreviewPersonalProfileCandidateRoute
   '/preview/vault-privacy': typeof PreviewVaultPrivacyRoute
+  '/promotions/seller-launch': typeof PromotionsSellerLaunchRoute
   '/reels/new': typeof ReelsNewRoute
   '/sell/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
@@ -1204,10 +1312,15 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/founder-account': typeof AdminOwnerFounderAccountRoute
+  '/admin/owner/founders': typeof AdminOwnerFoundersRoute
+  '/admin/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
+  '/admin/owner/pb-hub': typeof AdminOwnerPbHubRoute
   '/admin/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
   '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
+  '/admin/owner/withdrawals': typeof AdminOwnerWithdrawalsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1215,6 +1328,7 @@ export interface FileRoutesByFullPath {
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
   '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
+  '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1234,12 +1348,16 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/expire-offers': typeof ApiPublicHooksExpireOffersRoute
   '/api/public/hooks/financial-reconciliation': typeof ApiPublicHooksFinancialReconciliationRoute
   '/api/public/hooks/fraud-sweep': typeof ApiPublicHooksFraudSweepRoute
+  '/api/public/hooks/live-tracking-sync': typeof ApiPublicHooksLiveTrackingSyncRoute
+  '/api/public/hooks/payout-control-monitor': typeof ApiPublicHooksPayoutControlMonitorRoute
+  '/api/public/hooks/pickup-safe-exit': typeof ApiPublicHooksPickupSafeExitRoute
   '/api/public/hooks/refresh-vault-values': typeof ApiPublicHooksRefreshVaultValuesRoute
   '/api/public/hooks/shipping-reminders': typeof ApiPublicHooksShippingRemindersRoute
   '/api/public/hooks/shippo-tracking': typeof ApiPublicHooksShippoTrackingRoute
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
   '/api/public/hooks/stripe-reconciliation': typeof ApiPublicHooksStripeReconciliationRoute
   '/api/public/hooks/sync-tcgcsv': typeof ApiPublicHooksSyncTcgcsvRoute
+  '/api/public/hooks/withdrawal-sender': typeof ApiPublicHooksWithdrawalSenderRoute
   '/api/public/jobs/sale-evidence-retention': typeof ApiPublicJobsSaleEvidenceRetentionRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/stripe/test-webhook': typeof ApiPublicStripeTestWebhookRoute
@@ -1327,8 +1445,13 @@ export interface FileRoutesByTo {
   '/admin/finance': typeof AdminFinanceRoute
   '/admin/performance': typeof AdminPerformanceRoute
   '/admin/pickup-protection': typeof AdminPickupProtectionRoute
+  '/admin/pickup-safety': typeof AdminPickupSafetyRoute
   '/admin/timesheet': typeof AdminTimesheetRoute
+  '/api/owner-inspection-label': typeof ApiOwnerInspectionLabelRoute
+  '/api/page-wallpaper': typeof ApiPageWallpaperRoute
+  '/api/private-flex-playback': typeof ApiPrivateFlexPlaybackRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
+  '/api/storage-media': typeof ApiStorageMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1352,6 +1475,7 @@ export interface FileRoutesByTo {
   '/preview/personal-profile': typeof PreviewPersonalProfileRoute
   '/preview/personal-profile-candidate': typeof PreviewPersonalProfileCandidateRoute
   '/preview/vault-privacy': typeof PreviewVaultPrivacyRoute
+  '/promotions/seller-launch': typeof PromotionsSellerLaunchRoute
   '/reels/new': typeof ReelsNewRoute
   '/sell/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
@@ -1377,10 +1501,15 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/founder-account': typeof AdminOwnerFounderAccountRoute
+  '/admin/owner/founders': typeof AdminOwnerFoundersRoute
+  '/admin/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
+  '/admin/owner/pb-hub': typeof AdminOwnerPbHubRoute
   '/admin/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
   '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
+  '/admin/owner/withdrawals': typeof AdminOwnerWithdrawalsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1388,6 +1517,7 @@ export interface FileRoutesByTo {
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
   '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
+  '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1407,12 +1537,16 @@ export interface FileRoutesByTo {
   '/api/public/hooks/expire-offers': typeof ApiPublicHooksExpireOffersRoute
   '/api/public/hooks/financial-reconciliation': typeof ApiPublicHooksFinancialReconciliationRoute
   '/api/public/hooks/fraud-sweep': typeof ApiPublicHooksFraudSweepRoute
+  '/api/public/hooks/live-tracking-sync': typeof ApiPublicHooksLiveTrackingSyncRoute
+  '/api/public/hooks/payout-control-monitor': typeof ApiPublicHooksPayoutControlMonitorRoute
+  '/api/public/hooks/pickup-safe-exit': typeof ApiPublicHooksPickupSafeExitRoute
   '/api/public/hooks/refresh-vault-values': typeof ApiPublicHooksRefreshVaultValuesRoute
   '/api/public/hooks/shipping-reminders': typeof ApiPublicHooksShippingRemindersRoute
   '/api/public/hooks/shippo-tracking': typeof ApiPublicHooksShippoTrackingRoute
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
   '/api/public/hooks/stripe-reconciliation': typeof ApiPublicHooksStripeReconciliationRoute
   '/api/public/hooks/sync-tcgcsv': typeof ApiPublicHooksSyncTcgcsvRoute
+  '/api/public/hooks/withdrawal-sender': typeof ApiPublicHooksWithdrawalSenderRoute
   '/api/public/jobs/sale-evidence-retention': typeof ApiPublicJobsSaleEvidenceRetentionRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/stripe/test-webhook': typeof ApiPublicStripeTestWebhookRoute
@@ -1503,8 +1637,13 @@ export interface FileRoutesById {
   '/admin_/finance': typeof AdminFinanceRoute
   '/admin_/performance': typeof AdminPerformanceRoute
   '/admin_/pickup-protection': typeof AdminPickupProtectionRoute
+  '/admin_/pickup-safety': typeof AdminPickupSafetyRoute
   '/admin_/timesheet': typeof AdminTimesheetRoute
+  '/api/owner-inspection-label': typeof ApiOwnerInspectionLabelRoute
+  '/api/page-wallpaper': typeof ApiPageWallpaperRoute
+  '/api/private-flex-playback': typeof ApiPrivateFlexPlaybackRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
+  '/api/storage-media': typeof ApiStorageMediaRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1528,6 +1667,7 @@ export interface FileRoutesById {
   '/preview/personal-profile': typeof PreviewPersonalProfileRoute
   '/preview/personal-profile-candidate': typeof PreviewPersonalProfileCandidateRoute
   '/preview/vault-privacy': typeof PreviewVaultPrivacyRoute
+  '/promotions/seller-launch': typeof PromotionsSellerLaunchRoute
   '/reels_/new': typeof ReelsNewRoute
   '/sell_/bulk': typeof SellBulkRoute
   '/seller/$username': typeof SellerUsernameRoute
@@ -1553,10 +1693,15 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin_/owner/founder-account': typeof AdminOwnerFounderAccountRoute
+  '/admin_/owner/founders': typeof AdminOwnerFoundersRoute
+  '/admin_/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
+  '/admin_/owner/pb-hub': typeof AdminOwnerPbHubRoute
   '/admin_/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
   '/admin_/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin_/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin_/owner/timesheets': typeof AdminOwnerTimesheetsRoute
+  '/admin_/owner/withdrawals': typeof AdminOwnerWithdrawalsRoute
   '/api/message-media/$id': typeof ApiMessageMediaIdRoute
   '/api/personal-media/$id': typeof ApiPersonalMediaIdRoute
   '/api/public/beta-request': typeof ApiPublicBetaRequestRoute
@@ -1564,6 +1709,7 @@ export interface FileRoutesById {
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
   '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
+  '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1583,12 +1729,16 @@ export interface FileRoutesById {
   '/api/public/hooks/expire-offers': typeof ApiPublicHooksExpireOffersRoute
   '/api/public/hooks/financial-reconciliation': typeof ApiPublicHooksFinancialReconciliationRoute
   '/api/public/hooks/fraud-sweep': typeof ApiPublicHooksFraudSweepRoute
+  '/api/public/hooks/live-tracking-sync': typeof ApiPublicHooksLiveTrackingSyncRoute
+  '/api/public/hooks/payout-control-monitor': typeof ApiPublicHooksPayoutControlMonitorRoute
+  '/api/public/hooks/pickup-safe-exit': typeof ApiPublicHooksPickupSafeExitRoute
   '/api/public/hooks/refresh-vault-values': typeof ApiPublicHooksRefreshVaultValuesRoute
   '/api/public/hooks/shipping-reminders': typeof ApiPublicHooksShippingRemindersRoute
   '/api/public/hooks/shippo-tracking': typeof ApiPublicHooksShippoTrackingRoute
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
   '/api/public/hooks/stripe-reconciliation': typeof ApiPublicHooksStripeReconciliationRoute
   '/api/public/hooks/sync-tcgcsv': typeof ApiPublicHooksSyncTcgcsvRoute
+  '/api/public/hooks/withdrawal-sender': typeof ApiPublicHooksWithdrawalSenderRoute
   '/api/public/jobs/sale-evidence-retention': typeof ApiPublicJobsSaleEvidenceRetentionRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/stripe/test-webhook': typeof ApiPublicStripeTestWebhookRoute
@@ -1680,8 +1830,13 @@ export interface FileRouteTypes {
     | '/admin/finance'
     | '/admin/performance'
     | '/admin/pickup-protection'
+    | '/admin/pickup-safety'
     | '/admin/timesheet'
+    | '/api/owner-inspection-label'
+    | '/api/page-wallpaper'
+    | '/api/private-flex-playback'
     | '/api/secure-media'
+    | '/api/storage-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -1705,6 +1860,7 @@ export interface FileRouteTypes {
     | '/preview/personal-profile'
     | '/preview/personal-profile-candidate'
     | '/preview/vault-privacy'
+    | '/promotions/seller-launch'
     | '/reels/new'
     | '/sell/bulk'
     | '/seller/$username'
@@ -1730,10 +1886,15 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/founder-account'
+    | '/admin/owner/founders'
+    | '/admin/owner/launch-readiness'
+    | '/admin/owner/pb-hub'
     | '/admin/owner/pickup-finance'
     | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
+    | '/admin/owner/withdrawals'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1741,6 +1902,7 @@ export interface FileRouteTypes {
     | '/api/public/beta-verify'
     | '/api/sale-evidence/$id'
     | '/api/sale-evidence/upload'
+    | '/api/smart-scan-media/$id'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -1760,12 +1922,16 @@ export interface FileRouteTypes {
     | '/api/public/hooks/expire-offers'
     | '/api/public/hooks/financial-reconciliation'
     | '/api/public/hooks/fraud-sweep'
+    | '/api/public/hooks/live-tracking-sync'
+    | '/api/public/hooks/payout-control-monitor'
+    | '/api/public/hooks/pickup-safe-exit'
     | '/api/public/hooks/refresh-vault-values'
     | '/api/public/hooks/shipping-reminders'
     | '/api/public/hooks/shippo-tracking'
     | '/api/public/hooks/show-reminders'
     | '/api/public/hooks/stripe-reconciliation'
     | '/api/public/hooks/sync-tcgcsv'
+    | '/api/public/hooks/withdrawal-sender'
     | '/api/public/jobs/sale-evidence-retention'
     | '/api/public/payments/webhook'
     | '/api/public/stripe/test-webhook'
@@ -1853,8 +2019,13 @@ export interface FileRouteTypes {
     | '/admin/finance'
     | '/admin/performance'
     | '/admin/pickup-protection'
+    | '/admin/pickup-safety'
     | '/admin/timesheet'
+    | '/api/owner-inspection-label'
+    | '/api/page-wallpaper'
+    | '/api/private-flex-playback'
     | '/api/secure-media'
+    | '/api/storage-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -1878,6 +2049,7 @@ export interface FileRouteTypes {
     | '/preview/personal-profile'
     | '/preview/personal-profile-candidate'
     | '/preview/vault-privacy'
+    | '/promotions/seller-launch'
     | '/reels/new'
     | '/sell/bulk'
     | '/seller/$username'
@@ -1903,10 +2075,15 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/founder-account'
+    | '/admin/owner/founders'
+    | '/admin/owner/launch-readiness'
+    | '/admin/owner/pb-hub'
     | '/admin/owner/pickup-finance'
     | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
+    | '/admin/owner/withdrawals'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -1914,6 +2091,7 @@ export interface FileRouteTypes {
     | '/api/public/beta-verify'
     | '/api/sale-evidence/$id'
     | '/api/sale-evidence/upload'
+    | '/api/smart-scan-media/$id'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -1933,12 +2111,16 @@ export interface FileRouteTypes {
     | '/api/public/hooks/expire-offers'
     | '/api/public/hooks/financial-reconciliation'
     | '/api/public/hooks/fraud-sweep'
+    | '/api/public/hooks/live-tracking-sync'
+    | '/api/public/hooks/payout-control-monitor'
+    | '/api/public/hooks/pickup-safe-exit'
     | '/api/public/hooks/refresh-vault-values'
     | '/api/public/hooks/shipping-reminders'
     | '/api/public/hooks/shippo-tracking'
     | '/api/public/hooks/show-reminders'
     | '/api/public/hooks/stripe-reconciliation'
     | '/api/public/hooks/sync-tcgcsv'
+    | '/api/public/hooks/withdrawal-sender'
     | '/api/public/jobs/sale-evidence-retention'
     | '/api/public/payments/webhook'
     | '/api/public/stripe/test-webhook'
@@ -2028,8 +2210,13 @@ export interface FileRouteTypes {
     | '/admin_/finance'
     | '/admin_/performance'
     | '/admin_/pickup-protection'
+    | '/admin_/pickup-safety'
     | '/admin_/timesheet'
+    | '/api/owner-inspection-label'
+    | '/api/page-wallpaper'
+    | '/api/private-flex-playback'
     | '/api/secure-media'
+    | '/api/storage-media'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -2053,6 +2240,7 @@ export interface FileRouteTypes {
     | '/preview/personal-profile'
     | '/preview/personal-profile-candidate'
     | '/preview/vault-privacy'
+    | '/promotions/seller-launch'
     | '/reels_/new'
     | '/sell_/bulk'
     | '/seller/$username'
@@ -2078,10 +2266,15 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin_/owner/founder-account'
+    | '/admin_/owner/founders'
+    | '/admin_/owner/launch-readiness'
+    | '/admin_/owner/pb-hub'
     | '/admin_/owner/pickup-finance'
     | '/admin_/owner/protection-reserve'
     | '/admin_/owner/staff-activity'
     | '/admin_/owner/timesheets'
+    | '/admin_/owner/withdrawals'
     | '/api/message-media/$id'
     | '/api/personal-media/$id'
     | '/api/public/beta-request'
@@ -2089,6 +2282,7 @@ export interface FileRouteTypes {
     | '/api/public/beta-verify'
     | '/api/sale-evidence/$id'
     | '/api/sale-evidence/upload'
+    | '/api/smart-scan-media/$id'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -2108,12 +2302,16 @@ export interface FileRouteTypes {
     | '/api/public/hooks/expire-offers'
     | '/api/public/hooks/financial-reconciliation'
     | '/api/public/hooks/fraud-sweep'
+    | '/api/public/hooks/live-tracking-sync'
+    | '/api/public/hooks/payout-control-monitor'
+    | '/api/public/hooks/pickup-safe-exit'
     | '/api/public/hooks/refresh-vault-values'
     | '/api/public/hooks/shipping-reminders'
     | '/api/public/hooks/shippo-tracking'
     | '/api/public/hooks/show-reminders'
     | '/api/public/hooks/stripe-reconciliation'
     | '/api/public/hooks/sync-tcgcsv'
+    | '/api/public/hooks/withdrawal-sender'
     | '/api/public/jobs/sale-evidence-retention'
     | '/api/public/payments/webhook'
     | '/api/public/stripe/test-webhook'
@@ -2182,8 +2380,13 @@ export interface RootRouteChildren {
   AdminFinanceRoute: typeof AdminFinanceRoute
   AdminPerformanceRoute: typeof AdminPerformanceRoute
   AdminPickupProtectionRoute: typeof AdminPickupProtectionRoute
+  AdminPickupSafetyRoute: typeof AdminPickupSafetyRoute
   AdminTimesheetRoute: typeof AdminTimesheetRoute
+  ApiOwnerInspectionLabelRoute: typeof ApiOwnerInspectionLabelRoute
+  ApiPageWallpaperRoute: typeof ApiPageWallpaperRoute
+  ApiPrivateFlexPlaybackRoute: typeof ApiPrivateFlexPlaybackRoute
   ApiSecureMediaRoute: typeof ApiSecureMediaRoute
+  ApiStorageMediaRoute: typeof ApiStorageMediaRoute
   BazaarApplyRoute: typeof BazaarApplyRoute
   BazaarCartRoute: typeof BazaarCartRoute
   BazaarCheckoutRoute: typeof BazaarCheckoutRoute
@@ -2206,6 +2409,7 @@ export interface RootRouteChildren {
   PreviewPersonalProfileRoute: typeof PreviewPersonalProfileRoute
   PreviewPersonalProfileCandidateRoute: typeof PreviewPersonalProfileCandidateRoute
   PreviewVaultPrivacyRoute: typeof PreviewVaultPrivacyRoute
+  PromotionsSellerLaunchRoute: typeof PromotionsSellerLaunchRoute
   ReelsNewRoute: typeof ReelsNewRoute
   SellBulkRoute: typeof SellBulkRoute
   SellerUsernameRoute: typeof SellerUsernameRoute
@@ -2225,10 +2429,15 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  AdminOwnerFounderAccountRoute: typeof AdminOwnerFounderAccountRoute
+  AdminOwnerFoundersRoute: typeof AdminOwnerFoundersRoute
+  AdminOwnerLaunchReadinessRoute: typeof AdminOwnerLaunchReadinessRoute
+  AdminOwnerPbHubRoute: typeof AdminOwnerPbHubRoute
   AdminOwnerPickupFinanceRoute: typeof AdminOwnerPickupFinanceRoute
   AdminOwnerProtectionReserveRoute: typeof AdminOwnerProtectionReserveRoute
   AdminOwnerStaffActivityRoute: typeof AdminOwnerStaffActivityRoute
   AdminOwnerTimesheetsRoute: typeof AdminOwnerTimesheetsRoute
+  AdminOwnerWithdrawalsRoute: typeof AdminOwnerWithdrawalsRoute
   ApiMessageMediaIdRoute: typeof ApiMessageMediaIdRoute
   ApiPersonalMediaIdRoute: typeof ApiPersonalMediaIdRoute
   ApiPublicBetaRequestRoute: typeof ApiPublicBetaRequestRoute
@@ -2236,6 +2445,7 @@ export interface RootRouteChildren {
   ApiPublicBetaVerifyRoute: typeof ApiPublicBetaVerifyRoute
   ApiSaleEvidenceIdRoute: typeof ApiSaleEvidenceIdRoute
   ApiSaleEvidenceUploadRoute: typeof ApiSaleEvidenceUploadRoute
+  ApiSmartScanMediaIdRoute: typeof ApiSmartScanMediaIdRoute
   BazaarOrdersIdRoute: typeof BazaarOrdersIdRoute
   BazaarProductsIdRoute: typeof BazaarProductsIdRoute
   BazaarStoresSlugRoute: typeof BazaarStoresSlugRoute
@@ -2254,12 +2464,16 @@ export interface RootRouteChildren {
   ApiPublicHooksExpireOffersRoute: typeof ApiPublicHooksExpireOffersRoute
   ApiPublicHooksFinancialReconciliationRoute: typeof ApiPublicHooksFinancialReconciliationRoute
   ApiPublicHooksFraudSweepRoute: typeof ApiPublicHooksFraudSweepRoute
+  ApiPublicHooksLiveTrackingSyncRoute: typeof ApiPublicHooksLiveTrackingSyncRoute
+  ApiPublicHooksPayoutControlMonitorRoute: typeof ApiPublicHooksPayoutControlMonitorRoute
+  ApiPublicHooksPickupSafeExitRoute: typeof ApiPublicHooksPickupSafeExitRoute
   ApiPublicHooksRefreshVaultValuesRoute: typeof ApiPublicHooksRefreshVaultValuesRoute
   ApiPublicHooksShippingRemindersRoute: typeof ApiPublicHooksShippingRemindersRoute
   ApiPublicHooksShippoTrackingRoute: typeof ApiPublicHooksShippoTrackingRoute
   ApiPublicHooksShowRemindersRoute: typeof ApiPublicHooksShowRemindersRoute
   ApiPublicHooksStripeReconciliationRoute: typeof ApiPublicHooksStripeReconciliationRoute
   ApiPublicHooksSyncTcgcsvRoute: typeof ApiPublicHooksSyncTcgcsvRoute
+  ApiPublicHooksWithdrawalSenderRoute: typeof ApiPublicHooksWithdrawalSenderRoute
   ApiPublicJobsSaleEvidenceRetentionRoute: typeof ApiPublicJobsSaleEvidenceRetentionRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiPublicStripeTestWebhookRoute: typeof ApiPublicStripeTestWebhookRoute
@@ -2831,6 +3045,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPickupProtectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/pickup-safety': {
+      id: '/admin_/pickup-safety'
+      path: '/admin/pickup-safety'
+      fullPath: '/admin/pickup-safety'
+      preLoaderRoute: typeof AdminPickupSafetyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/timesheet': {
       id: '/admin_/timesheet'
       path: '/admin/timesheet'
@@ -2838,11 +3059,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTimesheetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/owner-inspection-label': {
+      id: '/api/owner-inspection-label'
+      path: '/api/owner-inspection-label'
+      fullPath: '/api/owner-inspection-label'
+      preLoaderRoute: typeof ApiOwnerInspectionLabelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/page-wallpaper': {
+      id: '/api/page-wallpaper'
+      path: '/api/page-wallpaper'
+      fullPath: '/api/page-wallpaper'
+      preLoaderRoute: typeof ApiPageWallpaperRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/private-flex-playback': {
+      id: '/api/private-flex-playback'
+      path: '/api/private-flex-playback'
+      fullPath: '/api/private-flex-playback'
+      preLoaderRoute: typeof ApiPrivateFlexPlaybackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/secure-media': {
       id: '/api/secure-media'
       path: '/api/secure-media'
       fullPath: '/api/secure-media'
       preLoaderRoute: typeof ApiSecureMediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/storage-media': {
+      id: '/api/storage-media'
+      path: '/api/storage-media'
+      fullPath: '/api/storage-media'
+      preLoaderRoute: typeof ApiStorageMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bazaar/': {
@@ -3048,6 +3297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PreviewVaultPrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/promotions/seller-launch': {
+      id: '/promotions/seller-launch'
+      path: '/promotions/seller-launch'
+      fullPath: '/promotions/seller-launch'
+      preLoaderRoute: typeof PromotionsSellerLaunchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reels_/new': {
       id: '/reels_/new'
       path: '/reels/new'
@@ -3181,6 +3437,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/owner/founder-account': {
+      id: '/admin_/owner/founder-account'
+      path: '/admin/owner/founder-account'
+      fullPath: '/admin/owner/founder-account'
+      preLoaderRoute: typeof AdminOwnerFounderAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/owner/founders': {
+      id: '/admin_/owner/founders'
+      path: '/admin/owner/founders'
+      fullPath: '/admin/owner/founders'
+      preLoaderRoute: typeof AdminOwnerFoundersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/owner/launch-readiness': {
+      id: '/admin_/owner/launch-readiness'
+      path: '/admin/owner/launch-readiness'
+      fullPath: '/admin/owner/launch-readiness'
+      preLoaderRoute: typeof AdminOwnerLaunchReadinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/owner/pb-hub': {
+      id: '/admin_/owner/pb-hub'
+      path: '/admin/owner/pb-hub'
+      fullPath: '/admin/owner/pb-hub'
+      preLoaderRoute: typeof AdminOwnerPbHubRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/owner/pickup-finance': {
       id: '/admin_/owner/pickup-finance'
       path: '/admin/owner/pickup-finance'
@@ -3207,6 +3491,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/owner/timesheets'
       fullPath: '/admin/owner/timesheets'
       preLoaderRoute: typeof AdminOwnerTimesheetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/owner/withdrawals': {
+      id: '/admin_/owner/withdrawals'
+      path: '/admin/owner/withdrawals'
+      fullPath: '/admin/owner/withdrawals'
+      preLoaderRoute: typeof AdminOwnerWithdrawalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/message-media/$id': {
@@ -3256,6 +3547,13 @@ declare module '@tanstack/react-router' {
       path: '/api/sale-evidence/upload'
       fullPath: '/api/sale-evidence/upload'
       preLoaderRoute: typeof ApiSaleEvidenceUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/smart-scan-media/$id': {
+      id: '/api/smart-scan-media/$id'
+      path: '/api/smart-scan-media/$id'
+      fullPath: '/api/smart-scan-media/$id'
+      preLoaderRoute: typeof ApiSmartScanMediaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bazaar/orders/': {
@@ -3391,6 +3689,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksFraudSweepRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/live-tracking-sync': {
+      id: '/api/public/hooks/live-tracking-sync'
+      path: '/api/public/hooks/live-tracking-sync'
+      fullPath: '/api/public/hooks/live-tracking-sync'
+      preLoaderRoute: typeof ApiPublicHooksLiveTrackingSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/payout-control-monitor': {
+      id: '/api/public/hooks/payout-control-monitor'
+      path: '/api/public/hooks/payout-control-monitor'
+      fullPath: '/api/public/hooks/payout-control-monitor'
+      preLoaderRoute: typeof ApiPublicHooksPayoutControlMonitorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/pickup-safe-exit': {
+      id: '/api/public/hooks/pickup-safe-exit'
+      path: '/api/public/hooks/pickup-safe-exit'
+      fullPath: '/api/public/hooks/pickup-safe-exit'
+      preLoaderRoute: typeof ApiPublicHooksPickupSafeExitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/refresh-vault-values': {
       id: '/api/public/hooks/refresh-vault-values'
       path: '/api/public/hooks/refresh-vault-values'
@@ -3431,6 +3750,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/sync-tcgcsv'
       fullPath: '/api/public/hooks/sync-tcgcsv'
       preLoaderRoute: typeof ApiPublicHooksSyncTcgcsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/withdrawal-sender': {
+      id: '/api/public/hooks/withdrawal-sender'
+      path: '/api/public/hooks/withdrawal-sender'
+      fullPath: '/api/public/hooks/withdrawal-sender'
+      preLoaderRoute: typeof ApiPublicHooksWithdrawalSenderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/sale-evidence-retention': {
@@ -3649,8 +3975,13 @@ const rootRouteChildren: RootRouteChildren = {
   AdminFinanceRoute: AdminFinanceRoute,
   AdminPerformanceRoute: AdminPerformanceRoute,
   AdminPickupProtectionRoute: AdminPickupProtectionRoute,
+  AdminPickupSafetyRoute: AdminPickupSafetyRoute,
   AdminTimesheetRoute: AdminTimesheetRoute,
+  ApiOwnerInspectionLabelRoute: ApiOwnerInspectionLabelRoute,
+  ApiPageWallpaperRoute: ApiPageWallpaperRoute,
+  ApiPrivateFlexPlaybackRoute: ApiPrivateFlexPlaybackRoute,
   ApiSecureMediaRoute: ApiSecureMediaRoute,
+  ApiStorageMediaRoute: ApiStorageMediaRoute,
   BazaarApplyRoute: BazaarApplyRoute,
   BazaarCartRoute: BazaarCartRoute,
   BazaarCheckoutRoute: BazaarCheckoutRoute,
@@ -3673,6 +4004,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreviewPersonalProfileRoute: PreviewPersonalProfileRoute,
   PreviewPersonalProfileCandidateRoute: PreviewPersonalProfileCandidateRoute,
   PreviewVaultPrivacyRoute: PreviewVaultPrivacyRoute,
+  PromotionsSellerLaunchRoute: PromotionsSellerLaunchRoute,
   ReelsNewRoute: ReelsNewRoute,
   SellBulkRoute: SellBulkRoute,
   SellerUsernameRoute: SellerUsernameRoute,
@@ -3692,10 +4024,15 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  AdminOwnerFounderAccountRoute: AdminOwnerFounderAccountRoute,
+  AdminOwnerFoundersRoute: AdminOwnerFoundersRoute,
+  AdminOwnerLaunchReadinessRoute: AdminOwnerLaunchReadinessRoute,
+  AdminOwnerPbHubRoute: AdminOwnerPbHubRoute,
   AdminOwnerPickupFinanceRoute: AdminOwnerPickupFinanceRoute,
   AdminOwnerProtectionReserveRoute: AdminOwnerProtectionReserveRoute,
   AdminOwnerStaffActivityRoute: AdminOwnerStaffActivityRoute,
   AdminOwnerTimesheetsRoute: AdminOwnerTimesheetsRoute,
+  AdminOwnerWithdrawalsRoute: AdminOwnerWithdrawalsRoute,
   ApiMessageMediaIdRoute: ApiMessageMediaIdRoute,
   ApiPersonalMediaIdRoute: ApiPersonalMediaIdRoute,
   ApiPublicBetaRequestRoute: ApiPublicBetaRequestRoute,
@@ -3703,6 +4040,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBetaVerifyRoute: ApiPublicBetaVerifyRoute,
   ApiSaleEvidenceIdRoute: ApiSaleEvidenceIdRoute,
   ApiSaleEvidenceUploadRoute: ApiSaleEvidenceUploadRoute,
+  ApiSmartScanMediaIdRoute: ApiSmartScanMediaIdRoute,
   BazaarOrdersIdRoute: BazaarOrdersIdRoute,
   BazaarProductsIdRoute: BazaarProductsIdRoute,
   BazaarStoresSlugRoute: BazaarStoresSlugRoute,
@@ -3722,6 +4060,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksFinancialReconciliationRoute:
     ApiPublicHooksFinancialReconciliationRoute,
   ApiPublicHooksFraudSweepRoute: ApiPublicHooksFraudSweepRoute,
+  ApiPublicHooksLiveTrackingSyncRoute: ApiPublicHooksLiveTrackingSyncRoute,
+  ApiPublicHooksPayoutControlMonitorRoute:
+    ApiPublicHooksPayoutControlMonitorRoute,
+  ApiPublicHooksPickupSafeExitRoute: ApiPublicHooksPickupSafeExitRoute,
   ApiPublicHooksRefreshVaultValuesRoute: ApiPublicHooksRefreshVaultValuesRoute,
   ApiPublicHooksShippingRemindersRoute: ApiPublicHooksShippingRemindersRoute,
   ApiPublicHooksShippoTrackingRoute: ApiPublicHooksShippoTrackingRoute,
@@ -3729,6 +4071,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksStripeReconciliationRoute:
     ApiPublicHooksStripeReconciliationRoute,
   ApiPublicHooksSyncTcgcsvRoute: ApiPublicHooksSyncTcgcsvRoute,
+  ApiPublicHooksWithdrawalSenderRoute: ApiPublicHooksWithdrawalSenderRoute,
   ApiPublicJobsSaleEvidenceRetentionRoute:
     ApiPublicJobsSaleEvidenceRetentionRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,

@@ -244,6 +244,10 @@ export const claimReward = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     const row = Array.isArray(result) ? result[0] : result;
+    if (row?.granted) {
+      const { sendEventEmail } = await import("./eventEmails.server");
+      await sendEventEmail(supabaseAdmin, userId, "rewards", { eventId: `${def.id}-${contextKey || "once"}`, headline: `You unlocked a reward: ${String(row?.title ?? def.title).slice(0, 70)}` });
+    }
     return {
       granted: !!row?.granted,
       credits: Number(row?.credits ?? 0),

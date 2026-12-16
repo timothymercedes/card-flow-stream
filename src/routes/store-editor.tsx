@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Eye, Megaphone, ImageIcon, LayoutList, Library, LogOut, Monitor, Palette, RotateCcw, Save, Settings2, Share2, Smartphone, Sparkles, Store, Tablet } from "lucide-react";
+import { Eye, Megaphone, ImageIcon, LayoutList, Library, LogOut, Monitor, Palette, RotateCcw, Save, Settings2, Share2, Smartphone, Sparkles, Store, Tablet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,7 @@ import { PANELS, PANEL_LABEL, StoreEditorPanel, type PanelKey } from "@/componen
 import { discardStoreDraft, getMyStoreDesign, saveStoreDesign } from "@/lib/storeAppearance.functions";
 import { DEFAULT_LOOK, applyTemplate, sameDraft, type StoreDraft, type StoreIdentity, type StoreLook } from "@/lib/storeAppearance";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { isNative } from "@/lib/capacitor";
 
 export const Route = createFileRoute("/store-editor")({
   component: StoreEditorPage,
@@ -59,7 +60,11 @@ function Editor({ design, userId }: { design: Design; userId: string }) {
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [tryTemplate, setTryTemplate] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // The server's own reason when a draft is refused (too large, not allowed…), so the message is never a guess.
+  const [saveProblem, setSaveProblem] = useState("");
   const [publishing, setPublishing] = useState(false);
+  // Tell followers about this redesign (first publication is always announced once; later ones only when chosen).
+  const [announce, setAnnounce] = useState(false);
   const [confirm, setConfirm] = useState<null | "exit" | "reset">(null);
   const stored = useRef<StoreDraft | null>(design.draft);   // the draft the server holds
   const latest = useRef(draft); latest.current = draft;
@@ -88,8 +93,11 @@ function Editor({ design, userId }: { design: Design; userId: string }) {
     try {
       if (sameDraft(d, published)) { await discard(); stored.current = null; }
       else { await save({ data: { draft: d as unknown as Record<string, unknown>, publish: false } }); stored.current = d; }
-      setStatus("saved"); return true;
-    } catch { setStatus("error"); return false; }
+      setStatus("saved"); setSaveProblem("");
+      // The preview re-reads pictures stored with the draft (a background uploaded a moment ago now exists on the server).
+      frame.current?.contentWindow?.postMessage({ type: "pb-store-draft-saved" }, window.location.origin);
+      return true;
+    } catch (e) { setSaveProblem(e instanceof Error && e.message && !/fetch|network/i.test(e.message) ? e.message : ""); setStatus("error"); return false; }
   }, [published, save, discard]);
   const queue = useRef<Promise<boolean>>(Promise.resolve(true));
   const flush = useCallback(() => { queue.current = queue.current.then(saveOnce, saveOnce); return queue.current; }, [saveOnce]);
@@ -105,17 +113,25 @@ function Editor({ design, userId }: { design: Design; userId: string }) {
     try {
       await queue.current.catch(() => false);
       const d = latest.current;
-      const out = await save({ data: { draft: d as unknown as Record<string, unknown>, publish: true } });
+      const out = await save({ data: { draft: d as unknown as Record<string, unknown>, publish: true, announce: everPublished && announce } });
+      setAnnounce(false);
       const next: StoreDraft = { look: out.published ?? d.look, identity: d.identity };
       stored.current = null; setPublished(next); setDraft(next); setEverPublished(true); setPublishedAt(out.publishedAt); setStatus("idle"); setTryTemplate(null);
       toast.success(tx("Your store design is published."));
     } catch (e) { toast.error(e instanceof Error && e.message ? e.message : tx("Your store design could not be saved. Please try again.")); }
     finally { setPublishing(false); }
   };
-  const openPreview = async () => { await flush(); window.open(`/seller/${encodeURIComponent(design.username)}?preview=draft`, "_blank", "noopener"); };
+  const openPreview = async () => {
+    // Inside the phone app a new window opens the system browser, where the owner is not signed in, and phone browsers
+    // refuse a window opened after waiting for the draft to save. There the preview opens in this same view instead.
+    const sameView = isNative() || window.matchMedia("(max-width: 1023px)").matches;
+    await flush();
+    if (sameView) { void nav({ to: "/seller/$username", params: { username: design.username }, search: { preview: "draft" } }); return; }
+    window.open(`/seller/${encodeURIComponent(design.username)}?preview=draft`, "_blank", "noopener");
+  };
   const exit = async () => { await flush(); void nav({ to: "/seller/$username", params: { username: design.username } }); };
   const unpublished = everPublished ? changed : true;
-  const statusText = publishing ? "Publishing…" : status === "error" && pending ? "Draft not saved — check your connection" : pending ? "Saving draft…" : changed ? "Draft saved · not published yet" : everPublished ? "Published" : "Not published yet";
+  const statusText = publishing ? "Publishing…" : status === "error" && pending ? (saveProblem ? `Draft not saved — ${saveProblem}` : "Draft not saved — check your connection") : pending ? "Saving draft…" : changed ? "Draft saved · not published yet" : everPublished ? "Published" : "Not published yet";
 
   // Preview scaling: the storefront is rendered at the device's real width and scaled to fit.
   const stage = useRef<HTMLDivElement>(null); const [box, setBox] = useState({ w: 800, h: 600 });
@@ -129,8 +145,10 @@ function Editor({ design, userId }: { design: Design; userId: string }) {
         <p role="status" aria-live="polite" className={`order-last w-full text-xs sm:order-none sm:w-auto ${status === "error" && pending ? "text-destructive" : "text-muted-foreground"}`}>{tx(statusText)}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" variant="ghost" disabled={!changed || publishing} onClick={() => setConfirm("reset")}><RotateCcw /><span className="hidden md:inline">{tx("Reset Changes")}</span><span className="sr-only md:hidden">{tx("Reset Changes")}</span></Button>
-          <Button size="sm" variant="outline" onClick={openPreview}><Eye /><span className="hidden md:inline">{tx("Preview as Buyer")}</span><span className="sr-only md:hidden">{tx("Preview as Buyer")}</span></Button>
-          <Button size="sm" disabled={!unpublished || publishing} onClick={publish}><Save />{publishing ? tx("Saving…") : tx("Save Changes")}</Button>
+          <Button size="sm" variant="outline" disabled={!pending || publishing} onClick={async () => { if (await flush()) toast.success(tx("Draft saved privately. Shoppers still see your published store.")); else toast.error(tx("Your draft could not be saved.")); }}><FileText /><span className="hidden md:inline">{tx("Save Draft")}</span><span className="sr-only md:hidden">{tx("Save Draft")}</span></Button>
+          <Button size="sm" variant="outline" onClick={openPreview}><Eye /><span className="hidden md:inline">{tx("Preview")}</span><span className="sr-only md:hidden">{tx("Preview")}</span></Button>
+          {everPublished && changed && <label className="flex min-h-9 items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={announce} disabled={publishing} onChange={e => setAnnounce(e.target.checked)} />{tx("Announce this update to followers")}</label>}
+          <Button size="sm" disabled={!unpublished || publishing} onClick={publish}><Save />{publishing ? tx("Publishing…") : tx("Publish Changes")}</Button>
           <Button size="sm" variant="ghost" onClick={() => (changed ? setConfirm("exit") : void exit())}><LogOut /><span className="hidden md:inline">{tx("Exit Editor")}</span><span className="sr-only md:hidden">{tx("Exit Editor")}</span></Button>
         </div>
       </header>

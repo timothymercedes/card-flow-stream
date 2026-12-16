@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { PostTime } from "@/components/PageKit";
 import { SendToGroup } from "@/components/messaging/SendToGroup";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
@@ -44,7 +45,7 @@ function MediaThumb({ id, viewer }: { id: string; viewer: string | undefined }) 
     })();
     return () => { cancelled = true; controller.abort(); if (blob) URL.revokeObjectURL(blob); };
   }, [id, viewer]);
-  return url ? <img src={url} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Photo"><ImageIcon className="h-5 w-5" /></span>;
+  return url ? <StorageImage src={url} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Photo"><ImageIcon className="h-5 w-5" /></span>;
 }
 
 /** The post as the current reader may see it. Nothing is shown for a post they cannot open. */
@@ -64,7 +65,7 @@ export function SharedPostCardView({ card, source, postId, compact = false, larg
         {gif.text ? <span className="line-clamp-6 block whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{gif.text}</span> : null}
         {gif.gifId ? <span className="mt-2 block"><GifMessage content={gifMessage(gif.gifId)} /></span>
           : card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="mt-2 flex h-40 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-8 w-8" /></span>
-          : card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="mt-2 max-h-96 w-full rounded-lg bg-muted object-contain" />
+          : card.imageUrl ? <StorageImage src={card.imageUrl} alt="" loading="lazy" decoding="async" className="mt-2 max-h-96 w-full rounded-lg bg-muted object-contain" />
           : first?.kind === "image" ? <span className="mt-2 block"><MediaThumb id={first.id} viewer={user?.id} /></span>
           : first?.kind === "video" ? <span className="mt-2 flex h-40 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-8 w-8" /></span> : null}
         <span className="mt-2 block text-xs font-bold text-primary">Open original post</span>
@@ -79,7 +80,7 @@ export function SharedPostCardView({ card, source, postId, compact = false, larg
         <span className="mt-1 block text-[11px] text-muted-foreground"><PostTime iso={card.createdAt} /> · Open post</span>
       </span>
       {gif.gifId ? <GifMessage content={gifMessage(gif.gifId)} /> : card.imageUrl && isFeedVideoUrl(card.imageUrl) ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span>
-        : card.imageUrl ? <img src={card.imageUrl} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+        : card.imageUrl ? <StorageImage src={card.imageUrl} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
         : first?.kind === "image" ? <MediaThumb id={first.id} viewer={user?.id} />
         : first?.kind === "video" ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Video"><Play className="h-5 w-5" /></span> : null}
     </Link>
@@ -310,7 +311,7 @@ function SendInMessage({ senderId, senderName, url, onSent }: { senderId: string
         {people === null && text.trim().length < 2 && <p role="status" className="py-3 text-center text-xs text-muted-foreground">Loading members…</p>}
         {list.filter((r) => !picked.some((p) => p.id === r.id)).map((r) => (
           <button role="listitem" key={r.id} type="button" onClick={() => toggle(r)} className="grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg px-2 text-left text-sm hover:bg-muted">
-            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-bold">{r.avatar_url ? <img src={r.avatar_url} alt="" className="h-full w-full object-cover" /> : r.username.slice(0, 1).toUpperCase()}</span>
+            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-bold">{r.avatar_url ? <StorageImage src={r.avatar_url} alt="" className="h-full w-full object-cover" /> : r.username.slice(0, 1).toUpperCase()}</span>
             <span className="truncate font-semibold">@{r.username}</span>
           </button>
         ))}

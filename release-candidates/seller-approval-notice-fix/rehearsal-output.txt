@@ -1,0 +1,42 @@
+PASS  a member can ask for seller approval and becomes pending
+PASS  the request reaches administrators and the Owner as a notice
+PASS  an unknown request kind is refused
+PASS  a visitor who is not signed in cannot approve a seller
+PASS  an ordinary member cannot approve a seller
+PASS  a seller cannot approve themselves
+PASS  an unknown status is refused
+PASS  a seller cannot approve themselves by editing their own profile
+PASS  an administrator can approve a seller
+PASS  the approved seller receives the approval notice
+PASS  the approval is written to the seller's history with who decided
+PASS  an approved seller asking again stays approved
+PASS  a moderator can deny a seller with a reason
+PASS  the denied seller receives the denial notice with the reason
+PASS  a denied seller can apply again
+PASS  the Owner can require re-verification of an approved seller
+PASS  the seller receives the re-verification notice with the reason
+PASS  the seller can be approved again after re-verification
+PASS  the original verification date is kept when approved again
+PASS  every decision is in the history in order
+PASS  a request can be put back to pending
+PASS  an ordinary member cannot suspend anyone
+PASS  a moderator cannot suspend a seller (administrators and the Owner only)
+PASS  an administrator can suspend an approved seller
+PASS  suspension does not silently erase the seller's approval record
+PASS  a suspended seller cannot lift their own suspension
+PASS  a suspension record cannot be deleted
+PASS  an administrator can reinstate the seller
+PASS  the reinstated seller is still approved
+PASS  the Owner cannot be suspended
+PASS  an administrator cannot suspend a staff member
+PASS  the Owner can suspend a staff member
+PASS  a suspended moderator's approval attempt is recorded as-is (finding, see README)
+PASS  more than sixty decisions in one hour all succeed (a notice limit never blocks a decision)
+PASS  a new member receives the welcome notice
+PASS  a staff reply to a support ticket is saved
+PASS  the member is told that support replied
+PASS  a buyer restriction can be lifted by staff
+PASS  the buyer is told the restriction was lifted
+PASS  an ordinary member cannot lift a buyer restriction
+FINDING suspended_staff_can_still_decide = False
+ALL 40 CHECKS PASSED

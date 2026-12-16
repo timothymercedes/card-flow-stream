@@ -11,7 +11,7 @@ function fixture(input: {amount?:number;free?:boolean;country?:string;channel?:s
  return {db,order,listing,seller,updates};
 }
 beforeEach(()=>{
- vi.stubEnv("SHIPPO_API_KEY","isolated-shipping-test-not-a-real-key");
+ vi.stubEnv("SHIPPO_API_KEY","shippo_test_isolated_not_a_real_key");
  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({rates:[
   {object_id:"ground-rate",currency:"USD",amount:"4.75",provider:"USPS",estimated_days:5,servicelevel:{name:"Ground Advantage"}},
   {object_id:"priority-rate",currency:"USD",amount:"8.25",provider:"USPS",estimated_days:2,servicelevel:{name:"Priority Mail"}},

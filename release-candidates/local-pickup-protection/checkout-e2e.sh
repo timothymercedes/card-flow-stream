@@ -3,8 +3,9 @@
 # Needs the project's Test Mode keys; refuses to run with anything else. Never touches the shared database.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
-[ -n "${STRIPE_SANDBOX_API_KEY:-}" ] && [ -n "${LOVABLE_API_KEY:-}" ] || { echo "Test Mode keys are not available here"; exit 1; }
-PK=$(grep -E '^VITE_PAYMENTS_CLIENT_TOKEN=' "$ROOT/.env.development" | cut -d= -f2- | tr -d '"')
+[ -n "${STRIPE_TEST_SECRET_KEY:-}" ] || { echo "Test Mode keys are not available here"; exit 1; }
+# The payment form key must belong to the same account as the server test key (the Owner account in test mode).
+PK="${STRIPE_TEST_PUBLISHABLE_KEY:-}"
 case "$PK" in pk_test_*) ;; *) echo "refusing: the payment form key is not a Test Mode key"; exit 1;; esac
 H=$(mktemp -d); chmod 777 "$H"
 ( R=0; APP_TEST=1 PICKUP_HOLD="$H" bash "$HERE/run.sh" > "$H/run.log" 2>&1 || R=1; echo $R > "$H/exit" ) &

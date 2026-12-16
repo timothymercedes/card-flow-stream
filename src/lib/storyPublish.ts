@@ -52,8 +52,8 @@ export type StoryVerdict =
  * story pending for staff review instead of approving it.
  */
 export function storyVerdict(mediaType: "image" | "video", check: unknown): StoryVerdict {
-  // Videos had no automated check before this change; they stay published as before.
-  if (mediaType === "video") return { status: "approved", category: "video", reason: null };
+  // Videos have no automated safety inspection here, so they must wait for staff review.
+  if (mediaType === "video") return { status: "pending", category: null, reason: null };
   if (!check || typeof check !== "object") return { status: "pending", category: null, reason: null };
   const c = check as { allowed?: unknown; category?: unknown; reason?: unknown };
   const category = typeof c.category === "string" ? c.category.slice(0, 60) : null;

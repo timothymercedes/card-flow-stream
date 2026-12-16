@@ -12,12 +12,14 @@
  * account_audit_log event via the log_account_event RPC.
  */
 import { OPEN_CASE_STATUSES, caseActionProblem, type ReportCase } from "./reportCases";
+import { evidenceReviewAllowed } from "@/lib/evidenceReview";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { isMissingRpc, planLifecycleTransition } from "./disputeWorkflow";
 import { disputeActionProblem, type DisputeCase } from "./disputeCases";
+import { assertStaffCodeUnlocked } from "./staffCode.server";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -91,6 +93,7 @@ export const getUserDossierFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const uid = data.userId;
 
     const [profile, roles, storeHistory, usernameHistory, restrictions, riskScore, counts] =
@@ -170,6 +173,7 @@ export const getUserAuditTimelineFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     let q = supabaseAdmin
       .from("account_audit_log")
       .select("*")
@@ -196,6 +200,7 @@ export const searchUsersFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     let q = supabaseAdmin
       .from("profiles")
       .select("id, username, shop_name, full_name, avatar_url, is_seller, created_at, verification_status")
@@ -230,6 +235,7 @@ export const listReportsFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     let q = supabaseAdmin
       .from("moderation_reports")
       .select("*")
@@ -253,6 +259,7 @@ export const updateReportStatusFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: before } = await supabaseAdmin
       .from("moderation_reports")
       .select("*")
@@ -269,7 +276,7 @@ export const updateReportStatusFn = createServerFn({ method: "POST" })
       patch.resolved_at = new Date().toISOString();
       patch.resolved_by = context.userId;
     }
-    const { data: after } = await supabaseAdmin
+    const { data: after } = await context.supabase
       .from("moderation_reports")
       .update(patch as any)
       .eq("id", data.reportId)
@@ -309,6 +316,7 @@ export const assignReportToMeFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ reportId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: before } = await supabaseAdmin.from("moderation_reports").select("*").eq("id", data.reportId).maybeSingle();
     if (!before) throw new Error("not_found");
     const report = before as ReportCase;
@@ -318,7 +326,7 @@ export const assignReportToMeFn = createServerFn({ method: "POST" })
       const { data: lead } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "owner"]);
       if (!lead?.length) throw new Error("This case is assigned to another staff member.");
     }
-    const { data: after } = await supabaseAdmin.from("moderation_reports").update({ assigned_admin_id: context.userId, ...(report.status === "open" ? { status: "investigating" as const } : {}) })
+    const { data: after } = await context.supabase.from("moderation_reports").update({ assigned_admin_id: context.userId, ...(report.status === "open" ? { status: "investigating" as const } : {}) })
       .eq("id", data.reportId).in("status", [...OPEN_CASE_STATUSES]).select().maybeSingle();
     if (!after) throw new Error("This case has already been decided.");
     await logAdmin({ admin: context.userId, action: "report.assigned", table: "moderation_reports", id: data.reportId, ...(report.subject_user_id ? { subjectUserId: report.subject_user_id } : {}), before, after, reason: "Assigned to self" });
@@ -341,6 +349,7 @@ export const listDisputesFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     let q = supabaseAdmin
       .from("disputes")
       .select("*")
@@ -375,6 +384,7 @@ export const updateDisputeLifecycleFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: before } = await supabaseAdmin
       .from("disputes")
       .select("*")
@@ -468,6 +478,7 @@ export const runReconciliationCheckFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ disputeId: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: dispute } = await supabaseAdmin
       .from("disputes")
       .select("*, order:orders(id, amount, payment_status, stripe_payment_intent_id)")
@@ -527,6 +538,7 @@ export const listEvidenceFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     let q = supabaseAdmin
       .from("moderation_evidence")
       .select("*")
@@ -552,12 +564,15 @@ export const reviewEvidenceFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: before } = await supabaseAdmin
       .from("moderation_evidence")
       .select("*")
       .eq("id", data.evidenceId)
       .maybeSingle();
     if (!before) throw new Error("not_found");
+    // Evidence is reviewed independently: the person who uploaded it can never be the one who approves or rejects it.
+    if (!evidenceReviewAllowed((before as any).uploaded_by, context.userId)) throw new Error("You can't review evidence you uploaded. Another staff member must review it.");
     if ((before as any).locked && data.status !== "locked") {
       throw new Error("Evidence is locked");
     }
@@ -596,6 +611,7 @@ export const getEvidenceFileFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ evidenceId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: row } = await supabaseAdmin
       .from("moderation_evidence")
       .select("id, storage_path, mime_type")
@@ -630,6 +646,7 @@ export const addAdminNoteFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     await logEvent({
       subjectUserId: data.subjectUserId,
       eventType: data.notifyUser ? "warning_issued" : "admin_note",
@@ -668,6 +685,7 @@ export const getGlobalAuditFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.userId);
+    await assertStaffCodeUnlocked(context.supabase);
     let q = supabaseAdmin
       .from("account_audit_log")
       .select("*")

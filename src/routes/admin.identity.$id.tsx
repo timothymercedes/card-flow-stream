@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -94,7 +95,7 @@ function IdentityInspectorPage() {
             <div className="pb-panel p-4 ring-1 ring-border/60 space-y-3">
               <div className="flex items-start gap-3">
                 {i.image_url ? (
-                  <img src={i.image_url} alt={i.name} className="h-20 w-14 object-contain rounded-md bg-muted" />
+                  <StorageImage src={i.image_url} alt={i.name} className="h-20 w-14 object-contain rounded-md bg-muted" />
                 ) : (
                   <div className="h-20 w-14 rounded-md bg-muted flex items-center justify-center">
                     <Image className="h-5 w-5 text-muted-foreground" />

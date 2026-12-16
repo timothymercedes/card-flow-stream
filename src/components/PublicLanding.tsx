@@ -1,3 +1,4 @@
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,7 +41,7 @@ export default function PublicLanding() {
 
       {/* HERO */}
       <header className="relative overflow-hidden">
-        <img src={heroCards} alt="Holographic trading cards" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+        <StorageImage src={heroCards} alt="Holographic trading cards" className="absolute inset-0 h-full w-full object-cover opacity-30" />
         <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/80 to-background" />
         <div className="absolute inset-0 holo-foil opacity-[0.08] mix-blend-overlay pointer-events-none" />
         <div className="relative mx-auto max-w-6xl px-5 pb-14 pt-10 md:pb-24 md:pt-20">
@@ -90,7 +91,7 @@ export default function PublicLanding() {
           {streams.slice(0,4).map((s: any, i) => (
             <div key={s?.id || i} className="card-foil-edge relative aspect-[3/4] overflow-hidden rounded-xl bg-muted ring-1 ring-border">
               {s?.thumbnail_url
-                ? <img src={s.thumbnail_url} alt={s.title} className="h-full w-full object-cover" />
+                ? <StorageImage src={s.thumbnail_url} alt={s.title} className="h-full w-full object-cover" />
                 : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/30 to-live/30"><Radio className="h-8 w-8" /></div>}
               <div className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground">
                 <span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" /> {s?.title ? "LIVE" : "DEMO"}
@@ -114,7 +115,7 @@ export default function PublicLanding() {
             <div key={l?.id || i} className="w-44 flex-shrink-0 overflow-hidden rounded-xl bg-card ring-1 ring-border">
               <div className="card-foil-edge aspect-square bg-muted">
                 {l?.image_url
-                  ? <img src={l.image_url} className="h-full w-full object-cover" alt={l.title} />
+                  ? <StorageImage src={l.image_url} className="h-full w-full object-cover" alt={l.title} />
                   : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
               </div>
               <div className="p-2.5">
@@ -152,7 +153,7 @@ export default function PublicLanding() {
         <div className="overflow-hidden rounded-3xl border border-border bg-card">
           <div className="grid gap-0 md:grid-cols-2">
             <div className="relative aspect-video bg-black">
-              <video
+              <StorageVideo
                 src="/__l5e/assets-v1/21c2a990-2dcf-4437-a79c-1d2182b8fbcb/welcome.mp4"
                 controls
                 playsInline
@@ -248,7 +249,7 @@ function SiteNav() {
     <nav className="relative z-40 border-b border-border bg-background/80 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3">
         <Link to="/" className="flex items-center gap-2">
-          <img src={logo} alt="PullBid Live" width={512} height={268} className="h-10 w-auto" />
+          <StorageImage src={logo} alt="PullBid Live" width={512} height={268} className="h-10 w-auto" />
           <span className="text-sm font-black tracking-tight">PullBid Live</span>
           <span className="ml-1 hidden rounded-full border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary sm:inline">Beta</span>
         </Link>
@@ -426,7 +427,7 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 md:grid-cols-4">
         <div>
           <div className="flex items-center gap-2">
-            <img src={logo} alt="" width={512} height={268} loading="lazy" className="h-10 w-auto" />
+            <StorageImage src={logo} alt="" width={512} height={268} loading="lazy" className="h-10 w-auto" />
             <span className="text-sm font-black tracking-tight">PullBid Live</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Live card auctions, holo drops & a global collector community.</p>

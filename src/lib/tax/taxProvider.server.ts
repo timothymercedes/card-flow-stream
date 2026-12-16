@@ -144,14 +144,14 @@ let _controlledLive: TaxProvider | null = null;
 export function getTaxProvider(input?: Pick<TaxQuoteInput, "environment" | "controlledLive">): TaxProvider {
   if (input?.controlledLive === true && input.environment === "live") {
     _controlledLive ??= new DestinationTaxProvider(async () => {
-      const { createStripeClient } = await import("@/lib/stripe.server");
+      const { createStripeClient } = await import("@/lib/paymentClients.server");
       return createStripeClient("live").tax as unknown as import("./stage3/stripeTaxRates").StripeTaxApi;
     }, { environment: "live", strict: true, taxCode: TANGIBLE_GOODS_TAX_CODE });
     return _controlledLive;
   }
   if (input && destinationTaxApplies(process.env["TAX_STAGE3_RELEASED"], input)) {
     _destination ??= new DestinationTaxProvider(async () => {
-      const { getTestStripe } = await import("@/lib/stripe.server");
+      const { getTestStripe } = await import("@/lib/paymentClients.server");
       return getTestStripe().tax as unknown as import("./stage3/stripeTaxRates").StripeTaxApi;
     });
     return _destination;

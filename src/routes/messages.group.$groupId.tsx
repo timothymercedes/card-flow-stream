@@ -294,7 +294,7 @@ function GroupChat() {
       <h1 className="text-lg font-bold">{state === "error" ? tx("Groups could not be loaded.") : state === "unavailable" ? tx("Group chats") : tx("This group isn't available")}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{state === "error" ? tx("Please try again.") : state === "unavailable" ? tx(GROUPS_OFF_TEXT) : tx("It may have been closed, or you are no longer a member.")}</p>
       {state === "error" && <Button variant="outline" className="mt-4" onClick={() => void loadAll()}>{tx("Retry")}</Button>}
-      <Button asChild variant="outline" className="mt-5"><Link to="/messages" search={{ tab: "groups" }}>{tx("Back to Messages")}</Link></Button>
+      <Button asChild variant="outline" className="mt-5"><Link to="/messages">{tx("Back to Messages")}</Link></Button>
     </div></AppShell>
   );
 
@@ -302,7 +302,7 @@ function GroupChat() {
     <AppShell>
       <div className="mx-auto flex h-[calc(100dvh-var(--app-header-h,0px)-4.5rem)] w-full max-w-3xl flex-col px-3 pb-2 pt-3 lg:h-[calc(100dvh-var(--app-header-h,0px)-1rem)]">
         <header className="pb-panel grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-2.5">
-          <Link to="/messages" search={{ tab: "groups" }} aria-label={tx("Back to Messages")} className="rounded-full p-2 hover:bg-muted"><ArrowLeft className="h-4 w-4" /></Link>
+          <Link to="/messages" aria-label={tx("Back to Messages")} className="rounded-full p-2 hover:bg-muted"><ArrowLeft className="h-4 w-4" /></Link>
           <button onClick={() => setInfoOpen(true)} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-left">
             <GroupAvatar groupId={groupId} picturePath={info.picture_path} name={info.name} size="sm" />
             <span className="min-w-0">
@@ -323,7 +323,7 @@ function GroupChat() {
             <p className="mt-1 text-xs text-muted-foreground">{tx("Messages appear once you join.")}</p>
             <div className="mt-4 flex justify-center gap-2">
               <Button onClick={async () => { if (groupOutcome(await answerGroupInvite(groupDb, groupId, true), "You joined the group")) void loadAll(); }}>{tx("Join group")}</Button>
-              <Button variant="outline" onClick={async () => { if (groupOutcome(await answerGroupInvite(groupDb, groupId, false), "Invitation declined")) void nav({ to: "/messages", search: { tab: "groups" } }); }}>{tx("Decline")}</Button>
+              <Button variant="outline" onClick={async () => { if (groupOutcome(await answerGroupInvite(groupDb, groupId, false), "Invitation declined")) void nav({ to: "/messages" }); }}>{tx("Decline")}</Button>
             </div>
           </div>
         ) : (<>
@@ -488,7 +488,7 @@ function GroupChat() {
                 ))}
                 <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setConfirm({
                   title: tx("Leave {{label}}?", { label: info.name }), body: role === "owner" && active.length > 1 ? tx(groupReasonText("transfer_first")) : active.length <= 1 ? tx("You are the last member, so the group will close.") : tx("You will stop receiving its messages."), action: tx("Leave group"),
-                  run: async () => { if (groupOutcome(await leaveGroup(groupDb, groupId), "You left the group")) void nav({ to: "/messages", search: { tab: "groups" } }); },
+                  run: async () => { if (groupOutcome(await leaveGroup(groupDb, groupId), "You left the group")) void nav({ to: "/messages" }); },
                 })}>{tx("Leave group")}</Button>
               </section>
             )}

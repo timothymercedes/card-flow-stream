@@ -1,3 +1,7 @@
+import { PbHubComingSoon } from '@/components/PbHubComingSoon';
+import { getPbHubPublicStatus } from '@/lib/pbHubLaunch.functions';
+import { useQuery } from '@tanstack/react-query';
+import { StorageImage } from '@/components/StorageMedia';
 import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, resolveCardShip } from "@/lib/shippingRules";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
@@ -33,13 +37,14 @@ import { getIntlContext } from "@/lib/internationalShipping";
 import { ShippingEstimator } from "@/components/ShippingEstimator";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
-import { prepareAcceptedOfferOrder } from "@/lib/acceptedOfferCheckout.functions";
+import { prepareAcceptedOfferOrder, prepareAuctionWinOrder } from "@/lib/acceptedOfferCheckout.functions";
+import { auctionWin } from "@/lib/auctionWin";
 import { sellerCounterOffer } from "@/lib/listingCounter.functions";
 import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
 import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
 import { counterCheck } from "@/lib/listingCounter";
 import { useServerFn } from "@tanstack/react-start";
-import { ListingPickupOption } from "@/components/pickup/ListingPickupOption";
+import { ListingPickupOption, useListingPickupOnly } from "@/components/pickup/ListingPickupOption";
 import { MoreFromSeller } from "@/components/MoreFromSeller";
 import { ShareButton } from "@/components/ShareButton";
 import { Button } from '@/components/ui/button';
@@ -69,6 +74,8 @@ function fmtCountdown(ms: number) {
 }
 
 function ListingDetail() {
+  const readHubStatus = useServerFn(getPbHubPublicStatus);
+  const hubStatus = useQuery({ queryKey: ["pb-hub-public"], queryFn: () => readHubStatus(), retry: false, staleTime: 0 });
   const { id } = Route.useParams();
   const notifyActivity = useServerFn(notifyActivityFn);
   const nav = useNavigate();
@@ -250,6 +257,17 @@ function ListingDetail() {
     });
   }
 
+  const prepareWinOrder = useServerFn(prepareAuctionWinOrder);
+  const [payingWin, setPayingWin] = useState(false);
+  async function payAuctionWin() {
+    setPayingWin(true);
+    try {
+      const r = await prepareWinOrder({ data: { listingId: id } });
+      if ("error" in r && r.error) { toast.error(r.error); if (r.needsAddress) nav({ to: "/settings" }); return; }
+      if ("alreadyPaid" in r && r.alreadyPaid) { toast.success("This auction is already paid"); nav({ to: "/orders" }); return; }
+      nav({ to: "/cart" });
+    } finally { setPayingWin(false); }
+  }
   const prepareOfferOrder = useServerFn(prepareAcceptedOfferOrder);
   const [payingOffer, setPayingOffer] = useState(false);
   async function payAcceptedOffer() {
@@ -262,7 +280,9 @@ function ListingDetail() {
     } finally { setPayingOffer(false); }
   }
 
+  const pickupOnly = useListingPickupOnly(id, !!user);
   async function buyNow() {
+    if (pickupOnly) { toast.error("This item is Local Pickup only. Use Pick up in person."); return; }
     if (!requireAuth("buy this item")) return;
     if (!profile) return;
     if (unpaidOrders > 0) { toast.error("Pay your pending order before buying"); nav({ to: "/orders" }); return; }
@@ -271,6 +291,7 @@ function ListingDetail() {
   }
 
   async function addToCart() {
+    if (pickupOnly) { toast.error("This item is Local Pickup only. Use Pick up in person."); return; }
     if (!requireAuth("add to cart")) return;
     if (!profile) return;
     if (!ensureBuyerAddress()) return;
@@ -363,6 +384,7 @@ function ListingDetail() {
     return "my-listing-offer";
   }, [offers, user?.id, listing]);
   useHashHighlight(readState === 'ready' && listing ? offers : null, offerTarget);
+  if (listing?.channel === 'pb_store' && !hubStatus.data?.enabled) return <AppShell><PbHubComingSoon /></AppShell>;
   if (readState !== 'ready' || !listing || listing.id !== id) return <div className="flex min-h-screen items-center justify-center bg-background px-4 text-center"><div aria-live="polite"><h1 className="text-xl font-bold">{readState === 'pending' ? 'Loading listing…' : readState === 'error' ? 'Listing could not be loaded' : 'Listing unavailable'}</h1>{readState !== 'pending' && <><p className="mt-2 text-sm text-muted-foreground">{readState === 'error' ? 'Please try again.' : 'This item is not available for public shopping.'}</p>{readState === 'error' && <Button className="mt-4" onClick={() => void load()}>Try again</Button>}<Button asChild variant="outline" className="mt-4 ml-2"><Link to="/market">Browse Marketplace</Link></Button></>}</div></div>;
 
   // Temporary Automotive Vehicle Lock: a vehicle opened by direct link shows the announcement and no way to buy, bid or offer.
@@ -396,10 +418,10 @@ function ListingDetail() {
     <div className="mx-auto min-h-screen max-w-md bg-background pb-8">
       {ackHook.modal}
       <div className="relative aspect-square bg-muted">
-        {gallery.length ? <img src={gallery[shownPhotoIndex]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-contain" alt={shownPhotoIndex === galleryView.coverIndex ? `${listing.title} — AI presentation` : `${listing.title} — authentic item photo ${shownPhotoIndex + 1}`} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
+        {gallery.length ? <StorageImage src={gallery[shownPhotoIndex]} loading="eager" decoding="async" fetchPriority="high" className="h-full w-full object-contain" alt={shownPhotoIndex === galleryView.coverIndex ? `${listing.title} — AI presentation` : `${listing.title} — authentic item photo ${shownPhotoIndex + 1}`} /> : <div className="h-full w-full bg-gradient-to-br from-primary/20 to-accent" />}
         {shownPhotoIndex === galleryView.coverIndex && <PresentationCoverLabel />}
       </div>
-      {gallery.length > 1 && <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-3" role="list" aria-label="Item photos and presentation cover">{gallery.map((g, i) => <button key={g} type="button" role="listitem" aria-label={i === galleryView.coverIndex ? 'Show AI presentation cover' : `Show authentic photo ${i + 1}`} onClick={() => setPhotoIdx(i)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md ring-2 ${i === shownPhotoIndex ? "ring-primary" : "ring-transparent"}`}><img src={g} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
+      {gallery.length > 1 && <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-3" role="list" aria-label="Item photos and presentation cover">{gallery.map((g, i) => <button key={g} type="button" role="listitem" aria-label={i === galleryView.coverIndex ? 'Show AI presentation cover' : `Show authentic photo ${i + 1}`} onClick={() => setPhotoIdx(i)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-md ring-2 ${i === shownPhotoIndex ? "ring-primary" : "ring-transparent"}`}><StorageImage src={g} alt="" loading="lazy" className="h-full w-full object-cover" /></button>)}</div>}
       <div className="px-4 py-4">
         <h1 className="text-xl font-bold flex items-center gap-2">
           <span className="min-w-0 flex-1 break-words">{listing.title}</span>
@@ -452,6 +474,13 @@ function ListingDetail() {
           <p className="mt-3 rounded-lg bg-muted p-2 text-center text-xs font-semibold">
             {availabilityNotice(listing, profile?.id) ?? "This listing is no longer available."}
           </p>
+        )}
+        {profile && listing.top_bidder_id === profile.id && Number(listing.sold_count ?? 0) < 1 && auctionWin(listing, now).ok && (
+          <div className="mt-3 space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
+            <p className="text-sm font-bold">You won this auction at ${Number(listing.current_bid || 0).toFixed(2)}</p>
+            <p className="text-xs text-muted-foreground">Pay now to complete your purchase. Shipping and tax are shown before you pay.</p>
+            <Button className="w-full" onClick={payAuctionWin} disabled={payingWin}>{payingWin ? "Preparing checkout…" : "Pay Now"}</Button>
+          </div>
         )}
         {closed && listing.closed_by === "offer" && profile && listing.closed_winner_id === profile.id && (() => {
           const mine = offers.find((o) => o.buyer_id === profile.id && o.status === "accepted");
@@ -507,7 +536,7 @@ function ListingDetail() {
                 <p className="rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground">Reserve not met — waiting on seller.</p>
               )}
               {!isSeller && hasBuyNowPrice && !closed && (
-                buyNowOpen ? (
+                buyNowOpen ? (pickupOnly ? null :
                   <Button onClick={buyNow} variant="secondary" className="w-full">Buy Now for ${methodState.buyPrice.toFixed(2)}</Button>
                 ) : !closed && (
                   <p className="rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground">Buy Now ended when bidding started.</p>
@@ -538,7 +567,8 @@ function ListingDetail() {
                     {soldOut ? <span className="text-destructive">Sold out</span> : listingAvailability(listing) === "reserved" ? <span data-testid="listing-reserved" className="text-amber-600 dark:text-amber-400">Reserved — sale pending</span> : closed ? null : `${available} available`}
                   </p>
                 </div>
-                {!isSeller && buyNowOpen && !soldOut && (
+                {!isSeller && buyNowOpen && !soldOut && <ListingPickupOption listingId={listing.id} signedIn={!!user} />}
+                {!isSeller && buyNowOpen && !soldOut && !pickupOnly && (
                   <>
                     {totalQty > 1 && (
                       <div className="flex items-center gap-2">

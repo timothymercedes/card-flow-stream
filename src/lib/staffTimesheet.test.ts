@@ -64,7 +64,7 @@ describe("staff timesheets", () => {
     expect(sumDays(dailyRows(real, "2026-12-01", "2026-12-31", NOW), "2026-12-01", "2026-12-31")).toMatchObject({ working: 2 * 3600, shifts: 1 });
     expect(sumDays(dailyRows(test, "2026-12-01", "2026-12-31", NOW), "2026-12-01", "2026-12-31")).toMatchObject({ working: 16 * 3600, shifts: 2 });
     expect(personLabel({ id: TEST, username: null, name: null })).toBe("Test record 6b84");
-    expect(personLabel({ id: REAL, username: "timothymercedes", name: null })).toBe("@timothymercedes");
+    expect(personLabel({ id: REAL, username: "sampleowner", name: null })).toBe("@sampleowner");
   });
 });
 

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * ScheduledShowsPanel — list of the user's hosted shows + bookmarked shows.
  * Embedded in profile and on /shows. Hosts see Edit links for their own shows
@@ -125,7 +126,7 @@ export function ScheduledShowsPanel({ compact, section }: { compact?: boolean; s
                     {isSel ? <CheckSquare className="h-4 w-4 text-destructive" /> : <Square className="h-4 w-4 text-muted-foreground" />}
                   </button>
                   {s.banner_url
-                    ? <img src={s.banner_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                    ? <StorageImage src={s.banner_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                     : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Calendar className="h-4 w-4" /></div>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{s.title}</p>
@@ -157,7 +158,7 @@ export function ScheduledShowsPanel({ compact, section }: { compact?: boolean; s
             {bookmarked.slice(0, compact ? 3 : 50).map((s) => (
               <li key={s.id} className="flex items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-border">
                 {s.banner_url
-                  ? <img src={s.banner_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                  ? <StorageImage src={s.banner_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                   : <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Calendar className="h-4 w-4" /></div>}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{s.title}</p>

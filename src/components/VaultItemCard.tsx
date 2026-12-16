@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -33,7 +34,7 @@ export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true, onOf
     <article id={`vault-item-${item.id}`} data-testid="vault-item-card" className="pb-card flex min-w-0 flex-col overflow-hidden scroll-mt-24">
       <div className="relative aspect-[3/4] bg-muted">
         <button type="button" onClick={() => setOpen(true)} aria-label={`View ${item.name}`} data-testid="vault-item-open" className="absolute inset-0 block h-full w-full cursor-pointer">
-          {item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-xs text-muted-foreground">No photo</span>}
+          {item.imageUrl ? <StorageImage src={item.imageUrl} alt={item.name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-xs text-muted-foreground">No photo</span>}
         </button>
         {item.acceptsOffers && <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary-foreground">Accepting offers</span>}
         {heartsOn && !mine && (
@@ -62,7 +63,7 @@ export function VaultItemCard({ item, viewerId, heartsOn, showOwner = true, onOf
             <DialogTitle>{item.name}</DialogTitle>
             <DialogDescription>{[vaultCategoryLabel(item.category), item.grade ?? item.condition].filter(Boolean).join(" · ")}</DialogDescription>
           </DialogHeader>
-          {item.imageUrl && <img src={item.imageUrl} alt={item.name} className="mx-auto max-h-[55dvh] w-auto max-w-full rounded-lg object-contain" />}
+          {item.imageUrl && <StorageImage src={item.imageUrl} alt={item.name} className="mx-auto max-h-[55dvh] w-auto max-w-full rounded-lg object-contain" />}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
             {([["Category", vaultCategoryLabel(item.category)], ["Condition", item.condition], ["Grade", item.grade], ["Set or series", item.set], ["Number", item.number], ["Year", item.year], ["Rarity", item.rarity]] as const)
               .filter(([, v]) => !!v).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 break-words font-semibold">{v}</dd></div>)}

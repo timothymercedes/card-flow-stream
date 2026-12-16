@@ -1,3 +1,5 @@
+import { announceEventFn } from "@/lib/eventEmail.functions";
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -45,6 +47,7 @@ export function VerificationInbox() {
     });
     setBusy(null);
     if (error) return toast.error(error.message);
+    if (status === "approved") void announceEventFn({ data: { event: "seller_approved", userId: u.id } }).catch(() => {});
     toast.success(status === "approved" ? `Approved @${u.username}` : status === "denied" ? `Denied @${u.username}` : `Re-verify required for @${u.username}`);
     load();
   }
@@ -64,7 +67,7 @@ export function VerificationInbox() {
       {items.map((u) => (
         <div key={u.id} className="rounded-xl bg-card p-3">
           <div className="flex items-center gap-2">
-            {u.avatar_url ? <img src={u.avatar_url} className="h-9 w-9 rounded-full object-cover" alt="" /> : <div className="h-9 w-9 rounded-full bg-muted" />}
+            {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-9 w-9 rounded-full object-cover" alt="" /> : <div className="h-9 w-9 rounded-full bg-muted" />}
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold">@{u.username}</p>
               <p className="text-[10px] text-muted-foreground">

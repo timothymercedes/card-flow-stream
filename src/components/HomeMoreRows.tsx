@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Calendar, ShoppingBag } from "lucide-react";
@@ -29,7 +30,7 @@ export function HomeUpcomingShows() {
       {q.data.map((sh) => (
         <Link key={sh.id} to="/live" className="home-card group flex h-full min-w-0 flex-col overflow-hidden">
           <div className="aspect-video overflow-hidden bg-muted">
-            {sh.thumbnail_url ? <img src={sh.thumbnail_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+            {sh.thumbnail_url ? <StorageImage src={sh.thumbnail_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               : <div className="flex h-full items-center justify-center"><Calendar className="h-7 w-7 text-primary/70" aria-hidden="true" /></div>}
           </div>
           <div className="flex flex-1 flex-col gap-1 p-3">
@@ -72,7 +73,7 @@ export function HomePbTrade({ viewerId }: { viewerId: string | null }) {
         const body = (
           <>
             <div className="aspect-square overflow-hidden bg-muted">
-              {c.image_url ? <img src={c.image_url} alt={c.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
+              {c.image_url ? <StorageImage src={c.image_url} alt={c.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
                 : <div className="flex h-full items-center justify-center"><ArrowLeftRight className="h-7 w-7 text-primary/70" aria-hidden="true" /></div>}
             </div>
             <div className="flex flex-1 flex-col gap-1 p-3">

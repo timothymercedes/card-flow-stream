@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, Globe2, X } from "lucide-react";
 import { INTL_WARNING_BULLETS, hasIntlAck, setIntlAck } from "@/lib/internationalShipping";
+import { tx } from "@/lib/phase2Text";
 
 interface InlineProps {
   buyerCountry?: string | null;
@@ -22,7 +23,7 @@ export function IntlWarningBanner({ buyerCountry, sellerCountry, variant = "comp
           <p className="font-semibold">International order ({seller} → {buyer})</p>
           {variant === "compact" ? (
             <p className="text-amber-200/90">
-              Customs duties, VAT, tariffs, or import fees may apply and are not charged by PullBid Live. Delivery may take longer.
+              {tx("Customs duties, VAT, tariffs, or import fees may apply and are not charged by PullBid Live. Delivery may take longer.")}
             </p>
           ) : (
             <ul className="list-disc space-y-0.5 pl-4 text-amber-200/90">
@@ -59,14 +60,14 @@ export function IntlShippingAckModal({ open, onClose, onAcknowledge, buyerCountr
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-400" />
-            <h2 className="text-base font-bold">International order</h2>
+            <h2 className="text-base font-bold">{tx("International order")}</h2>
           </div>
           <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
         <p className="text-xs text-muted-foreground mb-3">
-          This order ships from <b>{seller}</b> to <b>{buyer}</b>. Please review before continuing:
+          {tx("This order ships from")} <b>{seller}</b> to <b>{buyer}</b>. Please review before continuing:
         </p>
         <ul className="list-disc space-y-1 pl-4 text-xs text-foreground/90 mb-4">
           {INTL_WARNING_BULLETS.map((b) => <li key={b}>{b}</li>)}
@@ -79,7 +80,7 @@ export function IntlShippingAckModal({ open, onClose, onAcknowledge, buyerCountr
             onChange={(e) => setChecked(e.target.checked)}
           />
           <span>
-            I understand I'm responsible for any customs duties, VAT, tariffs, or import fees required by my country, and that delivery may take longer than domestic shipping.
+            {tx("I understand I'm responsible for any customs duties, VAT, tariffs, or import fees required by my country, and that delivery may take longer than domestic shipping.")}
           </span>
         </label>
         <div className="flex gap-2">

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { createAuthEmailHandler } from '@lovable.dev/email-js'
+import { createAuthEmailHandler, EmailAPIError, type AuthEmailHookData } from '@lovable.dev/email-js'
 import { createFileRoute } from '@tanstack/react-router'
 import { SignupEmail } from '@/lib/email-templates/signup'
 import { InviteEmail } from '@/lib/email-templates/invite'
@@ -17,6 +17,24 @@ const SITE_URL = `https://${ROOT_DOMAIN}`
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file
 // owns only the email decisions: subjects, templates, and per-type props.
+// These render functions run only after SDK verification. Rejecting here with a
+// non-retryable EmailAPIError prevents dispatch without retrying a blocked recipient.
+function guardAuthEmails<T extends Record<string, { subject: string; render: (data: AuthEmailHookData) => React.ReactElement | Promise<React.ReactElement> }>>(emails: T): T {
+  return Object.fromEntries(Object.entries(emails).map(([action, definition]) => [action, {
+    ...definition,
+    render: async (data: AuthEmailHookData) => {
+      const [{ outsideProduction }, { testBackendEmailAllowed }, { testBackendAuthEmailAllowed }] = await Promise.all([
+        import('@/lib/teamTestEnvironment'), import('@/lib/email-templates/send-email'), import('@/lib/authEmailRecipients'),
+      ])
+      // Registration confirmation and password recovery reach any real member; other sign-in emails stay with test recipients.
+      if (outsideProduction(process.env) && !testBackendAuthEmailAllowed(action, data.email, testBackendEmailAllowed(data.email, process.env))) {
+        throw new EmailAPIError(403, 'Test recipient is not authorized', null, 'test_backend_recipient_not_authorized')
+      }
+      return definition.render(data)
+    },
+  }])) as T
+}
+
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
   server: {
     handlers: {
@@ -26,7 +44,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
           senderDomain: SENDER_DOMAIN,
           sendUrl: process.env['LOVABLE_SEND_URL'],
-          emails: {
+          emails: guardAuthEmails({
             signup: {
               subject: 'Confirm your email',
               render: (data) =>
@@ -78,7 +96,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
               render: (data) =>
                 React.createElement(ReauthenticationEmail, { token: data.token ?? '' }),
             },
-          },
+          }),
         })
         return handler(request)
       },

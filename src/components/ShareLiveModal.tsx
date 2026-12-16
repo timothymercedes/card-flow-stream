@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * ShareLiveModal — universal share sheet for live auctions / Flex Live streams.
  *
@@ -240,7 +241,7 @@ export function ShareLiveModal({
         <div className="mb-3 flex gap-3 rounded-xl bg-muted/50 p-2">
           <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
             {thumbnailUrl ? (
-              <img src={thumbnailUrl} alt="" className="h-full w-full object-cover" />
+              <StorageImage src={thumbnailUrl} alt="" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/30 to-live/30">
                 <Radio className="h-6 w-6" />

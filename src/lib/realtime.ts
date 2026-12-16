@@ -42,11 +42,17 @@ export function useRealtimeStatus(): RealtimeStatus {
 
 // ---------- Active channel registry (de-dup + offline awareness) ----------
 const activeChannels = new Map<string, number>(); // name -> ref count
+// Channels whose last report was an error and that are waiting to retry; the banner reflects only these.
+const failingChannels = new Set<string>();
+function channelRecovered(name: string) {
+  failingChannels.delete(name);
+  if (failingChannels.size === 0 && (typeof navigator === "undefined" || navigator.onLine !== false)) setStatus("connected");
+}
 
 if (typeof window !== "undefined") {
   // Translate browser online/offline into our status
   window.addEventListener("online", () => {
-    setStatus(activeChannels.size > 0 ? "reconnecting" : "connected");
+    setStatus(failingChannels.size > 0 ? "reconnecting" : "connected");
   });
   window.addEventListener("offline", () => setStatus("disconnected"));
 
@@ -173,11 +179,14 @@ export function useRealtimeChannel(opts: Options, setup: SetupFn) {
 
       let live: Live | null = null;
 
-      const onStatus = (status: string, err: unknown, start: number) => {
-        if (cancelled) return;
+      // Only the channel currently in use may report. Removing a channel (on retry or de-dupe) makes the library
+      // report CLOSED for it; treating that as a new failure scheduled another retry, which removed the fresh
+      // channel and so on, so one hiccup kept "Reconnecting…" coming back for as long as the page stayed open.
+      const onStatus = (status: string, err: unknown, start: number, source: RealtimeChannel | null) => {
+        if (cancelled || !source || source !== channel) return;
         if (status === "SUBSCRIBED") {
           attempt = 0;
-          setStatus("connected");
+          channelRecovered(plan.name);
           recordMetric({ route: `realtime:${plan.name}`, kind: "ws", duration_ms: performance.now() - start, status_code: 200 });
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           if (err) {
@@ -189,14 +198,18 @@ export function useRealtimeChannel(opts: Options, setup: SetupFn) {
               metadata: { kind: "ws_disconnect", status },
             });
           }
+          failingChannels.add(plan.name);
           setStatus(navigator.onLine === false ? "disconnected" : "reconnecting");
+          if (retryTimer) clearTimeout(retryTimer);
           // Exponential backoff: 500ms, 1s, 2s, 4s, ... capped
           const delay = Math.min(maxBackoffMs, 500 * 2 ** Math.min(attempt, 6))
             + Math.floor(Math.random() * 250);
           attempt += 1;
           retryTimer = setTimeout(() => {
-            try { if (channel) supabase.removeChannel(channel); } catch { /* noop */ }
-            channel = null; live = null;
+            retryTimer = null;
+            const old = channel;
+            channel = null; live = null; // detach first, so the CLOSED report from removing it is ignored
+            try { if (old) supabase.removeChannel(old); } catch { /* noop */ }
             connect();
           }, delay);
         }
@@ -214,9 +227,10 @@ export function useRealtimeChannel(opts: Options, setup: SetupFn) {
             live = kept.live; channel = live.channel;
             live.handlers = now.map(handlerOf);
             const start = performance.now();
-            live.onStatus = (status, err) => onStatus(status, err, start);
+            const taken = live.channel;
+            live.onStatus = (status, err) => onStatus(status, err, start, taken);
             attempt = 0;
-            setStatus("connected");
+            channelRecovered(plan.name);
             activeChannels.set(plan.name, (activeChannels.get(plan.name) ?? 0) + 1);
             return;
           }
@@ -237,14 +251,17 @@ export function useRealtimeChannel(opts: Options, setup: SetupFn) {
           wired = mine.channel;
           now.forEach((b, i) => { wired = (wired.on as (...a: unknown[]) => RealtimeChannel)(...b.args.slice(0, -1), (...args: unknown[]) => mine.handlers[i]?.(...args)); });
           mine.channel = wired;
-          mine.onStatus = (status, err) => onStatus(status, err, start);
+          const own = wired;
+          mine.onStatus = (status, err) => onStatus(status, err, start, own);
           live = mine;
+          channel = wired;
           wired.subscribe((status, err) => mine.onStatus?.(status, err));
         } else {
           wired = plan.wire(supabase.channel(plan.name));
-          wired.subscribe((status, err) => onStatus(status, err, start));
+          const own = wired;
+          channel = wired;
+          wired.subscribe((status, err) => onStatus(status, err, start, own));
         }
-        channel = wired;
 
         activeChannels.set(plan.name, (activeChannels.get(plan.name) ?? 0) + 1);
       };
@@ -252,6 +269,7 @@ export function useRealtimeChannel(opts: Options, setup: SetupFn) {
       connect();
       closers.push(() => {
         if (retryTimer) clearTimeout(retryTimer);
+        if (failingChannels.has(plan.name)) channelRecovered(plan.name); // a page that is gone no longer holds the banner up
         const refs = (activeChannels.get(plan.name) ?? 1) - 1;
         if (refs <= 0) activeChannels.delete(plan.name);
         else activeChannels.set(plan.name, refs);
@@ -287,8 +305,8 @@ export function useShouldShowReconnectBanner() {
       setShow(false);
       return;
     }
-    // Only show after 2s — avoids flashing on quick blips
-    const t = setTimeout(() => setShow(true), 2000);
+    // Only sustained interruptions show; pickup refresh fallback continues during transient blips.
+    const t = setTimeout(() => setShow(true), 5000);
     return () => clearTimeout(t);
   }, [status]);
   return { status, show };

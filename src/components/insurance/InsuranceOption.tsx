@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { quoteInsurance, attachInsuranceAtCheckout } from "@/lib/insurance.functions";
 import { toast } from "sonner";
 import { PROTECTION_THRESHOLD_CENTS } from "@/lib/shippingProtection";
+import { tx } from "@/lib/phase2Text";
 
 interface Props {
   orderIds: string[];
@@ -42,7 +43,7 @@ export function InsuranceOption({ orderIds, subtotalCents, onChange }: Props) {
         attachFn({ data: { orderId: id, optIn: next, coverageCents: coverage } }),
       ));
       onChange?.(next ? feeCents * orderIds.length : 0, next ? coverage : 0);
-      if (next) toast.success("Shipment protected");
+      if (next) toast.success(tx("Shipment protected"));
     } catch (e: any) {
       toast.error(e?.message || "Failed to update insurance");
       setOptIn(!next);
@@ -68,13 +69,13 @@ export function InsuranceOption({ orderIds, subtotalCents, onChange }: Props) {
             {loading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Coverage: <strong>${(coverage / 100).toFixed(2)}</strong> · Cost{" "}
+            {tx("Coverage:")} <strong>${(coverage / 100).toFixed(2)}</strong> · Cost{" "}
             <strong>${(feeCents / 100).toFixed(2)}</strong>
           </p>
-          {required && <p className="mt-0.5 text-[11px] text-muted-foreground">Packages worth $100 or more are always insured and need a signature on delivery.</p>}
+          {required && <p className="mt-0.5 text-[11px] text-muted-foreground">{tx("Packages worth $100 or more are always insured and need a signature on delivery.")}</p>}
           <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
-            <li className="flex items-center gap-1"><Check className="h-3 w-3 text-green-600" /> Lost packages</li>
-            <li className="flex items-center gap-1"><Check className="h-3 w-3 text-green-600" /> Damaged in transit</li>
+            <li className="flex items-center gap-1"><Check className="h-3 w-3 text-green-600" /> {tx("Lost packages")}</li>
+            <li className="flex items-center gap-1"><Check className="h-3 w-3 text-green-600" /> {tx("Damaged in transit")}</li>
             <li className="flex items-center gap-1"><Check className="h-3 w-3 text-green-600" /> Avg. resolution {estDays} days</li>
           </ul>
         </div>

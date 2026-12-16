@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 // Settings & Privacy Center panels that work on the member's own existing records: sign-out of other
 // devices, muted conversations, a read-only privacy summary and a personal data request to Support.
 import { useEffect, useState } from "react";
@@ -96,7 +97,7 @@ export function MutedSection({ userId }: { userId: string }) {
         <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-              {r.avatar_url ? <img src={r.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <UserIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+              {r.avatar_url ? <StorageImage src={r.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <UserIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{r.username ? `@${r.username}` : tx("Member")}</span>

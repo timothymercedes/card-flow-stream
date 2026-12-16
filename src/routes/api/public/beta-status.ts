@@ -8,15 +8,22 @@ export const Route = createFileRoute("/api/public/beta-status")({
     handlers: {
       GET: async ({ request }) => {
         const json = (ok: boolean) => new Response(JSON.stringify({ ok }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const config = await supabaseAdmin.from("beta_runtime_config").select("enabled").eq("id", true).maybeSingle();
+        if (!config.error && config.data?.enabled === false) return json(true);
+        if (request.headers.get("authorization")) {
+          const { betaAccountAllowed } = await import("@/lib/betaAccess.server");
+          return json(await betaAccountAllowed(request));
+        }
+        // Anonymous admission may show the sign-in screen; it never grants database access.
         const claim = await readBetaClaim(request);
         if (claim?.via === "password") return json(true);
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         if (claim?.via === "code" && claim.inviteId) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data } = await supabaseAdmin.from("beta_invites").select("active").eq("id", claim.inviteId).maybeSingle();
-          if (data?.active) return json(true);
+          return json(data?.active === true);
         }
-        const { staffPassesBeta } = await import("@/lib/betaStaffAccess.server");
-        return json(await staffPassesBeta(request, supabaseAdmin as unknown as Parameters<typeof staffPassesBeta>[1]));
+        return json(false);
       },
     },
   },

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -116,7 +117,7 @@ export function ExploreNearby() {
         : !cards.length ? <EmptyPanel compact icon={MapPin} title={`Nothing to pick up within ${radius} miles`}>Try a wider distance.</EmptyPanel>
         : <div className="pb-product-grid">{cards.map((c) => (
           <div key={c.id} className="pb-card min-w-0 overflow-hidden"><Link to="/market/$id" params={{ id: c.id }} className="block">
-            <div className="aspect-square bg-muted">{c.imageUrl && <img src={c.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
+            <div className="aspect-square bg-muted">{c.imageUrl && <StorageImage src={c.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
             <div className="space-y-0.5 p-2">
               <p className="truncate text-xs font-bold">{c.title}</p>
               <p className="text-xs">{c.price == null ? "—" : `$${Number(c.price).toFixed(2)}`}</p>

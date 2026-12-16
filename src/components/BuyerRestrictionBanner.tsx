@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ShieldAlert, Snowflake, Ban, BadgeCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { tx } from "@/lib/phase2Text";
 
 type Restriction = {
   id: string;
@@ -62,7 +63,7 @@ export function BuyerRestrictionBanner() {
               <div className="opacity-90">{r.reason}</div>
               {r.kind === "bid_limit" && r.cents_limit != null && (
                 <div className="mt-1 opacity-80">
-                  Max bid / purchase: <strong>${(r.cents_limit / 100).toFixed(2)}</strong>
+                  {tx("Max bid / purchase:")} <strong>${(r.cents_limit / 100).toFixed(2)}</strong>
                 </div>
               )}
               {r.expires_at && (

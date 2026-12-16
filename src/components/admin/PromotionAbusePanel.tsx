@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { promoBlockerMessage } from "@/lib/introPromotion";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { getPromotionOverviewFn, enrollSellerFn, activateEnrollmentFn, setEnrollmentStatusFn, resolveLinkReviewFn, resolveSecurityEventFn } from "@/lib/accountSecurity.functions";
@@ -8,7 +9,7 @@ const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFrac
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "—");
 const LEVEL: Record<string, string> = { low: "bg-muted text-muted-foreground", medium: "bg-amber-500/20 text-amber-500", high: "bg-orange-500/20 text-orange-500", critical: "bg-destructive/20 text-destructive" };
 const REASONS: Record<string, string> = { sameDevice: "same device", sameNetwork: "same network", sameVerifiedPhone: "same verified identity", sameEmail: "same email", samePayoutAccount: "same payout account" };
-const FAIL: Record<string, string> = { not_verified: "This member has no verified phone or payout account yet.", already_enrolled: "This person or business already has the promotion. Logged for review.", not_released: "The promotion is switched off until you approve it.", not_eligible: "Only eligible enrollments can be started.", already_used: "This promotion already ran; it can't restart." };
+const FAIL: Record<string, string> = { already_enrolled: "This person or business already has the promotion. Logged for review.", not_released: "The promotion is switched off until you approve it.", not_eligible: "Only eligible enrollments can be started.", already_used: "This promotion already ran; it can't restart." };
 
 function askNote(label: string): string | null {
   const n = window.prompt(label)?.trim() ?? "";
@@ -31,9 +32,9 @@ export function PromotionAbusePanel() {
   const refresh = () => { setError(false); load().then(setData, () => setError(true)); };
   useEffect(refresh, [load]);
 
-  const run = async (fn: () => Promise<{ ok: boolean; reason?: string }>, success: string) => {
+  const run = async (fn: () => Promise<{ ok: boolean; reason?: string; blockers?: string[] }>, success: string) => {
     setBusy(true);
-    try { const r = await fn(); if (r.ok) toast.success(success); else toast.error(FAIL[r.reason ?? ""] ?? "Couldn't save"); refresh(); }
+    try { const r = await fn(); if (r.ok) toast.success(success); else toast.error(r.reason === "not_qualified" ? promoBlockerMessage(r.blockers) : FAIL[r.reason ?? ""] ?? "Couldn't save"); refresh(); }
     catch { toast.error("Couldn't save the decision"); } finally { setBusy(false); }
   };
 

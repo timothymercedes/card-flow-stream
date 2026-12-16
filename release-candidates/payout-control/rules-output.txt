@@ -1,0 +1,58 @@
+
+== A. Payout control rules with a scripted provider (no provider contacted) ==
+PASS  a seller whose account was never checked cannot pass the gate
+PASS  automatic daily schedule: recorded as not controlled, gate closed
+PASS  payouts on request: controlled, gate open
+PASS  drift back to an automatic schedule: alert raised, gate closed at once
+PASS  set back to on request: restored, gate open again
+PASS  an unchanged check adds no history
+PASS  account labelled for another seller: not controlled even on request
+PASS  seller with the provider's full dashboard: not controlled (the seller can start payouts)
+PASS  an account with no seller on record is never controlled
+PASS  a seller with one controlled and one automatic account cannot pass
+PASS  both on request: passes
+PASS  a check older than 36 hours no longer passes (fails closed)
+PASS  the same seller's test record says nothing about real accounts
+PASS  a payout from before the account came under control is not an alert
+PASS  a payout PullBid Live did not request, after control began: alert
+PASS  seen again: recorded once only
+PASS  an instant payout is flagged the same way
+PASS  payout control history cannot be edited or removed, even by the server
+PASS  only the Owner can read payout control records
+PASS  no browser (visitor, member or even the Owner's) can run the payout control steps directly
+PASS  one monitor pass: three accounts read, one controlled, two not, the unrequested payout found, linked accounts missing at the provider counted
+PASS  the monitor changes nothing at the provider
+PASS  setting a schedule is refused while payout control is not released
+PASS  released: the account is set to pay out on request (one change, nothing else) and the gate opens
+PASS  already on request: no second change is sent
+PASS  an account whose seller has the full provider dashboard is never changed
+PASS  an account not confirmed as the seller's is never changed
+
+== A. 'Never sent' correction, rehearsed on a copy of the stuck record's shape ==
+PASS  fixture: $9.50 in progress with no provider reference and no sending record; the amount is reserved
+PASS  an ordinary member cannot record the correction
+PASS  refused without provider evidence
+PASS  refused when the evidence shows a payout or a transfer
+PASS  refused when the evidence is older than 15 minutes
+PASS  refused without a written reason
+PASS  after every refusal the record is untouched
+PASS  provider shows a bank payout of the same amount: refused, nothing changed
+PASS  provider shows a transfer naming this withdrawal: refused
+PASS  provider search incomplete: refused
+PASS  provider unreachable: refused
+PASS  a member calling the server code is refused by the records
+PASS  with clean provider evidence the Owner's correction is recorded: not sent, with the reason
+PASS  the original record is kept in the permanent history with the evidence and who recorded it
+PASS  the record itself still exists with its amount and date unchanged
+PASS  no money moved: nothing sent, no earnings taken, and the reserved $9.50 is available to the seller again
+PASS  repeating it changes nothing and adds no second history entry
+PASS  the history entry cannot be edited or removed
+PASS  a withdrawal that has a sending record cannot be recorded as not sent
+PASS  an unknown withdrawal is refused
+
+== A. Owner alert reviews ==
+PASS  a member cannot review an alert
+PASS  the Owner's review is recorded and the alert itself is kept
+PASS  a review cannot be edited or removed
+
+50 passed, 0 failed

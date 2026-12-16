@@ -14,6 +14,7 @@ import { useComposerDraft } from "@/hooks/useComposerDraft";
 import { listingDraftFields } from "@/lib/composerDrafts";
 import { estimatePackage } from "@/lib/packageEstimate.functions";
 import { screenListingFn } from "@/lib/trustSafety.functions";
+import { PickupPlaceForm } from "@/components/pickup/PickupPlaceForm";
 import { getListingPickupFn, getPickupPlacesFn, setListingPickupFn } from "@/lib/pickupSelling.functions";
 import { classifyShipItem, quoteShipping, type CardShipOption } from "@/lib/shippingRules";
 import { isBulkLot, lotFields, MAX_STOCK } from "@/lib/bulkLots";
@@ -101,6 +102,9 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
   const [tradeError, setTradeError] = useState(false);
   const [pickup, setPickup] = useState<{ open: boolean; places: Place[] } | null>(null);
   const [pickupTouched, setPickupTouched] = useState(false);
+  const [addingPlace, setAddingPlace] = useState(false);
+  const [pickupError, setPickupError] = useState<string | null>(null);
+  const pickupErrorRef = useRef<string | null>(null);
 
   // Local Pickup: the seller's own saved places (private) and, when editing, how this listing is received today.
   useEffect(() => {
@@ -110,6 +114,12 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
     if (listing) void readPickup({ data: { listingIds: [listing.id] } }).then((m) => { const cur = m[listing.id]; if (live && cur) setF((prev) => ({ ...prev, fulfillment: cur.mode })); }).catch(() => undefined);
     return () => { live = false; };
   }, [listing?.id, readPlaces, readPickup]);
+  // A place added from inside the listing is saved to the seller's settings, then selected here without touching the rest of the form.
+  const placeAdded = async (id: string) => {
+    const r = await readPlaces().catch(() => null);
+    if (r) setPickup({ open: r.installed, places: r.places.map((p) => ({ id: p.id, label: p.label, areaLabel: p.areaLabel, city: p.city, state: p.state })) });
+    set({ pickupPlaceId: id }); setPickupTouched(true); setAddingPlace(false);
+  };
   useEffect(() => { if (pickup?.places.length && !f.pickupPlaceId) setF((prev) => ({ ...prev, pickupPlaceId: pickup.places[0]!.id })); }, [pickup, f.pickupPlaceId]);
 
   // Create only: the unfinished listing is kept on this device and brought back when the seller returns.
@@ -209,7 +219,8 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
   async function applyPickup(listingId: string): Promise<boolean> {
     if (!pickup?.open || (mode === "edit" && !pickupTouched)) return true;
     if (mode === "create" && f.fulfillment === "shipping") return true;
-    const r = await savePickup({ data: { listingId, mode: f.fulfillment, placeId: f.fulfillment === "shipping" ? null : f.pickupPlaceId } }).catch(() => ({ ok: false as const }));
+    const r = await savePickup({ data: { listingId, mode: f.fulfillment, placeId: f.fulfillment === "shipping" ? null : f.pickupPlaceId } }).catch(() => ({ ok: false as const, unavailable: false, error: "The connection dropped." }));
+    pickupErrorRef.current = r.ok ? null : r.error; setPickupError(pickupErrorRef.current);
     return !!r.ok;
   }
 
@@ -228,7 +239,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
         await deviceDraft.clear();
         const pickupOk = await applyPickup(created.id);
         if (kind === "draft") toast.success("Draft saved. Publish it from My Listings when you're ready.");
-        else if (!pickupOk) toast.error("Saved as a draft: the pickup choice could not be saved. Open the draft, check Delivery and publish again.");
+        else if (!pickupOk) toast.error(`Saved as a draft: the pickup choice could not be saved${pickupErrorRef.current ? ` (${pickupErrorRef.current})` : ""}. Open the draft, check Delivery and publish again.`);
         else {
           const screen = await screenListing({ data: { listingId: created.id } }).catch(() => null);
           if (screen?.outcome === "in_review") toast.message("Listing submitted — it's getting a quick safety review before it goes live.");
@@ -243,7 +254,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
       const { error } = await supabase.from("listings").update(listingUpdateRow(f, listing, isCard, locks) as never).eq("id", listing.id);
       if (error) { toast.error(vehicleLockMessage(error) ?? error.message); return; }
       const pickupOk = await applyPickup(listing.id);
-      if (!pickupOk) toast.error("Your changes were saved, but the pickup choice could not be. Check Delivery and save again.");
+      if (!pickupOk) toast.error(`Your changes were saved, but the pickup choice could not be${pickupErrorRef.current ? ` (${pickupErrorRef.current})` : ""}. Check Delivery and save again.`);
       if (kind === "publish" && pickupOk) {
         const screen = await screenListing({ data: { listingId: listing.id } }).catch((e: unknown) => (e instanceof Error && /already_screened/.test(e.message) ? "waiting" as const : null));
         if (screen === "waiting") toast.message("This listing is already with the safety review team.");
@@ -417,7 +428,10 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
                           {pickup.places.map((p) => <option key={p.id} value={p.id}>{p.label || p.areaLabel} — shown to shoppers as "{p.areaLabel}"</option>)}
                         </select>
                       </label>
-                    ) : <p className="text-xs text-muted-foreground">You have no saved pickup place yet.</p>}
+                    ) : <p className="text-xs font-semibold">No pickup addresses saved</p>}
+                    {addingPlace ? <div className="mt-2"><PickupPlaceForm compact onSaved={(id) => void placeAdded(id)} onCancel={() => setAddingPlace(false)} /></div>
+                      : <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setAddingPlace(true)}><MapPin className="h-3.5 w-3.5" />{pickup.places.length ? "Add new address" : "Add pickup address"}</Button>}
+                    {pickupError && <p role="alert" className="mt-2 text-xs font-semibold text-destructive">Pickup couldn't be saved: {pickupError}</p>}
                     <p className="mt-2 text-[11px] text-muted-foreground">Shoppers only see the approximate city and state. The exact address stays private until a confirmed appointment and the identity checks. <Link to="/pickup" className="font-semibold text-gold underline">Manage pickup places</Link></p>
                   </div>
                 )}
@@ -544,9 +558,9 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
         <div className="flex flex-wrap items-center gap-2">
           <p role={problem ? "alert" : undefined} className={`min-w-0 flex-1 basis-full truncate text-xs sm:basis-0 ${problem ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{problem ? problem.message : statusNote}</p>
           <Button type="button" variant="ghost" onClick={cancel} disabled={!!busy}><X className="h-4 w-4" />Cancel</Button>
-          {mode === "create" && <Button type="button" variant="outline" onClick={() => void submit("draft")} disabled={!!busy}>{busy === "draft" ? "Saving…" : "Save draft"}</Button>}
-          {mode === "create" && <Button type="button" className="bg-gold font-bold text-gold-foreground hover:bg-gold/90" onClick={() => void submit("publish")} disabled={!!busy}>{busy === "publish" ? "Publishing…" : "Publish listing"}</Button>}
-          {mode === "edit" && <Button type="button" variant={isDraftRow ? "outline" : "default"} className={isDraftRow ? "" : "bg-gold font-bold text-gold-foreground hover:bg-gold/90"} onClick={() => void submit("save")} disabled={!!busy || closed || (!dirty && !isDraftRow)}>{busy === "save" ? "Saving…" : "Save changes"}</Button>}
+          {mode === "create" && <Button type="button" variant="outline" onClick={() => void submit("draft")} disabled={!!busy}>{busy === "draft" ? "Saving…" : "Save as Draft"}</Button>}
+          {mode === "create" && <Button type="button" className="bg-gold font-bold text-gold-foreground hover:bg-gold/90" onClick={() => void submit("publish")} disabled={!!busy}>{busy === "publish" ? "Publishing…" : "List Your Item"}</Button>}
+          {mode === "edit" && <Button type="button" variant={isDraftRow ? "outline" : "default"} className={isDraftRow ? "" : "bg-gold font-bold text-gold-foreground hover:bg-gold/90"} onClick={() => void submit("save")} disabled={!!busy || closed || (!dirty && !isDraftRow)}>{busy === "save" ? "Saving…" : isDraftRow ? "Save as Draft" : "Save changes"}</Button>}
           {isDraftRow && <Button type="button" className="bg-gold font-bold text-gold-foreground hover:bg-gold/90" onClick={() => void submit("publish")} disabled={!!busy || closed}>{busy === "publish" ? "Publishing…" : "Save and publish"}</Button>}
         </div>
       </footer>

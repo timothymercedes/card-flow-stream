@@ -196,6 +196,11 @@ export async function sendNativePush(
 ): Promise<{ sent: number; invalidTokens: string[]; results: NativeTokenResult[] }> {
   const result = { sent: 0, invalidTokens: [] as string[], results: [] as NativeTokenResult[] };
   if (tokens.length === 0) return result;
+  const { OUTBOUND_BLOCKED_REASON, outboundBlocked } = await import("@/lib/teamTestEnvironment");
+  if (outboundBlocked(process.env)) {
+    result.results = tokens.map((token) => ({ token, ok: false, invalid: false, reason: OUTBOUND_BLOCKED_REASON, detail: "Push alerts are not sent from a test environment." }));
+    return result;
+  }
 
   const sa = getServiceAccount();
   if (!sa) {

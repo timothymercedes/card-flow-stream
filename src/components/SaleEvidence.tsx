@@ -1,3 +1,5 @@
+import { useAuth } from '@/hooks/useAuth';
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from "react";
 import { ShieldCheck, Play, ImageOff } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -7,15 +9,17 @@ import type { EvidenceItem, OrderEvidence } from "@/lib/saleEvidence.functions";
 
 /** Loads private evidence with the viewer's own sign-in and frees it when the view closes. */
 function useEvidenceUrl(id: string | null, active: boolean) {
+  const {user}=useAuth();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    setUrl(null);
     if (!id || !active) return;
     let made: string | null = null; let alive = true;
     setFailed(false);
     fetchEvidenceBlob(id).then((b) => { if (!alive) return; if (!b) return setFailed(true); made = URL.createObjectURL(b); setUrl(made); });
     return () => { alive = false; if (made) URL.revokeObjectURL(made); setUrl(null); };
-  }, [id, active]);
+  }, [id, active, user?.id]);
   return { url, failed };
 }
 
@@ -37,7 +41,7 @@ export function EvidencePhoto({ item, className, alt }: { item: EvidenceItem; cl
   const { url, failed } = useEvidenceUrl(item.id, near);
   return (
     <div ref={ref} className={`overflow-hidden rounded-lg bg-muted ${className ?? "h-16 w-16"}`}>
-      {url ? <img src={url} alt={alt} className="h-full w-full object-cover" /> : failed ? <div className="flex h-full w-full items-center justify-center text-muted-foreground"><ImageOff className="h-4 w-4" /></div> : null}
+      {url ? <StorageImage src={url} alt={alt} className="h-full w-full object-cover" /> : failed ? <div className="flex h-full w-full items-center justify-center text-muted-foreground"><ImageOff className="h-4 w-4" /></div> : null}
     </div>
   );
 }
@@ -70,14 +74,14 @@ export function SaleEvidencePanel({ evidence, title }: { evidence: OrderEvidence
       {video?.status === "verified" && !playing && (
         <button type="button" onClick={() => setPlaying(true)} className="mt-2 inline-flex items-center gap-1 rounded-lg bg-card px-2.5 py-1.5 font-semibold ring-1 ring-border/60"><Play className="h-3.5 w-3.5" /> Play sale clip</button>
       )}
-      {playing && (videoUrl ? <video src={videoUrl} controls autoPlay playsInline className="mt-2 max-h-72 w-full rounded-lg bg-black" /> : <p className="mt-2 text-muted-foreground">{videoFailed ? "The clip couldn't be loaded. Please try again." : "Loading clip…"}</p>)}
+      {playing && (videoUrl ? <StorageVideo src={videoUrl} controls autoPlay playsInline className="mt-2 max-h-72 w-full rounded-lg bg-black" /> : <p className="mt-2 text-muted-foreground">{videoFailed ? "The clip couldn't be loaded. Please try again." : "Loading clip…"}</p>)}
       {video?.flags.length ? <p className="mt-1 text-amber-400">Note: this clip was flagged as {video.flags.join(" and ")} footage.</p> : null}
       {evidence.videoStatus === "deleted" && <p className="mt-1 text-muted-foreground">The sale clip was removed after the retention period. Photos and your receipt are kept.</p>}
       {(evidence.videoStatus === "failed" || evidence.videoStatus === "missing") && <p className="mt-1 text-muted-foreground">No sale clip was saved for this item.</p>}
       <Dialog open={!!zoom} onOpenChange={(v) => { if (!v) setZoom(null); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{zoom ? `${label(zoom.source)} · ${when(zoom.capturedAt)}` : ""}</DialogDescription></DialogHeader>
-          {zoomUrl ? <img src={zoomUrl} alt={title} className="max-h-[70vh] w-full rounded-lg object-contain" /> : <p className="text-sm text-muted-foreground">Loading photo…</p>}
+          {zoomUrl ? <StorageImage src={zoomUrl} alt={title} className="max-h-[70vh] w-full rounded-lg object-contain" /> : <p className="text-sm text-muted-foreground">Loading photo…</p>}
         </DialogContent>
       </Dialog>
     </div>

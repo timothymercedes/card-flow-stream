@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-const state = vi.hoisted(() => ({ db: null as any, actor: "viewer", active: true, authError: false, downloads: 0, tables: {} as Record<string, any[]>, privacy: true, highlighted: false, lookupError: false, auditError: false, afterDownload: null as (() => void) | null }));
+const state = vi.hoisted(() => ({ db: null as any, actor: "viewer", active: true, ownerDeactivated: false, authError: false, downloads: 0, tables: {} as Record<string, any[]>, privacy: true, highlighted: false, lookupError: false, auditError: false, afterDownload: null as (() => void) | null }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => state.db }));
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { return state.db; } }));
 import { authorizeMedia, serveSecurityMedia } from "./securityMedia.server";
@@ -10,6 +10,8 @@ function dbFixture() {
   const db = {
     auth: { getUser: async () => ({ error: state.authError ? {} : null, data: { user: { id: state.actor } } }) },
     rpc: async (name: string, args?: any) => {
+      if (name === "tester_account_ids") return { error: null, data: [] };
+      if (name === "account_is_deactivated") return { error: state.lookupError ? {} : null, data: state.ownerDeactivated };
       if (name === "security_bazaar_media_products") {
         const { storageObjectPath } = await import("./securityMediaPolicy");
         const rows = (state.tables["bazaar_products"] ?? []).filter((p) => (!args._store || p.store_id === args._store)
@@ -43,7 +45,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "fixture-public");
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External requests forbidden in this test."); }));
   state.actor = "viewer"; state.active = true; state.authError = false; state.downloads = 0;
-  state.privacy = true; state.highlighted = false; state.lookupError = false;
+  state.privacy = true; state.highlighted = false; state.lookupError = false; state.ownerDeactivated = false;
   state.auditError = false; state.afterDownload = null;
   state.tables = {
     user_roles: [], bazaar_stores: [{ id: storeId, status: "active", owner_id: "store-owner", logo_url: null, cover_url: null }],
@@ -140,6 +142,11 @@ describe("actual media handler with mock database/storage only", () => {
   });
   it("rejects story references pointing at another owner's folder", async () => {
     const s = state.tables["stories"]?.[0]; if (s) s.image_url = "another-owner/photo.jpg";
+    expect((await serveSecurityMedia(request("story", "story-id"))).status).toBe(404);
+    expect(state.downloads).toBe(0);
+  });
+  it("refuses a deactivated creator's highlighted story before downloading", async () => {
+    state.ownerDeactivated = true; state.highlighted = true;
     expect((await serveSecurityMedia(request("story", "story-id"))).status).toBe(404);
     expect(state.downloads).toBe(0);
   });

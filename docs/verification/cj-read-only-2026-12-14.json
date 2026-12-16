@@ -1,0 +1,671 @@
+{
+  "checkedAt": "2026-12-14T11:49:19.416Z",
+  "mode": "read_only",
+  "supplierCalls": [
+    {
+      "path": "/api2.0/v1/authentication/getAccessToken",
+      "method": "POST"
+    },
+    {
+      "path": "/api2.0/v2/product/listV2",
+      "method": "GET"
+    },
+    {
+      "path": "/api2.0/v1/product/query",
+      "method": "GET"
+    },
+    {
+      "path": "/api2.0/v1/product/stock/queryByVid",
+      "method": "GET"
+    },
+    {
+      "path": "/api2.0/v1/logistic/freightCalculate",
+      "method": "POST"
+    },
+    {
+      "path": "/api2.0/v1/logistic/freightCalculate",
+      "method": "POST"
+    },
+    {
+      "path": "/api2.0/v1/authentication/getAccessToken",
+      "method": "POST"
+    },
+    {
+      "path": "/api2.0/v1/product/stock/getInventoryByPid",
+      "method": "GET"
+    }
+  ],
+  "steps": {
+    "search": {
+      "ok": true,
+      "count": 3
+    },
+    "cost": {
+      "ok": true
+    },
+    "inventory": {
+      "ok": true,
+      "total": 11898
+    },
+    "freight1": {
+      "ok": true,
+      "quantity": 1,
+      "quoteCount": 30,
+      "quotes": [
+        {
+          "method": "CJPacket Sensitive Pro",
+          "costCents": 550,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket SP Sensitive",
+          "costCents": 508,
+          "minDays": 7,
+          "maxDays": 13
+        },
+        {
+          "method": "CJPacket Super Pure Electricity",
+          "costCents": 512,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "LuWei Ordinary US",
+          "costCents": 543,
+          "minDays": 4,
+          "maxDays": 8
+        },
+        {
+          "method": "CJPacket Pure Electricity",
+          "costCents": 531,
+          "minDays": 7,
+          "maxDays": 14
+        },
+        {
+          "method": "YunExpress Ordinary",
+          "costCents": 602,
+          "minDays": 4,
+          "maxDays": 7
+        },
+        {
+          "method": "CJPacket Ordinary",
+          "costCents": 554,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "YunExpress Sensitive",
+          "costCents": 620,
+          "minDays": 4,
+          "maxDays": 7
+        },
+        {
+          "method": "CJPacket Sensitive",
+          "costCents": 571,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Liquid US",
+          "costCents": 594,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "USPS Ordinary",
+          "costCents": 572,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket LX Sensitive Plant",
+          "costCents": 654,
+          "minDays": 8,
+          "maxDays": 20
+        },
+        {
+          "method": "CJPacket Postal",
+          "costCents": 644,
+          "minDays": 5,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Eub Special Line",
+          "costCents": 594,
+          "minDays": 10,
+          "maxDays": 23
+        },
+        {
+          "method": "CJPacket Fast Ordinary",
+          "costCents": 663,
+          "minDays": 4,
+          "maxDays": 6
+        },
+        {
+          "method": "CJPacket FJTY Eub Special Line",
+          "costCents": 696,
+          "minDays": 15,
+          "maxDays": 25
+        },
+        {
+          "method": "CJPacket Eub",
+          "costCents": 707,
+          "minDays": 12,
+          "maxDays": 50
+        },
+        {
+          "method": "CJPacket USPS Remote",
+          "costCents": 730,
+          "minDays": 5,
+          "maxDays": 10
+        },
+        {
+          "method": "CJPacket Sensitive Pro+",
+          "costCents": 762,
+          "minDays": 6,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket Fast Line",
+          "costCents": 812,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "USPS",
+          "costCents": 779,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Fast US",
+          "costCents": 822,
+          "minDays": 7,
+          "maxDays": 12
+        },
+        {
+          "method": "Qfulfillment A line",
+          "costCents": 831,
+          "minDays": 10,
+          "maxDays": 25
+        },
+        {
+          "method": "CJPacket Ordinary Over Length",
+          "costCents": 1055,
+          "minDays": 7,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket Liquid Line",
+          "costCents": 1150,
+          "minDays": 20,
+          "maxDays": 60
+        },
+        {
+          "method": "CJPacket Sensitive Over Length",
+          "costCents": 1165,
+          "minDays": 7,
+          "maxDays": 12
+        },
+        {
+          "method": "CJPacket Ordinary Oversize Line",
+          "costCents": 1460,
+          "minDays": 7,
+          "maxDays": 15
+        },
+        {
+          "method": "CJPacket Sensitive Oversize Line",
+          "costCents": 1460,
+          "minDays": 8,
+          "maxDays": 16
+        },
+        {
+          "method": "DHL Official",
+          "costCents": 3092,
+          "minDays": 3,
+          "maxDays": 7
+        },
+        {
+          "method": "CJPacket Sea",
+          "costCents": 8298,
+          "minDays": 25,
+          "maxDays": 30
+        }
+      ]
+    },
+    "profit1": {
+      "ok": true,
+      "listedUnitPriceCents": 1142,
+      "freightTotalCents": 508,
+      "unitFreightCeilingCents": 508,
+      "profitTotalCents": 301,
+      "belowFloor": false,
+      "underpricedRejected": true
+    },
+    "freight3": {
+      "ok": true,
+      "quantity": 3,
+      "quoteCount": 30,
+      "quotes": [
+        {
+          "method": "CJPacket SP Sensitive",
+          "costCents": 689,
+          "minDays": 7,
+          "maxDays": 13
+        },
+        {
+          "method": "LuWei Ordinary US",
+          "costCents": 699,
+          "minDays": 4,
+          "maxDays": 8
+        },
+        {
+          "method": "YunExpress Ordinary",
+          "costCents": 779,
+          "minDays": 4,
+          "maxDays": 7
+        },
+        {
+          "method": "CJPacket Ordinary",
+          "costCents": 730,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Sensitive Pro",
+          "costCents": 852,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket Super Pure Electricity",
+          "costCents": 755,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "YunExpress Sensitive",
+          "costCents": 830,
+          "minDays": 4,
+          "maxDays": 7
+        },
+        {
+          "method": "CJPacket Sensitive",
+          "costCents": 764,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Pure Electricity",
+          "costCents": 774,
+          "minDays": 7,
+          "maxDays": 14
+        },
+        {
+          "method": "CJPacket Liquid US",
+          "costCents": 835,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "USPS Ordinary",
+          "costCents": 765,
+          "minDays": 5,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket Eub Special Line",
+          "costCents": 817,
+          "minDays": 10,
+          "maxDays": 23
+        },
+        {
+          "method": "CJPacket Fast Ordinary",
+          "costCents": 910,
+          "minDays": 4,
+          "maxDays": 6
+        },
+        {
+          "method": "CJPacket Eub",
+          "costCents": 911,
+          "minDays": 12,
+          "maxDays": 50
+        },
+        {
+          "method": "CJPacket FJTY Eub Special Line",
+          "costCents": 938,
+          "minDays": 15,
+          "maxDays": 25
+        },
+        {
+          "method": "CJPacket LX Sensitive Plant",
+          "costCents": 995,
+          "minDays": 8,
+          "maxDays": 20
+        },
+        {
+          "method": "USPS",
+          "costCents": 987,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Sensitive Pro+",
+          "costCents": 1022,
+          "minDays": 6,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket Fast US",
+          "costCents": 1130,
+          "minDays": 7,
+          "maxDays": 12
+        },
+        {
+          "method": "CJPacket Postal",
+          "costCents": 1117,
+          "minDays": 5,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket USPS Remote",
+          "costCents": 1132,
+          "minDays": 5,
+          "maxDays": 10
+        },
+        {
+          "method": "Qfulfillment A line",
+          "costCents": 1154,
+          "minDays": 10,
+          "maxDays": 25
+        },
+        {
+          "method": "CJPacket Fast Line",
+          "costCents": 1198,
+          "minDays": 4,
+          "maxDays": 9
+        },
+        {
+          "method": "CJPacket Ordinary Over Length",
+          "costCents": 1309,
+          "minDays": 7,
+          "maxDays": 11
+        },
+        {
+          "method": "CJPacket Sensitive Over Length",
+          "costCents": 1334,
+          "minDays": 7,
+          "maxDays": 12
+        },
+        {
+          "method": "CJPacket Liquid Line",
+          "costCents": 1408,
+          "minDays": 20,
+          "maxDays": 60
+        },
+        {
+          "method": "CJPacket Ordinary Oversize Line",
+          "costCents": 1782,
+          "minDays": 7,
+          "maxDays": 15
+        },
+        {
+          "method": "CJPacket Sensitive Oversize Line",
+          "costCents": 1782,
+          "minDays": 8,
+          "maxDays": 16
+        },
+        {
+          "method": "DHL Official",
+          "costCents": 3092,
+          "minDays": 3,
+          "maxDays": 7
+        },
+        {
+          "method": "CJPacket Sea",
+          "costCents": 8298,
+          "minDays": 25,
+          "maxDays": 30
+        }
+      ]
+    },
+    "profit3": {
+      "ok": true,
+      "listedUnitPriceCents": 855,
+      "freightTotalCents": 689,
+      "unitFreightCeilingCents": 230,
+      "profitTotalCents": 902,
+      "belowFloor": false,
+      "underpricedRejected": true
+    },
+    "orderBlock": {
+      "ok": true
+    },
+    "paymentBlock": {
+      "ok": true
+    },
+    "allVariantInventory": {
+      "ok": true,
+      "reportedVariantCount": 20,
+      "matchedVariantCount": 20
+    }
+  },
+  "ordersEnabled": false,
+  "product": {
+    "ref": "9D3C941A-CA04-488E-8393-1065296EAB84",
+    "title": "Compatible With  Mobile Phone Case Wooden Phone Case",
+    "variants": [
+      {
+        "vid": "244AC1D5-EF32-47B4-AEDC-A06172460DB1",
+        "costCents": 270
+      },
+      {
+        "vid": "2506260749081623800",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624000",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624100",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624300",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624500",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624600",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624800",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081624900",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081625100",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081625300",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081625400",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081625600",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081625800",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081625900",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081626100",
+        "costCents": 234
+      },
+      {
+        "vid": "2506260749081626200",
+        "costCents": 234
+      },
+      {
+        "vid": "5B3C5362-4FDC-4580-8DE1-35CB57C202AB",
+        "costCents": 270
+      },
+      {
+        "vid": "E2AA884D-C992-4A47-A884-191BD46DA8D1",
+        "costCents": 270
+      },
+      {
+        "vid": "FB5610F6-D68E-4AF8-8288-F6F7E2415C0C",
+        "costCents": 270
+      }
+    ]
+  },
+  "stock": [
+    {
+      "vid": "244AC1D5-EF32-47B4-AEDC-A06172460DB1",
+      "warehouse": "China Warehouse",
+      "countryCode": "CN",
+      "quantity": 11898
+    }
+  ],
+  "variantInventory": [
+    {
+      "vid": "2506260749081624500",
+      "byCountry": {
+        "CN": 9941
+      }
+    },
+    {
+      "vid": "2506260749081625800",
+      "byCountry": {
+        "CN": 9848
+      }
+    },
+    {
+      "vid": "2506260749081625600",
+      "byCountry": {
+        "CN": 5660
+      }
+    },
+    {
+      "vid": "2506260749081624600",
+      "byCountry": {
+        "CN": 6832
+      }
+    },
+    {
+      "vid": "2506260749081624100",
+      "byCountry": {
+        "CN": 7021
+      }
+    },
+    {
+      "vid": "2506260749081624000",
+      "byCountry": {
+        "CN": 8851
+      }
+    },
+    {
+      "vid": "2506260749081625100",
+      "byCountry": {
+        "CN": 5759
+      }
+    },
+    {
+      "vid": "2506260749081625400",
+      "byCountry": {
+        "CN": 8946
+      }
+    },
+    {
+      "vid": "2506260749081624300",
+      "byCountry": {
+        "CN": 5065
+      }
+    },
+    {
+      "vid": "2506260749081626200",
+      "byCountry": {
+        "CN": 5233
+      }
+    },
+    {
+      "vid": "2506260749081625300",
+      "byCountry": {
+        "CN": 5789
+      }
+    },
+    {
+      "vid": "2506260749081626100",
+      "byCountry": {
+        "CN": 8546
+      }
+    },
+    {
+      "vid": "244AC1D5-EF32-47B4-AEDC-A06172460DB1",
+      "byCountry": {
+        "CN": 11898
+      }
+    },
+    {
+      "vid": "5B3C5362-4FDC-4580-8DE1-35CB57C202AB",
+      "byCountry": {
+        "CN": 13325
+      }
+    },
+    {
+      "vid": "FB5610F6-D68E-4AF8-8288-F6F7E2415C0C",
+      "byCountry": {
+        "CN": 12810
+      }
+    },
+    {
+      "vid": "E2AA884D-C992-4A47-A884-191BD46DA8D1",
+      "byCountry": {
+        "CN": 14069
+      }
+    },
+    {
+      "vid": "2506260749081624900",
+      "byCountry": {
+        "CN": 6875
+      }
+    },
+    {
+      "vid": "2506260749081623800",
+      "byCountry": {
+        "CN": 9749
+      }
+    },
+    {
+      "vid": "2506260749081624800",
+      "byCountry": {
+        "CN": 8360
+      }
+    },
+    {
+      "vid": "2506260749081625900",
+      "byCountry": {
+        "CN": 7159
+      }
+    }
+  ]
+}

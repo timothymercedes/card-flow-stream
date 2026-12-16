@@ -1,8 +1,10 @@
 import type {
-  ActionResult, AddressResult, CheckInResult, OwnerFinanceView, PickupAppointment, PickupCase, PickupSummary, ProgrammeState, SafetyAnswer, SafetyAnswerResult,
+  ActionResult, AddressMode, AddressResult, CheckInResult, OwnerFinanceView, PickupAppointment, PickupCase, PickupSummary, ProgrammeState, SafetyAnswer, SafetyAnswerResult,
   SellerDebtView, StaffOverview, WalletView,
 } from "./pickupCenter";
-import { BLOCKER_LABELS } from "./pickupCenter";
+import { BLOCKER_LABELS, MUTUAL_FIND_REASONS, type MutualFindResult } from "./pickupCenter";
+import type { SafeExitState } from "./safeExit";
+import { safeExitState } from "./safeExit.server";
 
 const NOT_YET: Record<string, string> = { too_early: "It's too early for that step.", expired: "The appointment window has passed.", already_used: "That has already been used for this appointment.", not_ready: "That step isn't available yet." };
 
@@ -68,7 +70,7 @@ export async function listPickups(db: Db, userId: string): Promise<{ state: Prog
   const ids = rows.map((r) => String(r.order_id));
   if (!ids.length) return { state, pickups: [] };
   const [appts, hands, cases] = await Promise.all([
-    db.from("order_pickup_appointments").select("id,order_id,proposed_by,starts_at,status,coordination_extended_at,created_at").in("order_id", ids).in("status", ["proposed", "confirmed", "completed"]).order("created_at", { ascending: false }),
+    db.from("order_pickup_appointments").select("id,order_id,proposed_by,starts_at,status,coordination_extended_at,postponed_at,created_at").in("order_id", ids).in("status", ["proposed", "confirmed", "completed", "superseded"]).order("created_at", { ascending: false }),
     db.from("order_pickup_handoffs").select("order_id,accepted_at,picked_up_at,code_expires_at").in("order_id", ids),
     db.from("order_pickup_cases").select("id,order_id,kind,status,respond_by,against,reported_by,response,created_at").in("order_id", ids).in("status", ["awaiting_response", "under_review"]).order("created_at", { ascending: false }),
   ]);
@@ -85,6 +87,36 @@ export async function listPickups(db: Db, userId: string): Promise<{ state: Prog
     const pending = await Promise.all(open.map((r) => db.rpc("pickup_safety_pending", { _order_id: r.order_id, _user: userId })));
     open.forEach((r, i) => { const d = pending[i]?.data as any; if (d?.asked_at && (d.source === "timed" || d.source === "departure")) safety.set(String(r.order_id), { askedAt: String(d.asked_at), source: d.source }); });
   }
+  const counterpartIds = Array.from(new Set(rows.map((r) => (r.orders.buyer_id === userId ? r.orders.seller_id : r.orders.buyer_id)).filter(Boolean)));
+  const [names, exits] = await Promise.all([
+    counterpartIds.length ? db.from("profiles").select("id,username").in("id", counterpartIds) : Promise.resolve({ data: [] }),
+    Promise.all(rows.slice(0, 40).map((r) => safeExitState(db, userId, String(r.order_id)).catch(() => null))),
+  ]);
+  const nameBy = new Map<string, string>(((names.data ?? []) as any[]).filter((p) => p.username).map((p) => [String(p.id), String(p.username)]));
+  const exitBy = new Map<string, SafeExitState>();
+  rows.slice(0, 40).forEach((r, i) => { const e = exits[i]; if (e) exitBy.set(String(r.order_id), e); });
+  // Per-person progress and the appointment windows, so each screen shows exactly who still has to act.
+  const confirmedIds = ((appts.data ?? []) as any[]).filter((a) => a.status === "confirmed").map((a) => String(a.id));
+  const [evs, cfg, access] = await Promise.all([
+    confirmedIds.length ? db.from("order_pickup_events").select("appointment_id,user_id,kind,id,details").in("appointment_id", confirmedIds).in("kind", ["liveness", "arrival", "departure", "coordination"]).order("id", { ascending: true }) : Promise.resolve({ data: [] }),
+    db.from("pickup_protection_settings").select("grace_minutes,coordination_minutes,early_checkin_minutes,address_release_minutes").limit(1),
+    confirmedIds.length ? db.from("order_pickup_address_access").select("appointment_id,mode").in("appointment_id", confirmedIds) : Promise.resolve({ data: [] }),
+  ]);
+  const modeBy = new Map<string, AddressMode>(((access.data ?? []) as any[]).filter((x) => x.mode === "released" || x.mode === "disabled").map((x) => [String(x.appointment_id), x.mode as AddressMode]));
+  const live = new Set<string>(); const arrived = new Map<string, boolean>(); const found = new Map<string, boolean>(); const mutualMet = new Set<string>();
+  for (const e of (evs.data ?? []) as any[]) {
+    const k = `${e.appointment_id}:${e.user_id}`; const action = e.details?.action;
+    if (e.kind === "liveness") live.add(k);
+    else if (e.kind === "coordination") { if (action === "found" || action === "found_withdrawn") found.set(k, action === "found"); }
+    else { arrived.set(k, e.kind === "arrival"); if (e.kind === "arrival" && e.details?.method === "mutual_confirmation") mutualMet.add(String(e.appointment_id)); }
+  }
+  const st = (cfg.data?.[0] ?? {}) as Record<string, unknown>;
+  const mins = (v: unknown, d: number) => (v == null ? d : n(v)) * 60_000;
+  const timingOf = (a: any) => {
+    const start = Date.parse(String(a.starts_at));
+    const close = start + mins(st["grace_minutes"], 15) + (a.coordination_extended_at ? mins(st["coordination_minutes"], 15) : 0);
+    return { checkInOpensAt: new Date(start - mins(st["early_checkin_minutes"], 15)).toISOString(), addressOpensAt: new Date(start - mins(st["address_release_minutes"], 10)).toISOString(), codesOpenAt: new Date(start - 5 * 60_000).toISOString(), closesAt: new Date(close).toISOString() };
+  };
   const toAppt = (a: any): PickupAppointment => ({ id: String(a.id), startsAt: String(a.starts_at), status: a.status, proposedByMe: a.proposed_by === userId, coordinationExtended: !!a.coordination_extended_at });
   return {
     state,
@@ -108,6 +140,16 @@ export async function listPickups(db: Db, userId: string): Promise<{ state: Prog
         blockers: !h?.accepted_at && blockers.has(id) && !b.includes("buyer_acceptance") ? [...b, "buyer_acceptance"] : b,
         openCase,
         safetyCheck: safety.get(id) ?? null,
+        safeExit: exitBy.get(id) ?? null,
+        postponedAt: iso(mine.find((a) => a.postponed_at)?.postponed_at),
+        counterpartId: String(role === "buyer" ? r.orders.seller_id : r.orders.buyer_id),
+        counterpart: nameBy.get(String(role === "buyer" ? r.orders.seller_id : r.orders.buyer_id)) ?? null,
+        timing: confirmed?.status === "confirmed" ? timingOf(confirmed) : null,
+        addressMode: confirmed?.status === "confirmed" ? modeBy.get(String(confirmed.id)) ?? "automatic" : null,
+        progress: confirmed?.status === "confirmed" ? (() => {
+          const other = String(role === "buyer" ? r.orders.seller_id : r.orders.buyer_id);
+          return { myLive: live.has(`${confirmed.id}:${userId}`), otherLive: live.has(`${confirmed.id}:${other}`), myArrived: arrived.get(`${confirmed.id}:${userId}`) === true, otherArrived: arrived.get(`${confirmed.id}:${other}`) === true, myFound: found.get(`${confirmed.id}:${userId}`) === true, otherFound: found.get(`${confirmed.id}:${other}`) === true, metByMutualConfirmation: mutualMet.has(String(confirmed.id)) };
+        })() : null,
       };
     }),
   };
@@ -118,11 +160,27 @@ export const proposeAppointment = (db: Db, userId: string, orderId: string, star
   act(db, "pickup_propose_appointment", { _order_id: orderId, _user: userId, _starts_at: startsAt, _lat: place?.latitude ?? null, _lng: place?.longitude ?? null, _address: place?.address ?? null });
 export const answerAppointment = (db: Db, userId: string, appointmentId: string, accept: boolean, place: Place | null) =>
   act(db, "pickup_answer_appointment", { _appointment: appointmentId, _user: userId, _accept: accept, _lat: place?.latitude ?? null, _lng: place?.longitude ?? null, _address: place?.address ?? null });
+export const readyEarly = (db: Db, userId: string, orderId: string) => act(db, "pickup_ready_early", { _order_id: orderId, _user: userId });
+/** "I've found the buyer/seller": recorded per person; arrival is recorded for both only once both confirm. */
+export async function mutualFind(db: Db, userId: string, orderId: string, confirm: boolean): Promise<MutualFindResult> {
+  const { data, error } = await db.rpc("pickup_mutual_find", { _order_id: orderId, _user: userId, _confirm: confirm });
+  if (error) return refusal(error);
+  const d = (data ?? {}) as any;
+  if (d.ok !== true) return { ok: false, unavailable: false, error: MUTUAL_FIND_REASONS[String(d.reason)] ?? "This can't be confirmed right now." };
+  return { ok: true, state: d.state === "met" ? "met" : d.state === "waiting" ? "waiting" : "none" };
+}
+export const postponeAppointment = (db: Db, userId: string, orderId: string) => act(db, "pickup_postpone_appointment", { _order_id: orderId, _user: userId });
 export const agreeExtension = (db: Db, userId: string, orderId: string) => act(db, "pickup_agree_extension", { _order_id: orderId, _user: userId });
 export const coordinationExtend = (db: Db, userId: string, orderId: string) => act(db, "pickup_coordination_extend", { _order_id: orderId, _user: userId });
 export const acceptItem = (db: Db, userId: string, orderId: string) => act(db, "pickup_accept_item", { _order_id: orderId, _buyer: userId });
 export const rejectItem = (db: Db, userId: string, orderId: string, reason: string, statement: string) => act(db, "pickup_reject_item", { _order_id: orderId, _buyer: userId, _reason: reason, _statement: statement });
-export const reportUnsafe = (db: Db, userId: string, orderId: string, note: string | null) => act(db, "pickup_report_unsafe", { _order_id: orderId, _user: userId, _note: note });
+/** Pauses the pickup and also opens a Safe Exit incident for staff (when an appointment exists). */
+export async function reportUnsafe(db: Db, userId: string, orderId: string, note: string | null): Promise<ActionResult> {
+  const r = await act(db, "pickup_report_unsafe", { _order_id: orderId, _user: userId, _note: note });
+  const inc = await db.rpc("safe_exit_report", { _order: orderId, _user: userId, _kind: "unsafe", _note: note });
+  if (!r.ok && inc.error) return r;
+  return { ok: true };
+}
 /** One of the six safety check-in answers. "I feel unsafe" starts the emergency pause; no answer ever assigns fault. */
 export async function safetyAnswer(db: Db, userId: string, orderId: string, answer: SafetyAnswer, note: string | null): Promise<SafetyAnswerResult> {
   const { data, error } = await db.rpc("pickup_safety_answer", { _order_id: orderId, _user: userId, _answer: answer, _note: note });
@@ -133,6 +191,9 @@ export async function safetyAnswer(db: Db, userId: string, orderId: string, answ
 }
 export const reportNoShow = (db: Db, userId: string, orderId: string) => act(db, "pickup_report_no_show", { _order_id: orderId, _reporter: userId });
 export const respondCase = (db: Db, userId: string, caseId: string, response: string) => act(db, "pickup_respond_case", { _case: caseId, _user: userId, _response: response });
+
+/** The seller releases the address, turns access off, or returns to automatic release. The database checks the seller, the buyer's selfie and the pickup state. */
+export const setAddressAccess = (db: Db, userId: string, orderId: string, mode: AddressMode) => act(db, "pickup_address_access_set", { _order_id: orderId, _user: userId, _mode: mode });
 
 /** The exact meeting place, only inside the window the database allows; every view is recorded there. */
 export async function meetingAddress(db: Db, userId: string, orderId: string): Promise<AddressResult> {
@@ -150,7 +211,12 @@ async function locate(db: Db, fn: "pickup_check_in" | "pickup_location_update", 
   const d = (data ?? {}) as any;
   return { ok: true, arrived: d.ok === true, reason: d.ok === true ? null : String(d.reason ?? "too_far"), distanceFt: d.distance_ft == null ? null : n(d.distance_ft) };
 }
-export const checkIn = (db: Db, userId: string, orderId: string, r: Reading) => locate(db, "pickup_check_in", userId, orderId, r);
+/** Arrival needs both personal Safe Exit codes first, so nobody meets without a way to confirm a safe departure. */
+export async function checkIn(db: Db, userId: string, orderId: string, r: Reading): Promise<CheckInResult> {
+  const ready = await db.rpc("safe_exit_codes_ready", { _order: orderId });
+  if (ready.error || ready.data !== true) return { ok: false, unavailable: false, error: "Both people must create their PullBid Safe Exit code before checking in. You can prepare the codes as soon as your appointment is confirmed." };
+  return locate(db, "pickup_check_in", userId, orderId, r);
+}
 export const locationUpdate = (db: Db, userId: string, orderId: string, r: Reading) => locate(db, "pickup_location_update", userId, orderId, r);
 
 export async function readWallet(db: Db, userId: string): Promise<WalletView> {

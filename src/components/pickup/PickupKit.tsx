@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
 import { EmptyPanel } from "@/components/PageKit";
 import type { ProgrammeState } from "@/lib/pickupCenter";
+import { tx } from "@/lib/phase2Text";
 
 export const when = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";
 export const shortId = (id: string | null | undefined) => id ? id.slice(0, 8) : "—";
@@ -25,14 +26,16 @@ export function useServerLoad<T>(load: () => Promise<T>, enabled: boolean) {
 /** Runs one action, shows what the server answered, then refreshes. */
 export function useRun(onDone: () => void) {
   const [busy, setBusy] = useState(false);
+  const active = useRef(false);
   async function run(work: () => Promise<{ ok: boolean; error?: string }>, done?: string): Promise<boolean> {
-    setBusy(true);
+    if (active.current) return false;
+    active.current = true; setBusy(true);
     try {
       const r = await work();
-      if (r.ok) { if (done) toast.success(done); onDone(); } else toast.error(r.error ?? "That didn't go through. Please try again.");
+      if (r.ok) { if (done) toast.success(tx(done)); onDone(); } else toast.error(r.error ? tx(r.error) : tx("That didn't go through. Please try again."), { id: "pickup-action-error" }); // pickup refusals are already member-safe (pickupCenter.server refusal)
       return r.ok;
-    } catch { toast.error("That didn't go through. Please try again."); return false; }
-    finally { setBusy(false); }
+    } catch { toast.error(tx("That didn't go through. Please try again.")); return false; }
+    finally { active.current = false; setBusy(false); }
   }
   return { busy, run };
 }
@@ -40,8 +43,8 @@ export function useRun(onDone: () => void) {
 export function ProgrammeNotice({ state }: { state: ProgrammeState }) {
   if (state.installed && state.enabled) return null;
   return (
-    <EmptyPanel icon={ShieldAlert} tone="gold" title="Local Pickup isn't open for new orders" role="status" compact>
-      No new pickups, charges or wallet credits can start while it is off. If you already paid for a pickup, you can still finish it below.
+    <EmptyPanel icon={ShieldAlert} tone="gold" title={tx("Local Pickup isn't open for new orders")} role="status" compact>
+      {tx("No new pickups, charges or wallet credits can start while it is off. If you already paid for a pickup, you can still finish it below.")}
     </EmptyPanel>
   );
 }

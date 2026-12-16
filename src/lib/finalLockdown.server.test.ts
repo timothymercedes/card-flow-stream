@@ -7,8 +7,11 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("./securityAccount.server", () => ({ assertActiveBearer: vi.fn(), requestReadClient: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { state.adminReads++; return client(false); } }));
 vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [] }));
-vi.mock("@/lib/stripe.server", () => ({ getStripe: () => state.provider, getTestStripe: () => { if (!state.testProvider) throw new Error("Stripe test mode is not set up yet"); return state.testProvider; }, calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
+vi.mock("@/lib/paymentClients.server", async () => { const pm = await import("./paymentMode"); return ({ currentPaymentMode: () => pm.paymentModeFor(import.meta.env.DEV === true, new URL(state.url).hostname), getStripe: () => state.provider, getTestStripe: () => { if (!state.testProvider) throw new Error("Stripe test mode is not set up yet"); return state.testProvider; } }); });
+vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
+// The complete-price quote has its own journey (scripts/journeys/live_offers.py); here it is a fixed answer so the ownership checks are what is tested.
+vi.mock("@/lib/liveOfferPayment.server", () => ({ quoteOfferForBuyer: async () => ({ totalCents: 1000, sellerProcessingFeeCents: 0 }), liveQuoteMetadata: () => ({}), orderFieldsFromQuoteMetadata: () => null, liveFeeRulesReleasedHere: () => false }));
 import { getTradeDiscovery, getTradeBuilderData, createTrade, respondToTrade } from "./trades.functions";
 import { existsSync, readFileSync } from "node:fs";
 import { createConnectLoginLink, createConnectOnboardingLink, createConnectUpdateLink, adminCreateConnectLoginLink } from "./stripe-connect.functions";
@@ -138,7 +141,7 @@ describe("actual Connect link handlers with fixture provider only", () => {
       state.testProvider = testProvider();
       // The seller already has a real account; a preview must neither read nor reuse it.
       expect(await run(createConnectOnboardingLink, previewUrls)).toMatchObject({ url: "test-link", stripeAccountId: "acct_testnew", environment: "test" });
-      expect(state.testProvider.accounts.create).toHaveBeenCalledWith(expect.objectContaining({ type: "express", metadata: { seller_id: "caller" }, capabilities: { card_payments: { requested: true }, transfers: { requested: true } } }), { idempotencyKey: "connect-account:test:caller" });
+      expect(state.testProvider.accounts.create).toHaveBeenCalledWith(expect.objectContaining({ type: "express", metadata: { seller_id: "caller" }, capabilities: { card_payments: { requested: true }, transfers: { requested: true } } }), { idempotencyKey: expect.stringMatching(/^connect-account:test:caller(:on-request)?$/) });
       expect(state.writes).toEqual(["stripe_test_accounts"]); expect(state.reads).not.toContain("stripe_accounts");
       expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
       expect(state.testProvider.accountLinks.create).toHaveBeenCalledWith(expect.objectContaining({ account: "acct_testnew", type: "account_onboarding", return_url: previewUrls.returnUrl }));

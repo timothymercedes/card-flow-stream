@@ -15,10 +15,10 @@ describe('profile picture sources', () => {
   });
 });
 describe('profile details the form refuses', () => {
-  it('names an empty display name', () => expect(identityProblem({ username: 'meekm', display_name: '  ', bio: '' })).toMatch(/display name/i));
+  it('names an empty display name', () => expect(identityProblem({ username: 'sampleuser', display_name: '  ', bio: '' })).toMatch(/display name/i));
   it('names a username with capitals or spaces', () => {
-    expect(identityProblem({ username: 'Meek M', display_name: 'Meek', bio: '' })).toMatch(/username/i);
+    expect(identityProblem({ username: 'Sample User', display_name: 'Meek', bio: '' })).toMatch(/username/i);
     expect(identityProblem({ username: 'ab', display_name: 'Meek', bio: '' })).toMatch(/username/i);
   });
-  it('has nothing to say about valid details', () => expect(identityProblem({ username: 'meekm', display_name: 'Meek M', bio: 'hello' })).toBeNull());
+  it('has nothing to say about valid details', () => expect(identityProblem({ username: 'sampleuser', display_name: 'Sample User', bio: 'hello' })).toBeNull());
 });

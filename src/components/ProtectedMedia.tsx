@@ -15,7 +15,7 @@ export function useProtectedMediaState(src: string, enabled = true) {
     let blob: string | null = null;
     setState(null);
     if (!enabled) return;
-    if (!src.startsWith("/api/secure-media?")) { setState({ src, identity, failed: true }); return; }
+    if (!src.startsWith("/api/secure-media?") && !src.startsWith("/api/storage-media?")) { setState({ src, identity, failed: true }); return; }
     void takePreloadedMedia(src, identity).then((ready) => ready ?? fetchProtectedMedia(src, controller.signal)).then((url) => {
       if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
       blob = url; setState({ src, identity, url });

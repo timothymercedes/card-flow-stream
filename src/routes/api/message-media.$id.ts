@@ -18,6 +18,10 @@ export const Route = createFileRoute("/api/message-media/$id")({
       const { data, error } = await supabaseAdmin.auth.getUser(token);
       viewer = error ? null : data.user?.id ?? null;
     }
+    if (scope !== "live") {
+      const { betaAccountAllowed } = await import("@/lib/betaAccess.server");
+      if (!await betaAccountAllowed(request)) return notFound();
+    }
     const item = await authorizeMessageMedia(viewer, scope, params.id);
     if (!item) return notFound();
     const file = await supabaseAdmin.storage.from("message-attachments").download(item.path);
@@ -25,6 +29,8 @@ export const Route = createFileRoute("/api/message-media/$id")({
     const bytes = new Uint8Array(await file.data.arrayBuffer());
     // Refuse anything whose contents do not match the type it claims (renamed executables, scripts, HTML).
     if (!sniffMatches(item.mime, bytes.subarray(0, 16))) return new Response("Unsupported file", { status: 415, headers: { "Cache-Control": "no-store" } });
+    const fresh=await authorizeMessageMedia(viewer,scope,params.id);
+    if(!fresh||fresh.path!==item.path)return notFound();
     const inline = /^(image|video|audio)\//.test(item.mime);
     const safeName = (item.name || "attachment").replace(/[^\w.\- ]+/g, "_").slice(0, 80);
     return new Response(bytes, { headers: {
@@ -33,7 +39,7 @@ export const Route = createFileRoute("/api/message-media/$id")({
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, no-store", "CDN-Cache-Control":"no-store", "Vary":"Authorization",
     } });
   } } },
 });

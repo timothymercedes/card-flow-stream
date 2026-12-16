@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
 import { Search as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -275,7 +276,7 @@ function MissingCard({ card, group: g }: { card: Missing; group: Group }) {
     <Card className="overflow-hidden">
       <div className="relative aspect-[3/4] bg-muted">
         {card.image_url ? (
-          <img src={card.image_url} alt={`${card.name} ${g.setName} #${card.number}`} className="h-full w-full object-cover" loading="lazy" />
+          <StorageImage src={card.image_url} alt={`${card.name} ${g.setName} #${card.number}`} className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <CardImageUnavailable />
         )}
@@ -339,7 +340,7 @@ function CardDetailsDialog({ card, group: g, onClose }: { card: Missing; group: 
         <div className="flex gap-3">
           <div className="aspect-[3/4] w-24 shrink-0 overflow-hidden rounded-md bg-muted">
             {card.image_url ? (
-              <img src={card.image_url} alt={card.name} className="h-full w-full object-cover" />
+              <StorageImage src={card.image_url} alt={card.name} className="h-full w-full object-cover" />
             ) : (
               <CardImageUnavailable />
             )}

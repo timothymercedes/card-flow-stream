@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -92,7 +93,7 @@ export function AdminUserDossier({
         <section className="border rounded-lg p-4 bg-card">
           <div className="flex items-start gap-3">
             {p?.avatar_url && (
-              <img src={p.avatar_url} alt="" className="h-14 w-14 rounded-full object-cover" />
+              <StorageImage src={p.avatar_url} alt="" className="h-14 w-14 rounded-full object-cover" />
             )}
             <div className="flex-1 min-w-0">
               <h3 className="font-bold">@{p?.username}</h3>

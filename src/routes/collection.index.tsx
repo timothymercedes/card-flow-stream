@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -199,7 +200,7 @@ function BookTile({ book, onOpen, isGoal, onToggleGoal }: { book: Book; onOpen: 
     >
       <div className="h-20 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
         {book.cover ? (
-          <img src={book.cover} alt={book.setName} className="h-full w-full object-cover" loading="lazy" />
+          <StorageImage src={book.cover} alt={book.setName} className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center"><BookOpen className="h-6 w-6 text-muted-foreground" /></div>
         )}
@@ -415,7 +416,7 @@ function BookDetail({ setName, category, onBack, isGoal, onToggleGoal }: { setNa
               {d.owned.map((c) => (
                 <Card key={c.number + c.name} className="overflow-hidden">
                   <div className="aspect-[3/4] bg-muted">
-                    {c.image_url ? <img src={c.image_url} alt={c.name} className="h-full w-full object-cover" loading="lazy" /> : null}
+                    {c.image_url ? <StorageImage src={c.image_url} alt={c.name} className="h-full w-full object-cover" loading="lazy" /> : null}
                   </div>
                   <div className="p-2">
                     <p className="truncate text-xs font-medium">{c.name}</p>
@@ -452,7 +453,7 @@ function MissingCard({ card, setName, category }: { card: Missing; setName: stri
     <Card className="overflow-hidden opacity-95">
       <div className="relative aspect-[3/4] bg-muted">
         {card.image_url ? (
-          <img src={card.image_url} alt={card.name} className="h-full w-full object-cover grayscale-[35%]" loading="lazy" />
+          <StorageImage src={card.image_url} alt={card.name} className="h-full w-full object-cover grayscale-[35%]" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground"><BookOpen className="h-6 w-6" /></div>
         )}

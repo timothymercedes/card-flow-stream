@@ -7,9 +7,11 @@ import {
   Head,
   Heading,
   Html,
+  Link,
   Preview,
   Text,
 } from '@react-email/components'
+import { EmailLogo } from './email-logo'
 
 interface RecoveryEmailProps {
   siteName: string
@@ -25,6 +27,7 @@ export const RecoveryEmail = ({
     <Preview>Reset your password for {siteName}</Preview>
     <Body style={main}>
       <Container style={container}>
+        <EmailLogo />
         <Heading style={h1}>Reset your password</Heading>
         <Text style={text}>
           We received a request to reset your password for {siteName}. Click
@@ -33,6 +36,13 @@ export const RecoveryEmail = ({
         <Button style={button} href={confirmationUrl}>
           Reset Password
         </Button>
+        <Text style={fallback}>
+          If the button does not open, use this link instead:{' '}
+          <Link href={confirmationUrl} style={fallbackLink}>
+            Choose a new password
+          </Link>
+          . The link works once and expires after 1 hour.
+        </Text>
         <Text style={footer}>
           If you didn't request a password reset, you can safely ignore this
           email. Your password will not be changed.
@@ -59,11 +69,13 @@ const text = {
   margin: '0 0 25px',
 }
 const button = {
-  backgroundColor: '#10b981',
-  color: '#ffffff',
+  backgroundColor: '#d4af37',
+  color: '#111111', fontWeight: 700 as const,
   fontSize: '14px',
   borderRadius: '8px',
   padding: '12px 20px',
   textDecoration: 'none',
 }
-const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }
+const fallback = { fontSize: '13px', color: '#55575d', lineHeight: '1.5', margin: '25px 0 0' }
+const fallbackLink = { color: '#7a5c00', textDecoration: 'underline' }
+const footer = { fontSize: '12px', color: '#5f6368', margin: '30px 0 0' }

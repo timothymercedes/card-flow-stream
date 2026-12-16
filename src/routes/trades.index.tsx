@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
 import { ArrowLeftRight as HeroIcon } from "lucide-react";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
@@ -231,7 +232,7 @@ function ItemStack({ items }: { items: Trade["items"] }) {
       {items.map((i: any) => (
         <div key={i.id} className="flex items-center gap-1 rounded bg-muted px-1.5 py-0.5">
           {i.card_image_url ? (
-            <img src={i.card_image_url} alt={i.card_name} className="h-8 w-6 rounded object-cover" />
+            <StorageImage src={i.card_image_url} alt={i.card_name} className="h-8 w-6 rounded object-cover" />
           ) : null}
           <span className="max-w-[90px] truncate text-xs">{i.card_name}</span>
         </div>
@@ -381,7 +382,7 @@ function CardPicker({ title, cards, picked, onToggle, empty }: {
                 className={`relative overflow-hidden rounded-lg border-2 text-left transition ${on ? "border-primary ring-2 ring-primary/40" : "border-transparent"}`}
               >
                 {c.image_url ? (
-                  <img src={c.image_url} alt={c.name} className="aspect-[3/4] w-full object-cover" />
+                  <StorageImage src={c.image_url} alt={c.name} className="aspect-[3/4] w-full object-cover" />
                 ) : (
                   <div className="flex aspect-[3/4] w-full items-center justify-center bg-muted text-xs">{c.name}</div>
                 )}

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getStripe } from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
 import { splitRevenueSummary } from "./revenueKinds";
 
 /** Site earnings are owner-only; admins and other staff are refused. */

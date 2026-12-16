@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { makeVaultOffer } from "@/lib/vaultOffers.functions";
 import { offerAmountCheck, VAULT_OFFER_HOURS } from "@/lib/vaultOffers";
-import { tx } from "@/lib/phase2Text";
+import { memberErrorText, tx } from "@/lib/phase2Text";
 
 export type VaultOfferTarget = { ownerId: string; ownerName: string | null; cardId: string | null; itemName: string | null };
 
@@ -27,7 +27,7 @@ export function VaultOfferDialog({ target, onClose }: { target: VaultOfferTarget
     setBusy(true);
     try {
       const r = await send({ data: { ownerId: target.ownerId, cardId: target.cardId, cents: check.cents, hours } });
-      if (r.ok) { toast.success(r.message); onClose(); } else toast.error(r.message);
+      if (r.ok) { toast.success(r.message); onClose(); } else toast.error(memberErrorText(r.message, "The offer could not be sent. Nothing was changed."));
     } catch { toast.error(tx("The offer could not be sent. Nothing was changed.")); }
     finally { setBusy(false); }
   }

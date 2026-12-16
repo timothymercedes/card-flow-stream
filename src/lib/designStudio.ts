@@ -7,8 +7,9 @@ export function personalHeaderPreset(layout: HeaderLayout) {
   return layout==='compact'?{coverHeight:180,overlap:24,position:'left'}:layout==='centered'?{coverHeight:360,overlap:56,position:'center'}:{coverHeight:330,overlap:48,position:'left'};
 }
 export function personalHeaderGeometry(layout:HeaderLayout,phone:boolean,height:number,overlap:number,size:string) {
-  const width=size==='large'?120:size==='small'?64:96;
-  return {height:phone?Math.min(height,layout==='compact'?160:225):height,avatarWidth:phone?Math.min(width,88):width,overlap:Math.min(Math.max(overlap,0),phone?44:64)};
+  // Same sizes and phone limits as the live profile page ("Personal look" in src/styles.css).
+  const width=size==='large'?168:size==='small'?96:136;
+  return {height:phone?Math.min(height,layout==='compact'?160:225):height,avatarWidth:phone?Math.min(width,104):width,overlap:Math.min(Math.max(overlap,0),phone?48:80)};
 }
 export const clamp = (v: number, min = 0, max = 100) => Math.min(max, Math.max(min, v));
 export function cropRectangle(width: number, height: number, ratio: number, crop: Crop) {
@@ -21,7 +22,11 @@ export function dragCrop(start: Crop, dx: number, dy: number, width: number, hei
   return { ...start, x: clamp(start.x - dx / Math.max(1, width) * 100), y: clamp(start.y - dy / Math.max(1, height) * 100) };
 }
 export async function croppedImageFile(src: string, crop: Crop, ratio: number, name: string, outputWidth = 1600) {
-  const image = new Image(); image.crossOrigin = 'anonymous'; image.src = src;
+  const {storageDeliveryReference}=await import('./storageMedia');
+  const ref=storageDeliveryReference(src,import.meta.env.VITE_SUPABASE_URL);
+  const local=ref?await (await import('./protectedMedia')).fetchProtectedMedia(ref):null;
+  const image = new Image(); image.crossOrigin = 'anonymous'; image.src = local??src;
+  if(local)image.addEventListener('load',()=>URL.revokeObjectURL(local),{once:true});
   await image.decode();
   const box = cropRectangle(image.naturalWidth, image.naturalHeight, ratio, crop);
   const canvas = document.createElement('canvas'); canvas.width = outputWidth; canvas.height = Math.round(outputWidth / ratio);

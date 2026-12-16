@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { managedStorageUpload } from "@/lib/uploadTasks";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Send, Paperclip } from "lucide-react";
 import { buildEvidencePath, isDisputeClosedForParties, isMissingRpc, PARTICIPANT_DISPUTE_THREAD_PROJECTION } from "@/lib/disputeWorkflow";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 type Msg = { user_id: string; username: string; role: "reporter" | "reported" | "admin"; body: string; at: string };
 
@@ -16,6 +18,7 @@ interface Props {
 }
 
 export function DisputeThread({ disputeId, canPost = true, allowEvidence = true }: Props) {
+  useTxLanguage();
   const { user, profile } = useAuth();
   const [dispute, setDispute] = useState<any | null>(null);
   const [body, setBody] = useState("");
@@ -36,6 +39,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
   // Load evidence through the signed-in session on every view. No shareable link
   // is created, so access ends as soon as the viewer's permission is removed.
   useEffect(() => {
+    setSignedUrls({});
     const entries: string[] = dispute?.evidence_urls || [];
     if (entries.length === 0) { setSignedUrls({}); return; }
     let cancelled = false;
@@ -56,7 +60,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
       if (!cancelled) setSignedUrls(next);
     })();
     return () => { cancelled = true; created.forEach((u) => URL.revokeObjectURL(u)); };
-  }, [dispute?.evidence_urls]);
+  }, [dispute?.evidence_urls, user?.id]);
 
   async function send() {
     if (!user || !body.trim()) return;
@@ -67,18 +71,18 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
       _username: profile?.username || "user",
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(memberErrorText(error));
     setBody("");
     load();
   }
 
   async function uploadEvidence(file: File) {
     if (!user) return;
-    if (file.size > 8 * 1024 * 1024) return toast.error("Photo must be under 8MB");
+    if (file.size > 8 * 1024 * 1024) return toast.error(tx("Photo must be under 8MB"));
     setUploading(true);
     const path = buildEvidencePath(user.id, disputeId, file.name);
     const { error: upErr } = await managedStorageUpload("dispute-evidence", path, file, { contentType: file.type, label: "Dispute evidence" });
-    if (upErr) { setUploading(false); return toast.error(upErr.message); }
+    if (upErr) { setUploading(false); return toast.error(memberErrorText(upErr)); }
     // The database checks the caller, dispute and uploaded object before appending the path.
     let { error } = await (supabase.rpc as any)("attach_dispute_evidence", { p_dispute_id: disputeId, p_object_path: path });
     if (isMissingRpc(error)) {
@@ -87,12 +91,12 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
       ({ error } = await supabase.from("disputes").update({ evidence_urls: next }).eq("id", disputeId));
     }
     setUploading(false);
-    if (error) return toast.error(error.message);
-    toast.success("Evidence added");
+    if (error) return toast.error(memberErrorText(error));
+    toast.success(tx("Evidence added"));
     load();
   }
 
-  if (!dispute) return <p className="text-[11px] text-muted-foreground">Loading thread…</p>;
+  if (!dispute) return <p className="text-[11px] text-muted-foreground">{tx("Loading thread…")}</p>;
 
   const closed = isDisputeClosedForParties(dispute.status);
 
@@ -100,7 +104,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
     <div className="mt-2 space-y-2">
       <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-lg bg-muted/30 p-2">
         {(dispute.messages || []).length === 0 && (
-          <p className="text-center text-[11px] text-muted-foreground">No messages yet.</p>
+          <p className="text-center text-[11px] text-muted-foreground">{tx("No messages yet.")}</p>
         )}
         {(dispute.messages || []).map((m: Msg, i: number) => (
           <div key={i} className={`rounded-lg px-2 py-1.5 text-xs ${
@@ -122,7 +126,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
             if (!src) return null;
             return (
               <a key={u} href={src} target="_blank" rel="noreferrer">
-                <img src={src} alt="evidence" className="h-14 w-14 rounded object-cover ring-1 ring-border/60" />
+                <StorageImage src={src} alt={tx("Evidence photo")} className="h-14 w-14 rounded object-cover ring-1 ring-border/60" />
               </a>
             );
           })}
@@ -135,11 +139,11 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-            placeholder="Reply…"
+            placeholder={tx("Reply…")}
             className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none"
           />
           {allowEvidence && [dispute.reporter_id, dispute.reported_user_id, dispute.buyer_id, dispute.seller_id].includes(user?.id) && (
-            <label className="cursor-pointer rounded-lg bg-muted px-2 py-2 text-muted-foreground hover:text-foreground" title="Add evidence photo">
+            <label className="cursor-pointer rounded-lg bg-muted px-2 py-2 text-muted-foreground hover:text-foreground" title={tx("Add evidence photo")}>
               <Paperclip className="h-4 w-4" />
               <input
                 type="file"
@@ -154,7 +158,7 @@ export function DisputeThread({ disputeId, canPost = true, allowEvidence = true 
             onClick={send}
             disabled={busy || !body.trim()}
             className="rounded-lg bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"
-            aria-label="Send"
+            aria-label={tx("Send")}
           >
             <Send className="h-4 w-4" />
           </button>

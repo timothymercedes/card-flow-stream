@@ -1,12 +1,12 @@
 // Automatic Community activity (P2-06). These choices live inside the existing account-synced activity record.
 // Public activity rows reuse ordinary posts; the database, not these labels, decides whether a row is visible.
-export const COMMUNITY_ACTIVITY_KINDS = ["vault", "show", "seller", "achievement", "trade", "merchandise"] as const;
+export const COMMUNITY_ACTIVITY_KINDS = ["vault", "show", "seller", "achievement", "trade", "merchandise", "store_design"] as const;
 export type CommunityActivityKind = (typeof COMMUNITY_ACTIVITY_KINDS)[number];
 export type CommunityActivityPreferences = { enabled: boolean; kinds: Record<CommunityActivityKind, boolean> };
 
 export const DEFAULT_COMMUNITY_ACTIVITY: CommunityActivityPreferences = {
   enabled: true,
-  kinds: { vault: true, show: true, seller: true, achievement: true, trade: true, merchandise: true },
+  kinds: { vault: true, show: true, seller: true, achievement: true, trade: true, merchandise: true, store_design: true },
 };
 
 export function normalizeCommunityActivity(value: unknown): CommunityActivityPreferences {
@@ -30,6 +30,7 @@ export const COMMUNITY_ACTIVITY_LABELS: Record<CommunityActivityKind, string> = 
   achievement: "Eligible achievements",
   trade: "Items available for trade",
   merchandise: "Newly shared public merchandise",
+  store_design: "Store design announcements",
 };
 
 export type CommunityActivityPost = {

@@ -5,6 +5,7 @@ import { Truck, Globe2, Loader2 } from "lucide-react";
 import { SHIPPING_PRESETS, type ShippingPresetKey } from "@/lib/shippingPresets";
 import { estimateShippingAndImportFees } from "@/lib/shippingEstimate";
 import type { QuoteContext } from "@/lib/shippingQuoteAccess";
+import { tx } from "@/lib/phase2Text";
 
 type Props = {
   /** What is being priced; the server derives the seller from it. */
@@ -127,7 +128,7 @@ export function ShippingEstimator({
   if (state.loading) {
     return (
       <span className={`inline-flex items-center gap-1.5 text-xs text-muted-foreground ${className}`}>
-        <Loader2 className="h-3 w-3 animate-spin" /> Checking carrier rates…
+        <Loader2 className="h-3 w-3 animate-spin" /> {tx("Checking carrier rates…")}
       </span>
     );
   }

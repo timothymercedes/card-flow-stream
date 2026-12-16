@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { Trophy, Coins, Sparkles, Award, Gift, Lock, Check, BookOpen, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { FounderPanel } from "@/components/founders/FounderPanel";
 
 export const Route = createFileRoute("/rewards")({
   head: () => ({
@@ -92,6 +93,7 @@ function RewardsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3"><Button asChild variant="outline"><Link to="/quests"><Gift />Quests &amp; Daily Crate</Link></Button><Button variant="outline" disabled={syncM.isPending || q.isFetching} onClick={() => { syncM.mutate(); void q.refetch(); }}><RefreshCw />{tx("Refresh rewards")}</Button></div>
         {syncM.isError && <p role="alert" className="text-sm text-destructive">{tx("Collection progress could not be refreshed.")}</p>}
         {q.isError && <div role="alert" className="space-y-3 border border-destructive/40 p-4"><p>{tx("Rewards could not be loaded.")}</p><Button variant="outline" onClick={() => void q.refetch()}>{tx("Retry")}</Button></div>}
+        {user ? <FounderPanel userId={user.id} /> : null}
         {/* Wallet */}
         <Card className="flex items-center gap-3 border-gold/30 bg-card p-4">
           <Coins className="h-8 w-8 text-gold" />

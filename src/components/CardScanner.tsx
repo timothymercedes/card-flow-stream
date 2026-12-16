@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -973,7 +974,7 @@ export function CardScanner({
       {captured && !pending && !batch && (
         <div className="flex flex-1 flex-col">
           <div className="relative flex-1 overflow-hidden bg-black">
-            <img src={captured} alt="Captured card" className="h-full w-full object-contain" />
+            <StorageImage src={captured} alt="Captured card" className="h-full w-full object-contain" />
             {scanning && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/30 backdrop-blur-[1px]">
                 <div className="flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-white">
@@ -1054,7 +1055,7 @@ export function CardScanner({
                     )}
                   </div>
                   <div className="aspect-[3/4] w-full bg-black">
-                    <img src={c.image} alt="" className="h-full w-full object-cover opacity-90" />
+                    <StorageImage src={c.image} alt="" className="h-full w-full object-cover opacity-90" />
                   </div>
                   <div className="space-y-0.5 p-2 text-white">
                     <p className="truncate text-[12px] font-bold">{c.name}</p>
@@ -1129,7 +1130,7 @@ export function CardScanner({
               className="group relative h-40 w-28 shrink-0 overflow-hidden rounded-lg bg-white/5 text-left ring-1 ring-white/20 disabled:cursor-default"
               aria-label="Show next similar card"
             >
-              <img src={displayImage} alt={pending.name} className="h-full w-full object-cover" />
+              <StorageImage src={displayImage} alt={pending.name} className="h-full w-full object-cover" />
               {similarCount > 0 && (
                 <div className="absolute inset-x-1 bottom-1 rounded-md bg-black/75 px-1.5 py-1 text-center text-[9px] font-bold text-white">
                   Tap for similar{" "}
@@ -1270,7 +1271,7 @@ export function CardScanner({
                   >
                     <div className="aspect-[3/4] w-full bg-black">
                       {a.image_url ? (
-                        <img src={a.image_url} alt="" className="h-full w-full object-cover" />
+                        <StorageImage src={a.image_url} alt="" className="h-full w-full object-cover" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[10px] text-white/40">
                           No image

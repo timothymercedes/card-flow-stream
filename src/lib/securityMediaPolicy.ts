@@ -31,17 +31,19 @@ export function mediaReference(kind: MediaKind, ref: string, review = false, rea
   return `/api/secure-media?kind=${kind}&ref=${encodeURIComponent(safe)}${review ? `&review=1&reason=${encodeURIComponent(reason.slice(0, 300))}` : ""}`;
 }
 export function storageObjectPath(value: string, bucket: string) {
+  const buckets = ["bazaar-media", "stories", "insurance-evidence", "avatars", "listing-images", "personal-profile-media", "order-snapshots", "review-photos", "show-banners", "tutorials", "tutorial-videos", "vault-images"];
+  if (!buckets.includes(bucket) || value.length > 4096) return null;
   // Legacy public/signed URLs are references only: never fetch them or their query tokens.
   const marker = `/storage/v1/object/`;
   let path = value;
   if (/^https?:\/\//i.test(value)) {
     try {
       const u = new URL(value);
-      const suffix = u.pathname.split(marker)[1];
-      if (!suffix) return null;
-      const match = suffix.match(new RegExp(`^(?:public|sign|authenticated)/${bucket}/(.+)$`));
-      if (!match?.[1]) return null;
-      path = decodeURIComponent(match[1]);
+      if (!u.pathname.startsWith(marker)) return null;
+      const suffix = u.pathname.slice(marker.length);
+      const prefix = ["public", "sign", "authenticated"].map(mode => `${mode}/${bucket}/`).find(candidate => suffix.startsWith(candidate));
+      if (!prefix) return null;
+      path = decodeURIComponent(suffix.slice(prefix.length));
     } catch { return null; }
   }
   if (!path || path.length > 500 || /[?\\\u0000-\u001f]/.test(path) || path.split("/").some((p) => !p || p === "." || p === "..")) return null;

@@ -19,7 +19,7 @@ describe('shared marketplace departments', () => {
   });
   it('searches categories and public storefront names', () => {
     expect(matchesProductSearch({department:'home'},'Furniture')).toBe(true);
-    expect(matchesProductSearch({storefront_name:'Silvestre Shop'},'Silvestre')).toBe(true);
+    expect(matchesProductSearch({storefront_name:'Sample Shop'},'Sample')).toBe(true);
   });
   it('has vehicle make model year mileage location fields only for complete vehicles', () => { expect(detailFields('automotive','Cars & SUVs')).toEqual(['make','model','year','mileage','location']); expect(detailFields('automotive','Parts')).toEqual(['brand','part_number','fits']); });
   it('has electronics brand and model filters', () => expect(detailFields('electronics')).toEqual(['brand','model']));

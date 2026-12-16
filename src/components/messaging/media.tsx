@@ -1,3 +1,5 @@
+import { useAuth } from '@/hooks/useAuth';
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from "react";
 import { managedStorageUpload } from "@/lib/uploadTasks";
 import { Download, FileText, Mic, Pause, Play, RotateCcw, Square, Trash2, Send } from "lucide-react";
@@ -8,9 +10,11 @@ import { attachmentKindOf, attachmentObjectName, MAX_VOICE_SECONDS } from "@/lib
 
 /** Loads one attachment through the authorization check and exposes it as a temporary in-memory link. */
 export function useMessageMedia(messageId: string | null | undefined, scope: "dm" | "live" | "group" | "group-picture", enabled = true, version: string | null = null) {
+  const {user}=useAuth();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    setUrl(null);
     if (!messageId || !enabled) return;
     let cancelled = false; let made: string | null = null;
     setUrl(null); setFailed(false);
@@ -18,15 +22,16 @@ export function useMessageMedia(messageId: string | null | undefined, scope: "dm
       try {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
-        const res = await fetch(`/api/message-media/${messageId}?scope=${scope}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        const res = await fetch(`/api/message-media/${messageId}?scope=${scope}`, { cache:"no-store", headers: token ? { Authorization: `Bearer ${token}` } : {} });
         if (!res.ok) throw new Error(String(res.status));
         const blob = await res.blob();
-        if (cancelled) return;
+        const latest=await supabase.auth.getSession();
+        if (cancelled || latest.data.session?.user.id!==data.session?.user.id) return;
         made = URL.createObjectURL(blob); setUrl(made);
       } catch { if (!cancelled) setFailed(true); }
     })();
     return () => { cancelled = true; if (made) URL.revokeObjectURL(made); };
-  }, [messageId, scope, enabled, version]);
+  }, [messageId, scope, enabled, version, user?.id]);
   return { url, failed };
 }
 
@@ -79,14 +84,14 @@ export function MessageAttachment({ message, scope = "dm" }: { message: { id: st
   if (kind === "image") return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="block overflow-hidden rounded-xl" aria-label="Open photo">
-        <img src={src} alt={att.name || "Photo"} className="max-h-64 w-auto max-w-full object-cover" loading="lazy" />
+        <StorageImage src={src} alt={att.name || "Photo"} className="max-h-64 w-auto max-w-full object-cover" loading="lazy" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl border-0 bg-black/90 p-2"><DialogTitle className="sr-only">Photo</DialogTitle><img src={src} alt={att.name || "Photo"} className="max-h-[85vh] w-full object-contain" /></DialogContent>
+        <DialogContent className="max-w-3xl border-0 bg-black/90 p-2"><DialogTitle className="sr-only">Photo</DialogTitle><StorageImage src={src} alt={att.name || "Photo"} className="max-h-[85vh] w-full object-contain" /></DialogContent>
       </Dialog>
     </>
   );
-  if (kind === "video") return <video src={src} controls playsInline preload="metadata" className="max-h-64 max-w-full rounded-xl" />;
+  if (kind === "video") return <StorageVideo src={src} controls playsInline preload="metadata" className="max-h-64 max-w-full rounded-xl" />;
   return (
     <a href={src} download={att.name || "document.pdf"} className="flex items-center gap-2 rounded-xl bg-black/10 px-3 py-2 text-sm">
       <FileText className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{att.name || "Document"}</span><Download className="h-4 w-4 shrink-0" />

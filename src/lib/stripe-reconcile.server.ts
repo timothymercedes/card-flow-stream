@@ -1,6 +1,6 @@
 // Phase 6: Stripe reconciliation core (server-only).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getStripe } from "./stripe.server";
+import { getStripe } from "./paymentClients.server";
 import { checkProcessingFee, stripeFeeCents } from "./stripeFeeCheck";
 
 export type ReconcileResult = {

@@ -12,8 +12,9 @@ import {
   Text,
 } from '@react-email/components'
 import type { TemplateEntry } from './registry'
+import { EmailLogo } from './email-logo'
 
-const SITE_NAME = 'Pull Bid Live'
+const SITE_NAME = 'PullBid Live'
 const SITE_URL = 'https://pullbidlive.com'
 
 interface OrderLine {
@@ -29,6 +30,7 @@ interface DailyOrdersDigestProps {
   dateLabel?: string
   orders?: OrderLine[]
   totalLabel?: string
+  siteUrl?: string
 }
 
 const DailyOrdersDigestEmail = ({
@@ -36,6 +38,7 @@ const DailyOrdersDigestEmail = ({
   dateLabel = 'today',
   orders = [],
   totalLabel = '$0.00',
+  siteUrl,
 }: DailyOrdersDigestProps) => (
   <Html lang="en" dir="ltr">
     <Head />
@@ -46,6 +49,7 @@ const DailyOrdersDigestEmail = ({
     </Preview>
     <Body style={main}>
       <Container style={container}>
+        <EmailLogo />
         <Heading style={h1}>Your orders from {dateLabel}</Heading>
         <Text style={text}>
           {buyerName ? `Hi ${buyerName},` : 'Hi there,'} here's a recap of
@@ -79,8 +83,8 @@ const DailyOrdersDigestEmail = ({
 
         <Text style={text}>
           View all your orders any time:{' '}
-          <Link href={`${SITE_URL}/orders`} style={link}>
-            {SITE_URL}/orders
+          <Link href={`${siteUrl || SITE_URL}/orders`} style={link}>
+            {siteUrl || SITE_URL}/orders
           </Link>
         </Text>
 
@@ -169,9 +173,9 @@ const totalText = {
   color: '#0a0a0a',
   margin: '0 0 20px',
 }
-const link = { color: '#2563eb', textDecoration: 'underline' }
+const link = { color: '#7a5c00', textDecoration: 'underline' }
 const footer = {
   fontSize: '12px',
-  color: '#9ca3af',
+  color: '#5f6368',
   margin: '24px 0 0',
 }

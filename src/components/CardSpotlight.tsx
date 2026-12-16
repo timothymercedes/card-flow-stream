@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { Sparkles, X, Minus, Maximize2, ZoomIn, GripVertical } from "lucide-react";
 import { FloatingBox, type FloatingBoxRect } from "@/components/FloatingBox";
@@ -132,7 +133,7 @@ export function CardSpotlight({ card, isHost, onClose }: Props) {
                 onClick={() => !isHost && setZoom(true)}
                 className="flex w-full items-center gap-2 px-2 py-1.5 text-left"
               >
-                <img
+                <StorageImage
                   src={card.image}
                   alt={card.name}
                   className="h-8 w-6 shrink-0 rounded object-cover"
@@ -146,7 +147,7 @@ export function CardSpotlight({ card, isHost, onClose }: Props) {
                   className="shrink-0"
                   title={!isHost ? "Tap to zoom" : undefined}
                 >
-                  <img
+                  <StorageImage
                     src={card.image}
                     alt={card.name}
                     className="h-28 w-20 rounded-lg object-cover ring-1 ring-white/10"
@@ -206,7 +207,7 @@ export function CardSpotlight({ card, isHost, onClose }: Props) {
           >
             <X className="h-5 w-5" />
           </button>
-          <img
+          <StorageImage
             src={card.image}
             alt={card.name}
             className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl"

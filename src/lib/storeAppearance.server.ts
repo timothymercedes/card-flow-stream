@@ -64,7 +64,7 @@ function refusal(error: { message?: string; code?: string }): string {
 }
 
 /** Saves the owner's private draft, or publishes it: store details first (existing rules), then the look, then a read back. */
-export async function writeStoreDesign(db: Db, owner: string, raw: unknown, publish: boolean): Promise<{ draftSavedAt: string | null; publishedAt: string | null; published: StoreLook | null; draft: StoreDraft | null }> {
+export async function writeStoreDesign(db: Db, owner: string, raw: unknown, publish: boolean, announce = false): Promise<{ draftSavedAt: string | null; publishedAt: string | null; published: StoreLook | null; draft: StoreDraft | null }> {
   const imagePrefix = storeImagePrefix(db, owner);
   const parsed = normalizeDraft(raw, imagePrefix);
   if (!parsed) throw new Error('This design could not be read. Reload the editor and try again.');
@@ -89,6 +89,9 @@ export async function writeStoreDesign(db: Db, owner: string, raw: unknown, publ
   const patch = { bio: draft.identity.bio || null, social_links: social, featured_listing_ids: draft.identity.featured, store_logo_url: draft.identity.logo, banner_url: draft.identity.banner };
   const write = await db.from('profiles').update(patch).eq('id', owner);
   if (write.error) throw new Error('Your store details could not be saved. Nothing was published.');
+  // The seller's choice to tell followers about this redesign. A first publication is announced once whatever is chosen,
+  // and the database allows at most one redesign announcement per 24 hours. A failure here never stops the publication.
+  await db.rpc('store_appearance_announce_next', { _on: announce });
   const saved = await db.rpc('store_appearance_save', { _draft: null, _published: draft.look });
   if (saved.error) throw new Error('Your store details were saved, but the design was not published. ' + refusal(saved.error));
   const m = (saved.data ?? {}) as Record<string, unknown>;

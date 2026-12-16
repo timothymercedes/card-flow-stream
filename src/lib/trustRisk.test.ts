@@ -36,7 +36,7 @@ describe("trust risk scoring", () => {
     expect(classifySearch("PB-1234").kind).toBe("order");
     expect(classifySearch("4821").kind).toBe("order");
     expect(classifySearch("2026-11-30").kind).toBe("date");
-    expect(classifySearch("@MeekM")).toEqual({ kind: "username", value: "MeekM" });
+    expect(classifySearch("@SampleUser")).toEqual({ kind: "username", value: "SampleUser" });
     expect(classifySearch("95ec39b9-a2f9-4281-90d8-78e89ec3d646").kind).toBe("id");
   });
 });

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { X, ShieldAlert, Send } from "lucide-react";
 import { cancelOrderAction } from "@/lib/order-actions.functions";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 type Msg = {
   user_id: string;
@@ -41,7 +42,7 @@ type CancellationUpdate = {
 };
 
 function errorMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
+  return memberErrorText(error, fallback);
 }
 
 interface Props {
@@ -52,6 +53,7 @@ interface Props {
 }
 
 export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
+  useTxLanguage();
   const { user, profile } = useAuth();
   const notifyActivity = useServerFn(notifyActivityFn);
   const cancelOrderServer = useServerFn(cancelOrderAction);
@@ -79,7 +81,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
   }, [load]);
 
   async function createRequest() {
-    if (!user || !reason.trim()) return toast.error("Add a reason");
+    if (!user || !reason.trim()) return toast.error(tx("Add a reason"));
     setBusy(true);
     const { error } = await supabase.from("order_cancellations").insert({
       order_id: order.id,
@@ -97,12 +99,12 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
       ],
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(memberErrorText(error));
     const otherId = role === "buyer" ? order.seller_id : order.buyer_id;
     if (otherId) {
       void notifyActivity({ data: { event: "order_cancel_request", orderId: order.id } }).catch(() => {});
     }
-    toast.success("Cancellation request sent");
+    toast.success(tx("Cancellation request sent"));
     setReason("");
     onChanged?.();
     load();
@@ -126,7 +128,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
       .update({ messages: next })
       .eq("id", cancellation.id);
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(memberErrorText(error));
     setMsg("");
     load();
   }
@@ -153,8 +155,8 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
       .update(patch)
       .eq("id", cancellation.id);
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success(`Request ${status}`);
+    if (error) return toast.error(memberErrorText(error));
+    toast.success(`${tx("Request")} ${tx(status)}`);
     onChanged?.();
     if (status === "accepted" || status === "declined" || status === "cancelled") {
       onClose();
@@ -171,8 +173,8 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
       .update({ admin_requested: true, status: "escalated" })
       .eq("id", cancellation.id);
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success("Escalated to admin");
+    if (error) return toast.error(memberErrorText(error));
+    toast.success(tx("Escalated to admin"));
     load();
   }
 
@@ -186,11 +188,9 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
       <div className="w-full max-w-md rounded-2xl bg-card p-4 shadow-xl">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-bold">
-            {order.payment_status === "paid" && role === "buyer"
-              ? "Cancel & Refund"
-              : "Cancel Order"}
+            {tx(order.payment_status === "paid" && role === "buyer" ? "Cancel & Refund" : "Cancel Order")}
           </h2>
-          <button onClick={onClose} aria-label="Close">
+          <button onClick={onClose} aria-label={tx("Close")}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -198,10 +198,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
           "{order.title}" · ${Number(order.amount).toFixed(2)}
         </p>
         {order.payment_status === "paid" && role === "buyer" && (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            The seller will be notified. If they accept (or admin steps in), you'll be refunded to
-            your original payment method in 5–10 business days.
-          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{tx("The seller will be notified. If they accept (or admin steps in), you'll be refunded to your original payment method in 5–10 business days.")}</p>
         )}
 
         {!cancellation && (
@@ -209,21 +206,17 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder={
-                role === "seller"
-                  ? "Reason for cancelling (shown to buyer)"
-                  : "Why are you requesting cancellation?"
-              }
+              placeholder={tx(role === "seller" ? "Reason for cancelling (shown to buyer)" : "Why are you requesting cancellation?")}
               className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none min-h-20"
             />
             {role === "seller" ? (
               <>
                 <button
                   onClick={async () => {
-                    if (!user || !reason.trim()) return toast.error("Add a reason");
+                    if (!user || !reason.trim()) return toast.error(tx("Add a reason"));
                     if (
                       !window.confirm(
-                        "Cancel this order now? The buyer will be notified and any payment should be refunded.",
+                        tx("Cancel this order now? The buyer will be notified and any payment should be refunded."),
                       )
                     )
                       return;
@@ -254,21 +247,21 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
                       ],
                     });
                     setBusy(false);
-                    toast.success("Order cancelled");
+                    toast.success(tx("Order cancelled"));
                     onChanged?.();
                     onClose();
                   }}
                   disabled={busy || !reason.trim()}
                   className="w-full rounded-lg bg-destructive py-2 text-sm font-bold text-destructive-foreground disabled:opacity-60"
                 >
-                  Cancel order now
+                  {tx("Cancel order now")}
                 </button>
                 <button
                   onClick={createRequest}
                   disabled={busy || !reason.trim()}
                   className="w-full rounded-lg bg-muted py-2 text-xs font-semibold disabled:opacity-60"
                 >
-                  Or send cancellation request to buyer
+                  {tx("Or send cancellation request to buyer")}
                 </button>
               </>
             ) : (
@@ -277,7 +270,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
                 disabled={busy || !reason.trim()}
                 className="w-full rounded-lg bg-primary py-2 text-sm font-bold text-primary-foreground disabled:opacity-60"
               >
-                Send cancel request
+                {tx("Send cancel request")}
               </button>
             )}
           </div>
@@ -291,7 +284,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
               </span>
               {cancellation.admin_requested && (
                 <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-400">
-                  Admin requested
+                  {tx("Admin requested")}
                 </span>
               )}
             </div>
@@ -313,7 +306,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
                 <input
                   value={msg}
                   onChange={(e) => setMsg(e.target.value)}
-                  placeholder="Reply…"
+                  placeholder={tx("Reply…")}
                   className="flex-1 rounded-lg bg-input px-3 py-2 text-sm outline-none"
                 />
                 <button
@@ -333,14 +326,14 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
                     disabled={busy}
                     className="flex-1 rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground"
                   >
-                    Accept &amp; cancel order
+                    {tx("Accept & cancel order")}
                   </button>
                   <button
                     onClick={() => setStatus("declined")}
                     disabled={busy}
                     className="flex-1 rounded-lg bg-muted py-2 text-xs font-bold"
                   >
-                    Decline
+                    {tx("Decline")}
                   </button>
                 </>
               )}
@@ -350,7 +343,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
                   disabled={busy}
                   className="flex-1 rounded-lg bg-muted py-2 text-xs font-bold"
                 >
-                  Withdraw request
+                  {tx("Withdraw request")}
                 </button>
               )}
               {!cancellation.admin_requested && status !== "accepted" && status !== "cancelled" && (
@@ -359,7 +352,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
                   disabled={busy}
                   className="flex items-center justify-center gap-1 rounded-lg bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-400"
                 >
-                  <ShieldAlert className="h-3.5 w-3.5" /> Escalate to admin
+                  <ShieldAlert className="h-3.5 w-3.5" /> {tx("Escalate to admin")}
                 </button>
               )}
             </div>

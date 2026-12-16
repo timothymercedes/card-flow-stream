@@ -95,6 +95,11 @@ export const checkUsernameAvailable = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ username: z.string().min(3).max(100) }).parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { claimPublicAction } = await import("./publicActionLimits.server");
+    const ip = getRequest().headers.get("cf-connecting-ip") || "unavailable";
+    if (!await claimPublicAction(supabaseAdmin, "signup-username", ip, 60)) throw new Error("Please wait before checking another username.");
+    // Availability is an intentional signup feature; it returns no private account details.
     const { data: row, error } = await supabaseAdmin.from("profiles")
       .select("id").eq("username", data.username).maybeSingle();
     if (error) throw error;

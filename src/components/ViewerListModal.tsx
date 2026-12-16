@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
@@ -146,7 +147,7 @@ export function ViewerListModal({
               return (
                 <div key={v.user_id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted">
                   {v.avatar_url
-                    ? <img src={v.avatar_url} className="h-7 w-7 shrink-0 rounded-full object-cover" alt="" />
+                    ? <StorageImage src={v.avatar_url} className="h-7 w-7 shrink-0 rounded-full object-cover" alt="" />
                     : <div className="h-7 w-7 shrink-0 rounded-full bg-primary/30" />}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">

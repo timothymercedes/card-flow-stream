@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCTION_BACKEND_REF, teamTestBackend } from "./teamTestEnvironment";
+import { PRODUCTION_BACKEND_REF, isolatedDraftBackend, nonSandboxPaymentSettingsPresent, teamTestBackend } from "./teamTestEnvironment";
 import { checkoutSessionOwnedBy, mayPersistMarketplacePayment } from "./paymentConfirmation";
 
 const copy = { TEAM_TEST_ENVIRONMENT: "true", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co" };
 
+describe("controlled shipping payment-configuration refusal", () => {
+  it.each(["STRIPE_SECRET_KEY", "STRIPE_LIVE_API_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET", "PAYMENTS_LIVE_WEBHOOK_SECRET"])("refuses any configured non-sandbox setting %s", key => {
+    expect(nonSandboxPaymentSettingsPresent({ [key]: "fixture-only" })).toBe(true);
+  });
+  it("permits test-only settings and treats empty settings as absent", () => {
+    expect(nonSandboxPaymentSettingsPresent({ STRIPE_TEST_SECRET_KEY: "fixture-only", STRIPE_SECRET_KEY: "" })).toBe(false);
+  });
+});
+
 describe("team test environment switch", () => {
+  it("recognizes only the verified testing Cloud alias, without accepting look-alikes", () => {
+    expect(teamTestBackend({ ...copy, SUPABASE_URL: "https://c--e00a2396-263e-486b-95d3-5b2a18492b6e-prod.lovable.cloud" })).toBe(true);
+    expect(teamTestBackend({ ...copy, SUPABASE_URL: "https://c--other-prod.lovable.cloud" })).toBe(false);
+  });
   it("is on only in a separate copy with the exact setting", () => expect(teamTestBackend(copy)).toBe(true));
   it("is off without the setting or with any other value", () => {
     for (const v of [undefined, "", "TRUE", "1", "yes", " true"]) expect(teamTestBackend({ ...copy, TEAM_TEST_ENVIRONMENT: v })).toBe(false);
@@ -20,6 +33,17 @@ describe("team test environment switch", () => {
     expect(teamTestBackend({ ...copy, PAYMENTS_LIVE_WEBHOOK_SECRET: "x" })).toBe(false);
     expect(teamTestBackend({ ...copy, STRIPE_SECRET_KEY: "sk_live_x" })).toBe(false);
     expect(teamTestBackend({ ...copy, STRIPE_SECRET_KEY: "sk_test_x" })).toBe(true);
+  });
+  it("is on for a draft's own disposable backend on the sandbox loopback address, whatever credentials are stored", () => {
+    for (const url of ["http://127.0.0.1:8001", "http://localhost:8001"]) {
+      expect(isolatedDraftBackend({ SUPABASE_URL: url })).toBe(true);
+      expect(teamTestBackend({ SUPABASE_URL: url, STRIPE_LIVE_API_KEY: "x", STRIPE_SECRET_KEY: "sk_live_x" })).toBe(true);
+    }
+  });
+  it("never treats the app's backend, another hosted backend or a look-alike address as a draft backend", () => {
+    for (const url of [`https://${PRODUCTION_BACKEND_REF}.supabase.co`, "https://abcdefghijklmnopqrst.supabase.co", "https://127.0.0.1.example.com", "https://localhost.example.com", "not a url", undefined])
+      expect(isolatedDraftBackend({ SUPABASE_URL: url })).toBe(false);
+    expect(teamTestBackend({ SUPABASE_URL: `https://${PRODUCTION_BACKEND_REF}.supabase.co`, TEAM_TEST_ENVIRONMENT: "true" })).toBe(false);
   });
   it("lets test payments settle orders only in the team test copy", () => {
     expect(mayPersistMarketplacePayment("sandbox")).toBe(false);

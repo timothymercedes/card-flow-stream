@@ -1,3 +1,4 @@
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -142,7 +143,7 @@ function Page() {
                     <li key={r.id} className="grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[7rem_minmax(0,1fr)]">
                       <div className="h-28 w-28 overflow-hidden rounded-xl bg-muted">
                         {r.media_url ? (r.protected_media ? (r.is_video ? <ProtectedVideo src={r.media_url} className="h-full w-full object-cover" /> : <ProtectedImage src={r.media_url} alt="" className="h-full w-full object-cover" />)
-                          : r.is_video ? <video src={r.media_url} controls preload="none" className="h-full w-full object-cover" /> : <img src={r.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />)
+                          : r.is_video ? <StorageVideo src={r.media_url} controls preload="none" className="h-full w-full object-cover" /> : <StorageImage src={r.media_url} alt="" loading="lazy" className="h-full w-full object-cover" />)
                           : <span className="flex h-full items-center justify-center px-2 text-center text-xs text-muted-foreground">{r.type === "story" ? "Media past its keep-until date" : "No picture or video"}</span>}
                       </div>
                       <div className="min-w-0 text-sm">
@@ -166,7 +167,7 @@ function Page() {
                           {r.retain_until && <div><dt className="inline font-bold">Kept until: </dt><dd className="inline">{stamp(r.retain_until)}</dd></div>}
                           {r.comment_count !== null && <div><dt className="inline font-bold">Comments still attached: </dt><dd className="inline">{r.comment_count}</dd></div>}
                         </dl>
-                        {r.media_urls.length > 1 && <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">{r.media_urls.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="text-primary underline">Photo {i + 1}</a>)}</p>}
+                        {r.media_urls.length > 1 && <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">{r.media_urls.map((u, i) => <StorageImage key={u} src={u} alt={`Photo ${i + 1}`} className="h-20 w-20 object-contain" />)}</p>}
                         {r.can_restore && <button type="button" onClick={() => void restore(r)} className="mt-3 min-h-11 rounded-full bg-muted px-4 text-xs font-bold">Restore to author (private)</button>}
                       </div>
                     </li>

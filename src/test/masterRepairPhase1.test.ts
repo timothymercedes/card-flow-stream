@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { shouldTakeAutoBackup } from "@/lib/saleEvidence";
 import { captchaGate, captchaServerVerdict } from "@/lib/captchaGate";
 import { normalizeAuthEmail } from "@/lib/authFlow";
-import { parseRecoveryLink, resolveResetState } from "@/lib/recoveryLink";
+import { mustOpenResetForm, parseRecoveryLink, resolveResetState } from "@/lib/recoveryLink";
 import { changedFields, pbStorePatch, PB_STORE_OTHER_STAFF } from "@/lib/pbStore";
 import { applyPbStoreChange } from "@/lib/pbStoreManage.server";
 
@@ -65,6 +65,17 @@ describe("password reset", () => {
     // Signed in already, opened the page directly or with a forged link: no form.
     expect(resolveResetState({ link: { kind: "none" }, recoveryEvent: false, sessionToken: "other", settled: true })).toBe("invalid");
     expect(resolveResetState({ link, recoveryEvent: false, sessionToken: "other", settled: true })).toBe("expired");
+  });
+  it("takes a recovery link that opened on another page to the reset form, and nobody else", () => {
+    const link = { kind: "recovery", accessToken: "abc" } as const;
+    expect(mustOpenResetForm({ pathname: "/", link, sessionToken: "abc" })).toBe(true);
+    expect(mustOpenResetForm({ pathname: "/marketplace", link, sessionToken: "abc" })).toBe(true);
+    // Already on the form, the link's session not active (expired, used, forged), or no link at all.
+    expect(mustOpenResetForm({ pathname: "/reset-password", link, sessionToken: "abc" })).toBe(false);
+    expect(mustOpenResetForm({ pathname: "/", link, sessionToken: null })).toBe(false);
+    expect(mustOpenResetForm({ pathname: "/", link, sessionToken: "other" })).toBe(false);
+    expect(mustOpenResetForm({ pathname: "/", link: { kind: "none" }, sessionToken: "abc" })).toBe(false);
+    expect(mustOpenResetForm({ pathname: "/", link: { kind: "error", reason: "expired" }, sessionToken: "abc" })).toBe(false);
   });
   it("waits, then offers a new link when the link is expired or missing", () => {
     const link = { kind: "recovery", accessToken: "abc" } as const;

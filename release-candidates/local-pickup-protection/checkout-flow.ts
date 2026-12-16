@@ -4,7 +4,8 @@
 import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { PostgrestClient } from "@supabase/postgrest-js";
-import { calculateFees, createStripeClient } from "../../src/lib/stripe.server";
+import { createStripeClient } from "../../src/lib/paymentClients.server";
+import { calculateFees } from "../../src/lib/stripe.server";
 import { tieredCommissionCents } from "../../src/lib/feePolicy";
 import * as co from "../../src/lib/pickupCheckout.server";
 import * as pc from "../../src/lib/pickupCenter.server";

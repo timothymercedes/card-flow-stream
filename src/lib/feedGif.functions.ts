@@ -1,18 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { feedGifContent, feedGifRatingAllowed } from './feedGif';
+import { feedGifContent } from './feedGif';
 export const publishFeedGif = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), gifId: z.string().regex(/^[A-Za-z0-9]{6,40}$/), caption: z.string().max(4800), allowComments: z.boolean() }).strict().parse(d))
   .handler(async ({ data, context }) => {
-    const key = process.env['GIPHY_API_KEY'];
-    if (!key) throw new Error('GIPHY is unavailable. Your draft is unchanged.');
-    const url = new URL(`https://api.giphy.com/v1/gifs/${data.gifId}`);
-    url.searchParams.set('api_key', key);
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error('The GIF could not be verified. Please try again.');
-    const payload = await res.json() as { data?: { id?: string; rating?: string } };
-    if (payload.data?.id !== data.gifId || !feedGifRatingAllowed(payload.data.rating)) throw new Error('Choose a G, PG or PG-13 GIF.');
+    // Only a GIF the app's own search (already limited to PG-13) showed this member can be posted; no outside lookup is made here.
+    const { gifWasOffered } = await import('./gifs.server');
+    if (!(await gifWasOffered(context.userId, data.gifId))) throw new Error('Choose the GIF again from the GIF picker.');
     const { data: profile, error: profileError } = await context.supabase.from('profiles').select('username').eq('id', context.userId).maybeSingle();
     if (profileError || !profile?.username) throw new Error('Your profile could not be loaded.');
     const existing = await context.supabase.from('posts').select('id,user_id').eq('id', data.id).maybeSingle();

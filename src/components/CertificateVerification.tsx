@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Camera, Loader2, ShieldCheck, X } from 'lucide-react';
@@ -62,7 +63,7 @@ export function CertificateVerification({ value, onChange }: { value?: Certifica
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div role="status" aria-live="polite" className="space-y-2 text-sm">
       <p className={result?.status === 'verified' ? 'font-semibold text-primary' : 'font-semibold text-muted-foreground'}>{result ? { verified: 'Verified', not_found: 'Not Found', unavailable: 'Unavailable', unverified: 'Unverified' }[result.status] : 'Unverified'}</p>
-      {result && <><p>{result.message}</p><p>{result.grader} · {result.cert}</p>{result.description && <p>{result.description}</p>}{result.grade && <p>Grade: {result.grade}</p>}{result.source && <p className="text-xs text-muted-foreground">{result.source} · {result.checkedAt ? new Date(result.checkedAt).toLocaleString() : ''}</p>}{result.images.length > 0 && <div className="grid grid-cols-2 gap-2">{result.images.map((image, index) => <a key={image} href={image} target="_blank" rel="noopener noreferrer"><img src={image} alt={`Certification ${index === 0 ? 'front' : 'back'}`} className="aspect-[3/4] w-full object-contain" loading="lazy" /></a>)}</div>}</>}
+      {result && <><p>{result.message}</p><p>{result.grader} · {result.cert}</p>{result.description && <p>{result.description}</p>}{result.grade && <p>Grade: {result.grade}</p>}{result.source && <p className="text-xs text-muted-foreground">{result.source} · {result.checkedAt ? new Date(result.checkedAt).toLocaleString() : ''}</p>}{result.images.length > 0 && <div className="grid grid-cols-2 gap-2">{result.images.map((image, index) => <a key={image} href={image} target="_blank" rel="noopener noreferrer"><StorageImage src={image} alt={`Certification ${index === 0 ? 'front' : 'back'}`} className="aspect-[3/4] w-full object-contain" loading="lazy" /></a>)}</div>}</>}
       {certificateNumber(input.cert) && <a href={officialCertificateUrl(input)} target="_blank" rel="noopener noreferrer" className="inline-block text-primary underline">Open {input.grader} certificate lookup</a>}
     </div>
   </section>;

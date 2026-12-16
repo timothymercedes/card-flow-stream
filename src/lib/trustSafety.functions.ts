@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { assertStaffCodeUnlocked } from "./staffCode.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const getRiskQueueFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { riskQueue } = await import("./trustSafety.server");
     return riskQueue(context.userId);
   });
@@ -13,6 +15,7 @@ export const getUserActivityFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { userActivity } = await import("./trustSafety.server");
     return userActivity(context.userId, data.userId);
   });
@@ -21,6 +24,7 @@ export const staffSearchFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ term: z.string().trim().min(1).max(80) }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { staffSearch } = await import("./trustSafety.server");
     return staffSearch(context.userId, data.term);
   });
@@ -36,6 +40,7 @@ export const screenListingFn = createServerFn({ method: "POST" })
 export const getListingReviewQueueFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { listingReviewQueue } = await import("./trustAppeals.server");
     return listingReviewQueue(context.userId);
   });
@@ -44,8 +49,9 @@ export const decideListingReviewFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ checkId: z.string().uuid(), approve: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { decideListingReview } = await import("./trustAppeals.server");
-    return decideListingReview(context.userId, data.checkId, data.approve);
+    return decideListingReview(context.userId, data.checkId, data.approve, context.supabase);
   });
 
 export const getMyRestrictionsFn = createServerFn({ method: "POST" })
@@ -58,6 +64,7 @@ export const getMyRestrictionsFn = createServerFn({ method: "POST" })
 export const getAppealsQueueFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { appealsQueue } = await import("./trustAppeals.server");
     return appealsQueue(context.userId);
   });
@@ -66,6 +73,7 @@ export const decideAppealFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ appealId: z.string().uuid(), approve: z.boolean(), note: z.string().trim().min(5).max(1000) }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { decideAppeal } = await import("./trustAppeals.server");
     return decideAppeal(context.userId, data.appealId, data.approve, data.note);
   });
@@ -74,6 +82,7 @@ export const decideAppealFn = createServerFn({ method: "POST" })
 export const getSecurityAlertsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { securityAlerts } = await import("./trustSafety.server");
     return securityAlerts(context.userId);
   });
@@ -83,6 +92,7 @@ export const resolveSecurityAlertsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid(), note: z.string().trim().min(10, "Write what you checked (at least 10 characters).").max(500) }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { resolveSecurityAlerts } = await import("./trustSafety.server");
     return resolveSecurityAlerts(context.userId, data.userId, data.note);
   });
@@ -92,6 +102,7 @@ export const recordStaffRoleChangeFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ userId: z.string().uuid(), role: z.enum(["admin", "moderator", "support"]), change: z.enum(["assigned", "removed"]) }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
     const { recordStaffRoleChange } = await import("./trustSafety.server");
     return recordStaffRoleChange(context.userId, data.userId, data.role, data.change);
   });

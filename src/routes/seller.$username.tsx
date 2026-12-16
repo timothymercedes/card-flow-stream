@@ -1,3 +1,5 @@
+import { recordMediaReference } from '@/lib/storageMedia';
+import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { recordViewed } from "@/hooks/useActivityHistory";
 import { fetchMutualFollowIds } from "@/lib/inbox";
@@ -24,6 +26,7 @@ import { StorefrontListingsBrowser } from "@/components/StorefrontListingsBrowse
 import { EmptyStoreSuggestions } from "@/components/EmptyStoreSuggestions";
 import { UpcomingShowsSection } from "@/components/UpcomingShowsSection";
 import { FollowNotificationPrefs } from "@/components/FollowNotificationPrefs";
+import { StoreLayoutRating } from "@/components/StoreLayoutRating";
 import { ShareButton } from "@/components/ShareButton";
 import { readIdentityLogFilters } from "@/lib/identityAuditFilters";
 import { z } from "zod";
@@ -31,6 +34,8 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { Button } from '@/components/ui/button';
 import { StorefrontSections } from "@/components/StorefrontSections";
 import { LOGO_PX, logoRadius, lookStyle, normalizeDraft, type StoreDraft, type StoreLook } from "@/lib/storeAppearance";
+import { wallpaperCss } from "@/lib/pageWallpaper";
+import { WallpaperBackdrop } from "@/components/WallpaperBackdrop";
 import { getMyStoreDesign } from "@/lib/storeAppearance.functions";
 import { STORE_BANNER_BUCKET } from "@/lib/storefrontPresentation";
 import { Paintbrush, Eye, Store } from "lucide-react";
@@ -116,11 +121,11 @@ function StoreContent() {
   const [sellerStats, setSellerStats] = useState<any>(null);
   const [liveStreamId, setLiveStreamId] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
-  const [followPrefs, setFollowPrefs] = useState({ notify_on_live: true, notify_new_listing: true, notify_auction_start: true, notify_promotions: true });
+  const [followPrefs, setFollowPrefs] = useState({ notify_on_live: true, notify_new_listing: true, notify_auction_start: true, notify_promotions: true, notify_price_drop: true, notify_store_update: true });
 
   useEffect(() => {
     if (!user || !seller) { setIsFollowing(false); return; }
-    (supabase.from("follows") as any).select("follower_id, notify_on_live, notify_new_listing, notify_auction_start, notify_promotions").eq("follower_id", user.id).eq("followee_id", seller.id).maybeSingle()
+    (supabase.from("follows") as any).select("follower_id, notify_on_live, notify_new_listing, notify_auction_start, notify_promotions, notify_price_drop, notify_store_update").eq("follower_id", user.id).eq("followee_id", seller.id).maybeSingle()
       .then(({ data }: any) => {
         setIsFollowing(!!data);
         if (data) setFollowPrefs({
@@ -128,6 +133,8 @@ function StoreContent() {
           notify_new_listing: data.notify_new_listing ?? true,
           notify_auction_start: data.notify_auction_start ?? true,
           notify_promotions: data.notify_promotions ?? true,
+          notify_price_drop: data.notify_price_drop ?? true,
+          notify_store_update: data.notify_store_update ?? true,
         });
       });
   }, [user, seller]);
@@ -143,7 +150,7 @@ function StoreContent() {
       const { error } = await supabase.from("follows").insert({ follower_id: user.id, followee_id: seller.id });
       if (error) { toast.error(error.message); return; }
       setIsFollowing(true);
-      setFollowPrefs({ notify_on_live: true, notify_new_listing: true, notify_auction_start: true, notify_promotions: true });
+      setFollowPrefs({ notify_on_live: true, notify_new_listing: true, notify_auction_start: true, notify_promotions: true, notify_price_drop: true, notify_store_update: true });
       setFollowers((c) => c + 1);
       if (pushSupported()) {
         ensurePushSubscribed(user.id).then((r) => {
@@ -235,11 +242,14 @@ function StoreContent() {
   // Owner-only draft preview: the editor sends the unsaved design to this page, which checks it like any stored value.
   const previewing = preview === "draft" && !!user && !!seller && user.id === seller.id;
   const readDraft = useServerFn(getMyStoreDesign);
+  // Counts draft saves reported by the editor, so the preview re-reads a background picture stored with the draft.
+  const [draftSaves, setDraftSaves] = useState(0);
   useEffect(() => {
     if (!previewing || !user) return;
     const prefix = supabase.storage.from(STORE_BANNER_BUCKET).getPublicUrl(`${user.id}/`).data.publicUrl;
     let live = true, received = false;
     const onMessage = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.source === window.parent && (e.data as { type?: string } | null)?.type === "pb-store-draft-saved") { setDraftSaves(n => n + 1); return; }
       if (e.origin !== window.location.origin || e.source !== window.parent || (e.data as { type?: string } | null)?.type !== "pb-store-draft") return;
       const next = normalizeDraft((e.data as { draft?: unknown }).draft, prefix);
       if (next) { received = true; setPreviewDraft(next); }
@@ -286,7 +296,8 @@ function StoreContent() {
 
   return (
     <AppShell>
-      <main className={`seller-boutique mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6${look ? " store-themed" : ""}`} style={look ? lookStyle(look) as React.CSSProperties : undefined} data-buttons={look?.buttons} data-cards={look?.cards} data-font={look?.font} data-logo={look?.logo.placement} data-align={look?.align}>
+      <main className={`seller-boutique wallpaper-page mx-auto w-full max-w-7xl min-w-0 px-3 py-4 sm:px-6${look ? " store-themed" : ""}`} style={look ? { ...lookStyle(look), ...(look.wallpaper ? wallpaperCss(look.wallpaper) : {}) } as React.CSSProperties : undefined} data-buttons={look?.buttons} data-cards={look?.cards} data-font={look?.font} data-logo={look?.logo.placement} data-align={look?.align}>
+        <WallpaperBackdrop design={look?.wallpaper ?? null} ownerId={seller.id} scope="store" draft={previewing} refreshKey={draftSaves} />
         {user?.id === seller.id && buyerView && !embedded && (
           <div className="mb-4 grid min-w-0 gap-3 rounded-lg bg-primary p-3 text-primary-foreground shadow-lg sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <strong className="min-w-0 text-sm">{previewing && previewDraft ? "Previewing your unpublished design — only you can see this" : "Previewing as Buyer — this is how shoppers see your store"}</strong>
@@ -332,7 +343,7 @@ function StoreContent() {
         {!(user?.id===seller.id&&!buyerView)&&<div className="mb-4 flex flex-wrap gap-2"><StoreLinkActions username={seller.username} storeName={seller.shop_name||`${seller.username}’s Shop`}/></div>}
         <div className="store-brand-cover relative mb-3 overflow-hidden rounded-lg ring-1 ring-border">
           {shown.banner_url ? (
-            <img src={shown.banner_url} alt="" className={look ? "store-banner-img w-full object-cover" : "h-40 w-full object-cover sm:h-64"} style={look ? { objectPosition: `50% ${look.banner.focal}%` } : undefined} />
+            <StorageImage src={shown.banner_url} alt="" className={look ? "store-banner-img w-full object-cover" : "h-40 w-full object-cover sm:h-64"} style={look ? { objectPosition: `50% ${look.banner.focal}%` } : undefined} />
           ) : (
             <div className="store-cover-empty w-full bg-linear-to-r from-primary/25 via-card to-highlight/25" style={seller.accent_color ? { backgroundImage: `linear-gradient(90deg, ${seller.accent_color}55, transparent 70%)` } : undefined}>
               <div className="flex h-full flex-col justify-end p-4">
@@ -359,7 +370,7 @@ function StoreContent() {
           <div className="store-id-row grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex">
             <div className="relative z-10 -mt-12 shrink-0">
             {shownLogo ? (
-              <img src={shownLogo} alt={`${seller.shop_name || seller.username} store logo`} style={logoStyle} className="h-20 w-20 rounded-2xl bg-card object-cover ring-4 ring-background sm:h-24 sm:w-24" />
+              <StorageImage src={shownLogo} alt={`${seller.shop_name || seller.username} store logo`} style={logoStyle} className="h-20 w-20 rounded-2xl bg-card object-cover ring-4 ring-background sm:h-24 sm:w-24" />
             ) : (
             <span aria-label="Store logo not set" style={logoStyle} className="flex h-20 w-20 items-center justify-center rounded-2xl bg-muted text-muted-foreground ring-4 ring-background sm:h-24 sm:w-24"><Store className="size-8" /></span>
             )}
@@ -380,6 +391,7 @@ function StoreContent() {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 [&>button]:min-h-11 [&>button]:min-w-11">
+                  {!previewing && <div className="basis-full"><StoreLayoutRating sellerId={seller.id} userId={user?.id ?? null} compact /></div>}
                   {seller.id !== user?.id && (
                     <>
                       <Button size="sm"
@@ -547,7 +559,7 @@ function StoreContent() {
                 {(listOpen === "followers" ? followersList : followingList)?.map((u: any) => (
                   <Link key={u.id} to="/@{$username}" params={{ username: u.username }} onClick={() => setListOpen(null)} className="flex items-center gap-2 rounded-lg bg-muted p-2 hover:bg-muted/70">
                     <div className="h-8 w-8 overflow-hidden rounded-full bg-card">
-                      {u.avatar_url ? <img src={u.avatar_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold">{u.username[0]?.toUpperCase()}</div>}
+                      {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold">{u.username[0]?.toUpperCase()}</div>}
                     </div>
                     <span className="text-xs font-semibold">@{u.username}</span>
                   </Link>
@@ -618,7 +630,7 @@ function StoreContent() {
               {(user?.id === seller.id && !buyerView ? soldOrders : []).map((o) => (
                 <div key={o.id} className="flex gap-3 pb-panel p-2">
                   <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                    {o.item_image_url ? <img src={o.item_image_url} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5 m-auto text-muted-foreground" />}
+                    {o.item_image_url ? <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-full w-full object-cover" /> : <Package className="h-5 w-5 m-auto text-muted-foreground" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-xs font-semibold">{o.title}</p>

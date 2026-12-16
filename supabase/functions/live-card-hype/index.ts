@@ -51,6 +51,10 @@ Deno.serve(async (req) => {
   if (!auth.ok) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   try {
     const { image, language } = await req.json();
+    const supaHost = new URL(Deno.env.get("SUPABASE_URL") ?? "https://invalid.local").host;
+    const imageOk = typeof image === "string" && (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(image) && image.length < 8_000_000
+      || (() => { try { const u = new URL(image); return u.protocol === "https:" && u.host === supaHost && u.pathname.startsWith("/storage/v1/object/"); } catch { return false; } })());
+    if (image && !imageOk) return new Response(JSON.stringify({ error: "Unsupported image source" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (!image) return new Response(JSON.stringify({ error: "Missing image" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) return new Response(JSON.stringify({ error: "Missing LOVABLE_API_KEY" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });

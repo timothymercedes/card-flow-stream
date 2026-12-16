@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
@@ -23,5 +24,5 @@ export function HomeUpcomingShows() {
   } });
   if(q.isPending) return <HomeNote role="status">Loading schedule…</HomeNote>;
   if(q.isError) return <HomeNote role="alert" tone="error">Upcoming shows couldn't load.</HomeNote>;
-  return q.data.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">{q.data.map(show => <Link key={show.id} to="/shows/$id" params={{id:show.id}} className="home-card flex min-w-0 gap-3 p-4">{show.thumbnail_url && <img src={show.thumbnail_url} alt="" className="h-16 w-16 rounded-lg object-contain" />}<div className="min-w-0"><p className="line-clamp-2 text-sm font-semibold">{show.title}</p><p className="text-xs text-muted-foreground">{show.seller_username ? `@${show.seller_username}` : 'Host'}</p><time dateTime={show.scheduled_for} className="mt-2 block text-xs text-primary">{new Date(show.scheduled_for).toLocaleString()}</time></div></Link>)}</div> : <HomeNote icon={CalendarClock}><p>No shows scheduled yet.</p><Button asChild variant="link"><Link to="/shows">Browse the show schedule</Link></Button></HomeNote>;
+  return q.data.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">{q.data.map(show => <Link key={show.id} to="/shows/$id" params={{id:show.id}} className="home-card flex min-w-0 gap-3 p-4">{show.thumbnail_url && <StorageImage src={show.thumbnail_url} alt="" className="h-16 w-16 rounded-lg object-contain" />}<div className="min-w-0"><p className="line-clamp-2 text-sm font-semibold">{show.title}</p><p className="text-xs text-muted-foreground">{show.seller_username ? `@${show.seller_username}` : 'Host'}</p><time dateTime={show.scheduled_for} className="mt-2 block text-xs text-primary">{new Date(show.scheduled_for).toLocaleString()}</time></div></Link>)}</div> : <HomeNote icon={CalendarClock}><p>No shows scheduled yet.</p><Button asChild variant="link"><Link to="/shows">Browse the show schedule</Link></Button></HomeNote>;
 }

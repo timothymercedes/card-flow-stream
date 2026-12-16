@@ -1,0 +1,8 @@
+PASS  a shipment quote is created in test mode — status 201, test=True
+PASS  carrier rates come back for a small package — 11 rates; cheapest $6.81
+PASS  a TEST label is issued (not a real label) — status SUCCESS, test=True, tracking 9300120845500000879410, $6.81 Ground Advantage
+PASS  the test label can be voided — refund SUCCESS
+PASS  an undeliverable address returns no usable rate or a carrier message — status 201, rates 0
+PASS  carrier tracking answers with a delivered status for the test tracking number — status DELIVERED
+
+6 passed, 0 failed

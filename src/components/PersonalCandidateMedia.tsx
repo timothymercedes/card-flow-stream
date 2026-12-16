@@ -1,3 +1,4 @@
+import { StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from 'react';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { supabase } from '@/integrations/supabase/client';
@@ -33,5 +34,5 @@ export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: stri
   }, [path, viewer, near]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{failed ? 'Media unavailable' : 'Loading media…'}</div>;
   if (decodeFailed===url) return <div className="personal-empty" role="status">Media unavailable</div>;
-  return kind === 'video' ? <video src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="pb-video" /> : <PersonalPhotoViewer key={url} src={url} onError={()=>setDecodeFailed(url)} alt={alt} />;
+  return kind === 'video' ? <StorageVideo src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="pb-video" /> : <PersonalPhotoViewer key={url} src={url} onError={()=>setDecodeFailed(url)} alt={alt} />;
 }

@@ -5,15 +5,15 @@
  * No CJ orders, CJ balance spending or refunds happen anywhere in this file.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { createStripeClient, getStripeErrorMessage } from "@/lib/stripe.server";
-import { cheapestQuote, landedPrice } from "@/lib/suppliers/cjImport";
+import { createStripeClient, getStripeErrorMessage } from "@/lib/paymentClients.server";
+import { cheapestQuote } from "@/lib/suppliers/cjImport";
 import { shopifyContributionCents, shopifyPriceCents, shopifyVariantIdFromSku, SHOPIFY_FLOOR_CENTS } from "@/lib/suppliers/shopifyPricing";
 import { isCjProductGone } from "@/lib/suppliers/cjQuotaPause";
 import { retireWithdrawnCjProduct } from "@/lib/suppliers/cjWithdrawn.server";
 import type { PricingRule } from "@/lib/bazaarPricing";
 import { bazaarCheckoutReturnUrl, trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 import { resolveOwnedCustomer } from "./stripeOwnership";
-import { BAZAAR_TAX_CODE, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
+import { allocateCjCheckoutFreight, BAZAAR_TAX_CODE, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
 
 type StartInput = { userId: string; email: string | null; source: CheckoutSource; items: CheckoutLine[]; address: ShippingAddress; returnOrigin: string; allowPrivateTest?: boolean };
 export type StartResult = { error: string } | { clientSecret: string; orderId: string };
@@ -80,7 +80,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   // 3. Live CJ revalidation: cost, stock and shipping to this ZIP, then the same pricing engine + profit floor.
   const { data: rule } = await db().from("bazaar_pricing_rules").select("*").eq("scope", "default").limit(1).maybeSingle();
   if (!rule) return { error: "Checkout is temporarily unavailable." };
-  const priced: { line: CheckoutLine; title: string; image: string | null; label: string; unit: number; itemCost: number; ship: number; profit: number; supplierId: string; ref: string; vid: string }[] = [];
+  const priced: { line: CheckoutLine; title: string; image: string | null; label: string; unit: number; itemCost: number; ship: number; freightTotal: number; profit: number; profitTotal: number; supplierId: string; ref: string; vid: string }[] = [];
   const optLabel = (o: unknown) => o && typeof o === "object" && !Array.isArray(o) ? Object.entries(o as Record<string, unknown>).filter(([, x]) => typeof x === "string").map(([a, b]) => `${a}: ${b}`).join(" · ") : "";
   const shopLines = lines.filter((l) => isShopify(linkBy.get(l.variantId)!.bazaar_suppliers));
   const cjLines = lines.filter((l) => !shopLines.includes(l));
@@ -98,7 +98,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
         if (lv.quantity < l.quantity) return { error: `Only ${lv.quantity} of "${p.title}" can be supplied right now.` };
         const contribution = shopifyContributionCents(v.price_cents, lv.costCents);
         if (shopifyPriceCents(lv.costCents) !== v.price_cents || contribution < SHOPIFY_FLOOR_CENTS) return { error: `The price of "${p.title}" needs to be updated before it can be sold. Please try again later.` };
-        priced.push({ line: l, title: p.title, image: p.images?.[0] ?? null, label: optLabel(v.options) || "Standard", unit: v.price_cents, itemCost: lv.costCents, ship: 0, profit: contribution, supplierId: k.supplier_id, ref: k.supplier_item_ref!, vid: k.supplier_sku! });
+        priced.push({ line: l, title: p.title, image: p.images?.[0] ?? null, label: optLabel(v.options) || "Standard", unit: v.price_cents, itemCost: lv.costCents, ship: 0, freightTotal: 0, profit: contribution, profitTotal: contribution * l.quantity, supplierId: k.supplier_id, ref: k.supplier_item_ref!, vid: k.supplier_sku! });
       }
     } catch (e) {
       console.error("bazaar checkout Shopify check failed", (e as Error).message);
@@ -106,6 +106,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     }
   }
   // The CJ line being asked about, so a definite "withdrawn" answer can be acted on for the right product.
+  let cjFreight: { method: string; cost_cents: number; products: { vid: string; quantity: number }[] } | null = null;
   let asking: { productId: string; supplierId: string; itemRef: string; title: string } | null = null;
   try {
     const cj = cjLines.length ? await cjAdapter() : null;
@@ -120,12 +121,24 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
       if (!live) return { error: `"${p.title}" is no longer offered by the supplier.` };
       const stock = (await cj.getStock(live.vid)).reduce((n, s) => n + s.quantity, 0);
       if (stock < l.quantity) return { error: `Only ${Math.max(0, stock)} of "${p.title}" can be supplied right now.` };
-      const quote = cheapestQuote(await cj.calculateShipping({ startCountryCode: "CN", endCountryCode: "US", zip: address.postalCode, products: [{ vid: live.vid, quantity: 1 }] }));
-      if (!quote) return { error: `Shipping to your ZIP couldn't be confirmed for "${p.title}".` };
-      const lp = landedPrice(live.costCents, quote.costCents, rule as unknown as PricingRule);
-      if (lp.belowFloor || lp.priceCents !== v.price_cents) return { error: `The price of "${p.title}" needs to be updated before it can be sold. Please try again later.` };
       const opts = v.options && typeof v.options === "object" && !Array.isArray(v.options) ? Object.entries(v.options as Record<string, unknown>).filter(([, x]) => typeof x === "string").map(([a, b]) => `${a}: ${b}`).join(" · ") : "";
-      priced.push({ line: l, title: p.title, image: p.images?.[0] ?? null, label: opts || "Standard", unit: v.price_cents, itemCost: live.costCents, ship: quote.costCents, profit: lp.profitCents, supplierId: k.supplier_id, ref: k.supplier_item_ref!, vid: live.vid });
+      priced.push({ line: l, title: p.title, image: p.images?.[0] ?? null, label: opts || "Standard", unit: v.price_cents, itemCost: live.costCents, ship: 0, freightTotal: 0, profit: 0, profitTotal: 0, supplierId: k.supplier_id, ref: k.supplier_item_ref!, vid: live.vid });
+    }
+    const cjPriced = priced.filter(x => cjLines.includes(x.line));
+    if (cj && cjPriced.length) {
+      asking = null; // A whole-order freight refusal cannot identify which catalog product was withdrawn.
+      const products = cjPriced.map(x => ({ vid: x.vid, quantity: x.line.quantity }));
+      const quotes = await cj.calculateShipping({ startCountryCode: "CN", endCountryCode: "US", zip: address.postalCode, products });
+      const quote = cheapestQuote(quotes.filter(q => Number.isSafeInteger(q.costCents) && q.costCents >= 0 && q.method.trim().length > 0));
+      if (!quote) return { error: "CJ shipping for this order couldn't be confirmed. No payment was taken." };
+      const shares = allocateCjCheckoutFreight(cjPriced.map(x => ({ quantity: x.line.quantity, unitPriceCents: x.unit, itemCostCents: x.itemCost })), quote.costCents, rule as unknown as PricingRule);
+      for (const [index, x] of cjPriced.entries()) {
+        const share = shares[index]!;
+        if (share.belowFloor) return { error: `The price of "${x.title}" needs to be updated before it can be sold. Please try again later.` };
+        x.ship = share.unitFreightCeilingCents; x.freightTotal = share.freightTotalCents;
+        x.profitTotal = share.profitTotalCents; x.profit = Math.floor(share.profitTotalCents / x.line.quantity);
+      }
+      cjFreight = { method: quote.method, cost_cents: quote.costCents, products };
     }
   } catch (e) {
     console.error("bazaar checkout CJ check failed", (e as Error).message);
@@ -155,7 +168,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     }
     // Record the Shopify shipping on the first Shopify line so fulfillment sees the real cost once.
     const firstShop = priced.find((x) => shopLines.includes(x.line));
-    if (firstShop) firstShop.ship = shipping;
+    if (firstShop) { firstShop.ship = Math.ceil(shipping / firstShop.line.quantity); firstShop.freightTotal = shipping; }
   }
 
   // 4. Destination tax from a verified provider; unresolved tax blocks checkout.
@@ -193,9 +206,9 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   }))).select("id, variant_id");
   const { error: pErr } = await db().from("bazaar_order_private_details").insert({
     order_id: order.id, idempotency_key: crypto.randomUUID(),
-    landed_cost_cents: priced.reduce((n, x) => n + (x.itemCost + x.ship) * x.line.quantity, 0),
-    profit_cents: priced.reduce((n, x) => n + x.profit * x.line.quantity, 0),
-    validation_snapshot: { checked_at: new Date().toISOString(), tax_reference: tax.reference, lines: priced.map((x) => ({ variant_id: x.line.variantId, qty: x.line.quantity, unit: x.unit, item_cost: x.itemCost, ship: x.ship, profit: x.profit })) },
+    landed_cost_cents: priced.reduce((n, x) => n + x.itemCost * x.line.quantity + x.freightTotal, 0),
+    profit_cents: priced.reduce((n, x) => n + x.profitTotal, 0),
+    validation_snapshot: { cj_freight: cjFreight, freight_allocation: "quantity_proportional_exact_cents", checked_at: new Date().toISOString(), tax_reference: tax.reference, lines: priced.map((x) => ({ variant_id: x.line.variantId, qty: x.line.quantity, unit: x.unit, item_cost: x.itemCost, ship: x.ship, freight_total_cents: x.freightTotal, unit_shipping_is_ceiling: true, profit: x.profit, profit_total_cents: x.profitTotal })) },
   });
   if (iErr || pErr || !items) { await discard(); return { error: "Couldn't start your order. Please try again." }; }
   const { error: fErr } = await db().from("bazaar_order_item_fulfillments").insert(items.map((it) => {
@@ -268,6 +281,20 @@ export async function handleBazaarStripeEvent(event: { id: string; type: string;
   const { data: seen } = await db().from("processed_webhook_events").select("event_id").eq("provider", ledger.provider).eq("event_id", event.id).maybeSingle();
   if (seen) return Response.json({ received: true, duplicate: true });
 
+  if (event.type === "refund.created" || event.type === "refund.updated") {
+    const refundId = obj.metadata?.bazaar_refund_id;
+    if (typeof refundId !== "string") return Response.json({ received: true, ignored: "no refund record" });
+    const refund = await createStripeClient("sandbox").refunds.retrieve(obj.id);
+    const { data: record } = await db().from("bazaar_order_refunds").select("order_id,amount_cents").eq("id", refundId).maybeSingle();
+    if (!record || record.order_id !== orderId || refund.amount !== record.amount_cents || refund.metadata?.["bazaar_refund_id"] !== refundId) return new Response("Refund mismatch", { status: 400 });
+    const { error } = refund.status === "succeeded"
+      ? await (db().rpc as any)("bazaar_refund_confirm", { _refund_id: refundId, _stripe_refund_id: refund.id })
+      : refund.status === "failed" || refund.status === "canceled"
+        ? await (db().rpc as any)("bazaar_refund_failed", { _refund_id: refundId, _message: refund.status }) : { error: null };
+    if (error) return new Response("Refund recording failed", { status: 500 });
+    return Response.json({ received: true });
+  }
+
   if (event.type === "checkout.session.completed") {
     if (obj.payment_status !== "paid") return Response.json({ received: true, pending: true });
     const piId = typeof obj.payment_intent === "string" ? obj.payment_intent : obj.payment_intent?.id;
@@ -299,7 +326,7 @@ export async function handleBazaarStripeEvent(event: { id: string; type: string;
 async function notifyAdmins(body: string, orderId: string) {
   const { data } = await db().from("user_roles").select("user_id").in("role", ["admin", "owner"]);
   for (const uid of new Set((data ?? []).map((r) => r.user_id))) {
-    await db().rpc("notify_user", { _user_id: uid, _type: "bazaar_order", _category: "orders", _body: body, _link: `/admin/bazaar-orders?order=${orderId}` });
+    await db().rpc("notify_user", { _user_id: uid, _type: "order", _category: "orders", _body: body, _link: `/admin/bazaar-orders?order=${orderId}` });
   }
 }
 

@@ -1,6 +1,7 @@
 // Fetch + cache Pokémon card prices from the free Pokémon TCG API.
 // GET ?id=<pokemon_cards.id>  → returns cached row, refreshing if stale > 24h.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { verifyUser } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,7 +26,7 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
-    if (!id) return new Response(JSON.stringify({ error: "missing id" }), { status: 400, headers: { ...corsHeaders, "content-type": "application/json" } });
+    if (!id || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return new Response(JSON.stringify({ error: "missing id" }), { status: 400, headers: { ...corsHeaders, "content-type": "application/json" } });
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -38,6 +39,17 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ card: existing, cached: true }), { headers: { ...corsHeaders, "content-type": "application/json" } });
     }
 
+    // Public cached card data stays available. Only an authenticated, active
+    // member may spend provider quota refreshing a bounded public card ID.
+    const auth = await verifyUser(req);
+    if (!auth.ok) return new Response(JSON.stringify({ error: "Sign in to refresh card prices" }), { status: 401, headers: { ...corsHeaders, "content-type": "application/json" } });
+    const caller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!, { global: { headers: { Authorization: `Bearer ${auth.token}` } }, auth: { persistSession: false } });
+    const active = await caller.rpc("security_actor_active");
+    if (active.error || active.data !== true) return new Response(JSON.stringify({ error: "Access unavailable" }), { status: 403, headers: corsHeaders });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`card-price-refresh:${auth.userId}`));
+    const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+    const quota = await supabase.rpc("claim_security_request", { _key_hash: hash, _max: 30, _seconds: 3600 });
+    if (quota.error || quota.data !== true) return new Response(JSON.stringify({ error: "Please wait before refreshing more card prices" }), { status: 429, headers: corsHeaders });
     // Fetch from Pokémon TCG API
     const apiKey = Deno.env.get("POKEMONTCG_API_KEY");
     const res = await fetch(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(id)}`, {
@@ -48,6 +60,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "card not found" }), { status: 404, headers: { ...corsHeaders, "content-type": "application/json" } });
     }
     const { data: card } = await res.json();
+    if (card?.id !== id) return new Response(JSON.stringify({ error: "Card identity mismatch" }), { status: 502, headers: corsHeaders });
     const prices = card?.tcgplayer?.prices ?? {};
     const tcgMarket = prices?.holofoil?.market ?? prices?.normal?.market ?? prices?.reverseHolofoil?.market ?? prices?.["1stEditionHolofoil"]?.market ?? null;
     const row = {
@@ -72,6 +85,6 @@ Deno.serve(async (req) => {
     await supabase.from("pokemon_cards").upsert(row, { onConflict: "id" });
     return new Response(JSON.stringify({ card: row, cached: false }), { headers: { ...corsHeaders, "content-type": "application/json" } });
   } catch (e) {
-    return new Response(JSON.stringify({ error: String(e?.message ?? e) }), { status: 500, headers: { ...corsHeaders, "content-type": "application/json" } });
+    return new Response(JSON.stringify({ error: "Card prices unavailable" }), { status: 500, headers: { ...corsHeaders, "content-type": "application/json" } });
   }
 });

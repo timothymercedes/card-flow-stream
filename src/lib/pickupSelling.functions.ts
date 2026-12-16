@@ -1,16 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { assertStaffCodeUnlocked } from "./staffCode.server";
 
 /** Selling with Local Pickup. The seller is always the verified caller; staff roles are rechecked in the server module. */
 async function tools() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return { db: supabaseAdmin, s: await import("./pickupSelling.server") };
 }
+/** Staff actions need an active account and the personal staff code unlocked in this session, checked on the server. */
+async function requireStaffSession(context: { supabase: any }) {
+  const active = await context.supabase.rpc("security_actor_active");
+  if (active.error || active.data !== true) throw new Error("forbidden");
+  await assertStaffCodeUnlocked(context.supabase);
+}
 const placeInput = z.object({
   id: z.string().uuid().nullable(), label: z.string().trim().max(60).nullable(), address: z.string().trim().min(3).max(200), city: z.string().trim().min(1).max(80),
   state: z.string().trim().regex(/^[A-Za-z]{2}$/), postalCode: z.string().trim().regex(/^\d{5}(-\d{4})?$/),
-  latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), areaLabel: z.string().trim().min(2).max(80),
+  latitude: z.number().min(-90).max(90).nullable(), longitude: z.number().min(-180).max(180).nullable(), areaLabel: z.string().trim().min(2).max(80),
 });
 
 export const getPickupPlacesFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -36,7 +43,7 @@ export const findPickupAreaFn = createServerFn({ method: "POST" }).middleware([r
   .handler(async ({ data }) => { const { db, s } = await tools(); return s.findArea(db, data.query); });
 export const grantRescheduleFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ orderId: z.string().uuid(), userId: z.string().uuid(), reason: z.string().trim().min(5).max(500), waiveNotice: z.boolean() }).parse(d))
-  .handler(async ({ data, context }) => { const { db, s } = await tools(); return s.grantReschedule(db, context.userId, data.orderId, data.userId, data.reason, data.waiveNotice); });
+  .handler(async ({ data, context }) => { await requireStaffSession(context); const { db, s } = await tools(); return s.grantReschedule(db, context.userId, data.orderId, data.userId, data.reason, data.waiveNotice); });
 export const requireReverificationFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ userId: z.string().uuid(), kind: z.enum(["revoked", "fraud_suspected"]), note: z.string().trim().min(5).max(500) }).parse(d))
-  .handler(async ({ data, context }) => { const { db, s } = await tools(); return s.requireReverification(db, context.userId, data.userId, data.kind, data.note); });
+  .handler(async ({ data, context }) => { await requireStaffSession(context); const { db, s } = await tools(); return s.requireReverification(db, context.userId, data.userId, data.kind, data.note); });

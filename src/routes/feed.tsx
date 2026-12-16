@@ -1,3 +1,4 @@
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
@@ -33,11 +34,13 @@ import type { RepostEntry } from "@/lib/postShare";
 import { z } from 'zod';
 import { zodValidator } from '@tanstack/zod-adapter';
 import { useCommunityFeed } from '@/hooks/useCommunityFeed';
+import { prioritizeFollowedItems } from '@/lib/feedOrdering';
 import { hashtags, matchesFeedSearch } from '@/lib/communityFeed';
 import { FeedCaption } from '@/components/FeedCaption';
 import { FeedPhotoItem } from '@/components/FeedPhotoItem';
 import { Input } from '@/components/ui/input';
-import { RefreshCw, Search, Clapperboard, EyeOff } from 'lucide-react';
+import { RefreshCw, Search, Clapperboard, EyeOff, Store as StoreIcon } from 'lucide-react';
+import { FollowingStores } from '@/components/FollowingStores';
 import { isHiddenPost } from '@/lib/discoveryPreferences';
 import { useHidePost } from '@/hooks/useHidePost';
 import { LevelProgressCard } from '@/components/LevelProgressCard';
@@ -75,7 +78,7 @@ function Feed() {
   const { q = '' } = Route.useSearch();
   const [search, setSearch] = useState(q);
   const [debouncedSearch, setDebouncedSearch] = useState(q);
-  const [view, setView] = useState<'latest' | 'following' | 'relevant' | 'mine'>('latest');
+  const [view, setView] = useState<'latest' | 'following' | 'stores' | 'relevant' | 'mine'>('latest');
   useEffect(() => { setSearch(q); }, [q]);
   useEffect(() => { const timer = setTimeout(() => setDebouncedSearch(search), 250); return () => clearTimeout(timer); }, [search]);
   const following = useQuery({ queryKey: ['feed-following', user?.id], enabled: !!user,
@@ -334,6 +337,9 @@ function Feed() {
       if (view === 'mine') return item.kind !== 'hype' && item.data.user_id === user?.id;
       return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
     });
+    if (view === 'latest' && !debouncedSearch && following.data?.length) {
+      return prioritizeFollowedItems(visible, following.data, item => item.kind === 'hype' ? '' : item.data.user_id);
+    }
     if (view === 'relevant' && debouncedSearch) visible.sort((a, b) => {
       const score = (item: typeof a) => item.kind !== 'hype' && item.data.caption.toLowerCase().startsWith(debouncedSearch.toLowerCase()) ? 1 : 0;
       return score(b) - score(a);
@@ -360,9 +366,17 @@ function Feed() {
     return { followers: followers.error ? null : followers.count, following: followingCount.error ? null : followingCount.count };
   } });
   const [discoverOpen, setDiscoverOpen] = useState(false);
+  // Unread store activity for the Following Stores tab; it clears when the tab is opened.
+  const storeUnread = useQuery({ queryKey: ['following-stores-unread', user?.id], enabled: !!user, staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await supabase.rpc('following_stores_unread');
+    return error ? 0 : Number(data ?? 0);
+  } });
+  const unreadStores = view === 'stores' ? 0 : (storeUnread.data ?? 0);
+  const storeBadge = (key: string) => key === 'stores' && unreadStores > 0 ? <span data-testid="stores-unread" aria-label={`${unreadStores} new`} className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-black leading-5 text-primary-foreground">{unreadStores > 99 ? '99+' : unreadStores}</span> : null;
   const navItems = [
     { key: 'latest', label: 'Feed', icon: Newspaper, needsUser: false },
     { key: 'following', label: 'Following', icon: UserCheck, needsUser: true },
+    { key: 'stores', label: 'Following Stores', icon: StoreIcon, needsUser: true },
     { key: 'mine', label: 'My Posts', icon: UserCircle, needsUser: true },
   ] as const;
   const navLinks = [
@@ -380,7 +394,7 @@ function Feed() {
         {user && profile ? (
           <div className="px-4 pb-4 text-center">
             <span className="mx-auto -mt-8 block h-16 w-16 overflow-hidden rounded-full border-4 border-card bg-muted">
-              {profile.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xl font-black">{profile.username?.[0]?.toUpperCase()}</span>}
+              {profile.avatar_url ? <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xl font-black">{profile.username?.[0]?.toUpperCase()}</span>}
             </span>
             <Link to="/@{$username}" params={{ username: profile.username }} className="mt-2 block truncate text-sm font-bold hover:text-primary">@{profile.username}</Link>
             <ProfileFollowCounts userId={user.id} followers={counts.data?.followers} following={counts.data?.following} layout="card" />
@@ -426,7 +440,7 @@ function Feed() {
           <ul className="divide-y divide-border/60">
             {liveNow.data.map((s: any) => (
               <li key={s.id}><Link to="/live/$id" params={{ id: s.id }} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-2.5 hover:bg-muted/50">
-                <span className="relative block h-12 w-12 overflow-hidden rounded-lg bg-muted">{s.thumbnail_url ? <img src={s.thumbnail_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Radio className="m-3.5 h-5 w-5 text-live" />}</span>
+                <span className="relative block h-12 w-12 overflow-hidden rounded-lg bg-muted">{s.thumbnail_url ? <StorageImage src={s.thumbnail_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Radio className="m-3.5 h-5 w-5 text-live" />}</span>
                 <span className="min-w-0"><span className="block truncate text-sm font-semibold">{s.title}</span><span className="text-[11px] font-bold uppercase text-live">{s.stream_type === 'show_off' ? 'Flex Live' : 'Live Auction'}</span></span>
               </Link></li>
             ))}
@@ -456,7 +470,7 @@ function Feed() {
           <div className="pb-panel hidden p-2 md:block">
             <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Community</p>
             {navItems.map(item => (
-              <button key={item.key} type="button" aria-pressed={view === item.key} disabled={item.needsUser && !user} onClick={() => setView(item.key)} className="pb-nav-item w-full disabled:opacity-50"><item.icon className="h-4 w-4 shrink-0" />{item.label}</button>
+              <button key={item.key} type="button" aria-pressed={view === item.key} disabled={item.needsUser && !user} onClick={() => setView(item.key)} className="pb-nav-item w-full disabled:opacity-50"><item.icon className="h-4 w-4 shrink-0" />{item.label}{storeBadge(item.key)}</button>
             ))}
             {navLinks.map(item => <Link key={item.to} to={item.to} className="pb-nav-item"><item.icon className="h-4 w-4 shrink-0" />{item.label}</Link>)}
             <p className="mt-2 border-t border-border/60 px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">More</p>
@@ -466,7 +480,7 @@ function Feed() {
           </div>
           <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 md:hidden">
             {navItems.map(item => (
-              <button key={item.key} type="button" aria-pressed={view === item.key} disabled={item.needsUser && !user} onClick={() => setView(item.key)} className="pb-chip"><item.icon className="h-4 w-4" />{item.label}</button>
+              <button key={item.key} type="button" aria-pressed={view === item.key} disabled={item.needsUser && !user} onClick={() => setView(item.key)} className="pb-chip"><item.icon className="h-4 w-4" />{item.label}{storeBadge(item.key)}</button>
             ))}
             {navLinks.map(item => <Link key={item.to} to={item.to} className="pb-chip"><item.icon className="h-4 w-4" />{item.label}</Link>)}
           </div>
@@ -498,10 +512,14 @@ function Feed() {
 
           <section aria-label="Stories" className="pb-panel p-3 sm:p-4"><StoryRail variant="cards" /></section>
 
+          {view === 'stores' && user && <FollowingStores userId={user.id} />}
+          {/* The general feed and personal Following stay mounted but hidden while Following Stores is open, so drafts are kept. */}
+          <div className={view === 'stores' && user ? 'hidden' : 'space-y-4'}>
+
           <div id="feed-composer" className="pb-panel scroll-mt-24 p-3 sm:p-4">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
               <span aria-hidden="true" className="mt-1 block h-10 w-10 overflow-hidden rounded-full bg-muted">
-                {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-black">{profile?.username?.[0]?.toUpperCase() ?? <UserCircle className="h-5 w-5 text-muted-foreground" />}</span>}
+                {profile?.avatar_url ? <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-black">{profile?.username?.[0]?.toUpperCase() ?? <UserCircle className="h-5 w-5 text-muted-foreground" />}</span>}
               </span>
               <textarea aria-label="Write a post" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={user ? (photo || video ? "Write a caption..." : "Share an update with the community...") : "Sign in to post"} disabled={!user} rows={2} className="w-full resize-none border-0 border-b border-border bg-transparent px-1 py-2 text-sm outline-hidden transition-colors focus:border-primary disabled:opacity-50" />
             </div>
@@ -513,14 +531,14 @@ function Feed() {
             )}
             {photoUrl && (
               <div className="relative mt-3 w-fit sm:ml-13">
-                <img src={photoUrl} alt="Photo to post" className="max-h-56 rounded-xl object-contain" />
+                <StorageImage src={photoUrl} alt="Photo to post" className="max-h-56 rounded-xl object-contain" />
                 <Button type="button" variant="secondary" size="icon" aria-label="Remove photo" disabled={posting} className="absolute right-1 top-1 h-9 w-9" onClick={() => setPhoto(null)}><X /></Button>
               </div>
             )}
             {gifId && <div className="relative mt-3 w-fit sm:ml-13"><GifMessage content={gifMessage(gifId)} /><Button variant="secondary" size="icon" aria-label="Remove GIF" disabled={posting} className="absolute right-1 top-1" onClick={() => { setGifId(null); gifPostId.current = null; }}><X /></Button></div>}
             {videoUrl && (
               <div className="relative mt-3 w-full max-w-md sm:ml-13">
-                <video src={videoUrl} controls playsInline preload="metadata" aria-label="Video to post" className="pb-video" />
+                <StorageVideo src={videoUrl} controls playsInline preload="metadata" aria-label="Video to post" className="pb-video" />
                 <Button type="button" variant="secondary" size="icon" aria-label="Remove video" disabled={posting} className="absolute right-1 top-1 h-9 w-9" onClick={() => setVideo(null)}><X /></Button>
                 <p className="mt-1 text-[11px] text-muted-foreground">Posts as a regular video in the feed. For a full-screen vertical video, use Reels.</p>
               </div>
@@ -663,6 +681,7 @@ function Feed() {
           })}
         </div>
         <AutoLoadMore hasMore={!!feed.hasNextPage} loading={feed.isFetchingNextPage} onLoad={() => feed.fetchNextPage()} label="Loading more posts…" />
+          </div>
         </div>
 
         {/* Right: discovery panels (inside the Discover drawer on smaller screens) */}

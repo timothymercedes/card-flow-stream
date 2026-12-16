@@ -22,11 +22,8 @@ export type ReleaseResult = { ok: true; listingId: string; checkoutsClosed: numb
 
 /** Payment accounts a checkout for this order could have been opened in. Preview only ever touches test payments. */
 export async function defaultStripes(): Promise<ReleaseStripe[]> {
-  const { createStripeClient } = await import("./stripe.server");
-  const out: ReleaseStripe[] = [];
-  if (process.env["STRIPE_SANDBOX_API_KEY"]) out.push(createStripeClient("sandbox") as unknown as ReleaseStripe);
-  if (!import.meta.env.DEV && process.env["STRIPE_LIVE_API_KEY"]) out.push(createStripeClient("live") as unknown as ReleaseStripe);
-  return out;
+  const { checkoutStripes } = await import("./paymentClients.server");
+  return checkoutStripes() as unknown as ReleaseStripe[];
 }
 
 /**

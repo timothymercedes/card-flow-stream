@@ -1,5 +1,8 @@
+import { blobToDataUrl } from '@/lib/reelPoster';
+import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { managedStorageUpload } from "@/lib/uploadTasks";
+import { managedStorageUpload, queueProfilePicture } from "@/lib/uploadTasks";
+import { prepareProfileImage } from "@/lib/profileImagePrepare";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -137,7 +140,7 @@ function AccountProfile() {
       await new Promise((r) => setTimeout(r, 500));
       setOtpSent(true);
       setOtpLoading(false);
-      toast.success("Safe mode: enter any 6-digit code to verify");
+      toast.info("Phone verification is not available yet; your number is saved unverified.");
       return;
     }
     // TODO: call server function that uses Twilio Verify to send the code.
@@ -148,15 +151,10 @@ function AccountProfile() {
     if (otpCode.length !== 6) return toast.error("Enter the 6-digit code");
     setOtpLoading(true);
     if (SMS_SAFE_MODE) {
-      const { error } = await supabase.from("profiles").update({
-        phone_verified: true, phone_verified_at: new Date().toISOString(),
-      }).eq("id", user?.id ?? "");
+      // Safe mode sends no real code, so it must never award the public Phone/Verified Buyer badge.
       setOtpLoading(false);
-      if (error) return toast.error(error.message);
-      setP({ ...p, phone_verified: true });
-      setOtpSent(false);
       setOtpCode("");
-      toast.success("Phone verified");
+      toast.error("Phone verification is not available yet. No badge was added.");
       return;
     }
     // TODO: call server function that checks the OTP via Twilio Verify.
@@ -185,36 +183,33 @@ function AccountProfile() {
     }
   }
 
+  // Same save as the personal profile's picture editor: the picture is checked, stored once and written to the
+  // account, so every page (feed, posts, Stories, messages, listings) shows this picture and never an older one.
   async function uploadAvatar(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]; if (!file || !user) return;
-    if (file.size > 8 * 1024 * 1024) return toast.error("Image must be under 8MB");
+    const file = e.target.files?.[0]; e.target.value = ""; if (!file || !user) return;
     setUploading(true);
-    const ext = file.name.split(".").pop();
-    const path = `${user.id}/avatar-${Date.now()}.${ext}`;
-    const { error } = await managedStorageUpload("avatars", path, file, { contentType: file.type, label: "Profile picture" });
-    if (error) { setUploading(false); return toast.error(error.message); }
-    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-
-    // 🆕 AI moderation — block obviously inappropriate avatars before they go live.
     try {
-      const { data: mod } = await supabase.functions.invoke("moderate-image", {
-        body: { image_url: data.publicUrl },
-      });
-      if (mod && mod.allowed === false) {
-        // Remove the offending file so it isn't publicly accessible.
-        await supabase.storage.from("avatars").remove([path]);
-        setUploading(false);
-        return toast.error(`Avatar rejected: ${mod.reason || "not appropriate for a public profile"}`);
-      }
-    } catch {
-      // Fail-open: if moderation can't run we still let the upload through.
-    }
-
-    await supabase.from("profiles").update({ avatar_url: data.publicUrl }).eq("id", user.id);
-    setP((x: any) => ({ ...x, avatar_url: data.publicUrl }));
-    setUploading(false);
-    toast.success("Avatar updated");
+      const prepared = await prepareProfileImage(file);
+      const bitmap = await createImageBitmap(prepared);
+      const side = Math.min(bitmap.width, bitmap.height), out = Math.min(800, side);
+      const canvas = document.createElement("canvas"); canvas.width = out; canvas.height = out;
+      canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, out, out);
+      bitmap.close();
+      const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("This picture could not be read."))), "image/jpeg", 0.9));
+      const { data: old } = await (supabase as any).from("personal_social_media").select("id").eq("user_id", user.id).eq("slot", "avatar");
+      queueProfilePicture({ userId: user.id, image, replaceIds: ((old ?? []) as { id: string }[]).map((m) => m.id) });
+      toast.message("Your profile picture is uploading. We'll tell you when it's saved.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "This picture could not be used.");
+    } finally { setUploading(false); }
   }
+  // The header picture follows the saved one as soon as the upload manager reports it.
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => { void supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle().then(({ data }) => { if (data) setP((x: any) => (x ? { ...x, avatar_url: data.avatar_url } : x)); }); };
+    window.addEventListener("pb:profile-changed", refresh);
+    return () => window.removeEventListener("pb:profile-changed", refresh);
+  }, [user]);
 
   async function applyToSell() {
     if (!user) return;
@@ -266,7 +261,7 @@ function AccountProfile() {
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/20 via-accent/10 to-card p-5 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-4">
             <label className="relative h-20 w-20 cursor-pointer overflow-hidden rounded-full bg-primary ring-2 ring-border/60 shadow-[var(--shadow-md)]">
-              {p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover" /> : (
+              {p.avatar_url ? <StorageImage src={p.avatar_url} alt="" className="h-full w-full object-cover" /> : (
                 <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-primary-foreground">{p.username?.[0]?.toUpperCase() || "?"}</div>
               )}
               <input type="file" accept="image/*" onChange={uploadAvatar} className="hidden" />
@@ -441,7 +436,7 @@ function AccountProfile() {
                 {listRows.map((u: any) => (
                   <Link key={u.id} to="/@{$username}" params={{ username: u.username }} onClick={() => setListOpen(null)} className="flex items-center gap-2 rounded-lg bg-muted p-2 hover:bg-muted/70">
                     <div className="h-8 w-8 overflow-hidden rounded-full bg-card">
-                      {u.avatar_url ? <img src={u.avatar_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold">{u.username[0]?.toUpperCase()}</div>}
+                      {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold">{u.username[0]?.toUpperCase()}</div>}
                     </div>
                     <span className="text-xs font-semibold">@{u.username}</span>
                   </Link>

@@ -1,9 +1,14 @@
-import { Outlet, createRootRouteWithContext, HeadContent, Scripts, Link } from "@tanstack/react-router";
+import { promoAnnouncementQuery } from "@/lib/promoAnnouncement.functions";
+import { FounderReferralCapture } from "@/components/founders/FounderReferralCapture";
+import { Outlet, createRootRouteWithContext, HeadContent, Scripts, Link, useRouter } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/useAuth";
+import { ProfileChangeSync } from "@/components/ProfileChangeSync";
+import { AppearanceSync } from "@/components/AppearanceSync";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { DeactivatedGate } from "@/components/DeactivatedGate";
 import { MascotTourProvider } from "@/components/MascotGuide";
 import { LegalGate } from "@/components/LegalGate";
@@ -20,13 +25,13 @@ import { AuthGateProvider } from "@/hooks/useAuthGate";
 import { CapacitorBootstrap } from "@/components/CapacitorBootstrap";
 import { supabase } from "@/integrations/supabase/client";
 import { OAUTH_RETURN_KEY, safeAuthReturnTo } from "@/lib/authFlow";
-import { recoveryLinkAtStartup } from "@/lib/recoveryLink";
+import { mustOpenResetForm, moveRecoveryLinkToResetPage, noteRecoveryEvent, recoveryLinkAtStartup } from "@/lib/recoveryLink";
 import { NavigationBack } from '@/components/NavigationBack';
 import { UploadManager } from '@/components/UploadManager';
 import { PrivateCallProvider } from '@/components/calls/PrivateCallProvider';
 
 // Read a password-reset link before the sign-in client consumes and clears it.
-recoveryLinkAtStartup();
+if (!moveRecoveryLinkToResetPage()) recoveryLinkAtStartup();
 
 
 function NotFoundComponent() {
@@ -79,15 +84,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       <body>{children}<Scripts /></body>
     </html>
   ),
+  // Primes the promotion strip on the server so it never pops in and moves the page; a failed check simply shows no strip.
+  loader: ({ context }) => context.queryClient.ensureQueryData(promoAnnouncementQuery).then(() => null, () => null),
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
 });
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
   useEffect(() => {
     // The broker lands on this public origin before its session is hydrated.
     let cancelled = false;
+    // A sign-in method that is not set up yet returns here with an error in the address: say so instead of failing silently.
+    if (/[#&]error_description=[^&]*not(\+|%20)supported/i.test(window.location.hash)) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      toast.error("That sign-in method isn't available yet. Please use your email and password, Google or a passkey.");
+    }
     const finishOAuth = async () => {
       const destination = sessionStorage.getItem(OAUTH_RETURN_KEY);
       if (!destination) return;
@@ -97,15 +110,26 @@ function RootComponent() {
       const path = safeAuthReturnTo(destination, window.location.origin);
       if (window.location.pathname + window.location.search + window.location.hash !== path) window.location.replace(path);
     };
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    // A password-reset link can open on any page: once its session is active, show the new-password form.
+    const openResetForm = (sessionToken: string | null | undefined) => {
+      if (cancelled || !mustOpenResetForm({ pathname: window.location.pathname, link: recoveryLinkAtStartup(), sessionToken })) return;
+      sessionStorage.removeItem(OAUTH_RETURN_KEY);
+      void router.navigate({ to: "/reset-password", replace: true });
+    };
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") noteRecoveryEvent(session?.access_token);
+      openResetForm(session?.access_token);
       if (event === "SIGNED_IN") setTimeout(() => { void finishOAuth(); }, 0);
     });
+    void supabase.auth.getSession().then(({ data: current }) => openResetForm(current.session?.access_token)).catch(() => undefined);
     void finishOAuth();
     return () => { cancelled = true; data.subscription.unsubscribe(); };
-  }, []);
+  }, [router]);
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <ProfileChangeSync />
+        <AppearanceSync />
         <AuthGateProvider>
           <MascotTourProvider>
           <PrivateCallProvider>
@@ -116,6 +140,7 @@ function RootComponent() {
               Skip to main content
             </a>
             <LanguageSync />
+            <FounderReferralCapture />
             <A11yClassSync />
             <TutorialModeBootstrap />
             <PerfMonitorBootstrap />

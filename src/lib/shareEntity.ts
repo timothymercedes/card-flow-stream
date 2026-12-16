@@ -105,6 +105,9 @@ export function buildShareDescription(e: ShareEntity): string {
 }
 
 export function buildShareImage(e: ShareEntity): string | null {
+  // Member originals are not external-preview capabilities. Share the entity page instead.
+  const candidate = e.kind === 'listing' || e.kind === 'post' || e.kind === 'story' ? e.image : null;
+  if (candidate?.includes('/storage/v1/object/') || candidate?.startsWith('/api/')) return null;
   switch (e.kind) {
     case "live":
     case "stream":

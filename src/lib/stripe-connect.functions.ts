@@ -5,7 +5,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { apportionCents, livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/lib/marketplaceCommission";
-import { getStripe, calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
+import { calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
 import { LIVE_SALES_CLOSED_MESSAGE, controlledTestCapCents, CONTROLLED_TEST_CAP_SETTING, liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
@@ -38,11 +39,21 @@ async function getOptionalPaymentActor() {
   }
 }
 
+/** Browser key for saved cards, tips and promotions: the real one only on the published site, the Owner's test key elsewhere. */
 export const getStripePublishableKey = createServerFn({ method: "GET" }).handler(async () => {
-  const key = process.env.STRIPE_PUBLISHABLE_KEY;
-  if (!key) throw new Error("STRIPE_PUBLISHABLE_KEY not configured");
-  return { publishableKey: key };
+  const { browserKey } = await import("./paymentBrowserKey.server");
+  const r = browserKey(currentConnectEnv() === "live" ? "live" : "sandbox");
+  if ("error" in r) throw new Error(r.error);
+  return { publishableKey: r.publishableKey };
 });
+
+/** Browser key for an embedded checkout in the given environment. "live" is answered only on the published site. */
+export const getCheckoutBrowserKey = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ environment: z.enum(["sandbox", "live"]) }).parse(input))
+  .handler(async ({ data }): Promise<{ publishableKey: string } | { error: string }> => {
+    const { browserKey } = await import("./paymentBrowserKey.server");
+    return browserKey(data.environment);
+  });
 
 /**
  * Create or reuse the seller's own Stripe Express account and return an onboarding link.
@@ -74,15 +85,19 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
       const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
       const email = userData.user?.email;
       // The same key on a retry returns the same Stripe account instead of creating a second one.
+      // Once payout control is released here, a new account pays out only when PullBid Live asks, from its first day.
+      const { payoutControlEnforcedHere } = await import("./payoutControl.server");
+      const onRequest = await payoutControlEnforcedHere();
       const account = await stripe.accounts.create({
         type: "express",
+        ...(onRequest ? { settings: { payouts: { schedule: { interval: "manual" as const } } } } : {}),
         ...(email ? { email } : {}),
         capabilities: {
           card_payments: { requested: true },
           transfers: { requested: true },
         },
         metadata: { seller_id: userId },
-      }, { idempotencyKey: `connect-account:${env}:${userId}` });
+      }, { idempotencyKey: `connect-account:${env}:${userId}${onRequest ? ":on-request" : ""}` });
       const { error: saveError } = await accounts().insert({ seller_id: userId, stripe_account_id: account.id });
       if (saveError) {
         // A second click may have saved it first; anything else is a real failure.
@@ -174,7 +189,13 @@ export const getMyConnectStatus = createServerFn({ method: "GET" }).handler(asyn
       .eq("seller_id", actor.userId)
       .maybeSingle();
     if (error) throw error;
-    return data ? { ...(data as Record<string, unknown>), environment } : null;
+    return data ? {
+      ...(data as Record<string, unknown>), environment,
+      charges_enabled: data.charges_enabled === true,
+      payouts_enabled: data.payouts_enabled === true,
+      details_submitted: data.details_submitted === true,
+      transfers_active: typeof data.transfers_active === "boolean" ? data.transfers_active : undefined,
+    } : null;
   } catch (error) {
     void error;
     return null;
@@ -197,7 +218,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
+    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     // Stage 1: real Marketplace checkout stays closed until the owner releases it.
@@ -205,17 +226,32 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { controlledSalesSettings } = await import("./liveTestAccounts.server");
     const liveAccess = data.environment === "live" ? liveSalesAccess(await controlledSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId }) : null;
     if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);
+    // PB Hub is company retail: PullBid Live is the merchant, so there is no seller account, transfer, commission or payout gate.
+    const { companyRetailCheckout, COMPANY_RETAIL_MIXED_MESSAGE, COMPANY_RETAIL_ORDER_ACCOUNTING } = await import("./companyRetail");
+    const requestedIds = data.orderIds && data.orderIds.length > 0 ? data.orderIds : (data.orderId ? [data.orderId] : []);
+    const { data: retailRows } = requestedIds.length ? await supabaseAdmin.from("orders").select("id, company_retail, listing_id").in("id", requestedIds).eq("buyer_id", userId) : { data: [] };
+    const { assertPbHubOrdersOpen } = await import("./pbHubLaunch.server");
+    await assertPbHubOrdersOpen(supabaseAdmin, retailRows ?? []);
+    const retailKind = companyRetailCheckout((retailRows ?? []) as Array<{ company_retail: boolean }>);
+    if (retailKind === "mixed") throw new Error(COMPANY_RETAIL_MIXED_MESSAGE);
+    const companyRetail = retailKind === "all";
+    // Test-mode Marketplace sessions make no seller transfer, so only real sales pass the payout-control gate.
+    if (data.environment === "live" && !companyRetail) { const { assertSellerPayoutControlled } = await import("./payoutControl.server"); await assertSellerPayoutControlled(data.sellerId); }
     const controlledLive = liveAccess === "controlled";
     const stripe = createStripeClient(data.environment);
     data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]);
 
-    const { data: sellerAcct } = await supabaseAdmin
-      .from("stripe_accounts")
+    // Test payments look at the seller's TEST payment account first (the one test sellers set up); a seller with only a
+    // real account can still be test-checked-out, because a test payment never moves money to a seller.
+    const readSellerAccount = async (table: "stripe_test_accounts" | "stripe_accounts") => (await supabaseAdmin
+      .from(table as "stripe_accounts")
       .select("stripe_account_id, charges_enabled, country")
       .eq("seller_id", data.sellerId)
-      .maybeSingle();
+      .maybeSingle()).data;
+    const testSellerAcct = !companyRetail && data.environment === "sandbox" ? await readSellerAccount("stripe_test_accounts") : null;
+    const sellerAcct = companyRetail ? null : testSellerAcct?.charges_enabled ? testSellerAcct : await readSellerAccount("stripe_accounts");
 
-    if (!sellerAcct || !(sellerAcct as any).charges_enabled) {
+    if (!companyRetail && (!sellerAcct || !(sellerAcct as any).charges_enabled)) {
       throw new Error("Seller is not ready to accept payments");
     }
 
@@ -263,7 +299,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (data.deliverySelection) {
         if (data.environment !== "sandbox") throw new Error("Buyer delivery upgrades are not released for live payments.");
         const { applySandboxBuyerDelivery } = await import("./buyerDelivery.server");
-        await applySandboxBuyerDelivery(supabaseAdmin, userId, orderRows as any[], data.deliverySelection);
+        await applySandboxBuyerDelivery(supabaseAdmin, userId, orderRows as any[], data.deliverySelection, mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env)));
       } else {
         await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
       }
@@ -326,7 +362,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       .toString().toUpperCase().trim();
     const buyerState = ((buyerProfile as any)?.address_state || "")
       .toString().toUpperCase().trim() || null;
-    const sellerCountry = ((sellerAcct as any).country || "US")
+    const sellerCountry = ((sellerAcct as any)?.country || "US")
       .toString().toUpperCase().trim();
     const isInternational = buyerCountry !== sellerCountry &&
       (buyerCountry !== "US" || sellerCountry !== "US");
@@ -394,7 +430,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { liveTransactionIndex } = await import("@/lib/feePolicy.server");
     const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
     const itemCentsOf = (o: any) => Math.max(0, Math.round(Number(o.amount) * 100) - Math.round(Number(o.shipping_amount || 0) * 100));
-    const commissionByOrder = await allocateOrderCommissions(
+    // Company retail never touches a staff member's weekly commission allowance.
+    const commissionByOrder = companyRetail ? new Map<string, number>() : await allocateOrderCommissions(
       supabaseAdmin, data.sellerId,
       [...(orderRows as any[])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((o) => ({ id: o.id, itemCents: itemCentsOf(o) })),
       mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env)),
@@ -447,7 +484,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             buyerTotal: sum("buyerTotal"), liveParts: parts,
           };
         })()
-      : calculateFees(subtotalCents, { isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE, commissionCentsOverride: Array.from(commissionByOrder.values()).reduce((a, b) => a + b, 0), platformFeeCentsOverride: marketplaceFeeCents, sellerAbsorbedFeeCentsOverride: 0, feeSplitMode: marketplaceProcessingMode(data.environment, process.env[FEE_RULES_RELEASE_SETTING]), extraChargeCents: totalShippingCents + totalTaxCents + insuranceCents });
+      : calculateFees(subtotalCents, { isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE, commissionCentsOverride: Array.from(commissionByOrder.values()).reduce((a, b) => a + b, 0), platformFeeCentsOverride: marketplaceFeeCents, sellerAbsorbedFeeCentsOverride: 0, feeSplitMode: companyRetail ? "seller_absorbed" : marketplaceProcessingMode(data.environment, process.env[FEE_RULES_RELEASE_SETTING]), extraChargeCents: totalShippingCents + totalTaxCents + insuranceCents });
 
     const buyerChargeTotal = fees.buyerTotal + totalShippingCents + totalTaxCents + insuranceCents;
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;
@@ -487,7 +524,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       line_items: stripeLineItems(breakdown, orderRows.map(o => o.title).join(", ")),
       payment_intent_data: {
         description: orderRows.map(o => o.title).join(", ").slice(0, 250),
-        ...(data.environment === "live" ? { application_fee_amount: applicationFeeWithTax, transfer_data: { destination: (sellerAcct as any).stripe_account_id } } : {}),
+        ...(data.environment === "live" && !companyRetail ? { application_fee_amount: applicationFeeWithTax, transfer_data: { destination: (sellerAcct as any).stripe_account_id } } : {}),
       metadata: {
         buyer_id: userId,
         seller_id: data.sellerId,
@@ -501,7 +538,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         buyer_processing_fee_cents: String((fees as any).buyerProcessingFee ?? fees.processingFee),
         seller_processing_fee_cents: String((fees as any).sellerProcessingFee ?? 0),
         fee_split_mode: String((fees as any).feeSplitMode ?? "buyer"),
-        seller_payout_cents: String(fees.sellerNet),
+        seller_payout_cents: String(companyRetail ? 0 : fees.sellerNet),
+        company_retail: String(companyRetail),
         intl_fee_cents: String(fees.intlFee),
         is_international: String(isInternational),
         buyer_country: buyerCountry,
@@ -526,7 +564,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         const tq = taxByOrder.get(part.orderId);
         return supabaseAdmin.from("orders").update({
           stripe_payment_intent_id: intentId,
-          seller_stripe_account_id: (sellerAcct as any).stripe_account_id,
+          seller_stripe_account_id: (sellerAcct as any)?.stripe_account_id ?? null,
           idempotency_key: idemKey,
           commission_rate: part.fees.commissionRate,
           commission_amount: part.fees.commissionCents / 100,
@@ -573,21 +611,25 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
           platformFeeCentsOverride: o.id === firstOrderId ? fees.platformFee : 0,
           sellerAbsorbedFeeCentsOverride: 0,
         });
+        // Seller-paid processing (charged once per checkout, on the first order) comes out of that order's earnings,
+        // so the test record adds up exactly like a real one: item = commission + seller earnings + seller-paid processing.
+        const sellerPaidProcessing = fees.feeSplitMode === "seller_absorbed" && isFirstOrder
+          ? Math.min(Number(fees.sellerProcessingFee ?? 0), Math.max(0, orderFees.sellerNet)) : 0;
         return supabaseAdmin.from("orders").update({
           stripe_payment_intent_id: intentId,
-          seller_stripe_account_id: (sellerAcct as any).stripe_account_id,
+          seller_stripe_account_id: (sellerAcct as any)?.stripe_account_id ?? null,
           idempotency_key: idemKey,
           commission_rate: orderFees.commissionRate,
           commission_amount: orderFees.commissionCents / 100,
-          seller_payout_amount: orderFees.sellerNet / 100,
+          seller_payout_amount: (orderFees.sellerNet - sellerPaidProcessing) / 100,
           // Processing is grossed up once on the whole charge; preserve the
           // international fee while stamping that processing fee only once.
           final_charged_total_cents: orderItem + orderFees.platformFee + orderFees.intlFee + orderShipping + (tq?.taxCents ?? 0) + (isFirstOrder ? fees.buyerProcessingFee : 0),
           platform_fee_cents: orderFees.platformFee,
           processing_fee_cents: isFirstOrder ? fees.processingFee : 0,
           buyer_processing_fee_cents: isFirstOrder ? fees.buyerProcessingFee : 0,
-          seller_processing_fee_cents: isFirstOrder ? fees.sellerProcessingFee : 0,
-          fee_split_mode: orderFees.feeSplitMode,
+          seller_processing_fee_cents: fees.feeSplitMode === "seller_absorbed" ? sellerPaidProcessing : (isFirstOrder ? fees.sellerProcessingFee : 0),
+          fee_split_mode: fees.feeSplitMode ?? orderFees.feeSplitMode,
           tax_cents: tq?.taxCents ?? 0,
           taxable_subtotal_cents: tq?.taxableSubtotalCents ?? 0,
           tax_rate_bps: tq?.taxRateBps ?? 0,
@@ -603,6 +645,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             order_shipping_cents: orderShipping,
             order_tax_cents: tq?.taxCents ?? 0,
           },
+          // PB Hub: the company keeps the sale; nothing is recorded for the staff member who posted it.
+          ...(companyRetail ? COMPANY_RETAIL_ORDER_ACCOUNTING : {}),
         }).eq("id", o.id).eq("buyer_id", userId).eq("seller_id", data.sellerId)
           .eq("payment_status", "awaiting_payment").not("status", "in", "(cancelled,canceled,refunded,closed)");
       }));
@@ -747,10 +791,11 @@ export const createStreamPromotionPaymentIntent = createServerFn({ method: "POST
 
     const { data: stream } = await supabaseAdmin
       .from("live_streams")
-      .select("seller_id, promotions_enabled, promotion_min_amount")
+      .select("seller_id, promotions_enabled, promotion_min_amount, is_private")
       .eq("id", data.streamId)
       .maybeSingle();
-    if (!stream) throw new Error("Stream not found");
+    // Private broadcasts are never promotable, and answer exactly like a stream that does not exist.
+    if (!stream || (stream as { is_private?: boolean | null }).is_private === true) throw new Error("Stream not found");
     const s = stream as any;
     if (s.promotions_enabled === false) throw new Error("Host has disabled promotions");
     const minCents = Math.round(Number(s.promotion_min_amount || 1) * 100);

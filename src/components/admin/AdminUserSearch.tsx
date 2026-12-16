@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Search } from "lucide-react";
@@ -53,7 +54,7 @@ export function AdminUserSearch() {
                 className="w-full text-left border rounded p-2 hover:bg-muted/50 flex items-center gap-2"
               >
                 {r.avatar_url && (
-                  <img src={r.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
+                  <StorageImage src={r.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium">

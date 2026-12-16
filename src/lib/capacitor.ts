@@ -103,9 +103,16 @@ async function routeNativeUrl(rawUrl?: string | null) {
       ? `${url.hostname ? `/${url.hostname}` : ""}${url.pathname || ""}${url.search}${url.hash}`
       : `${url.pathname}${url.search}${url.hash}`;
     const callbackPath = isCustomScheme ? `${url.hostname ? `/${url.hostname}` : ""}${url.pathname || ""}` : url.pathname;
-    const next = callbackPath.startsWith("/auth/callback")
+    let next = callbackPath.startsWith("/auth/callback")
       ? await completeOAuthCallback(url, callbackPath)
       : target && target !== "" ? target : "/";
+    // Only same-app paths may be opened; "//host" or "/\\host" would leave the app.
+    const resolved = new URL(next, window.location.origin);
+    if (resolved.origin !== window.location.origin) {
+      authDiagnostic("auth-deeplink", "refused off-app destination", undefined, "warn");
+      return;
+    }
+    next = resolved.pathname + resolved.search + resolved.hash;
     authDiagnostic("auth-deeplink", "routing WebView", { next });
     import("@capacitor/browser")
       .then(({ Browser }) => Browser.close().catch(() => undefined))

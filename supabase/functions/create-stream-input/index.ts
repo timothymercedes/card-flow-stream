@@ -10,10 +10,12 @@ const corsHeaders = {
 };
 const normalizeSecret = (value: string | undefined) => (value?.trim().replace(/^['"]|['"]$/g, "") ?? "").replace(/^Bearer\s+/i, "").trim();
 const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+import { issuedToCaller, recordIssuance } from "../_shared/streamIssuance.ts";
 const providerUrl = (accountId: string, inputId = "") => `https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/live_inputs${inputId ? `/${encodeURIComponent(inputId)}` : ""}`;
 
 async function disableOwnedInput(userId: string, accountId: string, token: string, inputId: string) {
   if (!/^[a-f0-9]{32}$/i.test(inputId)) throw new Error("Invalid live input identifier.");
+  if (!(await issuedToCaller(userId, inputId))) throw new Error("Live input not found.");
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const currentResponse = await fetch(providerUrl(accountId, inputId), { headers, signal: AbortSignal.timeout(8000) });
   const current = await currentResponse.json().catch(() => null);
@@ -109,6 +111,10 @@ Deno.serve(async (req) => {
         await fetch(providerUrl(accountId, live_input_id), { method: "PUT", headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(8000) }).catch(() => null);
       }
       return json({ error: "Cloudflare returned incomplete broadcast credentials. The incomplete input was disabled when possible." }, 502);
+    }
+    if (!(await recordIssuance(auth.userId, live_input_id))) {
+      await fetch(providerUrl(accountId, live_input_id), { method: "PUT", headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+      return json({ error: "The new broadcast connection could not be recorded. It was disabled; please retry." }, 503);
     }
     return json({
       live_input_id, rtmps_url, stream_key, whip_url,

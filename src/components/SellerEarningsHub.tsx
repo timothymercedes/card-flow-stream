@@ -1,4 +1,8 @@
+import { useOwnerSellerInspection, refuseSellerInspectionWrite } from "@/lib/ownerSellerPreview";
+import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { withdrawalLabel } from "@/lib/withdrawalExecution";
+import { canRequestWithdrawal } from "@/lib/withdrawalPolicy";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { csvCell } from "@/lib/csvSafe";
+import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
 import { requestPayoutFn, getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
 import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
 import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
@@ -18,7 +23,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 const PLATFORM_FEE = 0.05;
 const PROCESSING_RATE = 0.029;
 const PROCESSING_FIXED = 0.30;
-const MIN_PAYOUT = 5;
 const PAYOUT_ETA_BIZ_DAYS = "1–2 business days";
 // Days after delivery before an order moves to "Completed" (refund window closed)
 const COMPLETION_WINDOW_DAYS = 14;
@@ -165,10 +169,13 @@ type PayoutRequest = {
   created_at: string;
   completed_at: string | null;
   failure_reason: string | null;
+  sending?: string | null;
 };
 
 // ============================ MAIN ============================
 export function SellerEarningsHub({ orders }: { orders: Order[] }) {
+  const inspection = useOwnerSellerInspection();
+  useTxLanguage();
   const { user } = useAuth();
   const [recoveries, setRecoveries] = useState<Recovery[]>([]);
   const [hold, setHold] = useState<Hold | null>(null);
@@ -182,7 +189,7 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   const [serverPayable, setServerPayable] = useState<{
     available_cents: number; pending_cents: number; locked_cents: number;
     in_flight_cents: number; owed_cents: number; payable_cents: number;
-    instant_pct: number; tier: TrustTier; frozen: boolean;
+    instant_pct: number; tier: TrustTier; frozen: boolean; requests_enabled: boolean;
     total_earnings_cents: number; on_hold_cents: number; completed_deliveries: number;
     countdowns: { order_id: string; title: string | null; release_at: string; amount_cents: number }[];
     holds: { order_id: string; title: string | null; reason: string; amount_cents: number }[];
@@ -193,7 +200,7 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   const getTrust = useServerFn(getSellerTrustFn);
 
   useEffect(() => {
-    if (!user) { setIsStaff(false); return; }
+    if (!user || inspection) { setIsStaff(false); return; }
     let cancelled = false;
     (async () => {
       const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
@@ -205,7 +212,7 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   }, [user]);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user || inspection) return;
     const [{ data: recs }, { data: h }, { data: po }] = await Promise.all([
       supabase.from("hold_recoveries" as any).select("*").eq("user_id", user.id)
         .order("created_at", { ascending: false }).limit(100),
@@ -217,7 +224,14 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
     ]);
     setRecoveries((recs as any) ?? []);
     setHold((h as any) ?? null);
-    setPayouts((po as any) ?? []);
+    // Where each withdrawal is on its way to the bank (absent until withdrawal sending is installed).
+    const ids = (((po as any[]) ?? []) as PayoutRequest[]).map((p) => p.id);
+    const sending = new Map<string, string>();
+    if (ids.length) {
+      const { data: ex } = await supabase.from("payout_executions" as any).select("payout_request_id,state").in("payout_request_id", ids);
+      for (const e of ((ex as any[]) ?? [])) sending.set(e.payout_request_id, e.state);
+    }
+    setPayouts((((po as any[]) ?? []) as PayoutRequest[]).map((p) => ({ ...p, sending: sending.get(p.id) ?? null })));
     try {
       const [p, t] = await Promise.all([getPayable({}), getTrust({})]);
       setServerPayable(p as any);
@@ -228,11 +242,12 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   useEffect(() => { load(); }, [load]);
 
   const refreshPayable = useCallback(async () => {
+    if (inspection) return;
     try { setServerPayable((await getPayable({})) as any); } catch { /* keep last values */ }
   }, [getPayable]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || inspection) return;
     const ch = supabase.channel(`earnings-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "payout_requests", filter: `user_id=eq.${user.id}` }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "account_holds", filter: `user_id=eq.${user.id}` }, () => load())
@@ -245,6 +260,7 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   }, [user, load]);
 
   useEffect(() => {
+    if (inspection) return;
     const ids = Array.from(new Set(orders.map((o) => o.buyer_id))).filter(Boolean);
     if (ids.length === 0) return;
     supabase.from("profiles").select("id,username,full_name").in("id", ids).then(({ data }) => {
@@ -348,45 +364,49 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   const hasInflightPayout = totals.processingPayout > 0;
   const displayPayable = serverPayable ? serverPayable.payable_cents / 100 : 0;
   const isFrozen = !!serverPayable?.frozen;
+  const requestsEnabled = serverPayable?.requests_enabled === true;
 
   async function requestPayout() {
-    if (import.meta.env.DEV) { toast.error("Seller withdrawals are disabled in preview. No payout was requested."); return; }
-    if (hasInflightPayout) { toast.error("A payout is already in progress."); return; }
-    if (isFrozen) { toast.error("Account is frozen. Contact support."); return; }
-    if (displayPayable < MIN_PAYOUT) { toast.error(`Minimum payout is ${fmt(MIN_PAYOUT)}.`); return; }
-    if (hold && !confirm(`${fmt(totals.owed)} owed will be deducted before release. Continue?`)) return;
+    refuseSellerInspectionWrite(inspection);
+    if (!requestsEnabled) { toast.error(tx("Seller withdrawals are disabled here. No payout was requested.")); return; }
+    if (hasInflightPayout) { toast.error(tx("A payout is already in progress.")); return; }
+    if (isFrozen) { toast.error(tx("Account is frozen. Contact support.")); return; }
+    if (displayPayable <= 0) { toast.error(tx("No earnings are available to withdraw yet.")); return; }
+    if (hold && !confirm(tx("{{amount}} owed will be deducted before release. Continue?", { amount: fmt(totals.owed) }))) return;
     setSubmitting(true);
     try {
       const fresh = await getPayable({});
       setServerPayable(fresh as any);
       const cents = (fresh as any).payable_cents as number;
-      if (cents < MIN_PAYOUT * 100) { toast.error(`Balance changed. Min payout ${fmt(MIN_PAYOUT)}.`); return; }
-      await requestPayoutCall({ data: { amountCents: cents } });
-      toast.success(`Payout of ${fmt(cents/100)} processing — ETA ${PAYOUT_ETA_BIZ_DAYS}.`);
+      if (cents <= 0 || !(fresh as any).requests_enabled) { toast.error(tx("No earnings are available to withdraw here.")); return; }
+      try { await requestPayoutCall({ data: { amountCents: cents, requestKey: withdrawalRetryKey(cents) } }); settleWithdrawalKey(cents); }
+      catch (err) { if (!isUnansweredFailure(err)) settleWithdrawalKey(cents); throw err; }
+      toast.success(tx("Withdrawal of {{amount}} requested. Bank status appears in payout history.", { amount: fmt(cents/100) }));
       await load();
     } catch (e: any) {
-      toast.error(e?.message || "Could not start payout");
+      toast.error(memberErrorText(e, "Could not start payout"));
     } finally { setSubmitting(false); }
   }
 
   return (
     <div className="space-y-3">
+      {inspection && <p role="status">Authorized test-order ledger only. Account balances, trust, reserves and payout history are not loaded in inspection; unavailable figures are not zero.</p>}
       {/* Hero: Available to withdraw */}
       <div className="rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 p-4">
-        {import.meta.env.DEV && <p role="status" className="mb-3 text-sm text-muted-foreground">Preview only — seller withdrawals are disabled. No funds will be moved.</p>}
-        <p className="text-[11px] uppercase text-muted-foreground">Available to withdraw</p>
-        <p className="text-3xl font-bold text-primary">{fmt(displayPayable)}</p>
+        {!requestsEnabled && <p role="status" className="mb-3 text-sm text-muted-foreground">{tx("Withdrawals are unavailable here. No payout will be requested.")}</p>}
+        <p className="text-[11px] uppercase text-muted-foreground">{tx("Available to withdraw")}</p>
+        <p className="text-3xl font-bold text-primary">{inspection ? "—" : fmt(displayPayable)}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          ETA {PAYOUT_ETA_BIZ_DAYS} · min {fmt(MIN_PAYOUT)}
-          {hold ? ` · ${fmt(totals.owed)} owed will be auto-deducted` : ""}
+          {tx("No PullBid minimum · Stripe limits apply")}
+          {hold ? ` · ${tx("{{amount}} owed will be auto-deducted", { amount: fmt(totals.owed) })}` : ""}
         </p>
         <button
           onClick={requestPayout}
-          disabled={import.meta.env.DEV || submitting || hasInflightPayout || isFrozen || displayPayable < MIN_PAYOUT}
+          disabled={!!inspection || submitting || !canRequestWithdrawal({ enabled: requestsEnabled, frozen: isFrozen, inFlight: hasInflightPayout, availableCents: Math.round(displayPayable * 100) })}
           className="mt-3 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          {isFrozen ? "Account frozen" : hasInflightPayout ? "Payout in progress" : "Request payout"}
+          {tx(isFrozen ? "Account frozen" : hasInflightPayout ? "Payout in progress" : "Request payout")}
         </button>
       </div>
 
@@ -398,6 +418,12 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
           frozen={serverPayable.frozen}
           manualOverride={trust?.manual_override_pct != null}
         />
+      )}
+
+      {Math.abs(totals.gross - totals.platformFee - totals.processingFee - totals.net) >= 0.005 && (
+        <Banner tone="amber" icon={<AlertTriangle className="h-4 w-4" />}>
+          <strong>{fmt(Math.abs(totals.gross - totals.platformFee - totals.processingFee - totals.net))} {tx("needs reconciliation.")}</strong> {tx("An older test fixture has no matching commission allocation. Its original records are preserved and excluded from any payout decision.")}
+        </Banner>
       )}
 
       {serverPayable && (
@@ -416,31 +442,31 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
 
       {hasInflightPayout && (
         <Banner tone="primary" icon={<Loader2 className="h-4 w-4 animate-spin" />}>
-          <strong>{fmt(totals.processingPayout)} processing.</strong> ETA {PAYOUT_ETA_BIZ_DAYS}.
+          <strong>{fmt(totals.processingPayout)} {tx("processing.")}</strong> {tx("ETA")} {PAYOUT_ETA_BIZ_DAYS}.
         </Banner>
       )}
       {totals.locked > 0 && (
         <Banner tone="amber" icon={<Lock className="h-4 w-4" />}>
-          <strong>{fmt(totals.locked)} on hold</strong> — pending delivery confirmation, dispute resolution, or open refund.
+          <strong>{fmt(totals.locked)} {tx("on hold")}</strong> {tx("— pending delivery confirmation, dispute resolution, or open refund.")}
         </Banner>
       )}
       {hold && (
         <Banner tone="destructive" icon={<AlertTriangle className="h-4 w-4" />}
-          action={<Link to="/payouts" className="shrink-0 rounded-full bg-destructive px-3 py-1 text-[11px] font-bold text-destructive-foreground">Pay now</Link>}>
-          <strong>{fmt(totals.owed)} owed.</strong> Auto-deducted from future payouts.
+          action={<Link to="/payouts" className="shrink-0 rounded-full bg-destructive px-3 py-1 text-[11px] font-bold text-destructive-foreground">{tx("Pay now")}</Link>}>
+          <strong>{fmt(totals.owed)} {tx("owed.")}</strong> {tx("Auto-deducted from future payouts.")}
         </Banner>
       )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
         {(["financials","orders","archive","history"] as const).map((k) => (
-          <button key={k} onClick={() => setTab(k)}
+          <button data-inspection-safe key={k} onClick={() => setTab(k)}
             className={`rounded-full px-3 py-1.5 text-xs font-bold capitalize ${tab === k ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-            {k === "history" ? "Payouts" : k === "archive" ? `Archive${archivedOrders.length ? ` (${archivedOrders.length})` : ""}` : k}
+            {k === "archive" ? `${tx("Archive")}${archivedOrders.length ? ` (${archivedOrders.length})` : ""}` : tx(k === "history" ? "Payouts" : k === "financials" ? "Financials" : "Orders")}
           </button>
         ))}
-        <button onClick={downloadCsv} className="ml-auto inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold">
-          <Download className="h-3 w-3" /> CSV
+        <button data-inspection-safe onClick={downloadCsv} className="ml-auto inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-bold">
+          <Download className="h-3 w-3" /> {tx("CSV")}
         </button>
       </div>
 
@@ -448,41 +474,41 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
       {tab === "financials" && (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <CategoryCard k="gross" label="Gross Sales" value={fmt(buckets.gross.value)} count={buckets.gross.orders.length}
-              hint="Before fees & refunds" icon={<DollarSign className="h-4 w-4" />} onClick={setDrillCategory} />
-            <CategoryCard k="net" label="Net Earnings" value={fmt(totals.net)} count={buckets.net.orders.length}
-              hint="After fees & refunds" icon={<TrendingUp className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
-            <CategoryCard k="available" label="Available Balance" value={fmt(totals.available)}
-              hint="Ready to withdraw" icon={<Wallet className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
-            <CategoryCard k="pending_payout" label="Pending Payouts" value={fmt(totals.processingPayout)}
-              hint="In-flight transfers" icon={<ArrowDownToLine className="h-4 w-4" />} onClick={setDrillCategory} />
-            <CategoryCard k="reserve" label="Held Reserve" value={fmt(totals.locked)}
-              hint="Pending delivery / disputes" icon={<Lock className="h-4 w-4" />} onClick={setDrillCategory} />
-            <CategoryCard k="awaiting_payment" label="Awaiting Payment" value={fmt(buckets.awaiting_payment.value)}
-              count={buckets.awaiting_payment.orders.length} hint="Buyer hasn't paid yet" icon={<Hourglass className="h-4 w-4" />}
+            <CategoryCard k="gross" label={tx("Gross Sales")} value={fmt(buckets.gross.value)} count={buckets.gross.orders.length}
+              hint={tx("Before fees & refunds")} icon={<DollarSign className="h-4 w-4" />} onClick={setDrillCategory} />
+            <CategoryCard k="net" label={tx("Net Earnings")} value={fmt(totals.net)} count={buckets.net.orders.length}
+              hint={tx("After fees & refunds")} icon={<TrendingUp className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
+            <CategoryCard k="available" label={tx("Available Balance")} value={inspection ? "—" : fmt(totals.available)}
+              hint={tx("Ready to withdraw")} icon={<Wallet className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
+            <CategoryCard k="pending_payout" label={tx("Pending Payouts")} value={inspection ? "—" : fmt(totals.processingPayout)}
+              hint={tx("In-flight transfers")} icon={<ArrowDownToLine className="h-4 w-4" />} onClick={setDrillCategory} />
+            <CategoryCard k="reserve" label={tx("Held Reserve")} value={inspection ? "—" : fmt(totals.locked)}
+              hint={tx("Pending delivery / disputes")} icon={<Lock className="h-4 w-4" />} onClick={setDrillCategory} />
+            <CategoryCard k="awaiting_payment" label={tx("Awaiting Payment")} value={fmt(buckets.awaiting_payment.value)}
+              count={buckets.awaiting_payment.orders.length} hint={tx("Buyer hasn't paid yet")} icon={<Hourglass className="h-4 w-4" />}
               onClick={setDrillCategory} />
-            <CategoryCard k="refunds" label="Refunds" value={fmt(buckets.refunds.value)} count={buckets.refunds.orders.length}
-              hint="Total refunded amount" icon={<RotateCcw className="h-4 w-4" />} tone="amber" onClick={setDrillCategory} />
-            <CategoryCard k="cancellations" label="Cancellations" value={fmt(buckets.cancellations.value)}
-              count={buckets.cancellations.orders.length} hint="Order value cancelled" icon={<XCircle className="h-4 w-4" />}
+            <CategoryCard k="refunds" label={tx("Refunds")} value={fmt(buckets.refunds.value)} count={buckets.refunds.orders.length}
+              hint={tx("Total refunded amount")} icon={<RotateCcw className="h-4 w-4" />} tone="amber" onClick={setDrillCategory} />
+            <CategoryCard k="cancellations" label={tx("Cancellations")} value={fmt(buckets.cancellations.value)}
+              count={buckets.cancellations.orders.length} hint={tx("Order value cancelled")} icon={<XCircle className="h-4 w-4" />}
               tone="destructive" onClick={setDrillCategory} />
-            <CategoryCard k="disputes" label="Chargebacks / Disputes" value={fmt(buckets.disputes.value)}
-              count={buckets.disputes.orders.length} hint="Under review" icon={<ShieldAlert className="h-4 w-4" />}
+            <CategoryCard k="disputes" label={tx("Chargebacks / Disputes")} value={fmt(buckets.disputes.value)}
+              count={buckets.disputes.orders.length} hint={tx("Under review")} icon={<ShieldAlert className="h-4 w-4" />}
               tone="destructive" onClick={setDrillCategory} />
           </div>
 
           {/* Summary breakdown */}
           <div className="space-y-1.5">
-            <Row label="Gross sales" value={fmt(totals.gross)} />
-            <Row label="Platform fee" value={`−${fmt(totals.platformFee)}`} negative />
-            <Row label="Payment processing" value={`−${fmt(totals.processingFee)}`} negative />
-            <Row label="Shipping / labels" value={`−${fmt(totals.shipping)}`} negative />
-            <Row label="Promotions" value={`−${fmt(totals.promo)}`} negative />
-            <Row label="Refunds" value={`−${fmt(totals.refund)}`} negative />
-            <Row label="Negative balance recovery" value={`−${fmt(totals.recovery)}`} negative />
-            <Row label="Net earnings" value={fmt(totals.net)} primary />
+            <Row label={tx("Gross sales")} value={fmt(totals.gross)} />
+            <Row label={tx("Platform fee")} value={`−${fmt(totals.platformFee)}`} negative />
+            <Row label={tx("Payment processing")} value={`−${fmt(totals.processingFee)}`} negative />
+            <Row label={tx("Shipping / labels")} value={`−${fmt(totals.shipping)}`} negative />
+            <Row label={tx("Promotions")} value={`−${fmt(totals.promo)}`} negative />
+            <Row label={tx("Refunds")} value={`−${fmt(totals.refund)}`} negative />
+            <Row label={tx("Negative balance recovery")} value={`−${fmt(totals.recovery)}`} negative />
+            <Row label={tx("Net earnings")} value={fmt(totals.net)} primary />
             <p className="px-1 pt-1 text-[11px] text-muted-foreground">
-              Live sales: buyer and seller each cover 50% of Stripe processing (2.9% + $0.30). Marketplace sales: buyer covers it. Orders only move to <strong>Completed</strong> after delivery confirmation, the {COMPLETION_WINDOW_DAYS}-day refund window closes, and no active claims remain.
+              {tx("Processing uses each order's recorded fee whenever available; it is not re-estimated for this dashboard. Release still depends on genuine delivery, the four-hour hold, trust-tier share, reserves and open claims. Orders move to")} <strong>{tx("Completed")}</strong> {tx("after the")} {COMPLETION_WINDOW_DAYS}{tx("-day refund window closes and no active claims remain.")}
             </p>
           </div>
         </div>
@@ -491,37 +517,37 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
       {/* ORDERS — active orders with lifecycle */}
       {tab === "orders" && (
         <div className="space-y-1.5">
-          {breakdowns.length === 0 && <p className="text-xs text-muted-foreground">No sales yet.</p>}
+          {breakdowns.length === 0 && <p className="text-xs text-muted-foreground">{tx("No sales yet.")}</p>}
           {breakdowns.map(({ order, ...b }) => {
             const isOpen = openOrder === order.id;
             const lc = getLifecycle(order);
             return (
               <div key={order.id} className="rounded-xl bg-card text-xs">
-                <button onClick={() => setOpenOrder(isOpen ? null : order.id)} className="flex w-full items-center justify-between gap-2 p-3">
+                <button data-inspection-safe onClick={() => setOpenOrder(isOpen ? null : order.id)} className="flex w-full items-center justify-between gap-2 p-3">
                   <div className="min-w-0 flex-1 text-left">
                     <p className="truncate font-bold">{order.title}</p>
                     <p className="truncate text-[11px] text-muted-foreground">
                       @{buyerNames[order.buyer_id]?.u ?? "buyer"} · {new Date(order.created_at).toLocaleDateString()}
                     </p>
-                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{lc}</span>
+                    <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{tx(lc)}</span>
                   </div>
                   <div className="text-right">
                     <p className="font-bold text-primary">{fmt(b.net)}</p>
-                    <p className="text-[10px] text-muted-foreground">Net</p>
+                    <p className="text-[10px] text-muted-foreground">{tx("Net")}</p>
                   </div>
                   <ChevronRight className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`} />
                 </button>
                 {isOpen && (
                   <div className="space-y-1 border-t border-border px-3 py-2">
-                    <Row small label="Gross" value={fmt(b.gross)} />
-                    <Row small label="Platform fee" value={`−${fmt(b.platformFee)}`} negative />
-                    <Row small label="Processing" value={`−${fmt(b.processingFee)}`} negative />
-                    {b.shipping > 0 && <Row small label="Shipping" value={`−${fmt(b.shipping)}`} negative />}
-                    {b.promo > 0 && <Row small label="Promo" value={`−${fmt(b.promo)}`} negative />}
-                    {b.refund > 0 && <Row small label="Refund" value={`−${fmt(b.refund)}`} negative />}
-                    {b.recovery > 0 && <Row small label="Hold recovery" value={`−${fmt(b.recovery)}`} negative />}
-                    <Row small label="Total deductions" value={`−${fmt(b.totalDeductions)}`} negative />
-                    <Row small label="Net to you" value={fmt(b.net)} primary />
+                    <Row small label={tx("Gross")} value={fmt(b.gross)} />
+                    <Row small label={tx("Platform fee")} value={`−${fmt(b.platformFee)}`} negative />
+                    <Row small label={tx("Processing")} value={`−${fmt(b.processingFee)}`} negative />
+                    {b.shipping > 0 && <Row small label={tx("Shipping")} value={`−${fmt(b.shipping)}`} negative />}
+                    {b.promo > 0 && <Row small label={tx("Promo")} value={`−${fmt(b.promo)}`} negative />}
+                    {b.refund > 0 && <Row small label={tx("Refund")} value={`−${fmt(b.refund)}`} negative />}
+                    {b.recovery > 0 && <Row small label={tx("Hold recovery")} value={`−${fmt(b.recovery)}`} negative />}
+                    <Row small label={tx("Total deductions")} value={`−${fmt(b.totalDeductions)}`} negative />
+                    <Row small label={tx("Net to you")} value={fmt(b.net)} primary />
                   </div>
                 )}
               </div>
@@ -534,31 +560,31 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
       {tab === "archive" && (
         <div className="space-y-1.5">
           <p className="px-1 text-[11px] text-muted-foreground">
-            Cancelled, refunded, and awaiting-payment orders. Kept permanently for your records and excluded from Gross / Net totals.
+            {tx("Cancelled, refunded, and awaiting-payment orders. Kept permanently for your records and excluded from Gross / Net totals.")}
           </p>
-          {archivedOrders.length === 0 && <p className="text-xs text-muted-foreground">No archived orders.</p>}
+          {archivedOrders.length === 0 && <p className="text-xs text-muted-foreground">{tx("No archived orders.")}</p>}
           {archivedOrders.map((o) => {
             const lc = getLifecycle(o);
             const gross = Number(o.amount || 0);
             return (
-              <button key={o.id} onClick={() => setOpenOrder(o.id)} className="w-full rounded-xl bg-card p-3 text-left text-xs">
+              <button data-inspection-safe key={o.id} onClick={() => setOpenOrder(o.id)} className="w-full rounded-xl bg-card p-3 text-left text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-bold">{o.title}</p>
                     <p className="text-[11px] text-muted-foreground">
                       @{buyerNames[o.buyer_id]?.u ?? "buyer"} · {new Date(o.created_at).toLocaleString()}
-                      {o.refunded_at ? ` · refunded ${new Date(o.refunded_at).toLocaleDateString()}` : ""}
+                      {o.refunded_at ? ` · ${tx("refunded {{time}}", { time: new Date(o.refunded_at).toLocaleDateString() })}` : ""}
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{lc}</span>
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{tx(lc)}</span>
                     <p className="mt-1 text-[11px] font-bold">{fmt(gross)}</p>
                   </div>
                 </div>
                 {Number(o.refunded_amount || 0) > 0 && (
-                  <p className="mt-1 text-[11px] text-amber-300">Refunded {fmt(Number(o.refunded_amount))}</p>
+                  <p className="mt-1 text-[11px] text-amber-300">{tx("Refunded")} {fmt(Number(o.refunded_amount))}</p>
                 )}
-                <p className="mt-1 text-[10px] text-muted-foreground">Tap for full details{isStaff ? " (shipping address visible)" : ""}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{tx("Tap for full details")}{isStaff ? ` (${tx("shipping address visible")})` : ""}</p>
               </button>
             );
           })}
@@ -569,27 +595,27 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
       {tab === "history" && (
         <div className="space-y-1.5">
           {payouts.length === 0 && recoveries.length === 0 && (
-            <p className="text-xs text-muted-foreground">No payouts or deductions yet.</p>
+            <p className="text-xs text-muted-foreground">{tx("No payouts or deductions yet.")}</p>
           )}
           {payouts.map((p) => (
             <div key={p.id} className="rounded-xl bg-card p-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-bold">{fmt(p.amount_cents / 100)}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                   p.status === "completed" ? "bg-emerald-500/15 text-emerald-400"
                   : p.status === "failed" || p.status === "canceled" ? "bg-destructive/15 text-destructive"
                   : "bg-amber-500/15 text-amber-300"
-                }`}>{p.status}</span>
+                }`}>{tx(withdrawalLabel(p.status, p.sending))}</span>
               </div>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Requested {new Date(p.created_at).toLocaleString()}
-                {p.completed_at ? ` · completed ${new Date(p.completed_at).toLocaleString()}` : ""}
+                {tx("Requested")} {new Date(p.created_at).toLocaleString()}
+                {p.completed_at ? ` · ${tx("completed {{time}}", { time: new Date(p.completed_at).toLocaleString() })}` : ""}
               </p>
-              {p.failure_reason && <p className="mt-1 text-[11px] text-destructive">{p.failure_reason}</p>}
+              {p.failure_reason && <p className="mt-1 text-[11px] text-destructive">{memberErrorText(p.failure_reason)}</p>}
             </div>
           ))}
           {recoveries.length > 0 && (
-            <p className="px-1 pt-3 text-[11px] font-bold uppercase text-muted-foreground">Automatic deductions</p>
+            <p className="px-1 pt-3 text-[11px] font-bold uppercase text-muted-foreground">{tx("Automatic deductions")}</p>
           )}
           {recoveries.map((r) => (
             <div key={r.id} className="rounded-xl bg-card p-3 text-xs">
@@ -598,10 +624,10 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
                 <span className="text-muted-foreground">{new Date(r.created_at).toLocaleString()}</span>
               </div>
               <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] sm:grid-cols-4">
-                <div><span className="text-muted-foreground">Earned</span><div className="font-bold">{fmt(r.gross_cents/100)}</div></div>
-                <div><span className="text-muted-foreground">Deducted</span><div className="font-bold text-destructive">−{fmt(r.deducted_cents/100)}</div></div>
-                <div><span className="text-muted-foreground">Released</span><div className="font-bold text-emerald-500">{fmt(r.net_released_cents/100)}</div></div>
-                <div><span className="text-muted-foreground">Still owed</span><div className="font-bold">{fmt(r.remaining_owed_cents/100)}</div></div>
+                <div><span className="text-muted-foreground">{tx("Earned")}</span><div className="font-bold">{fmt(r.gross_cents/100)}</div></div>
+                <div><span className="text-muted-foreground">{tx("Deducted")}</span><div className="font-bold text-destructive">−{fmt(r.deducted_cents/100)}</div></div>
+                <div><span className="text-muted-foreground">{tx("Released")}</span><div className="font-bold text-emerald-500">{fmt(r.net_released_cents/100)}</div></div>
+                <div><span className="text-muted-foreground">{tx("Still owed")}</span><div className="font-bold">{fmt(r.remaining_owed_cents/100)}</div></div>
               </div>
             </div>
           ))}
@@ -666,7 +692,7 @@ function CategoryCard({
     : tone === "amber" ? "text-amber-300"
     : accent === "primary" ? "text-primary" : "";
   return (
-    <button onClick={() => onClick(k)}
+    <button data-inspection-safe onClick={() => onClick(k)}
       className="group flex flex-col rounded-xl bg-card p-3 text-left transition hover:bg-card/80">
       <div className="flex items-center gap-1.5 text-[10px] uppercase text-muted-foreground">
         {icon}<span className="truncate">{label}</span>
@@ -674,7 +700,7 @@ function CategoryCard({
       <p className={`mt-1 text-lg font-bold ${valueColor}`}>{value}</p>
       <p className="text-[10px] text-muted-foreground line-clamp-1">{hint}</p>
       {count != null && count > 0 && (
-        <p className="mt-1 text-[10px] font-bold text-primary">{count} order{count === 1 ? "" : "s"} →</p>
+        <p className="mt-1 text-[10px] font-bold text-primary">{count === 1 ? tx("One order") : tx("{{count}} orders", { count })} →</p>
       )}
     </button>
   );
@@ -725,19 +751,19 @@ function CategoryDrillModal({
     <Dialog open={!!category} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{CATEGORY_LABELS[category]}</DialogTitle>
+          <DialogTitle>{tx(CATEGORY_LABELS[category])}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="rounded-xl bg-muted/40 p-3">
             <p className="text-2xl font-bold">{fmt(bucket.value)}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{CATEGORY_EXPLAINER[category]}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{tx(CATEGORY_EXPLAINER[category])}</p>
           </div>
           {balanceOnly ? (
             <p className="text-xs text-muted-foreground">
-              This balance reflects platform-wide ledger state. Individual orders contributing to it appear in the <strong>Orders</strong> and <strong>Archive</strong> tabs.
+              {tx("This balance reflects platform-wide ledger state. Individual orders contributing to it appear in the")} <strong>{tx("Orders")}</strong> {tx("and")} <strong>{tx("Archive")}</strong> {tx("tabs.")}
             </p>
           ) : bucket.orders.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Nothing here yet.</p>
+            <p className="text-xs text-muted-foreground">{tx("Nothing here yet.")}</p>
           ) : (
             <ul className="space-y-1.5">
               {bucket.orders.map((o) => {
@@ -746,7 +772,7 @@ function CategoryDrillModal({
                 const buyer = buyerNames[o.buyer_id];
                 return (
                   <li key={o.id}>
-                    <button onClick={() => onOpenOrder(o.id)}
+                    <button data-inspection-safe onClick={() => onOpenOrder(o.id)}
                       className="flex w-full items-center justify-between gap-2 rounded-xl bg-card p-3 text-left text-xs hover:bg-card/80">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-bold">{o.title}</p>
@@ -759,9 +785,9 @@ function CategoryDrillModal({
                         </p>
                       </div>
                       <div className="text-right">
-                        <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{lc}</span>
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{tx(lc)}</span>
                         <p className="mt-1 text-xs font-bold">{fmt(Number(o.amount || 0))}</p>
-                        {b && <p className="text-[10px] text-muted-foreground">Net {fmt(b.net)}</p>}
+                        {b && <p className="text-[10px] text-muted-foreground">{tx("Net")} {fmt(b.net)}</p>}
                       </div>
                     </button>
                   </li>
@@ -798,19 +824,19 @@ function OrderDetailModal({
         </DialogHeader>
         <div className="space-y-3 text-xs">
           <div className="flex items-center gap-2">
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{lc}</span>
-            <span className="text-[10px] text-muted-foreground">Order #{order.id.slice(0, 8)}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${LIFECYCLE_COLORS[lc]}`}>{tx(lc)}</span>
+            <span className="text-[10px] text-muted-foreground">{tx("Order #")}{order.id.slice(0, 8)}</span>
           </div>
 
           <div className="rounded-xl bg-card p-3">
-            <p className="text-[10px] uppercase text-muted-foreground">Buyer</p>
+            <p className="text-[10px] uppercase text-muted-foreground">{tx("Buyer")}</p>
             <p className="font-bold">@{buyer?.u ?? "buyer"}</p>
             {buyer?.d && buyer.d !== buyer.u && <p className="text-[11px]">{buyer.d}</p>}
             <p className="text-[11px]">{order.ship_name || "—"}</p>
           </div>
 
           <div className="rounded-xl bg-card p-3">
-            <p className="text-[10px] uppercase text-muted-foreground">Shipping address</p>
+            <p className="text-[10px] uppercase text-muted-foreground">{tx("Shipping address")}</p>
             {!isStaff && !orderAddressOpenToSeller(order) ? (
               <p className="text-[11px] italic text-muted-foreground">{sellerAddressNote(order)}</p>
             ) : order.ship_address ? (
@@ -820,47 +846,47 @@ function OrderDetailModal({
                 {order.ship_country ? ` · ${order.ship_country}` : ""}
               </p>
             ) : (
-              <p className="text-[11px] italic text-muted-foreground">No address on file.</p>
+              <p className="text-[11px] italic text-muted-foreground">{tx("No address on file.")}</p>
             )}
           </div>
 
           {b && (
             <div className="space-y-1 rounded-xl bg-card p-3">
-              <p className="text-[10px] uppercase text-muted-foreground">Financial breakdown</p>
-              <Row small label="Gross" value={fmt(b.gross)} />
-              <Row small label="Platform fee" value={`−${fmt(b.platformFee)}`} negative />
-              <Row small label="Processing" value={`−${fmt(b.processingFee)}`} negative />
-              {b.shipping > 0 && <Row small label="Shipping" value={`−${fmt(b.shipping)}`} negative />}
-              {b.promo > 0 && <Row small label="Promo" value={`−${fmt(b.promo)}`} negative />}
-              {b.refund > 0 && <Row small label="Refund" value={`−${fmt(b.refund)}`} negative />}
-              {b.recovery > 0 && <Row small label="Hold recovery" value={`−${fmt(b.recovery)}`} negative />}
-              <Row small label="Net to you" value={fmt(b.net)} primary />
+              <p className="text-[10px] uppercase text-muted-foreground">{tx("Financial breakdown")}</p>
+              <Row small label={tx("Gross")} value={fmt(b.gross)} />
+              <Row small label={tx("Platform fee")} value={`−${fmt(b.platformFee)}`} negative />
+              <Row small label={tx("Processing")} value={`−${fmt(b.processingFee)}`} negative />
+              {b.shipping > 0 && <Row small label={tx("Shipping")} value={`−${fmt(b.shipping)}`} negative />}
+              {b.promo > 0 && <Row small label={tx("Promo")} value={`−${fmt(b.promo)}`} negative />}
+              {b.refund > 0 && <Row small label={tx("Refund")} value={`−${fmt(b.refund)}`} negative />}
+              {b.recovery > 0 && <Row small label={tx("Hold recovery")} value={`−${fmt(b.recovery)}`} negative />}
+              <Row small label={tx("Net to you")} value={fmt(b.net)} primary />
             </div>
           )}
 
           <div className="rounded-xl bg-card p-3">
-            <p className="text-[10px] uppercase text-muted-foreground">Timeline</p>
+            <p className="text-[10px] uppercase text-muted-foreground">{tx("Timeline")}</p>
             <ul className="mt-1 space-y-0.5 text-[11px]">
-              <li>Ordered: {new Date(order.created_at).toLocaleString()}</li>
-              {order.shipped_at && <li>Shipped: {new Date(order.shipped_at).toLocaleString()}</li>}
-              {order.delivered_at && <li>Delivered: {new Date(order.delivered_at).toLocaleString()}</li>}
-              {order.refunded_at && <li>Refunded: {new Date(order.refunded_at).toLocaleString()}</li>}
+              <li>{tx("Ordered:")} {new Date(order.created_at).toLocaleString()}</li>
+              {order.shipped_at && <li>{tx("Shipped:")} {new Date(order.shipped_at).toLocaleString()}</li>}
+              {order.delivered_at && <li>{tx("Delivered:")} {new Date(order.delivered_at).toLocaleString()}</li>}
+              {order.refunded_at && <li>{tx("Refunded:")} {new Date(order.refunded_at).toLocaleString()}</li>}
             </ul>
           </div>
 
           <div className="rounded-xl bg-muted/40 p-3 text-[11px] text-muted-foreground">
-            <p><strong>Payout eligibility:</strong>{" "}
-              {lc === "Completed" ? "Released to Available."
-                : lc === "Delivered" ? `Releases after the ${COMPLETION_WINDOW_DAYS}-day refund window closes.`
+            <p><strong>{tx("Payout eligibility:")}</strong>{" "}
+              {tx(lc === "Completed" ? "Completed after the refund window; availability still follows the authoritative withdrawal ledger."
+                : lc === "Delivered" ? "Release follows genuine delivery, the four-hour hold, trust-tier share, reserves and any open claims."
                 : lc === "Chargeback Open" || lc === "Admin Review" ? "Held until review resolves."
                 : lc === "Refund Approved" || lc === "Cancelled" ? "Not eligible — order reversed."
-                : "Held until delivery is confirmed."}
+                : "Held until delivery is confirmed.")}
             </p>
           </div>
 
-          <button onClick={onClose}
+          <button data-inspection-safe onClick={onClose}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-muted px-4 py-2 text-xs font-bold">
-            <X className="h-3 w-3" /> Close
+            <X className="h-3 w-3" /> {tx("Close")}
           </button>
         </div>
       </DialogContent>

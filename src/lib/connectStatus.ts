@@ -84,3 +84,11 @@ export async function saveConnectSnapshot(admin: AdminLike, env: ConnectEnv, acc
   }
   return { sellerId, ...snap };
 }
+
+/** UI readiness uses the same provider snapshot on initial load and refresh. */
+export function sellerReadinessMatchesViewer(state: { userId: string } | null, userId: string): boolean {
+  return state?.userId === userId;
+}
+export function sellerConnectReady(status: { charges_enabled?: boolean | null; payouts_enabled?: boolean | null; details_submitted?: boolean | null; transfers_active?: boolean | null; environment?: string } | null | undefined): boolean {
+  return !!status && status.charges_enabled === true && status.payouts_enabled === true && status.details_submitted === true && (status.environment === "test" ? status.transfers_active === true : status.transfers_active !== false);
+}

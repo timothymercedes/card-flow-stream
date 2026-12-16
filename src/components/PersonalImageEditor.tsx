@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Loader2, Monitor, Smartphone, Trash2 } from 'lucide-react';
@@ -150,10 +151,10 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
     <div aria-label={`${label} preview`} className="space-y-2">
       <p className="text-sm font-semibold">Preview</p>
       {mode === 'avatar'
-        ? <div className="flex items-center gap-4">{[96, 56, 32].map(size => <span key={size} className="block shrink-0 overflow-hidden rounded-full bg-muted" style={{ width: size, height: size }}>{preview && <img src={preview} alt={size === 96 ? 'Profile picture preview' : ''} className="h-full w-full object-cover" />}</span>)}<span className="text-xs text-muted-foreground">How it looks on your profile, posts and comments.</span></div>
+        ? <div className="flex items-center gap-4">{[96, 56, 32].map(size => <span key={size} className="block shrink-0 overflow-hidden rounded-full bg-muted" style={{ width: size, height: size }}>{preview && <StorageImage src={preview} alt={size === 96 ? 'Profile picture preview' : ''} className="h-full w-full object-cover" />}</span>)}<span className="text-xs text-muted-foreground">How it looks on your profile, posts and comments.</span></div>
         : <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <figure className="min-w-0"><div className="overflow-hidden rounded-md bg-muted" style={{ aspectRatio: look === 'compact' ? 6.5 : look === 'centered' ? 3.7 : 4.5 }}>{preview && <img src={preview} alt="Desktop cover preview" className="h-full w-full object-cover" style={{ objectPosition: `50% ${focal}%` }} />}</div><figcaption className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Monitor className="size-3.5" />Desktop</figcaption></figure>
-            <figure className="min-w-0"><div className="overflow-hidden rounded-md bg-muted" style={{ aspectRatio: look === 'compact' ? 2.4 : look === 'centered' ? 1.57 : 1.8 }}>{preview && <img src={preview} alt="Phone cover preview" className="h-full w-full object-cover" style={{ objectPosition: `50% ${focal}%` }} />}</div><figcaption className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Smartphone className="size-3.5" />Phone</figcaption></figure>
+            <figure className="min-w-0"><div className="overflow-hidden rounded-md bg-muted" style={{ aspectRatio: look === 'compact' ? 6.5 : look === 'centered' ? 3.7 : 4.5 }}>{preview && <StorageImage src={preview} alt="Desktop cover preview" className="h-full w-full object-cover" style={{ objectPosition: `50% ${focal}%` }} />}</div><figcaption className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Monitor className="size-3.5" />Desktop</figcaption></figure>
+            <figure className="min-w-0"><div className="overflow-hidden rounded-md bg-muted" style={{ aspectRatio: look === 'compact' ? 2.4 : look === 'centered' ? 1.57 : 1.8 }}>{preview && <StorageImage src={preview} alt="Phone cover preview" className="h-full w-full object-cover" style={{ objectPosition: `50% ${focal}%` }} />}</div><figcaption className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Smartphone className="size-3.5" />Phone</figcaption></figure>
           </div>}
     </div>
     {error && confirmRemove && <p role="alert" className="text-sm text-destructive">{error}</p>}

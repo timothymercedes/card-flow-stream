@@ -1,3 +1,15 @@
+# Current Critical Launch closure — Dec 12, 17:39 UTC
+- [x] Fee cap/company absorption; eligible VIP credit funding engine; Marketplace browser/lifecycle; live failed-payment/concurrency; Bazaar after-sale; dispute/appeal/chargeback repairs; seven-language core cart; staff shifts; loaded safe concurrency. See docs/development/launch-readiness-status.md for actual evidence and limits.
+- [ ] Internal unfinished acceptance: dispute 48-hour windows; VIP automatic post-credit clawback/genuine funding; full checkout/staff localization; CJ taxed browser cart/fulfillment; actual media/reconnect; saved/social/idle/staff-role coverage and international/parcel permutations. Not Owner decisions, not labelled complete.
+- [ ] External gates: legal tax/surcharge/holding limits, reachable matched team webhooks, published carrier verification, Express controls, authorized inbox/OAuth/device/build checks and main security scan. Separate approval for $9.50 correction, acceptance/publication/activation.
+- [x] Reproducible release order and inventory recorded; no merge, publication or production change. 76 check rows: 53 pass / 10 partial / 1 fail / 10 blocked / 2 untested / 0 production-ready. Requested 18-category view: 2 complete / 14 partial / 1 failed / 1 blocked.
+
+# Current Founder Program draft work
+- [x] Isolated Founder structure, allocation/state/ledger rehearsal, Owner screens and guarded member dashboard.
+- [x] Actual Owner PDF/XLSX/CSV downloads, saved report integrity/retrieval and limited access/mobile checks.
+- [ ] Launch blocked: legal/tax/funding/provider approvals; complete seller-verification qualification, effective-dated policies, retrospective replay proof, realtime/global search/frame/member exports and full operational acceptance. Detailed scope and evidence remain in docs/development/checklist.md and founding-member-plan.md.
+- Program stays OFF. No acceptance, publication, real money or production migration authorized.
+
 - [x] Earnings release connected to shipping holds, recoveries, dispute outcomes and returns (isolated, 82 checks); Shipping Reserve team test records (seed-check 7); saved-item trade and auction-ending alerts (60 checks). Not live.
 - [ ] Next: Local Pickup seven languages, Home row of nearby items, safe-exchange map, wallet credit on Live bids; then run team-test-seed.sql in the team copy once 12 paid test orders exist.
 - [x] Shipping Reserve dashboard in Owner Finance + isolated shipping-reserve package (37 checks); holds during dispute time and shipping-only offsets in shipping-shortfall-recovery (66 checks). Not live; awaits team test project and Owner approval.
@@ -18,6 +30,8 @@ Credit limit: up to 50 more from 116 (pause near 66; 72.9 left Dec 10 20:30 UTC)
 - [x] Owner confirmed Dec 10: switching off blocks new pickups only; already-paid pickups finish normally. Handover codes last 15 minutes and are renewable by the buyer.
 - [x] Dec 10 23:41 UTC Owner settings recorded (docs/development/unified-master-continuation-dec10-2341.md): check-in 15 minutes early, renewed code replaces the old one (rehearsal now 185 checks), staff-approved extra reschedules, ID reverification triggers, pickup tax rules.
 - [x] Dec 11 00:30 UTC (Owner released the whole balance Dec 10 23:53): staff-approved reschedules, ID reverification, private pickup places, listing pickup choice, Explore Nearby, meeting place + address-level tax fixed before payment, reminders and overdue sweep, 16 simultaneous-request runs, Marketplace + Live regression on a copy of the live structure. Seller debt now recovered from available earnings and withdrawals wait until it is cleared (third replaced live step: the withdrawal rule). Rehearsal 271 checks + regression 12. Screens: places and listing choice in Pickup Sales, Explore Nearby, staff reschedule / new-ID-check controls. NOT applied live; signed-in screens still not clicked through.
+- [x] Dec 12 (Critical Launch Readiness draft only): payout control built and tested (50 rules checks, 11 genuine test-mode checks), Owner Withdrawal Monitoring page, auditable "never sent" correction rehearsed, live change plan and security release review written (release-candidates/payout-control/README.md). Nothing applied to the app.
+- [ ] Waiting on the Owner: confirm Express Dashboard payout features are off for sellers; decide how kept-back earnings are treated within the provider's holding limit; approve the live change plan; final approval of the $9.50 correction; create the team test copy (Remix) and decide how this draft's work reaches it; store STRIPE_TEST_PUBLISHABLE_KEY.
 - [ ] Owner informed Dec 11: today's live withdrawal rule does not subtract withdrawals still in progress (two requests can each pass); fix offered, not built.
 - [ ] Next, in order: refunds calling the wallet/penalty steps, pickup checkout screens + wallet credit at checkout and Live bids, timed safety check-ins with six answers, Shipping Reserve reconciliation, refresh the live-structure snapshot (Dec 5) for regression, seven languages for the pickup pages, menu links (after activation), remaining registry items.
 - [ ] Waiting on the Owner: liveness provider; switching on Stripe Tax (paid) with registrations and the accountant's confirmation for in-person sales; a source for ZIP/city search.
@@ -1289,4 +1303,30 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Personalization window extended with departments, card categories, sports leagues, franchises and buy/sell/trade intent; existing account fields synchronize choices, unrelated interests survive, and title-led interests guide Recommended For You. Signed-in save/readback checked on the authorized test account, then its original choices were restored.
 - [ ] Platform-wide launch readiness audit (docs/development/launch-readiness-audit-directive.md) — waits on the Owner's go-ahead.
 
+## Critical Launch Readiness (isolated draft, Dec 12 2026)
+- [x] Seller approval notice fault reproduced, repaired and regression-tested in the draft (40 checks)
+- [ ] Apply the seller approval repair to the live app — waits on Owner approval
+- [ ] Scenarios for the six repaired-but-untested notice steps
+- [x] Stripe test settlement on the draft's own data: live-show and Marketplace cart orders settled by genuine signed provider events, label, simulated carrier scans, delivery +4h and app refund verified (scripts/live-sale-test)
+- [ ] Phases 1-6 and the Owner-only Launch Readiness page — wait on credit authorization (balance below the pause point)
+- [x] Dec 12: repaired — label purchase for unpaid orders, duplicate refund notice, test checkout not recognising test sellers, test orders missing seller-paid processing, test payments not refundable
+- [ ] Refunding one item of a multi-item payment refunds the whole payment (reproduced in test mode) — needs Owner go-ahead for per-order refund allocation; commission also stays recorded after a full refund
+- [ ] Owner steps: store STRIPE_TEST_PUBLISHABLE_KEY; replace the Shippo test key with the live key when real labels should start; set the Stripe public business name and statement name to PullBid Live (buyers currently see the Owner's personal name)
+- [ ] Still untested: Buy Now from a listing, offers, live bidding to automatic charge, PB Hub, PB Bazaar, PB Trade, Local Pickup paid run, sign-in emails, native apps, live video, load
+
+- Dec 12 evening: fee rule corrected (no counter); Live Smart Checkout wired to real test holds (off for real payments); dispute 48-hour periods; VIP automatic take-back; address-protection bridge. Open: live CJ quotes in a Bazaar cart, sold-item cart update on screen, remaining translations, real media, provider-delivered notices (needs team copy).
+
+## Main version changes brought into this draft (Dec 15 2026)
 - [x] Profile/Home release: exact seven-file repair applied to main; 2,805 regression tests passed (9 skipped), plus signed-in desktop/phone checks (large-camera preparation, invalid-file rejection, identity validation, Home order, Quick Access and personalization). Published Dec 12 2026 at 20:47 UTC (b89a0311); public site returned HTTP 200 and Home order/Quick Access passed desktop and phone checks. Published commit confirmed by platform; all ten drafts preserved.
+
+## Team Testing consolidation (Dec 15 2026, this draft only)
+- [x] 78 Team Testing database changes reviewed one by one; 69 brought in as one proven change (0232), 9 test-only left out
+- [x] PB Hub launch switch starts closed (Owner answer Dec 15)
+- [x] App files brought in and building; full test run (3,299 passed); nine signed-in screens opened
+- [ ] Owner inspects the draft preview before anything is accepted or published
+- [x] Draft (Dec 11 2026): seller launch promotion strip above the navigation and its terms page; hidden until the promotion and real seller sales are both on. Open (needs Owner approval): Owner Portal control for wording, schedule and on/off, which needs a new database record.
+- [x] Draft (Dec 12 2026): launch promotion items 2-8 (migrations 0201-0202): eligibility at activation, linked-account history, hold-then-use on payment, payment-time 14-day test, scope incl. Vault offers (Owner answer), proportional refunds. Offer stays off.
+- [ ] Founding Member campaign (Dec 12 2026): rules + 17 tests built (src/lib/foundingMember.ts); plan in docs/development/founding-member-plan.md waits on the Owner's approval of records, attribution order, verification level, cap handling and budget before any database or money work; then rehearsal, dashboard, counter, terms, badge, Owner controls.
+- [x] Smart Welcome and Daily Inspiration brought into the consolidated draft's Home heading (Dec 15 2026). The premium draft's separate Light/Dark setting was NOT brought in: this draft already has the newer Dark/Light/Auto theme in Appearance, and two theme systems would conflict; Owner informed.
+- [ ] At the approved release, after publishing: create the five-minute schedule for /api/public/hooks/live-tracking-sync (288 runs a day) and confirm the carrier service is in live mode on pullbidlive.com/admin/shipping-health.
+- [ ] Owner decision: PB Bazaar "CJ only" versus the Shopify catalogue sync (every 3 hours) and Shopify items at checkout that exist today.

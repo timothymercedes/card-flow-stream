@@ -1,7 +1,7 @@
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Bell, BellRing, Check, ChevronDown, ChevronUp, Settings2, ShieldCheck, Trash2 } from "lucide-react";
+import { Bell, BellRing, Check, ChevronDown, ChevronUp, Settings2, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { DoNotDisturbCard } from "@/components/DoNotDisturbCard";
@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotifications } from "@/hooks/useNotifications";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
-import { filterNotices, groupNotices, isNoticeTab, NOTICE_TABS, noticeCategory, noticeClearable, type NoticeGroup, type NoticeTab } from "@/lib/notificationCenter";
+import { filterNotices, groupNotices, isNoticeTab, NOTICE_TABS, noticeCategory, type NoticeGroup, type NoticeTab } from "@/lib/notificationCenter";
 import { socialNotificationLink } from "@/lib/personalProfileLinks";
 import { noticeTarget } from "@/lib/notificationLinks";
-import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 export const Route = createFileRoute("/notifications")({
   validateSearch: (search: Record<string, unknown>): { tab?: NoticeTab } => isNoticeTab(search.tab) ? { tab: search.tab } : {},
@@ -36,7 +36,8 @@ function NotificationCenterPage() {
   const { tab = "all" } = Route.useSearch();
   const navigate = useNavigate();
   const personalLinks = usePersonalProfileLinks();
-  const { items, unreadCount, loading, loadingMore, hasMore, error, reload, loadMore, markRead, markAllRead, clearNotice } = useNotifications();
+  const { items, unreadCount, loading, loadingMore, hasMore, error, reload, loadMore, markRead, markAllRead, clearNotices, clearAll } = useNotifications();
+  const [confirmClear, setConfirmClear] = useState(false);
   const [preferences, setPreferences] = useState(false);
   const [busy, setBusy] = useState(false);
   const [prefsVersion, setPrefsVersion] = useState(0);
@@ -45,7 +46,7 @@ function NotificationCenterPage() {
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
-    try { await action(); } catch (cause) { toast.error(cause instanceof Error ? cause.message : tx("Please try again.")); }
+    try { await action(); } catch (cause) { toast.error(memberErrorText(cause)); }
     finally { setBusy(false); }
   }
 
@@ -61,8 +62,16 @@ function NotificationCenterPage() {
               <Settings2 className="mr-1.5 size-4" />{preferences ? tx("Back to notices") : tx("Preferences")}
             </Button>
             {!preferences && <Button size="sm" disabled={busy || loading || !!error || unreadCount === 0} onClick={() => void run(markAllRead)}>
-              <Check className="mr-1.5 size-4" />{tx("Mark all read")}
+              <Check className="mr-1.5 size-4" />{tx("Mark All as Read")}
             </Button>}
+            {!preferences && !confirmClear && <Button variant="outline" size="sm" disabled={busy || loading || !!error || items.length === 0} onClick={() => setConfirmClear(true)}>
+              <Trash2 className="mr-1.5 size-4" />{tx("Clear All")}
+            </Button>}
+            {!preferences && confirmClear && <span role="group" aria-label={tx("Clear all notifications?")} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-1 text-xs font-semibold">
+              {tx("Clear all notifications?")}
+              <Button size="sm" variant="destructive" disabled={busy} onClick={() => { setConfirmClear(false); void run(clearAll); }}>{tx("Clear All")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmClear(false)}>{tx("Cancel")}</Button>
+            </span>}
           </div>
         </header>
 
@@ -92,7 +101,7 @@ function NotificationCenterPage() {
 
           <section className="mt-3 flex items-start gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-            <p>{tx("Essential security, account and transaction notices stay available. Only read, nonessential Social and Live notices can be cleared.")}</p>
+            <p>{tx("Clearing a notice only removes it from this list. Your orders, payments, disputes, security records and conversations are never deleted and stay in their own sections.")}</p>
           </section>
 
           <div className="mt-4" aria-live="polite">
@@ -100,7 +109,7 @@ function NotificationCenterPage() {
             {loading ? <p role="status" className="pb-panel p-8 text-center text-sm text-muted-foreground">{tx("Loading your notifications…")}</p>
                 : groups.length === 0 && !error ? <div className="pb-panel p-10 text-center"><Bell className="mx-auto size-8 text-muted-foreground" /><h2 className="mt-3 font-bold">{hasMore ? tx("No matching notices in the loaded history.") : tab === "unread" ? tx("You’re all caught up") : tx("No {{label}} notices", { label: tx(NOTICE_TABS.find((entry) => entry.key === tab)?.label ?? "") })}</h2><p className="mt-1 text-sm text-muted-foreground">{tx("New activity will appear here automatically.")}</p></div>
                   : <div className="space-y-2">{groups.map((group) => <NoticeCard key={group.key} group={group} personalLinks={personalLinks} disabled={busy}
-                    onRead={(ids) => void run(() => markRead(ids))} onClear={(id) => void run(() => clearNotice(id))} />)}</div>}
+                    onRead={(ids) => void run(() => markRead(ids))} onClear={(ids) => void run(() => clearNotices(ids))} />)}</div>}
             {hasMore && <div className="mt-5 flex flex-col items-center gap-2"><p className="text-xs text-muted-foreground">{tx("{{count}} loaded notices", { count: items.length })}</p><AutoLoadMore hasMore={hasMore} loading={loadingMore || loading} onLoad={() => loadMore()} label={tx("Loading older notices…")} /></div>}
           </div>
         </> : <p role="status" className="pb-panel mt-5 p-8 text-center text-sm text-muted-foreground">{tx("Opening your Notification Center…")}</p>}
@@ -114,7 +123,7 @@ function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
   personalLinks: boolean;
   disabled: boolean;
   onRead: (ids: string[]) => void;
-  onClear: (id: string) => void;
+  onClear: (ids: string[]) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const latest = group.latest;
@@ -138,14 +147,14 @@ function NoticeCard({ group, personalLinks, disabled, onRead, onClear }: {
       </div>
       <div className="flex shrink-0 flex-col gap-1">
         {hasUnread && <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onRead(group.unreadIds)} aria-label={group.entries.length > 1 ? tx("Mark grouped notices as read") : tx("Mark notification as read")}><Check className="size-4" /><span className="hidden sm:inline">{tx("Read")}</span></Button>}
-        {group.entries.length === 1 && noticeClearable(latest) && <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onClear(latest.id)} aria-label={tx("Clear notification")}><Trash2 className="size-4" /></Button>}
+        <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onClear(group.entries.map((entry) => entry.id))} aria-label={group.entries.length > 1 ? tx("Dismiss grouped notices") : tx("Dismiss notification")}><X className="size-4" /></Button>
       </div>
     </div>
     {expanded && <ol className="border-t border-border bg-muted/20 px-4 py-1">{group.entries.slice(1).map((entry) => <li key={entry.id} className="flex items-start justify-between gap-3 border-b border-border/60 py-3 last:border-0">
       <div><p className="text-xs leading-snug">{entry.body}</p><TimeAgo iso={entry.created_at} className="mt-1 block text-[10px] text-muted-foreground" /></div>
       <div className="flex shrink-0 gap-1">
         {!entry.read && <Button variant="ghost" size="icon" disabled={disabled} onClick={() => onRead([entry.id])} aria-label={tx("Mark earlier notification as read")}><Check className="size-3.5" /></Button>}
-        {noticeClearable(entry) && <Button variant="ghost" size="icon" disabled={disabled} onClick={() => onClear(entry.id)} aria-label={tx("Clear earlier notification")}><Trash2 className="size-3.5" /></Button>}
+        <Button variant="ghost" size="icon" disabled={disabled} onClick={() => onClear([entry.id])} aria-label={tx("Dismiss earlier notification")}><X className="size-3.5" /></Button>
       </div>
     </li>)}</ol>}
   </article>;

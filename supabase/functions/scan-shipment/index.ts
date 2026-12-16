@@ -84,6 +84,9 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch {}
   const { image } = body || {};
   if (!image || typeof image !== "string") return jsonResp({ error: "Missing image" }, 400);
+  if (!/^data:image\/(png|jpe?g|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 12_000_000) {
+    return jsonResp({ error: "Take or upload a photo in the app" }, 400);
+  }
 
   try {
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

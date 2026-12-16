@@ -15,13 +15,20 @@ export function useGroupInbox(userId: string | undefined, channel: string) {
   const [state, setState] = useState<GroupInboxState>({ status: "loading", rows: [] });
   const latest = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reload = useCallback(async (fresh = true) => {
+  const retries = useRef(0);
+  const reload = useCallback(async (fresh = true): Promise<void> => {
     if (!userId) return;
     const run = ++latest.current;
     const key = `group-inbox:${userId}`;
     if (fresh) forgetRecent(key);
     // Every page redraws the frame that shows this count; the list read a moment ago is reused, live updates re-read.
     const r = await recentRead(key, 15_000, () => loadGroupInbox(groupDb));
+    // A failed read is never remembered, and is asked again shortly: a brief network or sign-in hiccup must not
+    // leave the member's groups missing from Chats (and their unread count at zero) until the next page visit.
+    if (r.status !== "ok") {
+      forgetRecent(key);
+      if (run === latest.current && retries.current < 3) { retries.current += 1; setTimeout(() => { if (run === latest.current) void reload(); }, 1_500 * retries.current); }
+    } else retries.current = 0;
     if (run !== latest.current) return;
     // This device now holds the waiting messages: record delivery (changes a row only when something new arrived).
     if (r.status === "ok" && (r.value ?? []).some((g) => g.status === "active")) void markGroupsDelivered(groupDb);

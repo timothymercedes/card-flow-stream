@@ -2,7 +2,7 @@
  * Hosted CJ catalog worker (runs from the scheduled server endpoint, no browser needed).
  * Fast stage: search + detail + one bulk inventory call per product; imports hidden DRAFTS whose
  * options stay "unverified" (inactive, review pending) until the existing per-product CJ recheck
- * confirms live US shipping and the $2 profit floor. Stage 2 (qualifyOne) re-checks live stock, a confirmed
+ * confirms live US shipping and the $3 profit floor. Stage 2 (qualifyOne) re-checks live stock, a confirmed
  * US shipping quote and the profit floor, activates only passing options and publishes the product when at
  * least one passes. Never orders, pays or refunds; publication stays invisible until the store is active.
  */
@@ -131,7 +131,7 @@ async function backfillOne(ctx: Ctx, productId: string): Promise<void> {
 
 const MAX_QUOTES = 12; // bounded CJ calls per product
 
-/** Stage 2: live CJ verification. Publishes only when >= 1 option has stock, confirmed US shipping and >= $2 net profit. */
+/** Stage 2: live CJ verification. Publishes only when >= 1 option has stock, confirmed US shipping and >= $3 net profit. */
 async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "hidden" | "skipped"> {
   const { db, cj } = ctx;
   const { data: p } = await db.from("bazaar_products").select("id,status").eq("id", productId).single();

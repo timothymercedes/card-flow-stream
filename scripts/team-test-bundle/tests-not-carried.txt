@@ -1,0 +1,16 @@
+# Test files not carried into the standalone bundle: each reads a file that stays in the main project.
+# They check rehearsal packages, earlier database change files or phone-app build files, none of which are needed to run the app.
+src/lib/finalLockdownMigration.test.ts
+src/lib/orderAddresses.test.ts
+src/lib/personalPhotoPrivacy.test.ts
+src/lib/pickupCenter.test.ts
+src/lib/secondSecurity.test.ts
+src/lib/securityEight.test.ts
+src/lib/securityFollowupMigration.test.ts
+src/lib/securityFour.test.ts
+src/lib/securitySix.test.ts
+src/lib/selectedSecurityFixes.test.ts
+src/lib/vehicleLock.test.ts
+src/test/gradingLookupPolicy.test.ts
+src/test/iosPushToken.test.ts
+src/test/iosSceneLifecycle.test.ts

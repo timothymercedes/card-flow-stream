@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useRealtimeChannel } from "@/lib/realtime";
-import { noticeClearable, type Notice } from "@/lib/notificationCenter";
+import type { Notice } from "@/lib/notificationCenter";
 import { createNotificationFeed, type NoticeFeedState } from "@/lib/notificationFeed";
 
 // General alerts exclude private/group messages, invitations, replies and reactions by destination.
@@ -27,10 +27,10 @@ export function useNotifications(limit = 200) {
     const current = createNotificationFeed(async (offset, size) => {
       const [rows, unread] = await Promise.all([
         supabase.from("notifications").select("id,type,body,link,read,created_at")
-          .eq("user_id", userId).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
+          .eq("user_id", userId).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
           .order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + size),
         offset === 0 ? supabase.from("notifications").select("id", { count: "exact", head: true })
-          .eq("user_id", userId).eq("read", false).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
+          .eq("user_id", userId).eq("read", false).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
           : Promise.resolve({ count: 0, error: null }),
       ]);
       if (rows.error || unread.error) throw new Error("Notification read failed");
@@ -72,19 +72,28 @@ export function useNotifications(limit = 200) {
     if (!userId) return;
     const current = feed.current;
     const { error } = await supabase.from("notifications").update({ read: true })
-      .eq("user_id", userId).eq("read", false).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS);
+      .eq("user_id", userId).eq("read", false).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS);
     if (error) throw new Error("Notices couldn’t be marked as read.");
     await current?.reload();
   }, [userId]);
-  const clearNotice = useCallback(async (id: string) => {
-    if (!userId) return;
-    const notice = state.items.find(item => item.id === id);
-    if (!notice || !noticeClearable(notice)) throw new Error("This notice must be kept available.");
+  // Clearing only takes a notice off the member's own notification screens: the row is kept (dismissed_at) and
+  // nothing it points at — orders, payments, disputes, security records, conversations — is changed.
+  const clearNotices = useCallback(async (ids: string[]) => {
+    if (!userId || ids.length === 0) return;
     const current = feed.current;
-    const { error } = await supabase.from("notifications").delete().eq("user_id", userId).eq("id", id);
+    const { error } = await supabase.from("notifications").update({ dismissed_at: new Date().toISOString(), read: true })
+      .eq("user_id", userId).is("dismissed_at", null).in("id", ids);
     if (error) throw new Error("The notice couldn’t be cleared.");
     await current?.reload();
-  }, [userId, state.items]);
+  }, [userId]);
+  const clearAll = useCallback(async () => {
+    if (!userId) return;
+    const current = feed.current;
+    const { error } = await supabase.from("notifications").update({ dismissed_at: new Date().toISOString(), read: true })
+      .eq("user_id", userId).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS);
+    if (error) throw new Error("Notices couldn’t be cleared.");
+    await current?.reload();
+  }, [userId]);
 
-  return { ...state, reload, loadMore, markRead, markAllRead, clearNotice };
+  return { ...state, reload, loadMore, markRead, markAllRead, clearNotices, clearAll };
 }

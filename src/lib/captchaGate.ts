@@ -46,3 +46,22 @@ export function captchaSubmission(i: { gate: CaptchaGate; token: string | null; 
 export function isCaptchaRefusal(message: string | undefined | null): boolean {
   return !!message && /captcha/i.test(message);
 }
+
+/** Hosts where the security check cannot run (the key works only on the real site): localhost and recognized Lovable previews. */
+export function isCaptchaExemptHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/:\d+$/, "");
+  if (h === "localhost" || h === "127.0.0.1") return true;
+  const first = h.split(".")[0] ?? "";
+  if (!/\.(lovable\.app|lovableproject\.com|lovableproject-dev\.com|gpt-eng\.com|gptengineer\.run)$/.test(h)) return false;
+  return /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(first)
+    || /^live--[0-9a-f-]{36}(?:-thr_[a-z0-9]+)?$/.test(first)
+    || /-dev\.lovable\.app$/.test(h)
+    || /lovableproject(-dev)?\.com$/.test(h);
+}
+
+/** Server rule for password-reset emails: "verify" the token, "skip" only where no check can run, else "refuse". */
+export function resetCaptchaRule(i: { configured: boolean; enforcedBySignInService: boolean; exemptHost: boolean; hasToken: boolean }): "verify" | "service" | "skip" | "refuse" {
+  if (!i.configured || i.exemptHost) return "skip";
+  if (i.enforcedBySignInService) return i.hasToken ? "service" : "refuse";
+  return i.hasToken ? "verify" : "refuse";
+}

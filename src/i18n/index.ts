@@ -1,6 +1,5 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
 
 import en from "./locales/en.json";
 import es from "./locales/es.json";
@@ -24,7 +23,6 @@ export type LangCode = (typeof SUPPORTED_LANGUAGES)[number]["code"];
 
 if (!i18n.isInitialized) {
   i18n
-    .use(LanguageDetector)
     .use(initReactI18next)
     .init({
       resources: {
@@ -36,17 +34,13 @@ if (!i18n.isInitialized) {
         ja: { translation: ja },
         zh: { translation: zh },
       },
+      // Stable hydration language; LanguageSync restores saved/browser preferences after mount.
       lng: "en",
       fallbackLng: "en",
       supportedLngs: SUPPORTED_LANGUAGES.map((l) => l.code),
       nonExplicitSupportedLngs: true,
       
       interpolation: { escapeValue: false },
-      detection: {
-        order: ["localStorage", "navigator"],
-        lookupLocalStorage: "pbl_lang",
-        caches: ["localStorage"],
-      },
       react: { useSuspense: false },
     });
 }

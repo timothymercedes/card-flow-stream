@@ -5,6 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { PageTitle, EmptyPanel } from "@/components/PageKit";
 import { Button } from "@/components/ui/button";
 import { ListingCard, useTrendingMarket } from "@/components/HomeRows";
+import { SellerBadge } from "@/components/SellerBadge";
 import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
 import { groupBySeller, promotedOrder } from "@/lib/homeRows";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
@@ -52,12 +53,9 @@ function TrendingPage() {
                 const seller = q.data?.sellers?.[g.sellerId], first = g.items[0];
                 return (
                   <section key={g.sellerId} className="pb-panel p-3 sm:p-4" data-testid="trending-seller">
-                    <div className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-                      <span className="block h-10 w-10 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">
-                        {seller?.avatar ? <img src={seller.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-bold">{(seller?.username ?? "?")[0]?.toUpperCase()}</span>}
-                      </span>
+                    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
                       <div className="min-w-0">
-                        {seller?.username ? <Link to="/seller/$username" params={{ username: seller.username }} className="block truncate text-sm font-bold text-primary">@{seller.username}</Link> : <p className="text-sm font-bold">{tx("A seller")}</p>}
+                        {seller?.username ? <SellerBadge sellerId={g.sellerId} username={seller.username} avatarUrl={seller.avatar ?? undefined} size="md" className="flex-wrap" /> : <p className="text-sm font-bold">{tx("A seller")}</p>}
                         <p className="text-xs text-muted-foreground">{g.items.length} {g.items.length === 1 ? tx("promoted item") : tx("promoted items")}</p>
                       </div>
                       {g.items.length > 1 && first && <PromoCountdown endsAt={first.boost_ends_at} prefix={tx("Next ends in")} />}

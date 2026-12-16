@@ -1,5 +1,7 @@
 // Server-only text messages through the Twilio connection. Nothing is sent, and nothing is claimed sent,
 // until a Twilio connection and a sending number are configured for this project.
+import { OUTBOUND_BLOCKED_REASON, outboundBlocked } from "@/lib/teamTestEnvironment";
+
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/twilio";
 
 export function smsConfigured(): boolean {
@@ -7,6 +9,7 @@ export function smsConfigured(): boolean {
 }
 
 export async function sendSms(to: string, body: string): Promise<{ sent: boolean; reason?: string }> {
+  if (outboundBlocked(process.env)) return { sent: false, reason: OUTBOUND_BLOCKED_REASON };
   if (!smsConfigured()) return { sent: false, reason: "not_configured" };
   if (!/^\+[1-9]\d{7,14}$/.test(to)) return { sent: false, reason: "invalid_number" };
   const res = await fetch(`${GATEWAY_URL}/Messages.json`, {

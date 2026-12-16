@@ -72,7 +72,8 @@ export function disableTutorialMode() {
 }
 
 export function useTutorialMode(): boolean {
-  const [on, setOn] = useState(() => isTutorialMode());
+  // Browser-only review flags activate after hydration; SSR and the first client render both stay off.
+  const [on, setOn] = useState(false);
   useEffect(() => {
     const check = () => setOn(isTutorialMode());
     check();

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertStaffCodeUnlocked } from "./staffCode.server";
 
 // Card catalog/price reads for signed-in members. The underlying catalog tables
 // are staff-only in the database, so members read them only through these
@@ -23,9 +24,15 @@ export const searchTcgCatalog = createServerFn({ method: "GET" })
       })
       .parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!data.name && !data.cleanName) return [];
+    // Card identity (name, set, number, rarity, image) is for every member; the
+    // staff-only price columns go only to a current Owner/Admin.
+    const roles = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId);
+    const unlocked = await context.supabase.rpc("staff_code_unlocked");
+    const active = await context.supabase.rpc("security_actor_active");
+    const staff = !roles.error && !unlocked.error && unlocked.data === true && !active.error && active.data === true && (roles.data ?? []).some((r: { role: string }) => r.role === "owner" || r.role === "admin");
     let q = supabaseAdmin
       .from("tcg_prices")
       .select("tcgplayer_product_id, name, set_name, number, rarity, image_url, market_price, low_price, mid_price")
@@ -41,7 +48,7 @@ export const searchTcgCatalog = createServerFn({ method: "GET" })
       console.error("[catalog] tcg search failed", error.message);
       return [];
     }
-    return rows ?? [];
+    return (rows ?? []).map((r) => (staff ? r : { ...r, market_price: null, low_price: null, mid_price: null }));
   });
 
 const historyKey = (name: string, set?: string | null, number?: string | null) =>
@@ -56,6 +63,11 @@ export const getCardPriceHistory = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     type P = { captured_at: string; market_price: number | null };
     const empty = { direct: [] as P[], fallback: [] as P[] };
+    const active = await context.supabase.rpc("security_actor_active");
+    if (active.error || active.data !== true) return empty;
+    const staffChecks = await Promise.all((["owner", "admin"] as const).map(role => context.supabase.rpc("has_role", { _user_id: context.userId, _role: role })));
+    if (staffChecks.some(result => result.error) || !staffChecks.some(result => result.data)) return empty;
+    await assertStaffCodeUnlocked(context.supabase);
     const { data: card } = await context.supabase
       .from("vault_cards")
       .select("id, name, tcg_set, tcg_number, card_identity_id")

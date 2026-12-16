@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadStripe } from "@stripe/stripe-js";
+import { buildCheckoutEnvironment, checkoutStripeJs } from "@/lib/checkoutStripeJs";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { useServerFn } from "@tanstack/react-start";
 import { Rocket, Clock } from "lucide-react";
@@ -10,7 +10,8 @@ import { startPaidBoostCheckout } from "@/lib/listingBoosts.functions";
 import { boostErrorMessage } from "@/lib/listingBoosts";
 
 const token = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN as string | undefined;
-const stripePromise = token ? loadStripe(token) : null;
+const checkoutEnv = buildCheckoutEnvironment();
+const stripePromise = typeof window !== "undefined" && checkoutEnv ? checkoutStripeJs(checkoutEnv).catch(() => null) : null;
 type Pkg = { key: string; hours: number; cents: number };
 
 function left(iso: string) {

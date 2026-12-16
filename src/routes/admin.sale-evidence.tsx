@@ -1,3 +1,4 @@
+import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -98,7 +99,7 @@ function Media({ id, kind }: { id: string; kind: "photo" | "video" }) {
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   async function show() { setState("loading"); const b = await fetchEvidenceBlob(id); if (!b) return setState("failed"); setUrl(URL.createObjectURL(b)); setState("idle"); }
-  if (url) return kind === "photo" ? <img src={url} alt="Sale evidence" className="mt-2 max-h-80 rounded-lg object-contain" /> : <video src={url} controls playsInline className="mt-2 max-h-80 w-full rounded-lg bg-black" />;
+  if (url) return kind === "photo" ? <StorageImage src={url} alt="Sale evidence" className="mt-2 max-h-80 rounded-lg object-contain" /> : <StorageVideo src={url} controls playsInline className="mt-2 max-h-80 w-full rounded-lg bg-black" />;
   return <button onClick={show} className="mt-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-semibold">{state === "loading" ? "Loading…" : state === "failed" ? "Unavailable — try again" : kind === "photo" ? "View photo" : "Play clip"}</button>;
 }
 

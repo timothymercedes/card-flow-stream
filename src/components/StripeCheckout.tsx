@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { loadStripe } from "@stripe/stripe-js";
+import { useCheckoutEnvironment, checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import type { Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { useServerFn } from "@tanstack/react-start";
 import { createMarketplaceCheckout } from "@/lib/stripe-connect.functions";
-import { paymentEnvironment } from "@/lib/paymentConfirmation";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { Loader2 } from "lucide-react";
 import { BuyerDeliveryChoices } from "@/components/BuyerDeliveryChoices";
 import { Button } from "@/components/ui/button";
 import type { DeliverySelection, DeliveryOption } from "@/lib/buyerDelivery";
 import { chargeTotalCents, type ChargeLine } from "@/lib/checkoutBreakdown";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 interface Props {
   sellerId: string;
@@ -19,26 +20,29 @@ interface Props {
   onSuccess?: (paymentIntentId: string) => void;
   returnUrl?: string;
 }
-const token = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN;
-const stripePromise = token ? loadStripe(token) : null;
 
 export function StripeCheckout(props: Props) {
+  useTxLanguage();
   const create = useServerFn(createMarketplaceCheckout);
+  const environment = useCheckoutEnvironment();
+  const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
+  useEffect(() => {
+    setStripePromise(environment ? checkoutStripeJs(environment).catch(() => null) : null);
+  }, [environment]);
   const [secret, setSecret] = useState<string>();
   const [error, setError] = useState<string>();
   const [lines, setLines] = useState<ChargeLine[]>();
   const [version, setVersion] = useState(0);
   const [delivery, setDelivery] = useState<{ selection: DeliverySelection | null; option: DeliveryOption | null } | null>(null);
   const ids = (props.orderIds ?? (props.orderId ? [props.orderId] : [])).join(",");
-  const testDelivery = token?.startsWith("pk_test_") === true;
+  const testDelivery = environment === "sandbox";
   useEffect(() => { setDelivery(null); }, [ids, props.sellerId]);
   useEffect(() => {
     let cancelled = false;
     setSecret(undefined); setError(undefined); setLines(undefined);
-    if (testDelivery && !delivery) return;
+    if (!environment || (testDelivery && !delivery)) return;
     void (async () => {
       try {
-        const environment = paymentEnvironment(token);
         const result = await create({ data: {
           sellerId: props.sellerId, orderIds: ids.split(",").filter(Boolean),
           environment,
@@ -51,20 +55,20 @@ export function StripeCheckout(props: Props) {
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : "Unable to start checkout"); }
     })();
     return () => { cancelled = true; };
-  }, [props.sellerId, ids, create, version, delivery, testDelivery]);
+  }, [props.sellerId, ids, create, version, delivery, testDelivery, environment]);
   if (testDelivery && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} onContinue={(selection, option) => setDelivery({ selection, option })} />;
   return <div className="space-y-4">
-    {delivery?.option && <div className="flex items-start justify-between gap-2 border-b border-border pb-3"><div className="min-w-0 text-sm"><p className="font-medium">{delivery.option.label}</p><p className="text-muted-foreground">Delivery: {delivery.option.buyerCents === 0 ? "Free" : `$${(delivery.option.buyerCents / 100).toFixed(2)}`}</p></div><Button variant="ghost" size="sm" onClick={() => setDelivery(null)}>Change</Button></div>}
-    {token?.startsWith("pk_test_") && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">Test mode — no real money charged; your orders remain unpaid.</p>}
+    {delivery?.option && <div className="flex items-start justify-between gap-2 border-b border-border pb-3"><div className="min-w-0 text-sm"><p className="font-medium">{delivery.option.label}</p><p className="text-muted-foreground">{tx("Delivery")}: {delivery.option.buyerCents === 0 ? tx("Free") : `$${(delivery.option.buyerCents / 100).toFixed(2)}`}</p></div><Button variant="ghost" size="sm" onClick={() => setDelivery(null)}>{tx("Change")}</Button></div>}
+    {testDelivery && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">{tx("Test mode — no real money charged; your orders remain unpaid.")}</p>}
     {lines && !error && (
-      <dl aria-label="Order total" data-testid="checkout-breakdown" className="space-y-1 rounded-lg bg-muted/40 px-3 py-2 text-sm">
+      <dl aria-label={tx("Order total")} data-testid="checkout-breakdown" className="space-y-1 rounded-lg bg-muted/40 px-3 py-2 text-sm">
         {lines.map((l) => <div key={l.key} className="flex items-center justify-between gap-3 text-muted-foreground"><dt>{l.label}</dt><dd className="tabular-nums">${(l.cents / 100).toFixed(2)}</dd></div>)}
-        <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-1 font-bold text-foreground"><dt>Total charged</dt><dd className="tabular-nums">${(chargeTotalCents(lines) / 100).toFixed(2)}</dd></div>
+        <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-1 font-bold text-foreground"><dt>{tx("Total charged")}</dt><dd className="tabular-nums">${(chargeTotalCents(lines) / 100).toFixed(2)}</dd></div>
       </dl>
     )}
-    {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : secret ?
+    {error ? <p role="alert" className="text-sm text-destructive">{memberErrorText(error, "Unable to start checkout")}</p> : secret ?
       <EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider> :
-      <div className="flex justify-center p-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading checkout" /></div>}
+      <div className="flex justify-center p-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={tx("Loading checkout")} /></div>}
     <FinalSaleNotice variant="full" context="checkout" />
   </div>;
 }

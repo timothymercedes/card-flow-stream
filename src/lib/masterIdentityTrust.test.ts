@@ -9,9 +9,9 @@ describe("shared card identity patching", () => {
     const patch = planSharedIdentityPatch({ image_url: null, rarity: null, confidence_score: null, external_ids: {}, provider_keys: [] }, input, [], false);
     expect(patch).toEqual({});
   });
-  it("a member may attach only server-verified keys", () => {
+  it("a member cannot attach even a server-known provider key to a shared row", () => {
     const patch = planSharedIdentityPatch({ provider_keys: ["base1-13"] }, input, ["sv4-58"], false);
-    expect(patch).toEqual({ provider_keys: ["base1-13", "sv4-58"] });
+    expect(patch).toEqual({});
   });
   it("trusted service flows keep filling missing fields", () => {
     const patch = planSharedIdentityPatch({ image_url: null, rarity: null, confidence_score: null, external_ids: {}, provider_keys: [] }, input, ["k"], true);

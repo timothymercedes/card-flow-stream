@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState } from 'react';
 import { Music2, Sparkles, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -102,7 +103,7 @@ export function FlexVaultSpotlightPicker({ onSpotlight }: { onSpotlight: (s: Fle
           {items === null ? <p className="col-span-full py-6 text-center text-sm text-muted-foreground">Loading your Vault…</p>
             : shown.length === 0 ? <p className="col-span-full py-6 text-center text-sm text-muted-foreground">{items.length ? 'No matches.' : 'Your Vault is empty — add items to flex them live.'}</p>
             : shown.map(i => <button key={i.id} type="button" onClick={() => { onSpotlight({ id: `vault-${i.id}-${Date.now()}`, name: i.name, category: i.category ?? 'Collection', set_guess: i.tcg_set ?? '', rarity_vibe: 'From the Vault', image: i.image_url ?? '', hype_lines: ['Straight out of the Vault ✨'] }); setOpen(false); }} className="group overflow-hidden rounded-xl border border-border bg-muted text-left transition hover:border-primary">
-              <div className="aspect-square bg-background">{i.image_url ? <img src={i.image_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-2xl">💎</div>}</div>
+              <div className="aspect-square bg-background">{i.image_url ? <StorageImage src={i.image_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-2xl">💎</div>}</div>
               <p className="truncate px-1.5 py-1 text-[11px] font-bold">{i.name}</p>
             </button>)}
         </div>

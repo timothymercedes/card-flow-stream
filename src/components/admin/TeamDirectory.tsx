@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -89,7 +90,7 @@ export function TeamDirectory({ rows, state, viewer, suspendedIds, onChanged, on
               return (
                 <li key={m.userId}>
                   <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-                    <span className="h-10 w-10 overflow-hidden rounded-full bg-muted">{picture ? <img src={picture} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-semibold">{(m.username ?? '?')[0]?.toUpperCase()}</span>}</span>
+                    <span className="h-10 w-10 overflow-hidden rounded-full bg-muted">{picture ? <StorageImage src={picture} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-semibold">{(m.username ?? '?')[0]?.toUpperCase()}</span>}</span>
                     <span className="min-w-0">
                       {m.username ? <Link to="/@{$username}" params={{ username: m.username }} className="block truncate font-semibold hover:text-primary">@{m.username}</Link> : <span className="block truncate font-semibold text-muted-foreground">Member {m.userId.slice(0, 8)}</span>}
                       <span className="block truncate text-xs text-muted-foreground">{m.roles.map((r) => ROLE_NAME[r]).join(', ')} · since {since(m.since)} · <span className={m.suspended ? 'text-destructive' : ''}>{m.suspended ? 'Suspended' : 'Active'}</span></span>
@@ -164,7 +165,7 @@ function AddStaffDialog({ viewer, staff, onClose, onAdd, busy }: { viewer: { id:
         </div>}
         {step === 2 && found && <div className="space-y-3">
           <div className="flex items-center gap-3 rounded-lg border border-border p-3">
-            <span className="h-12 w-12 overflow-hidden rounded-full bg-muted">{found.avatar_url ? <img src={found.avatar_url} alt="" className="h-full w-full object-cover" /> : null}</span>
+            <span className="h-12 w-12 overflow-hidden rounded-full bg-muted">{found.avatar_url ? <StorageImage src={found.avatar_url} alt="" className="h-full w-full object-cover" /> : null}</span>
             <span className="min-w-0"><span className="block truncate font-semibold">@{found.username}</span><span className="block text-xs text-muted-foreground">Member ID {found.id.slice(0, 8)}</span>
               {existing && <span className="block text-xs text-primary">Already on the team as {existing.roles.map((r) => ROLE_NAME[r]).join(', ')}</span>}</span>
           </div>

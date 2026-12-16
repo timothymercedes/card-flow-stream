@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight } from "lucide-react";
@@ -31,7 +32,7 @@ export function OpenTradeCards({ viewerId }: { viewerId?: string }) {
           <article key={card.id} className="overflow-hidden rounded-lg border border-border bg-card">
             <div className="relative flex aspect-[3/4] items-center justify-center bg-muted">
               {viewerId && card.user_id !== viewerId && <SaveItemButton rail source="trade" itemId={card.id} className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-background/90 shadow-sm disabled:opacity-60" />}
-              {card.image_url ? <img src={card.image_url} alt={card.name} className="h-full w-full object-contain" loading="lazy" /> : <ArrowLeftRight className="h-8 w-8 text-muted-foreground" />}
+              {card.image_url ? <StorageImage src={card.image_url} alt={card.name} className="h-full w-full object-contain" loading="lazy" /> : <ArrowLeftRight className="h-8 w-8 text-muted-foreground" />}
             </div>
             <div className="space-y-2 p-3">
               <h3 className="line-clamp-2 break-words text-sm font-semibold">{card.name}</h3>

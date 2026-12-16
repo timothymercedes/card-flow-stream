@@ -30,18 +30,19 @@ async function getAdminClient() {
 }
 
 /** For paths that authorize or capture buyer money. Releasing an authorization never uses this. */
-async function getStripeClientForCharge() {
-  const { assertLiveSellerSalesOpen } = await import("./paymentConfirmation");
-  assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]);
+async function getStripeClientForCharge(sellerId: string) {
+  const { assertSellerSalesOpenHere } = await import("./sellerSalesGate.server");
+  assertSellerSalesOpenHere();
+  // Payout control: once released, only a seller whose account pays out on PullBid Live's request can take the sale.
+  const { assertSellerPayoutControlled } = await import("./payoutControl.server");
+  await assertSellerPayoutControlled(sellerId);
   return getStripeClient();
 }
 
 async function getStripeClient() {
-  // Live-show offers charge saved cards on the live Stripe key. Preview shares production
-  // balances, so preview must never touch live money; test these flows only once a sandbox
-  // saved-card path exists.
-  if (import.meta.env.DEV) throw new Error("Live-show offers cannot be charged in preview (test mode). Use the published app.");
-  const { getStripe } = await import("@/lib/stripe.server");
+  // getStripe() decides: the real key only on the published site; the test account only where the records are
+  // isolated; and it refuses in the main preview, which shares the app's records.
+  const { getStripe } = await import("@/lib/paymentClients.server");
   return getStripe();
 }
 
@@ -89,6 +90,7 @@ export const createOffer = createServerFn({ method: "POST" })
         { message: "Expiration must be 1, 2, 6, 12, or 24 hours" },
       ).optional(),
       acceptedPolicyVersion: z.string().optional(),
+      expectedTotalCents: z.number().int().positive().optional(),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -157,13 +159,18 @@ export const createOffer = createServerFn({ method: "POST" })
       .maybeSingle();
 
     // Stripe pre-authorization (manual capture)
-    const stripe = await getStripeClientForCharge();
+    const stripe = await getStripeClientForCharge(item.host_id);
     await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
+    const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
+      buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: amountCents,
+      paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+    });
     let piId: string;
     try {
       const pi = await stripe.paymentIntents.create(
         {
-          amount: amountCents,
+          amount: quote.totalCents,
           currency: "usd",
           customer: (pm as any).stripe_customer_id,
           payment_method: (pm as any).stripe_payment_method_id,
@@ -176,9 +183,10 @@ export const createOffer = createServerFn({ method: "POST" })
             queue_item_id: data.queueItemId,
             buyer_id: userId,
             seller_id: item.host_id,
+            ...liveQuoteMetadata(quote),
           },
         },
-        { idempotencyKey: `offer:create:${userId}:${data.queueItemId}:${amountCents}` },
+        { idempotencyKey: `offer:create:${userId}:${data.queueItemId}:${amountCents}:${quote.totalCents}` },
       );
       if (pi.status !== "requires_capture") {
         // requires_action (3DS) etc — treat as failed for now
@@ -201,7 +209,7 @@ export const createOffer = createServerFn({ method: "POST" })
         amount: data.amount,
         payment_intent_id: piId,
         payment_status: "authorized",
-        auth_amount_cents: amountCents,
+        auth_amount_cents: quote.totalCents,
         stripe_customer_id: (pm as any).stripe_customer_id,
         stripe_payment_method_id: (pm as any).stripe_payment_method_id,
         expires_at: new Date(Date.now() + (data.expiresInHours ?? OFFER_TTL_HOURS) * 3600 * 1000).toISOString(),
@@ -213,7 +221,7 @@ export const createOffer = createServerFn({ method: "POST" })
       throw new Error(error.message);
     }
 
-    return { ok: true, offerId: (inserted as any).id, expiresAt: (inserted as any).expires_at };
+    return { ok: true, totalCents: quote.totalCents, offerId: (inserted as any).id, expiresAt: (inserted as any).expires_at };
   });
 
 export const cancelOffer = createServerFn({ method: "POST" })
@@ -345,7 +353,7 @@ export const acceptOffer = createServerFn({ method: "POST" })
     if (o.payment_status !== "authorized") throw new Error("Offer payment is not authorized");
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Offer has expired");
 
-    const stripe = await getStripeClientForCharge();
+    const stripe = await getStripeClientForCharge(aq.host_id);
     await verifyOfferIntent(stripe, o, aq.host_id);
     const authorized = await stripe.paymentIntents.retrieve(o.payment_intent_id);
 
@@ -364,6 +372,10 @@ export const acceptOffer = createServerFn({ method: "POST" })
       paymentIntentId: o.payment_intent_id, expectedTotalCents: authorized.amount,
     });
     await holdQueueItemForOrder(aq.id, o.buyer_id, orderId);
+    // The order records exactly what the buyer authorized (item, shipping, tax, processing); nothing is recomputed here.
+    const { orderFieldsFromQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const quoted = orderFieldsFromQuoteMetadata(authorized.metadata as any, authorized.amount, 0);
+    if (quoted) await (await getAdminClient()).from("orders").update(quoted as any).eq("id", orderId);
     await stripe.paymentIntents.update(o.payment_intent_id, {
       metadata: { ...(authorized.metadata || {}), order_id: orderId, offer_id: o.id, buyer_id: o.buyer_id },
     });
@@ -411,7 +423,7 @@ export const acceptOffer = createServerFn({ method: "POST" })
       .from("orders")
       .update({
         commission_amount: commissionCents / 100,
-        seller_payout_amount: Math.max(0, itemCents - commissionCents) / 100,
+        seller_payout_amount: Math.max(0, itemCents - commissionCents - (quoted?.seller_processing_fee_cents ?? 0)) / 100,
       } as any)
       .eq("id", orderId);
     const order = { id: orderId };
@@ -581,7 +593,7 @@ export const sellerCounterOffer = createServerFn({ method: "POST" })
 /** Buyer accepts the seller's counter price. Re-auth + capture at counter_amount. */
 export const buyerAcceptCounter = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ offerId: z.string().uuid() }).parse(input))
+  .inputValidator((input) => z.object({ offerId: z.string().uuid(), expectedTotalCents: z.number().int().positive().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
@@ -598,9 +610,16 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     if (!o.counter_amount) throw new Error("Counter amount missing");
     if (o.expires_at && new Date(o.expires_at) < new Date()) throw new Error("Counter has expired");
 
-    const stripe = await getStripeClientForCharge();
+    const stripe = await getStripeClientForCharge(o.auction_queue.host_id);
     await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const counterCents = Math.round(Number(o.counter_amount) * 100);
+    // A counteroffer is a different price: the buyer authorizes its complete total afresh; the earlier hold is never raised.
+    const { quoteOfferForBuyer, liveQuoteMetadata, orderFieldsFromQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
+      buyerId: userId, sellerId: o.auction_queue.host_id, streamId: o.auction_queue.stream_id, itemCents: counterCents,
+      paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+    });
+    const quoteMd = liveQuoteMetadata(quote);
 
     // Buyer profile for ship_name fallback
     const { data: buyer } = await supabase
@@ -613,8 +632,9 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     const orderId = await createPendingOfferOrder({
       buyerId: o.buyer_id, sellerId: o.auction_queue.host_id, title: o.auction_queue.title,
       amount: o.counter_amount, imageUrl: o.auction_queue.image_url, streamId: o.auction_queue.stream_id,
-      shipName: (buyer as any)?.username || "", paymentIntentId: null, expectedTotalCents: counterCents,
+      shipName: (buyer as any)?.username || "", paymentIntentId: null, expectedTotalCents: quote.totalCents,
     });
+    { const f = orderFieldsFromQuoteMetadata(quoteMd, quote.totalCents, 0); if (f) await (await getAdminClient()).from("orders").update(f as any).eq("id", orderId); }
     try {
       await holdQueueItemForOrder(o.auction_queue.id, o.buyer_id, orderId);
     } catch (e) {
@@ -622,16 +642,14 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
       throw e;
     }
 
-    // Release old PI, create new one at counter_amount, capture immediately.
-    if (o.payment_intent_id) {
-      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
-      await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
-    }
+    // Charge the counter total first; the earlier hold is released only once the new payment exists,
+    // so a failed payment leaves the buyer's standing offer and hold exactly as they were.
+    if (o.payment_intent_id) await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
     let newPiId: string;
     try {
       const pi = await stripe.paymentIntents.create(
         {
-          amount: counterCents,
+          amount: quote.totalCents,
           currency: "usd",
           customer: o.stripe_customer_id,
           payment_method: o.stripe_payment_method_id,
@@ -646,9 +664,10 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
             order_id: orderId,
             buyer_id: o.buyer_id,
             seller_id: o.auction_queue.host_id,
+            ...quoteMd,
           },
         },
-        { idempotencyKey: `offer:counter_accept:${o.id}:${counterCents}` },
+        { idempotencyKey: `offer:counter_accept:${o.id}:${counterCents}:${quote.totalCents}` },
       );
       await (await getAdminClient()).from("orders")
         .update({ stripe_payment_intent_id: pi.id } as any).eq("id", orderId);
@@ -664,6 +683,19 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
       await logAbuse(userId, "capture_failed", o.queue_item_id, o.id, { error: e?.message });
       throw new Error(e?.message || "Counter payment failed");
     }
+    if (o.payment_intent_id) await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
+    // Weekly commission through the same row-locked, order-idempotent allocator as every other sale.
+    try {
+      const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
+      const byOrder = await allocateOrderCommissions(await getAdminClient(), o.auction_queue.host_id, [{ id: orderId, itemCents: counterCents }], true);
+      const commissionCents = byOrder.get(orderId) ?? 0;
+      await (await getAdminClient()).from("orders").update({
+        commission_amount: commissionCents / 100,
+        seller_payout_amount: Math.max(0, counterCents - commissionCents - quote.sellerProcessingFeeCents) / 100,
+      } as any).eq("id", orderId);
+    } catch (e: any) {
+      console.error("counter commission allocation failed; order needs commission review", orderId, e?.message);
+    }
     const order = { id: orderId };
 
     await (await getAdminClient())
@@ -672,7 +704,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
         status: "accepted",
         payment_status: "captured",
         amount: o.counter_amount,
-        auth_amount_cents: counterCents,
+        auth_amount_cents: quote.totalCents,
         payment_intent_id: newPiId,
         accepted_at: new Date().toISOString(),
         captured_at: new Date().toISOString(),
@@ -748,7 +780,7 @@ export const buyerDeclineCounter = createServerFn({ method: "POST" })
 export const buyerCounterBack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    TtlInput.extend({ newAmount: z.number().positive().max(1_000_000) }).parse(input),
+    TtlInput.extend({ newAmount: z.number().positive().max(1_000_000), expectedTotalCents: z.number().int().positive().optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -773,23 +805,26 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
       throw new Error(`Counter must be between $${lastBuyerAmount.toFixed(2)} and $${sellerCounter.toFixed(2)}`);
     }
 
-    const stripe = await getStripeClientForCharge();
+    const stripe = await getStripeClientForCharge(o.auction_queue.host_id);
     await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const newCents = Math.round(data.newAmount * 100);
     if (Math.abs(newCents / 100 - data.newAmount) > 1e-9) throw new Error("Use whole cents");
     const hours = data.expiresInHours ?? OFFER_TTL_HOURS;
     const newExpires = new Date(Date.now() + hours * 3600 * 1000).toISOString();
 
-    // Release old PI, create fresh manual-capture PI at new amount.
-    if (o.payment_intent_id) {
-      await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
-      await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
-    }
+    // New hold for the new complete price first; the earlier hold is released only once the new one exists.
+    if (o.payment_intent_id) await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
+    const { data: qi } = await (await getAdminClient()).from("auction_queue").select("stream_id").eq("id", o.queue_item_id).maybeSingle();
+    const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
+      buyerId: userId, sellerId: o.auction_queue.host_id, streamId: (qi as any)?.stream_id, itemCents: newCents,
+      paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+    });
     let newPiId: string;
     try {
       const pi = await stripe.paymentIntents.create(
         {
-          amount: newCents,
+          amount: quote.totalCents,
           currency: "usd",
           customer: o.stripe_customer_id,
           payment_method: o.stripe_payment_method_id,
@@ -803,9 +838,10 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
             offer_id: o.id,
             buyer_id: o.buyer_id,
             seller_id: o.auction_queue.host_id,
+            ...liveQuoteMetadata(quote),
           },
         },
-        { idempotencyKey: `offer:counter_back:${o.id}:${newCents}:${Date.now()}` },
+        { idempotencyKey: `offer:counter_back:${o.id}:${newCents}:${quote.totalCents}:${o.last_action_at ?? ""}` },
       );
       if (pi.status !== "requires_capture") {
         await stripe.paymentIntents.cancel(pi.id).catch(() => {});
@@ -826,7 +862,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
         counter_amount: null,
         payment_intent_id: newPiId,
         payment_status: "authorized",
-        auth_amount_cents: newCents,
+        auth_amount_cents: quote.totalCents,
         turn: "seller",
         last_action_by: "buyer",
         last_action_at: new Date().toISOString(),
@@ -837,6 +873,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
       await stripe.paymentIntents.cancel(newPiId).catch(() => {});
       throw new Error(error.message);
     }
+    if (o.payment_intent_id && o.payment_intent_id !== newPiId) await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
 
-    return { ok: true, newAmount: data.newAmount, expiresAt: newExpires };
+    return { ok: true, newAmount: data.newAmount, totalCents: quote.totalCents, expiresAt: newExpires };
   });

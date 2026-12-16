@@ -1,3 +1,5 @@
+import { sellerConnectReady } from "@/lib/connectStatus";
+import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ShieldAlert, ExternalLink, CheckCircle2 } from "lucide-react";
@@ -9,6 +11,7 @@ import {
   createConnectOnboardingLink,
   syncConnectAccountStatus,
   getConnectEnvironment,
+  getMyConnectStatus,
 } from "@/lib/stripe-connect.functions";
 import { toast } from "sonner";
 
@@ -21,48 +24,41 @@ import { toast } from "sonner";
  * Pairs with SellerAgreementGate (legal acceptance).
  */
 export function SellerVerificationGate({ children, setupPage = false }: { children: React.ReactNode; setupPage?: boolean }) {
+  useTxLanguage();
   const { user, loading } = useAuth();
   const tutorial = useTutorialMode();
   const [checking, setChecking] = useState(true);
+  const [checkedFor, setCheckedFor] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const createLink = useServerFn(createConnectOnboardingLink);
   const sync = useServerFn(syncConnectAccountStatus);
   const getEnvironment = useServerFn(getConnectEnvironment);
+  const getStatus = useServerFn(getMyConnectStatus);
 
   useEffect(() => {
-    if (tutorial) {
-      setVerified(true);
-      setChecking(false);
-      return;
-    }
+    let active = true;
+    setChecking(true); setVerified(false); setSubmitted(false); setCheckedFor(null);
+    if (tutorial) { setVerified(true); setChecking(false); return; }
     if (loading) return;
-    if (!user) {
-      setChecking(false);
-      return;
-    }
-    (async () => {
-      // The payout setup page stays open in Stripe test mode so a test seller can connect there;
-      // selling pages keep checking the real account.
+    if (!user) { setChecking(false); return; }
+    void (async () => {
       if (setupPage) {
         const mode = await getEnvironment().catch(() => null);
-        if (mode?.environment === "test") { setVerified(true); setChecking(false); return; }
+        if (!active) return;
+        if (mode?.environment === "test") { setVerified(true); setChecking(false); setCheckedFor(user.id); return; }
       }
-      const { data } = await supabase
-        .from("stripe_accounts" as any)
-        .select("charges_enabled, payouts_enabled, details_submitted")
-        .eq("seller_id", user.id)
-        .maybeSingle();
-      const sa = (data as any) ?? {};
-      setVerified(!!(sa.charges_enabled && sa.payouts_enabled && sa.details_submitted));
-      setSubmitted(!!sa.details_submitted);
-      setChecking(false);
+      const sa = await getStatus().catch(() => null);
+      if (!active) return;
+      setVerified(sellerConnectReady(sa)); setSubmitted(!!sa?.details_submitted);
+      setCheckedFor(user.id); setChecking(false);
     })();
-  }, [user, loading, tutorial, setupPage]);
+    return () => { active = false; };
+  }, [user?.id, loading, tutorial, setupPage, getEnvironment, getStatus]);
 
   if (tutorial) return <>{children}</>;
-  if (loading || checking) return null;
+  if (loading || checking || (user && checkedFor !== user.id)) return null;
   if (!user) return <>{children}</>;
   if (verified) return <>{children}</>;
 
@@ -79,7 +75,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
       });
       window.location.href = res.url;
     } catch (e: any) {
-      toast.error(e?.message || "Couldn't start verification");
+      toast.error(memberErrorText(e));
       setBusy(false);
     }
   }
@@ -88,14 +84,14 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
     setBusy(true);
     try {
       const res: any = await sync({ data: undefined as any });
-      if (res?.charges_enabled && res?.payouts_enabled && res?.details_submitted) {
+      if (sellerConnectReady(res)) {
         setVerified(true);
-        toast.success("Verification confirmed");
+        toast.success(tx("Verification confirmed"));
       } else {
-        toast.message("Stripe still needs more info to verify you");
+        toast.message(tx("Stripe still needs more info to verify you"));
       }
     } catch (e: any) {
-      toast.error(e?.message || "Couldn't refresh status");
+      toast.error(memberErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -109,28 +105,28 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
             <ShieldAlert className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold">Identity verification required</h2>
+            <h2 className="text-base font-bold">{tx("Identity verification required")}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Verify your identity with Stripe to start selling, going live, and receiving payouts.
+              {tx("Verify your identity with Stripe to start selling, going live, and receiving payouts.")}
             </p>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 text-sm space-y-3">
           <p className="text-muted-foreground">
-            All sellers must complete Stripe identity verification (KYC) before:
+            {tx("All sellers must complete Stripe identity verification (KYC) before:")}
           </p>
           <ul className="space-y-1.5 text-xs">
-            <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> Listing items for sale</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> Starting a live stream or hosting auctions</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> Receiving payouts</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> {tx("Listing items for sale")}</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> {tx("Starting a live stream or hosting auctions")}</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" /> {tx("Receiving payouts")}</li>
           </ul>
           <p className="text-xs text-muted-foreground">
-            This protects buyers, sellers, and the platform from fraud, chargebacks, and payout abuse. Takes ~2 minutes.
+            {tx("This protects buyers, sellers, and the platform from fraud, chargebacks, and payout abuse. Takes ~2 minutes.")}
           </p>
           {submitted && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-              You've submitted info to Stripe. They may still be reviewing — tap <strong>Refresh status</strong> after a minute.
+              {tx("Stripe is reviewing your information. Refresh status after a minute.")}
             </div>
           )}
         </div>
@@ -142,7 +138,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50"
           >
             <ExternalLink className="h-4 w-4" />
-            {busy ? "Opening Stripe…" : submitted ? "Continue verification" : "Verify with Stripe"}
+            {busy ? tx("Opening Stripe…") : submitted ? tx("Continue verification") : tx("Verify with Stripe")}
           </button>
           {submitted && (
             <button
@@ -150,14 +146,14 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
               onClick={refreshStatus}
               className="w-full rounded-xl border border-border py-2 text-xs font-semibold text-foreground disabled:opacity-50"
             >
-              Refresh status
+              {tx("Refresh status")}
             </button>
           )}
           <Link
             to="/"
             className="block w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted"
           >
-            Not now — back to home
+            {tx("Not now — back to home")}
           </Link>
         </div>
       </div>

@@ -9,7 +9,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getStripe } from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
 import { assertBuyerCustomer, verifyBuyerPayment } from "./stripeOwnership";
 
 /** Find-or-create a Stripe Customer for this user and return its id. */

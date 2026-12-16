@@ -1,7 +1,13 @@
+import { teamTestOrigin } from "./teamTestEnvironment";
+
 const productionOrigins = new Set(["https://pullbidlive.com", "https://www.pullbidlive.com", "https://card-flow-stream.lovable.app"]);
+/** A separate team test copy returns shoppers to itself, never to the published site (server setting, test backends only). */
+const copyOrigin = (): string | null => teamTestOrigin(typeof process === "undefined" ? {} : process.env, productionOrigins);
 
 /** The configuration is server-controlled; never accept Host, Origin or forwarded headers. */
 export function trustedCheckoutOrigin(configured: string | undefined): string {
+  const copy = copyOrigin();
+  if (copy) return copy;
   if (!configured) return "https://pullbidlive.com";
   try {
     const url = new URL(configured);
@@ -21,9 +27,11 @@ export function validatePaymentReturnUrl(raw: string, configured: string | undef
   try {
     const url = new URL(raw);
     const origin = trustedCheckoutOrigin(configured);
+    const copy = copyOrigin();
     // Localhost and this project's preview are permitted only for sandbox confirmation.
     const preview = url.origin === "http://localhost:8080" || url.origin === "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app"
-      || url.origin === "https://project--c81c8301-d89c-4830-8ab7-06f678968bc1-dev.lovable.app";
+      || url.origin === "https://project--c81c8301-d89c-4830-8ab7-06f678968bc1-dev.lovable.app" || url.origin === copy
+      || (!!copy && url.origin === copy.replace("id-preview--", "project--").replace(".lovable.app", "-dev.lovable.app"));
     if (url.username || url.password || url.hash || (!productionOrigins.has(url.origin) && !(previewAllowed && preview))) throw new Error();
     if (checkout) {
       if (url.pathname !== "/checkout/return") throw new Error();
@@ -31,7 +39,7 @@ export function validatePaymentReturnUrl(raw: string, configured: string | undef
       if (url.searchParams.getAll("test").length > 1 || url.searchParams.getAll("session_id").length > 1) throw new Error();
       const test = url.searchParams.get("test");
       if (test !== null && !["true", "false"].includes(test)) throw new Error();
-      if (preview && test !== "true") throw new Error();
+      if ((preview || copy) && test !== "true") throw new Error();
       const session = url.searchParams.get("session_id");
       if (session !== null && session !== "{CHECKOUT_SESSION_ID}" && !/^cs_[a-zA-Z0-9_]+$/.test(session)) throw new Error();
     } else {
@@ -41,6 +49,6 @@ export function validatePaymentReturnUrl(raw: string, configured: string | undef
       }
     }
     // Preserve approved sandbox previews for the existing test confirmation workflow.
-    return `${preview ? url.origin : origin}${url.pathname}${url.search}`.replace(/%7BCHECKOUT_SESSION_ID%7D/gi, "{CHECKOUT_SESSION_ID}");
+    return `${copy ?? (preview ? url.origin : origin)}${url.pathname}${url.search}`.replace(/%7BCHECKOUT_SESSION_ID%7D/gi, "{CHECKOUT_SESSION_ID}");
   } catch { throw new Error("Invalid payment return address."); }
 }

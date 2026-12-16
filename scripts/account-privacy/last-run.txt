@@ -1,0 +1,52 @@
+PASS  orders: an unrelated member reads nothing of another member's
+PASS  orders: a visitor reads nothing
+PASS  orders: the member reads their own
+PASS  orders: an unrelated member can neither take over nor delete it
+PASS  notifications: an unrelated member reads nothing of another member's
+PASS  notifications: a visitor reads nothing
+PASS  notifications: the member reads their own
+PASS  notifications: an unrelated member can neither take over nor delete it
+PASS  buyer_payment_methods: an unrelated member reads nothing of another member's
+PASS  buyer_payment_methods: a visitor reads nothing
+PASS  buyer_payment_methods: the member reads their own
+PASS  buyer_payment_methods: an unrelated member can neither take over nor delete it
+PASS  direct_messages: an unrelated member reads nothing of another member's
+PASS  direct_messages: a visitor reads nothing
+PASS  direct_messages: the member reads their own
+PASS  direct_messages: an unrelated member can neither take over nor delete it
+PASS  support_tickets: an unrelated member reads nothing of another member's
+PASS  support_tickets: a visitor reads nothing
+PASS  support_tickets: the member reads their own
+PASS  support_tickets: an unrelated member can neither take over nor delete it
+PASS  member_synced_state: an unrelated member reads nothing of another member's
+PASS  member_synced_state: a visitor reads nothing
+PASS  member_synced_state: the member reads their own
+PASS  wishlist_items: an unrelated member reads nothing of another member's
+PASS  wishlist_items: a visitor reads nothing
+PASS  wishlist_items: the member reads their own
+PASS  wishlist_items: an unrelated member can neither take over nor delete it
+PASS  stripe_test_accounts: an unrelated member reads nothing of another member's
+PASS  stripe_test_accounts: a visitor reads nothing
+PASS  stripe_test_accounts: an unrelated member can neither take over nor delete it
+PASS  vault_cards: an unrelated member reads nothing of another member's
+PASS  vault_cards: a visitor reads nothing
+PASS  vault_cards: the member reads their own
+PASS  vault_cards: an unrelated member can neither take over nor delete it
+PASS  orders: the seller of that order can read it
+PASS  direct_messages: the recipient can read it
+PASS  a member cannot give themselves a staff role
+PASS  a member cannot make themselves Owner
+PASS  a member cannot set their own seller status
+PASS  a member cannot set their own verification status
+PASS  a member cannot set their own balance cents
+PASS  a member cannot set their own live verified
+PASS  a member cannot edit another member's profile
+PASS  a member cannot plant a system notice in another member's inbox
+PASS  a member cannot create a paid order in another member's name
+PASS  a buyer cannot mark their own order paid
+PASS  a seller cannot mark an order paid or delivered themselves
+PASS  a wrong password is refused
+PASS  a forged session is refused
+PASS  signing out is accepted
+
+50 passed, 0 failed

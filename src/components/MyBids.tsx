@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -45,7 +46,7 @@ function LiveBidRowView({ e }: { e: LiveBidEntry }) {
   return (
     <li data-testid="my-live-bid" data-bid-state={e.state} className="rounded-lg border border-live/40 bg-card p-2.5">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
-        {s.item_image_url ? <img src={s.item_image_url} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded bg-muted"><Radio className="h-4 w-4 text-live" aria-hidden="true" /></span>}
+        {s.item_image_url ? <StorageImage src={s.item_image_url} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded bg-muted"><Radio className="h-4 w-4 text-live" aria-hidden="true" /></span>}
         <div className="min-w-0">
           <Link to="/live/$id" params={{ id: s.id }} className="block truncate text-sm font-semibold underline-offset-2 hover:underline">{s.current_item || "Item on now"}</Link>
           <p className="truncate text-xs text-muted-foreground">{tx("In the live show “{{title}}”", { title: s.title })}</p>
@@ -90,7 +91,7 @@ function BidRow({ e, onTick }: { e: MyBidEntry; onTick: () => void }) {
   return (
     <li data-testid="my-bid" data-bid-state={e.state} className="rounded-lg border bg-card p-2.5">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
-        {l?.image_url ? <img src={l.image_url} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="h-12 w-12 rounded bg-muted" />}
+        {l?.image_url ? <StorageImage src={l.image_url} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="h-12 w-12 rounded bg-muted" />}
         <div className="min-w-0">
           {l ? <Link to="/market/$id" params={{ id: l.id }} className="block truncate text-sm font-semibold underline-offset-2 hover:underline">{l.title}</Link>
              : <p className="truncate text-sm font-semibold text-muted-foreground">{tx("This listing is no longer available")}</p>}

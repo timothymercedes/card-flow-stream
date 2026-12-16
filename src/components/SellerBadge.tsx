@@ -1,78 +1,87 @@
-import { fetchSellerBasics } from "@/lib/sellerBasics";
+import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Store as StoreIcon } from "lucide-react";
+import { BadgeCheck, ShieldCheck, Store as StoreIcon } from "lucide-react";
+import { loadSellerIdentity, peekSellerIdentity, sellerPicture } from "@/lib/sellerIdentity";
+import { PROFILE_CHANGED_EVENT } from "@/lib/profileChanged";
 
 type Props = {
   sellerId?: string | null;
   username?: string | null;
   avatarUrl?: string | null;
   shopName?: string | null;
-  size?: "sm" | "md";
+  size?: "xs" | "sm" | "md";
   /** If false, render as plain text (use when nested inside another Link). */
   linkable?: boolean;
   className?: string;
 };
+type Shown = { username: string; picture: string | null; shop_name: string | null; verified: boolean; trusted: boolean };
 
-const cache = new Map<string, { username: string; avatar_url: string | null; shop_name: string | null }>();
-
+/**
+ * A seller's identity wherever a seller-owned product is shown: current picture (or store logo), @username opening
+ * the personal profile, store name opening the storefront, and the Verified / Trusted badges. Values passed in are
+ * shown at once and replaced by the seller's current details as soon as they load.
+ */
 export function SellerBadge({ sellerId, username, avatarUrl, shopName, size = "sm", linkable = true, className = "" }: Props) {
-  const [data, setData] = useState<{ username: string; avatar_url: string | null; shop_name: string | null } | null>(
-    username ? { username, avatar_url: avatarUrl ?? null, shop_name: shopName ?? null } : null
-  );
-
+  const initial = (): Shown | null => {
+    const known = sellerId ? peekSellerIdentity(sellerId) : null;
+    if (known?.username) return { username: known.username, picture: sellerPicture(known), shop_name: known.shop_name, verified: known.verified, trusted: known.trusted };
+    return username ? { username, picture: avatarUrl ?? null, shop_name: shopName ?? null, verified: false, trusted: false } : null;
+  };
+  const [data, setData] = useState<Shown | null>(initial);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
-    if (data?.username) return;
+    const again = () => setVersion((v) => v + 1);
+    window.addEventListener(PROFILE_CHANGED_EVENT, again);
+    return () => window.removeEventListener(PROFILE_CHANGED_EVENT, again);
+  }, []);
+  useEffect(() => {
     if (!sellerId) return;
-    if (cache.has(sellerId)) { setData(cache.get(sellerId)!); return; }
-    fetchSellerBasics(sellerId)
-      .then((p) => {
-        if (!p) return;
-        const v = { username: p.username || "seller", avatar_url: p.avatar_url, shop_name: p.shop_name };
-        cache.set(sellerId, v);
-        setData(v);
-      });
-  }, [sellerId, data?.username]);
+    let live = true;
+    void loadSellerIdentity(sellerId).then((s) => {
+      if (live && s?.username) setData({ username: s.username, picture: sellerPicture(s), shop_name: s.shop_name, verified: s.verified, trusted: s.trusted });
+    });
+    return () => { live = false; };
+  }, [sellerId, version]);
 
   if (!data?.username) return null;
 
-  const avatarSize = size === "md" ? "h-7 w-7" : "h-5 w-5";
-  const textSize = size === "md" ? "text-sm" : "text-xs";
+  const avatarSize = size === "md" ? "h-7 w-7" : size === "xs" ? "h-4 w-4" : "h-5 w-5";
+  const textSize = size === "md" ? "text-sm" : size === "xs" ? "text-[11px]" : "text-xs";
 
-  const userInner = (
-    <>
-      {data.avatar_url ? (
-        <img src={data.avatar_url} className={`${avatarSize} rounded-full object-cover`} alt={data.username} />
-      ) : (
-        <div className={`${avatarSize} rounded-full bg-muted`} />
-      )}
-      <span className={`${textSize} font-semibold text-foreground`}>@{data.username}</span>
-    </>
+  const picture = data.picture
+    ? <StorageImage src={data.picture} loading="lazy" className={`${avatarSize} shrink-0 rounded-full object-cover`} alt="" />
+    : <span aria-hidden="true" className={`${avatarSize} flex shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground`}>{data.username[0]?.toUpperCase()}</span>;
+  const name = <span className={`${textSize} min-w-0 truncate font-semibold text-foreground`}>@{data.username}</span>;
+  const badges = (data.verified || data.trusted) && (
+    <span className="inline-flex shrink-0 items-center gap-0.5">
+      {data.verified && <BadgeCheck className="h-3.5 w-3.5 text-gold" aria-label="Verified seller" />}
+      {data.trusted && <ShieldCheck className="h-3.5 w-3.5 text-gold" aria-label="Trusted seller" />}
+    </span>
   );
-
-  const shopInner = data.shop_name && (
-    <span className={`inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 ${textSize} font-bold text-primary`}>
-      <StoreIcon className="h-3 w-3" /> {data.shop_name}
+  const shop = data.shop_name && (
+    <span className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 ${textSize} font-bold text-primary`}>
+      <StoreIcon className="h-3 w-3 shrink-0" aria-hidden="true" /> <span className="truncate">{data.shop_name}</span>
     </span>
   );
 
   if (!linkable) {
     return (
-      <div className={`inline-flex items-center gap-2 ${className}`}>
-        <span className="flex items-center gap-1.5">{userInner}</span>
-        {shopInner}
+      <div className={`inline-flex min-w-0 max-w-full items-center gap-2 ${className}`} data-testid="seller-identity">
+        <span className="flex min-w-0 items-center gap-1.5">{picture}{name}{badges}</span>
+        {shop}
       </div>
     );
   }
-
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
-    <div className={`inline-flex items-center gap-2 ${className}`}>
-      <Link to="/seller/$username" params={{ username: data.username }} className="flex items-center gap-1.5 hover:opacity-80" onClick={(e) => e.stopPropagation()}>
-        {userInner}
+    <div className={`inline-flex min-w-0 max-w-full items-center gap-2 ${className}`} data-testid="seller-identity">
+      <Link to="/@{$username}" params={{ username: data.username }} aria-label={`@${data.username} — profile`} className="flex min-w-0 items-center gap-1.5 hover:opacity-80" onClick={stop}>
+        {picture}{name}{badges}
       </Link>
-      {data.shop_name && (
-        <Link to="/seller/$username" params={{ username: data.username }} className="hover:opacity-80" onClick={(e) => e.stopPropagation()}>
-          {shopInner}
+      {shop && (
+        <Link to="/seller/$username" params={{ username: data.username }} aria-label={`${data.shop_name} — store`} className="min-w-0 hover:opacity-80" onClick={stop}>
+          {shop}
         </Link>
       )}
     </div>

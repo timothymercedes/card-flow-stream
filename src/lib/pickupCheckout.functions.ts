@@ -5,8 +5,10 @@ import { trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 
 /** Local Pickup checkout. Test Mode only: this file never asks for a real payment, and the database refuses one as well. */
 async function tools() {
+  const { teamTestBackend } = await import("./teamTestEnvironment");
+  if (!teamTestBackend(process.env)) throw new Error("Local Pickup checkout isn't open yet.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { createStripeClient } = await import("@/lib/stripe.server");
+  const { createStripeClient } = await import("@/lib/paymentClients.server");
   return { db: supabaseAdmin, stripe: createStripeClient("sandbox"), c: await import("./pickupCheckout.server") };
 }
 const order = (d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d);
@@ -31,7 +33,9 @@ export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middlewa
       // Commission is worked out on the item price alone: the 2% protection fee is never part of its base and is recorded apart.
       // Wallet credit pays part of the price, so the card-processing line covers only what the card pays.
       const extra = x.protectionFeeCents + x.taxCents - x.creditCents;
-      const fees = calculateFees(x.merchandiseCents + Math.min(0, extra), { platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: commissionCents, extraChargeCents: Math.max(0, extra), feeSplitMode: "buyer" });
+      const fees = calculateFees(x.merchandiseCents + Math.min(0, extra), { platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0, commissionCentsOverride: commissionCents, extraChargeCents: Math.max(0, extra), feeSplitMode: "buyer", buyerProcessingCapRate: 0 });
+      // The card is entered only after the price is shown, so its type is unknown here and a debit or prepaid card may
+      // not be asked to pay processing: the buyer's card-processing line is zero and PullBid Live absorbs the cost.
       return { commissionCents, processingFeeCents: fees.buyerProcessingFee };
     };
     const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment: "sandbox", policyAccepted: data.policyAccepted, useCredit: data.useCredit, customerId, charges, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
@@ -39,16 +43,16 @@ export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middlewa
   });
 export const cancelPickupCheckoutFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(order)
   .handler(async ({ data, context }) => { const { db, stripe, c } = await tools(); return c.cancelPickupCheckout(db, stripe, context.userId, data.orderId); });
-/** The receipt for the buyer or the seller. For the buyer returning from payment it first confirms the payment with the card processor. */
+/**
+ * The receipt for the buyer or the seller. Read-only: returning from the payment page never marks anything paid.
+ * Payment is recorded only by the card processor's signed notice or the server's own every-minute recovery;
+ * `confirming` tells the page a payment session exists and the result is still on its way.
+ */
 export const getPickupReceiptFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(order)
   .handler(async ({ data, context }) => {
-    const { db, stripe, c } = await tools();
-    let r = await c.pickupReceipt(db, context.userId, data.orderId);
-    if (r.ok && r.session) {
-      try { const s = await c.settlePickupSession(db, stripe, r.session, "sandbox"); if (s.outcome !== "pending") r = await c.pickupReceipt(db, context.userId, data.orderId); }
-      catch (e) { console.error("[pickup-checkout] confirm", (e as Error).message); }
-    }
-    return r.ok ? { ok: true as const, receipt: r.receipt } : r;
+    const { db, c } = await tools();
+    const r = await c.pickupReceipt(db, context.userId, data.orderId);
+    return r.ok ? { ok: true as const, receipt: r.receipt, confirming: !!r.session } : r;
   });
 /** Staff only: send the refund a confirmed decision calls for. Recorded only when the card processor confirms it. */
 export const refundPickupFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
@@ -57,7 +61,16 @@ export const refundPickupFn = createServerFn({ method: "POST" }).middleware([req
     const { db, stripe, c } = await tools();
     const { assertPickupStaff } = await import("./pickupCenter.server");
     try { await assertPickupStaff(db, context.userId); } catch { return { ok: false as const, pending: false, error: "Staff only." }; }
-    return c.refundPickup(db, stripe, { ...data, reason: `${data.reason} (by ${context.userId})` });
+    const r = await c.refundPickup(db, stripe, { ...data, reason: `${data.reason} (by ${context.userId})` });
+    if (r.ok && !r.already && r.refundedCents > 0) {
+      const { data: o } = await (db as any).from("orders").select("buyer_id,order_number").eq("id", data.orderId).maybeSingle();
+      if (o?.buyer_id) {
+        const { sendEventEmail } = await import("./eventEmails.server");
+        await sendEventEmail(db, o.buyer_id, "refund_dispute", { eventId: `pickup-refund-${data.key}`, headline: `A refund of $${(r.refundedCents / 100).toFixed(2)} was sent for your Local Pickup order`,
+          path: `/pickup/receipt/${data.orderId}`, ...(o.order_number ? { reference: String(o.order_number) } : {}) });
+      }
+    }
+    return r;
   });
 /** Owner only: sales tax collected, returned and held for pickups, per payment environment. */
 export const getPickupTaxSummaryFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { listLiveTestAccounts, setLiveTestAccount } from "@/lib/liveTestAccounts.functions";
+import { TesterAccountsCard } from "@/components/admin/TesterAccountsCard";
 
 export const Route = createFileRoute("/admin/test-accounts")({
   head: () => ({ meta: [
@@ -44,6 +45,7 @@ function Page() {
       <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
         <Link to="/admin" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4" /> Portal</Link>
         <div className="pb-hero p-4 sm:p-5"><PageTitle icon={FlaskConical} tone="highlight" title="Test accounts" subtitle="Accounts allowed to take part in controlled real-money test payments. Being listed charges nobody." /></div>
+        <TesterAccountsCard />
         {q.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
         {d && !d.ok && <p role="alert" className="text-sm text-destructive">This screen is for the Owner and Admins, or the list could not be read.</p>}
         {d?.ok && <>

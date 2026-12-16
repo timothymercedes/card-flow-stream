@@ -1,0 +1,1 @@
+- PB Bazaar supplier integrations implement the SupplierAdapter contract in src/lib/suppliers as server-only modules; CJ order creation stays opt-in via env and balance payment is manual-only, so no supplier spend happens automatically.

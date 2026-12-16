@@ -1,5 +1,6 @@
 // Probe a caller-owned Cloudflare Stream input. No provider credentials reach the browser.
 import { verifyUser } from "../_shared/auth.ts";
+import { issuedToCaller } from "../_shared/streamIssuance.ts";
 import { mapObsProviderStatus, providerInputBelongsTo } from "../_shared/obsStatus.ts";
 
 const corsHeaders = {
@@ -49,7 +50,7 @@ Deno.serve(async (req) => {
     if (raw) { try { body = JSON.parse(raw); } catch { body = {}; } }
     if (!body.live_input_id) return json({ error: "live_input_id required" }, 400);
     const liveInputId = String(body.live_input_id);
-    if (!(await ownsLiveInput(auth.userId, liveInputId))) return json({ error: "Live input not found" }, 404);
+    if (!(await issuedToCaller(auth.userId, liveInputId)) || !(await ownsLiveInput(auth.userId, liveInputId))) return json({ error: "Live input not found" }, 404);
 
     const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/stream/live_inputs/${encodeURIComponent(liveInputId)}`, {
       headers: { Authorization: `Bearer ${apiToken}` }, signal: AbortSignal.timeout(8000),

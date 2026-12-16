@@ -26,6 +26,17 @@ export function AdminShipmentsPanel() {
         <p className="sm:col-span-2 break-words">Carriers: {st.carriers.join(", ") || "none"}</p>
       </div>}
     </Card>
+    {st && <Card className="p-4">
+      <h2 className="mb-2 font-semibold">Tracking recovery</h2>
+      <div className="grid gap-1 text-sm sm:grid-cols-2">
+        <p>Five-minute recovery: <strong>{st.tracking.recoveryActive ? "Reads carrier history" : "Waiting for live carrier mode"}</strong></p>
+        <p>Parcels on their way: <strong>{st.tracking.parcelsOnTheWay ?? "—"}</strong></p>
+        <p>Missed updates recovered (24 hours): <strong>{st.tracking.recoveredLastDay ?? "—"}</strong></p>
+        <p>Last recovered update: <strong>{st.tracking.lastRecoveredAt ? new Date(st.tracking.lastRecoveredAt).toLocaleString() : "None yet"}</strong></p>
+        <p>Updates that failed and will be retried: <strong>{st.tracking.unfinishedUpdates ?? "—"}</strong></p>
+        <p>In transit more than 10 days: <strong>{st.tracking.parcelsOverdue ?? "—"}</strong></p>
+      </div>
+    </Card>}
     <Card className="p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">All shipments</h2>

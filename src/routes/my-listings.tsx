@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -138,7 +139,7 @@ function MyListings() {
     const ends = l.is_auction && l.auction_ends_at ? l.auction_ends_at : l.expires_at;
     const mode = fulfillmentOf(l.id), locked = hasBids(l);
     const open = actions.view ? { to: "/market/$id" as const, params: { id: l.id } } : actions.edit ? { to: "/listings/$id/edit" as const, params: { id: l.id } } : null;
-    const image = photo ? <img src={photo} alt={l.title} loading="lazy" className="h-full w-full object-contain" /> : <span className="flex h-full w-full items-center justify-center text-muted-foreground"><Tag className="h-8 w-8" aria-hidden="true" /></span>;
+    const image = photo ? <StorageImage src={photo} alt={l.title} loading="lazy" className="h-full w-full object-contain" /> : <span className="flex h-full w-full items-center justify-center text-muted-foreground"><Tag className="h-8 w-8" aria-hidden="true" /></span>;
     const price = <p className="text-lg font-black text-gold">{display.kind === "offer" ? "Make Offer" : display.kind === "price" ? <>{display.label}{display.suffix && <span className="ml-1 text-xs font-semibold text-muted-foreground">current bid</span>}</> : display.label}</p>;
     const menu = (
       <DropdownMenu>
@@ -146,6 +147,7 @@ function MyListings() {
         <DropdownMenuContent align="end" className="w-48">
           {actions.view && <DropdownMenuItem asChild><Link to="/market/$id" params={{ id: l.id }}><Eye className="h-4 w-4" />View listing</Link></DropdownMenuItem>}
           {actions.share && <DropdownMenuItem onSelect={() => void share(l)}><Share2 className="h-4 w-4" />Share</DropdownMenuItem>}
+          {status === "draft" && <DropdownMenuItem asChild><Link to="/market/$id" params={{ id: l.id }}><Eye className="h-4 w-4" />Preview (only you)</Link></DropdownMenuItem>}
           {actions.publish && <DropdownMenuItem onSelect={() => void act(() => publish(l))}><Send className="h-4 w-4" />Publish</DropdownMenuItem>}
           {actions.renew && <DropdownMenuItem onSelect={() => void act(() => renew(l))}><RefreshCw className="h-4 w-4" />Renew 30 days</DropdownMenuItem>}
           {actions.pause && <DropdownMenuItem onSelect={() => void act(() => pause(l))}><Pause className="h-4 w-4" />Pause</DropdownMenuItem>}

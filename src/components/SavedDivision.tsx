@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { savedBazaarStatus, savedListingStatus, savedVaultStatus } from "@/lib/savedItems";
 import { tx } from "@/lib/phase2Text";
 import type { ReactNode } from "react";
@@ -55,7 +56,7 @@ function SavedPostRow({ source, itemId, savedAt, onRemove, picker }: { source: "
     <li data-testid="saved-division-item" className="pb-card flex min-w-0 gap-3 p-3">
       <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted">
         {card && !gone && source === "reel" && reel ? <ReelThumb mediaId={reel.mediaId} viewer={user?.id} username={card.authorUsername} caption={null} />
-          : picture ? <img src={picture} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          : picture ? <StorageImage src={picture} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           : <span className="flex h-full items-center justify-center"><Icon className="size-6 text-muted-foreground" aria-hidden="true" /></span>}
       </div>
       <div className="min-w-0 flex-1">
@@ -153,7 +154,7 @@ export function SavedDivision({ source, label, fallback }: { source: SavedItemSo
           const state = product ? savedBazaarStatus(product.bazaar_product_variants ?? []) : hubItem ? savedListingStatus(hubItem) : card ? savedVaultStatus(card) : null;
           return (
             <li key={row.item_id} data-testid="saved-division-item" className="pb-card flex min-w-0 gap-3 p-3">
-              {image && <img src={image} alt="" loading="lazy" decoding="async" className="size-16 shrink-0 rounded-md bg-muted object-contain" />}
+              {image && <StorageImage src={image} alt="" loading="lazy" decoding="async" className="size-16 shrink-0 rounded-md bg-muted object-contain" />}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{name ?? (gone ? t("saved.gone") : t(`saved.item.${source}`))}</p>
                 {!gone && card?.ownerName && <p className="mt-0.5 truncate text-xs text-muted-foreground">@{card.ownerName}{source === "trade" ? " · Open for trade" : ""}</p>}

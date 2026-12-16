@@ -16,7 +16,7 @@ async function deps(context: { supabase: { from(t: string): any }; userId: strin
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { databaseRefundCaseStore, supabaseRefundCaseDb } = await import("@/lib/refundCaseStore.server");
   const { databaseManualRepayments } = await import("@/lib/refundManualRepayment.server");
-  const { createStripeClient } = await import("@/lib/stripe.server");
+  const { createStripeClient } = await import("@/lib/paymentClients.server");
   return {
     released: process.env["MANUAL_REFUND_REPAYMENT_RELEASED"], roles: await callerRoles(context), staffId: context.userId,
     store: databaseRefundCaseStore(supabaseRefundCaseDb(supabaseAdmin as never)), repayments: databaseManualRepayments(supabaseAdmin as never),

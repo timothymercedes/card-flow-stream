@@ -5,7 +5,7 @@ const rule = { markup_percent: 40, markup_fixed_cents: 0, min_profit_cents: 200,
 describe("CJ import helpers", () => {
   it("strips scripts and tags", () => { expect(htmlToText('<p>Hi<script>alert(1)</script> <b>there</b></p>')).toBe("Hi there"); });
   it("includes supplier shipping in landed cost and keeps profit above floor", () => {
-    const r = landedPrice(1000, 500, rule); expect(r.landedCostCents).toBe(1500); expect(r.profitCents).toBeGreaterThanOrEqual(200); expect(r.belowFloor).toBe(false);
+    const r = landedPrice(1000, 500, rule); expect(r.landedCostCents).toBe(1500); expect(r.profitCents).toBeGreaterThanOrEqual(300); expect(r.belowFloor).toBe(false);
   });
   it("shipping raises the retail price", () => { expect(landedPrice(1000, 500, rule).priceCents).toBeGreaterThan(landedPrice(1000, 0, rule).priceCents); });
   it("picks the cheapest quote", () => { expect(cheapestQuote([{ costCents: 900 }, { costCents: 300 }])?.costCents).toBe(300); expect(cheapestQuote([])).toBeNull(); });

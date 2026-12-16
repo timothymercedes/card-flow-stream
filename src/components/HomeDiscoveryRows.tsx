@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
@@ -7,22 +8,22 @@ import { useServerFn } from "@tanstack/react-start";
 import { Flame, ShoppingBag } from "lucide-react";
 import { HomeNote, HOME_ROW, RailEnd } from "@/components/HomeSection";
 import { HOME_EMPTY_TEXT } from "@/lib/homeLayout";
-import { getRecentlySold, getTrendingProducts, type RecentlySoldItem } from "@/lib/discovery.functions";
-import { TREND_SOURCE_LABEL, type TrendSource, type TrendingProduct } from "@/lib/trending";
+import { getRecentlySold, getTrendingProducts, type PublicTrendingProduct, type RecentlySoldItem } from "@/lib/discovery.functions";
+import { TREND_SOURCE_LABEL, type TrendSource } from "@/lib/trending";
 import { tx } from "@/lib/phase2Text";
 
 const GRID = HOME_ROW;
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-const CHANNELS: { key: "all" | TrendSource; label: string }[] = [{ key: "all", label: "All" }, { key: "marketplace", label: "Marketplace" }, { key: "live", label: "Live" }, { key: "pb_store", label: "PB Hub" }, { key: "bazaar", label: "PB Bazaar" }, { key: "vault", label: "Vault" }];
+const CHANNELS: { key: "all" | TrendSource; label: string }[] = [{ key: "all", label: "All" }, { key: "marketplace", label: "Marketplace" }, { key: "live", label: "Live" }, { key: "bazaar", label: "PB Bazaar" }, { key: "vault", label: "Vault" }];
 
 function Picture({ src, alt }: { src: string | null; alt: string }) {
-  return <div className="aspect-square overflow-hidden bg-muted">{src ? <img src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : null}</div>;
+  return <div className="aspect-square overflow-hidden bg-muted">{src ? <StorageImage src={src} alt={alt} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : null}</div>;
 }
 
 /** Trending across every division, from genuine engagement only. */
 export function HomeTrending({ limit = 5, onEmpty, onShown }: { limit?: number; onEmpty?: (empty: boolean) => void; onShown?: (ids: string[]) => void }) {
   const load = useServerFn(getTrendingProducts);
-  const [data, setData] = useState<{ ok: boolean; items: TrendingProduct[] } | null>(null);
+  const [data, setData] = useState<{ ok: boolean; items: PublicTrendingProduct[] } | null>(null);
   useEffect(() => { let live = true; load().then((r) => { if (live) setData(r); }, () => { if (live) setData({ ok: false, items: [] }); }); return () => { live = false; }; }, [load]);
   const shownIds = (data?.items ?? []).slice(0, limit).flatMap((p) => (p.href.to === "/market/$id" && p.href.params["id"] ? [p.href.params["id"]] : [])).join(",");
   useEffect(() => { if (data) { onEmpty?.(data.ok && data.items.length === 0); onShown?.(shownIds ? shownIds.split(",") : []); } }, [data, shownIds, onEmpty, onShown]);
@@ -54,7 +55,7 @@ export function HomeRecentlySold({ limit = 10, onEmpty, sample, grid = false }: 
   const [data, setData] = useState<{ available: boolean; items: RecentlySoldItem[] } | null>(null);
   useEffect(() => {
     let live = true; setData(null);
-    if (sample) { setData({ available: true, items: sample.filter((i) => channel === "all" || i.channel === channel) }); return; }
+    if (sample) { setData({ available: true, items: sample.filter((i) => i.channel !== "pb_store" && (channel === "all" || i.channel === channel)) }); return; }
     load({ data: { limit: grid ? 48 : 24, ...(channel === "all" ? {} : { channel }) } }).then((r) => { if (live) setData(r); }, () => { if (live) setData({ available: false, items: [] }); });
     return () => { live = false; };
   }, [load, channel, sample]);

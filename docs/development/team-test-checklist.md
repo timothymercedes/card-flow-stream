@@ -23,7 +23,7 @@ Result: Pass / Fail / Needs improvement. Add initials, device (computer, phone b
 | 17 | PB Bazaar | Cart and Buy Now checkout; delivery window shown | | | |
 | 18 | PB Trade | Propose → counter → both confirm; no partner values shown | | | |
 | 19 | Shipping | Seller buys a test label; tracking number shows for both | | | |
-| 20 | Shipping | Simulated delivery starts the payout countdown | | | |
+| 20 | Shipping | Genuine carrier delivery starts the actual four-hour hold; simulated integration events never prove delivery or payout eligibility | | | |
 | 21 | Shipping | 1–2 cards charge $0.80; 3+ cards charge by weight | | | |
 | 22 | Shipping | Label above the buyer's shipping shows in Amounts Owed; Dispute works | | | |
 | 23 | Pickup | Seller adds a pickup place and offers pickup on a listing | | | |

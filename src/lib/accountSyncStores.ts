@@ -6,6 +6,7 @@ import { homeLayoutStorageKey, normalizeHomeLayout } from "@/lib/homeLayout";
 import { navLayoutStorageKey, normalizeNavLayout } from "@/lib/navLayout";
 import { normalizeSavedCollections } from "@/lib/savedCenter";
 import { cleanRecent, recentSearchKey } from "@/lib/smartSearch";
+import { APPEARANCE_CHANGED, appearanceStorageKey, normalizeAppearance } from "@/lib/siteAppearance";
 
 export const savedCollectionsKey = (userId: string) => `pb.saved-collections.v1.${userId}`;
 export const SAVED_COLLECTIONS_CHANGED = "pb:saved-collections-changed";
@@ -26,6 +27,7 @@ export const SYNC_STORES: SyncStore[] = [
   single("home_layout", "pb:home-layout-changed", homeLayoutStorageKey, normalizeHomeLayout),
   single("nav_layout", "pb:nav-layout-changed", navLayoutStorageKey, normalizeNavLayout),
   single("saved_collections", SAVED_COLLECTIONS_CHANGED, savedCollectionsKey, normalizeSavedCollections),
+  single("appearance", APPEARANCE_CHANGED, appearanceStorageKey, normalizeAppearance),
   single("activity", "pb:activity-history-changed", activityKey, normalizeHistory),
   { kind: "recent_searches", event: "pb:recent-searches-changed", keys: () => [recentSearchKey("global"), recentSearchKey("market")], normalize: (values) => [cleanRecent(values[0]), cleanRecent(values[1])] },
 ];

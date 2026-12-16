@@ -47,10 +47,6 @@ const ACCOUNT = new Set([
   "system", "announcement", "warning", "support", "timesheet", "appeal_decision", "listing_review",
   "suspicious_seller_late_rate", "admin_warning_issued",
 ]);
-const ESSENTIAL = new Set([
-  ...ORDERS, ...OFFERS, "security", "verification", "seller_agreement", "seller_agreement_reaccept",
-  "dispute", "dispute_update", "warning", "support", "appeal_decision", "giveaway", "giveaway_win", "winning",
-]);
 const GROUPABLE = new Set(["like", "reaction", "comment", "comment_reply", "reply", "share_live", "tip", "shoutout"]);
 
 export function isNoticeTab(value: unknown): value is NoticeTab {
@@ -68,12 +64,6 @@ export function noticeCategory(notice: Pick<Notice, "type" | "body" | "link">): 
   if (LIVE.has(type)) return "live";
   if (SOCIAL.has(type)) return "social";
   return ACCOUNT.has(type) ? "account" : "account";
-}
-
-/** Only read, nonessential Social/Live notices are offered for clearing in the interface. */
-export function noticeClearable(notice: Notice): boolean {
-  const category = noticeCategory(notice);
-  return notice.read && (category === "social" || category === "live") && !ESSENTIAL.has(notice.type.toLowerCase());
 }
 
 export function filterNotices(items: Notice[], tab: NoticeTab): Notice[] {

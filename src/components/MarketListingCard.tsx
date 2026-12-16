@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { PromoCountdown } from "@/components/PromoCountdown";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Clock, Eye, ImageIcon } from "lucide-react";
@@ -6,6 +7,8 @@ import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { listingChips } from "@/lib/listingChips";
 import { presentationCover } from "@/lib/listingPresentation";
 import { PresentationCoverLabel } from "@/components/PresentationCover";
+import { SellerBadge } from "@/components/SellerBadge";
+import { isMemberSellerListing } from "@/lib/sellerIdentity";
 
 export function timeLeft(iso: string | null | undefined) {
   if (!iso) return null;
@@ -25,7 +28,6 @@ export function MarketListingCard({ listing: l, onQuickView }: { listing: any; o
   const endingSoon = !!l.auction_ends_at && new Date(l.auction_ends_at).getTime() - Date.now() < 24 * 3600 * 1000;
   const soldOut = !l.is_auction && Number(l.sold_count ?? 0) >= Number(l.quantity ?? 1);
   const chips = listingChips(l, 2);
-  const seller = l.storefront_name || (l.storefront_username ? `@${l.storefront_username}` : null);
   const kind = l.is_auction ? "Auction" : display.kind === "trade" ? "Trade" : display.kind === "offer" ? "Offers" : "Buy now";
   const cover = presentationCover(l);
 
@@ -34,7 +36,7 @@ export function MarketListingCard({ listing: l, onQuickView }: { listing: any; o
       <Link to="/market/$id" params={{ id: l.id }} className="block focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary">
         <div className="relative aspect-[4/5] overflow-hidden bg-muted/60">
           {cover || l.image_url ? (
-            <img src={cover?.url ?? l.image_url} loading="lazy" decoding="async" alt={cover ? `${l.title} — AI presentation` : l.title} className="h-full w-full object-contain p-2" />
+            <StorageImage src={cover?.url ?? l.image_url} loading="lazy" decoding="async" alt={cover ? `${l.title} — AI presentation` : l.title} className="h-full w-full object-contain p-2" />
           ) : (
             <div className="flex h-full items-center justify-center"><ImageIcon className="h-8 w-8 text-muted-foreground" /></div>
           )}
@@ -72,9 +74,10 @@ export function MarketListingCard({ listing: l, onQuickView }: { listing: any; o
             ) : <span />}
             {remain && <p className="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground"><Clock className="h-3 w-3" /> {remain}</p>}
           </div>
-          {seller && <p className="truncate text-[11px] text-muted-foreground">Sold by <span className="font-semibold text-foreground">{seller}</span></p>}
         </div>
       </Link>
+      {/* Outside the listing link, so the @username and store name are links of their own. */}
+      {l.seller_id && isMemberSellerListing(l) && <div className="min-w-0 px-3 pb-3"><SellerBadge sellerId={l.seller_id} username={l.storefront_username ?? undefined} shopName={l.storefront_name ?? undefined} size="xs" className="flex-wrap gap-y-1" /></div>}
       <div className="absolute right-2 top-2"><ListingFavoriteButton listingId={l.id} /></div>
       <button
         type="button"

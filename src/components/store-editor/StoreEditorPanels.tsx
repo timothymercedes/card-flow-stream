@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, GripVertical, Plus, Trash2 } from "lucide-react";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/storeAppearance";
 import type { EligibleListing } from "@/lib/storeAppearance.server";
 import { tx } from "@/lib/phase2Text";
+import { WallpaperControls } from "@/components/WallpaperControls";
 
 export const PANELS = ["identity", "media", "colors", "layout", "featured", "collections", "announcements", "social", "settings"] as const;
 export type PanelKey = typeof PANELS[number];
@@ -75,7 +77,7 @@ function ListingPicker({ listings, chosen, max, onToggle }: { listings: Eligible
     <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-1">
       {listings.map(l => { const on = chosen.includes(l.id); return (
         <button key={l.id} type="button" aria-pressed={on} disabled={!on && chosen.length >= max} onClick={() => onToggle(l.id)} title={l.title} className={`relative overflow-hidden rounded-lg border text-left disabled:opacity-40 ${on ? "border-primary ring-1 ring-primary" : "border-border"}`}>
-          <span className="block aspect-square bg-muted">{l.image_url && <img src={l.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</span>
+          <span className="block aspect-square bg-muted">{l.image_url && <StorageImage src={l.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />}</span>
           <span className="block truncate px-1.5 py-1 text-[11px] font-medium">{l.title}</span>
           {on && <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-3" /></span>}
         </button>); })}
@@ -130,6 +132,9 @@ export function StoreEditorPanel({ panel, ...p }: PanelProps & { panel: PanelKey
   </>);
 
   if (panel === "colors") { const notes = shownColors(look).notes; return (<>
+    <Group title="Photographic wallpaper" note="A full-page photograph behind your logo, banner, description, tabs and products. Shoppers see it only after publishing.">
+      <WallpaperControls value={look.wallpaper} onChange={wallpaper => setLook({ wallpaper })} userId={p.userId} bucket="listing-images" scope="store" />
+    </Group>
     <Group title="Colour palettes" note="Every palette has been checked for readable text.">
       <div className="grid grid-cols-2 gap-2">{PALETTES.map(pl => { const on = COLOR_KEYS.every(k => look.colors[k] === pl.colors[k]); return (
         <button key={pl.id} type="button" aria-pressed={on} onClick={() => setLook(applyPalette(look, pl.id))} className={`rounded-lg border p-2 text-left ${on ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/60"}`}>
@@ -212,7 +217,7 @@ export function StoreEditorPanel({ panel, ...p }: PanelProps & { panel: PanelKey
 
   return (<>
     <Group title="Store link and QR code"><OwnerStoreSharing profile={{ id: p.userId, username: p.username, shop_name: p.shopName, is_seller: true, seller_status: "approved" }} /></Group>
-    <Group title="Publishing" note="Changes are saved as a private draft as you work. Shoppers see them only after you press Save Changes.">
+    <Group title="Publishing" note="Save Draft keeps your changes private (they are also saved as you work). Preview shows them exactly as shoppers would see them. Shoppers see them only after you press Publish Changes.">
       <p className="text-sm">{p.publishedAt ? tx("Last published {{when}}", { when: new Date(p.publishedAt).toLocaleString() }) : tx("This store still uses the standard PullBid Live look.")}</p>
     </Group>
     <Group title="More store tools"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" asChild><Link to="/store">{tx("Seller Hub")}</Link></Button><Button size="sm" variant="outline" asChild><Link to="/my-listings">{tx("Manage listings")}</Link></Button><Button size="sm" variant="outline" asChild><Link to="/settings">{tx("Account settings")}</Link></Button></div></Group>

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Clock, Loader2 } from "lucide-react";
+import { OfferPriceLines } from "@/components/OfferPriceLines";
+import { tx } from "@/lib/phase2Text";
 
 interface Props {
   open: boolean;
@@ -16,13 +18,16 @@ interface Props {
   currentAmount: number;
   side: "seller" | "buyer";
   busy?: boolean;
-  onSubmit: (amount: number, expiresInHours: number) => void;
+  onSubmit: (amount: number, expiresInHours: number, totalCents?: number) => void;
   minAmount?: number;
+  /** Buyer side only: show the complete price for this item and hold exactly that total. */
+  priceForQueueItemId?: string;
 }
 
 export function CounterOfferDialog({
-  open, onClose, title, currentAmount, side, busy, onSubmit, minAmount,
+  open, onClose, title, currentAmount, side, busy, onSubmit, minAmount, priceForQueueItemId,
 }: Props) {
+  const [totalCents, setTotalCents] = useState<number | null>(null);
   const [amount, setAmount] = useState<string>(String(currentAmount));
   const [hours, setHours] = useState<number>(24);
 
@@ -30,7 +35,8 @@ export function CounterOfferDialog({
     const n = Number(amount);
     if (!n || n <= 0) return;
     if (minAmount && n < minAmount) return;
-    onSubmit(n, hours);
+    if (priceForQueueItemId && totalCents == null) return;
+    onSubmit(n, hours, totalCents ?? undefined);
   };
 
   const label =
@@ -45,7 +51,7 @@ export function CounterOfferDialog({
 
         <div className="space-y-4">
           <div>
-            <Label htmlFor="counter-amt">Your counter price (USD)</Label>
+            <Label htmlFor="counter-amt">{tx("Your counter price (USD)")}</Label>
             <Input
               id="counter-amt"
               type="number"
@@ -56,13 +62,17 @@ export function CounterOfferDialog({
               onChange={(e) => setAmount(e.target.value)}
             />
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Current standing price: <b>${currentAmount.toFixed(2)}</b>
+              {tx("Current standing price:")} <b>${currentAmount.toFixed(2)}</b>
               {minAmount ? ` · Seller minimum: $${minAmount}` : ""}
             </p>
           </div>
 
+          {priceForQueueItemId ? (
+            <OfferPriceLines queueItemId={priceForQueueItemId} amount={open && Number(amount) > 0 ? Number(amount) : null} onTotal={setTotalCents} />
+          ) : null}
+
           <div>
-            <Label className="flex items-center gap-1"><Clock className="h-3 w-3" /> Response window</Label>
+            <Label className="flex items-center gap-1"><Clock className="h-3 w-3" /> {tx("Response window")}</Label>
             <div className="mt-1.5 grid grid-cols-5 gap-1.5">
               {([1, 2, 6, 12, 24] as const).map((h) => (
                 <button
@@ -80,20 +90,20 @@ export function CounterOfferDialog({
               ))}
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Each counter resets the timer. If the other side doesn't respond in time, the offer auto-expires and the buyer's card authorization is released.
+              {tx("Each counter resets the timer. If the other side doesn't respond in time, the offer auto-expires and the buyer's card authorization is released.")}
             </p>
           </div>
 
           {side === "buyer" && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-900 dark:text-amber-200">
-              Countering re-authorizes your card at the new amount. Your previous authorization will be released automatically.
+              {tx("Countering re-authorizes your card at the new amount. Your previous authorization will be released automatically.")}
             </div>
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-            <Button onClick={handle} disabled={busy}>
-              {busy ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Sending…</> : label}
+            <Button variant="ghost" onClick={onClose} disabled={busy}>{tx("Cancel")}</Button>
+            <Button onClick={handle} disabled={busy || (!!priceForQueueItemId && totalCents == null)}>
+              {busy ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> {tx("Sending…")}</> : label}
             </Button>
           </div>
         </div>

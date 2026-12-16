@@ -1,0 +1,71 @@
+
+== A. Sender and database steps with a scripted provider (no provider contacted) ==
+PASS  fixture: $50.00 available
+PASS  a sent withdrawal is 'submitted' at the provider, not completed
+PASS  the amount stays reserved while it is on its way (a second $30.00 is refused)
+PASS  the retry key is the withdrawal's own, fixed before the provider was asked
+PASS  sending again does nothing (one payout at the provider)
+PASS  while the bank has not confirmed, checking again changes nothing
+PASS  provider-confirmed paid completes the withdrawal with the bank payout as its reference
+PASS  completion took exactly the amount from the seller's orders
+PASS  confirming again changes nothing
+PASS  8 simultaneous senders: exactly one payout is created
+PASS  no clear answer: nothing is decided and the amount stays reserved
+PASS  it is not retried before it is due
+PASS  retry after a lost request: looked for the payout first, found none, sent once with the same key
+PASS  timeout after the provider accepted: recorded as unclear, not as failed
+PASS  retry finds the payout that already exists and does not ask for another
+PASS  while the crashed sender's claim is fresh, no other sender touches it
+PASS  after a crash: the next sender adopts the existing payout (still one)
+PASS  after a crash before sending: sent once
+PASS  when the provider cannot be searched, nothing is re-sent blindly
+PASS  provider refusal (insufficient funds): withdrawal failed, never completed
+PASS  the refused amount is released for a new request
+PASS  a refusal raises an alert
+PASS  provider funds still settling: held, nothing claimed or sent
+PASS  provider balance cannot cover it: held with an alert, nothing sent
+PASS  the same pause is recorded once, not on every pass
+PASS  once the funds are there it is sent
+PASS  bank payout failed: withdrawal failed and the amount released
+PASS  signed paid notice: completed
+PASS  the same notice delivered again is applied once
+PASS  bank return after paid: reversed, orders restored, balance available again
+PASS  a late 'paid' notice after the return does not pay it again (provider state decides)
+PASS  a notice saying 'paid' while the provider says 'pending' completes nothing
+PASS  a notice from the other environment is ignored
+PASS  a notice naming another seller's account is refused with an alert
+PASS  a payout that is not a withdrawal (for example an automatic one) is left alone
+PASS  a second payout claiming the same withdrawal is never applied; alert raised
+PASS  a payout of a different amount is never matched to the withdrawal
+PASS  an account hold placed after the request: nothing is sent, the amount stays reserved
+PASS  frozen earnings: nothing is sent
+PASS  when the holds are lifted it is sent
+PASS  refund before sending: the withdrawal is cancelled, nothing is sent
+PASS  refund while the payout was on its way: paid by the bank is flagged for review, not silently completed
+PASS  an account labelled for another seller is refused with an alert
+PASS  the database refuses another seller's payout account
+PASS  a test seller account is refused for a real payout
+PASS  another currency is refused
+PASS  a destination that is not a bank destination is refused
+PASS  an account the provider pays out by itself is not sent to (alert)
+PASS  bank destination changed in the middle of sending: stopped for review, nothing sent
+PASS  after the provider's retry-key window, nothing is re-sent; it goes to review with an alert
+PASS  the amount of a sending record cannot be changed
+PASS  a paid record cannot go back to sending
+PASS  the bank payout of a record cannot be replaced
+PASS  a sending record cannot be removed
+PASS  history cannot be changed or removed
+PASS  a seller reads only their own sending records
+PASS  a seller cannot read the internal history
+PASS  a member cannot write or add a sending record
+PASS  no member can run any sending step
+PASS  no visitor can run any sending step
+PASS  member attempts changed nothing
+PASS  one pass: one withdrawal refused by the provider, another sent; neither affects the other
+PASS  the pass confirms payouts the bank has paid, without any notice arriving
+PASS  the pass also catches a bank return that arrives after 'paid'
+PASS  invariants: completed only with a provider-paid payout and matching order amounts; nothing else took earnings; no duplicate payouts
+PASS  reconciliation lists exactly the withdrawals that need a person (review items), and none completed without a confirmed payout
+PASS  reconciliation raises one Owner alert, not one per run
+
+67 passed, 0 failed

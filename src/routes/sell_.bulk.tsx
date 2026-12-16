@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useServerFn } from "@tanstack/react-start";
 import { screenListingFn } from "@/lib/trustSafety.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -46,7 +47,7 @@ function BulkSell() {
 
   useEffect(() => {
     if (!user) return;
-    void readOwnVault<VaultRow[]>(supabase, (src) => src.select("id,name,category,condition,estimated_value,visibility,accept_trades,trade_plus_cash,tcg_set,tcg_number")
+    void readOwnVault<VaultRow[]>(supabase, (src) => src.select("id,name,category,condition,estimated_value,visibility,accept_trades,trade_plus_cash,tcg_set,tcg_number,created_at")
       .eq("user_id", user.id).eq("status", "available").eq("is_sold", false).eq("collection_only", false)
       .order("created_at", { ascending: false }).limit(500))
       .then(({ data, error }) => { if (error) toast.error("Vault could not be loaded"); setVault((data as VaultRow[]) ?? []); });
@@ -129,7 +130,7 @@ function BulkSell() {
             <p className="mb-2 text-[11px] text-muted-foreground">Upload many photos at once, then assign each photo to the right item. Items are never merged.</p>
             <ListingPhotoManager value={tray} onChange={setTray} label="Unassigned photos" required={false} />
             {tray.length > 0 && <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{tray.map((u) => <li key={u} className="rounded-lg bg-muted p-1">
-              <img src={u} alt="Unassigned" className="aspect-square w-full rounded object-cover" />
+              <StorageImage src={u} alt="Unassigned" className="aspect-square w-full rounded object-cover" />
               <select aria-label="Assign photo to item" className="mt-1 w-full rounded bg-input px-1 py-1 text-[11px]" value="" onChange={(e) => e.target.value && assign(u, e.target.value)}>
                 <option value="">Assign to…</option>{items.map((it) => <option key={it.vaultId} value={it.vaultId}>{it.title}</option>)}
               </select></li>)}</ul>}
@@ -159,7 +160,7 @@ function BulkSell() {
         {step === "review" && <section>
           <p className="mb-3 text-sm text-muted-foreground">{items.length} separate listings will publish together.</p>
           <ul className="space-y-2">{items.map((it) => <li key={it.vaultId} className="flex items-center gap-3 pb-panel p-2 ring-1 ring-border">
-            <img src={it.photos[0]} alt="" className="h-14 w-14 rounded object-cover" />
+            <StorageImage src={it.photos[0]} alt="" className="h-14 w-14 rounded object-cover" />
             <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{it.title}</p>
               <p className="text-[11px] text-muted-foreground">{it.photos.length} photos · {it.condition} · Qty {it.quantity} · {[it.sell && `$${Number(it.price).toFixed(2)}`, it.offers && "Offers", it.trade && "Trade"].filter(Boolean).join(" · ")}</p></div>
           </li>)}</ul>

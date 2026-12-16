@@ -1,0 +1,8 @@
+PASS  a member can ask for seller approval and becomes pending
+PASS  the request reaches administrators and the Owner as a notice
+PASS  an unknown request kind is refused
+PASS  BASELINE: approval is refused by the notice rules (the reported fault)
+PASS  BASELINE: the seller stays pending after the failed approval
+PASS  BASELINE: denial is refused the same way
+PASS  BASELINE: re-verification is refused the same way
+ALL 7 CHECKS PASSED

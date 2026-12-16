@@ -32,3 +32,14 @@ export const cancelAcceptedOffer = createServerFn({ method: "POST" })
     const r = await releaseAcceptedOffer(supabaseAdmin, { offerId: offer.id as string, buyerId: context.userId, reason: "buyer_cancelled" });
     return r.ok ? { ok: true as const, message: "Offer cancelled. You were not charged and the item is back on sale." } : { ok: false as const, message: releaseFailureMessage(r.code) };
   });
+
+/** The highest bidder of a finished Marketplace auction gets (or reuses) one unpaid order at the winning bid, paid through the normal checkout. */
+export const prepareAuctionWinOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ listingId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { completeEndedAuction } = await import("./auctionWin.server");
+    const r = await completeEndedAuction(supabaseAdmin, data.listingId, context.userId);
+    return "error" in r ? { error: r.error, needsAddress: r.needsAddress === true } : { orderId: r.orderId, alreadyPaid: r.alreadyPaid };
+  });

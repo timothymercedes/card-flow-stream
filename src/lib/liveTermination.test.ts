@@ -10,12 +10,25 @@ it('ending retains bids, transactions, recordings and activity', () => {
   expect(endedSessionPatch('2026-11-23T17:44:00.000Z')).toEqual({ status: 'ended', is_active: false, ended_at: '2026-11-23T17:44:00.000Z', pause_until: null });
 });
 it('disables input without deleting recordings and confirms shutdown', async () => {
-  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ success: true, result: { enabled: false } }));
-  await disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), request);
-  expect(request.mock.calls[0]?.[1]?.method).toBe('PUT');
-  expect(request.mock.calls[0]?.[1]?.body).toBe('{"enabled":false}');
-  request.mockResolvedValue(Response.json({ success: true, result: { enabled: true } }));
-  await expect(disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), request)).rejects.toThrow('not confirmed');
+  const request = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => Response.json({ success: true, result: init?.method === 'PUT' ? { enabled: false } : { meta: { pullbid_user_id: 'seller' } } }));
+  await disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), 'seller', request);
+  expect(request.mock.calls[1]?.[1]?.method).toBe('PUT');
+  expect(request.mock.calls[1]?.[1]?.body).toBe('{"enabled":false}');
+  request.mockImplementation(async (_url, init) => Response.json({ success: true, result: init?.method === 'PUT' ? { enabled: true } : { meta: { pullbid_user_id: 'seller' } } }));
+  await expect(disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), 'seller', request)).rejects.toThrow('not confirmed');
+});
+it('refuses a poisoned credential pointing at another seller before any shutdown', async () => {
+  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ success: true, result: { meta: { pullbid_user_id: 'other-seller' } } }));
+  await expect(disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), 'seller', request)).rejects.toThrow('owner could not be verified');
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0]?.[1]?.method).not.toBe('PUT');
+});
+it('refuses legacy or unavailable ownership evidence without disabling an input', async () => {
+  for (const response of [Response.json({ success: true, result: {} }), Response.json({ success: false }), new Response('', { status: 403 })]) {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(response);
+    await expect(disableBroadcast('a'.repeat(32), 'test-token', 'b'.repeat(32), 'seller', request)).rejects.toThrow('owner could not be verified');
+    expect(request).toHaveBeenCalledTimes(1);
+  }
 });
 import { settlementBeforeEnd } from './liveTermination';
 const NOW = Date.parse('2026-12-03T18:00:00.000Z');

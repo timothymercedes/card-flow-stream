@@ -41,23 +41,21 @@
 
 :root {
   --radius: 0.875rem;
-  /* PullBid Live theme — deep navy + emerald */
-  --background: oklch(0.16 0.02 250);
-  --foreground: oklch(0.98 0.005 240);
-  --card: oklch(0.21 0.025 250);
-  --card-foreground: oklch(0.98 0.005 240);
-  --popover: oklch(0.21 0.025 250);
-  --popover-foreground: oklch(0.98 0.005 240);
-  /* Emerald primary */
-  --primary: oklch(0.72 0.17 165);
-  --primary-foreground: oklch(0.13 0.02 250);
-  --primary-glow: oklch(0.82 0.16 170);
-  /* Cool slate secondary */
-  --secondary: oklch(0.78 0.02 240);
-  --secondary-foreground: oklch(0.13 0.02 250);
-  --muted: oklch(0.25 0.02 250);
-  --muted-foreground: oklch(0.72 0.02 240);
-  --accent: oklch(0.32 0.05 220);
+  /* PullBid Live premium obsidian, charcoal and champagne gold */
+  --background: oklch(0.145 0.004 90);
+  --foreground: oklch(0.97 0.008 90);
+  --card: oklch(0.195 0.006 90);
+  --card-foreground: oklch(0.97 0.008 90);
+  --popover: oklch(0.195 0.006 90);
+  --popover-foreground: oklch(0.97 0.008 90);
+  --primary: oklch(0.82 0.13 85);
+  --primary-foreground: oklch(0.16 0.018 85);
+  --primary-glow: oklch(0.9 0.11 92);
+  --secondary: oklch(0.27 0.009 90);
+  --secondary-foreground: oklch(0.96 0.008 90);
+  --muted: oklch(0.245 0.007 90);
+  --muted-foreground: oklch(0.75 0.012 90);
+  --accent: oklch(0.3 0.025 85);
   --accent-foreground: oklch(0.98 0.005 240);
   --destructive: oklch(0.62 0.24 25);
   --destructive-foreground: oklch(0.99 0 0);
@@ -77,10 +75,10 @@
   --hero-surface: oklch(0.145 0 0);
   /* Restrained purple for social sections and section dividers */
   --highlight: oklch(0.72 0.16 300);
-  --gradient-primary: linear-gradient(135deg, oklch(0.72 0.17 165), oklch(0.82 0.16 170));
+  --gradient-primary: linear-gradient(135deg, oklch(0.74 0.14 78), oklch(0.9 0.11 95));
   --gradient-live: linear-gradient(135deg, oklch(0.68 0.25 25), oklch(0.62 0.24 15));
   --gradient-flex: linear-gradient(135deg, oklch(0.72 0.20 330), oklch(0.65 0.22 290));
-  --gradient-surface: linear-gradient(180deg, oklch(0.21 0.025 250) 0%, oklch(0.18 0.022 250) 100%);
+  --gradient-surface: linear-gradient(180deg, oklch(0.21 0.008 90) 0%, oklch(0.17 0.005 90) 100%);
   /* Elevation system */
   --shadow-primary: 0 10px 30px -10px color-mix(in oklab, oklch(0.72 0.17 165) 40%, transparent);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.25);
@@ -89,9 +87,9 @@
   --shadow-lg: 0 18px 40px -10px rgb(0 0 0 / 0.45), 0 4px 8px -4px rgb(0 0 0 / 0.28);
   --shadow-card: 0 1px 0 inset rgb(255 255 255 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.45);
   /* Surface layers */
-  --surface-1: oklch(0.19 0.022 250);
-  --surface-2: oklch(0.22 0.025 250);
-  --surface-3: oklch(0.26 0.028 250);
+  --surface-1: oklch(0.18 0.005 90);
+  --surface-2: oklch(0.22 0.007 90);
+  --surface-3: oklch(0.27 0.01 90);
   --category-photo-shade: linear-gradient(90deg, oklch(0.12 0.02 250 / 0.95), oklch(0.12 0.02 250 / 0.55) 65%, oklch(0.12 0.02 250 / 0.15));
 }
 
@@ -140,8 +138,8 @@
 }
 
 .dark {
-  --background: oklch(0.16 0.02 250);
-  --foreground: oklch(0.98 0.005 240);
+  --background: oklch(0.145 0.004 90);
+  --foreground: oklch(0.97 0.008 90);
 }
 
 @layer base {
@@ -296,15 +294,15 @@
 }
 
 @utility gold-text {
-  background: linear-gradient(110deg, oklch(0.93 0.08 95), var(--gold), oklch(0.7 0.13 70));
+  background: linear-gradient(110deg, color-mix(in oklab, var(--gold), white 45%), var(--gold), color-mix(in oklab, var(--gold), black 18%));
   background-clip: text;
   color: transparent;
 }
 
 @utility hero-gold-glow {
   background:
-    radial-gradient(55% 90% at 88% 0%, color-mix(in oklab, var(--gold) 26%, transparent), transparent 65%),
-    radial-gradient(45% 70% at 0% 100%, color-mix(in oklab, var(--gold) 12%, transparent), transparent 70%);
+    radial-gradient(55% 90% at 88% 0%, color-mix(in oklab, var(--gold) calc(26% * var(--glow, 1)), transparent), transparent 65%),
+    radial-gradient(45% 70% at 0% 100%, color-mix(in oklab, var(--gold) calc(12% * var(--glow, 1)), transparent), transparent 70%);
 }
 
 @utility card-foil-edge {
@@ -323,7 +321,7 @@
 @utility rare-glow {
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--primary) 35%, transparent),
-    0 10px 40px -10px color-mix(in oklab, var(--primary-glow) 50%, transparent),
+    0 10px 40px -10px color-mix(in oklab, var(--primary-glow) calc(50% * var(--glow, 1)), transparent),
     inset 0 1px 0 rgba(255,255,255,0.06);
 }
 
@@ -954,7 +952,7 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
   &:hover {
     transform: translateY(-2px);
     border-color: color-mix(in oklab, var(--primary) 55%, var(--border));
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-md), 0 0 calc(22px * var(--glow, 1)) -6px color-mix(in oklab, var(--primary) calc(34% * var(--glow, 1)), transparent);
   }
   @media (prefers-reduced-motion: reduce) {
     transition: none;
@@ -1100,8 +1098,8 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
   border-radius: 1.25rem;
   border: 1px solid var(--border);
   background:
-    radial-gradient(70% 120% at 0% 0%, color-mix(in oklab, var(--pb-hero-tint, var(--primary)) 22%, transparent), transparent 62%),
-    radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--highlight) 18%, transparent), transparent 60%),
+    radial-gradient(70% 120% at 0% 0%, color-mix(in oklab, var(--pb-hero-tint, var(--primary)) calc(22% * var(--glow, 1)), transparent), transparent 62%),
+    radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--highlight) calc(18% * var(--glow, 1)), transparent), transparent 60%),
     var(--gradient-surface);
   box-shadow: var(--shadow-card);
 }
@@ -1181,15 +1179,15 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 
 /* ── Personal profile: creator / collector dashboard (Dec 6 2026 direction, same for every account) ── */
 .personal-profile-theme {
-  --background: oklch(0.16 0.02 250);
-  --foreground: oklch(0.98 0.005 240);
-  --card: oklch(0.21 0.025 250);
-  --primary: oklch(0.72 0.17 165);
-  --primary-foreground: oklch(0.13 0.02 250);
-  --muted: oklch(0.25 0.02 250);
-  --muted-foreground: oklch(0.72 0.02 240);
-  --border: oklch(0.3 0.03 240);
-  --accent: oklch(0.32 0.05 220);
+  --background: oklch(0.145 0.004 90);
+  --foreground: oklch(0.97 0.008 90);
+  --card: oklch(0.195 0.006 90);
+  --primary: var(--wallpaper-accent, oklch(0.82 0.13 85));
+  --primary-foreground: oklch(0.16 0.018 85);
+  --muted: oklch(0.245 0.007 90);
+  --muted-foreground: oklch(0.75 0.012 90);
+  --border: oklch(0.34 0.018 85);
+  --accent: oklch(0.3 0.025 85);
   --personal-rose: var(--highlight);
   --radius: 0.875rem;
   font-family: inherit;
@@ -1304,3 +1302,172 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .store-themed[data-align="center"] .store-social { justify-content: center; }
 .store-sections > section[data-store-section="upcoming"]:not(:has(> :nth-child(2))) { display: none; }
 .store-themed.seller-boutique .store-brand-cover > div.store-cover-empty { height: min(var(--store-banner-h), 46vw); min-height: 140px; }
+
+/* Full-page member wallpaper: scoped to the profile/store, never the platform chrome. */
+.wallpaper-page { position: relative; isolation: isolate; }
+.wallpaper-page > :not(.page-wallpaper) { position: relative; z-index: 1; }
+.page-wallpaper { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--background); }
+.page-wallpaper-fixed { position: fixed; z-index: -1; }
+.page-wallpaper-photo { position: absolute; inset: -2%; background-position: center; transform-origin: center; will-change: transform, filter; }
+.page-wallpaper-dim { position: absolute; inset: 0; background: var(--background); }
+.page-wallpaper-fallback { background: radial-gradient(circle at 20% 0%, color-mix(in oklab, var(--wallpaper-accent, var(--primary)) 14%, transparent), transparent 48%), var(--background); }
+.wallpaper-page :is(.pb-panel, .pb-card, .personal-post, .personal-aside, .personal-composer, .personal-counts > button, .personal-counts > span, .store-discovery, .store-brand-identity) {
+  background-color: color-mix(in oklab, var(--card) var(--wallpaper-card-opacity, 100%), transparent);
+  backdrop-filter: blur(14px);
+}
+.wallpaper-page :is(.personal-masthead, .personal-name, .personal-bio, .store-brand-identity) { text-shadow: 0 1px 12px color-mix(in oklab, var(--background) 72%, transparent); }
+.wallpaper-demo-panels > div { background: color-mix(in oklab, var(--card) var(--wallpaper-card-opacity, 82%), transparent); backdrop-filter: blur(12px); }
+@media (max-width: 760px) {
+  .page-wallpaper-fixed { position: absolute; }
+  .wallpaper-page { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) { .page-wallpaper-photo { will-change: auto; } }
+
+/* ---- Personal look: the Design Studio's published settings (src/lib/personalAppearance.ts). Applies only when a
+   design is published ([data-look]); a profile without one keeps the standard header above. ---- */
+.personal-profile-theme .personal-page--approved[data-look] { --look-tone: var(--background); }
+.personal-profile-theme .personal-page--approved[data-look][data-look-tone=mint] { --look-tone: var(--primary); }
+.personal-profile-theme .personal-page--approved[data-look][data-look-tone=paper] { --look-tone: var(--muted); }
+.personal-profile-theme .personal-page--approved[data-look] .personal-cover { height: var(--look-cover-h, 260px); }
+.personal-profile-theme .personal-page--approved[data-look] .personal-cover::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: var(--look-tone); opacity: var(--look-overlay, 0); pointer-events: none; }
+.personal-profile-theme .personal-page--approved[data-look] .personal-cover > button { z-index: 2; }
+.personal-profile-theme .personal-page--approved[data-look][data-look-cover=image] .personal-cover { display: block; }
+.personal-profile-theme .personal-page--approved[data-look][data-look-cover=image] .personal-cover > .personal-candidate-panel { height: 100%; }
+.personal-profile-theme .personal-page--approved[data-look][data-look-cover=image] .personal-cover > .personal-candidate-panel ~ .personal-candidate-panel,
+.personal-profile-theme .personal-page--approved[data-look]:is([data-look-cover=plain], [data-look-cover=gradient]) .personal-cover > .personal-candidate-panel { display: none; }
+.personal-profile-theme .personal-page--approved[data-look][data-look-cover=plain] .personal-cover { background: var(--card); }
+.personal-profile-theme .personal-page--approved[data-look][data-look-cover=gradient] .personal-cover { background: linear-gradient(135deg, color-mix(in oklab, var(--look-tone) 70%, var(--primary)), var(--card)); }
+.personal-profile-theme .personal-page--approved[data-look] .personal-identity { grid-template-columns: var(--look-avatar, 136px) minmax(0, 1fr); }
+.personal-profile-theme .personal-page--approved[data-look] .personal-portrait { width: var(--look-avatar, 136px); height: var(--look-avatar, 136px); margin-top: calc(0px - var(--look-overlap, 68px)); }
+.personal-profile-theme .personal-page--approved[data-look][data-look-shape=portrait] .personal-portrait { height: calc(var(--look-avatar, 136px) * 1.25); }
+.personal-profile-theme .personal-page--approved[data-look]:is([data-look-shape=portrait], [data-look-shape=square]) .personal-portrait,
+.personal-profile-theme .personal-page--approved[data-look]:is([data-look-shape=portrait], [data-look-shape=square]) .personal-portrait :is(img, span) { border-radius: 1rem; }
+.personal-profile-theme .personal-page--approved[data-look]:is([data-look-position=center], [data-look-position=right]) .personal-identity { display: flex; flex-direction: column; }
+.personal-profile-theme .personal-page--approved[data-look][data-look-position=center] .personal-identity { align-items: center; text-align: center; }
+.personal-profile-theme .personal-page--approved[data-look][data-look-position=right] .personal-identity { align-items: flex-end; text-align: right; }
+.personal-profile-theme .personal-page--approved[data-look]:is([data-look-position=center], [data-look-position=right]) .personal-portrait { grid-row: auto; }
+@media (max-width: 760px) {
+  .personal-profile-theme .personal-page--approved[data-look] .personal-cover { height: min(var(--look-cover-h, 200px), 225px); }
+  .personal-profile-theme .personal-page--approved[data-look] .personal-identity { grid-template-columns: min(var(--look-avatar, 96px), 104px) minmax(0, 1fr); }
+  .personal-profile-theme .personal-page--approved[data-look] .personal-portrait { width: min(var(--look-avatar, 96px), 104px); height: min(var(--look-avatar, 96px), 104px); margin-top: calc(0px - min(var(--look-overlap, 48px), 48px)); }
+  .personal-profile-theme .personal-page--approved[data-look][data-look-shape=portrait] .personal-portrait { height: calc(min(var(--look-avatar, 96px), 104px) * 1.25); }
+}
+.studio-preview-tablet { width: 768px; max-width: 100%; margin: auto; }
+
+/* Member appearance (src/lib/siteAppearance.ts): the page root carries the chosen colours; these rules cover the rest. */
+html[data-glow="off"] .owned-glow { animation: none; box-shadow: none; }
+html[data-app-gradient] body,
+html[data-app-gradient] [data-app-surface] { background-image: var(--app-gradient); background-attachment: fixed; }
+.appearance-swatch { width: 2.25rem; height: 2.25rem; border-radius: 9999px; border: 2px solid var(--border); }
+.appearance-swatch[aria-pressed="true"], .appearance-choice[aria-pressed="true"] { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* A published Store or Profile design is its owner's choice: a visitor's personal colours stop at its edge.
+   :where keeps this below the design's own values, so it only fills the tokens that design does not set. */
+:where(.store-themed, .personal-profile-theme, .administration-theme) {
+  --gold: oklch(0.82 0.13 85);
+  --gold-foreground: oklch(0.17 0.03 85);
+  --primary-glow: color-mix(in oklab, var(--primary), white 25%);
+  --gradient-primary: linear-gradient(135deg, color-mix(in oklab, var(--primary), black 12%), color-mix(in oklab, var(--primary), white 25%));
+  --gradient-surface: linear-gradient(180deg, var(--card) 0%, var(--card) 100%);
+  --surface-1: var(--card);
+  --surface-2: var(--muted);
+  --surface-3: var(--muted);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --shadow-card: 0 1px 0 inset rgb(255 255 255 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.45);
+  --shadow-md: 0 6px 18px -4px rgb(0 0 0 / 0.35), 0 2px 4px -2px rgb(0 0 0 / 0.22);
+  --shadow-primary: 0 10px 30px -10px color-mix(in oklab, var(--primary) 40%, transparent);
+  --glow: 1;
+}
+
+/* The Marketplace hero is always the official black stage: it keeps the official dark colours whatever look the member chose. */
+.hero-stage {
+  --background: oklch(0.145 0.004 90); --foreground: oklch(0.97 0.008 90); --card: oklch(0.195 0.006 90); --card-foreground: oklch(0.97 0.008 90);
+  --muted: oklch(0.245 0.007 90); --muted-foreground: oklch(0.75 0.012 90); --border: oklch(0.3 0.03 240); --input: oklch(0.25 0.02 250);
+  --secondary: oklch(0.27 0.009 90); --secondary-foreground: oklch(0.96 0.008 90); --accent: oklch(0.3 0.025 85); --accent-foreground: oklch(0.98 0.005 240);
+  color: var(--foreground);
+}
+/* Light theme: pale status tints written for dark pages are deepened so they stay readable; their meaning is unchanged. */
+html.light :is(.text-amber-300, .text-amber-400, .text-yellow-300, .text-yellow-400) { color: oklch(0.52 0.12 75); }
+html.light :is(.text-emerald-300, .text-emerald-400, .text-green-300, .text-green-400) { color: oklch(0.48 0.12 158); }
+html.light :is(.text-sky-300, .text-sky-400, .text-blue-300, .text-blue-400, .text-cyan-300, .text-cyan-400) { color: oklch(0.48 0.13 245); }
+html.light :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400, .text-pink-300, .text-pink-400) { color: oklch(0.5 0.19 20); }
+html.light :is(.text-purple-300, .text-purple-400, .text-violet-300, .text-violet-400, .text-fuchsia-300, .text-fuchsia-400) { color: oklch(0.48 0.17 300); }
+html.light :is(.text-orange-300, .text-orange-400) { color: oklch(0.55 0.15 50); }
+html.light .text-money-in { color: oklch(0.45 0.13 155); }
+
+/* ── Seller launch promotion strip above the main navigation (src/components/PromoMarquee.tsx) ── */
+.promo-marquee {
+  position: relative;
+  z-index: 31;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-right)) 0 max(0.75rem, env(safe-area-inset-left));
+  overflow: hidden;
+  color: var(--gold-foreground);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--gold) 88%, var(--neon-amber, var(--gold))), var(--gold) 45%, color-mix(in oklab, var(--gold) 86%, var(--foreground)));
+  border-bottom: 1px solid color-mix(in oklab, var(--gold-foreground) 22%, var(--gold));
+  box-shadow: 0 0 18px -6px color-mix(in oklab, var(--neon-gold, var(--gold)) var(--glow-halo, 60%), transparent);
+}
+/* The strip already clears the phone's status bar, so the header below it must not do so again */
+div:has(> .promo-marquee) > .app-header { padding-top: 0; }
+.promo-viewport {
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+}
+.promo-track { display: flex; width: max-content; animation: promo-scroll 48s linear infinite; }
+.promo-copy { display: flex; flex-shrink: 0; }
+.promo-line { display: inline-flex; align-items: center; gap: 0.4rem; padding-inline: 1.25rem; white-space: nowrap; }
+.promo-marquee:hover .promo-track,
+.promo-marquee:focus-within .promo-track,
+.promo-marquee[data-paused="true"] .promo-track { animation-play-state: paused; }
+@keyframes promo-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.promo-cta, .promo-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  border-radius: 9999px;
+  color: var(--gold);
+  background: var(--gold-foreground);
+  white-space: nowrap;
+}
+.promo-cta { padding: 0.15rem 0.7rem; font-size: 0.75rem; }
+.promo-toggle { width: 1.75rem; }
+/* 44px touch targets without making the strip taller */
+.promo-cta, .promo-toggle { position: relative; }
+.promo-cta::after, .promo-toggle::after { content: ""; position: absolute; inset: -0.5rem -0.25rem; }
+.promo-cta:focus-visible, .promo-toggle:focus-visible { outline: 2px solid var(--gold-foreground); outline-offset: 2px; }
+.promo-preview-tag {
+  position: absolute; left: 50%; top: 100%; z-index: 1; transform: translate(-50%, -50%);
+  padding: 0 0.5rem; border-radius: 9999px; font-size: 0.625rem; white-space: nowrap;
+  color: var(--background); background: var(--foreground);
+}
+.promo-marquee[data-preview] { overflow: visible; }
+/* Reduced motion: one still, fully readable block; no second copy and no Pause button */
+@media (prefers-reduced-motion: reduce) {
+  .promo-marquee { padding-block: 0.3rem; }
+  .promo-viewport { mask-image: none; }
+  .promo-track { width: auto; flex-wrap: wrap; animation: none; }
+  .promo-copy { flex-wrap: wrap; flex-shrink: 1; }
+  .promo-copy[aria-hidden="true"], .promo-toggle { display: none; }
+  .promo-line { white-space: normal; padding-inline: 0 1rem; }
+  /* The qualifying sentence stays; the rest is on the terms page the link opens */
+  .promo-line:not(:first-child) { display: none; }
+}
+html.a11y-reduced-motion .promo-marquee { padding-block: 0.3rem; }
+html.a11y-reduced-motion .promo-viewport { mask-image: none; }
+html.a11y-reduced-motion .promo-track { width: auto; flex-wrap: wrap; animation: none !important; }
+html.a11y-reduced-motion .promo-copy { flex-wrap: wrap; flex-shrink: 1; }
+html.a11y-reduced-motion :is(.promo-copy[aria-hidden="true"], .promo-toggle) { display: none; }
+html.a11y-reduced-motion .promo-line { white-space: normal; padding-inline: 0 1rem; }
+html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }

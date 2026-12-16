@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ function PartyChip({ role, p }: { role: string; p: Party | undefined }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="block h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
-        {p?.avatar ? <img src={p.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(p?.username ?? "?")[0]?.toUpperCase()}</span>}
+        {p?.avatar ? <StorageImage src={p.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(p?.username ?? "?")[0]?.toUpperCase()}</span>}
       </span>
       <span className="min-w-0"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">{role}</span><span className="block truncate text-xs font-bold">{p?.username ? `@${p.username}` : "—"}</span></span>
     </span>

@@ -134,7 +134,17 @@ Deno.serve(async (req) => {
           source: c.source, source_ids: c.source_ids,
           last_seen_at: new Date().toISOString(), raw: c.raw,
         }));
-      if (newRows.length) {
+      // Only signed-in Owner/Admin searches may add to the shared catalog.
+      let staff = false;
+      const auth = req.headers.get("authorization") || "";
+      if (newRows.length && auth.startsWith("Bearer ")) {
+        const { data: u } = await admin.auth.getUser(auth.slice(7));
+        if (u?.user) {
+          const { data: r } = await admin.from("user_roles").select("role").eq("user_id", u.user.id).in("role", ["admin", "owner"]).limit(1);
+          staff = !!r?.length;
+        }
+      }
+      if (newRows.length && staff) {
         admin.from("pokemon_cards").upsert(newRows, { onConflict: "id" })
           .then(({ error }) => { if (error) console.warn("catalog upsert", error.message); });
       }

@@ -1,0 +1,27 @@
+PASS  a trade can be accepted (the notice does not block it)
+PASS  trade accepted: both members are told
+PASS  partner shipped: the other member is told, the shipper is not
+PASS  both shipped: both members are told
+PASS  receipt confirmed: the partner is told
+PASS  trade complete: both members are told
+PASS  trade issue reported: both members are told
+PASS  trade issue reported: Owner and administrator are told
+PASS  trade issue reported: an unrelated member is not told
+PASS  trade issue resolved: both members are told once
+PASS  trade cancelled: both members are told
+PASS  adding a Vault card tells nobody
+PASS  marking a Vault card for trade succeeds
+PASS  the member who wants that card is told
+PASS  the card owner is not told about their own card
+PASS  editing the card afterwards does not tell them again
+PASS  payout review alert runs
+PASS  payout review alert reaches the Owner and the administrator
+PASS  payout review alert reaches no ordinary member
+PASS  nine unpaid wins: counted, no restriction
+PASS  tenth unpaid win across ten shows: bidding is restricted
+PASS  the member is told once and placed in the review list
+PASS  a live sale with no evidence is marked missing by the sweep
+PASS  the Owner and the administrator are alerted
+PASS  a second sweep does not alert again
+
+25 passed, 0 failed

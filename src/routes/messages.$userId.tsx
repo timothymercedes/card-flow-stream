@@ -126,7 +126,8 @@ function ChatThread() {
       const mutual = data?.status === "pending" && (answered || (await fetchMutualFollowIds(user.id, [userId])).has(userId));
       const state = requestState(data, user.id, mutual);
       if (state.acceptNow && data) {
-        const { error } = await supabase.from("message_requests").update({ status: "accepted" }).eq("id", data.id);
+        const { error } = await (supabase.rpc as any)("accept_message_request", { _request: data.id });
+        if (!error) void load();
         if (error) state.canSend = false;
       }
       setWaiting(state.waiting);

@@ -16,8 +16,9 @@ export function isMissingDatabaseStep(error: DatabaseStepError): boolean {
 }
 
 export async function callDatabaseStep<T>(fn: string, args: Record<string, unknown>): Promise<{ data: T | null; error: DatabaseStepError }> {
-  const rpc = supabase.rpc.bind(supabase) as unknown as LooseRpc;
-  const { data, error } = await rpc(fn, args);
+  // Read through an untyped view of the client: resolving the typed `rpc` signature over every database step is too deep for the type checker.
+  const client = supabase as unknown as { rpc: LooseRpc };
+  const { data, error } = await client.rpc(fn, args);
   return { data: (data ?? null) as T | null, error };
 }
 

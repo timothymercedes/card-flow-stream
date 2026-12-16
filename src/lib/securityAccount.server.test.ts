@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-const state = vi.hoisted(() => ({ authorization: undefined as string | undefined, db: null as any }));
+const state = vi.hoisted(() => ({ authorization: undefined as string | undefined, db: null as any, beta: true }));
 vi.mock("@tanstack/react-start", () => ({ createMiddleware: () => ({ server: (handler: any) => handler }) }));
-vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: () => state.authorization }));
+vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: () => state.authorization, getRequest: () => new Request("https://test.invalid", {headers: {authorization: state.authorization ?? ""}}) }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => state.db }));
+vi.mock("./betaAccess.server", () => ({ betaAccountAllowed: async () => state.beta }));
 import { assertActiveBearer, enforceActiveAccount } from "./securityAccount.server";
 
 beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "https://backend.invalid"); vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "fixture-public");
-  state.authorization = "Bearer fixture-session";
+  state.authorization = "Bearer fixture-session"; state.beta = true;
   state.db = { auth: { getUser: vi.fn(async () => ({ data: { user: { id: "caller" } }, error: null })) }, rpc: vi.fn(async () => ({ data: true, error: null })) };
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("No external requests allowed."); }));
 });
@@ -24,6 +25,10 @@ describe("actual global account gate with fixture auth", () => {
   });
   it.each(["suspended admin", "disabled owner", "demoted suspended staff"])("rejects %s before its endpoint can run", async () => {
     state.db.rpc.mockResolvedValue({ data: false, error: null }); const next = vi.fn();
+    await expect(run(next)).rejects.toThrow("Access unavailable."); expect(next).not.toHaveBeenCalled();
+  });
+  it("rejects an active account without beta approval before its handler", async () => {
+    state.beta = false; const next = vi.fn();
     await expect(run(next)).rejects.toThrow("Access unavailable."); expect(next).not.toHaveBeenCalled();
   });
   it("rejects missing migration, status failures and stale sessions with fixed errors", async () => {

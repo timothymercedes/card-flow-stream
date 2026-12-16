@@ -1,5 +1,5 @@
 // Read-only configuration probe. Prints no credentials. Live calls are GET-only.
-import { createStripeClient, getStripe } from "../../src/lib/stripe.server";
+import { createStripeClient, getStripe } from "../../src/lib/paymentClients.server";
 
 async function main() {
   for (const env of ["sandbox", "live"] as const) {

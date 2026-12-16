@@ -43,8 +43,12 @@ export async function verifyOfferIntent(provider: any, offer: any, sellerId: str
   if (!offer.payment_intent_id || !offer.buyer_id || !offer.queue_item_id || !sellerId) throw new Error("Offer payment ownership could not be verified.");
   const intent = await provider.paymentIntents.retrieve(offer.payment_intent_id);
   const idOf = (value: any) => typeof value === "string" ? value : value?.id;
-  const expected = Math.round(Number(offer.amount) * 100);
-  if (intent.id !== offer.payment_intent_id || !Number.isFinite(expected) || expected <= 0 || intent.amount !== expected
+  // The hold is for the complete price the buyer authorized (auth_amount_cents); its item part must still be the offer.
+  const itemCents = Math.round(Number(offer.amount) * 100);
+  const expected = offer.auth_amount_cents != null ? Math.round(Number(offer.auth_amount_cents)) : itemCents;
+  const statedItem = intent.metadata?.subtotal_cents;
+  if (statedItem != null && statedItem !== "" && Number(statedItem) !== itemCents) throw new Error("Offer payment ownership could not be verified.");
+  if (intent.id !== offer.payment_intent_id || !Number.isFinite(expected) || expected <= 0 || expected < itemCents || intent.amount !== expected
     || intent.currency !== "usd" || intent.metadata?.buyer_id !== offer.buyer_id
     || intent.metadata?.queue_item_id !== offer.queue_item_id || intent.metadata?.seller_id !== sellerId
     || !["queue_offer", "queue_offer_counter_back", "queue_offer_counter_accept"].includes(intent.metadata?.kind)

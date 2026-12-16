@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
@@ -99,7 +100,7 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
                   <Link key={c.ownerId} to="/vault/discover" search={{ owner: c.ownerName ?? "" }} className="home-card group flex min-w-0 flex-col gap-3 p-3" data-testid="vault-collection">
                     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
                       <span className="block h-11 w-11 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">
-                        {avatar ? <img src={avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-bold">{(c.ownerName ?? "?")[0]?.toUpperCase()}</span>}
+                        {avatar ? <StorageImage src={avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-sm font-bold">{(c.ownerName ?? "?")[0]?.toUpperCase()}</span>}
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-primary">@{c.ownerName}</p>
@@ -107,7 +108,7 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
                       </div>
                     </div>
                     <div className="grid grid-cols-4 gap-2">
-                      {thumbs.map((i) => <img key={i.id} src={i.imageUrl ?? ""} alt={i.name} loading="lazy" decoding="async" className="aspect-square w-full rounded-md bg-muted object-contain ring-1 ring-border" />)}
+                      {thumbs.map((i) => <StorageImage key={i.id} src={i.imageUrl ?? ""} alt={i.name} loading="lazy" decoding="async" className="aspect-square w-full rounded-md bg-muted object-contain ring-1 ring-border" />)}
                     </div>
                     <p className="text-xs font-semibold">{c.items > thumbs.length ? `+${c.items - thumbs.length} ${tx("more")} · ` : ""}<span className="text-primary">{tx("View Vault")}</span></p>
                   </Link>
@@ -118,7 +119,7 @@ export function HomeVaultDiscovery({ viewerId, to = "/vault/discover", owner, it
           <div className={GRID}>
             {collections.slice(0, 5).map((c) => (
               <Link key={c.ownerId} to="/@{$username}" params={{ username: c.ownerName ?? "" }} className="home-card group flex min-w-0 flex-col overflow-hidden">
-                <div className="aspect-[3/4] overflow-hidden bg-muted">{c.cover ? <img src={c.cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}</div>
+                <div className="aspect-[3/4] overflow-hidden bg-muted">{c.cover ? <StorageImage src={c.cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}</div>
                 <div className="p-3"><p className="truncate text-sm font-semibold">@{c.ownerName}</p><p className="text-xs text-muted-foreground">{c.items} public item{c.items === 1 ? "" : "s"}</p></div>
               </Link>
             ))}

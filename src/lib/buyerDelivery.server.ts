@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
 import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, type ShipLine } from "./shippingRules";
 import { isBulkLot } from "./bulkLots";
+import { carrierKey } from "./teamTestEnvironment";
 import { minimalQuoteOrigin, sellerAuthorizesQuotes } from "./shippingQuoteAccess";
 import { packageProtection, shippoExtra } from "./shippingProtection";
 
@@ -9,7 +10,7 @@ type Db = any;
 const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 function key() {
-  const value = process.env['SHIPPO_API_KEY'];
+  const value = carrierKey(process.env);
   if (!value) throw new Error("Carrier delivery choices are unavailable");
   return value;
 }
@@ -89,7 +90,7 @@ export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string
   return {token:sign(quote),options,expiresAt:quote.expiresAt};
 }
 /** Sandbox-only: do not alter shared payment, amount, payout or fulfillment fields. */
-export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows: any[],selection: DeliverySelection) {
+export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows: any[],selection: DeliverySelection,persistAmounts = false) {
   const orderIds = orderRows.map((o)=>String(o.id));
   const c = await deliveryContext(db,buyerId,orderIds);
   const quote = decode(selection.token);
@@ -98,4 +99,12 @@ export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows
   for (const o of orderRows) { const merch = cents(o.amount)-cents(o.shipping_amount); o.shipping_amount=o.id===firstId?option.buyerCents/100:0; o.amount=merch/100+o.shipping_amount; }
   const {error} = await db.from("orders").update({delivery_choice:{...selection,environment:"sandbox"}}).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds);
   if (error) throw new Error("Could not save the test delivery choice");
+  // Where test payments settle orders (isolated test data only), the chosen delivery price must also be the order's
+  // recorded shipping, or the settlement's itemization check rightly refuses the payment. Never on the app's records.
+  if (persistAmounts) {
+    for (const o of orderRows) {
+      const saved = await db.from("orders").update({amount:o.amount,shipping_amount:o.shipping_amount}).eq("id",o.id).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment");
+      if (saved.error) throw new Error("Could not save the test delivery price");
+    }
+  }
 }

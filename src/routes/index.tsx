@@ -22,7 +22,10 @@ import { HomeBazaar, HomePbTrade, HomeUpcomingShows } from "@/components/HomeMor
 import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
 import { StoryRail } from "@/components/StoryRail";
-import { tx } from "@/lib/phase2Text";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { inspirationLanguage, inspirationText, loadInspiration, localDayNumber, welcomeFor, welcomeName } from "@/lib/smartWelcome";
 import { takenBefore, type HomeClaims, type HomeClaimSection } from "@/lib/homeDedupe";
 
 export const Route = createFileRoute("/")({
@@ -75,6 +78,31 @@ function Home() {
   const { t } = useTranslation();
   const { layout } = useHomeLayout(user?.id);
   const interests = (profile?.interests as string[] | undefined) ?? [];
+  const language = useTxLanguage();
+  // Smart Welcome: one greeting per local day, chosen from what the account already says (approved seller,
+  // interests). The chosen display name is the member's own social identity row; never the email or legal name.
+  const [now, setNow] = useState(0);
+  useEffect(() => { setNow(Date.now()); }, []);
+  const displayName = useQuery({ queryKey: ["home-display-name", user?.id], enabled: !!user, staleTime: 300_000, retry: false,
+    queryFn: async () => ((await supabase.from("personal_social_identities").select("display_name").eq("user_id", user!.id).maybeSingle()).data?.display_name as string | undefined) ?? null });
+  const welcomeDay = user && profile && now > 0 && !displayName.isPending
+    ? welcomeFor({ id: user.id, sellerApproved: (profile as { seller_status?: string }).seller_status === "approved", interests }, new Date(now)) : null;
+  // The day's subtitle comes from the library for the member's language, loaded only when Home needs it.
+  const inspiration = useQuery({ queryKey: ["home-inspiration", inspirationLanguage(language)], enabled: !!user, staleTime: Infinity, retry: false, queryFn: () => loadInspiration(language) });
+  const subtitle = welcomeDay ? inspirationText(inspiration.data, welcomeDay) : null;
+  const welcome = subtitle ? welcomeDay : null;
+  const welcomeLabel = welcomeName(displayName.data, profile?.username);
+  // Until the day's greeting is known the heading keeps its place without text, so nothing jumps; if it cannot load, the usual greeting shows.
+  const welcomePending = !welcome && !inspiration.isError && (now === 0 || !profile || displayName.isPending || inspiration.isPending);
+  // The greeting belongs to the member's local day: turn it over at their midnight and when they come back to the tab.
+  useEffect(() => {
+    if (now === 0) return;
+    const refresh = () => setNow((prev) => (prev > 0 && localDayNumber(new Date(prev)) !== localDayNumber(new Date()) ? Date.now() : prev));
+    const next = new Date(); next.setHours(24, 0, 1, 0);
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(1000, next.getTime() - Date.now()));
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [now]);
   // Home content distribution: each listing section reports what it shows, and the sections placed after it
   // (Trending, then Marketplace, then PB Hub, then Recommended) prefer items nobody showed yet.
   const [claims, setClaims] = useState<HomeClaims>({});
@@ -133,8 +161,8 @@ function Home() {
         {user ? (
           <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 lg:px-6">
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-black tracking-tight lg:text-2xl">{profile?.username ? tx("Welcome back, @{{label}}", { label: profile.username }) : "Welcome back"}</h1>
-              <p className="text-xs text-muted-foreground sm:text-sm">Here is what is happening on PullBid Live.</p>
+              <h1 data-testid="smart-welcome-title" className={`line-clamp-3 break-words text-xl font-black tracking-tight sm:line-clamp-2 lg:text-2xl ${welcomePending ? "invisible" : ""}`}>{welcome ? (welcomeLabel ? tx(welcome.greeting.title, { name: welcomeLabel }) : tx(welcome.greeting.plain)) : profile?.username ? tx("Welcome back, @{{label}}", { label: profile.username }) : "Welcome back"}</h1>
+              <p data-testid="smart-welcome-subtitle" className={`text-xs text-muted-foreground sm:text-sm ${welcomePending ? "invisible" : ""}`}>{subtitle ?? "Here is what is happening on PullBid Live."}</p>
             </div>
             <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
               <Link to="/appearance"><SlidersHorizontal className="h-4 w-4" /> Customize Home</Link>
@@ -151,7 +179,7 @@ function Home() {
         )}
 
         {/* Every section keeps its title and stays on Home; one with nothing to show yet says so in a short note. */}
-        {sections.map((key, index) => {
+        {sections.filter(key => key !== "hub").map((key, index) => {
           const info = SECTION_INFO[key];
           return (
             <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} {...(info.search ? { search: info.search } : {})} icon={info.icon} accent={info.accent ?? "primary"}

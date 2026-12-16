@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useState, type ImgHTMLAttributes } from "react";
 
 interface Props extends ImgHTMLAttributes<HTMLImageElement> {
@@ -10,7 +11,7 @@ interface Props extends ImgHTMLAttributes<HTMLImageElement> {
 }
 
 /**
- * Drop-in <img> with lazy loading, async decoding, and a skeleton placeholder.
+ * Drop-in <StorageImage> with lazy loading, async decoding, and a skeleton placeholder.
  * Default behavior is mobile-first and bandwidth-friendly.
  */
 export function OptimizedImage({
@@ -31,7 +32,7 @@ export function OptimizedImage({
       {!loaded && !failed && (
         <span className={`absolute inset-0 ${skeletonClassName}`} aria-hidden />
       )}
-      <img
+      <StorageImage
         src={src}
         alt={alt}
         loading={priority ? "eager" : "lazy"}

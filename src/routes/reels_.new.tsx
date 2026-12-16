@@ -1,3 +1,4 @@
+import { StorageVideo } from '@/components/StorageMedia';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -129,7 +130,7 @@ function NewReelPage() {
   const stage = (
     <div className="mx-auto w-full max-w-[280px]">
       <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-muted ring-1 ring-border">
-        {url ? <video key={url} data-testid="reel-preview" src={url} controls playsInline loop className="h-full w-full object-contain" onLoadedMetadata={(e) => setSeconds(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)} onError={() => setFileError("This video can't be played on this device. Choose another one, or try it on a different device.")} />
+        {url ? <StorageVideo key={url} data-testid="reel-preview" src={url} controls playsInline loop className="h-full w-full object-contain" onLoadedMetadata={(e) => setSeconds(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)} onError={() => setFileError("This video can't be played on this device. Choose another one, or try it on a different device.")} />
           : <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground"><Video className="h-8 w-8" />Your video shows here</div>}
       </div>
       {draft.video && <p className="mt-2 truncate text-center text-xs text-muted-foreground">{draft.videoName ?? "Video"} · {(draft.video.size / 1024 / 1024).toFixed(1)} MB{length ? ` · ${reelClock(length)}` : ""}</p>}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { packageProtection, shippoExtra, labelRefundable } from "@/lib/shippingProtection";
+import { packageProtection, shippoExtra, labelRefundable, transactionRateDetails } from "@/lib/shippingProtection";
 
 describe("package protection", () => {
   it("no insurance or signature under $100", () => {
@@ -17,6 +17,11 @@ describe("package protection", () => {
     expect(shippoExtra(packageProtection(15_000), "Card")).toEqual({
       insurance: { amount: "150.00", currency: "USD", content: "Card" }, signature_confirmation: "STANDARD" });
     expect(shippoExtra(packageProtection(500), "Card")).toBeUndefined();
+  });
+  it("keeps verified carrier, service and cost when a transaction returns only the rate ID", () => {
+    const quoted = { object_id: "rate-ups", provider: "UPS", servicelevel: { name: "Ground Saver" }, amount: "6.64" };
+    expect(transactionRateDetails("rate-ups", quoted)).toBe(quoted);
+    expect(transactionRateDetails(quoted, null)).toBe(quoted);
   });
   it("labels refundable only before the first scan", () => {
     expect(labelRefundable({ label_transaction_id: "t", shipping_status: "label_created" })).toBe(true);

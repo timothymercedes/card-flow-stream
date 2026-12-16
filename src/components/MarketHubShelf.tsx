@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { GalleryHorizontalEnd, Package } from "lucide-react";
@@ -27,7 +28,7 @@ export function hubMatches(items: HubProduct[], opts: { query?: string; departme
 }
 
 /** PB Hub products for the current Marketplace category or search, in their own section below the seller listings. */
-export function MarketHubShelf({ query, department, categories, typed, label }: { query: string; department: string; categories?: readonly string[] | undefined; typed?: boolean; label?: string | undefined }) {
+function ActiveMarketHubShelf({ query, department, categories, typed, label }: { query: string; department: string; categories?: readonly string[] | undefined; typed?: boolean; label?: string | undefined }) {
   const products = useQuery({
     queryKey: ["market-hub-shelf"], staleTime: 60_000,
     queryFn: async () => {
@@ -54,7 +55,7 @@ export function MarketHubShelf({ query, department, categories, typed, label }: 
             {items.map((p) => (
               <Link key={p.id} to="/market/$id" params={{ id: p.id }} className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border/60 transition hover:ring-primary/50">
                 <span className="block aspect-[3/4] bg-muted">
-                  {p.image_url ? <img src={p.image_url} alt={p.title} loading="lazy" className="h-full w-full object-contain" /> : <span className="flex h-full items-center justify-center"><Package className="size-8 text-muted-foreground" /></span>}
+                  {p.image_url ? <StorageImage src={p.image_url} alt={p.title} loading="lazy" className="h-full w-full object-contain" /> : <span className="flex h-full items-center justify-center"><Package className="size-8 text-muted-foreground" /></span>}
                 </span>
                 <span className="flex flex-1 flex-col gap-1 p-3">
                   <span className="line-clamp-2 text-sm font-semibold">{p.title}</span>
@@ -68,3 +69,6 @@ export function MarketHubShelf({ query, department, categories, typed, label }: 
     </section>
   );
 }
+
+/** Phase 2 shelf is retained but not publicly mounted. */
+export function MarketHubShelf(_props: Parameters<typeof ActiveMarketHubShelf>[0]) { return null; }

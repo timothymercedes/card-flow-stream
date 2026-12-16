@@ -1,3 +1,4 @@
+import { wireProfileChanged } from "@/lib/profileChanged";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { TUTORIAL_DEMO_USER, useTutorialMode } from "@/lib/tutorialMode";
@@ -56,9 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
       if (data) setProfile(data as Profile);
     };
-    const onChanged = () => { void reload(); };
-    window.addEventListener("pb:profile-changed", onChanged);
-    return () => { sub.subscription.unsubscribe(); window.removeEventListener("pb:profile-changed", onChanged); };
+    // The same signal reaches this tab, the member's other tabs and (through ProfileChangeSync) their other devices.
+    const unwire = wireProfileChanged(() => { void reload(); });
+    return () => { sub.subscription.unsubscribe(); unwire(); };
   }, []);
 
   const tutorial = useTutorialMode();

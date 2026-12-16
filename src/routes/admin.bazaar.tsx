@@ -48,9 +48,9 @@ function BazaarAdmin() {
   async function createPb(e: React.FormEvent) {
     e.preventDefault();
     if (!isValidStoreSlug(pb.slug)) return toast.error("Invalid store link");
-    const { error } = await supabase.from("bazaar_stores").insert({ owner_id: user!.id, name: pb.name.trim(), slug: pb.slug, description: pb.description || null, store_type: "pb_owned", status: "active", verification_status: "verified" });
+    const { data: saved, error } = await supabase.from("bazaar_stores").insert({ owner_id: user!.id, name: pb.name.trim(), slug: pb.slug, description: pb.description || null, store_type: "pb_owned", status: "active", verification_status: "verified" }).select("status").single();
     if (error) return toast.error(error.code === "23505" ? "Store link taken" : error.message);
-    toast.success("Retail partner store created"); setPb({ name: "", slug: "", description: "" }); qc.invalidateQueries({ queryKey: ["bazaar"] });
+    toast.success(saved?.status === "active" ? "Retail partner store created" : "Store saved and sent to the Owner for approval"); setPb({ name: "", slug: "", description: "" }); qc.invalidateQueries({ queryKey: ["bazaar"] });
   }
 
   return (

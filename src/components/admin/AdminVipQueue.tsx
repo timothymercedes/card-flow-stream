@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { adminDecideVipReview, adminListVipReviews, adminRecordCommissionAdjustment } from "@/lib/vipReview.functions";
+import { adminDecideVipReview, adminListVipReviews, adminRecordCommissionAdjustment, ownerSendCommissionCredit } from "@/lib/vipReview.functions";
 
 const usd = (c: number) => `$${(Number(c) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" });
@@ -11,6 +11,15 @@ export function AdminVipQueue() {
   const list = useServerFn(adminListVipReviews);
   const decide = useServerFn(adminDecideVipReview);
   const adjust = useServerFn(adminRecordCommissionAdjustment);
+  const sendCredit = useServerFn(ownerSendCommissionCredit);
+  const send = async (r: any) => {
+    if (!r.credit || !window.confirm(`Send the ${usd(r.credit.amountCents)} credit to this seller's payout account? It is sent once.`)) return;
+    try {
+      const x = await sendCredit({ data: { adjustmentId: r.credit.id } });
+      if (x.outcome === "funded") toast.success("Credit sent. The seller can now withdraw it."); else toast.error(x.reason || "The credit was not sent");
+      void load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Failed"); }
+  };
   const [rows, setRows] = useState<any[] | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending_review");
   const [busy, setBusy] = useState(false);
@@ -71,11 +80,13 @@ export function AdminVipQueue() {
             <p>VIP credit if approved: <b>{usd(r.potential_vip_rebate_cents)}</b></p>
             <p>Review closes: <b>{day(r.review_deadline)}</b></p>
           </div>
+          {r.credit && <p className="mt-1">Credit {usd(r.credit.amountCents)}: <b>{r.credit.fund?.state === "funded" ? `sent to the seller (${usd(r.credit.fund.paid_out_cents)} withdrawn)` : r.credit.fund ? `not sent yet (${r.credit.fund.state.replace("_", " ")})` : "recorded, not sent yet"}</b></p>}
           {r.rejection_reason && <p className="mt-1 text-destructive">Rejected: {r.rejection_reason}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             {r.status === "pending_review" && <button onClick={() => act(r, "approve")} className="rounded-lg bg-primary px-3 py-1 text-primary-foreground">Approve VIP</button>}
             {["pending_review", "in_progress", "not_qualified"].includes(r.status) && <button onClick={() => act(r, "reject")} className="rounded-lg border border-border px-3 py-1">Reject</button>}
             {["rejected", "not_qualified"].includes(r.status) && <button onClick={() => act(r, "reopen")} className="rounded-lg border border-border px-3 py-1">Reconsider</button>}
+            {r.credit && r.credit.fund?.state !== "funded" && <button onClick={() => send(r)} className="rounded-lg bg-primary px-3 py-1 text-primary-foreground">Send credit to seller</button>}
             <button onClick={() => manual(r)} className="rounded-lg border border-border px-3 py-1">Record adjustment</button>
           </div>
         </div>

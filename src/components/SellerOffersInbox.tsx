@@ -1,3 +1,5 @@
+import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * SellerOffersInbox — seller-side list of incoming offers on their queue items.
  *
@@ -25,6 +27,7 @@ import { OfferCountdown } from "@/components/OfferCountdown";
 import { CounterOfferDialog } from "@/components/CounterOfferDialog";
 
 export function SellerOffersInbox() {
+  useTxLanguage();
   const { user } = useAuth();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,23 +73,23 @@ export function SellerOffersInbox() {
   const wrap = async (id: string, fn: () => Promise<any>, okMsg: string) => {
     setBusy(id);
     try { await fn(); toast.success(okMsg); load(); }
-    catch (e: any) { toast.error(e?.message || "Failed"); }
+    catch (e: any) { toast.error(memberErrorText(e)); }
     finally { setBusy(null); }
   };
 
   if (!user) return null;
-  if (loading) return <div className="text-sm text-muted-foreground p-4">Loading incoming offers…</div>;
+  if (loading) return <div className="text-sm text-muted-foreground p-4">{tx("Loading incoming offers…")}</div>;
   if (!rows.length) {
     return (
       <div className="text-sm text-muted-foreground p-4 border rounded-lg bg-card">
-        No incoming offers yet.
+        {tx("No incoming offers yet.")}
       </div>
     );
   }
 
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-bold">Incoming offers ({rows.length})</h3>
+      <h3 className="text-sm font-bold">{tx("Incoming offers ({{count}})", { count: rows.length })}</h3>
       {rows.map((r) => {
         const aq = r.auction_queue;
         const isActive = (r.status === "pending" || r.status === "countered") &&
@@ -101,34 +104,34 @@ export function SellerOffersInbox() {
           <div key={r.id} className="rounded-lg border bg-card p-2.5 space-y-2">
             <div className="flex items-center gap-3">
               {aq?.image_url ? (
-                <img src={aq.image_url} alt="" className="h-12 w-12 rounded object-cover" />
+                <StorageImage src={aq.image_url} alt="" className="h-12 w-12 rounded object-cover" />
               ) : (
                 <div className="h-12 w-12 rounded bg-muted" />
               )}
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-sm truncate">{aq?.title || "Item"}</div>
+                <div className="font-semibold text-sm truncate">{aq?.title || tx("Item")}</div>
                 <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
-                  <span>from</span>
-                  <span className="font-semibold text-foreground">@{r.buyer_username || "buyer"}</span>
+                  <span>{tx("from")}</span>
+                  <span className="font-semibold text-foreground">@{r.buyer_username || tx("Buyer")}</span>
                   <span className="font-bold text-foreground">${Number(r.amount).toFixed(2)}</span>
                   {r.counter_amount && (
                     <>
                       <ArrowRight className="h-3 w-3" />
                       <span className="font-bold text-primary">${Number(r.counter_amount).toFixed(2)}</span>
-                      <Badge variant="outline" className="text-[10px]">your counter</Badge>
+                      <Badge variant="outline" className="text-[10px]">{tx("your counter")}</Badge>
                     </>
                   )}
-                  <Badge variant="outline" className="text-[10px]">{r.status}</Badge>
+                  <Badge variant="outline" className="text-[10px]">{tx(r.status === "pending" ? "Pending" : "Countered")}</Badge>
                   {r.payment_status === "authorized" && (
                     <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                      <ShieldCheck className="h-3 w-3" /> card authorized
+                      <ShieldCheck className="h-3 w-3" /> {tx("Card authorized")}
                     </span>
                   )}
                 </div>
                 {isActive && (
                   <div className="mt-1 flex items-center gap-2 text-xs">
                     <span className="text-muted-foreground">
-                      {myTurn ? "You respond in" : "Buyer responds in"}
+                      {myTurn ? tx("You respond in") : tx("Buyer responds in")}
                     </span>
                     <OfferCountdown to={r.expires_at} onExpire={load} compact />
                   </div>
@@ -141,10 +144,10 @@ export function SellerOffersInbox() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => wrap(r.id, () => doDecline({ data: { offerId: r.id } }), "Offer declined — authorization released")}
+                  onClick={() => wrap(r.id, () => doDecline({ data: { offerId: r.id } }), tx("Offer declined — authorization released"))}
                   disabled={busy === r.id}
                 >
-                  <X className="h-3 w-3 mr-1" /> Decline
+                  <X className="h-3 w-3 mr-1" /> {tx("Decline")}
                 </Button>
                 <Button
                   size="sm"
@@ -152,21 +155,21 @@ export function SellerOffersInbox() {
                   onClick={() => setCounterFor(r)}
                   disabled={busy === r.id}
                 >
-                  <RefreshCcw className="h-3 w-3 mr-1" /> Counter
+                  <RefreshCcw className="h-3 w-3 mr-1" /> {tx("Counter")}
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() => wrap(r.id, () => doAccept({ data: { offerId: r.id } }), "Offer accepted — payment captured")}
+                  onClick={() => wrap(r.id, () => doAccept({ data: { offerId: r.id } }), tx("Offer accepted — payment captured"))}
                   disabled={busy === r.id}
                 >
-                  {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="h-3 w-3 mr-1" /> Accept ${acceptAmount.toFixed(2)}</>}
+                  {busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="h-3 w-3 mr-1" /> {tx("Accept ${{amount}}", { amount: acceptAmount.toFixed(2) })}</>}
                 </Button>
               </div>
             )}
 
             {waitingOnBuyer && (
               <div className="text-[11px] text-muted-foreground text-right">
-                Waiting on buyer to accept, counter, or decline your ${Number(r.counter_amount).toFixed(2)} counter.
+                {tx("Waiting on buyer to respond to your ${{amount}} counter.", { amount: Number(r.counter_amount).toFixed(2) })}
               </div>
             )}
           </div>
@@ -177,14 +180,14 @@ export function SellerOffersInbox() {
         <CounterOfferDialog
           open={!!counterFor}
           onClose={() => setCounterFor(null)}
-          title={`Counter @${counterFor.buyer_username || "buyer"} on ${counterFor.auction_queue?.title || "item"}`}
+          title={tx("Counter @{{buyer}} on {{item}}", { buyer: counterFor.buyer_username || tx("Buyer"), item: counterFor.auction_queue?.title || tx("Item") })}
           currentAmount={Number(counterFor.amount)}
           minAmount={counterFor.auction_queue?.min_offer ?? undefined}
           side="seller"
           busy={busy === counterFor.id}
           onSubmit={(amt, hours) => {
             const id = counterFor.id;
-            wrap(id, () => doCounter({ data: { offerId: id, counterAmount: amt, expiresInHours: hours } }), "Counter sent");
+            wrap(id, () => doCounter({ data: { offerId: id, counterAmount: amt, expiresInHours: hours } }), tx("Counter sent"));
             setCounterFor(null);
           }}
         />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { ORDER_ADDRESS_FIELDS, ORDER_MEMBER_COLUMNS, attachOrderAddresses, orderAddressOpenToSeller, sellerAddressNote } from "./orderAddresses";
+import { ORDER_ADDRESS_FIELDS, ORDER_MEMBER_COLUMNS, ORDER_SERVER_ONLY_FIELDS, attachOrderAddresses, orderAddressOpenToSeller, sellerAddressNote } from "./orderAddresses";
 
 const SELLER = "seller-1";
 const BUYER = "buyer-1";
@@ -75,9 +75,11 @@ describe("member screens never read the address from orders directly", () => {
   const row = types.slice(start, types.indexOf("        }", start));
   const tableColumns = [...row.matchAll(/^ {10}(\w+)\??:/gm)].map((m) => m[1] as string);
 
-  it("lists every orders column except the four address fields", () => {
+  it("lists every orders column except the four address fields and the server-only label lock", () => {
     expect(tableColumns.length).toBeGreaterThan(100);
-    const expected = tableColumns.filter((c) => !(ORDER_ADDRESS_FIELDS as readonly string[]).includes(c)).sort();
+    const hidden: readonly string[] = [...ORDER_ADDRESS_FIELDS, ...ORDER_SERVER_ONLY_FIELDS];
+    const expected = tableColumns.filter((c) => !hidden.includes(c)).sort();
+    expect(ORDER_SERVER_ONLY_FIELDS).toEqual(["label_purchase_started_at"]);
     expect(ORDER_MEMBER_COLUMNS.split(",").sort()).toEqual(expected);
   });
   it("has no screen that selects whole orders or an address field", () => {

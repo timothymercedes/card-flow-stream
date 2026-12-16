@@ -209,8 +209,8 @@ export const loadPinnedGroupMessages = (db: GroupDb, groupId: string) =>
 export const loadGroupReactions = (db: GroupDb, groupId: string) =>
   read<GroupReaction[]>(db.from("chat_group_reactions").select("message_id,user_id,emoji").eq("group_id", groupId).limit(2000));
 export async function loadGroupMemberLimit(db: GroupDb): Promise<GroupResult<number>> {
-  const r = await read<{ member_limit: number } | null>(db.from("chat_group_config").select("member_limit").maybeSingle());
-  return r.status === "ok" ? { status: "ok", value: r.value?.member_limit ?? 50 } : r;
+  const r = await read<number>(db.rpc("chat_group_member_limit"));
+  return r.status === "ok" ? { status: "ok", value: r.value ?? 50 } : r;
 }
 export async function loadGroupAddChoice(db: GroupDb, userId: string): Promise<GroupResult<GroupAddChoice>> {
   const r = await read<{ who_can_add: GroupAddChoice } | null>(db.from("chat_group_privacy").select("who_can_add").eq("user_id", userId).maybeSingle());

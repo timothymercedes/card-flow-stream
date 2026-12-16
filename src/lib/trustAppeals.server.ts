@@ -76,14 +76,12 @@ export async function listingReviewQueue(adminId: string): Promise<ListingReview
   return (data ?? []).map((r: any) => ({ id: r.id as string, listingId: r.listing_id as string, sellerId: r.seller_id as string, verdict: r.verdict as string, riskScore: r.risk_score as number, categories: (r.categories ?? []) as string[], reasons: (r.reasons ?? "") as string, createdAt: r.created_at as string, title: (r.listings?.title ?? "") as string, imageUrl: (r.listings?.image_url ?? null) as string | null, username: names.get(r.seller_id) ?? null }));
 }
 
-export async function decideListingReview(adminId: string, checkId: string, approve: boolean) {
+export async function decideListingReview(adminId: string, checkId: string, approve: boolean, caller: any) {
   await assertOwnerOrAdmin(adminId);
-  const { data: c } = await db.from("listing_moderation_checks").select("id,listing_id,seller_id,review_status").eq("id", checkId).maybeSingle();
-  if (!c || c.review_status !== "open") throw new Error("not_open");
-  await db.from("listing_moderation_checks").update({ review_status: approve ? "approved" : "rejected", reviewer_id: adminId, reviewed_at: new Date().toISOString() }).eq("id", checkId);
-  if (approve) await db.from("listings").update({ visibility: "public" }).eq("id", c.listing_id);
-  await db.from("admin_action_log").insert({ admin_id: adminId, action: approve ? "listing_screen_approved" : "listing_screen_rejected", target_table: "listings", target_id: c.listing_id, subject_user_id: c.seller_id }).then(() => undefined, () => undefined);
-  await db.rpc("notify_user", { _user_id: c.seller_id, _type: "listing_review", _category: "marketplace", _body: approve ? "Your listing passed review and is now live." : "Your listing didn't pass review. You can appeal from Settings → Appeals.", _link: approve ? `/market/${c.listing_id}` : "/appeals" }).then(() => undefined, () => undefined);
+  const { data, error } = await caller.rpc("decide_listing_review", { _check: checkId, _approve: approve });
+  if (error) throw new Error(error.message);
+  if (!data?.ok) throw new Error("Review was not saved.");
+  await db.rpc("notify_user", { _user_id: data.sellerId, _type: "listing", _category: "marketplace", _body: approve ? "Your listing passed review and is now live." : "Your listing didn't pass review. You can appeal from Settings → Appeals.", _link: approve ? `/market/${data.listingId}` : "/appeals" }).then(() => undefined, () => undefined);
   return { ok: true };
 }
 
@@ -116,12 +114,13 @@ export async function decideAppeal(adminId: string, appealId: string, approve: b
   await assertOwnerOrAdmin(adminId);
   const { data: a } = await db.from("restriction_appeals").select("id,user_id,status,restriction_kind,restriction_ref").eq("id", appealId).maybeSingle();
   if (!a || a.status !== "pending") throw new Error("not_pending");
+  if (approve && a.user_id === adminId) throw new Error("A different staff member must review your appeal.");
   await db.from("restriction_appeals").update({ status: approve ? "approved" : "denied", reviewer_id: adminId, decision_note: note, decided_at: new Date().toISOString() }).eq("id", appealId);
   if (approve && a.restriction_kind === "listing_block" && a.restriction_ref) {
     const { data: c } = await db.from("listing_moderation_checks").select("listing_id").eq("id", a.restriction_ref).maybeSingle();
     if (c) { await db.from("listing_moderation_checks").update({ review_status: "approved", reviewer_id: adminId, reviewed_at: new Date().toISOString() }).eq("id", a.restriction_ref); await db.from("listings").update({ visibility: "public" }).eq("id", c.listing_id); }
   }
   await db.from("admin_action_log").insert({ admin_id: adminId, action: approve ? "appeal_approved" : "appeal_denied", target_table: "restriction_appeals", target_id: appealId, subject_user_id: a.user_id, reason: note }).then(() => undefined, () => undefined);
-  await db.rpc("notify_user", { _user_id: a.user_id, _type: "appeal_decision", _category: "account", _body: approve ? "Your appeal was approved." : "Your appeal was reviewed and denied.", _link: "/appeals" }).then(() => undefined, () => undefined);
+  await db.rpc("notify_user", { _user_id: a.user_id, _type: "support", _category: "account", _body: approve ? "Your appeal was approved." : "Your appeal was reviewed and denied.", _link: "/appeals" }).then(() => undefined, () => undefined);
   return { ok: true };
 }

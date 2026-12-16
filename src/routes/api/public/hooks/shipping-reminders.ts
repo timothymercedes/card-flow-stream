@@ -31,7 +31,15 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
           return new Response(JSON.stringify({ error: error.message }), { status: 500 });
         }
 
-        for (const o of orders ?? []) {
+        // Local Pickup orders follow pickup appointment and no-show rules, never shipping deadlines or penalties.
+        const ids = (orders ?? []).map((o) => o.id);
+        const pickupIds = new Set<string>();
+        if (ids.length) {
+          const { data: pk, error: pkError } = await supabaseAdmin.from("order_pickup_details").select("order_id").in("order_id", ids);
+          if (pkError) { console.error("[shipping-reminders] pickup check failed", pkError.code); return new Response(JSON.stringify({ error: "pickup check failed" }), { status: 500 }); }
+          for (const r of pk ?? []) pickupIds.add(String(r.order_id));
+        }
+        for (const o of (orders ?? []).filter((x) => !pickupIds.has(x.id))) {
           try {
             const due = new Date(o.shipping_due_at as string);
             const msToDue = due.getTime() - now.getTime();
@@ -59,8 +67,8 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
                 notes: "Auto-cancelled: seller did not ship within 72h of deadline",
               } as any);
               await supabaseAdmin.from("notifications").insert([
-                { user_id: o.buyer_id, type: "order_auto_cancelled", body: `Your order "${o.title}" was auto-cancelled because the seller did not ship in time. Our team will handle your refund.`, link: "/orders" },
-                { user_id: o.seller_id, type: "order_auto_cancelled", body: `Order "${o.title}" was auto-cancelled because it wasn't shipped within 72h past deadline. This counts as a late strike.`, link: "/seller" },
+                { user_id: o.buyer_id, type: "order_cancelled", body: `Your order "${o.title}" was auto-cancelled because the seller did not ship in time. Our team will handle your refund.`, link: "/orders" },
+                { user_id: o.seller_id, type: "order_cancelled", body: `Order "${o.title}" was auto-cancelled because it wasn't shipped within 72h past deadline. This counts as a late strike.`, link: "/seller" },
               ] as any);
               await supabaseAdmin.from("fraud_flags").insert({
                 user_id: o.seller_id,

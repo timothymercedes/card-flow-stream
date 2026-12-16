@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createMiddleware } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
 
 /** Caller credentials only. Never use a privileged client to authorize a caller. */
 export function requestReadClient(authorization?: string) {
@@ -32,7 +32,11 @@ export async function assertActiveBearer(db: any, authorization: string): Promis
 export const enforceActiveAccount = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const authorization = getRequestHeader("authorization");
   if (authorization) {
-    try { await assertActiveBearer(requestReadClient(authorization), authorization); }
+    try {
+      await assertActiveBearer(requestReadClient(authorization), authorization);
+      const { betaAccountAllowed } = await import("./betaAccess.server");
+      if (!await betaAccountAllowed(getRequest())) throw new Error("Beta access required.");
+    }
     catch { throw new Error("Access unavailable."); }
   }
   return next();

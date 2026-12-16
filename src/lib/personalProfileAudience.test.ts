@@ -30,7 +30,7 @@ function fakeDb(tables: Record<string, Row[]>) {
     };
     return b;
   };
-  return { db: { from } as never, writes };
+  return { db: { from, rpc: async () => ({ data: [], error: null }) } as never, writes };
 }
 function world() {
   const posts = [

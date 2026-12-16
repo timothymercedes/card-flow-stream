@@ -2,11 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getStripe } from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
 import { refundConfirmed } from "@/lib/paymentConfirmation";
 import { describeCaseOutcome } from "@/lib/refundRouting";
 import { dispatchRefund, type DispatchStripe } from "@/lib/refundDispatch.server";
 import { databaseRefundCaseStore, supabaseRefundCaseDb } from "@/lib/refundCaseStore.server";
+import { recordOrderRefunded, refundOrderShare, type OrderRefundStripe } from "@/lib/orderRefund.server";
 
 const CancelOrderInput = z.object({
   orderId: z.string().uuid(),
@@ -58,11 +59,19 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
     await markOrderRefunded(order, pi, dispatch.refundCase.refundId ?? `case:${dispatch.refundCase.caseKey}`);
     return "refunded";
   }
+  // One payment can cover several orders: return this order's own share only, never its siblings' money.
+  const share = await refundOrderShare(stripe as unknown as OrderRefundStripe, supabaseAdmin as any, { id: order.id }, pi, reason);
+  if (share) {
+    await markOrderRefunded(order, pi, share.refundId);
+    return "refunded";
+  }
+  // The seller's share and PullBid Live's kept amount are taken back only when the payment actually sent a share to a
+  // seller. Test payments send none, and asking the provider to take back a share that never moved refuses the refund.
+  const routedToSeller = Boolean((await stripe.paymentIntents.retrieve(pi)).transfer_data?.destination);
   const refund = await stripe.refunds.create(
     {
       payment_intent: pi,
-      reverse_transfer: true,
-      refund_application_fee: true,
+      ...(routedToSeller ? { reverse_transfer: true, refund_application_fee: true } : {}),
       reason: "requested_by_customer",
       metadata: {
         order_id: order.id,
@@ -82,33 +91,9 @@ async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
   return "refunded";
 }
 
-/** Stamps the order refunded and moves its tax out of "held for tax authorities". Only after Stripe confirmed. */
+/** Marks the order refunded once, with its tax and commission entries and the buyer/seller notices. Only after Stripe confirmed. */
 async function markOrderRefunded(order: any, pi: string, refundId: string): Promise<void> {
-  await supabaseAdmin
-    .from("orders")
-    .update({
-      payment_status: "refunded",
-      refunded_amount: Number(order.amount || 0) + Number(order.shipping_amount || 0),
-      refunded_at: new Date().toISOString(),
-      refunded_tax_cents: Number(order.tax_cents || 0),
-    })
-    .eq("id", order.id);
-
-  // Refunded tax leaves the "held for tax authorities" total. One entry per Stripe refund, even on retries.
-  const refundedTaxCents = Number(order.tax_cents || 0);
-  if (refundedTaxCents > 0) {
-    const { error: taxLedgerError } = await (supabaseAdmin as any).rpc("log_platform_revenue", {
-      _kind: "sales_tax_refund",
-      _amount_cents: -refundedTaxCents,
-      _seller_id: order.seller_id ?? null,
-      _buyer_id: order.buyer_id ?? null,
-      _order_id: order.id,
-      _stripe_pi: pi,
-      _stripe_event: `refund:${refundId}:tax:${order.id}`,
-      _meta: { stripe_refund_id: refundId },
-    });
-    if (taxLedgerError) console.error("sales tax refund ledger entry failed", order.id, taxLedgerError.message);
-  }
+  await recordOrderRefunded(supabaseAdmin as any, order, pi, refundId, "app");
 }
 
 export const cancelOrderAction = createServerFn({ method: "POST" })
@@ -118,7 +103,7 @@ export const cancelOrderAction = createServerFn({ method: "POST" })
     const { userId } = context;
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id,title,buyer_id,seller_id,stream_id,status,payment_status,stripe_payment_intent_id,amount,shipping_amount,tax_cents")
+      .select("id,title,buyer_id,seller_id,stream_id,status,payment_status,stripe_payment_intent_id,amount,shipping_amount,tax_cents,commission_amount,company_retail")
       .eq("id", data.orderId)
       .maybeSingle();
     if (error) throw error;
@@ -163,17 +148,6 @@ export const cancelOrderAction = createServerFn({ method: "POST" })
         .eq("user_id", (order as any).buyer_id);
     }
 
-    if (paymentStatus === "refunded") {
-      try {
-        await supabaseAdmin.from("notifications").insert({
-          user_id: (order as any).buyer_id,
-          type: "order",
-          body: `Refund issued for "${(order as any).title}". Funds will return to your card in 5–10 business days.`,
-          link: "/store",
-        } as any);
-      } catch {}
-    }
-
     return { order: updated, refunded: paymentStatus === "refunded" };
   });
 
@@ -193,7 +167,7 @@ export const refundOrderAction = createServerFn({ method: "POST" })
     const { userId } = context;
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id,title,buyer_id,seller_id,stream_id,payment_status,stripe_payment_intent_id,amount,shipping_amount,tax_cents")
+      .select("id,title,buyer_id,seller_id,stream_id,payment_status,stripe_payment_intent_id,amount,shipping_amount,tax_cents,commission_amount,company_retail")
       .eq("id", data.orderId)
       .maybeSingle();
     if (error) throw error;
@@ -203,6 +177,8 @@ export const refundOrderAction = createServerFn({ method: "POST" })
     const isSeller = (order as any).seller_id === userId;
     if (!staff && !isSeller) throw new Error("Only the seller, admin, or owner can refund this order");
 
+    // Already refunded: say so again, but never tell the buyer a second time.
+    if ((order as any).payment_status === "refunded") return { refunded: true };
     let status: string;
     try {
       status = await refundOrderIfPaid(order, data.reason);
@@ -211,17 +187,6 @@ export const refundOrderAction = createServerFn({ method: "POST" })
     }
     if (status !== "refunded") {
       return { refunded: false, reason: "This order has no successful payment to refund" };
-    }
-
-    if ((order as any).buyer_id) {
-      try {
-        await supabaseAdmin.from("notifications").insert({
-          user_id: (order as any).buyer_id,
-          type: "order",
-          body: `Refund issued for "${(order as any).title}". Funds will return to your card in 5–10 business days.`,
-          link: "/store",
-        } as any);
-      } catch {}
     }
 
     return { refunded: true };

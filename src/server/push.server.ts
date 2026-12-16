@@ -4,6 +4,7 @@
 // that environments without it simply no-op instead of crashing the server fn.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendNativePush } from "./fcm.server";
+import { outboundBlocked } from "@/lib/teamTestEnvironment";
 
 
 let configured = false;
@@ -45,6 +46,8 @@ export async function sendPushToUsers(
   category?: NotifyCategory,
 ): Promise<{ sent: number; cleaned: number; skipped: number }> {
   if (userIds.length === 0) return { sent: 0, cleaned: 0, skipped: 0 };
+  // A draft or team test copy holds test accounts: no alert leaves it for any device.
+  if (outboundBlocked(process.env)) return { sent: 0, cleaned: 0, skipped: userIds.length };
   const webPushReady = await configure();
 
 

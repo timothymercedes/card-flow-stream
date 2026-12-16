@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed, matchesDiscoveryTerm } from "@/lib/discoveryPreferences";
 import { ReelThumb } from "@/components/HomeReels";
@@ -34,7 +35,7 @@ function CardBody({ c }: { c: RecCard }) {
   return (
     <>
       <div className="relative aspect-square overflow-hidden bg-muted">
-        {c.kind === "reel" && c.mediaId ? <ReelThumb mediaId={c.mediaId} viewer={user?.id} username={c.detail?.replace(/^@/, "") ?? ""} caption={c.title} /> : c.imageUrl ? <img src={c.imageUrl} alt={c.title} loading="lazy" decoding="async" className={`h-full w-full ${c.kind === "live" || c.kind === "flex" || c.kind === "vault" ? "object-cover" : "object-contain p-1"}`} />
+        {c.kind === "reel" && c.mediaId ? <ReelThumb mediaId={c.mediaId} viewer={user?.id} username={c.detail?.replace(/^@/, "") ?? ""} caption={c.title} /> : c.imageUrl ? <StorageImage src={c.imageUrl} alt={c.title} loading="lazy" decoding="async" className={`h-full w-full ${c.kind === "live" || c.kind === "flex" || c.kind === "vault" ? "object-cover" : "object-contain p-1"}`} />
           : <div className="flex h-full items-center justify-center bg-linear-to-b from-highlight/20 via-card to-background"><Icon className="h-8 w-8 text-highlight" aria-hidden="true" /></div>}
         <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${c.kind === "live" || c.kind === "flex" ? "bg-live text-live-foreground ring-live" : "bg-background/90 text-foreground ring-border"}`}>{REC_KIND_LABEL[c.kind]}</span>
       </div>
@@ -76,7 +77,7 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
       const now = new Date().toISOString();
       const [listings, shop, vaults, shows, clips] = await Promise.allSettled([
         supabase.from("listings").select(`${AVAILABILITY_COLUMNS},title,image_url,seller_id,channel,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,category,department,is_demo` as "*")
-          .in("channel", ["marketplace", "pb_store"]).eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", now)
+          .eq("channel", "marketplace").eq("visibility", "public").eq("is_demo", false).is("closed_at", null).gt("expires_at", now)
           .not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(80),
         bazaar(), vault(),
         supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as "*").eq("status", "live").eq("is_demo", false).eq("is_private", false).limit(20),
@@ -112,7 +113,7 @@ export function HomeRecommended({ interests, exclude, limit = 10, sample }: { in
   const pool = sample ?? q.data;
   const shown = useMemo(() => {
     const chosen = preferences.enabled && interestKey ? interestKey.split(",") : [];
-    const eligible = (pool ?? []).filter(c => discoveryAllowed(preferences, c.title, c.topics));
+    const eligible = (pool ?? []).filter(c => c.kind !== "hub" && discoveryAllowed(preferences, c.title, c.topics));
     const personalized = eligible.map(c => ({ ...c, topics: recommendationTopics(c.title, c.topics, chosen) }));
     const ranked = personalized.map(c => ({ ...c, topics: [...c.topics, ...learned.filter(term => matchesDiscoveryTerm(c.title, term))] }));
     return (mixRecommended(ranked, { interests: [...chosen, ...learned], skipIds: excludeKey ? excludeKey.split(",") : [], limit, seed: bucket }) as RecCard[]).map(c => ({ ...c, reason: c.topics.some(t => chosen.includes(t)) ? tx("Based on your chosen interests") : learned.some(t => matchesDiscoveryTerm(c.title, t)) ? tx("Based on your viewing activity") : tx("Explore something new") }));

@@ -7,7 +7,7 @@ export type TaxSetup = { ok: true; status: string; headOfficeState: string | nul
 
 async function taxSetup(env: "sandbox" | "live"): Promise<TaxSetup> {
   try {
-    const { createStripeClient } = await import("./stripe.server");
+    const { createStripeClient } = await import("./paymentClients.server");
     const stripe = createStripeClient(env);
     const [settings, regs] = await Promise.all([stripe.tax.settings.retrieve(), stripe.tax.registrations.list({ status: "all", limit: 100 })]);
     return {

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Gem, Store, Trophy, Repeat, Radio, Globe2, Lock } from "lucide-react";
@@ -10,7 +11,7 @@ import { safeCommunityActivityHref, safeCommunityActivityImage, vaultGroupText, 
 /** Presentation scales with the Home rail; other feeds retain their compact layout. */
 export function AnnouncementThumb({ src, alt }: { src: string | null; alt: string }) {
   return src
-    ? <img src={src} alt={alt} loading="lazy" decoding="async" className="announcement-thumb h-20 w-20 rounded-md bg-muted object-contain ring-1 ring-border" />
+    ? <StorageImage src={src} alt={alt} loading="lazy" decoding="async" className="announcement-thumb h-20 w-20 rounded-md bg-muted object-contain ring-1 ring-border" />
     : <span className="announcement-thumb flex h-20 w-20 items-center justify-center rounded-md bg-muted ring-1 ring-border"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>;
 }
 
@@ -64,7 +65,7 @@ export function AnnouncementItems<P extends GroupPost>({ posts, rowControls }: {
       <ul className="divide-y divide-border">
         {posts.map((p) => {
           const href = safeCommunityActivityHref(p.activity_href), image = safeCommunityActivityImage(p.image_url);
-          const body = <>{image ? <img src={image} alt="" loading="lazy" className="h-10 w-10 rounded bg-muted object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded bg-muted"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>}<span className="min-w-0"><span className="line-clamp-1 text-sm">{p.caption || "Vault item"}</span><PostTime iso={p.created_at} /></span></>;
+          const body = <>{image ? <StorageImage src={image} alt="" loading="lazy" className="h-10 w-10 rounded bg-muted object-contain" /> : <span className="flex h-10 w-10 items-center justify-center rounded bg-muted"><Gem className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></span>}<span className="min-w-0"><span className="line-clamp-1 text-sm">{p.caption || "Vault item"}</span><PostTime iso={p.created_at} /></span></>;
           return <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-1.5">{href ? <a href={href} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">{body}</a> : <span className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">{body}</span>}{rowControls?.(p)}</li>;
         })}
       </ul>

@@ -10,6 +10,8 @@ export const EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   "bazaar-cj-scan": 1,
   "auction-ending": 5,
   "expire-offers": 5,
+  "live-tracking-sync": 5,
+  "pickup-safe-exit": 1,
   "show-reminders": 10,
   "shipping-reminders": 60,
   "bazaar-shopify-sync": 180,
@@ -17,6 +19,8 @@ export const EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   "financial-reconciliation": 1440,
   "stripe-reconciliation": 1440,
   "daily-buyer-digest": 1440,
+  "withdrawal-sender": 1440,
+  "payout-control-monitor": 360,
 };
 
 export function jobHealth(p: { intervalMinutes: number; lastOkAt: string | null; lastRunAt: string | null; lastRunOk: boolean | null; now: number }): JobHealth {

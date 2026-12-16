@@ -90,6 +90,12 @@ export async function ticketStep(staffId: string, ticketId: string, action: Tick
   const { error: logError } = await db.from("admin_action_log").insert({ admin_id: staffId, action: TICKET_LOG_ACTION[action], target_table: "support_tickets", target_id: ticketId, subject_user_id: ticket.user_id,
     reason: text, before_state: { status: ticket.status, assignee: state.assigneeId, escalated: state.escalated }, after_state: { status: next ?? ticket.status, ...(action === "assign_me" ? { assignee: staffId } : {}) } });
   if (logError) throw new Error("The step could not be recorded, so it was not completed. Try again.");
+  if ((action === "resolve" || action === "close" || action === "reopen") && ticket.user_id) {
+    const { sendEventEmail } = await import("./eventEmails.server");
+    const word = action === "resolve" ? "resolved" : action === "close" ? "closed" : "reopened";
+    await sendEventEmail(db, ticket.user_id, "support_ticket", { eventId: `${action}-${ticketId}-${ticket.status}`, reference: `Ticket ${ticketId.slice(0, 8).toUpperCase()}`, path: "/support",
+      headline: `Your support request was ${word}`, detail: "Open Support to read the team's answer. You can reply there if you still need help." });
+  }
   return { ok: true as const, status: next ?? (ticket.status as string) };
 }
 

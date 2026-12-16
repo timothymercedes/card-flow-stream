@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -79,7 +80,7 @@ export function CJDiscovery() {
 
     {results && (!results.items.length ? <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground ring-1 ring-border">No products found.</p> : <>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{results.items.map((it) => <li key={it.ref} className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border">
-        <div className="aspect-square bg-muted">{it.imageUrl ? <img src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">{isDemo ? "DEMO" : "No image"}</div>}</div>
+        <div className="aspect-square bg-muted">{it.imageUrl ? <StorageImage src={it.imageUrl} alt={it.title} loading="lazy" className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">{isDemo ? "DEMO" : "No image"}</div>}</div>
         <div className="flex flex-1 flex-col gap-1 p-3"><p className="line-clamp-2 text-sm font-semibold">{it.title}</p><p className="text-xs text-muted-foreground">{it.categoryName ?? "—"}</p><p className="text-xs">Supplier cost from <strong>{it.costCents != null ? formatCents(it.costCents) : "—"}</strong></p>
           <Button size="sm" variant="outline" className="mt-auto" disabled={loadingPid === it.ref} onClick={() => void open(it.ref)}>{loadingPid === it.ref ? <Loader2 className="animate-spin" /> : <Eye />}View & price</Button></div>
       </li>)}</ul>
@@ -111,8 +112,8 @@ function ProductPanel({ p, demo, onClose, onImport }: { p: Detail; demo: boolean
     {demo && <p className="rounded-lg bg-accent px-3 py-2 text-xs font-bold text-accent-foreground">{DEMO_LABEL}</p>}
     <div className="flex items-start justify-between gap-2"><h2 className="text-lg font-bold">{p.title}</h2><Button size="sm" variant="ghost" onClick={onClose}>Close</Button></div>
     <div className="grid gap-4 md:grid-cols-[260px_1fr]">
-      <div className="space-y-2"><div className="aspect-square overflow-hidden rounded-xl bg-muted">{p.images[img] ? <img src={p.images[img]} alt={p.title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No image</div>}</div>
-        {p.images.length > 1 && <div className="flex gap-1 overflow-x-auto">{p.images.map((u, i) => <button key={u} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`} className={`h-12 w-12 shrink-0 overflow-hidden rounded ring-2 ${i === img ? "ring-primary" : "ring-transparent"}`}><img src={u} alt="" className="h-full w-full object-cover" /></button>)}</div>}
+      <div className="space-y-2"><div className="aspect-square overflow-hidden rounded-xl bg-muted">{p.images[img] ? <StorageImage src={p.images[img]} alt={p.title} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No image</div>}</div>
+        {p.images.length > 1 && <div className="flex gap-1 overflow-x-auto">{p.images.map((u, i) => <button key={u} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`} className={`h-12 w-12 shrink-0 overflow-hidden rounded ring-2 ${i === img ? "ring-primary" : "ring-transparent"}`}><StorageImage src={u} alt="" className="h-full w-full object-cover" /></button>)}</div>}
       </div>
       <div className="space-y-2 text-sm">
         <label className="block text-xs">Shopper title<Input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -126,7 +127,7 @@ function ProductPanel({ p, demo, onClose, onImport }: { p: Detail; demo: boolean
       <thead className="text-muted-foreground"><tr><th className="p-2">Import</th><th className="p-2">Option</th><th className="p-2">Stock</th><th className="p-2">Item cost</th><th className="p-2">Shipping to US</th><th className="p-2">Retail price</th><th className="p-2">Net profit</th></tr></thead>
       <tbody>{p.variants.map((v) => <tr key={v.vid} className="border-t border-border">
         <td className="p-2"><input type="checkbox" aria-label={`Import ${Object.values(v.options).join(" / ") || v.sku || v.vid}`} checked={sel.has(v.vid)} onChange={() => toggle(v.vid)} /></td>
-        <td className="p-2"><div className="flex items-center gap-2">{v.imageUrl && <img src={v.imageUrl} alt="" className="h-8 w-8 rounded object-cover" />}<span>{Object.entries(v.options).map(([k, x]) => `${k}: ${x}`).join(", ") || v.name || "Default"}{v.sku && <span className="block text-muted-foreground">{v.sku}</span>}</span></div></td>
+        <td className="p-2"><div className="flex items-center gap-2">{v.imageUrl && <StorageImage src={v.imageUrl} alt="" className="h-8 w-8 rounded object-cover" />}<span>{Object.entries(v.options).map(([k, x]) => `${k}: ${x}`).join(", ") || v.name || "Default"}{v.sku && <span className="block text-muted-foreground">{v.sku}</span>}</span></div></td>
         <td className="p-2">{v.stock == null ? <span className="text-destructive">Unknown</span> : v.stock === 0 ? <span className="font-bold text-destructive">Sold out</span> : v.stock}</td>
         <td className="p-2">{formatCents(v.itemCostCents)}</td>
         <td className="p-2">{v.shippingCents == null ? <span className="text-destructive">No quote</span> : <>{formatCents(v.shippingCents)} <span className={`rounded px-1 text-[10px] font-bold ${v.shippingConfirmed ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"}`}>{v.shippingConfirmed ? "CJ QUOTE" : "ESTIMATE"}</span><span className="block text-muted-foreground">{v.shippingMethod}{v.shippingDays ? ` · ${v.shippingDays}` : ""}</span></>}</td>

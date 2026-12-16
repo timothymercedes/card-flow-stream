@@ -20,7 +20,7 @@ export const startPaidBoostCheckout = createServerFn({ method: "POST" }).middlew
     const { boostErrorMessage } = await import("@/lib/listingBoosts");
     const { data: boost, error } = await (supabaseAdmin as any).rpc("create_paid_listing_boost", { _seller: context.userId, _listing_id: data.listingId, _package: data.packageKey, _hours: data.hours ?? null, _environment: "sandbox" });
     if (error || !boost) return { error: boostErrorMessage(error?.message ?? "") };
-    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/stripe.server");
+    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
     try {
       const stripe = createStripeClient("sandbox");
       const email = (context.claims as { email?: string } | undefined)?.email;

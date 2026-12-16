@@ -20,12 +20,14 @@ export const createOffer = createServerFn({ method: "POST" })
         { message: "Expiration must be 1, 2, 6, 12, or 24 hours" },
       ).optional(),
       acceptedPolicyVersion: z.string().optional(),
+      /** The complete price the buyer was shown; the hold is refused if it no longer matches. */
+      expectedTotalCents: z.number().int().positive().optional(),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { getStripe } = await import("@/lib/stripe.server");
+    const { getStripe } = await import("@/lib/paymentClients.server");
 
     async function logAbuse(
       event_type: "unpaid_offer" | "auth_failed" | "spam",
@@ -103,14 +105,20 @@ export const createOffer = createServerFn({ method: "POST" })
 
     const amountCents = Math.round(data.amount * 100);
     const { data: buyer } = await supabase.from("profiles").select("username").eq("id", userId).maybeSingle();
-    const { assertLiveSellerSalesOpen } = await import("./paymentConfirmation");
-    assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]);
+    const { assertSellerSalesOpenHere } = await import("./sellerSalesGate.server");
+    assertSellerSalesOpenHere();
+    { const { assertSellerPayoutControlled } = await import("./payoutControl.server"); await assertSellerPayoutControlled(item.host_id); }
     const stripe = getStripe();
     await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
+    const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const quote = await quoteOfferForBuyer(supabaseAdmin, stripe, {
+      buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: amountCents,
+      paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+    });
     let piId: string;
     try {
       const pi = await stripe.paymentIntents.create({
-        amount: amountCents,
+        amount: quote.totalCents,
         currency: "usd",
         customer: (pm as any).stripe_customer_id,
         payment_method: (pm as any).stripe_payment_method_id,
@@ -118,8 +126,8 @@ export const createOffer = createServerFn({ method: "POST" })
         confirm: true,
         off_session: true,
         description: `Offer on "${(item as any).title}"`,
-        metadata: { kind: "queue_offer", queue_item_id: data.queueItemId, buyer_id: userId, seller_id: item.host_id },
-      }, { idempotencyKey: `offer:create:${userId}:${data.queueItemId}:${amountCents}` });
+        metadata: { kind: "queue_offer", queue_item_id: data.queueItemId, buyer_id: userId, seller_id: item.host_id, ...liveQuoteMetadata(quote) },
+      }, { idempotencyKey: `offer:create:${userId}:${data.queueItemId}:${amountCents}:${quote.totalCents}` });
       if (pi.status !== "requires_capture") {
         await stripe.paymentIntents.cancel(pi.id).catch(() => null);
         await logAbuse("auth_failed", data.queueItemId, null, { pi_status: pi.status });
@@ -141,7 +149,7 @@ export const createOffer = createServerFn({ method: "POST" })
         amount: data.amount,
         payment_intent_id: piId,
         payment_status: "authorized",
-        auth_amount_cents: amountCents,
+        auth_amount_cents: quote.totalCents,
         stripe_customer_id: (pm as any).stripe_customer_id,
         stripe_payment_method_id: (pm as any).stripe_payment_method_id,
         expires_at: new Date(Date.now() + (data.expiresInHours ?? OFFER_TTL_HOURS) * 3600 * 1000).toISOString(),
@@ -153,5 +161,32 @@ export const createOffer = createServerFn({ method: "POST" })
       throw new Error(error.message);
     }
 
-    return { ok: true, offerId: (inserted as any).id, expiresAt: (inserted as any).expires_at };
+    return { ok: true, totalCents: quote.totalCents, offerId: (inserted as any).id, expiresAt: (inserted as any).expires_at };
+  });
+
+/** The complete price of an offer or counteroffer, shown to the buyer before any hold or payment. */
+export const previewOfferPrice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ queueItemId: z.string().uuid(), amount: z.number().positive().max(1_000_000) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Read as the caller so a private show's audience rule applies.
+    const { data: item } = await supabase.from("auction_queue").select("id, host_id, stream_id").eq("id", data.queueItemId).maybeSingle();
+    if (!item) throw new Error("Item not found");
+    const { data: pm } = await supabase.from("buyer_payment_methods" as any).select("stripe_payment_method_id").eq("user_id", userId)
+      .order("is_default", { ascending: false }).limit(1).maybeSingle();
+    let cardFunding: string | null = null;
+    if (pm) {
+      try {
+        const { getStripe } = await import("@/lib/paymentClients.server");
+        cardFunding = await getStripe().paymentMethods.retrieve((pm as any).stripe_payment_method_id).then((m: any) => m?.card?.funding ?? null);
+      } catch { cardFunding = null; }
+    }
+    const { quoteLivePayment } = await import("@/lib/liveOfferPayment.server");
+    const q = await quoteLivePayment(supabaseAdmin, { buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: Math.round(data.amount * 100), cardFunding });
+    return {
+      itemCents: q.itemCents, shippingCents: q.shippingCents, taxCents: q.taxCents, processingCents: q.buyerProcessingFeeCents,
+      otherFeesCents: q.platformFeeCents + q.intlFeeCents, totalCents: q.totalCents, hasCard: !!pm,
+    };
   });

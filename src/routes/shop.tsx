@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { Button } from '@/components/ui/button';
@@ -10,20 +11,28 @@ import { AddPbStoreProductDialog } from '@/components/AddPbStoreProductDialog';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { DepartmentPhoto } from '@/components/DepartmentPhoto';
+import { PbHubComingSoon } from '@/components/PbHubComingSoon';
+import { getPbHubPublicStatus } from '@/lib/pbHubLaunch.functions';
 import { PbStoreProductManager } from '@/components/PbStoreProductManager';
 
 export const Route = createFileRoute('/shop')({
   head: () => ({ meta: [
-    { title: 'PB Hub — Trading Cards & Collectibles | PullBid Live' },
-    { name: 'description', content: 'PB Hub is PullBid Live’s dedicated trading-card and collectibles retail division. Shop fixed-price trading cards and collectibles with Add to Cart or Buy Now.' },
-    { property: 'og:title', content: 'PB Hub — Trading Cards & Collectibles' },
-    { property: 'og:description', content: 'PullBid Live’s own TCG and collectibles store. Fixed-price trading cards and collectibles.' },
+    { title: 'PB Hub — Coming Soon | PullBid Live' },
+    { name: 'description', content: 'Something Big Is Coming. PB Hub opens in Phase 2 of PullBid Live.' },
+    { property: 'og:title', content: 'PB Hub — Coming Soon' },
+    { property: 'og:description', content: 'PB Hub is under construction. Stay tuned for our official grand opening!' },
     { property: 'og:type', content: 'website' },
     { property: 'og:url', content: 'https://pullbidlive.com/shop' },
     { name: 'twitter:card', content: 'summary_large_image' },
   ], links: [{ rel: 'canonical', href: 'https://pullbidlive.com/shop' }] }),
-  component: PBStore,
+  component: PublicHub,
 });
+
+function PublicHub() {
+  const read = useServerFn(getPbHubPublicStatus);
+  const q = useQuery({ queryKey: ['pb-hub-public'], queryFn: () => read(), retry: false, staleTime: 0 });
+  return q.data?.enabled ? <PBStore /> : <AppShell><PbHubComingSoon /></AppShell>;
+}
 
 function PBStore() {
   return <AppShell><main className="mx-auto w-full max-w-7xl px-3 pb-12 pt-4 sm:px-6">
@@ -98,7 +107,7 @@ function StoreProducts() {
         return (
           <article key={p.id} className="flex flex-col overflow-hidden rounded-xl bg-card ring-1 ring-border">
             <Link to="/market/$id" params={{ id: p.id }} className="block aspect-[3/4] bg-muted">
-              {p.image_url ? <img src={p.image_url} alt={p.title} loading="lazy" className="h-full w-full object-contain" /> : <span className="flex h-full items-center justify-center"><Package className="size-8 text-muted-foreground" /></span>}
+              {p.image_url ? <StorageImage src={p.image_url} alt={p.title} loading="lazy" className="h-full w-full object-contain" /> : <span className="flex h-full items-center justify-center"><Package className="size-8 text-muted-foreground" /></span>}
             </Link>
             <div className="flex flex-1 flex-col gap-2 p-3">
               <Link to="/market/$id" params={{ id: p.id }} className="line-clamp-2 text-sm font-semibold hover:underline">{p.title}</Link>

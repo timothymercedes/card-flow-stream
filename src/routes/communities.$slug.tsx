@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { PostTime } from "@/components/PageKit";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -197,7 +198,7 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
             <PostTime iso={post.created_at} />
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>
-          {post.image_url && <img src={post.image_url} alt="" className="mt-2 max-h-80 rounded-lg object-cover" loading="lazy" />}
+          {post.image_url && <StorageImage src={post.image_url} alt="" className="mt-2 max-h-80 rounded-lg object-cover" loading="lazy" />}
           {post.image_url && <PhotoHeart source="community" postId={post.id} photoId={post.id} />}
           <SocialEngagement source="community" postId={post.id} />
         </div>

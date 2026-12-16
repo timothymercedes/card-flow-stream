@@ -5,16 +5,20 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
-import { MessageCircle, Search, Inbox, Check, X as XIcon, PenSquare, BellOff } from "lucide-react";
+import { Archive, MessageCircle, Search, Inbox, Check, Users, X as XIcon, PenSquare, BellOff } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
 import { useInbox } from "@/hooks/useInbox";
-import { memberRoles } from "@/lib/memberRoles";
 import { useGroupInbox } from "@/hooks/useGroupChat";
 import { tx } from "@/lib/phase2Text";
 import { useChatAlerts } from "@/hooks/useChatAlerts";
-import { GroupInbox } from "@/components/messaging/GroupInbox";
+import { CreateGroupDialog, GROUPS_OFF_TEXT, groupOutcome } from "@/components/messaging/GroupInbox";
+import { GroupAvatar } from "@/components/messaging/GroupAvatar";
+import { StorageImage } from "@/components/StorageMedia";
+import { groupDb } from "@/hooks/useGroupChat";
+import { answerGroupInvite, loadGroupPictures, splitInbox } from "@/lib/groupChat";
+import { chatMatches, chatPreview, countLabel, groupListName, listTime, mergeChats } from "@/lib/unifiedInbox";
 import { fetchMutualFollowIds } from "@/lib/inbox";
 import { usePresence } from "@/hooks/useConversationSignals";
 import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
@@ -26,9 +30,9 @@ export const Route = createFileRoute("/messages/")({
   }),
   component: Messages,
   head: () => ({ meta: [
-    { title: "Messages & Groups — PullBid Live" },
+    { title: "Messages — PullBid Live" },
     { name: "description", content: "Your private conversations, group chats and message invitations on PullBid Live." },
-    { property: "og:title", content: "Messages & Groups — PullBid Live" },
+    { property: "og:title", content: "Messages — PullBid Live" },
     { property: "og:description", content: "Open your PullBid Live conversations and invited groups." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
   ] }),
@@ -39,22 +43,47 @@ function Messages() {
   const nav = useNavigate();
   const notifyRequest = useServerFn(notifyMessageRequestFn);
   const search = Route.useSearch();
-  const tab: "chats" | "requests" | "groups" = search.tab ?? "chats";
-  const setTab = (next: "chats" | "requests" | "groups") => void nav({ to: "/messages", search: next === "chats" ? {} : { tab: next }, replace: true });
-  const groups = useGroupInbox(user?.id, "group-list");
-  const groupAlerts = groups.rows.reduce((n, g) => n + (g.status === "invited" ? 1 : g.muted ? 0 : g.unread), 0);
-  // Opening the Groups tab clears the invitation alerts; the invitations themselves stay until answered.
-  useEffect(() => {
-    if (!user || tab !== "groups") return;
-    void supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false).like("link", "/messages?tab=groups%").then(() => {});
-  }, [user, tab, groups.rows.length]);
-  const chatAlerts = useChatAlerts(user?.id, 0, "messages-page");
-  const [isOwner, setIsOwner] = useState(false);
-  useEffect(() => { if (!user) return setIsOwner(false); let live = true; void memberRoles(user.id).then((r) => { if (live) setIsOwner(r.includes("owner")); }); return () => { live = false; }; }, [user]);
+  const { threads, requests, unread: dmUnread, ready: dmReady, reload: load } = useInbox(user?.id, "dm-list");
+  // One count source for this page, the header, the phone bar and the floating bubble.
+  const chatAlerts = useChatAlerts(user?.id, dmUnread, "messages-page", requests.length);
+  const groups = chatAlerts.groups;
+  const groupParts = splitInbox(groups.rows);
+  // Messages has two tabs only. Older links to the former Groups tab still work: an invitation link opens Requests.
+  const tab: "chats" | "requests" = search.tab === "requests" || (search.tab === "groups" && groupParts.invitations.length > 0) ? "requests" : "chats";
+  const setTab = (next: "chats" | "requests") => void nav({ to: "/messages", search: next === "chats" ? {} : { tab: next }, replace: true });
   const [groupCreate, setGroupCreate] = useState(false);
   // The Create menu opens Messages with the new-group form already showing.
-  useEffect(() => { if (search.new === "group" && groups.status === "ok") { setGroupCreate(true); void nav({ to: "/messages", search: { tab: "groups" }, replace: true }); } }, [search.new, groups.status, nav]);
-  const { threads, requests, reload: load } = useInbox(user?.id, "dm-list");
+  useEffect(() => { if (search.new === "group" && groups.status === "ok") { setGroupCreate(true); void nav({ to: "/messages", search: {}, replace: true }); } }, [search.new, groups.status, nav]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [listQuery, setListQuery] = useState("");
+  const [pictures, setPictures] = useState<Record<string, string>>({});
+  const [inviterNames, setInviterNames] = useState<Record<string, string>>({});
+  const joined = groups.rows.filter((r) => r.status === "active").map((r) => r.group_id).sort().join(",");
+  useEffect(() => {
+    if (!joined) { setPictures({}); return; }
+    let live = true;
+    void loadGroupPictures(groupDb, joined.split(",")).then((r) => { if (live && r.status === "ok") setPictures(Object.fromEntries((r.value ?? []).flatMap((g) => g.picture_path ? [[g.id, g.picture_path]] : []))); });
+    return () => { live = false; };
+  }, [joined]);
+  const inviters = groupParts.invitations.map((i) => i.invited_by).filter((v): v is string => !!v).sort().join(",");
+  useEffect(() => {
+    if (!inviters) return;
+    let live = true;
+    (supabase.rpc as any)("public_profiles_by_ids", { _ids: inviters.split(",") })
+      .then(({ data }: any) => { if (live) setInviterNames(Object.fromEntries(((data ?? []) as any[]).map((p) => [p.id, p.username]))); });
+    return () => { live = false; };
+  }, [inviters]);
+  useEffect(() => { setListQuery(""); setShowArchived(false); }, [user?.id]);
+  const chatRows = mergeChats(threads, groups.rows, showArchived).filter((r) => chatMatches(r, listQuery));
+  const totalChats = threads.length + groupParts.groups.length;
+  // "No conversations yet" is only said once both kinds have really been read.
+  const listLoading = !dmReady || groups.status === "loading";
+  async function answerInvite(groupId: string, accept: boolean) {
+    if (!groupOutcome(await answerGroupInvite(groupDb, groupId, accept), accept ? "You joined the group" : "Invitation declined")) return;
+    groups.reload();
+    // An accepted invitation is a conversation: open it, and it now sits in Chats.
+    if (accept) void nav({ to: "/messages/group/$groupId", params: { groupId } });
+  }
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -138,8 +167,12 @@ function Messages() {
   }
 
   async function respondRequest(req: any, accept: boolean) {
-    const { error } = await supabase.from("message_requests").update({ status: accept ? "accepted" : "declined" }).eq("id", req.id);
+    // Accepting goes through the database so the intro message joins the conversation history and it never disappears.
+    const { error } = accept
+      ? await (supabase.rpc as any)("accept_message_request", { _request: req.id })
+      : await supabase.from("message_requests").update({ status: "declined" }).eq("id", req.id);
     if (error) return toast.error(error.message);
+    load();
     void notifyRequest({ data: { otherId: req.sender_id } }).catch(() => {});
     if (accept) nav({ to: "/messages/$userId", params: { userId: req.sender_id } });
     else load();
@@ -160,7 +193,7 @@ function Messages() {
       <div className="mx-auto w-full max-w-3xl px-4 py-4">
         <div className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5">
           <div>
-            <PageTitle icon={HeroIcon} tone="highlight" title={<>Messages</>} subtitle={<>{threads.length} chat{threads.length !== 1 ? "s" : ""} · {requests.length} request{requests.length !== 1 ? "s" : ""}</>} />
+            <PageTitle icon={HeroIcon} tone="highlight" title={<>Messages</>} subtitle={<>{totalChats} chat{totalChats !== 1 ? "s" : ""} · {chatAlerts.requests} request{chatAlerts.requests !== 1 ? "s" : ""}</>} />
           </div>
           <button
             onClick={() => { setComposeOpen(true); setQuery(""); setResults([]); }}
@@ -170,20 +203,15 @@ function Messages() {
           </button>
         </div>
         <div className="sticky top-0 z-20 -mx-4 mb-3 flex gap-1 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          <button onClick={() => setTab("chats")} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "chats" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>Chats</button>
-          <button onClick={() => setTab("groups")} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "groups" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
-            Groups {groupAlerts > 0 && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] text-live-foreground">{groupAlerts > 99 ? "99+" : groupAlerts}</span>}
+          <button onClick={() => setTab("chats")} data-testid="tab-chats" aria-pressed={tab === "chats"} aria-label={chatAlerts.chats > 0 ? `Chats, ${chatAlerts.chats} unread` : "Chats"} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "chats" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
+            Chats{chatAlerts.chats > 0 && <span data-testid="chats-count" aria-hidden="true"> ({countLabel(chatAlerts.chats)})</span>}
           </button>
-          <button onClick={() => setTab("requests")} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "requests" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
-            Requests {requests.length > 0 && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] text-live-foreground">{requests.length}</span>}
+          <button onClick={() => setTab("requests")} data-testid="tab-requests" aria-pressed={tab === "requests"} aria-label={chatAlerts.requests > 0 ? `Requests, ${chatAlerts.requests} waiting` : "Requests"} className={`flex-1 rounded-full py-1.5 text-sm font-bold transition ${tab === "requests" ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
+            Requests{chatAlerts.requests > 0 && <span data-testid="requests-count" aria-hidden="true"> ({countLabel(chatAlerts.requests)})</span>}
           </button>
         </div>
 
-
-
-        {tab === "groups" ? (
-          <GroupInbox userId={user.id} isOwner={isOwner} inbox={groups} reload={groups.reload} createOpen={groupCreate} onCreateOpen={setGroupCreate} />
-        ) : tab === "chats" ? (
+        {tab === "chats" ? (
           <>
             {chatAlerts.alerts.length > 0 && (
               <ul data-testid="message-alerts" aria-label={tx("Message alerts")} className="mb-3 space-y-1">
@@ -232,27 +260,83 @@ function Messages() {
                 </form>
               )}
             </div>
-            {threads.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No conversations yet</p>}
-            <div className="space-y-2">
-              {threads.map((t) => (
-                <Link key={t.uid} to="/messages/$userId" params={{ userId: t.uid }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 pb-panel p-3">
-                  <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-primary/20">
-                    <MessageCircle className="h-5 w-5" />
-                    {presence[t.uid]?.online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-card" aria-label="Online" />}
-                  </div>
-                  <div className="min-w-0">
-                    <p className={`truncate text-sm ${t.unread ? "font-bold" : "font-semibold"}`}>@{t.profile?.username || "user"}{t.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</p>
-                    <p className={`line-clamp-1 text-xs ${t.unread ? "text-foreground" : "text-muted-foreground"}`}>{t.msg.deleted_at ? tx("This message was unsent") : t.msg.content}</p>
-                  </div>
-                  {t.pending && !t.unread && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Request sent</span>}
-                  {t.unread > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${t.unread} unread`}>{t.unread}</span>}
-                </Link>
-              ))}
+            <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <div className="relative min-w-0">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <input type="search" maxLength={120} value={listQuery} onChange={(e) => setListQuery(e.target.value)} aria-label="Search chats and groups" placeholder="Search chats and groups"
+                  className="w-full min-w-0 rounded-xl bg-input py-2 pl-9 pr-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
+              </div>
+              {(groupParts.archivedCount > 0 || showArchived) && (
+                <button onClick={() => setShowArchived((v) => !v)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-card px-3 text-xs font-semibold text-muted-foreground ring-1 ring-border hover:text-foreground">
+                  <Archive className="h-3.5 w-3.5" aria-hidden="true" />{showArchived ? tx("Back to chats") : tx("Archived ({{label}})", { label: groupParts.archivedCount })}
+                </button>
+              )}
             </div>
+            {groups.status === "error" && <p role="alert" className="mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{tx("Groups could not be loaded.")} <button onClick={() => groups.reload()} className="font-bold underline">{tx("Try again")}</button></p>}
+            {listLoading && chatRows.length === 0 && <div aria-busy="true" aria-label="Loading your conversations" className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="pb-panel h-16 animate-pulse" />)}</div>}
+            {!listLoading && chatRows.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{listQuery.trim() ? "No conversations match." : showArchived ? tx("No archived groups") : "No conversations yet"}</p>}
+            <ul className="space-y-2" data-testid="chat-list">
+              {chatRows.map((row) => {
+                const preview = chatPreview(row, tx("This message was unsent"));
+                const time = listTime(row.at);
+                const body = (name: string, fallback: string) => (
+                  <>
+                    <div className="min-w-0">
+                      <p className={`truncate text-sm ${row.unread ? "font-bold" : "font-semibold"}`}>{name}{row.muted && <BellOff className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label="Muted" />}</p>
+                      <p className={`line-clamp-1 text-xs ${row.unread ? "text-foreground" : "text-muted-foreground"}`}>{preview || fallback}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {time && <time dateTime={row.at ?? undefined} className="text-[10px] text-muted-foreground">{time}</time>}
+                      {row.kind === "dm" && row.thread.pending && !row.unread && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Request sent</span>}
+                      {row.unread > 0 && <span data-testid="row-unread" className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${row.unread} unread`}>{countLabel(row.unread)}</span>}
+                    </div>
+                  </>
+                );
+                if (row.kind === "group") return (
+                  <li key={row.key}>
+                    <Link to="/messages/group/$groupId" params={{ groupId: row.group.group_id }} data-chat-kind="group" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 pb-panel p-3">
+                      <GroupAvatar groupId={row.group.group_id} picturePath={pictures[row.group.group_id]} name={row.group.name} />
+                      {body(groupListName(row.group.name), tx("{{label}} members", { label: row.group.member_count }))}
+                    </Link>
+                  </li>
+                );
+                const t = row.thread;
+                return (
+                  <li key={row.key}>
+                    <Link to="/messages/$userId" params={{ userId: t.uid }} data-chat-kind="dm" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 pb-panel p-3">
+                      <div className="relative h-10 w-10 shrink-0">
+                        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-sm font-bold text-primary">
+                          {t.profile?.avatar_url ? <StorageImage src={t.profile.avatar_url} alt="" className="h-full w-full object-cover" /> : (t.profile?.username?.[0] || "U").toUpperCase()}
+                        </span>
+                        {presence[t.uid]?.online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-card" aria-label="Online" />}
+                      </div>
+                      {body(`@${t.profile?.username || "user"}`, "")}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </>
         ) : (
           <>
-            {requests.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground"><Inbox className="mx-auto mb-2 h-6 w-6" />No pending requests</p>}
+            {chatAlerts.requests === 0 && <p className="py-12 text-center text-sm text-muted-foreground"><Inbox className="mx-auto mb-2 h-6 w-6" />No pending requests</p>}
+            {groupParts.invitations.length > 0 && (
+              <section aria-label={tx("Group invitations")} className="mb-3 space-y-2">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-gold">{tx("Group invitations")}</h2>
+                {groupParts.invitations.map((i) => (
+                  <div key={i.group_id} data-testid="group-invitation" className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 pb-panel p-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold"><Users className="h-5 w-5" aria-hidden="true" /></div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{groupListName(i.name)}</p>
+                      <p className="truncate text-xs text-muted-foreground">{i.invited_by && inviterNames[i.invited_by] ? tx("Invited by @{{label}}", { label: inviterNames[i.invited_by] }) : tx("Group invitation")} · {tx("{{label}} members", { label: i.member_count })}</p>
+                    </div>
+                    <button onClick={() => void answerInvite(i.group_id, true)} aria-label={tx("Join {{label}}", { label: i.name })} className="rounded-full bg-primary p-2 text-primary-foreground"><Check className="h-4 w-4" /></button>
+                    <button onClick={() => void answerInvite(i.group_id, false)} aria-label={tx("Decline {{label}}", { label: i.name })} className="rounded-full bg-muted p-2"><XIcon className="h-4 w-4" /></button>
+                  </div>
+                ))}
+              </section>
+            )}
+            {requests.length > 0 && groupParts.invitations.length > 0 && <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-gold">Message requests</h2>}
             <div className="space-y-2">
               {requests.map((r) => (
                 <div key={r.id} className="flex items-start gap-3 pb-panel p-3">
@@ -270,6 +354,7 @@ function Messages() {
         )}
       </div>
 
+      <CreateGroupDialog userId={user.id} open={groupCreate} onOpenChange={setGroupCreate} onCreated={() => groups.reload()} />
       {composeOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => { setComposeOpen(false); setComposeTarget(null); setComposeMsg(""); }}>
           <div className="w-full max-w-md space-y-3 pb-panel p-4" onClick={(e) => e.stopPropagation()}>
@@ -279,6 +364,13 @@ function Messages() {
             </div>
             {!composeTarget ? (
               <>
+                <button type="button" data-testid="compose-new-group"
+                  onClick={() => { setComposeOpen(false); if (groups.status === "unavailable") toast.message(tx(GROUPS_OFF_TEXT)); else setGroupCreate(true); }}
+                  className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl bg-gold/10 px-3 py-2.5 text-left ring-1 ring-gold/30 hover:bg-gold/15">
+                  <Users className="h-5 w-5 text-gold" aria-hidden="true" />
+                  <span className="min-w-0"><span className="block text-sm font-bold">{tx("New group")}</span><span className="block truncate text-xs text-muted-foreground">Chat with several members at once</span></span>
+                </button>
+                <p className="text-xs font-semibold text-muted-foreground">Or message one person</p>
                 <div className="relative">
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <input

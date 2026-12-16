@@ -16,7 +16,25 @@ function refuse(error: { code?: string; message?: string }): { ok: false; unavai
 }
 
 export type PickupPlace = { id: string; label: string | null; address: string; city: string; state: string; postalCode: string; latitude: number; longitude: number; areaLabel: string };
-export type PickupPlaceInput = Omit<PickupPlace, "id"> & { id: string | null };
+export type PickupPlaceInput = Omit<PickupPlace, "id" | "latitude" | "longitude"> & { id: string | null; latitude: number | null; longitude: number | null };
+
+/**
+ * Checks a US street address and finds its map position with the US Census Bureau geocoder (public, no key), so a
+ * seller never has to stand at a place to register it. Only the address is sent. The arrival check at handovers is unchanged.
+ */
+export async function geocodeUsAddress(p: { address: string; city: string; state: string; postalCode: string }, fetcher: typeof fetch = fetch): Promise<{ latitude: number; longitude: number; zip: string } | null> {
+  const url = new URL("https://geocoding.geo.census.gov/geocoder/locations/address");
+  url.searchParams.set("street", p.address); url.searchParams.set("city", p.city); url.searchParams.set("state", p.state);
+  url.searchParams.set("zip", p.postalCode.slice(0, 5)); url.searchParams.set("benchmark", "Public_AR_Current"); url.searchParams.set("format", "json");
+  try {
+    const r = await fetcher(url.toString(), { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return null;
+    const m = (await r.json())?.result?.addressMatches?.[0];
+    const x = Number(m?.coordinates?.x), y = Number(m?.coordinates?.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { latitude: y, longitude: x, zip: String(m?.addressComponents?.zip ?? "") };
+  } catch { return null; }
+}
 export type ListingPickupMode = "shipping" | "pickup" | "both";
 export type NearbyPickup = { listingId: string; mode: "pickup" | "both"; areaLabel: string; distanceMiles: number };
 
@@ -26,7 +44,14 @@ export async function listPlaces(db: Db, sellerId: string): Promise<{ installed:
   if (error) { if (!MISSING.has(error.code ?? "")) console.error("[pickup-selling] places", error.code, error.message); return { installed: false, places: [] }; }
   return { installed: true, places: ((data ?? []) as any[]).map((p) => ({ id: String(p.id), label: p.label ?? null, address: String(p.address), city: String(p.city), state: String(p.state), postalCode: String(p.postal_code), latitude: Number(p.latitude), longitude: Number(p.longitude), areaLabel: String(p.area_label) })) };
 }
-export async function savePlace(db: Db, sellerId: string, p: PickupPlaceInput): Promise<SellingResult<{ id: string }>> {
+export async function savePlace(db: Db, sellerId: string, input: PickupPlaceInput, fetcher: typeof fetch = fetch): Promise<SellingResult<{ id: string }>> {
+  let p = input;
+  if (p.latitude == null || p.longitude == null) {
+    const g = await geocodeUsAddress(p, fetcher);
+    if (!g) return { ok: false, unavailable: false, error: "We couldn't find that address. Check the street, city, state and ZIP, or set the map position from your device." };
+    if (g.zip && g.zip !== p.postalCode.slice(0, 5)) return { ok: false, unavailable: false, error: `That street address is in ZIP ${g.zip}, not ${p.postalCode.slice(0, 5)}. Please correct the ZIP.` };
+    p = { ...p, latitude: g.latitude, longitude: g.longitude };
+  }
   const { data, error } = await db.rpc("pickup_place_save", { _seller: sellerId, _id: p.id, _label: p.label, _address: p.address, _city: p.city, _state: p.state, _postal_code: p.postalCode, _country: "US", _lat: p.latitude, _lng: p.longitude, _area_label: p.areaLabel });
   return error ? refuse(error) : { ok: true, id: String(data) };
 }

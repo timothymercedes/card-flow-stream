@@ -1,3 +1,4 @@
+import { normalizePersonalLook } from './personalAppearance';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
@@ -7,6 +8,7 @@ import { assertPersonalSlotReady, isOwnerImageSlot } from './personalCustomizati
 import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
 import { PHOTO_POST_DELETE_MESSAGE, POST_PHOTO_BUCKET } from './personalPostPhoto';
 import { notInDatabase, removePersonalPost, removePostPhoto } from './personalPostRemoval.server';
+import { normalizePageWallpaper, wallpaperUploadPrefix } from './pageWallpaper';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -25,7 +27,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     // Community posts depend on nothing else here, so they start with the first batch.
     const communityRead = import('./communityProfilePosts.server').then(m => m.loadCommunityPostsFor(supabase as never, userId));
     communityRead.catch(() => {});
-    const [identityResult, profileResult, postsRes, mediaRes, cardsRes, legacyPhotosRes, feedPostsRes] = await Promise.all([
+    const [identityResult, profileResult, postsRes, mediaRes, cardsRes, legacyPhotosRes, feedPostsRes, wallpaperRes, appearanceRes] = await Promise.all([
       supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('username').eq('id', userId).maybeSingle(),
       supabase.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
@@ -33,6 +35,8 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
       supabase.from('vault_cards').select('id,name,visibility').eq('user_id', userId).limit(100),
       supabase.from('posts').select('id,image_url,caption,created_at,visibility').eq('user_id', userId).is('deleted_at', null).not('image_url', 'is', null).order('created_at', { ascending: false }).limit(100),
       supabase.from('posts').select('id,image_url,caption,created_at,visibility,allow_comments,activity_kind,activity_source_id,activity_href').eq('user_id', userId).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
+      supabase.from('personal_wallpapers').select('design,updated_at').eq('user_id', userId).maybeSingle(),
+      supabase.from('personal_appearance').select('look').eq('user_id', userId).maybeSingle(),
     ]);
     if (identityResult.error) throw new Error(identityResult.error.message);
     if (profileResult.error) throw new Error(profileResult.error.message);
@@ -41,7 +45,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me', activity_audience: 'public' } : null);
     const requested = data.username?.replace(/^@/, '').toLowerCase();
     const ownsRequested = !requested || requested === identity?.username?.toLowerCase() || (!!platformName && requested === platformName);
-    if (!ownsRequested) return { unavailable: true as const, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false, feedPostsUnavailable: false, feedPosts: [] as { id: string; image_url: string | null; caption: string | null; created_at: string; visibility: string; allow_comments: boolean }[], communityPosts: [] as { id: string; body: string; image_url: string | null; created_at: string; community: { name: string; slug: string } }[] };
+    if (!ownsRequested) return { unavailable: true as const, look: null, designUnavailable: false, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false, feedPostsUnavailable: false, feedPosts: [] as { id: string; image_url: string | null; caption: string | null; created_at: string; visibility: string; allow_comments: boolean }[], communityPosts: [] as { id: string; body: string; image_url: string | null; created_at: string; community: { name: string; slug: string } }[] };
     // SELECT * is strictly owner-scoped to support the additive photo column before
     // rollout; return only the existing safe owner fields plus a capability flag.
     const posts = checked(postsRes), cards = checked(cardsRes);
@@ -59,7 +63,10 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const comments = commentsRes ? checked(commentsRes) : [];
     const reactions = reactionsRes ? checked(reactionsRes) : [];
     const communityPosts = await communityRead;
-    return { unavailable: false as const, communityPosts, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards, legacyPhotos, legacyPhotosUnavailable: !!legacyPhotosRes.error, feedPostsUnavailable: !!feedPostsRes.error, feedPosts: feedPostsRes.error ? [] : (feedPostsRes.data ?? []) };
+    // A design that cannot be read never takes the whole profile down: the page shows its standard look instead.
+    const look = appearanceRes.error ? null : normalizePersonalLook(appearanceRes.data?.look);
+    const wallpaper = wallpaperRes.error ? null : normalizePageWallpaper(wallpaperRes.data?.design, wallpaperUploadPrefix(process.env['SUPABASE_URL']!, 'personal-profile-media', userId));
+    return { unavailable: false as const, communityPosts, identity, needsSetup: !identityResult.data, posts, media, comments, reactions, cards, legacyPhotos, legacyPhotosUnavailable: !!legacyPhotosRes.error, feedPostsUnavailable: !!feedPostsRes.error, feedPosts: feedPostsRes.error ? [] : (feedPostsRes.data ?? []), wallpaper, look, designUnavailable: !!wallpaperRes.error || !!appearanceRes.error };
   });
 
 export const savePersonalIdentity = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateIdentity.parse(input))

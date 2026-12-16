@@ -1,0 +1,85 @@
+/**
+ * Seller withdrawal sending: pure rules, no server imports.
+ *
+ * How sellers are paid: buyers' payments are destination charges, so a seller's share is already in the seller's own
+ * provider balance when the sale is charged. A withdrawal is therefore a BANK PAYOUT from that balance; a platform
+ * transfer would pay the seller a second time and is never made here.
+ */
+import { isProductionBackend } from "./paymentMode";
+
+export const WITHDRAWAL_SENDER_SETTING = "LIVE_WITHDRAWAL_SENDER_RELEASED";
+
+/** Real bank payouts need the Owner's setting; test payouts need test mode on records that are not the app's. Unknown mode refuses. */
+export function withdrawalSenderOpen(input: { released: string | undefined; mode: "test" | "live" | null; backendUrl: string | undefined }): boolean {
+  if (input.mode === "live") return input.released === "true";
+  if (input.mode === "test") return !!input.backendUrl && !isProductionBackend(input.backendUrl);
+  return false;
+}
+
+/** Members may ask for a withdrawal on the published site (recorded as before) or on isolated test records; never on a preview of the app's records. */
+export function withdrawalRequestsOpen(input: { mode: "test" | "live" | null; backendUrl: string | undefined }): boolean {
+  if (input.mode === "live") return true;
+  if (input.mode === "test") return !!input.backendUrl && !isProductionBackend(input.backendUrl);
+  return false;
+}
+
+export type ProviderAccount = {
+  id: string;
+  payouts_enabled?: boolean | null;
+  metadata?: Record<string, string> | null;
+  settings?: { payouts?: { schedule?: { interval?: string | null } | null } | null } | null;
+  external_accounts?: { data?: Array<{ id: string; object?: string; last4?: string | null; currency?: string | null; default_for_currency?: boolean | null }> } | null;
+};
+export type DestinationDecision =
+  | { ok: true; destination: string; last4: string | null }
+  | { ok: false; reason: "not_owner" | "payouts_not_enabled" | "payout_schedule_not_manual" | "no_bank_destination"; alert: boolean };
+
+/**
+ * The payout destination is the seller's own default bank destination on the seller's own account, and the account
+ * must pay out only when PullBid Live asks (manual schedule); otherwise the provider pays the whole balance by itself
+ * and the release rules would not apply.
+ */
+export function chooseDestination(account: ProviderAccount, sellerId: string, expectedAccountId: string): DestinationDecision {
+  if (account.id !== expectedAccountId || account.metadata?.["seller_id"] !== sellerId) return { ok: false, reason: "not_owner", alert: true };
+  if (account.payouts_enabled !== true) return { ok: false, reason: "payouts_not_enabled", alert: false };
+  if (account.settings?.payouts?.schedule?.interval !== "manual") return { ok: false, reason: "payout_schedule_not_manual", alert: true };
+  const dest = (account.external_accounts?.data ?? []).find((e) => e.default_for_currency === true && e.currency === "usd" && /^(ba|card)_[A-Za-z0-9]+$/.test(e.id));
+  if (!dest) return { ok: false, reason: "no_bank_destination", alert: false };
+  return { ok: true, destination: dest.id, last4: dest.last4 ?? null };
+}
+
+type Money = Array<{ amount: number; currency: string }> | null | undefined;
+const usd = (m: Money) => (m ?? []).filter((x) => x.currency === "usd").reduce((s, x) => s + x.amount, 0);
+/** "ok" to send now, "wait" while the provider is still settling the funds, "short" when the provider balance cannot cover it at all. */
+export function providerBalanceDecision(balance: { available?: Money; pending?: Money }, amountCents: number): "ok" | "wait" | "short" {
+  const available = usd(balance.available);
+  if (available >= amountCents) return "ok";
+  return available + Math.max(0, usd(balance.pending)) >= amountCents ? "wait" : "short";
+}
+
+/**
+ * A clear refusal means the provider did not create a payout. Everything else (timeout, outage, a retry key still in
+ * flight, rate limit, credential trouble) decides nothing: the payout may exist, so the next attempt looks for it first.
+ */
+export function classifyProviderError(e: unknown): { kind: "refused" | "uncertain"; message: string } {
+  const err = (e && typeof e === "object" ? e : {}) as { type?: string; code?: string; message?: string; statusCode?: number };
+  const message = String(err.code ? `${err.code}: ${err.message ?? ""}` : err.message ?? "unknown error").slice(0, 280);
+  const refused = err.type === "StripeInvalidRequestError" && (err.statusCode === 400 || err.statusCode === 402 || err.statusCode === 404);
+  return { kind: refused ? "refused" : "uncertain", message };
+}
+
+export const isRequestId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+/** What a seller sees. "Paid" appears only once the bank payout is confirmed. */
+export function withdrawalLabel(status: string, sendingState: string | null | undefined): string {
+  if (sendingState === "paid" && status === "completed") return "Paid to your bank";
+  if (sendingState === "returned") return "Returned by your bank";
+  if (sendingState === "submitted") return "On its way to your bank";
+  if (sendingState === "sending") return "Being sent";
+  if (sendingState === "needs_review") return "Under review";
+  if (status === "requested") return "Requested";
+  if (status === "processing") return "In progress";
+  if (status === "completed") return "Completed";
+  if (status === "failed") return "Not sent";
+  return status === "canceled" ? "Cancelled" : status;
+}

@@ -84,5 +84,8 @@ export async function loadReelPostsFor(db: Admin, viewerId: string | null, befor
   const audiences = viewerId ? ['public', 'followers', 'friends'] : ['public'];
   const allowed = ((found.data ?? []) as RawFeedProfilePost[]).filter(p => p.user_id === viewerId || audiences.includes(p.audience));
   const posts = (await projectProfilePostsFor(db, viewerId, allowed)).filter(p => p.media.some(m => m.kind === 'video'));
-  return { posts, nextBefore: rows.length === REEL_PAGE_MEDIA ? rows[rows.length - 1]?.created_at ?? null : null };
+  // Page cursor comes only from media of posts this viewer may see, so hidden posts never reveal timestamps.
+  const allowedIds = new Set(allowed.map(p => p.id));
+  const visibleRows = rows.filter(r => allowedIds.has(r.post_id));
+  return { posts, nextBefore: rows.length === REEL_PAGE_MEDIA ? visibleRows[visibleRows.length - 1]?.created_at ?? null : null };
 }

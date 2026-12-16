@@ -1,0 +1,1160 @@
+533a534,538
+> column beta_account_grants.credential_epoch text NO -
+> column beta_account_grants.expires_at timestamp with time zone NO -
+> column beta_account_grants.invite_id uuid YES -
+> column beta_account_grants.user_id uuid NO -
+> column beta_account_grants.via text NO -
+551a557,559
+> column beta_runtime_config.credential_epoch text NO 86e751880b3791dd7c2efae188915799
+> column beta_runtime_config.enabled boolean NO b326b5062b2f0e69046810717534cb09
+> column beta_runtime_config.id boolean NO b326b5062b2f0e69046810717534cb09
+785a794,797
+> column checkout_verification_sessions.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column checkout_verification_sessions.environment text NO -
+> column checkout_verification_sessions.session_id text NO -
+> column checkout_verification_sessions.user_id uuid NO -
+1242a1255,1257
+> column gif_offers.gif_id text NO -
+> column gif_offers.offered_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column gif_offers.user_id uuid NO -
+1900a1916
+> column notifications.dismissed_at timestamp with time zone YES -
+1971a1988,1989
+> column order_pickup_appointments.postponed_at timestamp with time zone YES -
+> column order_pickup_appointments.postponed_by uuid YES -
+2077a2096
+> column orders.label_purchase_started_at timestamp with time zone YES -
+2148a2168,2169
+> column payment_environment_config.id boolean NO b326b5062b2f0e69046810717534cb09
+> column payment_environment_config.mode text NO -
+2244a2266,2270
+> column pb_hub_launch.changed_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pb_hub_launch.changed_by uuid YES -
+> column pb_hub_launch.enabled boolean NO 68934a3e9455fa72420237eb05902327
+> column pb_hub_launch.id boolean NO b326b5062b2f0e69046810717534cb09
+> column pb_hub_launch.phase2_ready boolean NO 68934a3e9455fa72420237eb05902327
+2272a2299,2304
+> column personal_appearance.draft jsonb YES -
+> column personal_appearance.draft_saved_at timestamp with time zone YES -
+> column personal_appearance.look jsonb YES -
+> column personal_appearance.published_at timestamp with time zone YES -
+> column personal_appearance.updated_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column personal_appearance.user_id uuid NO -
+2316a2349,2351
+> column personal_wallpapers.design jsonb NO f3db357cf4f4a03883484fa3281a056c
+> column personal_wallpapers.updated_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column personal_wallpapers.user_id uuid NO -
+2462a2498,2512
+> column pickup_safe_exit.alerted_at timestamp with time zone YES -
+> column pickup_safe_exit.appointment_id uuid NO -
+> column pickup_safe_exit.code_hash text YES -
+> column pickup_safe_exit.code_set_at timestamp with time zone YES -
+> column pickup_safe_exit.confirmed_at timestamp with time zone YES -
+> column pickup_safe_exit.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pickup_safe_exit.failed_attempts integer NO cfcd208495d565ef66e7dff9f98764da
+> column pickup_safe_exit.id uuid NO f3b72bb359a50b640590970a2ab8e514
+> column pickup_safe_exit.locked_at timestamp with time zone YES -
+> column pickup_safe_exit.meeting_ended_at timestamp with time zone YES -
+> column pickup_safe_exit.order_id uuid NO -
+> column pickup_safe_exit.reminded_at timestamp with time zone YES -
+> column pickup_safe_exit.role text NO -
+> column pickup_safe_exit.status text NO bad23a5d9e69639e25f9abdf57eff117
+> column pickup_safe_exit.user_id uuid NO -
+2471a2522,2555
+> column pickup_safety_incident_log.action text NO -
+> column pickup_safety_incident_log.actor uuid YES -
+> column pickup_safety_incident_log.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pickup_safety_incident_log.id bigint NO d6df961c5ed1e91fa92bc6c80637366a
+> column pickup_safety_incident_log.incident_id uuid NO -
+> column pickup_safety_incident_log.note text YES -
+> column pickup_safety_incidents.acknowledged_at timestamp with time zone YES -
+> column pickup_safety_incidents.appointment_id uuid NO -
+> column pickup_safety_incidents.assigned_to uuid YES -
+> column pickup_safety_incidents.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pickup_safety_incidents.id uuid NO f3b72bb359a50b640590970a2ab8e514
+> column pickup_safety_incidents.kind text NO -
+> column pickup_safety_incidents.note text YES -
+> column pickup_safety_incidents.order_id uuid NO -
+> column pickup_safety_incidents.resolution text YES -
+> column pickup_safety_incidents.resolved_at timestamp with time zone YES -
+> column pickup_safety_incidents.status text NO af19994de25f269ffc07429c5874d89e
+> column pickup_safety_incidents.user_id uuid NO -
+> column pickup_safety_selfies.appointment_id uuid NO -
+> column pickup_safety_selfies.captured_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pickup_safety_selfies.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pickup_safety_selfies.delete_after timestamp with time zone NO 83db41a4d4d82be01b5f4be9d3af8b6a
+> column pickup_safety_selfies.deleted_at timestamp with time zone YES -
+> column pickup_safety_selfies.hold_reason text YES -
+> column pickup_safety_selfies.id uuid NO f3b72bb359a50b640590970a2ab8e514
+> column pickup_safety_selfies.legal_hold boolean NO 68934a3e9455fa72420237eb05902327
+> column pickup_safety_selfies.order_id uuid NO -
+> column pickup_safety_selfies.storage_path text NO -
+> column pickup_safety_selfies.user_id uuid NO -
+> column pickup_selfie_access_log.accessed_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column pickup_selfie_access_log.id bigint NO 09dc718533f4017896068783bd1391f8
+> column pickup_selfie_access_log.reason text NO -
+> column pickup_selfie_access_log.selfie_id uuid NO -
+> column pickup_selfie_access_log.staff_id uuid NO -
+2718a2803,2807
+> column private_flex_playback_grants.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column private_flex_playback_grants.expires_at timestamp with time zone NO -
+> column private_flex_playback_grants.id uuid NO f3b72bb359a50b640590970a2ab8e514
+> column private_flex_playback_grants.stream_id uuid NO -
+> column private_flex_playback_grants.user_id uuid NO -
+3075a3165,3167
+> column security_request_limits.attempts integer NO c4ca4238a0b923820dcc509a6f75849b
+> column security_request_limits.key_hash text NO -
+> column security_request_limits.window_started_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+3281a3374,3375
+> column shippo_webhook_events.attempts integer NO c4ca4238a0b923820dcc509a6f75849b
+> column shippo_webhook_events.claimed_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+3282a3377
+> column shippo_webhook_events.last_error text YES -
+3283a3379
+> column shippo_webhook_events.processed_at timestamp with time zone YES 75230039beb12ce952f24927f2bfa2f2
+3300a3397,3440
+> column smart_scan_attempts.actor_id uuid NO -
+> column smart_scan_attempts.code_sha256 text YES -
+> column smart_scan_attempts.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column smart_scan_attempts.id bigint NO -
+> column smart_scan_attempts.order_id uuid YES -
+> column smart_scan_attempts.reason text NO -
+> column smart_scan_diagnostics.avg_frame_ms integer YES -
+> column smart_scan_diagnostics.camera text YES -
+> column smart_scan_diagnostics.camera_error text YES -
+> column smart_scan_diagnostics.client_version text YES -
+> column smart_scan_diagnostics.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column smart_scan_diagnostics.decoder text YES -
+> column smart_scan_diagnostics.frames integer YES -
+> column smart_scan_diagnostics.id uuid NO f3b72bb359a50b640590970a2ab8e514
+> column smart_scan_diagnostics.last_format text YES -
+> column smart_scan_diagnostics.last_length integer YES -
+> column smart_scan_diagnostics.order_id uuid YES -
+> column smart_scan_diagnostics.outcome text YES -
+> column smart_scan_diagnostics.reads integer YES -
+> column smart_scan_diagnostics.resolution text YES -
+> column smart_scan_diagnostics.server_version text YES -
+> column smart_scan_diagnostics.still_attempts integer YES -
+> column smart_scan_diagnostics.user_agent text YES -
+> column smart_scan_diagnostics.user_id uuid NO -
+> column smart_scan_orders.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column smart_scan_orders.order_id uuid NO -
+> column smart_scan_orders.shipment_id uuid NO -
+> column smart_scan_shipments.barcode_sha256 text YES -
+> column smart_scan_shipments.buyer_id uuid NO -
+> column smart_scan_shipments.capture_mode text NO -
+> column smart_scan_shipments.derivative_path text NO -
+> column smart_scan_shipments.derivative_sha256 text NO -
+> column smart_scan_shipments.id uuid NO -
+> column smart_scan_shipments.original_path text NO -
+> column smart_scan_shipments.original_sha256 text NO -
+> column smart_scan_shipments.quality jsonb NO -
+> column smart_scan_shipments.redaction jsonb NO -
+> column smart_scan_shipments.replaced_at timestamp with time zone YES -
+> column smart_scan_shipments.replaced_by uuid YES -
+> column smart_scan_shipments.seller_id uuid NO -
+> column smart_scan_shipments.shipment_reference text NO -
+> column smart_scan_shipments.status text NO 4377d9a2f8570746071675c08c6c0603
+> column smart_scan_shipments.tracking_number text YES -
+> column smart_scan_shipments.verified_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+3454a3595,3598
+> column storage_media_bindings.bucket_id text NO -
+> column storage_media_bindings.object_path text NO -
+> column storage_media_bindings.parent_id uuid NO -
+> column storage_media_bindings.parent_table text NO -
+3590a3735,3737
+> column stream_input_issuance.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column stream_input_issuance.live_input_id text NO -
+> column stream_input_issuance.user_id uuid NO -
+3729a3877,3904
+> column team_live_shipments.approved_at timestamp with time zone YES -
+> column team_live_shipments.approved_by uuid YES -
+> column team_live_shipments.approved_cents integer YES -
+> column team_live_shipments.approved_rate_id text YES -
+> column team_live_shipments.approved_revision uuid YES -
+> column team_live_shipments.created_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column team_live_shipments.failed_attempts jsonb NO 8b4b2df56ad0773943ef9179742da01b
+> column team_live_shipments.label_url text YES -
+> column team_live_shipments.last_carrier_message text YES -
+> column team_live_shipments.last_failed_transaction_id text YES -
+> column team_live_shipments.order_id uuid NO -
+> column team_live_shipments.packaging_confirmed boolean NO 68934a3e9455fa72420237eb05902327
+> column team_live_shipments.parcel jsonb NO -
+> column team_live_shipments.previous_test_label jsonb YES -
+> column team_live_shipments.purchase_state text NO 03e87becc3ae161d368fd84ce20f8124
+> column team_live_shipments.quote_cents integer YES -
+> column team_live_shipments.quote_currency text YES -
+> column team_live_shipments.quote_expires_at timestamp with time zone YES -
+> column team_live_shipments.rate_id text YES -
+> column team_live_shipments.recipient jsonb NO -
+> column team_live_shipments.revision uuid NO f3b72bb359a50b640590970a2ab8e514
+> column team_live_shipments.sender jsonb NO -
+> column team_live_shipments.shipment_id text YES -
+> column team_live_shipments.tracking_number text YES -
+> column team_live_shipments.tracking_registered boolean NO 68934a3e9455fa72420237eb05902327
+> column team_live_shipments.tracking_url text YES -
+> column team_live_shipments.transaction_id text YES -
+> column team_live_shipments.updated_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+3731a3907,3910
+> column tester_accounts.added_at timestamp with time zone NO 75230039beb12ce952f24927f2bfa2f2
+> column tester_accounts.added_by uuid YES -
+> column tester_accounts.note text YES -
+> column tester_accounts.user_id uuid NO -
+4161a4341
+> constraint account_holds.account_holds_balance_nonnegative e79cfca77ea91d1c1e215bc74762804a
+4347a4528,4530
+> constraint beta_account_grants.beta_account_grants_invite_id_fkey a1103db7aa1c58070234680e4a11307e
+> constraint beta_account_grants.beta_account_grants_pkey 0a0db78b5fb70bf8475b3bd434e6842b
+> constraint beta_account_grants.beta_account_grants_via_check 74790bddff04df1ad4976d328265baf6
+4354a4538,4539
+> constraint beta_runtime_config.beta_runtime_config_id_check cddd5f1abfdea207f35d375bbadc5064
+> constraint beta_runtime_config.beta_runtime_config_pkey 4c6419b3704337bbfe50f018842a9ad3
+4411a4597,4599
+> constraint checkout_verification_sessions.checkout_verification_sessions_environment_check 8c3b74bd0d9c75eecde7ad9f5595470e
+> constraint checkout_verification_sessions.checkout_verification_sessions_pkey 11548a038bec24612dac663cd1deeebd
+> constraint checkout_verification_sessions.checkout_verification_sessions_user_id_fkey f52ea365e97de6e8cafd675b03a940e4
+4520a4709,4710
+> constraint gif_offers.gif_offers_gif_id_check 2e1c7f8da5d1e357e2fbeb4117fe5a12
+> constraint gif_offers.gif_offers_pkey 677d3aadaa3c338a8a31438bfb4308ce
+4681c4871
+< constraint member_synced_state.member_synced_state_kind ee8095bae547297063b2a875a85e5299
+---
+> constraint member_synced_state.member_synced_state_kind 940ad2732a79e1af8926fed6e79da213
+4746a4937,4939
+> constraint payment_environment_config.payment_environment_config_id_check cddd5f1abfdea207f35d375bbadc5064
+> constraint payment_environment_config.payment_environment_config_mode_check b56fba9937d6f1e5fb209f6390ae4866
+> constraint payment_environment_config.payment_environment_config_pkey 4c6419b3704337bbfe50f018842a9ad3
+4775a4969,4970
+> constraint pb_hub_launch.pb_hub_launch_id_check cddd5f1abfdea207f35d375bbadc5064
+> constraint pb_hub_launch.pb_hub_launch_pkey 4c6419b3704337bbfe50f018842a9ad3
+4779a4975
+> constraint personal_appearance.personal_appearance_pkey 0a0db78b5fb70bf8475b3bd434e6842b
+4809a5006,5008
+> constraint personal_wallpapers.personal_wallpapers_design_shape 5d1f6217c53a8f912968aa7394dced9e
+> constraint personal_wallpapers.personal_wallpapers_pkey 0a0db78b5fb70bf8475b3bd434e6842b
+> constraint personal_wallpapers.personal_wallpapers_user_id_fkey f52ea365e97de6e8cafd675b03a940e4
+4879a5079,5084
+> constraint pickup_safe_exit.pickup_safe_exit_appointment_id_fkey 21848c4bedc9b789900e337f97efaf76
+> constraint pickup_safe_exit.pickup_safe_exit_appointment_id_user_id_key 765a4f6222110a7098e402805b0d6f5b
+> constraint pickup_safe_exit.pickup_safe_exit_failed_attempts_check e5a8c9bd2220996a747082d4008090d1
+> constraint pickup_safe_exit.pickup_safe_exit_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint pickup_safe_exit.pickup_safe_exit_role_check 337d1e3d78d02b7bb383457f62c076fb
+> constraint pickup_safe_exit.pickup_safe_exit_status_check 3d29d32c22987f61a3c018ebf294ac38
+4883a5089,5098
+> constraint pickup_safety_incident_log.pickup_safety_incident_log_incident_id_fkey 7add79ff37f84a96d3e1b361b1397a8f
+> constraint pickup_safety_incident_log.pickup_safety_incident_log_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint pickup_safety_incidents.pickup_safety_incidents_appointment_id_user_id_kind_key 45d0daeea88be8a6a2549f5b4427d765
+> constraint pickup_safety_incidents.pickup_safety_incidents_kind_check d08ed7f264282fba7bd5b10cbf35ba72
+> constraint pickup_safety_incidents.pickup_safety_incidents_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint pickup_safety_incidents.pickup_safety_incidents_status_check 14a06094325fa5739fb5d10cda701d82
+> constraint pickup_safety_selfies.pickup_safety_selfies_appointment_id_user_id_key 765a4f6222110a7098e402805b0d6f5b
+> constraint pickup_safety_selfies.pickup_safety_selfies_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint pickup_selfie_access_log.pickup_selfie_access_log_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint pickup_selfie_access_log.pickup_selfie_access_log_selfie_id_fkey 97ab994f50f0b798250b1dfd197bff74
+4950a5166,5170
+> constraint private_flex_playback_grants.private_flex_playback_grants_expiry_check b713891cef505250d77874321da5c4c6
+> constraint private_flex_playback_grants.private_flex_playback_grants_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint private_flex_playback_grants.private_flex_playback_grants_stream_id_fkey 60d11b220ddb2c9641613d4ef527d03e
+> constraint private_flex_playback_grants.private_flex_playback_grants_stream_user_key a58b0be6e9e033318f85e919e92de7ba
+> constraint private_flex_playback_grants.private_flex_playback_grants_user_id_fkey f52ea365e97de6e8cafd675b03a940e4
+5049a5270
+> constraint security_request_limits.security_request_limits_pkey a6f3496f104019891158d750625d3dc3
+5117a5339,5371
+> constraint smart_scan_attempts.smart_scan_attempts_code_sha256_check 96cf6195ed3ad9a67e71bb15748f5f54
+> constraint smart_scan_attempts.smart_scan_attempts_order_id_fkey b4935826460068aeb13a4495db51191d
+> constraint smart_scan_attempts.smart_scan_attempts_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint smart_scan_attempts.smart_scan_attempts_reason_check db1ada66c76b7702e3d1b46eb3958390
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_avg_frame_ms_check 20c26626a31c77112718b65623c2ef15
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_camera_check 438d888634b2ce8637548ec0bde01cce
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_camera_error_check d0c171b481a4704e33539700d02cc503
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_client_version_check 6cf441ea5bb92264574689e48126fba3
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_decoder_check 0b8ce39395cb12dcabcc71d1fe830071
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_frames_check b915dad9d40fd28e89561263562ede3f
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_last_format_check 340fd976eca261b757c3a7ab81f3fd73
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_last_length_check bdd25a56a8ba9f41d8355eaaf0fee90b
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_outcome_check ea617ea929539d0191b2465a7e470b48
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_reads_check 7292c640ae13d588fbf8706cb404506f
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_resolution_check e903d0f1e9ebe3a4b5451bbc824f788e
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_server_version_check 8a843231a1b40fecc92a31cdf07acad7
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_still_attempts_check 19dfa115dc43ef36fc401fceb099445b
+> constraint smart_scan_diagnostics.smart_scan_diagnostics_user_agent_check 47700404eb6c9db051774a7f22b0005e
+> constraint smart_scan_orders.smart_scan_orders_order_id_fkey b4935826460068aeb13a4495db51191d
+> constraint smart_scan_orders.smart_scan_orders_pkey 4cd23cb19912c8dcead851e25f018a1e
+> constraint smart_scan_orders.smart_scan_orders_shipment_id_fkey 9f541ecd8ba1639067e3b016fc2c5e94
+> constraint smart_scan_shipments.smart_scan_shipments_barcode_sha256_check faa406fbdf0ef1d8a29be8965e31f3c4
+> constraint smart_scan_shipments.smart_scan_shipments_capture_mode_check 32686fce978ac8b4c12e6e179ab636bc
+> constraint smart_scan_shipments.smart_scan_shipments_check 1d5816ebfe07fbcc4eb239682a0f78cb
+> constraint smart_scan_shipments.smart_scan_shipments_check1 06d32d88e4c21d2de0bf128e1691acb7
+> constraint smart_scan_shipments.smart_scan_shipments_derivative_sha256_check 1769729bf2d45ffefcb39ab81628f8d7
+> constraint smart_scan_shipments.smart_scan_shipments_original_sha256_check 0e16483c0f316b27afeaccb1c8eba998
+> constraint smart_scan_shipments.smart_scan_shipments_pkey 4c6419b3704337bbfe50f018842a9ad3
+> constraint smart_scan_shipments.smart_scan_shipments_replaced_by_fkey a66372c596e50248269be928b1833700
+> constraint smart_scan_shipments.smart_scan_shipments_seller_id_original_sha256_key 7ab9f21e37079d81b3e3cacd6b4793c5
+> constraint smart_scan_shipments.smart_scan_shipments_shipment_reference_key 01231d42d96705cec585ccb2de0e47f0
+> constraint smart_scan_shipments.smart_scan_shipments_status_check 6e56f9f60619fb880a389d7d250c6e89
+5178a5433
+> constraint storage_media_bindings.storage_media_bindings_pkey fd162dd5cb9424fc1675707cff878265
+5229a5485,5486
+> constraint stream_input_issuance.stream_input_issuance_live_input_id_check 65f187b29b0cb8c8f0ac6d3cf10d140c
+> constraint stream_input_issuance.stream_input_issuance_pkey 9af0066482381ca6e1e77eb40e9bdbc2
+5270a5528,5533
+> constraint team_live_shipments.single_authorized_shipping_order 9cd1ea5095b84279d3922407498a5496
+> constraint team_live_shipments.team_live_shipments_order_id_fkey 54ae164391bb93fa919bc132f0de7ce9
+> constraint team_live_shipments.team_live_shipments_pkey 5c77932d9dfbffa547edc0134599bff5
+> constraint team_live_shipments.team_live_shipments_purchase_state_check 45327820cfa713abb8c2ac1422667c7b
+> constraint team_live_shipments.team_live_shipments_quote_cents_check 1ad2f228ef20497e5461e4df79191cd2
+> constraint team_live_shipments.team_live_shipments_quote_currency_check 6b64279d48235148c1a5580c851fe372
+5272a5536,5537
+> constraint tester_accounts.tester_accounts_note_check 71b7862984facbbd67c965e035fa708b
+> constraint tester_accounts.tester_accounts_pkey 0a0db78b5fb70bf8475b3bd434e6842b
+5538a5804
+> fngrant accept_message_request(_request uuid) authenticated
+5547,5548d5812
+< fngrant account_is_deactivated(_user uuid) anon
+< fngrant account_is_deactivated(_user uuid) authenticated
+5563a5828
+> fngrant admin_list_audit_logs(_limit integer, _offset integer, _action text) authenticated
+5667a5933
+> fngrant card_set_checklist(_set_name text, _limit integer) authenticated
+5669a5936
+> fngrant chat_group_member_limit() authenticated
+5704a5972
+> fngrant decide_listing_review(_check uuid, _approve boolean) authenticated
+5854a6123,6125
+> fngrant listing_moderation_publication_guard() PUBLIC
+> fngrant listing_moderation_publication_guard() anon
+> fngrant listing_moderation_publication_guard() authenticated
+5858a6130,6132
+> fngrant listing_review_independence_guard() PUBLIC
+> fngrant listing_review_independence_guard() anon
+> fngrant listing_review_independence_guard() authenticated
+5861a6136,6138
+> fngrant listings_require_verified_seller_to_publish() PUBLIC
+> fngrant listings_require_verified_seller_to_publish() anon
+> fngrant listings_require_verified_seller_to_publish() authenticated
+5877a6155,6157
+> fngrant live_show_paid_boost_guard() PUBLIC
+> fngrant live_show_paid_boost_guard() anon
+> fngrant live_show_paid_boost_guard() authenticated
+5879a6160,6165
+> fngrant live_streams_real_clock() PUBLIC
+> fngrant live_streams_real_clock() anon
+> fngrant live_streams_real_clock() authenticated
+> fngrant live_streams_require_verified_seller() PUBLIC
+> fngrant live_streams_require_verified_seller() anon
+> fngrant live_streams_require_verified_seller() authenticated
+5901a6188,6190
+> fngrant message_requests_identity_guard() PUBLIC
+> fngrant message_requests_identity_guard() anon
+> fngrant message_requests_identity_guard() authenticated
+5921a6211,6213
+> fngrant orders_enforce_listing_fulfillment() PUBLIC
+> fngrant orders_enforce_listing_fulfillment() anon
+> fngrant orders_enforce_listing_fulfillment() authenticated
+5960a6253,6261
+> fngrant pb_hub_order_gate() PUBLIC
+> fngrant pb_hub_order_gate() anon
+> fngrant pb_hub_order_gate() authenticated
+> fngrant pb_hub_post_visible(_kind text, _source uuid) anon
+> fngrant pb_hub_post_visible(_kind text, _source uuid) authenticated
+> fngrant pb_hub_public_open() anon
+> fngrant pb_hub_public_open() authenticated
+> fngrant pb_hub_set_launch(_enabled boolean, _phase2_ready boolean) anon
+> fngrant pb_hub_set_launch(_enabled boolean, _phase2_ready boolean) authenticated
+5984a6286,6291
+> fngrant profile_sensitive_staff_code_guard() PUBLIC
+> fngrant profile_sensitive_staff_code_guard() anon
+> fngrant profile_sensitive_staff_code_guard() authenticated
+> fngrant propagate_avatar_change() PUBLIC
+> fngrant propagate_avatar_change() anon
+> fngrant propagate_avatar_change() authenticated
+5998a6306,6307
+> fngrant public_seller_cards(_ids uuid[]) anon
+> fngrant public_seller_cards(_ids uuid[]) authenticated
+6003,6004d6311
+< fngrant rearm_next_round(_stream_id uuid) anon
+< fngrant rearm_next_round(_stream_id uuid) authenticated
+6031a6339
+> fngrant require_case_staff_unlock() authenticated
+6042a6351
+> fngrant security_beta_actor_allowed() authenticated
+6115a6425
+> fngrant staff_audit_access() authenticated
+6191,6192d6500
+< fngrant sweep_stuck_auctions() anon
+< fngrant sweep_stuck_auctions() authenticated
+6196a6505,6506
+> fngrant tester_account_set(_account text, _on boolean, _note text) authenticated
+> fngrant tester_accounts_list() authenticated
+6277a6588
+> function accept_message_request(_request uuid) bb66b99d05422fbe5aca75dd704a74cd
+6291,6299c6602,6610
+< function admin_apply_buyer_restriction(_user_id uuid, _kind text, _reason text, _cents_limit integer, _expires_at timestamp with time zone) b68a03655c8176c0e3e57a008a525025
+< function admin_assign_role(_target_user uuid, _role app_role) 25f9825a9827524d251da24654f400a7
+< function admin_ban_buyer(_buyer uuid, _notes text) bf977a85fc28759933885a5d5ae5df44
+< function admin_clear_buyer_restriction(_restriction_id uuid) 9831840413e0d4ecd333025492f01354
+< function admin_decide_payout_hold(_actor uuid, _order_id uuid, _decision text, _reason text) 6a26721ea3698824670bfaf417abd062
+< function admin_extend_buyer_restriction(_buyer uuid, _days integer, _notes text) 4f6cb865990b15a97d38ca2c72f0df57
+< function admin_force_rearm(_stream_id uuid) e73e0513b1b7bbad7c28834169325d18
+< function admin_force_seller_reaccept(_target_user uuid, _reason text) 3126096a3304024793cd86a37a5a5033
+< function admin_get_signup_stats() d4badc1cced5f84b06b9e3056dd006cf
+---
+> function admin_apply_buyer_restriction(_user_id uuid, _kind text, _reason text, _cents_limit integer, _expires_at timestamp with time zone) 32007e25a8991c99469de6bb96514ba1
+> function admin_assign_role(_target_user uuid, _role app_role) 964aff425cd3105eb5e79f9d6f811e0b
+> function admin_ban_buyer(_buyer uuid, _notes text) 87946bea899316ff83521aa88a561567
+> function admin_clear_buyer_restriction(_restriction_id uuid) 55be7d4fcabd0178c42286a36a1a0a07
+> function admin_decide_payout_hold(_actor uuid, _order_id uuid, _decision text, _reason text) 515c1c32cc8c6fb86e626d7bda8007a9
+> function admin_extend_buyer_restriction(_buyer uuid, _days integer, _notes text) 60baacf7b1453f98db29dd5102fb4fde
+> function admin_force_rearm(_stream_id uuid) c5ab6e1e91a725ba74a89aa23b8e9725
+> function admin_force_seller_reaccept(_target_user uuid, _reason text) 6ab349880c4043751101456adcb33532
+> function admin_get_signup_stats() b1c7507da2018bed65e1573063192da1
+6301,6324c6612,6636
+< function admin_list_audit_logs(_limit integer, _action_filter text) 2f437861a8a11c82ff59e299989025bb
+< function admin_list_integrity_alerts(_limit integer, _only_unresolved boolean) 3ba136af780fb9a629a687d98c948048
+< function admin_list_platform_revenue(_limit integer, _offset integer, _kind platform_revenue_kind) 3826e783c28e73219e1196ee2e18d325
+< function admin_list_recent_signups(_limit integer) 773691246b1c7d25a553d43d73f5547a
+< function admin_list_seller_badges() c5c4a07de00c81881367d7b1f7bf7dd3
+< function admin_list_verification_requests(_limit integer) 9fd7ce5bc73e81f5fc983eccec6ec552
+< function admin_merge_identities(_actor uuid, _survivor uuid, _victims uuid[], _reason text) 230a36fde4b91ce590b16ed0c25c55e1
+< function admin_override_trust(_user_id uuid, _instant_pct integer, _frozen boolean, _reason text) 93deb33eb044a820e54ab507a9ebc429
+< function admin_personal_sales_summary(_since timestamp with time zone, _until timestamp with time zone) 909d451a049248b0a0f0d6eca4fceb82
+< function admin_recanonicalize_identity(_actor uuid, _id uuid, _new_fingerprint text, _new_language text, _reason text) b27cfcda903a4cc13e31899ad2c126ca
+< function admin_remove_role(_target_user uuid, _role app_role) 0af31c6ffbe9278aef1c2b94a5a16338
+< function admin_replay_finalize(_stream_id uuid) 1aee3e8194c424fbeb888b30d19d35b6
+< function admin_reset_seller_trust(_user_id uuid, _reason text) 8552c29930bbb92115d7178b1d60e0f6
+< function admin_resolve_integrity_alert(_alert_id uuid) 4d08c9c2e68dcb56af1de6b9671fe253
+< function admin_revenue_by_period(_bucket text, _since timestamp with time zone, _until timestamp with time zone) 87a0d214e8de87438ba182aa05dd22d4
+< function admin_revenue_by_seller(_since timestamp with time zone, _until timestamp with time zone, _limit integer) c81a0a0466197179d7f77698ace71257
+< function admin_revenue_by_stream(_since timestamp with time zone, _until timestamp with time zone, _limit integer) ed5496486efe61f969bce8fc559aaf28
+< function admin_revenue_summary(_since timestamp with time zone) ef6f238bf38363a436ad09c6b4a1f56e
+< function admin_run_financial_reconciliation(_since timestamp with time zone) 0cea837d7d1fea99ee1042d508e87e13
+< function admin_sales_tax_summary(_since timestamp with time zone, _until timestamp with time zone) 532da6343d737c43098c1601a7ad44c0
+< function admin_set_seller_badge(_seller uuid, _action text, _note text) 0b4572b92f033e72fc135c62a15eb468
+< function admin_set_verification_status(_target_user uuid, _status text, _reason text) a4ba35702ce0a3ad50990f910c007a15
+< function admin_shipping_margin(_since timestamp with time zone, _until timestamp with time zone) c524d32fa559dca51ad5577bda0f6b0c
+< function admin_waive_buyer_restriction(_buyer uuid, _notes text) 728742ed7224657808bfc128f6af41d7
+---
+> function admin_list_audit_logs(_limit integer, _action_filter text) 0f78a197c1371cb73488dce4a218f2fd
+> function admin_list_audit_logs(_limit integer, _offset integer, _action text) 20adb9db30594f60e4f79e8609bf6906
+> function admin_list_integrity_alerts(_limit integer, _only_unresolved boolean) 67a880ed70be274730cfa9564b9c7c34
+> function admin_list_platform_revenue(_limit integer, _offset integer, _kind platform_revenue_kind) c92c5a6de4d965715bb98a8184a12664
+> function admin_list_recent_signups(_limit integer) 21870dbc7c34806512f33c869ff2e022
+> function admin_list_seller_badges() c0d8541872b16f46e9be2bdbcf062ec3
+> function admin_list_verification_requests(_limit integer) fe1276f7deceae7e5a34bb25ff439c20
+> function admin_merge_identities(_actor uuid, _survivor uuid, _victims uuid[], _reason text) 3e809c0e23b283069f42187c1d98c90e
+> function admin_override_trust(_user_id uuid, _instant_pct integer, _frozen boolean, _reason text) ebfb8f01cbf17a4504eb1cc15ec0ff56
+> function admin_personal_sales_summary(_since timestamp with time zone, _until timestamp with time zone) ec3873aeaedc4676c874c2291162e5e4
+> function admin_recanonicalize_identity(_actor uuid, _id uuid, _new_fingerprint text, _new_language text, _reason text) e74a9014cc1425eb46b3de7c2f031c50
+> function admin_remove_role(_target_user uuid, _role app_role) b16464ba023493928322b953739603a5
+> function admin_replay_finalize(_stream_id uuid) 973dd9053208411be321b0dc37594759
+> function admin_reset_seller_trust(_user_id uuid, _reason text) 3a5f1b3882d57d0c1be0c57db5661ff1
+> function admin_resolve_integrity_alert(_alert_id uuid) dd1e4e3d38579aebeb720124c0f625e7
+> function admin_revenue_by_period(_bucket text, _since timestamp with time zone, _until timestamp with time zone) 0f75a0767450fc1115c6e0362cfc390d
+> function admin_revenue_by_seller(_since timestamp with time zone, _until timestamp with time zone, _limit integer) 5a9feee7710dcca77bf78809d7a4f993
+> function admin_revenue_by_stream(_since timestamp with time zone, _until timestamp with time zone, _limit integer) 629a6557ea1328feaf001b3897b13582
+> function admin_revenue_summary(_since timestamp with time zone) 7166eb7097df541d061d3fc2092e96d9
+> function admin_run_financial_reconciliation(_since timestamp with time zone) f8941338e73bd4cee3c24690d53ad82d
+> function admin_sales_tax_summary(_since timestamp with time zone, _until timestamp with time zone) df1343e2107476557d17b4322727a361
+> function admin_set_seller_badge(_seller uuid, _action text, _note text) b81bc11122b01a8b73ce538f918ea329
+> function admin_set_verification_status(_target_user uuid, _status text, _reason text) 53e5b7a0a2ba9116f2e3233027d518de
+> function admin_shipping_margin(_since timestamp with time zone, _until timestamp with time zone) dcf87ad105534c218073938888ab005c
+> function admin_waive_buyer_restriction(_buyer uuid, _notes text) 5ccb21c6c155243a0c23541a6752b7f9
+6330c6642
+< function apply_ai_shipment_scan(_code text, _kind text, _suggested_status text, _carrier text, _confidence numeric, _metadata jsonb) 6c265346878bd2e2f9a8c5314ef9e79a
+---
+> function apply_ai_shipment_scan(_code text, _kind text, _suggested_status text, _carrier text, _confidence numeric, _metadata jsonb) 76a157ad6caf85668b148d9192cfbed6
+6334a6647
+> function approve_team_live_quote(_revision uuid, _rate_id text, _cents integer, _approver uuid) 8787a1c0d56e36be30737ce4965f38d9
+6343c6656
+< function assign_appeal_reviewer(p_appeal_id uuid, p_reviewer_id uuid, p_assignment_reason text) f69ef5fd95b212f8a1139e743115300c
+---
+> function assign_appeal_reviewer(p_appeal_id uuid, p_reviewer_id uuid, p_assignment_reason text) be0b575fa2cb661ac1fe5a4d27361a19
+6375c6688
+< function bazaar_stores_guard() df399a85c83eb1e7de373d65017e3f18
+---
+> function bazaar_stores_guard() 28f0d146de353b2dc76e8237dae792d7
+6377a6691
+> function bind_storage_media() 9721eac6d9f6c8b2c5a2710c551ba4f8
+6384c6698
+< function bump_combo_streak(_stream_id uuid) 0c8ed15adfb9dd0fabce5ee4cf7288ee
+---
+> function bump_combo_streak(_stream_id uuid) 779372e1d352c6e672ca0af547a70b03
+6405a6720
+> function card_set_checklist(_set_name text, _limit integer) ea29c8d64c017bb35da233cb14ba7b5c
+6407a6723
+> function chat_group_member_limit() 95ff6e6bc6289304fd881b74e34a4bf2
+6426a6743,6744
+> function claim_security_request(_key_hash text, _max integer, _seconds integer) b5c1bfc9e059dcfd78848ce691f24f44
+> function claim_team_live_label(_revision uuid, _rate_id text, _cents integer) 9ebfae23cf7a6b0058f4425e6b5c90c6
+6429c6747
+< function close_dispute_formal(p_dispute_id uuid, p_closure_reason text) f12b77a29e9af8fccb22f7b4459a986f
+---
+> function close_dispute_formal(p_dispute_id uuid, p_closure_reason text) 7c954d389f1e17e8475d5acec7471527
+6459c6777
+< function complete_reopened_investigation(p_dispute_id uuid, p_reopening_id uuid, p_findings text, p_corrective_action text) 2ae0a8de4b3d925d9f2bb425d274a120
+---
+> function complete_reopened_investigation(p_dispute_id uuid, p_reopening_id uuid, p_findings text, p_corrective_action text) a1912cb56354b114c216411599ae8a7a
+6477a6796
+> function decide_listing_review(_check uuid, _approve boolean) c6f6a848841127def0e894b32bcd46bd
+6503c6822
+< function enforce_late_shipments() 029a7c277fef32ec41c9073a04ce79f7
+---
+> function enforce_late_shipments() 248787a9eb07b9368036ddc73b432a95
+6513a6833
+> function finish_team_live_label(_revision uuid, _transaction text, _tracking text, _label_url text, _tracking_url text) c4f71f9cc1410c064dcd68384b17076e
+6515,6517c6835,6837
+< function following_stores_cards(_me uuid) 6c7e9a614ed8c547295dacc805141956
+< function following_stores_feed(_filter text, _limit integer) 892596ab78295e6f7a28813a95975dda
+< function following_stores_list() e6aded6086648d91043ba9ff84a289de
+---
+> function following_stores_cards(_me uuid) 364b65fce41df90b93dc8607b16f70b9
+> function following_stores_feed(_filter text, _limit integer) 4ebb07d7ab0e6404d89810ef2be29ed2
+> function following_stores_list() 569d3e5b794de18dd40c0ded30671428
+6531c6851
+< function get_public_recently_sold_v2(_limit integer, _channel text, _category text) a1e8645b06319c6be20e580e93fe3417
+---
+> function get_public_recently_sold_v2(_limit integer, _channel text, _category text) 963222a34428bdc97ffbe0d01ad46158
+6534c6854
+< function get_seller_recent_reviews(_seller_id uuid, _limit integer) 2b268390179cddb3f53c582179548741
+---
+> function get_seller_recent_reviews(_seller_id uuid, _limit integer) 596f0a7d827f0f9183f84584f3b7e573
+6537c6857
+< function get_seller_stats(_seller_id uuid) 8aed3e119c19c9185fe8d2d65c8712b8
+---
+> function get_seller_stats(_seller_id uuid) 500042701170d63c03d2f613e2d809cc
+6545a6866
+> function guard_case_staff_mutation() 1d7cd93e29c82642820466b146ec2c9d
+6554c6875
+< function has_role(_user_id uuid, _role app_role) 3ee908f521cf0a09c58fb9577870f739
+---
+> function has_role(_user_id uuid, _role app_role) f5d1d9b776c9592356ab137a05d16485
+6565c6886
+< function is_staff_member(_user_id uuid) a805c72a1735075cc6b1ec37f24f359a
+---
+> function is_staff_member(_user_id uuid) 461ff91e8606538265dd19cee535712a
+6570,6572c6891,6893
+< function list_followers(_user uuid) 30af55b88e817b3aae3042448048713f
+< function list_following(_user uuid) ba35bbf5a93c429335655433758ce349
+< function list_public_upcoming_queue(_stream_id uuid) 0dceee087b2cf685a593aa7ed9476e25
+---
+> function list_followers(_user uuid) 2ea56f54275c7772d81fff4d140999f5
+> function list_following(_user uuid) 7a57157e057cf2f5cc1bc060e985aa9d
+> function list_public_upcoming_queue(_stream_id uuid) a8b820e5b418cce80eab9005fd24a901
+6583a6905
+> function listing_moderation_publication_guard() 62df7de65a6eda182357bbd6c4b4b0f5
+6588a6911
+> function listing_review_independence_guard() e29ad9458191be07471f206f4f13d1b8
+6592a6916
+> function listings_require_verified_seller_to_publish() 367c459c6b3af025022effa3db0b01f5
+6618a6943
+> function live_show_paid_boost_guard() 48731a64417111d61814225f1d38c75a
+6622a6948
+> function live_streams_real_clock() 011baf9c329d16fddcb39e1844b63416
+6623a6950
+> function live_streams_require_verified_seller() e2698319f1c3b633bcce1fcd7d77051f
+6628c6955
+< function live_test_actor_role() 8b571f332d1c1db9382ecde3852c96b4
+---
+> function live_test_actor_role() 05de1618f99ca2bbb468e9c70d32648f
+6643c6970
+< function mark_order_ready(_order_id uuid) 2de98e840f730236eae4a991de94589e
+---
+> function mark_order_ready(_order_id uuid) 25a64bc3858deeb60b27428febf45d15
+6650a6978
+> function message_requests_identity_guard() e34e1b175d6d255976fe48a2286132b5
+6653c6981
+< function notify_buyer_on_prep_change() 9e1f6dc3f397924c780afd6f497c7edb
+---
+> function notify_buyer_on_prep_change() f859730c258f685330449f550a0298a6
+6680a7009
+> function orders_enforce_listing_fulfillment() cfd6ab7a8bf9048e3f206b4085e40e26
+6688c7017
+< function orders_set_shipping_due() a2ced7ea9a63926b4bffc995a9128784
+---
+> function orders_set_shipping_due() eb21ac2bb3982d77fdebff4655707dfe
+6724a7054,7057
+> function pb_hub_order_gate() 6c01ad1862cd93ce92cb5731c5b006d2
+> function pb_hub_post_visible(_kind text, _source uuid) 5670581108b3d28c655e43572b36f069
+> function pb_hub_public_open() 3aae0477afaf52f430eee117675928ee
+> function pb_hub_set_launch(_enabled boolean, _phase2_ready boolean) 25d8a9dc5f2e8c5f6bb3ac2314cdafac
+6728c7061
+< function personal_profile_by_username(_username text) c4756476d5aa9a0bb8868d84d8c9c5e7
+---
+> function personal_profile_by_username(_username text) 4d41ac56011402883bbca014d6ef52c6
+6732c7065
+< function pickup_answer_appointment(_appointment uuid, _user uuid, _accept boolean, _lat double precision, _lng double precision, _address text) 525cdba106109fda942b289fcf6cc2e4
+---
+> function pickup_answer_appointment(_appointment uuid, _user uuid, _accept boolean, _lat double precision, _lng double precision, _address text) 6b4452511fe66b0ce616cd66e0ee277d
+6733a7067
+> function pickup_appointment_lapsed(_appointment uuid) ebe489a4fd426e8ea989d5bf3f9b516a
+6739c7073
+< function pickup_check_in(_order_id uuid, _user uuid, _lat double precision, _lng double precision, _accuracy_m numeric, _reading_at timestamp with time zone) 03164309e72a045abed9d583b738b57f
+---
+> function pickup_check_in(_order_id uuid, _user uuid, _lat double precision, _lng double precision, _accuracy_m numeric, _reading_at timestamp with time zone) 9eeb2fc3582849090c53f0b2656ff602
+6743,6744c7077,7078
+< function pickup_checkout_open(_buyer uuid, _listing uuid, _merchandise_cents bigint, _seller_payout_cents bigint, _environment text, _policy_version text, _accepted_at timestamp with time zone) 11d2b9d0b0836de0e3d0d5e16abce5c2
+< function pickup_checkout_paid(_order_id uuid, _payment_reference text, _paid_cents bigint, _currency text, _environment text) c544889d250de0917fcb328f3d82fe72
+---
+> function pickup_checkout_open(_buyer uuid, _listing uuid, _merchandise_cents bigint, _seller_payout_cents bigint, _environment text, _policy_version text, _accepted_at timestamp with time zone) dbc712aaa5ece235e519ff129de47cb2
+> function pickup_checkout_paid(_order_id uuid, _payment_reference text, _paid_cents bigint, _currency text, _environment text) 6eec835e7bc410b23ef5cd9ac887f586
+6768c7102,7103
+< function pickup_location_update(_order_id uuid, _user uuid, _lat double precision, _lng double precision, _accuracy_m numeric, _reading_at timestamp with time zone) 117fe9971fe6ae7fc70bc041afee85ca
+---
+> function pickup_location_proof(_distance_ft double precision, _accuracy_m numeric) e80d3a241e3359ad36015523007f3389
+> function pickup_location_update(_order_id uuid, _user uuid, _lat double precision, _lng double precision, _accuracy_m numeric, _reading_at timestamp with time zone) 1c9f91d8017b8f3912ad7aefbae73416
+6770c7105,7106
+< function pickup_meeting_address(_order_id uuid, _user uuid) 51c368c58d71f48039d184029266f067
+---
+> function pickup_meeting_address(_order_id uuid, _user uuid) 7c219eeb7ab3184de73d3ab1a6bdf761
+> function pickup_mutual_find(_order_id uuid, _user uuid, _confirm boolean) bb7c919e11cd29af457a8ceacc635cd0
+6776a7113
+> function pickup_order_link(_order_id uuid, _user uuid) 9ad37446e0eecd40f24934bda28a2603
+6779a7117
+> function pickup_postpone_appointment(_order_id uuid, _user uuid) 1650dba5ef11dab9e1ad6e8f7ecf1300
+6781c7119
+< function pickup_propose_appointment(_order_id uuid, _user uuid, _starts_at timestamp with time zone, _lat double precision, _lng double precision, _address text) 235f7d19521fa3a3226b14a273dbc0cd
+---
+> function pickup_propose_appointment(_order_id uuid, _user uuid, _starts_at timestamp with time zone, _lat double precision, _lng double precision, _address text) 506d8d30c6bf65f8a89c9007d03849fa
+6783c7121,7122
+< function pickup_record_liveness(_order_id uuid, _user uuid, _provider text, _reference text) bb1a74b611b8abdcd0b874ec25b54c10
+---
+> function pickup_ready_early(_order_id uuid, _user uuid) b910d360a35ff5fa1389f6b9bed4e82c
+> function pickup_record_liveness(_order_id uuid, _user uuid, _provider text, _reference text) edb56525c0a346bf8c44d2fd79bcb419
+6803c7142
+< function pickup_sweep_overdue() 49ec328866734ede878a2ceb98ddb222
+---
+> function pickup_sweep_overdue() 0a7d4f9ab1a7754c36fec4f198edf6a4
+6804a7144
+> function pickup_test_database_allowed() b86369a9ccd96fd37336f31fc3642107
+6811c7151
+< function prevent_profile_privilege_escalation() 9c970706f1775e217a334286c88c861e
+---
+> function prevent_profile_privilege_escalation() a50d0490efbc141a7f699e22e5e62250
+6827a7168,7169
+> function profile_sensitive_staff_code_guard() 329a61d67490cdd4e23d124112919ef0
+> function propagate_avatar_change() e28684ff2f007375fa5090f2a9e8c89d
+6836,6839c7178,7182
+< function public_listing_boosts(_department text) fbe574660074340aef21b37e37b777b1
+< function public_listing_presentation(_listing_ids uuid[]) 850e40463f17d57874d56e94b554e6e9
+< function public_profile_by_username(_username text) 170ff71c212aa6298e952c33add758df
+< function public_profiles_by_ids(_ids uuid[]) 3c3924be0d226b097367385a374898eb
+---
+> function public_listing_boosts(_department text) 25036f6926b1404b350bc9dae555be55
+> function public_listing_presentation(_listing_ids uuid[]) 94650902b1ab2757042558cf11530fcd
+> function public_profile_by_username(_username text) 2cdab27a9cabf4ce98429056088a800b
+> function public_profiles_by_ids(_ids uuid[]) d6709bc68fcb48fe28a73a251236ab31
+> function public_seller_cards(_ids uuid[]) 2c1f25c45a5e55890948b6d4c183b8c4
+6855c7198
+< function reconcile_dispute_participants(p_dispute_id uuid, p_buyer_id uuid, p_seller_id uuid, p_order_id uuid, p_notes text) a3c7d81e1ee11eb2dea710829783bd79
+---
+> function reconcile_dispute_participants(p_dispute_id uuid, p_buyer_id uuid, p_seller_id uuid, p_order_id uuid, p_notes text) 4008447c3e6b36df59e77ff53d2bfa30
+6859c7202
+< function record_appeal_decision(p_appeal_id uuid, p_outcome text, p_findings text, p_corrective_actions text, p_refund_amount_cents integer, p_return_required boolean) 1cebc9938ab9598e79a38f8e104ee098
+---
+> function record_appeal_decision(p_appeal_id uuid, p_outcome text, p_findings text, p_corrective_actions text, p_refund_amount_cents integer, p_return_required boolean) ac2358c62bab497bbbc2744a575dcada
+6862c7205
+< function record_initial_dispute_decision(p_dispute_id uuid, p_outcome text, p_summary text, p_awarded_amount_cents integer, p_requires_return boolean) 0783ce48831e59fd16b5e0a902aceeee
+---
+> function record_initial_dispute_decision(p_dispute_id uuid, p_outcome text, p_summary text, p_awarded_amount_cents integer, p_requires_return boolean) 6e7e59023b04ee74c2ded18ff4dc3d46
+6871a7215
+> function redeem_beta_invite(_code text) 828291bb7678de8d42ece89ec5df26fc
+6884c7228
+< function register_shipping_scan(_code text, _kind text) a54b97cb81068960da7ee88803d5cdc6
+---
+> function register_shipping_scan(_code text, _kind text) 81722f955ffe770ab8c35ca8b0732355
+6893c7237
+< function reopen_dispute_for_investigation(p_dispute_id uuid, p_reason text, p_scope text) 7991b917bbfb416b0b3e3408a56a80ab
+---
+> function reopen_dispute_for_investigation(p_dispute_id uuid, p_reason text, p_scope text) be0923b22526021c00ece366b30c4fa3
+6899a7244
+> function require_case_staff_unlock() c11a7a4bd86b783f733e3c755f349886
+6909a7255,7269
+> function safe_exit_codes_ready(_order uuid) e49a1afa7331e4f9b9a6b0b79360099b
+> function safe_exit_confirm(_order uuid, _user uuid, _code text) e8a30306b6b65348d72b9bafb472f236
+> function safe_exit_current_appointment(_order uuid) ad35849773328a3b87be77b9cf5866ed
+> function safe_exit_due_for(_user uuid) c83a708c732a41c72c53ab182933a924
+> function safe_exit_meeting_ended(_order uuid, _user uuid) e72fa996e164c810f6aee0be26471b88
+> function safe_exit_on_handover() fa8f21c94652b6482704f40593eb724b
+> function safe_exit_open_incident(_appointment uuid, _user uuid, _kind text, _note text) bc447d3ff4e680f2be7ae60b755cf4e2
+> function safe_exit_report(_order uuid, _user uuid, _kind text, _note text) 239e051348c56f9fed1762fc1b5f4951
+> function safe_exit_role(_order uuid, _user uuid) 85305964825edb5b4e64e1f3aa639662
+> function safe_exit_set_code(_order uuid, _user uuid, _code text) cc16b115f9767934806f853efbbc77fc
+> function safe_exit_staff_act(_incident uuid, _actor uuid, _action text, _note text) cb8868cd9af0116f83532560c6dee7d9
+> function safe_exit_start(_appointment uuid) 04669645034263efa13cc1eae141592a
+> function safe_exit_state(_order uuid, _user uuid) 227b788fe5289fc3f406281bfa9761f6
+> function safe_exit_tick() 1083e360a627faf8c5988fe03af4d06b
+> function save_team_live_shipment(_sender jsonb, _recipient jsonb, _parcel jsonb) 1e7578c62000c36ae6d6b3a8abe08a9c
+6912,6915c7272,7275
+< function search_marketplace(_query text, _department text, _filters jsonb, _page integer, _limit integer) 7a0f7210f4cf216177f74dafbf5aa41f
+< function search_public_profiles(_query text, _limit integer) 945de4f44c6fa294dcc9d4fb66bba93e
+< function search_users(_query text, _limit integer) 65d987cc82881d1dd7a15d7c78e8b17b
+< function security_actor_active() 5a1af2a5648f6786a1700f3cd369445f
+---
+> function search_marketplace(_query text, _department text, _filters jsonb, _page integer, _limit integer) ea6f951ab977cedf44ecb2bfb1c454bd
+> function search_public_profiles(_query text, _limit integer) 1d7f9aa8da439fe4c1cdaa1fca5435a3
+> function search_users(_query text, _limit integer) 671d6aa95d1f09dad0164bf8bbe41b18
+> function security_actor_active() 8a1fd113625ce041df04bbfa1bdbebef
+6917c7277,7278
+< function security_break_identity_guard() 6d284a1c802403be0fef0f8c0e2108db
+---
+> function security_beta_actor_allowed() 08cd520bbc06391e7b960bf48d95a8f8
+> function security_break_identity_guard() 732d5731302702fce0ea2c9724039e0d
+6942a7304
+> function seller_payout_identity_ready(_seller uuid) 8947a39f666c672edd3ab15bdb9023e7
+6953c7315
+< function set_dispute_review_stage(p_dispute_id uuid, p_stage text, p_note text, p_rebook_order_id uuid) 2f37b6552f26c687bdbd849dbe8dcc06
+---
+> function set_dispute_review_stage(p_dispute_id uuid, p_stage text, p_note text, p_rebook_order_id uuid) 0226a3580061d1e9e7d9d52c224984f9
+6967a7330,7332
+> function smart_scan_complete(_id uuid, _actor uuid, _order_id uuid, _code text, _capture_mode text, _original_path text, _derivative_path text, _original_sha256 text, _derivative_sha256 text, _barcode_sha256 text, _quality jsonb, _redaction jsonb) 45eada5706087c8e8d1359e7c4554c8f
+> function smart_scan_has_verified(_order_id uuid) 27e77d5af6be3743cc6e338facea6e18
+> function smart_scan_record_rejection(_actor uuid, _order_id uuid, _code_sha256 text, _reason text) f217e2475f7fdb1bd36ab3cfff586854
+6978c7343
+< function spin_collection_wheel(_context_key text, _context_label text) 8e3918aeeffb99b31d21052ffcc31d0a
+---
+> function spin_collection_wheel(_context_key text, _context_label text) e24b1150925aa5cbe0a4544915cd5a1e
+6982a7348
+> function staff_audit_access() 9da467c49f91fd1d98a042d13c265fc2
+6987c7353
+< function staff_auth_events_immutable() 835a24b5b2ab181f9aba3f3c9d525c78
+---
+> function staff_auth_events_immutable() 3e88110e85f5b94231fcd64dc6c38faa
+7051c7417
+< function store_appearance_public(_seller uuid) a631fbfadc9109eb82e1f080e38cc8ea
+---
+> function store_appearance_public(_seller uuid) 186658fff2c27041830845fb96e8de8a
+7062c7428
+< function stream_moderation_log(_stream uuid) 6adb783ef05e60d05abadb9732dd95a7
+---
+> function stream_moderation_log(_stream uuid) e9d663181d3f0f62d97bd8e8d62dafa0
+7069c7435
+< function suggested_users(_limit integer) 52636357d00bc1e3262822323e320f47
+---
+> function suggested_users(_limit integer) 6ef26f127b2ca7c9d52dec2cfb45c71f
+7076a7443,7445
+> function tester_account_ids() 8c781bff17f6e9ed48ca7e55fd17f7a0
+> function tester_account_set(_account text, _on boolean, _note text) 27ab7a2f20ee4b31ad1cd59ff062468f
+> function tester_accounts_list() 5554a8ff8bdc3789356e0da1efc00825
+7088c7457
+< function trade_action(p_trade uuid, p_action text, p_carrier text, p_tracking text, p_body text, p_issue uuid) 03dc415143aa483345fabde8b65fc1bc
+---
+> function trade_action(p_trade uuid, p_action text, p_carrier text, p_tracking text, p_body text, p_issue uuid) 1467623a79da2312f9b5b1d419c15d7d
+7101c7470
+< function trending_sellers(_limit integer) 64bbbe806fc7fd524c0a8f88253426c8
+---
+> function trending_sellers(_limit integer) 1938e68eacca91d8df5ae703e733f40d
+7257a7627,7628
+> index beta_account_grants_invite_id_idx 1784227bd7518b439532e3f6f214254f
+> index beta_account_grants_pkey 2661725ae761c7727ab5e2ac6e194260
+7260a7632
+> index beta_runtime_config_pkey 497204793e41372540e3a50717f74c39
+7301a7674,7675
+> index checkout_verification_sessions_pkey 2588c0474a4c471ec99d4d4d86bcbdeb
+> index checkout_verification_sessions_user_id_idx 695e23c526601d3957701cd111088ccd
+7360a7735
+> index gif_offers_pkey 1e7c49b30ff3c2bba74e5a53d825e6d6
+7697a8073
+> index notifications_user_visible_idx c1e2cfe921da7121b92a5d48f7cefa1b
+7721a8098
+> index payment_environment_config_pkey c07c9664cd164cfaa9e8bb7c33192535
+7742a8120
+> index pb_hub_launch_pkey 26e8830df1acd12f1596a610ecc5542c
+7745a8124
+> index personal_appearance_pkey 352ebcf59261f486b3ae2e9e34ae2c76
+7756a8136
+> index personal_wallpapers_pkey 80e3239ae8ce1fe0f8935c58d8ea6ade
+7779a8160,8164
+> index pickup_safe_exit_appointment_id_user_id_key 5866122a3aa0d4ec98d508978f90c693
+> index pickup_safe_exit_open_idx ffd338435deb37e176861daffe7c5cf7
+> index pickup_safe_exit_order_idx 685df595f144fac31f93185e49259aba
+> index pickup_safe_exit_pkey 154fc44251bb18afec86d8a1b9acba14
+> index pickup_safe_exit_user_idx e5ce492aa71717e30bdd1399ec86ec11
+7782a8168,8179
+> index pickup_safety_incident_log_incident_idx ff55ad13f03c83239f66ac09bba3b3f2
+> index pickup_safety_incident_log_pkey 0f9304f3ac8bd0e776478c5fd2eb6df0
+> index pickup_safety_incidents_appointment_id_user_id_kind_key 2573732ad14ed6721d488d0c7c1159db
+> index pickup_safety_incidents_order_idx 696b4aa8ef73b54f6f626e8337e6f420
+> index pickup_safety_incidents_pkey e086f603952ffee6377f2a557283a255
+> index pickup_safety_incidents_status_idx 08c9bdc669823c6a72cdf1ce8fe33fe2
+> index pickup_safety_selfies_appointment_id_user_id_key 9f5d7d57375b8494a8f5b739af55b28e
+> index pickup_safety_selfies_order_idx b8838f255f33ea08f83e8b574265ea30
+> index pickup_safety_selfies_pkey eb680b08f81e7e35eaf58da6bb133e73
+> index pickup_safety_selfies_purge_idx 805e968cfff71b0f2df2a77654386a58
+> index pickup_selfie_access_log_pkey 044711426370de95911cba859aa443ce
+> index pickup_selfie_access_log_selfie_idx 44b5f6cbbab423c234192473fe308f75
+7830a8228,8231
+> index private_flex_playback_grants_expiry_idx cb0b1d9342e1bdc6855b5414c1ad254f
+> index private_flex_playback_grants_pkey c19e6ec3076aacac6854f57a1f954eb1
+> index private_flex_playback_grants_stream_user_key b32e1662a272d29c8962a4e98bd06b45
+> index private_flex_playback_grants_user_idx f5922640ce0da8e2fc7b6e9cd5e2fc3c
+7883a8285
+> index security_request_limits_pkey 3d1ae59a773146588a20391f664c5ba1
+7922a8325
+> index shippo_webhook_events_unprocessed_idx 09e8b5faae8777df5e115e3a2819271a
+7927a8331,8340
+> index smart_scan_attempts_actor_time_idx d5003980b25afe1856e0867c27b6e724
+> index smart_scan_attempts_pkey b63ae2178e4768a2b09ba097f5970f17
+> index smart_scan_diagnostics_pkey f3495dd301b73f7f94f16e4c57131637
+> index smart_scan_diagnostics_user_created 4b03b623529d2846c87da8d6a9b9d6e0
+> index smart_scan_orders_order_idx ec16d619196e1bff867cbbe265715ff6
+> index smart_scan_orders_pkey 5df9e31a00e9ac7be0fdd76470c4e2b7
+> index smart_scan_shipments_pkey a6794ee81944dffe7ddc17916e18abc6
+> index smart_scan_shipments_seller_id_original_sha256_key 6687f581f059489b0f127d6874417a6e
+> index smart_scan_shipments_seller_time_idx d05b7b456e0b28ddef99db475ab1a550
+> index smart_scan_shipments_shipment_reference_key 9a08def36352769800add9eefae81585
+7961a8375,8376
+> index storage_media_bindings_object_idx b81dd5ad638220882ed131335858d825
+> index storage_media_bindings_pkey 5587cb32bc33128fd0d6e5c82b0b8d3e
+7989a8405
+> index stream_input_issuance_pkey c46d0e3e100f9ad04a657e71428720e8
+8012a8429
+> index team_live_shipments_pkey 219f65e445eebcd20af1fac814577b22
+8013a8431
+> index tester_accounts_pkey dcdd0ae7889eec3b0cdfe71e99d0a866
+8119a8538
+> livetable message_requests
+8164c8583
+< policy public.account_holds.Staff insert holds 1bf042986771db3edcd4c21781f1fecb
+---
+> policy public.account_holds.Staff insert holds f07283759d1f9e961154130a3f38a2c6
+8177a8597
+> policy public.ai_hype_posts.Tester activity is isolated (created_by) 54fba0177adf8fa62580d5cc624482fa
+8178a8599
+> policy public.arena_badges.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8183a8605
+> policy public.arena_feed_comments.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8186a8609
+> policy public.arena_feed_likes.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8189a8613
+> policy public.arena_feed_posts.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8198a8623
+> policy public.auction_queue.Tester activity is isolated (host_id) 821573bfa6ce3aaf2661806799aa6ad7
+8252c8677
+< policy public.beta_invites.Admins manage beta invites 17d6a55f03b79f71c7b64ec0fe40bd8d
+---
+> policy public.beta_invites.Admins manage beta invites de747605c1b5e1949013504b3ab1ac0e
+8255d8679
+< policy public.break_slots.Host updates break slots 428b8b8e0a4b8ffefaf53e73da98bd9a
+8282d8705
+< policy public.chat_group_config.Signed-in members read the group size setting e5554ae861e1e07d983609e6ce7f681d
+8283a8707
+> policy public.chat_group_members.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8284a8709
+> policy public.chat_group_messages.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8287a8713
+> policy public.chat_group_privacy.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8288a8715
+> policy public.chat_group_reactions.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8289a8717
+> policy public.chat_groups.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8297a8726
+> policy public.chat_messages.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8317a8747
+> policy public.community_comments.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8330a8761
+> policy public.community_posts.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8341,8342c8772,8774
+< policy public.dispute_appeal_assignments.p_assignments_select 4415b3384ad6d838c9b4eaa746677be3
+< policy public.dispute_appeal_decisions.p_appeal_decisions_select aeb4952a7ae291452a8b89990a8171e6
+---
+> policy public.direct_messages.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+> policy public.dispute_appeal_assignments.p_assignments_select 859ae97502f186334d983efe511bfbef
+> policy public.dispute_appeal_decisions.p_appeal_decisions_select 55ea53c6e64b325bf86a6195c30979f0
+8344,8349c8776,8781
+< policy public.dispute_appeals.p_appeals_select 9dc6c3e5165742ac63047e8b5e1396aa
+< policy public.dispute_closure_events.p_closures_select 5153f6c8277cbf0990ba1120c3a95357
+< policy public.dispute_initial_decisions.p_decisions_select bbb5bc6a79345f62bb9b164a6a439a1f
+< policy public.dispute_internal_notes.p_notes_staff_select 4415b3384ad6d838c9b4eaa746677be3
+< policy public.dispute_investigation_findings.p_findings_select 4415b3384ad6d838c9b4eaa746677be3
+< policy public.dispute_reopening_events.p_reopenings_select 60b37540ce76314ef1f69ad637823319
+---
+> policy public.dispute_appeals.p_appeals_select b92bbde2dfe5d1b708f3b2d6aa0c01a9
+> policy public.dispute_closure_events.p_closures_select af4f66779e44bc4d77a721965da8e1f1
+> policy public.dispute_initial_decisions.p_decisions_select 2c6bd71ab4050243cc5b99fe6d072d40
+> policy public.dispute_internal_notes.p_notes_staff_select 859ae97502f186334d983efe511bfbef
+> policy public.dispute_investigation_findings.p_findings_select 859ae97502f186334d983efe511bfbef
+> policy public.dispute_reopening_events.p_reopenings_select 47d31f1b90c0073de933224a4d3a4e37
+8352c8784
+< policy public.disputes.p_disputes_select 6c5d599b3180aefc2a4304110018cc60
+---
+> policy public.disputes.p_disputes_select 48dd66feb0ca50c397b4c51ae18c0c35
+8354a8787
+> policy public.dm_conversation_settings.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8371c8804
+< policy public.fraud_flags.staff view fraud 0c4329cf6d7822f6feffcd1d69fbd2f5
+---
+> policy public.fraud_flags.staff view fraud 4415b3384ad6d838c9b4eaa746677be3
+8378a8812
+> policy public.giveaways.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8380,8381c8814
+< policy public.graded_cards.graded cards owner delete 002528d3a2a915791900eac409410c2d
+< policy public.graded_cards.graded cards owner insert 8b0c20685e8d98aa44ff06941163c4b5
+---
+> policy public.graded_cards.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8383d8815
+< policy public.graded_cards.graded cards owner update 1f495e7538c184c69187d3b894057c1c
+8407a8840
+> policy public.listing_bids.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8409a8843
+> policy public.listing_boosts.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8414a8849,8850
+> policy public.listings.PB Hub Phase 2 member visibility 1996a847d162c5e6e8bb71a52170dbd3
+> policy public.listings.PB Hub Phase 2 visitor visibility 56062ab7f9408d37372ede603a754f4b
+8418a8855
+> policy public.listings.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8423a8861
+> policy public.live_bids.Tester activity is isolated (bidder_id) e0bd66b39da41719bb541f329698f03d
+8435d8872
+< policy public.live_show_boost_settings.Signed-in members read live-show boost allowance cf24be2055351132e25b3869cae303d4
+8453a8891
+> policy public.live_streams.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8463a8902
+> policy public.message_hidden_for_me.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8468a8908
+> policy public.message_reactions.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+8473c8913,8914
+< policy public.moderation_evidence.Admins manage evidence 8d7f1c9aed5fdf967a985ed2ab2f915e
+---
+> policy public.message_requests.beta_account_access 3b6bf57326219a433a09098a8a88b91b
+> policy public.moderation_evidence.Admins manage evidence 08b8137523bc2dc62f4279b583a219a9
+8476c8917
+< policy public.moderation_reports.Admins manage reports 8d7f1c9aed5fdf967a985ed2ab2f915e
+---
+> policy public.moderation_reports.Admins manage reports 9437df7c2168f241c66510899c41f3c9
+8501c8942
+< policy public.orders.Admins view all orders 4415b3384ad6d838c9b4eaa746677be3
+---
+> policy public.orders.Admins view all orders 9085efa435dc30464404e048fad4da8e
+8505c8946
+< policy public.orders.Order participants view c913e435bb3632bd2fb109ce5160ca93
+---
+> policy public.orders.Order participants view 8588036fc8794a18337f75030fe9417f
+8519a8961
+> policy public.pb_hub_launch.Owner code reads Hub launch 15b74a6f6ad68f6ae2871f0dabd8690f
+8523a8966,8969
+> policy public.personal_appearance.Members create their own profile design 4bc57867f038575da0c5733db0c54cb1
+> policy public.personal_appearance.Members read their own profile design 7d3bd9d97e6461d77915ca72aebcb9b7
+> policy public.personal_appearance.Members remove their own profile design 4090617e300bfdc243fbf529df562931
+> policy public.personal_appearance.Members update their own profile design dabfec6e0c2d1b237eb3abf2ac997b6d
+8540a8987,8990
+> policy public.personal_wallpapers.Members create their own wallpaper 4bc57867f038575da0c5733db0c54cb1
+> policy public.personal_wallpapers.Members read their own wallpaper 7d3bd9d97e6461d77915ca72aebcb9b7
+> policy public.personal_wallpapers.Members remove their own wallpaper 4090617e300bfdc243fbf529df562931
+> policy public.personal_wallpapers.Members update their own wallpaper dabfec6e0c2d1b237eb3abf2ac997b6d
+8553a9004
+> policy public.post_comments.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8558a9010
+> policy public.post_reactions.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8561,8562c9013,9014
+< policy public.posts.Deactivated accounts are hidden 42d29c2cb53e07a3cce54311500dfd5e
+< policy public.posts.Deactivated accounts are hidden from visitors fb459a1f7a1d5b5f367dc475f383a090
+---
+> policy public.posts.Deactivated accounts are hidden c5c21ea63927a0c2ef4f8f4fa903929b
+> policy public.posts.Deactivated accounts are hidden from visitors daf71b9ebd188d222763833e9cc202ee
+8563a9016
+> policy public.posts.PB Hub Phase 2 feed visibility 30085099edaecaad0f31d27750666be6
+8564a9018
+> policy public.posts.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8565a9020
+> policy public.prebids.Tester activity is isolated (bidder_id) e0bd66b39da41719bb541f329698f03d
+8576c9031
+< policy public.profiles.Admins read profiles 4415b3384ad6d838c9b4eaa746677be3
+---
+> policy public.profiles.Admins read profiles 9db28dfc0bc139cde9f5484ef470561c
+8604a9060
+> policy public.review_responses.Tester activity is isolated (author_id) 841ffe086d85e70cd06532533e784c32
+8625a9082
+> policy public.scheduled_shows.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8628a9086
+> policy public.seller_badge_status.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8637a9096,9097
+> policy public.seller_reviews.Tester activity is isolated (buyer_id) 40f6060407854c03ecd0eed5023611da
+> policy public.seller_reviews.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8659c9119,9120
+< policy public.staff_private_access_log.Owner reads staff private access log 31c2591a786e142072baeaf4563ca57c
+---
+> policy public.spin_wheels.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+> policy public.staff_private_access_log.Owner reads staff private access log e55e32b4a069a2a96b762cfdb1a6d510
+8660a9122
+> policy public.store_coupons.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8661a9124
+> policy public.store_layout_ratings.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8663,8664c9126,9127
+< policy public.stories.Deactivated accounts are hidden 42d29c2cb53e07a3cce54311500dfd5e
+< policy public.stories.Deactivated accounts are hidden from visitors fb459a1f7a1d5b5f367dc475f383a090
+---
+> policy public.stories.Deactivated accounts are hidden c5c21ea63927a0c2ef4f8f4fa903929b
+> policy public.stories.Deactivated accounts are hidden from visitors daf71b9ebd188d222763833e9cc202ee
+8668a9132
+> policy public.stories.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8673a9138
+> policy public.story_highlights.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8675a9141
+> policy public.story_reactions.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8722a9189
+> policy public.stream_reactions.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8725a9193
+> policy public.stream_shoutouts.Tester activity is isolated (seller_id) c556a4d747bad5f43ede4558a728294a
+8783d9250
+< policy public.user_combo_streaks.Users update own combo streaks 3fafedbeb4bcbda54c53db647a1c6091
+8785a9253
+> policy public.user_progression.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8790,8791c9258,9259
+< policy public.user_reports.Reporter and staff view reports 2d67fcc0dafefb20897207bf22379936
+< policy public.user_reports.Staff update reports 5321fb0175954ba93b4b1d2481f64cf2
+---
+> policy public.user_reports.Reporter and staff view reports 02fd6b02cf78d4608036f205a6112a4b
+> policy public.user_reports.Staff update reports c9629a6f4729314bb82fc5f09d2cd15e
+8793c9261
+< policy public.user_roles.Privileged view all roles 3116f9172f9eb3d67dd789662127cbdf
+---
+> policy public.user_roles.Privileged view all roles 7bf4f3ef638604789168c0830dcf0d53
+8800c9268
+< policy public.user_roles.Users view own roles b6825020167af5470ad46ba5600369ac
+---
+> policy public.user_roles.Users view own roles 6e4c7937c477b5038fd238f956320e81
+8802a9271,9272
+> policy public.user_suspensions.Staff code required to change suspensions 37b848f9ec6f3994c7c5849518ee5327
+> policy public.user_suspensions.Staff code required to create suspensions d16a95ea365498ba9f9c19e9c2a4c800
+8804c9274
+< policy public.user_suspensions.User views own suspension b6825020167af5470ad46ba5600369ac
+---
+> policy public.user_suspensions.User views own suspension 6e4c7937c477b5038fd238f956320e81
+8810a9281
+> policy public.vault_cards.Tester activity is isolated (user_id) 25f88f713d3a12ea4c463708e7a02c23
+8869a9341,9343
+> policy storage.objects.PB Smart Scan evidence is server only 4a277c9f31beffd5901bf58d7f204955
+> policy storage.objects.Pickup selfies are server-only 61293c2cc03662cbbd0bbeec7d206b2e
+> policy storage.objects.Private image uploader reads e4434f486f7e7aff2c32436c2f8aa336
+8882a9357
+> policy storage.objects.Vault and order media require delivery checks f53f9e3d2a6e7f37b559bc41a99eb483
+8937a9413
+> table beta_account_grants
+8939a9416
+> table beta_runtime_config
+8961a9439
+> table checkout_verification_sessions
+9003a9482
+> table gif_offers
+9068a9548
+> table payment_environment_config
+9076a9557
+> table pb_hub_launch
+9079a9561
+> table personal_appearance
+9085a9568
+> table personal_wallpapers
+9097a9581
+> table pickup_safe_exit
+9098a9583,9586
+> table pickup_safety_incident_log
+> table pickup_safety_incidents
+> table pickup_safety_selfies
+> table pickup_selfie_access_log
+9124a9613
+> table private_flex_playback_grants
+9149a9639
+> table security_request_limits
+9171a9662,9665
+> table smart_scan_attempts
+> table smart_scan_diagnostics
+> table smart_scan_orders
+> table smart_scan_shipments
+9190a9685
+> table storage_media_bindings
+9208a9704
+> table stream_input_issuance
+9222a9719
+> table team_live_shipments
+9223a9721
+> table tester_accounts
+9382d9879
+< tablegrant chat_group_config authenticated SELECT
+9388a9886,9887
+> tablegrant checkout_verification_sessions anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant checkout_verification_sessions authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+9465,9466c9964
+< tablegrant graded_cards anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+< tablegrant graded_cards authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+---
+> tablegrant graded_cards authenticated SELECT
+9520,9521d10017
+< tablegrant live_show_boost_settings anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+< tablegrant live_show_boost_settings authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+9569a10066,10067
+> tablegrant pb_hub_launch anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pb_hub_launch authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+9575a10074
+> tablegrant personal_appearance authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+9585a10085,10092
+> tablegrant personal_wallpapers anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant personal_wallpapers authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pickup_safe_exit anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pickup_safe_exit authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pickup_safety_incident_log anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pickup_safety_incident_log authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pickup_safety_incidents anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+> tablegrant pickup_safety_incidents authenticated DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+9871a10379
+> trigger communities.storage_media_binding 94305b13db37285786e903743ce4e5ea O
+9878a10387
+> trigger community_posts.storage_media_binding 1b539df540e98a8283f7d4a1b4cf8ab6 O
+9881a10391
+> trigger direct_messages.tester_pair_guard 00ce45a20c1e7a0e5beea0c051466fce O
+9894a10405
+> trigger disputes.a_case_staff_code b2027640ed915ef81167d4bfd9a152b8 O
+9904a10416
+> trigger follows.tester_pair_guard fb8bfccddbc3f520eb5bcf3604034127 O
+9914a10427
+> trigger listing_bids.tester_pair_guard dfb4242b93f216cfe916d8eac56e53dc O
+9920a10434
+> trigger listing_moderation_checks.listing_review_independence_guard d51f5999e4bb369cd62ae37e5703f3e2 O
+9930a10445,10446
+> trigger listings.listing_moderation_publication_guard 92ce84934e98733f95ebe4b8c6036405 O
+> trigger listings.listings_require_verified_seller_to_publish 3919fff12212948cc35b179e4876f8e3 O
+9932a10449
+> trigger listings.storage_media_binding fa2b9fe3aff10bb063362312fdae7d55 O
+9944a10462
+> trigger live_bids.tester_pair_guard bd694c5508a19f127ff1c1c421ce88e5 O
+9951a10470,10471
+> trigger live_streams.a1_live_streams_real_clock 7d4cc6e7ddb6b1f62a7093e132b8683e O
+> trigger live_streams.a1_live_streams_require_verified_seller 4f6060cf6a509fb2b5916945461079f5 O
+9953a10474
+> trigger live_streams.live_show_paid_boost_guard 26d7f0b1ad0800e03e0f250fc0e4c698 O
+9955a10477
+> trigger live_streams.storage_media_binding a403b38be801b27bb2c88128cc1f1b9e O
+9969a10492,10493
+> trigger message_requests.message_requests_identity_guard 514a8e8d1ec427da03a7f1e6e887ad45 O
+> trigger message_requests.tester_pair_guard 136fb993db1f34a9aa2aa47f33aa7c65 O
+9970a10495
+> trigger moderation_reports.a_case_staff_code 285a318e1ecf2830d974cf9884820e1b O
+9980a10506
+> trigger offers.tester_pair_guard cd5a759424c45907b81a861c900955be O
+9991a10518
+> trigger order_pickup_handoffs.safe_exit_after_handover ca86010aa01f8b1f05d9eaae04306a18 O
+9996a10524
+> trigger orders.orders_enforce_listing_fulfillment 79d4101ae3c8d1f80ce5f7e0581f1e3e O
+10000a10529
+> trigger orders.pb_hub_phase2_order_gate fb9773707644860246d828a5e327afbb O
+10003a10533,10534
+> trigger orders.storage_media_binding ca0b95d55b122d18927bebb296e86c1d O
+> trigger orders.tester_pair_guard 88b2513f3c4ebf4641e9126b9200b204 O
+10058a10590
+> trigger posts.storage_media_binding 7634fe0727fa58244df94a5d6b21233a O
+10059a10592
+> trigger profiles.a_profile_sensitive_staff_code_guard d195377c81cd189c203ff07fe7ef5e7e O
+10065a10599
+> trigger profiles.storage_media_binding 66660549ed3ef0f7816b21b968c6a2fe O
+10067a10602
+> trigger profiles.trg_profiles_propagate_avatar 2de51b12915f8edead5e104890d6cce4 O
+10091a10627
+> trigger scheduled_shows.storage_media_binding f8a3ffbf48d938c37f9c74135f66ee69 O
+10156a10693
+> trigger trades.tester_pair_guard f6b3d3283c6b899279295537308cb2a4 O
+10161a10699
+> trigger tutorials.storage_media_binding f68e1ff1a3563ad5cc9dec96ea8122d9 O
+10185a10724
+> trigger vault_cards.storage_media_binding a0929fb9359cc184235077a8657efa6d O
+10190a10730
+> trigger vault_offers.tester_pair_guard 9529fe360c922bad41a15d081ddf84cc O

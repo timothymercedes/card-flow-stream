@@ -8,6 +8,7 @@
  * the user was on.
  */
 import { useEffect } from "react";
+import { safeReturnTo } from "@/lib/returnTo";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Mail, X } from "lucide-react";
@@ -34,7 +35,7 @@ export function AuthGateModal({
 
   if (!open) return null;
 
-  const returnTo = typeof window !== "undefined" ? window.location.href : "/";
+  const returnTo = typeof window !== "undefined" ? safeReturnTo(window.location.href) : "/";
 
   async function oauth(provider: "google" | "apple") {
     try {

@@ -6,8 +6,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { LIVE_BUYER_FEE_THRESHOLD, calculateFees } from "@/lib/stripe.server";
-import { quoteTax } from "@/lib/tax/taxProvider.server";
-import { livePlatformFeeCents } from "@/lib/feePolicy";
 
 
 export const previewBuyerFee = createServerFn({ method: "POST" })
@@ -46,52 +44,23 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
     const requestedShippingCents = Math.max(0, Math.round(Number(data.shippingCents ?? Math.round(Number((stream as any)?.shipping_price || 0) * 100))));
     const { liveTransactionIndex } = await import("@/lib/feePolicy.server");
     const nextItemIndex = await liveTransactionIndex(supabaseAdmin, userId, streamId);
-    const bundleDiscountActive = nextItemIndex > threshold;
-    let shippingCents = requestedShippingCents;
-    let buyerCountry: string | null = null;
-    let buyerState: string | null = null;
-    if (sellerId) {
-      const { data: buyerProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("address_country,address_state")
-        .eq("id", userId)
-        .maybeSingle();
-      const { data: sellerProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("shipping_cap")
-        .eq("id", sellerId)
-        .maybeSingle();
-      buyerCountry = ((buyerProfile as any)?.address_country ?? null) as string | null;
-      buyerState = ((buyerProfile as any)?.address_state ?? null) as string | null;
-      const country = String(buyerCountry || "US").toUpperCase();
-      const systemCapCents = country === "US" || country === "USA" ? 700 : 2000;
-      const sellerCapRaw = (sellerProfile as any)?.shipping_cap;
-      const capCents = sellerCapRaw != null ? Math.min(systemCapCents, Math.round(Number(sellerCapRaw) * 100)) : systemCapCents;
-      const { data: prior } = await supabaseAdmin
-        .from("orders")
-        .select("shipping_amount")
-        .eq("buyer_id", userId)
-        .eq("seller_id", sellerId)
-        .eq("stream_id", streamId);
-      const priorShippingCents = ((prior ?? []) as any[]).reduce((sum, o) => sum + Math.round(Number(o.shipping_amount || 0) * 100), 0);
-      shippingCents = Math.min(requestedShippingCents, Math.max(0, capCents - priorShippingCents));
-    }
-    const feeSplitMode = bundleDiscountActive ? "seller_absorbed" : "buyer";
-    const fees = calculateFees(itemCents + shippingCents, {
-      feeSplitMode,
-      platformFeeCentsOverride: livePlatformFeeCents(nextItemIndex, itemCents),
-      sellerAbsorbedFeeCentsOverride: 0,
+    const { quoteLivePayment, liveShippingCentsForBuyer, liveFeeRulesReleasedHere } = await import("@/lib/liveOfferPayment.server");
+    const liveThreshold = liveFeeRulesReleasedHere() ? 0 : threshold;
+    const { data: buyerProfile } = await supabaseAdmin.from("profiles").select("address_country,address_state").eq("id", userId).maybeSingle();
+    const buyerCountry = ((buyerProfile as any)?.address_country ?? null) as string | null;
+    const shippingCents = sellerId
+      ? await liveShippingCentsForBuyer(supabaseAdmin, { buyerId: userId, sellerId, streamId, requestedCents: requestedShippingCents, buyerCountry })
+      : requestedShippingCents;
+    // Same calculation as the charge itself: processing on the whole charge (item, shipping, sales tax), fixed fee once.
+    // The card type is only known at payment; a card that may not be asked to pay processing lowers this total, never raises it.
+    const quote = await quoteLivePayment(supabaseAdmin, { buyerId: userId, sellerId: sellerId ?? userId, streamId, itemCents, shippingCents, cardFunding: "credit" });
+    const bundleDiscountActive = quote.feeSplitMode === "seller_absorbed";
+    const fees = calculateFees(itemCents, {
+      feeSplitMode: quote.feeSplitMode, platformFeeCentsOverride: quote.platformFeeCents, sellerAbsorbedFeeCentsOverride: 0,
+      isInternational: quote.isInternational, extraChargeCents: shippingCents + quote.taxCents,
+      ...(quote.buyerProcessingCapRate != null ? { buyerProcessingCapRate: quote.buyerProcessingCapRate } : {}),
     });
-    // Sales tax — routed through the swappable tax provider. Today this
-    // is the US state-rate table; later it can become Stripe Tax/TaxJar
-    // without touching this call site.
-    const tax = await quoteTax({
-      itemCents,
-      shippingCents,
-      buyerCountry,
-      buyerState,
-      sellerId: sellerId ?? null,
-    });
+    const tax = { taxCents: quote.taxCents, taxableSubtotalCents: quote.tax.taxableSubtotalCents, taxRateBps: quote.tax.taxRateBps, jurisdiction: quote.tax.jurisdiction, provider: quote.tax.provider };
     return {
       ...fees,
       itemCents,
@@ -101,8 +70,9 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
       taxRateBps: tax.taxRateBps,
       taxJurisdiction: tax.jurisdiction,
       taxProvider: tax.provider,
+      totalCents: quote.totalCents,
       nextItemIndex,
-      threshold,
+      threshold: liveThreshold,
       bundleDiscountActive,
     };
   });

@@ -20,7 +20,8 @@ describe("story publishing authorization", () => {
     expect(storyVerdict("image", { allowed: false, reason: "nudity" })).toMatchObject({ status: "rejected", reason: "nudity" });
     expect(storyVerdict("image", null).status).toBe("pending");
     expect(storyVerdict("image", { allowed: "yes" }).status).toBe("pending");
-    expect(storyVerdict("video", null).status).toBe("approved");
+    expect(storyVerdict("video", null).status).toBe("pending");
+    expect(storyVerdict("video", { allowed: true }).status).toBe("pending");
   });
   it("encodes image bytes for the safety check", () => {
     expect(bytesToBase64(new TextEncoder().encode("hi"))).toBe("aGk=");

@@ -7,17 +7,19 @@ import { TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/lib/marketplaceCommission
 import { FEE_RULES_RELEASE_SETTING, marketplaceProcessingMode } from "./processingPolicy";
 import { cartOrderSums, cartQuoteFromFees, type CartQuote } from "./cartQuote";
 
-type Row = { id: string; amount: number; shipping_amount: number | null; seller_id: string; payment_status: string; status: string; listing_id: string | null; stream_id: string | null; insurance_fee_cents: number | null; insurance_paid_by: string | null };
+type Row = { id: string; amount: number; shipping_amount: number | null; seller_id: string; payment_status: string; status: string; listing_id: string | null; stream_id: string | null; insurance_fee_cents: number | null; insurance_paid_by: string | null; company_retail?: boolean | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
 export async function quoteCart(caller: Db, admin: Db, userId: string, input: { sellerId: string; orderIds: string[]; environment: "sandbox" | "live" }): Promise<CartQuote> {
   const { data: rows, error } = await caller.from("orders")
-    .select("id, amount, shipping_amount, seller_id, payment_status, status, listing_id, stream_id, insurance_fee_cents, insurance_paid_by")
+    .select("id, amount, shipping_amount, seller_id, payment_status, status, listing_id, stream_id, insurance_fee_cents, insurance_paid_by, company_retail")
     .in("id", input.orderIds).eq("buyer_id", userId);
   const orders = (rows ?? []) as Row[];
   if (error || orders.length !== input.orderIds.length) return { ready: false, reason: "unavailable" };
   if (orders.some((o) => o.seller_id !== input.sellerId || o.payment_status !== "awaiting_payment")) return { ready: false, reason: "unavailable" };
+  const { assertPbHubOrdersOpen } = await import("./pbHubLaunch.server");
+  await assertPbHubOrdersOpen(admin, orders);
   // Live show fees depend on the buyer's payment count in the show and are shown at payment.
   if (orders.some((o) => !!o.stream_id)) return { ready: false, reason: "live" };
 
@@ -27,7 +29,12 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
   ]);
   const buyerCountry = String(buyer?.address_country || "US").toUpperCase().trim();
   const buyerState = String(buyer?.address_state || "").toUpperCase().trim() || null;
-  const sellerCountry = String(acct?.country || "US").toUpperCase().trim();
+  // PB Hub company retail: PullBid Live (US) is the merchant and pays its own card processing.
+  const { companyRetailCheckout } = await import("./companyRetail");
+  const retailKind = companyRetailCheckout(orders);
+  if (retailKind === "mixed") return { ready: false, reason: "unavailable" };
+  const companyRetail = retailKind === "all";
+  const sellerCountry = companyRetail ? "US" : String(acct?.country || "US").toUpperCase().trim();
   const isInternational = buyerCountry !== sellerCountry && (buyerCountry !== "US" || sellerCountry !== "US");
 
   // Package protection that checkout adds to $100+ packages is counted here too, without saving it.
@@ -64,7 +71,7 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
     const { data: ch } = await admin.from("listings").select("id, channel").in("id", listingIds);
     marketplaceChannel = ((ch ?? []) as Array<{ channel: string | null }>).every((l) => !l.channel || l.channel === "marketplace");
   }
-  const mode = marketplaceProcessingMode(input.environment, process.env[FEE_RULES_RELEASE_SETTING]);
+  const mode = companyRetail ? "seller_absorbed" as const : marketplaceProcessingMode(input.environment, process.env[FEE_RULES_RELEASE_SETTING]);
   const fees = calculateFees(sums.itemsCents, {
     isInternational, commissionRate: TRUSTED_MARKETPLACE_COMMISSION_RATE,
     platformFeeCentsOverride: marketplaceChannel ? marketplaceBuyerPlatformFeeCents(sums.itemsCents) : 0,

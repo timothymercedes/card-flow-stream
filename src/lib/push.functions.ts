@@ -1,17 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
-import { escapeHtml } from "@/lib/escapeHtml";
 import { safeAlertText } from "@/lib/alertText";
 import { LIVE_START_ALERT_EVENT, liveStartAlertEligibility, ownsLiveStartAlert } from "@/lib/liveStartAlert";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
-import { sendEmail } from "@/server/email.server";
 import { exchangeApnsToken } from "@/server/fcm.server";
 import { APNS_TOKEN_PATTERN } from "@/lib/nativePushToken";
 
 // Notify all followers of the seller, AND any users who bookmarked one of the
 // seller's upcoming scheduled shows, that the seller just went live.
+/** Server-chosen live-start wording; never built from member-written text. */
+export const LIVE_START_ALERT_BODY = "Tap to jump into the live show";
+
 export const notifyGoingLive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
@@ -23,7 +24,7 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
 
       const { data: stream } = await supabaseAdmin
         .from("live_streams")
-        .select("id, seller_id, title, status, is_active, ended_at")
+        .select("id, seller_id, status, is_active, ended_at")
         .eq("id", data.streamId)
         .maybeSingle();
 
@@ -85,7 +86,9 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
 
       const sellerName = safeAlertText(profile?.username, 40) || "A seller you follow";
       const title = `${sellerName} is LIVE 🔴`;
-      const body = safeAlertText(stream.title, 80) || "Tap to jump into the auction";
+      // Seller-written show titles never travel to other people's phones, bells or inboxes:
+      // the alert wording is chosen here on the server, and the title stays on the show page.
+      const body = LIVE_START_ALERT_BODY;
       const url = `/live/${stream.id}`;
 
       // ---- Push: union of followers + bookmarkers (push pref true) ----
@@ -117,16 +120,16 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
       if (emailUserIds.length > 0) {
         const { data: users } = await supabaseAdmin
           .from("profiles").select("id, email").in("id", emailUserIds);
-        const origin = process.env.PUBLIC_APP_URL || "https://pullbidlive.com";
-        const link = `${origin}${url}`;
         await Promise.all((users || []).map(async (u: any) => {
           if (!u.email) return;
-          const r = await sendEmail({
-            to: u.email,
-            subject: `🔴 ${sellerName} is live now on PullBidLive`,
-            html: `<p>${escapeHtml(sellerName)} just started: <strong>${escapeHtml(body)}</strong></p><p><a href="${escapeHtml(link)}">Tap to join the live show →</a></p><p style="color:#888;font-size:12px">You're receiving this because you bookmarked one of their shows. Manage your bookmarks in the app to stop these emails.</p>`,
-          });
-          if ((r as any)?.ok) emailsSent++;
+          try {
+            const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+            const r = await sendTemplateEmail("activity-notice", u.email, {
+              templateData: { headline: `🔴 ${sellerName} is live now on PullBid Live`, detail: `${sellerName} just started: ${body} You bookmarked this show.`, path: url },
+              idempotencyKey: `live-started-${stream.id}-${u.id}`,
+            });
+            if (r.sent) emailsSent++;
+          } catch (e) { console.error("Live-start email failed", e); }
         }));
       }
 

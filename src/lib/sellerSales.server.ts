@@ -122,8 +122,8 @@ export async function cancelUnpaidSale(admin: Db, sellerId: string, orderId: str
       if (!r.ok) { await undoSetAside(); return { ok: false, message: releaseFailureMessage(r.code) ?? "The sale could not be cancelled. Nothing was changed." }; }
     } else {
       const { closeOpenCheckouts } = await import("./acceptedOfferRelease.server");
-      const { createStripeClient } = await import("./stripe.server");
-      const stripes = [process.env["STRIPE_SANDBOX_API_KEY"] ? createStripeClient("sandbox") : null, !import.meta.env.DEV && process.env["STRIPE_LIVE_API_KEY"] ? createStripeClient("live") : null].filter(Boolean);
+      const { checkoutStripes } = await import("./paymentClients.server");
+      const stripes = checkoutStripes();
       for (const stripe of stripes) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const closed = await closeOpenCheckouts(stripe as any, order.buyer_id, [order.id], order.stripe_payment_intent_id ? [order.stripe_payment_intent_id] : [], nowMs);

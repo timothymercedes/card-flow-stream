@@ -1,6 +1,6 @@
 // Separate Charges and Transfers mechanics against the Stripe TEST sandbox only.
 // Fake money. Aborts if any object is live. Prints ids/amounts, never credentials.
-import { createStripeClient, getTestStripe } from "../../src/lib/stripe.server";
+import { createStripeClient, getTestStripe } from "../../src/lib/paymentClients.server";
 import { reversalForRefundCents, transferIdempotencyKey } from "../../src/lib/sellerTransfers";
 
 // SCT_OWN_TEST_KEY=1 runs against the owner's own Stripe account in TEST mode (key must be sk_test_; getTestStripe refuses anything else).

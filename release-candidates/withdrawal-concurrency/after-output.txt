@@ -1,0 +1,55 @@
+PASS  fixture: $50.00 is available to withdraw
+PASS  two requests in a row for the full balance: the second is refused
+PASS  the refusal names the balance
+PASS  a direct record insert (bypassing the new step) is refused by the same rule
+PASS  12 simultaneous $40.00 requests against $50.00: exactly one accepted
+PASS  mixed simultaneous amounts, both entry points: never above the balance
+PASS  ... and the remaining $10.00 was granted exactly once
+PASS  16 simultaneous requests of different amounts across 5 orders: accepted total never exceeds $50.00
+PASS  the exact remainder ($1.00) can still be requested
+PASS  once fully requested, one more cent-level request is refused
+PASS  the same request retried 10 times at once creates one withdrawal and every retry gets it back
+PASS  a retry key reused with a different amount is refused
+PASS  a second, different withdrawal for the remainder is accepted; nothing beyond it
+PASS  an amount of 0 is refused
+PASS  an amount of -5 is refused
+PASS  an amount of None is refused
+PASS  a failed withdrawal is recorded once and a repeat failure changes nothing
+PASS  failure releases the reserved amount
+PASS  after a failure the balance can be requested again, once
+PASS  a failed withdrawal cannot be completed afterwards
+PASS  8 simultaneous attempts to start sending the same withdrawal: exactly one may proceed
+PASS  completion repeated 8 times at once succeeds every time with one result
+PASS  the completed amount is taken from the seller's orders exactly once
+PASS  ... oldest earnings first (first order fully, second fully, third not)
+PASS  available balance after completion is $20.00, with nothing in progress
+PASS  a completed withdrawal cannot be completed again with a different transfer
+PASS  one transfer can never complete two withdrawals
+PASS  a completed withdrawal cannot simply be marked failed
+PASS  nothing more can be requested while the last $20.00 is in progress
+PASS  a withdrawal whose earnings were put on hold after the request cannot be completed
+PASS  ... and no order was marked as paid out
+PASS  reversal repeated 6 times at once succeeds with one result
+PASS  the reversed amount is returned to the seller's orders exactly once
+PASS  available balance after the reversal: $50.00 less the $20.00 in progress
+PASS  the returned $30.00 can be requested again, and no more
+PASS  two sellers requesting at the same moment do not affect each other
+PASS  a seller cannot read another seller's withdrawals
+PASS  a seller reads their own
+PASS  seller_request_withdrawal: refused for a signed-in member and for a visitor
+PASS  seller_request_withdrawal: refused for a signed-in member and for a visitor
+PASS  claim_payout: refused for a signed-in member and for a visitor
+PASS  complete_payout: refused for a signed-in member and for a visitor
+PASS  fail_payout: refused for a signed-in member and for a visitor
+PASS  reverse_completed_payout: refused for a signed-in member and for a visitor
+PASS  request_payout: refused for a signed-in member and for a visitor
+PASS  a member cannot insert a withdrawal record directly
+PASS  a member cannot change their own withdrawal record
+PASS  even the server cannot change the amount of a recorded withdrawal
+PASS  a finished withdrawal cannot be reopened
+PASS  unverified sellers are still refused (unchanged rule)
+PASS  an account hold still pauses withdrawals (unchanged rule)
+PASS  the release percentage still sets the balance (10% of $100.00 = $10.00)
+PASS  ... and one cent above it is refused while the exact amount is accepted
+
+53 passed, 0 failed

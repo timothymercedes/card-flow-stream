@@ -16,12 +16,10 @@ export async function readStaffCodeStatus(db: unknown): Promise<StaffCodeStatus>
 }
 
 /**
- * For staff server operations: passes while personal codes are not installed (behaviour unchanged),
- * and once they are, only for a session that has entered its own code and still holds a staff role.
+ * Staff operations fail closed, including missing schema: only a current unlocked staff session passes.
  */
 export async function assertStaffCodeUnlocked(db: unknown): Promise<void> {
   const { data, error } = await (db as Rpc).rpc("staff_code_unlocked");
-  if (notInstalled(error)) return;
   if (error || data !== true) throw new Error("Enter your staff authorization code to continue.");
 }
 

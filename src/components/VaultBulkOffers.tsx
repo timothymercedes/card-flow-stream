@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -61,7 +62,7 @@ export function VaultBulkOffers({ cards, lockedIds, onChanged }: { cards: Card[]
               <li key={c.id}>
                 <label className={`grid cursor-pointer grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg p-2 ${selected.has(c.id) ? "bg-primary/10 ring-1 ring-primary/50" : "bg-muted/40"}`}>
                   <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={selected.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Select ${c.name}`} />
-                  {c.image_url ? <img src={c.image_url} alt="" loading="lazy" className="h-10 w-8 rounded object-cover" /> : <span className="h-10 w-8 rounded bg-muted" />}
+                  {c.image_url ? <StorageImage src={c.image_url} alt="" loading="lazy" className="h-10 w-8 rounded object-cover" /> : <span className="h-10 w-8 rounded bg-muted" />}
                   <span className="min-w-0"><span className="block truncate text-xs font-semibold">{c.name}</span>{locked && <span className="block text-[10px] text-muted-foreground">Locked in a trade</span>}</span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${c.accept_offers ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{c.accept_offers ? "Accepting" : "Not accepting"}</span>
                 </label>

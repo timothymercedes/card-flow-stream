@@ -29,9 +29,13 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    // Only allow trusted schemes (data: image, or https URLs) — block file://, gopher://, etc.
-    if (!/^https:\/\//i.test(image_url) && !/^data:image\//i.test(image_url)) {
-      return new Response(JSON.stringify({ error: "Unsupported image_url scheme" }), {
+    // Only the picture itself (inline image data) or a file in this app's own storage may be checked, so the
+    // check can never be pointed at another website.
+    const supaHost = new URL(Deno.env.get("SUPABASE_URL") ?? "https://invalid.local").host;
+    const inline = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(image_url) && image_url.length <= 12_000_000;
+    const ownStorage = (() => { try { const u = new URL(image_url); return u.protocol === "https:" && u.host === supaHost && u.pathname.startsWith("/storage/v1/object/"); } catch { return false; } })();
+    if (!inline && !ownStorage) {
+      return new Response(JSON.stringify({ error: "Unsupported image source" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
+import { withdrawalRequestInput } from "./withdrawalPolicy";
 
 export const getAvailableBalance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -33,16 +34,40 @@ export const getAvailableBalance = createServerFn({ method: "GET" })
 
 export const requestPayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ amountCents: z.number().int().min(100) }).parse(d))
+  .inputValidator((d) => withdrawalRequestInput.parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context;
     // Preview shares production balances: never enqueue a real withdrawal here.
-    if (import.meta.env.DEV) throw new Error("Seller withdrawals are disabled in preview. No payout was requested.");
+    {
+      const { currentPaymentMode } = await import("./paymentClients.server");
+      const { withdrawalRequestsOpen } = await import("./withdrawalExecution");
+      let mode: "test" | "live" | null;
+      try { mode = currentPaymentMode(); } catch { mode = null; }
+      if (!withdrawalRequestsOpen({ mode, backendUrl: process.env["SUPABASE_URL"] })) throw new Error("Seller withdrawals are disabled in preview. No payout was requested.");
+    }
     // Local Pickup protection (inert until that package is installed and switched on): earnings already available are
     // applied to anything the seller owes PullBid Live before a withdrawal is considered. A missing step is not an error.
     const settled = await supabaseAdmin.rpc("pickup_settle_debt_from_available" as any, { _seller: userId, _key: `payout-request:${userId}:${crypto.randomUUID()}` });
     if (settled.error && !["PGRST202", "42883"].includes(settled.error.code ?? "")) console.error("[payouts] debt settlement failed", settled.error.code, settled.error.message);
-    // DB trigger assert_payout_within_available_balance will throw if invalid
+    // One database step decides: it locks the seller, counts withdrawals already in progress and returns the same
+    // withdrawal when the same request is repeated. The seller always comes from the signed-in session.
+    const requested = await supabaseAdmin.rpc("seller_request_withdrawal" as any, { _seller: userId, _amount_cents: data.amountCents, _key: data.requestKey ?? crypto.randomUUID() });
+    if (!requested.error) {
+      const payoutRequestId = (requested.data as any).id as string;
+      // Wake the existing idempotent sender when this isolated test seller requests
+      // earnings. The production sender/release configuration is unchanged.
+      const { teamTestBackend } = await import("./teamTestEnvironment");
+      if (teamTestBackend(process.env)) {
+        try {
+          const { senderHere, sendWithdrawal } = await import("./withdrawalSender.server");
+          const deps = await senderHere(`request:${payoutRequestId}`);
+          if (deps) await sendWithdrawal(payoutRequestId, userId, deps);
+        } catch { /* The accepted request remains durable for a safe retry. */ }
+      }
+      return { payoutRequestId };
+    }
+    if (!["PGRST202", "42883"].includes(requested.error.code ?? "")) throw new Error(requested.error.message);
+    // Databases without that step yet: the insert rule (assert_payout_within_available_balance) still decides.
     const { data: row, error } = await supabaseAdmin
       .from("payout_requests")
       .insert({ user_id: userId, amount_cents: data.amountCents, status: "requested" } as any)
@@ -163,7 +188,13 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
       ? 0
       : Math.max(0, available_cents - locked_cents - in_flight_cents - owed_cents);
 
+    const { currentPaymentMode } = await import("./paymentClients.server");
+    const { withdrawalRequestsOpen } = await import("./withdrawalExecution");
+    let mode: "test" | "live" | null;
+    try { mode = currentPaymentMode(); } catch { mode = null; }
+
     return {
+      requests_enabled: withdrawalRequestsOpen({ mode, backendUrl: process.env["SUPABASE_URL"] }),
       total_earnings_cents: Number(b.total_earnings_cents ?? 0),
       paid_out_cents: Number(b.paid_out_cents ?? 0),
       available_cents,
@@ -213,6 +244,8 @@ export const adminOverrideTrustFn = createServerFn({ method: "POST" })
     const { data: role } = await supabaseAdmin.rpc("has_role" as any, { _user_id: adminId, _role: "admin" });
     const { data: ownerRole } = await supabaseAdmin.rpc("has_role" as any, { _user_id: adminId, _role: "owner" });
     if (!role && !ownerRole) throw new Error("Admin only");
+    // Staff may never change their own payout release or freeze state.
+    if (data.userId === adminId) throw new Error("You can't change your own payout settings");
 
     const patch: Record<string, any> = { user_id: data.userId, updated_at: new Date().toISOString() };
     if (data.instantPct !== undefined) patch.manual_override_pct = data.instantPct;

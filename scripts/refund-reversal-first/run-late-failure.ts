@@ -1,6 +1,6 @@
 // Refunds that Stripe accepts and later fails, against the owner's Stripe account in TEST mode only. Fake money.
 // getTestStripe refuses anything but a test key. Stripe's "refund fails later" test card fails about two minutes after the refund.
-import { getTestStripe } from "../../src/lib/stripe.server";
+import { getTestStripe } from "../../src/lib/paymentClients.server";
 import { transferIdempotencyKey } from "../../src/lib/sellerTransfers";
 import { memoryRefundCaseStore, refundWithReversalFirst, type RefundStripe } from "../../src/lib/refundOrder.server";
 import { memoryRefundAlerts, recoverRefundCase, sweepRefundRecovery, type RecoveryResult, type RecoveryStripe, type RefundOrderBook } from "../../src/lib/refundRecovery.server";

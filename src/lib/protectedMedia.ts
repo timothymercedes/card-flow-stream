@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 /** Local blobs are not transferable authorization links; every new fetch rechecks permission. */
 export async function fetchProtectedMedia(reference: string, signal?: AbortSignal) {
-  if (!reference.startsWith("/api/secure-media?")) throw new Error("Media unavailable.");
+  if (!reference.startsWith("/api/secure-media?") && !reference.startsWith("/api/storage-media?")) throw new Error("Media unavailable.");
   const { data } = await supabase.auth.getSession();
   const session = data.session;
   const response = await fetch(reference, {

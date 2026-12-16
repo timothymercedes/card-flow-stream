@@ -1,4 +1,8 @@
+import { recordMediaReference } from '@/lib/storageMedia';
+import { StorageImage } from '@/components/StorageMedia';
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { PageTitle } from "@/components/PageKit";
+import { cartGroupIsRetail, cartGroupKey, cartGroupSeller } from "@/lib/companyRetail";
 import { ShoppingBag as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -35,11 +39,7 @@ import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
 import { getCartQuote } from "@/lib/cartQuote.functions";
 import type { CartQuote } from "@/lib/cartQuote";
 
-/** Test checkout already uses the seller-paid card processing rule; real payments switch when the owner releases it. */
-const PAY_TOKEN = String(import.meta.env["VITE_PAYMENTS_CLIENT_TOKEN"] ?? "");
-const SELLER_PAYS_PROCESSING = PAY_TOKEN.startsWith("pk_test_");
-/** The payment environment this cart pays in; the cart total is worked out for the same one. */
-const QUOTE_ENV: "sandbox" | "live" | null = PAY_TOKEN.startsWith("pk_test_") ? "sandbox" : PAY_TOKEN.startsWith("pk_live_") ? "live" : null;
+import { useCheckoutEnvironment } from "@/lib/checkoutStripeJs";
 type CartSeller = { username: string | null; avatar_url: string | null; shop_name: string | null };
 
 export const Route = createFileRoute("/cart")({ component: Cart, head: () => ({ meta: [
@@ -52,6 +52,9 @@ export const Route = createFileRoute("/cart")({ component: Cart, head: () => ({ 
 const cartKeyHash = (key: string) => { let h = 5381; for (let i = 0; i < key.length; i++) h = ((h << 5) + h + key.charCodeAt(i)) >>> 0; return h.toString(36); };
 
 function Cart() {
+  useTxLanguage();
+  const QUOTE_ENV = useCheckoutEnvironment();
+  const SELLER_PAYS_PROCESSING = QUOTE_ENV === "sandbox";
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
   const [checkoutSeller, setCheckoutSeller] = useState<string | null>(null);
@@ -83,12 +86,13 @@ function Cart() {
     if (!user) return;
     // Combine shipping per seller and apply card/package rules before showing totals.
     const synced = await syncShipping().catch(() => null);
+    if (synced?.removedPickupOnly?.length) toast.message(`${synced.removedPickupOnly.join(", ")}: now Local Pickup only, so it was removed from your shipping cart. Nothing was charged — open the listing and choose Pick up in person.`);
     if (synced?.acceptedOffers) setOffers(synced.acceptedOffers);
     if (synced?.vaultOffers) setVaultOffers(synced.vaultOffers);
     if (synced?.availabilityKnown) {
       const next = new Set(synced.soldOrderIds);
       // Tell the buyer once when an item they were about to pay for has just been bought by someone else.
-      if ([...next].some((id) => !soldSeen.current.has(id))) toast.error(CART_SOLD_MESSAGE);
+      if ([...next].some((id) => !soldSeen.current.has(id))) toast.error(tx(CART_SOLD_MESSAGE));
       soldSeen.current = next;
       setSoldIds(next);
     }
@@ -137,7 +141,7 @@ function Cart() {
   }, [user, listingKey]);
   // A payment form that is open for a seller closes the moment one of its items sells.
   useEffect(() => {
-    if (checkoutSeller && orders.some((o) => o.seller_id === checkoutSeller && soldIds.has(o.id))) setCheckoutSeller(null);
+    if (checkoutSeller && orders.some((o) => o.seller_id === cartGroupSeller(checkoutSeller) && soldIds.has(o.id))) setCheckoutSeller(null);
   }, [soldIds, orders, checkoutSeller]);
 
   useEffect(() => {
@@ -169,7 +173,8 @@ function Cart() {
       typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
     for (const o of orders) {
       if (!isUuid(o.seller_id)) continue; // skip orphaned cart rows with no seller
-      const k = o.seller_id as string;
+      // PB Hub company retail is paid on its own, never together with a member's listings.
+      const k = cartGroupKey(o as { seller_id: string; company_retail?: boolean | null });
       (m[k] = m[k] || []).push(o);
     }
     return m;
@@ -177,7 +182,7 @@ function Cart() {
 
   // Each seller's real picture and name, linked to their storefront.
   const [sellers, setSellers] = useState<Record<string, CartSeller>>({});
-  const sellerKey = Object.keys(groups).sort().join(",");
+  const sellerKey = Array.from(new Set(Object.keys(groups).filter((k) => !cartGroupIsRetail(k)).map(cartGroupSeller))).sort().join(",");
   useEffect(() => {
     const ids = sellerKey ? sellerKey.split(",").filter((id) => !(id in sellers)) : [];
     if (!ids.length) return;
@@ -193,17 +198,17 @@ function Cart() {
 
   // The exact total the payment page charges, asked once per seller and again only when the cart or address changes.
   const quoteFn = useServerFn(getCartQuote);
-  const quoteInputs = Object.entries(groups).map(([sellerId, all]) => {
+  const quoteInputs = Object.entries(groups).map(([groupKey, all]) => {
     const payable = all.filter((o) => !soldIds.has(o.id));
-    return { sellerId, orderIds: payable.map((o) => o.id as string).sort(), stamp: payable.map((o) => `${o.id}:${o.amount}:${o.shipping_amount ?? 0}`).sort().join("|") };
+    return { groupKey, sellerId: cartGroupSeller(groupKey), orderIds: payable.map((o) => o.id as string).sort(), stamp: payable.map((o) => `${o.id}:${o.amount}:${o.shipping_amount ?? 0}`).sort().join("|") };
   });
   const addressStamp = `${buyerAddress?.address_country ?? ""}|${buyerAddress?.address_state ?? ""}|${buyerAddress?.address_zip ?? ""}`;
   const quoteResults = useQueries({ queries: quoteInputs.map((g) => ({
-    queryKey: ["cart-quote", user?.id, g.sellerId, g.stamp, addressStamp, QUOTE_ENV],
+    queryKey: ["cart-quote", user?.id, g.groupKey, g.stamp, addressStamp, QUOTE_ENV],
     enabled: !!user && !!QUOTE_ENV && g.orderIds.length > 0, staleTime: 5 * 60_000, retry: false,
     queryFn: (): Promise<CartQuote> => quoteFn({ data: { sellerId: g.sellerId, orderIds: g.orderIds, environment: QUOTE_ENV as "sandbox" | "live" } }),
   })) });
-  const quotes: Record<string, CartQuote | undefined> = Object.fromEntries(quoteInputs.map((g, i) => [g.sellerId, quoteResults[i]?.data]));
+  const quotes: Record<string, CartQuote | undefined> = Object.fromEntries(quoteInputs.map((g, i) => [g.groupKey, quoteResults[i]?.data]));
 
   async function handlePaymentSuccess(sellerId: string) {
     const ids = (groups[sellerId] || []).map((o) => o.id);
@@ -224,8 +229,8 @@ function Cart() {
   if (!user) return (
     <AppShell>
       <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
-        <h1 className="text-xl font-bold">My Cart</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Sign in to view your cart.</p>
+        <h1 className="text-xl font-bold">{tx("My Cart")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{tx("Sign in to view your cart.")}</p>
         <Link to="/auth" search={{ returnTo: "/cart" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Sign In</Link>
       </div>
     </AppShell>
@@ -241,10 +246,10 @@ function Cart() {
     <AppShell>
       <div className="mx-auto w-full max-w-6xl px-4 py-4">
         <div className="pb-hero mb-3 flex items-center justify-between gap-2 p-4 sm:p-5">
-          <PageTitle icon={HeroIcon} tone="primary" title={<>My Cart</>} />
+          <PageTitle icon={HeroIcon} tone="primary" title={<>{tx("My Cart")}</>} />
           <WatchTutorial routePath="/cart" label="Checkout help" />
         </div>
-        <p className="mb-4 text-sm text-muted-foreground">Pay once per seller — combined shipping is already applied.</p>
+        <p className="mb-4 text-sm text-muted-foreground">{tx("Pay once per seller — combined shipping is already applied.")}</p>
 
 
         <div className="mb-3"><BuyerRestrictionBanner /></div>
@@ -254,8 +259,8 @@ function Cart() {
         {Object.keys(groups).length === 0 && offers.needAddress.length === 0 && (
           <div className="rounded-xl bg-card p-8 text-center">
             <Package className="mx-auto h-10 w-10 text-muted-foreground" />
-            <p className="mt-3 text-sm text-muted-foreground">No items waiting to pay.</p>
-            <Link to="/live" className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Browse live</Link>
+            <p className="mt-3 text-sm text-muted-foreground">{tx("No items waiting to pay.")}</p>
+            <Link to="/live" className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">{tx("Browse live")}</Link>
           </div>
         )}
 
@@ -264,7 +269,7 @@ function Cart() {
             <div className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
               <div className="flex-1 text-xs">
-                <p className="font-bold text-amber-700 dark:text-amber-300">Add a shipping address to check out</p>
+                <p className="font-bold text-amber-700 dark:text-amber-300">{tx("Add a shipping address to check out")}</p>
                 <p className="mt-0.5 text-amber-700/80 dark:text-amber-300/80">Sellers can't ship without {addressV.missing.slice(0, 3).join(", ")}{addressV.missing.length > 3 ? "…" : ""}.</p>
               </div>
               <button
@@ -286,9 +291,9 @@ function Cart() {
           <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-[11px]">
             <div className="flex min-w-0 items-center gap-2">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-              <span className="truncate"><span className="font-bold">Ship to:</span> {buyerAddress.full_name}, {buyerAddress.address_line1}, {buyerAddress.address_city} {buyerAddress.address_state} {buyerAddress.address_zip} {buyerAddress.address_country}</span>
+              <span className="truncate"><span className="font-bold">{tx("Ship to:")}</span> {buyerAddress.full_name}, {buyerAddress.address_line1}, {buyerAddress.address_city} {buyerAddress.address_state} {buyerAddress.address_zip} {buyerAddress.address_country}</span>
             </div>
-            <Link to="/settings" className="shrink-0 font-bold text-primary">Change</Link>
+            <Link to="/settings" className="shrink-0 font-bold text-primary">{tx("Change")}</Link>
           </div>
         )}
 
@@ -299,20 +304,20 @@ function Cart() {
               <p className="text-sm text-muted-foreground"><span className="text-base font-extrabold text-foreground">${(w.agreedCents / 100).toFixed(2)}</span></p>
               {w.payBy && <div className="mt-1"><TimeBar deadline={w.payBy} start={new Date(Date.parse(w.payBy) - OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString()} label="Time left to pay" onExpire={() => void load()} testId="cart-vault-offer-time" /></div>}
             </div>
-            <button onClick={() => setShowAddressForm(true)} className="min-h-11 shrink-0 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">Add address to pay</button>
+            <button onClick={() => setShowAddressForm(true)} className="min-h-11 shrink-0 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">{tx("Add address to pay")}</button>
           </div>
         ))}
 
         {offers.needAddress.map((w) => (
           <div key={w.listingId} data-testid="cart-offer-needs-address" className="pb-panel mb-3 flex items-center gap-2 p-3">
-            {w.imageUrl && <img src={w.imageUrl} alt={w.title} className="h-20 w-20 shrink-0 rounded-lg object-cover" />}
+            {w.imageUrl && <StorageImage src={w.imageUrl} alt={w.title} className="h-20 w-20 shrink-0 rounded-lg object-cover" />}
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm font-semibold">{w.title}</p>
-              <p className="mt-0.5 inline-block rounded bg-primary/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary">Accepted Offer · Reserved for you</p>
+              <p className="mt-0.5 inline-block rounded bg-primary/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary">{tx("Accepted Offer · Reserved for you")}</p>
               <p className="text-sm text-muted-foreground"><span className="text-base font-extrabold text-foreground">${(w.offerCents / 100).toFixed(2)}</span>{w.listPriceCents != null && <> · was <span className="line-through">${(w.listPriceCents / 100).toFixed(2)}</span></>}</p>
               {w.payBy && <div className="mt-1"><TimeBar deadline={w.payBy} start={new Date(Date.parse(w.payBy) - OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString()} label="Time left to pay" onExpire={() => void load()} testId="cart-offer-time" /></div>}
             </div>
-            <button onClick={() => setShowAddressForm(true)} className="min-h-11 shrink-0 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">Add address to pay</button>
+            <button onClick={() => setShowAddressForm(true)} className="min-h-11 shrink-0 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">{tx("Add address to pay")}</button>
           </div>
         ))}
 
@@ -320,19 +325,20 @@ function Cart() {
           <div role="alert" data-testid="cart-sold-alert" className="mb-3 flex items-start gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
             <div className="min-w-0">
-              <p className="font-bold text-destructive">{CART_SOLD_MESSAGE}</p>
-              <p className="mt-0.5 text-muted-foreground">Sold items are not charged. Remove them to check out the rest of your cart.</p>
+              <p className="font-bold text-destructive">{tx(CART_SOLD_MESSAGE)}</p>
+              <p className="mt-0.5 text-muted-foreground">{tx("Sold items are not charged. Remove them to check out the rest of your cart.")}</p>
             </div>
           </div>
         )}
 
         <div className="space-y-4">
-          {Object.entries(groups).map(([sellerId, allItems]) => {
+          {Object.entries(groups).map(([groupKey, allItems]) => {
+            const sellerId = cartGroupSeller(groupKey), isRetail = cartGroupIsRetail(groupKey);
             const due = payableCartTotals(allItems, soldIds);
             const items = due.payable;
             const hasSold = due.soldCount > 0;
             const total = due.totalCents / 100;
-            const sellerCountry = sellerCountries[sellerId] || "US";
+            const sellerCountry = isRetail ? "US" : sellerCountries[sellerId] || "US";
             const isIntl = sellerCountry !== buyerCountry;
             const subtotalCents = due.totalCents;
             const merchCents = items.reduce((a, o) => a + Math.max(0, Math.round(Number(o.amount || 0) * 100) - Math.round(Number(o.shipping_amount || 0) * 100)), 0);
@@ -347,26 +353,27 @@ function Cart() {
             }, 0);
             const taxRatePct = (salesTaxRate(buyerAddress?.address_country, buyerAddress?.address_state) * 100).toFixed(2);
             const estTotalCents = subtotalCents + platformFeeCents + intlFeeCents + taxCents;
-            const seller = sellers[sellerId];
-            const q = quotes[sellerId];
+            const seller = isRetail ? undefined : sellers[sellerId];
+            const q = quotes[groupKey];
             const quote = q?.ready ? q : null;
             const dueCents = items.length === 0 ? 0 : quote ? quote.totalCents : estTotalCents;
             const hasOffer = items.some((o) => offers.byOrderId[o.id] || vaultOffers.byOrderId[o.id]);
-            const openPay = () => (addressOk ? setCheckoutSeller(sellerId) : setShowAddressForm(true));
+            const openPay = () => (addressOk ? setCheckoutSeller(groupKey) : setShowAddressForm(true));
             return (
-              <section key={sellerId} data-testid="cart-seller-group" className="pb-panel overflow-hidden p-0">
+              <section key={groupKey} data-testid="cart-seller-group" className="pb-panel overflow-hidden p-0">
                 <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 p-4">
                   {seller?.username ? (
                     <Link to="/seller/$username" params={{ username: seller.username }} data-testid="cart-seller-link" className="flex min-w-0 items-center gap-3 rounded-lg hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary">
                       {seller.avatar_url
-                        ? <img src={seller.avatar_url} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-border" />
+                        ? <StorageImage src={seller.avatar_url} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover ring-1 ring-border" />
                         : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-muted text-base font-bold ring-1 ring-border">{seller.username.slice(0, 1).toUpperCase()}</span>}
                       <span className="min-w-0">
                         <span className="block truncate text-base font-bold">{seller.shop_name || `@${seller.username}`}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{seller.shop_name ? `@${seller.username} · ` : ""}{allItems.length} item{allItems.length === 1 ? "" : "s"}{hasSold ? ` · ${due.soldCount} sold` : ""} · <span className="font-semibold text-primary">Visit store</span></span>
+                        <span className="block truncate text-xs text-muted-foreground">{seller.shop_name ? `@${seller.username} · ` : ""}{allItems.length} item{allItems.length === 1 ? "" : "s"}{hasSold ? ` · ${due.soldCount} sold` : ""} · <span className="font-semibold text-primary">{tx("Visit store")}</span></span>
                       </span>
                     </Link>
-                  ) : <p className="text-sm font-bold">{allItems.length} item{allItems.length === 1 ? "" : "s"} from this seller{hasSold ? ` · ${due.soldCount} sold` : ""}</p>}
+                  ) : isRetail ? <p className="min-w-0 text-sm font-bold"><span className="block truncate text-base">PB Hub</span><span className="block truncate text-xs font-normal text-muted-foreground">Sold by PullBid Live · {allItems.length} item{allItems.length === 1 ? "" : "s"}{hasSold ? ` · ${due.soldCount} sold` : ""}</span></p>
+                  : <p className="text-sm font-bold">{allItems.length} item{allItems.length === 1 ? "" : "s"} from this seller{hasSold ? ` · ${due.soldCount} sold` : ""}</p>}
                   <p data-testid="cart-seller-total" className="text-xl font-extrabold tabular-nums text-primary sm:text-2xl">${(dueCents / 100).toFixed(2)}</p>
                 </header>
                 <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
@@ -374,21 +381,21 @@ function Cart() {
                     {isIntl && (
                       <div>
                         <IntlWarningBanner buyerCountry={buyerCountry} sellerCountry={sellerCountry} variant="full" />
-                        <p className="mt-1 text-xs text-amber-300/90">A 4% International Processing Fee is itemized in the total.</p>
+                        <p className="mt-1 text-xs text-amber-300/90">{tx("A 4% International Processing Fee is itemized in the total.")}</p>
                       </div>
                     )}
                     {allItems.map((o) => { const isSold = soldIds.has(o.id); const offer = offers.byOrderId[o.id]; const vaultOffer = vaultOffers.byOrderId[o.id]; return (
                       <div key={o.id} data-testid={isSold ? "cart-item-sold" : "cart-item"} className={`rounded-xl p-3 ${isSold ? "bg-destructive/10 ring-1 ring-destructive/40" : "bg-muted/40"}`}>
                         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 sm:gap-4">
                           <button type="button" data-testid="cart-item-open" onClick={() => setInspectId(o.id)} aria-label={`View details for ${o.title ?? "this item"}`} className="shrink-0 self-start rounded-lg focus-visible:outline-2 focus-visible:outline-primary">
-                            {o.item_image_url ? <img src={o.item_image_url} alt="" className={`h-24 w-24 rounded-lg bg-muted object-cover sm:h-28 sm:w-28 ${isSold ? "opacity-50 grayscale" : ""}`} /> : <span className="grid h-24 w-24 place-items-center rounded-lg bg-muted sm:h-28 sm:w-28"><Package className="h-8 w-8 text-muted-foreground" /></span>}
+                            {o.item_image_url ? <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt="" className={`h-24 w-24 rounded-lg bg-muted object-cover sm:h-28 sm:w-28 ${isSold ? "opacity-50 grayscale" : ""}`} /> : <span className="grid h-24 w-24 place-items-center rounded-lg bg-muted sm:h-28 sm:w-28"><Package className="h-8 w-8 text-muted-foreground" /></span>}
                           </button>
                           <div className="flex min-w-0 flex-col">
                             <button type="button" onClick={() => setInspectId(o.id)} className={`line-clamp-2 max-w-full text-left text-sm font-semibold leading-5 underline-offset-2 hover:underline sm:text-base sm:leading-6 ${isSold ? "text-muted-foreground line-through" : ""}`}>{o.title}</button>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              {offer && !isSold && <span data-testid="cart-accepted-offer" className="rounded bg-primary/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary">Accepted Offer · Reserved for you</span>}
-                              {vaultOffer && <span data-testid="cart-vault-offer" className="rounded bg-primary/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary">Accepted Vault Offer · Reserved for you</span>}
-                              {isSold && <span className="rounded bg-destructive px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-destructive-foreground">Sold</span>}
+                              {offer && !isSold && <span data-testid="cart-accepted-offer" className="rounded bg-primary/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary">{tx("Accepted Offer · Reserved for you")}</span>}
+                              {vaultOffer && <span data-testid="cart-vault-offer" className="rounded bg-primary/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary">{tx("Accepted Vault Offer · Reserved for you")}</span>}
+                              {isSold && <span className="rounded bg-destructive px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-destructive-foreground">{tx("Sold")}</span>}
                               {(o.quantity ?? 1) > 1 && <span className="rounded bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Qty {o.quantity}</span>}
                             </div>
                             <p className={`mt-1.5 text-sm text-muted-foreground ${isSold ? "line-through" : ""}`}>
@@ -403,8 +410,8 @@ function Cart() {
                             </p>
                             {!(offer && !isSold) && (
                               <div className="mt-auto pt-2">
-                                {vaultOffer && !isSold ? <span className="text-xs font-semibold text-muted-foreground">Held for you</span>
-                                  : <button onClick={() => removeItem(o.id)} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-bold ${isSold ? "bg-destructive text-destructive-foreground" : "border border-border text-foreground hover:bg-muted"}`} aria-label={isSold ? `Remove sold item ${o.title}` : `Remove ${o.title ?? "item"}`}><X className="h-3.5 w-3.5" />Remove</button>}
+                                {vaultOffer && !isSold ? <span className="text-xs font-semibold text-muted-foreground">{tx("Held for you")}</span>
+                                  : <button onClick={() => removeItem(o.id)} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-bold ${isSold ? "bg-destructive text-destructive-foreground" : "border border-border text-foreground hover:bg-muted"}`} aria-label={isSold ? `Remove sold item ${o.title}` : `Remove ${o.title ?? "item"}`}><X className="h-3.5 w-3.5" />{tx("Remove")}</button>}
                               </div>
                             )}
                           </div>
@@ -412,19 +419,19 @@ function Cart() {
                         {offer && !isSold && (
                           <AcceptedOfferCard viewer="buyer" offerId={null} showTotal={false} listedCents={offer.listPriceCents ?? offer.offerCents} agreedCents={offer.offerCents} payBy={offer.payBy ?? null} onExpire={() => void load()}>
                             <div className="grid grid-cols-2 gap-2">
-                              <button data-testid="cart-offer-pay" disabled={hasSold} onClick={openPay} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"><CreditCard className="h-4 w-4" />Pay Now</button>
+                              <button data-testid="cart-offer-pay" disabled={hasSold} onClick={openPay} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"><CreditCard className="h-4 w-4" />{tx("Pay Now")}</button>
                               {offer.listingId
-                                ? <button data-testid="cart-cancel-offer" disabled={cancelling === offer.listingId} onClick={() => cancelAccepted(offer.listingId as string, o.title ?? "this item")} className="min-h-11 rounded-lg border border-border px-3 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-60">{cancelling === offer.listingId ? "Cancelling…" : "Cancel Offer"}</button>
-                                : <span className="grid min-h-11 place-items-center text-xs font-semibold text-muted-foreground">Held for you</span>}
+                                ? <button data-testid="cart-cancel-offer" disabled={cancelling === offer.listingId} onClick={() => cancelAccepted(offer.listingId as string, o.title ?? "this item")} className="min-h-11 rounded-lg border border-border px-3 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-60">{cancelling === offer.listingId ? tx("Cancelling…") : tx("Cancel Offer")}</button>
+                                : <span className="grid min-h-11 place-items-center text-xs font-semibold text-muted-foreground">{tx("Held for you")}</span>}
                             </div>
                           </AcceptedOfferCard>
                         )}
-                        {vaultOffer?.payBy && !isSold && <div className="mt-3 rounded-xl border border-primary/40 bg-primary/5 p-3"><TimeBar deadline={vaultOffer.payBy} start={new Date(Date.parse(vaultOffer.payBy) - OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString()} label="Time left to pay" onExpire={() => void load()} testId="cart-vault-time" /><p className="mt-2 text-xs text-muted-foreground">If you do not pay in time, the items are released and you are not charged.</p></div>}
+                        {vaultOffer?.payBy && !isSold && <div className="mt-3 rounded-xl border border-primary/40 bg-primary/5 p-3"><TimeBar deadline={vaultOffer.payBy} start={new Date(Date.parse(vaultOffer.payBy) - OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString()} label="Time left to pay" onExpire={() => void load()} testId="cart-vault-time" /><p className="mt-2 text-xs text-muted-foreground">{tx("If you do not pay in time, the items are released and you are not charged.")}</p></div>}
                       </div>
                     ); })}
                     {items.length > 0 && <CartCoupon orderIds={items.map((o) => o.id)} applied={items.some((o) => discounts[o.id])} onApplied={load} />}
                   </div>
-                  <aside className="space-y-3 lg:sticky lg:top-4" aria-label="Order summary">
+                  <aside className="space-y-3 lg:sticky lg:top-4" aria-label={tx("Order summary")}>
                     {items.length === 0 ? null : isIntl || isLiveGroup ? (
                       <ShippingEstimator
                         quoteFor={{ kind: "orders", orderIds: items.map((o) => o.id) }}
@@ -436,21 +443,21 @@ function Cart() {
                     ) : null}
                     {items.length > 0 && (
                       <div data-testid="cart-summary" className="space-y-2 rounded-xl bg-muted/40 p-4 text-sm">
-                        <h3 className="text-base font-bold">Order summary</h3>
+                        <h3 className="text-base font-bold">{tx("Order summary")}</h3>
                         <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                          <span>Items</span>
+                          <span>{tx("Items")}</span>
                           <span data-testid="cart-items-amount" className="tabular-nums text-foreground">${(due.itemsCents / 100).toFixed(2)}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                          <span>{!isIntl && !isLiveGroup && items.length > 1 ? `Combined shipping · ${items.length} items, one package` : "Shipping"}</span>
-                          <span data-testid="cart-shipping-amount" className="tabular-nums text-foreground">{isIntl || isLiveGroup ? `$${(due.shippingCents / 100).toFixed(2)}` : due.shippingCents > 0 ? `$${(due.shippingCents / 100).toFixed(2)}` : "Free"}</span>
+                          <span>{!isIntl && !isLiveGroup && items.length > 1 ? tx("Combined shipping · {{count}} items, one package", { count: items.length }) : tx("Shipping")}</span>
+                          <span data-testid="cart-shipping-amount" className="tabular-nums text-foreground">{isIntl || isLiveGroup ? `$${(due.shippingCents / 100).toFixed(2)}` : due.shippingCents > 0 ? `$${(due.shippingCents / 100).toFixed(2)}` : tx("Free")}</span>
                         </div>
                         {quote ? <>
                           {quote.lines.filter((l) => l.key === "insurance" || l.key === "platform_fee" || l.key === "intl_fee").map((l) => (
-                            <div key={l.key} className="flex items-center justify-between gap-2 text-muted-foreground"><span>{l.label}</span><span className="tabular-nums text-foreground">${(l.cents / 100).toFixed(2)}</span></div>
+                            <div key={l.key} className="flex items-center justify-between gap-2 text-muted-foreground"><span>{tx(l.label)}</span><span className="tabular-nums text-foreground">${(l.cents / 100).toFixed(2)}</span></div>
                           ))}
                           <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                            <span>Card processing fee{quote.sellerPaysProcessing ? " (paid by the seller)" : ""}</span>
+                            <span>Card processing fee{quote.sellerPaysProcessing ? (isRetail ? " (paid by PullBid Live)" : " (paid by the seller)") : ""}</span>
                             <span data-testid="cart-processing-amount" className="tabular-nums text-foreground">${(quote.processingFeeCents / 100).toFixed(2)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2 text-muted-foreground">
@@ -461,7 +468,7 @@ function Cart() {
                             <span className="text-base font-bold">{quote.taxCents == null ? "Total before tax" : "Total"}</span>
                             <span data-testid="cart-total-amount" className="text-xl font-extrabold tabular-nums">${(quote.totalCents / 100).toFixed(2)}</span>
                           </div>
-                          <p className="text-xs text-muted-foreground">{quote.taxNote ?? "This is the amount the payment page charges. Optional shipping insurance, if you add it there, is listed before you pay."}</p>
+                          <p className="text-xs text-muted-foreground">{quote.taxNote ?? tx("This is the amount the payment page charges. Optional shipping insurance, if you add it there, is listed before you pay.")}</p>
                         </> : <>
                           {platformFeeCents > 0 && <div className="flex items-center justify-between gap-2 text-muted-foreground"><span>Platform fee</span><span className="tabular-nums text-foreground">${(platformFeeCents / 100).toFixed(2)}</span></div>}
                           {intlFeeCents > 0 && <div className="flex items-center justify-between gap-2 text-muted-foreground"><span>International processing (4%)</span><span className="tabular-nums text-foreground">${(intlFeeCents / 100).toFixed(2)}</span></div>}
@@ -474,7 +481,7 @@ function Cart() {
                             <span className="text-xl font-extrabold tabular-nums">${(estTotalCents / 100).toFixed(2)}</span>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {isLiveGroup ? "Live show fees and card processing are itemized on the payment page before you pay." : SELLER_PAYS_PROCESSING ? "No card processing fee is added for buyers on Marketplace and Vault purchases. Every part of the total is listed before you pay." : "The card processing fee is itemized on the payment page before you pay."}
+                            {isLiveGroup ? tx("Live show fees and card processing are itemized on the payment page before you pay.") : SELLER_PAYS_PROCESSING ? tx("No card processing fee is added for buyers on Marketplace and Vault purchases. Every part of the total is listed before you pay.") : tx("The card processing fee is itemized on the payment page before you pay.")}
                           </p>
                         </>}
                       </div>
@@ -486,7 +493,7 @@ function Cart() {
                       className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-bold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
                     >
                       <CreditCard className="h-5 w-5" />
-                      {hasSold ? "Remove sold items to check out" : addressOk ? `${hasOffer ? "Pay Now" : "Checkout"} $${(dueCents / 100).toFixed(2)}` : "Add shipping address to check out"}
+                      {hasSold ? tx("Remove sold items to check out") : addressOk ? `${hasOffer ? tx("Pay Now") : tx("Checkout")} $${(dueCents / 100).toFixed(2)}` : tx("Add shipping address to check out")}
                     </button>
                   </aside>
                 </div>
@@ -524,18 +531,18 @@ function Cart() {
                 className="flex-1 overflow-y-auto overscroll-contain px-4 pt-3"
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))", WebkitOverflowScrolling: "touch" }}
               >
-                {(sellerCountries[checkoutSeller] || "US") !== buyerCountry && (
+                {(cartGroupIsRetail(checkoutSeller) ? "US" : sellerCountries[cartGroupSeller(checkoutSeller)] || "US") !== buyerCountry && (
                   <div className="mb-3">
-                    <IntlWarningBanner buyerCountry={buyerCountry} sellerCountry={sellerCountries[checkoutSeller] || "US"} variant="full" />
+                    <IntlWarningBanner buyerCountry={buyerCountry} sellerCountry={sellerCountries[cartGroupSeller(checkoutSeller)] || "US"} variant="full" />
                   </div>
                 )}
                 <ul aria-label="Items in this payment" className="mb-3 space-y-1.5">
                   {checkoutItems.map((o) => (
                     <li key={o.id}>
                       <button type="button" data-testid="checkout-item-open" onClick={() => setInspectId(o.id)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/40 p-2 text-left hover:bg-muted">
-                        {o.item_image_url ? <img src={o.item_image_url} alt="" className="h-16 w-16 rounded-lg object-cover" /> : <span className="grid h-16 w-16 place-items-center rounded-lg bg-muted"><Package className="h-5 w-5 text-muted-foreground" /></span>}
+                        {o.item_image_url ? <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-16 w-16 rounded-lg object-cover" /> : <span className="grid h-16 w-16 place-items-center rounded-lg bg-muted"><Package className="h-5 w-5 text-muted-foreground" /></span>}
                         <span className="min-w-0"><span className="line-clamp-2 text-sm font-semibold">{o.title}</span><span className="block text-sm text-muted-foreground">${(orderItemCents(o) / 100).toFixed(2)}{offers.byOrderId[o.id] ? " · accepted offer" : ""}</span></span>
-                        <span className="text-[11px] font-bold text-primary">Details</span>
+                        <span className="text-[11px] font-bold text-primary">{tx("Details")}</span>
                       </button>
                     </li>
                   ))}
@@ -548,7 +555,7 @@ function Cart() {
                   />
                 </div>
                 <StripeCheckout
-                  sellerId={checkoutSeller}
+                  sellerId={cartGroupSeller(checkoutSeller)}
                   subtotalCents={Math.round(checkoutSubtotal * 100) + insuranceFeeCents}
                   orderIds={checkoutOrderIds}
                   onSuccess={() => { setInsuranceFeeCents(0); handlePaymentSuccess(checkoutSeller); }}

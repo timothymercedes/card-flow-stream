@@ -2,10 +2,23 @@ export function paymentState(paymentStatus: string): "paid" | "pending" {
   return paymentStatus === "paid" || paymentStatus === "no_payment_required" ? "paid" : "pending";
 }
 
+/** Account, session and environment changes invalidate any previous displayed result immediately. */
+export function checkoutConfirmationKey(userId: string | null, sessionId: string | undefined, test: boolean): string {
+  return JSON.stringify([userId, sessionId ?? null, test]);
+}
+export function currentCheckoutMessage(result: { key: string; message: string } | null, key: string): string {
+  return result?.key === key ? result.message : "Checking payment…";
+}
+
 export function paymentEnvironment(token: string | undefined): "sandbox" | "live" {
   if (token?.startsWith("pk_test_")) return "sandbox";
   if (token?.startsWith("pk_live_")) return "live";
   throw new Error("Complete Stripe go-live before accepting payments.");
+}
+
+/** Browser mode comes from the server's host/key check, not a duplicate build-time key. */
+export function checkoutEnvironmentForStatus(status: { environment: "test" | "live"; ready: boolean } | null): "sandbox" | "live" | null {
+  return status?.ready ? (status.environment === "test" ? "sandbox" : "live") : null;
 }
 
 /** Test payments write order payment fields only in the separate team test copy (see teamTestEnvironment.ts). */

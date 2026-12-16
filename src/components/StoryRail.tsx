@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -69,7 +70,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false, li
                   <span className="absolute left-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-background/70">
                     <StoryRing size={44} seen={g.stories.map((st) => seen.has(st.id))} />
                     <span className="block h-9 w-9 overflow-hidden rounded-full bg-muted">
-                      {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{f.username[0]?.toUpperCase()}</span>}
+                      {f.avatar_url ? <StorageImage src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{f.username[0]?.toUpperCase()}</span>}
                     </span>
                   </span>
                   <span className="absolute inset-x-2 bottom-2 truncate text-xs font-bold">{mine ? "Your story" : f.username}</span>
@@ -93,7 +94,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false, li
                   className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full">
                   {myGroup >= 0 && <StoryRing gold={gold} seen={groups[myGroup]!.stories.map((st) => seen.has(st.id))} />}
                   <span className="block h-[60px] w-[60px] overflow-hidden rounded-full bg-muted">
-                    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{profile?.username?.[0]?.toUpperCase()}</span>}
+                    {profile?.avatar_url ? <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{profile?.username?.[0]?.toUpperCase()}</span>}
                   </span>
                 </button>
                 <button aria-label="Add story" onClick={() => setCompose(true)} className="absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-background bg-primary p-0.5 text-primary-foreground"><Plus className="h-3.5 w-3.5" /></button>
@@ -111,7 +112,7 @@ export function StoryRail({ userId, label, variant = "circles", gold = false, li
                   className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full">
                   <StoryRing gold={gold} seen={g.stories.map((st) => seen.has(st.id))} />
                   <span className="block h-[60px] w-[60px] overflow-hidden rounded-full bg-muted">
-                    {f.avatar_url ? <img src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{f.username[0]?.toUpperCase()}</span>}
+                    {f.avatar_url ? <StorageImage src={f.avatar_url} loading="lazy" alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center font-bold">{f.username[0]?.toUpperCase()}</span>}
                   </span>
                 </button>
                 <span className={`max-w-[68px] truncate text-[10px] ${g.unread ? "font-bold" : "text-muted-foreground"}`}>{f.username}</span>

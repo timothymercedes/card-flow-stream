@@ -1,3 +1,6 @@
+import { SafeExitGuard } from "@/components/pickup/SafeExit";
+import { safeReturnTo } from "@/lib/returnTo";
+import { StorageImage } from '@/components/StorageMedia';
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { noteVisit } from "@/lib/onboardingBanner";
 import { usePresenceHeartbeat } from "@/hooks/useConversationSignals";
@@ -29,6 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { AdminAlertBanner } from "@/components/AdminAlertBanner";
+import { PromoMarquee } from "@/components/PromoMarquee";
 import { AccountHoldBanner } from "@/components/AccountHoldBanner";
 import { HelpBubble, openHelp } from "@/components/HelpBubble";
 import { MessagesBubble } from "@/components/MessagesBubble";
@@ -96,9 +100,12 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const { t } = useTranslation();
   const inbox = useInbox(user?.id, "dm-shell", !tutorial);
   // Chat has its own count, apart from the notification bell: private and group messages, group invitations and message reactions.
-  const chat = useChatAlerts(tutorial ? undefined : user?.id, inbox.unread, "shell");
-  const chatUnread = chat.total;
-  useMessageSound(tutorial ? undefined : user?.id, chatUnread);
+  const chat = useChatAlerts(tutorial ? undefined : user?.id, inbox.unread, "shell", inbox.requests.length);
+  // The number on every Messages button is unread private + group messages, the same figure as the Chats tab.
+  const chatUnread = chat.chats;
+  // Requests and invitations have no unread messages yet; they show as a dot so a waiting request is never invisible.
+  const chatWaiting = chatUnread === 0 && chat.requests > 0;
+  useMessageSound(tutorial ? undefined : user?.id, chat.total);
   // The profile the header already loaded carries the seller status; no second read.
   const isSeller = tutorial || (!!user && (profile as { seller_status?: string } | null)?.seller_status === "approved");
   const [isStaff, setIsStaff] = useState(false);
@@ -172,17 +179,19 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   }
 
   return (
-    <div className="flex min-h-dvh w-full flex-col bg-background">
+    <div data-app-surface className="flex min-h-dvh w-full flex-col bg-background">
       <a href="#main-content" className="skip-link">{t("common.skipToContent", "Skip to content")}</a>
+      {!tutorial && !loc.pathname.startsWith("/support") && !loc.pathname.startsWith("/pickup") && <SafeExitGuard />}
       {!tutorial && <AccountHoldBanner />}
       {!tutorial && <AdminAlertBanner />}
+      {!tutorial && <PromoMarquee />}
 
       {/* ========== Header ========== */}
       <header ref={headerRef} className="app-header relative z-30 border-b border-border/70 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
         {/* Top row — logo + (desktop nav) + actions */}
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:flex sm:px-4 sm:py-2.5">
           <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PullBid Live home">
-            <img src={logo} alt="" aria-hidden="true" {...BRAND_HEADER_LOGO_SIZE} className="h-11 w-auto object-contain lg:h-14.5" />
+            <StorageImage src={logo} alt="" aria-hidden="true" {...BRAND_HEADER_LOGO_SIZE} className="h-11 w-auto object-contain lg:h-14.5" />
           </Link>
 
           {/* Desktop nav links */}
@@ -208,6 +217,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   {/* Every link shows its name beside its icon at every computer width (owner rule). */}
                   <span className="whitespace-nowrap">{label}</span>
                   {tab.to === "/messages" && chatUnread > 0 && <span data-testid="chat-unread" className="flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{chatUnread > 99 ? "99+" : chatUnread}</span>}
+                  {tab.to === "/messages" && chatWaiting && <span data-testid="chat-waiting" className="h-2 w-2 rounded-full bg-live"><span className="sr-only">{tx("Requests waiting")}</span></span>}
                 </Link>
               );
             })}
@@ -238,6 +248,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               <Link to="/messages" aria-label={chatUnread > 0 ? tx("Messages, {{label}} unread", { label: chatUnread }) : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 ${chatInBar ? "lg:hidden" : ""} ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 {chatUnread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground sm:right-0 sm:top-0">{chatUnread > 99 ? "99+" : chatUnread}</span>}
+                {chatWaiting && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-live sm:right-1 sm:top-1"><span className="sr-only">{tx("Requests waiting")}</span></span>}
               </Link>
             )}
             {!tutorial && user && <NotificationBell />}
@@ -256,8 +267,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                 Trigger is the user's avatar/profile icon (replaces old hamburger). */}
             {!user && !tutorial ? (
               <div className="flex items-center gap-1">
-                <Button asChild variant="ghost" size="sm" className="h-11 px-2 sm:h-9 sm:px-3"><Link to="/auth" search={{ returnTo: loc.href, mode: "signin" } as any}>{t("auth.signIn", "Sign In")}</Link></Button>
-                {!onHome && <Button asChild size="sm" className="hidden h-9 sm:inline-flex"><Link to="/auth" search={{ returnTo: loc.href, mode: "signup" } as any}>{t("home.cta_sign_up", "Sign Up")}</Link></Button>}
+                <Button asChild variant="ghost" size="sm" className="h-11 px-2 sm:h-9 sm:px-3"><Link to="/auth" search={{ returnTo: safeReturnTo(loc.href), mode: "signin" } as any}>{t("auth.signIn", "Sign In")}</Link></Button>
+                {!onHome && <Button asChild size="sm" className="hidden h-9 sm:inline-flex"><Link to="/auth" search={{ returnTo: safeReturnTo(loc.href), mode: "signup" } as any}>{t("home.cta_sign_up", "Sign Up")}</Link></Button>}
               </div>
             ) : (<>
             <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
@@ -266,7 +277,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                 className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-border hover:bg-accent lg:hidden"
               >
                 {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+                  <StorageImage src={profile.avatar_url} alt="" aria-hidden="true" className="h-full w-full object-cover" />
                 ) : (
                   <User className="h-4 w-4" aria-hidden="true" />
                 )}
@@ -294,7 +305,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               >
                 <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-background">
                   {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+                    <StorageImage src={profile.avatar_url} alt="" aria-hidden="true" className="h-full w-full object-cover" />
                   ) : (
                     <User className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
@@ -304,7 +315,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               <DropdownMenuContent align="end" className="w-72 overflow-hidden rounded-2xl p-0">
                 <div className="flex items-center gap-3 bg-gradient-to-br from-primary/20 via-primary/5 to-transparent p-4">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-base font-black text-primary-foreground ring-2 ring-primary/40">
-                    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : (profile?.username?.[0] || "U").toUpperCase()}
+                    {profile?.avatar_url ? <StorageImage src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : (profile?.username?.[0] || "U").toUpperCase()}
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold">{profile?.username ? `@${profile.username}` : t("nav.account", "Account")}</p>
@@ -485,7 +496,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       {/* Reels fill the screen and keep their buttons bottom-right, so the floating help and message buttons stay off that page. */}
       {!tutorial && !onReels && !onCart && <HelpBubble />}
       {/* Phones reach chat from the bottom bar, so the floating chat button is for wide screens only. */}
-      {!tutorial && user && !onMessages && !onReels && !onCart && <div className="hidden lg:block"><MessagesBubble threads={inbox.threads} unread={chatUnread} requestCount={inbox.requests.length} /></div>}
+      {!tutorial && user && !onMessages && !onReels && !onCart && <div className="hidden lg:block"><MessagesBubble threads={inbox.threads} groups={chat.groups.rows} unread={chatUnread} requestCount={chat.requests} /></div>}
       {!tutorial && <NotifyPrompt />}
       {!tutorial && <ReturnToLiveBadge />}
       {!tutorial && <FeedbackWidget />}
@@ -520,6 +531,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                 <span className="relative">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                   {tab.to === "/messages" && chatUnread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{chatUnread > 99 ? "99+" : chatUnread}<span className="sr-only"> unread messages</span></span>}
+                  {tab.to === "/messages" && chatWaiting && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-live"><span className="sr-only">{tx("Requests waiting")}</span></span>}
                 </span>
                 <span className="max-w-full truncate px-0.5">{tx(tab.label)}</span>
               </Link>

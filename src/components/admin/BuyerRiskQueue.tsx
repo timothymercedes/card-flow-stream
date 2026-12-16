@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -69,7 +70,7 @@ export function BuyerRiskQueue() {
                 onClick={() => setOpenId(r.buyer_id)}
               >
                 {r.profile?.avatar_url ? (
-                  <img src={r.profile.avatar_url} className="h-9 w-9 rounded-full object-cover" alt="" />
+                  <StorageImage src={r.profile.avatar_url} className="h-9 w-9 rounded-full object-cover" alt="" />
                 ) : (
                   <div className="grid h-9 w-9 place-content-center rounded-full bg-muted text-[10px] font-bold">
                     {r.profile?.username?.[0]?.toUpperCase() ?? "?"}
@@ -179,7 +180,7 @@ function BuyerRiskDetail({
               <section>
                 <div className="flex items-center gap-3">
                   {d.profile?.avatar_url ? (
-                    <img src={d.profile.avatar_url} className="h-12 w-12 rounded-full object-cover" alt="" />
+                    <StorageImage src={d.profile.avatar_url} className="h-12 w-12 rounded-full object-cover" alt="" />
                   ) : (
                     <div className="grid h-12 w-12 place-content-center rounded-full bg-muted text-sm font-bold">
                       {d.profile?.username?.[0]?.toUpperCase() ?? "?"}

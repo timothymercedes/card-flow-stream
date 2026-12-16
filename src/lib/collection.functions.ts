@@ -135,7 +135,7 @@ export async function computeCollectionBooks(
   // cannot point a card at an unrelated entry to read its details.
   const isUuid = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
   const sameName = (a: unknown, b: unknown) => !!a && String(a).trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
-  const identityIds = [...new Set(rows.map((r: any) => r.card_identity_id).filter(isUuid))] as string[];
+  const identityIds = callerScoped ? [] : [...new Set(rows.map((r: any) => r.card_identity_id).filter(isUuid))] as string[];
   const idMap = new Map<string, any>();
   for (let i = 0; i < identityIds.length; i += 300) {
     const slice = identityIds.slice(i, i + 300);
@@ -187,7 +187,7 @@ export async function computeCollectionBooks(
 
   const proxyTotals = new Map<string, Set<string>>();
   const unknownBooks = bookList.filter((b) => !officialTotals.has(setTotalKey(b.category, b.setName)));
-  const unknownOriginal = [...new Set(unknownBooks.map((b) => b.setName))];
+  const unknownOriginal = callerScoped ? [] : [...new Set(unknownBooks.map((b) => b.setName))];
   for (let i = 0; i < unknownOriginal.length; i += 50) {
     const slice = unknownOriginal.slice(i, i + 50);
     const { data: idents } = await catalogDb
@@ -250,11 +250,18 @@ export const getCollectionBooks = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const books = await computeCollectionBooks(supabaseAdmin, userId);
+    const books = await computeCollectionBooks(context.supabase, userId, supabaseAdmin);
     return { books };
   });
 
 // ---------- Single book detail + Missing Card Finder ----------
+/** Set checklist rows through the database's own rule: only for a set the member collects in their Vault (or staff). */
+async function checklist(db: any, setName: string, limit: number): Promise<{ data: any[]; error: null }> {
+  const { data, error } = await db.rpc("card_set_checklist", { _set_name: setName, _limit: limit });
+  if (error) throw new Error("Collection checklist is unavailable.");
+  return { data: data ?? [], error: null };
+}
+
 export const getCollectionBookDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
@@ -271,11 +278,7 @@ export const getCollectionBookDetail = createServerFn({ method: "GET" })
 
     // Universe of cards known to exist in this set (for showing images/names
     // of missing cards we have catalog data for).
-    const { data: universe } = await supabaseAdmin
-      .from("card_identities")
-      .select("id, name, number, image_url, market_value_cents, rarity")
-      .eq("set_name", setName)
-      .limit(5000);
+    const { data: universe } = await checklist(context.supabase, setName, 5000);
     const uni = (universe ?? []).filter((u) => normNum(u.number));
 
     // Dedupe by number, keep richest entry.
@@ -571,7 +574,7 @@ export const getCollectionDashboard = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId, supabase } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const books = await computeCollectionBooks(supabaseAdmin, userId);
+    const books = await computeCollectionBooks(context.supabase, userId, supabaseAdmin);
 
     const sets = books.filter((b) => b.kind === "set");
     const completed = sets.filter((b) => b.complete);
@@ -726,11 +729,7 @@ export const getMissingCardCenter = createServerFn({ method: "GET" })
     const nowIso = new Date().toISOString();
     const groups: any[] = [];
     for (const b of target) {
-      const { data: universe } = await catalogAdmin
-        .from("card_identities")
-        .select("name, number, image_url, market_value_cents, rarity")
-        .eq("set_name", b.setName)
-        .limit(3000);
+      const { data: universe } = await checklist(context.supabase, b.setName, 3000);
       const byNumber = new Map<string, BookCard>();
       (universe ?? []).forEach((u: any) => {
         const n = normNum(u.number);
@@ -847,7 +846,7 @@ export const bulkAddAllMissingToWishlist = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { userId, supabase } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const books = await computeCollectionBooks(supabaseAdmin, userId);
+    const books = await computeCollectionBooks(context.supabase, userId, supabaseAdmin);
     const target = books
       .filter((b) => b.kind === "set" && !b.complete && (b.completion ?? 0) > 0)
       .sort((a, b) => (b.completion ?? 0) - (a.completion ?? 0))
@@ -864,11 +863,7 @@ export const bulkAddAllMissingToWishlist = createServerFn({ method: "POST" })
 
     const toAdd: any[] = [];
     for (const b of target) {
-      const { data: universe } = await supabaseAdmin
-        .from("card_identities")
-        .select("name, number, image_url")
-        .eq("set_name", b.setName)
-        .limit(5000);
+      const { data: universe } = await checklist(context.supabase, b.setName, 5000);
       const byNumber = new Map<string, { name: string; number: string; image_url: string | null }>();
       (universe ?? []).forEach((u: any) => {
         const n = normNum(u.number);
@@ -928,11 +923,7 @@ export const bulkAddMissingToWishlist = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const setName = data.setName;
 
-    const { data: universe } = await supabaseAdmin
-      .from("card_identities")
-      .select("name, number, image_url")
-      .eq("set_name", setName)
-      .limit(5000);
+    const { data: universe } = await checklist(context.supabase, setName, 5000);
     const byNumber = new Map<string, { name: string; number: string; image_url: string | null }>();
     (universe ?? []).forEach((u: any) => {
       const n = normNum(u.number);

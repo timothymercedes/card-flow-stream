@@ -1,3 +1,4 @@
+import { personalLookProps } from '@/lib/personalAppearance';
 import { PostTime } from "@/components/PageKit";
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { ProfileAboutExtras } from './ProfileAboutExtras';
@@ -35,6 +36,8 @@ import { profilePhotos } from '@/lib/personalPhotoPrivacy';
 import { StoryRail } from './StoryRail';
 import { PersonalVisitorMedia as VisitorMedia } from './PersonalVisitorMedia';
 import { StoryHighlights } from './StoryHighlights';
+import { wallpaperCss } from '@/lib/pageWallpaper';
+import { WallpaperBackdrop } from './WallpaperBackdrop';
 
 const LABELS: Record<string, string> = { public: 'Public', followers: 'Followers', friends: 'Close friends', only_me: 'Only me' };
 export function PersonalProfileVisitor({ username }: { username: string }) {
@@ -82,8 +85,11 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
     else { const { error: e } = await supabase.from('follows').insert({ follower_id: viewer, followee_id: extras.profile_id }); if (e) return toast.error(e.message); setFollowing(true); setFollowDelta(d => d + 1); }
   };
   const avatar = slot('avatar');
+  // The same published design the owner sees: layout, cover position and every studio setting.
+  const lookProps = personalLookProps(first.look ?? null);
   const photos = profilePhotos(media, posts);
-  return <main className="personal-page personal-page--approved" data-profile-view="visitor">
+  return <main className="personal-page personal-page--approved wallpaper-page" data-profile-view="visitor" data-personal-layout={extras?.layout ?? "classic"} {...lookProps.attrs} style={{ ["--profile-focal" as string]: `${extras?.cover_position ?? 50}%`, ...lookProps.style, ...(first.wallpaper ? wallpaperCss(first.wallpaper) : {}) }}>
+    {extras?.profile_id && <WallpaperBackdrop design={first.wallpaper ?? null} ownerId={extras.profile_id} scope="personal" />}
     <section className="personal-masthead">
       <div className="personal-identity">
         <div className="personal-portrait">{avatar ? <VisitorMedia id={avatar.id} kind="image" viewer={viewer} /> : extras?.avatar_url ? <AvatarLightbox src={extras.avatar_url} username={identity.username} sizeClass="h-full w-full" className="rounded-[inherit]" /> : <span>{identity.display_name.slice(0, 1)}</span>}</div>

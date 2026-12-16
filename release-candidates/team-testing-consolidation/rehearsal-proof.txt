@@ -1,0 +1,4 @@
+delta applies in one transaction
+PROOF: delta reproduces the selected Team Testing state exactly (11284 objects)
+kept tighter on purpose (was open to everyone): rearm_next_round(uuid)
+switch-off check: 3209 earlier steps and rules restored, 399 tables and 4257 columns kept

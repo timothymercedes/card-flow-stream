@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connectEnvForHost, connectSnapshot, connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectStatus";
+import { sellerReadinessMatchesViewer, sellerConnectReady, connectEnvForHost, connectSnapshot, connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectStatus";
 
 const enabled = { id: "acct_1", charges_enabled: true, payouts_enabled: true, details_submitted: true, capabilities: { transfers: "active", card_payments: "active" }, metadata: { seller_id: "seller-1" } };
 
@@ -85,5 +85,23 @@ describe("saving Stripe's account state", () => {
     const admin = fakeAdmin({ stripe_test_accounts: [{ seller_id: "seller-2", stripe_account_id: "acct_1" }] });
     expect(await saveConnectSnapshot(admin, "test", enabled)).toBeNull();
     expect(admin.writes).toEqual([]);
+  });
+});
+
+describe("seller screen readiness", () => {
+  it("never reuses the previous seller's readiness on account change", () => {
+    expect(sellerReadinessMatchesViewer({ userId: "seller-a" }, "seller-a")).toBe(true);
+    expect(sellerReadinessMatchesViewer({ userId: "seller-a" }, "seller-b")).toBe(false);
+    expect(sellerReadinessMatchesViewer(null, "seller-b")).toBe(false);
+  });
+  const ready = { environment: "test", charges_enabled: true, payouts_enabled: true, details_submitted: true, transfers_active: true };
+  it("requires confirmed active transfers in sandbox, including after refresh", () => {
+    expect(sellerConnectReady(ready)).toBe(true);
+    expect(sellerConnectReady({ ...ready, transfers_active: false })).toBe(false);
+    expect(sellerConnectReady({ environment: "test", charges_enabled: true, payouts_enabled: true, details_submitted: true })).toBe(false);
+  });
+  it("refuses incomplete payouts, identity or charges", () => {
+    for (const key of ["charges_enabled", "payouts_enabled", "details_submitted"]) expect(sellerConnectReady({ ...ready, [key]: false })).toBe(false);
+    expect(sellerConnectReady(null)).toBe(false);
   });
 });

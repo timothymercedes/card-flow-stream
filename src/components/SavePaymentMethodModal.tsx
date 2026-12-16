@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { X, CreditCard, ShieldCheck, Loader2 } from "lucide-react";
 import { createSetupIntent, syncSetupIntentResult } from "@/lib/buyerPayments.functions";
 import { getStripePublishableKey } from "@/lib/stripe-connect.functions";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 let _stripePromise: Promise<Stripe | null> | null = null;
 async function getStripeJs() {
@@ -34,6 +35,7 @@ async function getStripeJs() {
 }
 
 function CardForm({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
+  useTxLanguage();
   const stripe = useStripe();
   const elements = useElements();
   const sync = useServerFn(syncSetupIntentResult);
@@ -50,7 +52,7 @@ function CardForm({ onSuccess, onClose }: { onSuccess: () => void; onClose: () =
     });
     if (error) {
       setSubmitting(false);
-      toast.error(error.message ?? "Could not save card");
+      toast.error(memberErrorText(error, "Could not save card"));
       return;
     }
     const pmId = typeof setupIntent?.payment_method === "string"
@@ -58,15 +60,15 @@ function CardForm({ onSuccess, onClose }: { onSuccess: () => void; onClose: () =
       : setupIntent?.payment_method?.id;
     if (!pmId) {
       setSubmitting(false);
-      toast.error("Card not saved — please try again");
+      toast.error(tx("Card not saved — please try again"));
       return;
     }
     try {
       await sync({ data: { paymentMethodId: pmId } });
-      toast.success("Card saved · you can bid now");
+      toast.success(tx("Card saved · you can bid now"));
       onSuccess();
     } catch (err: any) {
-      toast.error(err?.message ?? "Could not save card");
+      toast.error(memberErrorText(err, "Could not save card"));
     } finally {
       setSubmitting(false);
     }
@@ -77,10 +79,7 @@ function CardForm({ onSuccess, onClose }: { onSuccess: () => void; onClose: () =
       <PaymentElement options={{ layout: "tabs" }} />
       <div className="flex items-start gap-2 rounded-lg bg-muted/50 p-2.5 text-[11px] text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-        <p>
-          Your card is stored securely with our payment processor — never on our servers.
-          We auto-charge it the moment you win an auction so you never miss out.
-        </p>
+        <p>{tx("Your card is stored securely with our payment processor — never on our servers. We auto-charge it the moment you win an auction so you never miss out.")}</p>
       </div>
       <div className="flex gap-2">
         <button
@@ -88,14 +87,14 @@ function CardForm({ onSuccess, onClose }: { onSuccess: () => void; onClose: () =
           onClick={onClose}
           className="flex-1 rounded-lg border border-white/10 px-3 py-2 text-sm font-bold hover:bg-muted"
         >
-          Cancel
+          {tx("Cancel")}
         </button>
         <button
           type="submit"
           disabled={!stripe || submitting}
           className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
-          {submitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Save card"}
+          {submitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : tx("Save card")}
         </button>
       </div>
     </form>
@@ -105,6 +104,7 @@ function CardForm({ onSuccess, onClose }: { onSuccess: () => void; onClose: () =
 export function SavePaymentMethodModal({
   open, onClose, onSaved,
 }: { open: boolean; onClose: () => void; onSaved?: () => void }) {
+  useTxLanguage();
   const create = useServerFn(createSetupIntent);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [stripeJs, setStripeJs] = useState<Stripe | null>(null);
@@ -146,23 +146,20 @@ export function SavePaymentMethodModal({
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CreditCard className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold">Add a card to bid</h2>
+            <h2 className="text-base font-bold">{tx("Add a card to bid")}</h2>
           </div>
-          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted" aria-label="Close">
+          <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted" aria-label={tx("Close")}>
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Save a card on file once — we'll auto-charge it instantly when you win an auction,
-          so you can stay in the livestream without paying separately each time.
-        </p>
+        <p className="mb-4 text-xs text-muted-foreground">{tx("Save a card on file once — we'll auto-charge it instantly when you win an auction, so you can stay in the livestream without paying separately each time.")}</p>
         {loading && (
           <div className="flex items-center justify-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         )}
         {error && (
-          <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>
+          <p className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-300">{memberErrorText(error, "Could not start card setup")}</p>
         )}
         {!loading && !error && clientSecret && stripeJs && (
           <Elements

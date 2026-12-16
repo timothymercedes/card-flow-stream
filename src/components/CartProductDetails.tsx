@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ShieldCheck, Star, Truck, X } from "lucide-react";
@@ -5,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SellerBadge } from "@/components/SellerBadge";
 import { cartProductInfo, sellerRating, type CartListingLike, type CartOrderLike, type CartProductInfo } from "@/lib/cartProductInfo";
+import { tx } from "@/lib/phase2Text";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -58,14 +60,14 @@ export function CartProductDetails({ order, acceptedOffer, shippingNote, onClose
               <DialogTitle className="truncate text-base font-bold">{info.title}</DialogTitle>
               <button type="button" onClick={onClose} aria-label="Close product details" className="rounded-full bg-muted p-2"><X className="h-4 w-4" /></button>
             </div>
-            <DialogDescription className="sr-only">Product details. Closing this keeps your cart and checkout exactly as they are.</DialogDescription>
+            <DialogDescription className="sr-only">{tx("Product details. Closing this keeps your cart and checkout exactly as they are.")}</DialogDescription>
             <div className="space-y-4 p-4">
-              {shown ? <img src={shown} alt={info.title} className="aspect-square w-full rounded-xl bg-muted object-contain" /> : <div className="grid aspect-video w-full place-items-center rounded-xl bg-muted text-xs text-muted-foreground">No photo available</div>}
+              {shown ? <StorageImage src={shown} alt={info.title} className="aspect-square w-full rounded-xl bg-muted object-contain" /> : <div className="grid aspect-video w-full place-items-center rounded-xl bg-muted text-xs text-muted-foreground">{tx("No photo available")}</div>}
               {info.photos.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto" role="list" aria-label="Product photos">
                   {info.photos.map((p, i) => (
                     <button key={p} type="button" role="listitem" aria-label={`Photo ${i + 1} of ${info.photos.length}`} aria-current={i === photo} onClick={() => setPhoto(i)} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg ring-2 ${i === photo ? "ring-primary" : "ring-transparent"}`}>
-                      <img src={p} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      <StorageImage src={p} alt="" loading="lazy" className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -77,24 +79,24 @@ export function CartProductDetails({ order, acceptedOffer, shippingNote, onClose
                   <dd data-testid="cart-details-price" className="text-base font-extrabold text-primary">{money(info.payCents)}</dd>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-2.5">
-                  <dt className="text-muted-foreground">Listed price</dt>
+                  <dt className="text-muted-foreground">{tx("Listed price")}</dt>
                   <dd data-testid="cart-details-listed" className={`text-base font-bold ${info.acceptedOfferCents != null ? "text-muted-foreground line-through" : ""}`}>{info.listedCents != null ? money(info.listedCents) : "—"}</dd>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-2.5">
-                  <dt className="text-muted-foreground">Condition</dt>
+                  <dt className="text-muted-foreground">{tx("Condition")}</dt>
                   <dd className="font-semibold">{info.grading ? `${info.grading.company}${info.grading.grade ? ` ${info.grading.grade}` : ""}` : info.condition ?? "—"}</dd>
                 </div>
                 <div className="rounded-lg bg-muted/50 p-2.5">
-                  <dt className="text-muted-foreground">Quantity</dt>
+                  <dt className="text-muted-foreground">{tx("Quantity")}</dt>
                   <dd className="font-semibold">{info.quantity}</dd>
                 </div>
               </dl>
 
-              {info.grading?.cert && <p className="text-xs text-muted-foreground">Certificate number: <span className="font-semibold text-foreground">{info.grading.cert}</span></p>}
+              {info.grading?.cert && <p className="text-xs text-muted-foreground">{tx("Certificate number:")} <span className="font-semibold text-foreground">{info.grading.cert}</span></p>}
 
               <section aria-label="Description">
-                <h3 className="mb-1 text-xs font-bold">Description</h3>
-                {state === "loading" ? <p className="text-xs text-muted-foreground">Loading details…</p>
+                <h3 className="mb-1 text-xs font-bold">{tx("Description")}</h3>
+                {state === "loading" ? <p className="text-xs text-muted-foreground">{tx("Loading details…")}</p>
                   : info.description ? <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{info.description}</p>
                   : <p className="text-xs text-muted-foreground">{info.limited ? "The full listing is no longer open to view. Your order keeps the item, price and photo shown here." : "The seller did not add a description."}</p>}
               </section>
@@ -121,16 +123,16 @@ export function CartProductDetails({ order, acceptedOffer, shippingNote, onClose
               <section aria-label="Returns and protection" className="flex items-start gap-2 rounded-lg border border-border/60 p-3 text-xs">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                 <div className="min-w-0">
-                  <p className="font-bold">Returns and buyer protection</p>
-                  <p className="text-muted-foreground">Sales are final unless the seller or PullBid Live approves a return. Items that never arrive or are not as described are covered by Buyer Protection.</p>
+                  <p className="font-bold">{tx("Returns and buyer protection")}</p>
+                  <p className="text-muted-foreground">{tx("Sales are final unless the seller or PullBid Live approves a return. Items that never arrive or are not as described are covered by Buyer Protection.")}</p>
                   <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                    <Link to="/legal/important-notice" target="_blank" className="font-semibold text-primary underline-offset-2 hover:underline">Final sale and protection policy</Link>
-                    <Link to="/legal/buyer-terms" target="_blank" className="font-semibold text-primary underline-offset-2 hover:underline">Buyer terms</Link>
+                    <Link to="/legal/important-notice" target="_blank" className="font-semibold text-primary underline-offset-2 hover:underline">{tx("Final sale and protection policy")}</Link>
+                    <Link to="/legal/buyer-terms" target="_blank" className="font-semibold text-primary underline-offset-2 hover:underline">{tx("Buyer terms")}</Link>
                   </p>
                 </div>
               </section>
 
-              <button type="button" onClick={onClose} className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground">Back to cart</button>
+              <button type="button" onClick={onClose} className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground">{tx("Back to cart")}</button>
             </div>
           </div>
         )}

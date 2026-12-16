@@ -3,6 +3,7 @@ import { template as dailyOrdersDigest } from './daily-orders-digest'
 import { template as welcome } from './welcome'
 import { template as orderReceipt } from './order-receipt'
 import { template as activityNotice } from './activity-notice'
+import { eventTemplates } from './event-notice'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -18,4 +19,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   welcome,
   'order-receipt': orderReceipt,
   'activity-notice': activityNotice,
+  ...eventTemplates,
 }

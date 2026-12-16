@@ -13,10 +13,12 @@ async function hideBlockedAuthors<T extends { user_id: string }>(db: any, rows: 
   const { getRequestHeader } = await import("@tanstack/react-start/server");
   const auth = getRequestHeader("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token) return rows;
-  const { data: who } = await db.auth.getUser(token);
-  const me = who?.user?.id as string | undefined;
-  if (!me) return rows;
+  const me = token ? ((await db.auth.getUser(token)).data?.user?.id as string | undefined) : undefined;
+  // Private testing program: testers' posts and comments reach only testers and staff.
+  const { hiddenTesterIds } = await import("./testerScope.server");
+  const testers = await hiddenTesterIds(db, me ?? null);
+  if (testers.size) rows = rows.filter((c) => !testers.has(c.user_id));
+  if (!me || rows.length === 0) return rows;
   const authors = [...new Set(rows.map((c) => c.user_id))].filter((id) => id !== me);
   if (authors.length === 0) return rows;
   const { data: blocks, error } = await db
@@ -207,10 +209,14 @@ export const getComments = createServerFn({ method: "GET" })
     rows = await hideBlockedAuthors(supabaseAdmin, rows, "Comments are unavailable right now.");
     if (rows.length === 0) return [];
     const userIds = [...new Set(rows.map((c) => c.user_id))];
-    const { data: profiles } = await supabaseAdmin
-      .from("profiles")
-      .select("id, username, avatar_url")
-      .in("id", userIds);
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { requestReadClient } = await import("./securityAccount.server");
+    const authorization = getRequestHeader("authorization") ?? "";
+    const reader = requestReadClient(authorization.startsWith("Bearer ") && authorization.slice(7) ? authorization : undefined);
+    const { data: profiles, error: profileError } = (await (reader.rpc as any)("public_profiles_by_ids", { _ids: userIds })) as {
+      data: { id: string; username: string | null; avatar_url: string | null }[] | null; error: { message: string } | null;
+    };
+    if (profileError) throw new Error("Comment authors could not load.");
     const pmap = new Map((profiles ?? []).map((p) => [p.id, p]));
     return rows.map((c) => ({
       ...c,

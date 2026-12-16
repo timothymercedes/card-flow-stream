@@ -1,7 +1,7 @@
 /**
  * Staff exemption from the private-beta screen. Decided only on the server: the sign-in token is
  * verified with the auth server and the roles come from the roles table. Nothing the browser says
- * about its own role is read, and any doubt (missing token, read error, suspension) means "no".
+ * about its own role is read, and any doubt (missing token, read error, suspension, deactivation) means "no".
  */
 export const BETA_STAFF_ROLES = ["owner", "admin", "moderator", "support"] as const;
 
@@ -35,7 +35,12 @@ export async function staffPassesBeta(request: Request, db: StaffAccessDb, now: 
 
     const holds = (await db.from("user_suspensions").select("expires_at").eq("user_id", user.id).eq("active", true)) as Rows<{ expires_at: string | null }>;
     if (holds.error || !holds.data) return false;
-    return !holds.data.some((s) => !s.expires_at || new Date(s.expires_at).getTime() > now);
+    if (holds.data.some((s) => !s.expires_at || new Date(s.expires_at).getTime() > now)) return false;
+
+    // A deactivated account has given up all access, staff exemption included.
+    const off = (await db.from("account_deactivations").select("user_id").eq("user_id", user.id)) as Rows<{ user_id: string }>;
+    if (off.error || !off.data) return false;
+    return off.data.length === 0;
   } catch {
     return false;
   }

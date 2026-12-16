@@ -2,9 +2,10 @@ import type Stripe from "stripe";
 import { isMissingRpc as isMissingDisputeRpc } from "./disputeWorkflow";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkOrderPaymentSettled, splitByPaidInventory } from "@/lib/orderSettlement";
-import { getStripe } from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
 import { saveConnectSnapshot } from "@/lib/connectStatus";
 import { teamTestBackend } from "@/lib/teamTestEnvironment";
+import { applyRefundNotice, type OrderRefundStripe } from "@/lib/orderRefund.server";
 import { confirmRecoveryRefund, lateRecoveryReleased, recoverPayment, type RecoveryKind, type RecoveryRefund } from "@/lib/paymentRecovery.server";
 
 /**
@@ -54,7 +55,7 @@ async function idsPassingPaidInventory(pi: any, ids: string[]): Promise<string[]
   // Refund the whole intent once (idempotent) and leave every order in it unpaid.
   try {
     const refund = await getStripe().refunds.create(
-      { payment_intent: pi.id, reverse_transfer: true, refund_application_fee: true, reason: "requested_by_customer",
+      { payment_intent: pi.id, ...((pi as { transfer_data?: { destination?: unknown } | null }).transfer_data?.destination ? { reverse_transfer: true, refund_application_fee: true } : {}), reason: "requested_by_customer",
         metadata: { reason: "inventory_sold_after_reservation_expired", order_ids: ids.join(",") } },
       { idempotencyKey: `refund:late-inventory:${pi.id}` },
     );
@@ -65,7 +66,7 @@ async function idsPassingPaidInventory(pi: any, ids: string[]): Promise<string[]
       .in("id", ids).neq("payment_status", "paid");
     const buyer = pi.metadata?.buyer_id;
     if (buyer) await supabaseAdmin.from("notifications").insert({
-      user_id: buyer, type: "payment_refunded", link: "/orders",
+      user_id: buyer, type: "payment", link: "/orders",
       body: "Your payment arrived after the 24-hour reservation ended and the item had already sold. You have been fully refunded.",
     });
   } catch (e) {
@@ -78,6 +79,16 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
         // Also protect the retained legacy signed endpoint, not just managed webhooks.
         // The only exception is the separate team test copy, which has its own backend and no real-money credential.
         if (event.livemode !== true && !teamTestBackend(process.env)) return Response.json({ received: true, test: true });
+        // Bank payouts on a seller's account (withdrawals). Applied by their own database step, which dedupes each notice
+        // in the same transaction, so a failure here is retried by the provider instead of being marked handled.
+        if (event.type.startsWith("payout.") && (event as { account?: string | null }).account) {
+          try {
+            const { applyPayoutNotice, senderHere } = await import("./withdrawalSender.server");
+            const deps = await senderHere(`notice:${event.id}`);
+            if (!deps) return Response.json({ received: true, ignored: "withdrawal sending is off" });
+            return Response.json({ received: true, withdrawal: (await applyPayoutNotice(event as never, deps)).outcome ?? null });
+          } catch (e) { console.error("withdrawal notice failed", (e as Error).message); return new Response("Withdrawal notice failed; retry required", { status: 500 }); }
+        }
         // Marketplace payment + required accounting + completion marker commit
         // together. Route before the legacy event guard so partially fulfilled
         // older deliveries can recover even when their marker already exists.
@@ -141,10 +152,27 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
             case "account.updated": {
               // Live events only reach this point; the live table and the seller's profile status move together.
               await saveConnectSnapshot(supabaseAdmin as any, "live", event.data.object as any);
+              // Payout control: record what the provider reports now, so a schedule that drifts raises an alert at once.
+              try { const pc = await import("./payoutControl.server"); const deps = await pc.controlHere(); if (deps?.mode === "live") await pc.observeAccountById(deps, (event.data.object as any).id, "notice"); }
+              catch (e) { console.error("payout control observation failed", (e as Error).message); }
+              break;
+            }
+            case "payment_intent.canceled": {
+              await (await import("./liveSmartCheckout.server")).applyHoldCanceledNotice(event.data.object);
               break;
             }
             case "payment_intent.succeeded": {
               const pi: any = event.data.object;
+              if (pi.metadata?.kind === "live_smart_checkout") {
+                // Live Smart Checkout capture: its own verified, repeat-safe settlement. A failure is retried by the provider.
+                try { await (await import("./liveSmartCheckout.server")).applyCaptureNotice(pi, event.id); }
+                catch (e) {
+                  console.error("live checkout capture notice failed", (e as Error).message);
+                  await supabaseAdmin.from("processed_webhook_events").delete().eq("provider", "stripe").eq("event_id", event.id);
+                  return new Response("Capture settlement failed; retry required", { status: 500 });
+                }
+                break;
+              }
               const orderId = pi.metadata?.order_id;
               const orderIdsStr = pi.metadata?.order_ids as string | undefined;
               const tipId = pi.metadata?.tip_id;
@@ -167,7 +195,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                   });
                   await supabaseAdmin.from("notifications").insert({
                     user_id: t.seller_id,
-                    type: "stream_tip",
+                    type: "tip",
                     body: `💸 ${t.buyer_username} sent you a $${Number(t.amount).toFixed(2)} shoutout`,
                     link: `/live/${t.stream_id}`,
                   });
@@ -216,7 +244,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                     });
                     await supabaseAdmin.from("notifications").insert({
                       user_id: sr.seller_id,
-                      type: "stream_promotion",
+                      type: "tip",
                       body: `🔥 ${p.promoter_username} promoted "${sr.title}" for $${Number(p.amount).toFixed(2)}`,
                       link: `/live/${p.stream_id}`,
                     });
@@ -295,8 +323,16 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                 } else if (ids.length > 0) {
                   const { data: paidOrdersForLedger } = await supabaseAdmin
                     .from("orders")
-                    .select("id,commission_amount,tax_cents,tax_jurisdiction,tax_provider,tax_country,tax_state")
+                    .select("id,seller_id,amount,shipping_amount,processing_fee_cents,company_retail,commission_amount,tax_cents,tax_jurisdiction,tax_provider,tax_country,tax_state")
                     .in("id", ids);
+                  // PB Hub company retail: the sale is PullBid Live's own revenue; the staff member is attribution only.
+                  for (const o of ((paidOrdersForLedger ?? []) as any[]).filter((x) => x.company_retail)) {
+                    await (supabaseAdmin as any).rpc("log_platform_revenue", {
+                      _kind: "retail_sale", _amount_cents: Math.round(Number(o.amount || 0) * 100), _buyer_id: md.buyer_id || null,
+                      _order_id: o.id, _stripe_pi: pi.id, _stripe_charge: chargeId || null, _stripe_event: `marketplace:${pi.id}:retail_sale:${o.id}`,
+                      _meta: { division: "pb_hub", posted_by: o.seller_id, shipping_cents: Math.round(Number(o.shipping_amount || 0) * 100), estimated_processing_cents: Number(o.processing_fee_cents || 0) },
+                    });
+                  }
                   for (const o of ((paidOrdersForLedger ?? []) as any[])) {
                     const orderCommissionCents = Math.round(Number(o.commission_amount || 0) * 100);
                     if (orderCommissionCents <= 0) continue;
@@ -321,7 +357,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                     if (taxCents <= 0) continue;
                     await (supabaseAdmin as any).rpc("log_platform_revenue", {
                       _kind: "sales_tax_collected", _amount_cents: taxCents,
-                      _seller_id: md.seller_id || null, _buyer_id: md.buyer_id || null,
+                      _seller_id: o.company_retail ? null : md.seller_id || null, _buyer_id: md.buyer_id || null,
                       _order_id: o.id, _stripe_pi: pi.id, _stripe_charge: chargeId || null,
                       _stripe_event: `${event.id}:tax:${o.id}`,
                       _meta: { jurisdiction: o.tax_jurisdiction, provider: o.tax_provider, country: o.tax_country, state: o.tax_state },
@@ -387,8 +423,6 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
             case "charge.refunded": {
               const charge: any = event.data.object;
               const piId = charge.payment_intent as string | undefined;
-              const refundedAmt = (charge.amount_refunded ?? 0) / 100;
-              const fullyRefunded = !!charge.refunded || refundedAmt >= (charge.amount ?? 0) / 100;
               if (piId && lateRecoveryReleased()) {
                 // A late-payment refund that was still pending is completed only now, on Stripe's confirmation.
                 try {
@@ -404,48 +438,10 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                   );
                 } catch (e) { console.error("payment recovery confirmation failed", piId, e); }
               }
-              if (piId) {
-                const { data: rows } = await supabaseAdmin
-                  .from("orders")
-                  .select("id, buyer_id, seller_id, title")
-                  .eq("stripe_payment_intent_id", piId);
-                if (rows && rows.length > 0) {
-                  await supabaseAdmin.from("orders").update({
-                    payment_status: fullyRefunded ? "refunded" : "partial_refund",
-                    status: fullyRefunded ? "refunded" : "pending",
-                    refunded_amount: refundedAmt,
-                    refunded_at: new Date().toISOString(),
-                  }).eq("stripe_payment_intent_id", piId);
-                  for (const o of rows as any[]) {
-                    await supabaseAdmin.from("notifications").insert([
-                      { user_id: o.buyer_id, type: "refund", body: `💸 Refund issued for "${o.title}" ($${refundedAmt.toFixed(2)}).`, link: "/orders" },
-                      { user_id: o.seller_id, type: "refund", body: `↩️ Refund issued on "${o.title}" ($${refundedAmt.toFixed(2)}).`, link: "/store" },
-                    ]);
-                    // Phase 11: refund risk signal.
-                    try {
-                      await (supabaseAdmin.rpc as any)("record_buyer_risk_signal", {
-                        _user_id: o.buyer_id,
-                        _kind: "refund_requested",
-                        _ref_table: "orders",
-                        _ref_id: o.id,
-                        _seller_id: o.seller_id,
-                        _metadata: { amount: refundedAmt, fully_refunded: fullyRefunded },
-                      });
-                    } catch (e) { console.error("risk signal refund", e); }
-                  }
-                }
-              }
-              // Log refund as negative revenue (loss to platform side of fee book)
+              // Each order is updated from its own confirmed refunds; siblings paid in the same payment are left alone.
               try {
-                await (supabaseAdmin as any).rpc("log_platform_revenue", {
-                  _kind: "refund_loss",
-                  _amount_cents: -Math.round(refundedAmt * 100),
-                  _stripe_pi: piId || null,
-                  _stripe_charge: charge.id || null,
-                  _stripe_event: event.id,
-                  _meta: { fully_refunded: fullyRefunded },
-                });
-              } catch (e) { console.error("refund revenue log failed", e); }
+                await applyRefundNotice(getStripe() as unknown as OrderRefundStripe, supabaseAdmin as any, charge);
+              } catch (e) { console.error("refund notice could not be applied", piId, e); throw e; }
               break;
             }
             case "charge.dispute.created":
@@ -459,11 +455,15 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
               // Find the linked order (if any) via payment_intent
               let order: any = null;
               if (piId) {
-                const { data: oRows } = await supabaseAdmin
+                // A failed read must not look like "no order": the provider retries a failed notice, and a chargeback
+                // that is acknowledged without its order would leave the sale unheld and the seller untold.
+                const { data: oRows, error: orderReadError } = await supabaseAdmin
                   .from("orders")
-                  .select("id, buyer_id, buyer_username, seller_id, title")
+                  .select("id, buyer_id, seller_id, title")
                   .eq("stripe_payment_intent_id", piId)
+                  .order("created_at", { ascending: true })
                   .limit(1);
+                if (orderReadError) throw new Error(`chargeback order lookup failed: ${orderReadError.message}`);
                 order = oRows?.[0] ?? null;
               }
               // Map Stripe dispute status -> internal dispute status
@@ -495,7 +495,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                   amount_cents: amountCents,
                   order_id: order?.id ?? null,
                   reporter_id: reporterId,
-                  reporter_username: order?.buyer_username ?? "stripe",
+                  reporter_username: "stripe",
                   reported_user_id: order?.seller_id ?? null,
                   reason: `stripe_chargeback:${d.reason ?? "unknown"}`,
                   description: `Stripe chargeback (${stripeStatus}) for $${(amountCents / 100).toFixed(2)}. Reason: ${d.reason ?? "n/a"}.`,
@@ -510,12 +510,16 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
 
               // Sync order payment_status
               if (order) {
-                await supabaseAdmin
+                // Won (or withdrawn by the bank): the sale stands again. Holds are released only by the dispute workflow.
+                const kept = ["won", "warning_closed"].includes(stripeStatus);
+                const { error: orderWriteError } = await supabaseAdmin
                   .from("orders")
                   .update({
-                    payment_status: stripeStatus === "lost" ? "chargeback_lost" : "disputed",
+                    payment_status: stripeStatus === "lost" ? "chargeback_lost" : kept ? "paid" : "disputed",
                   })
-                  .eq("id", order.id);
+                  .eq("id", order.id)
+                  .in("payment_status", kept ? ["disputed"] : ["paid", "disputed", "chargeback_lost"]);
+                if (orderWriteError) throw new Error(`chargeback order update failed: ${orderWriteError.message}`);
 
                 if (event.type === "charge.dispute.created") {
                   await supabaseAdmin.from("notifications").insert([
@@ -555,6 +559,11 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
           }
         } catch (err) {
           console.error("Webhook handler error:", err);
+          // A chargeback notice that could not be applied must be retried by the provider, not skipped as "already
+          // handled". Its steps are replay-safe (the case is keyed by the provider's dispute id and event time).
+          if (event.type.startsWith("charge.dispute.")) {
+            await supabaseAdmin.from("processed_webhook_events").delete().eq("provider", "stripe").eq("event_id", event.id);
+          }
           return new Response("Handler error", { status: 500 });
         }
 

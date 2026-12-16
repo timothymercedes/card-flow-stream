@@ -14,10 +14,10 @@ export const getMyStoreDesign = createServerFn({ method: 'GET' })
 /** Saves a private draft or publishes it. The store is always the caller's own; no seller id is accepted. */
 export const saveStoreDesign = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ draft: z.record(z.string(), z.unknown()), publish: z.boolean() }).strict().parse(d))
+  .inputValidator((d: unknown) => z.object({ draft: z.record(z.string(), z.unknown()), publish: z.boolean(), announce: z.boolean().optional() }).strict().parse(d))
   .handler(async ({ data, context }) => {
     if (!context.userId) throw new Error('Sign in to customize your own store.');
-    return writeStoreDesign(context.supabase, context.userId, data.draft, data.publish);
+    return writeStoreDesign(context.supabase, context.userId, data.draft, data.publish, data.announce === true);
   });
 
 /** Discards the private draft and keeps what shoppers see. */

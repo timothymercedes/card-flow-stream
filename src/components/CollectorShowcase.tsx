@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
@@ -93,7 +94,7 @@ export function CollectorShowcase({ userId, editable = true }: { userId: string;
           <div key={i} className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
             {card ? (
               <>
-                {card.image_url ? <img src={card.image_url} alt={card.name} className="h-full w-full object-cover" loading="lazy" /> : (
+                {card.image_url ? <StorageImage src={card.image_url} alt={card.name} className="h-full w-full object-cover" loading="lazy" /> : (
                   <div className="flex h-full w-full items-center justify-center p-1 text-center text-[8px] text-muted-foreground">{card.name}</div>
                 )}
                 {editable && (
@@ -178,7 +179,7 @@ function ShowcasePicker({ open, onOpenChange, userId, current, onChanged }: {
                 onClick={() => (on ? remove(card) : add(card))}
                 className={`relative aspect-[3/4] overflow-hidden rounded-lg bg-muted ring-2 ${on ? "ring-primary" : "ring-transparent"}`}
               >
-                {card.image_url ? <img src={card.image_url} alt={card.name} className="h-full w-full object-cover" loading="lazy" /> : (
+                {card.image_url ? <StorageImage src={card.image_url} alt={card.name} className="h-full w-full object-cover" loading="lazy" /> : (
                   <div className="flex h-full w-full items-center justify-center p-1 text-center text-[9px] text-muted-foreground">{card.name}</div>
                 )}
                 {on && <span className="absolute right-1 top-1 rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">✓</span>}

@@ -1,0 +1,4 @@
+PASS  fixture: $50.00 is available to withdraw
+REPRODUCED sequential: two $50.00 requests against $50.00 -> accepted True, True; in progress $100.00
+REPRODUCED parallel: 8 simultaneous $40.00 requests against $50.00 -> accepted 8; in progress $320.00
+PASS  the fault exists before the repair (requests exceed the balance)

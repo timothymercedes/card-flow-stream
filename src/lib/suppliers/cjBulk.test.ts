@@ -9,12 +9,13 @@ describe("CJ bulk scan rules", () => {
   it("reconciles committed imports without counting duplicate retries as discoveries", () => {
     expect(reconciledCounts({ discovered: 12, eligible: 8, imported: 8, rejected: { duplicate: 2, no_us_shipping: 2 } }, 9)).toEqual({ discovered: 11, eligible: 9, imported: 9, rejected: { no_us_shipping: 2 } });
   });
-  it("every imported option clears the $2 minimum net profit", () => {
-    for (const cost of [10, 66, 250, 999, 4200]) { const p = priceOption(cost, 485, rule); if (!p.belowFloor) expect(p.breakdown.netProfitCents).toBeGreaterThanOrEqual(200); }
+  it("every imported option clears the $3 minimum net profit", () => {
+    for (const cost of [10, 66, 250, 999, 4200]) { const p = priceOption(cost, 485, rule); expect(p.belowFloor).toBe(false); expect(p.breakdown.netProfitCents).toBeGreaterThanOrEqual(300); }
   });
-  it("flags an option whose net profit is under $2", () => {
+  it("raises a zero-floor configured price to the required $3 net profit", () => {
     const p = priceOption(500, 300, { ...(rule as object), min_profit_cents: 0, markup_percent: 0 } as never);
-    expect(p.belowFloor).toBe(true);
+    expect(p.belowFloor).toBe(false);
+    expect(p.profitCents).toBeGreaterThanOrEqual(300);
   });
   it("skips out-of-stock options and ships from the US warehouse when it has stock", () => {
     const r = pickOptions([{ vid: "a", costCents: 100, stockUS: 0, stockOther: 0 }, { vid: "b", costCents: 300, stockUS: 5, stockOther: 9 }, { vid: "c", costCents: 200, stockUS: 0, stockOther: 4 }]);

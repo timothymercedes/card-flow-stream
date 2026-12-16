@@ -18,6 +18,7 @@ import { normalizeAuthEmail, safeAuthReturnTo, signupNextStep } from "@/lib/auth
 import { captchaGate, captchaServerVerdict, captchaSubmission, isCaptchaRefusal, type CaptchaStatus } from "@/lib/captchaGate";
 import { Button } from "@/components/ui/button";
 import { AdministrationBrand, AdministrationFavicon } from '@/components/admin/AdministrationBrand';
+import { signInWithIdentifier, resetPasswordForIdentifier } from '@/lib/authIdentifier.functions';
 
 export const Route = createFileRoute("/auth")({
   component: Auth,
@@ -92,7 +93,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   }, []);
 
   /** ok:false stops the submit. token is set only when the sign-in service must receive it. */
-  async function ensureCaptcha(action: string): Promise<{ ok: boolean; token: string | null }> {
+  async function ensureCaptcha(action: string, serverVerifies = false): Promise<{ ok: boolean; token: string | null }> {
     // The verification key only works on pullbidlive.com, so localhost and recognized
     // Lovable preview hosts have no check. Everywhere else it must be completed.
     const gateNow = captchaGate({ previewHost: isPreviewHost(), status: captchaStatus, hasToken: !!captchaToken });
@@ -100,6 +101,8 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     if (plan.step === "blocked") { toast.error("The security check didn't finish. Tap “Retry security check” and try again."); return { ok: false, token: null }; }
     if (plan.step === "wait") { toast.error("Please wait for the security check to finish"); return { ok: false, token: null }; }
     if (!plan.preVerify) return { ok: true, token: plan.sendToken };
+    // The reset handler verifies the unused token itself, so a direct call cannot skip the check.
+    if (serverVerifies) return { ok: true, token: captchaToken };
     let result: { success: boolean; error?: string } | null = null;
     try { result = await verifyTurnstile({ data: { token: captchaToken ?? "", action } }); } catch { result = null; }
     if (captchaServerVerdict(result) === "pass") return { ok: true, token: null };
@@ -145,7 +148,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     setLoading(true);
     try {
       if (!window.PublicKeyCredential) throw new Error("Passkeys aren't supported in this browser");
-      const { options, challengeKey } = await startPasskeyLogin({ data: { username: username || undefined } });
+      const { options, challengeKey } = await startPasskeyLogin({ data: { username: mode === 'signin' && !email.includes('@') ? email.replace(/^@/, '') || undefined : username || undefined } });
       const cred = await startAuthentication({ optionsJSON: options as any });
       const res = await finishPasskeyLogin({ data: { response: cred, challengeKey } });
       const { error } = await supabase.auth.verifyOtp({
@@ -162,34 +165,20 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (mode === "forgot") {
-      const resetEmail = normalizeAuthEmail(email);
-      if (!resetEmail) return toast.error("Enter your email address");
-      setEmail(resetEmail);
-      const check = await ensureCaptcha("password_reset");
+      if (!email.trim()) return toast.error("Enter your email or username");
+      const check = await ensureCaptcha("password_reset", true);
       if (!check.ok) return;
       setLoading(true);
-      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
-        redirectTo: window.location.origin + "/reset-password",
-        ...(check.token ? { captchaToken: check.token } : {}),
-      });
-      setLoading(false);
-      refreshCaptcha();
-      if (error && isCaptchaRefusal(error.message)) {
-        toast.error("The security check couldn't be confirmed. Please try again.");
-        return;
+      try {
+        await resetPasswordForIdentifier({ data: { identifier: email, redirectTo: window.location.origin + "/reset-password", ...(check.token ? { captchaToken: check.token } : {}) } });
+        setResetSent(true);
+        toast.success("If an account exists for that email or username, a reset link is on its way.");
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "The reset link could not be sent. Please try again.");
+      } finally {
+        setLoading(false);
+        refreshCaptcha();
       }
-      // Rate-limit is the only error worth surfacing. For "user not found" Supabase
-      // returns no error (privacy-preserving), so we always show success otherwise.
-      if (error && /rate|too many|limit/i.test(error.message)) {
-        toast.error("Too many attempts. Please wait a minute and try again.");
-        return;
-      }
-      if (error && !/not found|no user/i.test(error.message)) {
-        toast.error(error.message);
-        return;
-      }
-      setResetSent(true);
-      toast.success("If an account exists for that email, a reset link is on its way.");
       return;
     }
     if (mode === "signup") {
@@ -206,12 +195,9 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
     if (!check.ok) return;
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: normalizeAuthEmail(email), password,
-        ...(check.token ? { options: { captchaToken: check.token } } : {}),
-      });
+      const result = await signInWithIdentifier({ data: { identifier: email, password, ...(check.token ? { captchaToken: check.token } : {}) } });
       refreshCaptcha();
-      if (error && isCaptchaRefusal(error.message)) throw new Error("The security check couldn't be confirmed. Please try again.");
+      const { error } = await supabase.auth.setSession({ access_token: result.accessToken, refresh_token: result.refreshToken });
       if (error) throw error;
       window.location.replace(returnTo);
     } catch (error) {
@@ -283,7 +269,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       )}
       <div className="mb-6 text-center">
         {administration ? <><AdministrationBrand large /><h1 className="mt-6 text-xl font-semibold">Authorized Personnel Only</h1></> : <img src={logo} alt="PullBid Live" {...BRAND_LOGO_SIZE} className="mx-auto mb-2 h-28 w-auto object-contain sm:h-36" />}
-        <p className="mt-3 text-sm text-muted-foreground">{administration ? 'Owner & Admin Control Center' : mode === "signin" ? "Welcome back" : "Create your account"}</p>
+        <p className="mt-3 text-sm text-muted-foreground">{administration ? 'Owner & Admin Control Center' : mode === "signin" ? "Welcome back · sign in with email or @username" : mode === 'forgot' ? 'Recover your account' : "Create your account"}</p>
       </div>
       {confirmationSent ? (
         <section className="space-y-3 text-center" aria-live="polite">
@@ -302,9 +288,9 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
             )}
           </div>
         )}
-        <input type="email" aria-label="Email" autoComplete="email" className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} aria-label={mode === 'signup' ? 'Email' : 'Email or username'} autoComplete={mode === 'signup' ? 'email' : 'username'} enterKeyHint="next" className="min-h-12 w-full rounded-xl border border-border/70 bg-input px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring md:text-sm" placeholder={mode === 'signup' ? 'Email' : mode === 'forgot' ? 'Email or @username' : 'Email or @username'} value={email} onChange={(e) => setEmail(e.target.value)} required />
         {mode !== "forgot" && (
-          <input type="password" aria-label="Password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+          <input type="password" aria-label="Password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} enterKeyHint="go" className="min-h-12 w-full rounded-xl border border-border/70 bg-input px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring md:text-sm" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
         )}
         {mode === "signup" && (
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -330,7 +316,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
         )}
         {mode === "forgot" && !resetSent && (
           <p className="text-center text-[12px] text-muted-foreground">
-            Enter your account email and we'll send a secure password reset link.
+            Enter your account email or @username and we'll send a secure password reset link.
             If you joined with Google or Apple, there is no password to reset — use those buttons below instead.
           </p>
         )}
@@ -338,8 +324,8 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
           <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-[12px] text-foreground">
             <p className="font-semibold text-primary">Check your inbox</p>
             <p className="mt-1 text-muted-foreground">
-              If an account exists for <strong>{email}</strong>, you'll receive a
-              reset link within a few minutes. Be sure to check your spam or
+              If an account exists for <strong>{email}</strong>, its registered email will receive a
+              reset link within a few minutes. Be sure to check the spam or
               promotions folder. The link expires after 1 hour.
             </p>
             <p className="mt-1 text-muted-foreground">

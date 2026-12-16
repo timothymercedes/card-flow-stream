@@ -1,3 +1,4 @@
+import { announceEventFn } from "@/lib/eventEmail.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -70,6 +71,7 @@ function ResetPassword() {
       return toast.error(msg);
     }
     clearRecoveryLink();
+    void announceEventFn({ data: { event: "password_changed" } }).catch(() => {});
     toast.success("Password updated");
     nav({ to: "/" });
   }

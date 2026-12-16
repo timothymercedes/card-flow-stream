@@ -1,3 +1,6 @@
+import { announceEventFn } from "@/lib/eventEmail.functions";
+import { recordMediaReference } from '@/lib/storageMedia';
+import { StorageImage } from '@/components/StorageMedia';
 import { StaffCodeGate } from "@/components/security/StaffCodeGate";
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
 import { ManagementDashboard } from "@/components/admin/ManagementDashboard";
@@ -30,6 +33,7 @@ import { BuyerRiskQueue } from "@/components/admin/BuyerRiskQueue";
 import { AdminUserSearch } from "@/components/admin/AdminUserSearch";
 import { AdminReportsQueue } from "@/components/admin/AdminReportsQueue";
 import { AdminDisputesQueue } from "@/components/admin/AdminDisputesQueue";
+import { AdminAppealsQueue } from "@/components/admin/AdminAppealsQueue";
 import { AdminEvidenceQueue } from "@/components/admin/AdminEvidenceQueue";
 import { AdminAuditLog } from "@/components/admin/AdminAuditLog";
 import { AdminRetainedContent } from "@/components/admin/AdminRetainedContent";
@@ -130,7 +134,9 @@ function Admin() {
   const isAdmin = isOwner || myRoles.includes("admin");
   const isStaff = isAdmin || myRoles.includes("moderator") || myRoles.includes("support");
   const [mfaOk, setMfaOk] = useState(false);
+  const [staffUnlocked, setStaffUnlocked] = useState(false);
   const canViewAdmin = isStaff && mfaOk;
+  const dataEnabled = canViewAdmin && staffUnlocked;
   const tier = staffTier(myRoles);
   const can = (t: string) => canOpenStaffTab(myRoles, t);
   // The address decides what is on screen: no workspace chosen means the Dashboard; a workspace the role may not open is never shown.
@@ -181,7 +187,7 @@ function Admin() {
     setRolesListState("ready");
   }
 
-  useEffect(() => { if (canViewAdmin) loadAll(); }, [canViewAdmin]);
+  useEffect(() => { if (dataEnabled) loadAll(); }, [dataEnabled]);
   async function loadCounts() {
     const c = (q: any) => q.then((r: any) => r.count || 0);
     const [orders, issues, users, roles, susp, names, stores, modReports, tutorials, beta] = await Promise.all([
@@ -198,7 +204,7 @@ function Admin() {
     ]);
     setCounts({ orders, issues, users, roles, susp, names: names + stores, modReports, tutorials, beta });
   }
-  useEffect(() => { if (canViewAdmin) void loadCounts(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [canViewAdmin]);
+  useEffect(() => { if (dataEnabled) void loadCounts(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dataEnabled]);
   async function loadNameChanges() {
     const [{ data: u }, { data: st }] = await Promise.all([
       supabase.from("username_history").select("*").order("changed_at", { ascending: false }).limit(200),
@@ -216,7 +222,7 @@ function Admin() {
     }
     setNameChanges(rows);
   }
-  useEffect(() => { if (canViewAdmin && tab === "names") void loadNameChanges(); }, [canViewAdmin, tab]);
+  useEffect(() => { if (dataEnabled && tab === "names") void loadNameChanges(); }, [dataEnabled, tab]);
   const refreshSupport = async () => {
     const { count } = await supabase
       .from("support_tickets")
@@ -224,8 +230,8 @@ function Admin() {
       .in("status", ["open", "pending"]);
     setOpenSupport(count || 0);
   };
-  useEffect(() => { if (canViewAdmin) refreshSupport(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [canViewAdmin]);
-  useRealtimeChannel({ name: "admin-support-count", enabled: canViewAdmin }, (ch) =>
+  useEffect(() => { if (dataEnabled) refreshSupport(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dataEnabled]);
+  useRealtimeChannel({ name: "admin-support-count", enabled: dataEnabled }, (ch) =>
     ch.on("postgres_changes" as any, { event: "*", schema: "public", table: "support_tickets" } as any, () => refreshSupport()));
 
   const refreshVerif = async () => {
@@ -235,20 +241,20 @@ function Admin() {
       .in("verification_status", ["pending", "reverify_required"]);
     setPendingVerifications(count || 0);
   };
-  useEffect(() => { if (canViewAdmin) refreshVerif(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [canViewAdmin]);
-  useRealtimeChannel({ name: "admin-verif-count", enabled: canViewAdmin }, (ch) =>
+  useEffect(() => { if (dataEnabled) refreshVerif(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [dataEnabled]);
+  useRealtimeChannel({ name: "admin-verif-count", enabled: dataEnabled }, (ch) =>
     ch.on("postgres_changes" as any, { event: "*", schema: "public", table: "profiles" } as any, () => refreshVerif()));
-  useEffect(() => { if (isAdmin && tab === "roles") loadRoles(); }, [isAdmin, tab]);
-  useEffect(() => { if (canViewAdmin && tab === "orders") loadOrders(); }, [canViewAdmin, tab, orderFilter, orderSearch]);
+  useEffect(() => { if (dataEnabled && isAdmin && tab === "roles") loadRoles(); }, [dataEnabled, isAdmin, tab]);
+  useEffect(() => { if (dataEnabled && tab === "orders") loadOrders(); }, [dataEnabled, tab, orderFilter, orderSearch]);
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!dataEnabled || !isAdmin) return;
     (supabase.rpc as any)("admin_get_signup_stats").then(({ data }: any) => {
       if (data && data[0]) setSignupStats(data[0]);
     });
     (supabase.rpc as any)("admin_list_recent_signups", { _limit: 50 }).then(({ data }: any) => {
       setRecentSignups((data as any[]) || []);
     });
-  }, [isAdmin]);
+  }, [dataEnabled, isAdmin]);
 
   
   async function loadOrders() {
@@ -330,6 +336,7 @@ function Admin() {
         const summary = window.prompt(`Initial decision (${plan.outcome.replace(/_/g, " ")}). Explain it to both parties (20+ characters). Both sides keep their appeal rights.`) || "";
         if (!summary) return;
         ({ error } = await rpc("record_initial_dispute_decision", { p_dispute_id: id, p_outcome: plan.outcome, p_summary: summary }));
+        if (!error) void announceEventFn({ data: { event: "dispute_decision", disputeId: id } }).catch(() => {});
         if (!error) ({ error } = await rpc("set_dispute_review_stage", { p_dispute_id: id, p_stage: plan.stage, p_note: null, p_rebook_order_id: null }));
       } else if (plan.kind === "stage") {
         ({ error } = await rpc("set_dispute_review_stage", { p_dispute_id: id, p_stage: plan.stage, p_note: null, p_rebook_order_id: null }));
@@ -439,7 +446,7 @@ function Admin() {
   );
 
   return (
-    <AppShell><StaffCodeGate>
+    <AppShell><StaffCodeGate onUnlockedChange={setStaffUnlocked}>
       <div className="mx-auto max-w-7xl space-y-4 px-4 py-4 lg:px-8">
         {!shownTab && <ManagementDashboard roles={myRoles} openReports={reports.filter(r => r.status === "open").length} openSupport={openSupport} openDisputes={disputes.filter(d => d.status === "open").length}
           pendingVerifications={pendingVerifications} counts={counts} signups={signupStats} />}
@@ -578,7 +585,7 @@ function Admin() {
             {orders.map((o) => (
               <div key={o.id} className="pb-panel p-3">
                 <div className="flex items-start gap-3">
-                  {o.item_image_url && <img src={o.item_image_url} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />}
+                  {o.item_image_url && <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       {o.order_number && (
@@ -646,7 +653,7 @@ function Admin() {
                 <div className="space-y-2">
                   {recentSignups.map((u) => (
                     <div key={u.id} className="flex items-center gap-2 pb-panel p-2.5">
-                      {u.avatar_url ? <img src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" /> : <div className="h-8 w-8 rounded-full bg-muted" />}
+                      {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" /> : <div className="h-8 w-8 rounded-full bg-muted" />}
                       <div className="min-w-0 flex-1">
                         <Link to="/@{$username}" params={{ username: u.username }} className="block truncate text-xs font-bold hover:text-primary">@{u.username}</Link>
                         <p className="text-[10px] text-muted-foreground">
@@ -665,7 +672,7 @@ function Admin() {
               return (
                 <div key={u.id} className="pb-panel p-3">
                   <div className="flex items-center gap-2">
-                    {u.avatar_url && <img src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" />}
+                    {u.avatar_url && <StorageImage src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" />}
                     <div className="min-w-0 flex-1">
                       <Link to="/@{$username}" params={{ username: u.username }} className="block truncate text-xs font-bold hover:text-primary">@{u.username}</Link>
                       <p className="text-[10px] text-muted-foreground">
@@ -831,7 +838,7 @@ function Admin() {
         {tab === "fraud_security" && isAdmin && <FraudSecurityCenter />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch />}
         {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue />}
-        {tab === "mod_disputes" && isAdmin && <AdminDisputesQueue />}
+        {tab === "mod_disputes" && isAdmin && <><AdminAppealsQueue /><AdminDisputesQueue /></>}
         {tab === "evidence" && isAdmin && <AdminEvidenceQueue />}
         {tab === "mod_audit" && isAdmin && <AdminAuditLog />}
         {tab === "mod_content" && isAdmin && <AdminRetainedContent />}

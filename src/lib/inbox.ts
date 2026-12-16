@@ -34,7 +34,7 @@ export async function loadInbox(me: string): Promise<Inbox> {
   for (const r of pending) {
     if (r.sender_id === me) continue;
     if (!requestState(r, me, mutual.has(r.sender_id)).acceptNow) { requests.push(r); continue; }
-    const { error } = await supabase.from("message_requests").update({ status: "accepted" }).eq("id", r.id);
+    const { error } = await (supabase.rpc as any)("accept_message_request", { _request: r.id });
     if (error) requests.push(r); else r.status = "accepted";
   }
   requests.sort((a, b) => String(b.last_request_at).localeCompare(String(a.last_request_at)));
@@ -59,6 +59,12 @@ export async function loadInbox(me: string): Promise<Inbox> {
     if (!map.has(other)) map.set(other, m);
     const lastRead = settingsBy.get(other)?.last_read_at;
     if (m.recipient_id === me && !m.read && !m.deleted_at && (!lastRead || m.created_at > lastRead)) unread.set(other, (unread.get(other) || 0) + 1);
+  }
+  // An accepted conversation always stays in Chats, even before anyone writes in it.
+  for (const r of reqRows) {
+    if (r.status !== "accepted") continue;
+    const other = r.sender_id === me ? r.recipient_id : r.sender_id;
+    if (!map.has(other)) map.set(other, { sender_id: r.sender_id, recipient_id: r.recipient_id, content: r.request_message || "Say hello", created_at: r.last_request_at ?? r.created_at });
   }
   // A request sent from Compose with no message yet still shows, so it is never lost.
   for (const [rid, r] of waiting) if (!map.has(rid)) map.set(rid, { sender_id: me, recipient_id: rid, content: r.request_message || (mutual.has(rid) ? "Say hello" : "Message request sent"), created_at: r.last_request_at });

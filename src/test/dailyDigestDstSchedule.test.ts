@@ -13,7 +13,6 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 vi.mock("@/lib/email-templates/send-email", () => ({ sendTemplateEmail: async () => { effects.calls.push("email"); } }));
 vi.mock("@/lib/email-templates/registry", () => ({ TEMPLATES: {} }));
-vi.mock("@/server/email.server", () => ({ sendEmail: async () => { effects.calls.push("email"); } }));
 vi.mock("@/server/push.server", () => ({ sendPushToUsers: async () => { effects.calls.push("push"); } }));
 
 const BODY = { timeZone: "America/New_York", localHour: 9 };

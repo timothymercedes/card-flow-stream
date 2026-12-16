@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -268,7 +269,7 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
                 <div className="flex flex-wrap gap-2">
                   {active.attachments.map((url, i) => (
                     <a key={i} href={url} target="_blank" rel="noreferrer" className="rounded border border-border p-1">
-                      <img src={url} alt={`attachment-${i}`} className="h-20 w-20 rounded object-cover" />
+                      <StorageImage src={url} alt={`attachment-${i}`} className="h-20 w-20 rounded object-cover" />
                     </a>
                   ))}
                 </div>

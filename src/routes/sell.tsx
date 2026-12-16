@@ -1,8 +1,11 @@
+import { sellerConnectReady } from "@/lib/connectStatus";
+import { getMyConnectStatus } from "@/lib/stripe-connect.functions";
+import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
 import { Tag as HeroIcon } from "lucide-react";
 import { CameraCheck } from "@/components/CameraCheck";
 import { createShow } from "@/lib/liveCreate";
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link, useHydrated } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
@@ -27,7 +30,7 @@ import { MarketplaceProductDetails } from "@/components/MarketplaceProductDetail
 import { validateProductDetails, type ProductDetails } from "@/lib/marketplaceDepartments";
 import { validateListingImage } from "@/lib/listingDisplay";
 import { useComposerDraft } from "@/hooks/useComposerDraft";
-import { tx } from "@/lib/phase2Text";
+import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { isEmptyListingDraft, listingDraftFields } from "@/lib/composerDrafts";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -96,6 +99,8 @@ function priceFor(cond: Condition, base: number, cp: ConditionPrices | null | un
 }
 
 function Sell() {
+  useTxLanguage();
+  const hydrated = useHydrated();
   const { user, profile } = useAuth();
   const tutorial = useTutorialMode();
   const nav = useNavigate();
@@ -113,6 +118,7 @@ function Sell() {
     void nav({ to: "/listings/new", replace: true });
   }, [user?.id, createIntent, nav]);
   const [sellerStatus, setSellerStatus] = useState<string | null>(null);
+  const [sellerCheckedFor, setSellerCheckedFor] = useState<string | null>(null);
   const [stripeReady, setStripeReady] = useState<boolean | null>(null);
   const [shopName, setShopName] = useState<string | null | undefined>(undefined);
 
@@ -211,6 +217,7 @@ function Sell() {
     return () => { active = false; };
   }, [user?.id, enableTrades]);
 
+  const readConnectStatus = useServerFn(getMyConnectStatus);
   // Load seller status
   useEffect(() => {
     if (tutorial) {
@@ -219,26 +226,19 @@ function Sell() {
       setShopName("Demo Card Shop");
       return;
     }
-    if (user && sellerStatus === null) {
-      supabase
-        .from("profiles")
-        .select("seller_status, shop_name")
-        .eq("id", user.id)
-        .maybeSingle()
-        .then(({ data }) => {
-          setSellerStatus((data as any)?.seller_status || "none");
-          setShopName((data as any)?.shop_name ?? null);
-        });
+    let active = true;
+    setSellerStatus(null); setStripeReady(null); setShopName(null); setSellerCheckedFor(null);
+    if (user) {
+      void supabase.from("profiles").select("seller_status, shop_name").eq("id", user.id).maybeSingle().then(({ data }) => {
+        if (!active) return;
+        setSellerCheckedFor(user.id);
+        setSellerStatus((data as any)?.seller_status || "none");
+        setShopName((data as any)?.shop_name ?? null);
+      });
+      void readConnectStatus().then((status) => { if (active) setStripeReady(sellerConnectReady(status)); }).catch(() => { if (active) setStripeReady(false); });
     }
-    if (user && stripeReady === null) {
-      supabase
-        .from("stripe_accounts" as any)
-        .select("charges_enabled")
-        .eq("seller_id", user.id)
-        .maybeSingle()
-        .then(({ data }) => setStripeReady(!!(data as any)?.charges_enabled));
-    }
-  }, [user, sellerStatus, stripeReady, tutorial]);
+    return () => { active = false; };
+  }, [user?.id, tutorial, readConnectStatus]);
 
   // 🆕 Re-price the listing whenever the seller changes Condition (NM/LP/MP/Damaged).
   useEffect(() => {
@@ -253,39 +253,43 @@ function Sell() {
   const gateStripeReady = tutorial ? true : stripeReady;
   const gateShopName = tutorial ? "Demo Card Shop" : shopName;
 
+  if (!hydrated) return <p role="status" lang="en" className="p-8 text-center">Loading seller center…</p>;
+
   if (!user)
     return (
       <AppShell>
         <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
-          <h1 className="text-xl font-bold">Live Auction</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Host a live show, sell items and take real-time bids. Sign in to get started.</p>
-          <p className="mt-1 text-xs text-muted-foreground">Just want to watch? <Link to="/live" className="font-semibold text-primary underline">See live shows</Link></p>
+          <h1 className="text-xl font-bold">{tx("Live Auction")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{tx("Host a live show, sell items and take real-time bids. Sign in to get started.")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{tx("Just want to watch?")} <Link to="/live" className="font-semibold text-primary underline">{tx("See live shows")}</Link></p>
           <Link
             to="/auth"
             search={{ returnTo: "/sell" }}
             className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
           >
-            Sign In
+            {tx("Sign In")}
           </Link>
         </div>
       </AppShell>
     );
 
+  if (!tutorial && (sellerCheckedFor !== user.id || sellerStatus === null || stripeReady === null)) return <AppShell><p role="status" className="p-8 text-center">{tx("Checking seller readiness…")}</p></AppShell>;
+
   if (gateSellerStatus && gateSellerStatus !== "approved")
     return (
       <AppShell>
         <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
-          <h1 className="text-xl font-bold">Seller application required</h1>
+          <h1 className="text-xl font-bold">{tx("Seller application required")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {gateSellerStatus === "pending"
-              ? "Your application is awaiting admin approval."
-              : "Apply to sell from your profile (verified ID + mailing address required)."}
+              ? tx("Your application is awaiting admin approval.")
+              : tx("Apply to sell from your profile after adding your mailing address. Identity verification is handled by Stripe Connect during payout setup.")}
           </p>
           <Link
             to="/profile"
             className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
           >
-            Go to Profile
+            {tx("Go to Profile")}
           </Link>
         </div>
       </AppShell>
@@ -295,16 +299,15 @@ function Sell() {
     return (
       <AppShell>
         <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
-          <h1 className="text-xl font-bold">Connect payouts to start selling</h1>
+          <h1 className="text-xl font-bold">{tx("Connect payouts to start selling")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            You need to connect your Stripe account to receive payments before you can list or go
-            live.
+            {tx("You need to connect your Stripe account to receive payments before you can list or go live.")}
           </p>
           <Link
             to="/payouts"
             className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
           >
-            Connect Stripe
+            {tx("Connect Stripe")}
           </Link>
         </div>
       </AppShell>
@@ -314,16 +317,15 @@ function Sell() {
     return (
       <AppShell>
         <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
-          <h1 className="text-xl font-bold">Claim your shop name</h1>
+          <h1 className="text-xl font-bold">{tx("Claim your shop name")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Pick a unique shop name so buyers know who they're purchasing from. You can do this in
-            your profile.
+            {tx("Pick a unique shop name so buyers know who they're purchasing from. You can do this in your profile.")}
           </p>
           <Link
             to="/profile"
             className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground"
           >
-            Go to Profile
+            {tx("Go to Profile")}
           </Link>
         </div>
       </AppShell>
@@ -335,16 +337,16 @@ function Sell() {
   }
 
   async function startLive() {
-    if (!user) return toast.error("Sign in to start a live show");
-    if (!streamTitle.trim()) return toast.error("Add a title");
-    if (!tcgTags.length) return toast.error("Pick at least one TCG tag");
+    if (!user) return toast.error(tx("Sign in to start a live show"));
+    if (!streamTitle.trim()) return toast.error(tx("Add a title"));
+    if (!tcgTags.length) return toast.error(tx("Pick at least one TCG tag"));
     if (!mayStartShow({ externalEncoder: useObs, isFlex: false, acknowledged: obsEvidenceAck })) return toast.error(OBS_EVIDENCE_BLOCKED);
     const isScheduled = !!scheduledFor;
     let scheduledIso: string | null = null;
     if (isScheduled) {
       const d = new Date(scheduledFor);
-      if (isNaN(d.getTime())) return toast.error("Pick a valid date/time");
-      if (d.getTime() < Date.now() - 60_000) return toast.error("Scheduled time must be in the future");
+      if (isNaN(d.getTime())) return toast.error(tx("Pick a valid date/time"));
+      if (d.getTime() < Date.now() - 60_000) return toast.error(tx("Scheduled time must be in the future"));
       scheduledIso = d.toISOString();
     }
     const cameraHandoffStreams: StudioCameraHandoff[] = [];
@@ -395,7 +397,7 @@ function Sell() {
       .maybeSingle();
     if (openStreamError) {
       releaseStudioCameraStreams(cameraHandoffStreams);
-      return toast.error("Could not check for an existing stream. No new stream was created.");
+      return toast.error(tx("Could not check for an existing stream. No new stream was created."));
     }
     if (openStream) {
       releaseStudioCameraStreams(cameraHandoffStreams);
@@ -479,7 +481,14 @@ function Sell() {
     }
     if (cf) {
       const credentials = privateCredentialRow(data.id, cf);
-      const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(useObs ? obsCredentialRow(data.id, credentials) : credentials).select('stream_id').single();
+      const credentialRow = useObs ? obsCredentialRow(data.id, credentials) : credentials;
+      const { error: credentialError } = await supabase.from("live_stream_credentials").insert({
+        stream_id: credentialRow.stream_id,
+        cf_live_input_id: credentialRow.cf_live_input_id,
+        cf_rtmps_url: credentialRow.cf_rtmps_url,
+        cf_stream_key: credentialRow.cf_stream_key,
+        cf_whip_url: credentialRow.cf_whip_url,
+      }).select('stream_id').single();
       if (credentialError) {
         releaseStudioCameraStreams(cameraHandoffStreams);
         try { await cleanupFailedSetup(data.id); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : credentialError.message); }
@@ -559,7 +568,7 @@ function Sell() {
   // the buy-now price auto-recomputes when the seller switches condition.
   async function aiIdentify() {
     const q = title.trim() || desc.trim() || tcgNumber.trim();
-    if (!q) return toast.error("Type a card name, number, or description first");
+    if (!q) return toast.error(tx("Type a card name, number, or description first"));
     setIdentifying(true);
     try {
       const { data, error } = await supabase.functions.invoke("identify-card", {
@@ -657,21 +666,21 @@ function Sell() {
       <AppShell>
         <div className="px-4 py-4 pb-40">
           <div className="pb-hero mb-4 flex items-center justify-between gap-3 p-4 sm:p-5">
-            <PageTitle icon={HeroIcon} tone="primary" title={<>Sell</>} />
-            <WatchTutorial routePath="/sell" label="Watch tutorial" />
+            <PageTitle icon={HeroIcon} tone="primary" title={<>{tx("Sell")}</>} />
+            <WatchTutorial routePath="/sell" label={tx("Watch tutorial")} />
           </div>
           <div className="mb-4 flex rounded-xl bg-card p-1">
             <button
               onClick={() => setTab("live")}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold ${tab === "live" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
-              Go Live
+              {tx("Go Live")}
             </button>
             <button
               onClick={() => void nav({ to: "/listings/new" })}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold ${tab === "listing" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
             >
-              List Item
+              {tx("List Item")}
             </button>
           </div>
 
@@ -731,7 +740,7 @@ function Sell() {
               }}
             />
           ) : (
-            <p role="status" className="py-8 text-center text-sm text-muted-foreground">Opening the listing editor…</p>
+            <p role="status" className="py-8 text-center text-sm text-muted-foreground">{tx("Opening the listing editor…")}</p>
           )}
         </div>
         {scanning && (
@@ -747,22 +756,22 @@ function Sell() {
                 if (action === "list") {
                   setEnableBuyNow(true);
                   setEnableAuction(false);
-                  toast.success("Listing details filled — review and post");
+                  toast.success(tx("Listing details filled — review and post"));
                 } else if (action === "auction") {
                   setEnableAuction(true);
                   setEnableBuyNow(false);
-                  toast.success("Auction details filled — set duration and post");
+                  toast.success(tx("Auction details filled — set duration and post"));
                 } else if (action === "offer") {
                   setEnableOffers(true);
                   setEnableBuyNow(false);
                   setEnableAuction(false);
-                  toast.success("Make Offer enabled — review and post");
+                  toast.success(tx("Make Offer enabled — review and post"));
                 } else if (action === "inventory") {
-                  toast.success("Card details filled — save to Vault from there");
+                  toast.success(tx("Card details filled — save to Vault from there"));
                 } else if (action === "draft") {
                   try {
                     sessionStorage.setItem("pbl_sell_draft", JSON.stringify(r));
-                    toast.success("Draft saved");
+                    toast.success(tx("Draft saved"));
                   } catch {}
                 }
                 setScanning(false);
@@ -835,6 +844,7 @@ type LiveWizardProps = {
 };
 
 function LiveWizard(p: LiveWizardProps) {
+  useTxLanguage();
   const stepLabels = ["Title", "Category", "Method", "Products", "Settings", "Go Live"];
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraScanStatus, setCameraScanStatus] = useState<"idle" | "scanning" | "ready" | "error">(
@@ -850,7 +860,7 @@ function LiveWizard(p: LiveWizardProps) {
     if (p.step !== 4 || vaultLoaded || !p.hostId) return;
     setVaultLoading(true);
     void readOwnVault<any[]>(supabase, (src) => src
-      .select("id, name, image_url, estimated_value, tcg_set, tcg_number")
+      .select("id, name, image_url, estimated_value, tcg_set, tcg_number, created_at")
       .eq("user_id", p.hostId)
       .eq("status", "available")
       .order("created_at", { ascending: false })
@@ -984,11 +994,11 @@ function LiveWizard(p: LiveWizardProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 pb-panel p-3">
         <div className="min-w-0">
-          <p className="text-sm font-bold">{oneScreen ? "🔴 Live Auction · Quick start" : "Step-by-step setup"}</p>
-          <p className="text-[11px] text-muted-foreground">{oneScreen ? "Live Auction = sell items and take real-time bids. Name it, pick a category, hit Go Live. Just want to hang out? Use Flex Live." : "Walk through every setting one screen at a time."}</p>
+          <p className="text-sm font-bold">{tx(oneScreen ? "🔴 Live Auction · Quick start" : "Step-by-step setup")}</p>
+          <p className="text-[11px] text-muted-foreground">{tx(oneScreen ? "Live Auction = sell items and take real-time bids. Name it, pick a category, hit Go Live. Just want to hang out? Use Flex Live." : "Walk through every setting one screen at a time.")}</p>
         </div>
         <button type="button" onClick={() => { setOneScreen(!oneScreen); p.setStep(1); }} className="shrink-0 rounded-full bg-muted px-3 py-1.5 text-[11px] font-bold">
-          {oneScreen ? "Step-by-step" : "Quick mode"}
+          {tx(oneScreen ? "Step-by-step" : "Quick mode")}
         </button>
       </div>
       {/* Stepper */}
@@ -1012,7 +1022,7 @@ function LiveWizard(p: LiveWizardProps) {
               <span
                 className={`text-[9px] font-semibold ${active ? "text-foreground" : "text-muted-foreground"}`}
               >
-                {label}
+                {tx(label)}
               </span>
             </button>
           );
@@ -1023,16 +1033,16 @@ function LiveWizard(p: LiveWizardProps) {
       {(oneScreen || p.step === 1) && (
         <section className="space-y-3 pb-panel p-4">
           <div>
-            <h2 className="text-base font-bold">What's your stream called?</h2>
+            <h2 className="text-base font-bold">{tx("What's your stream called?")}</h2>
             <p className="text-xs text-muted-foreground">
-              Buyers see this in the live feed. Be specific — “Friday PSA Reveal” beats “Cards”.
+              {tx("Buyers see this in the live feed. Be specific — “Friday PSA Reveal” beats “Cards”.")}
             </p>
           </div>
           <input
             data-tour="stream-title"
             autoFocus
             className="w-full rounded-xl bg-input px-4 py-4 text-base outline-none"
-            placeholder="e.g. Friday Pokémon $1 starts"
+            placeholder={tx("e.g. Friday Pokémon $1 starts")}
             value={p.streamTitle}
             onChange={(e) => p.setStreamTitle(e.target.value)}
             maxLength={80}
@@ -1040,7 +1050,7 @@ function LiveWizard(p: LiveWizardProps) {
           <textarea
             className="w-full resize-none rounded-xl bg-input px-4 py-3 text-sm outline-none"
             rows={2}
-            placeholder="Description (optional)"
+            placeholder={tx("Description (optional)")}
             value={p.streamDesc}
             onChange={(e) => p.setStreamDesc(e.target.value)}
           />
@@ -1050,9 +1060,9 @@ function LiveWizard(p: LiveWizardProps) {
       {(oneScreen || p.step === 2) && (
         <section className="space-y-3 pb-panel p-4">
           <div>
-            <h2 className="text-base font-bold">What are you selling?</h2>
+            <h2 className="text-base font-bold">{tx("What are you selling?")}</h2>
             <p className="text-xs text-muted-foreground">
-              Cards, sneakers, tech, a garage clear-out — anything goes. Pick at least one so viewers can find you.
+              {tx("Cards, sneakers, tech, a garage clear-out — anything goes. Pick at least one so viewers can find you.")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1076,7 +1086,7 @@ function LiveWizard(p: LiveWizardProps) {
           </div>
           <label className="block">
             <span className="mb-1 block text-[11px] font-semibold text-muted-foreground">
-              Primary category
+              {tx("Primary category")}
             </span>
             <select
               value={p.streamCategory}
@@ -1085,7 +1095,7 @@ function LiveWizard(p: LiveWizardProps) {
             >
               {LISTING_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
-                  {c.emoji} {c.label}
+                  {c.emoji} {tx(c.label)}
                 </option>
               ))}
             </select>
@@ -1095,24 +1105,24 @@ function LiveWizard(p: LiveWizardProps) {
 
       {oneScreen && (
         <button type="button" onClick={() => setShowMore(!showMore)} className="order-last w-full rounded-xl border border-dashed border-border py-2.5 text-xs font-bold text-muted-foreground hover:text-foreground">
-          {showMore ? "Hide extra options" : "More options — camera, products & auction settings"}
+          {tx(showMore ? "Hide extra options" : "More options — camera, products & auction settings")}
         </button>
       )}
 
       {((oneScreen && showMore) || p.step === 3) && (
         <section className="space-y-3 pb-panel p-4">
           <div>
-            <h2 className="text-base font-bold">How will you stream?</h2>
+            <h2 className="text-base font-bold">{tx("How will you stream?")}</h2>
             <p className="text-xs text-muted-foreground">
-              Pick the easiest one for your setup. You can change this anytime.
+              {tx("Pick the easiest one for your setup. You can change this anytime.")}
             </p>
           </div>
           <div className="grid grid-cols-1 gap-2">
             <MethodCard
               active={p.streamMethod === "phone"}
               icon={<Smartphone className="h-5 w-5" />}
-              title="Phone camera"
-              hint="Easiest. Hold up cards to your phone — no extra apps."
+              title={tx("Phone camera")}
+              hint={tx("Easiest. Hold up cards to your phone — no extra apps.")}
               badge="Recommended for new sellers"
               onClick={() => {
                 p.setStreamMethod("phone");
@@ -1123,8 +1133,8 @@ function LiveWizard(p: LiveWizardProps) {
             <MethodCard
               active={p.streamMethod === "webcam"}
               icon={<Camera className="h-5 w-5" />}
-              title="Webcam / USB multi-cam studio"
-              hint="Pick up to 3 laptop, USB, capture-card, or OBS Virtual Camera feeds before or during live."
+              title={tx("Webcam / USB multi-cam studio")}
+              hint={tx("Pick up to 3 laptop, USB, capture-card, or OBS Virtual Camera feeds before or during live.")}
               onClick={() => {
                 p.setStreamMethod("webcam");
                 p.setUseObs(false);
@@ -1135,9 +1145,9 @@ function LiveWizard(p: LiveWizardProps) {
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold">Camera sources</p>
+                    <p className="text-xs font-bold">{tx("Camera sources")}</p>
                     <p className="text-[10px] text-muted-foreground">
-                      Select up to 3 cameras now. You can add/switch cameras inside Live Studio too.
+                      {tx("Select up to 3 cameras now. You can add/switch cameras inside Live Studio too.")}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -1152,24 +1162,23 @@ function LiveWizard(p: LiveWizardProps) {
                       ) : (
                         <RefreshCw className="h-3.5 w-3.5" />
                       )}
-                      Scan
+                      {tx("Scan")}
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         window.open(window.location.href, "_blank", "noopener,noreferrer")
                       }
-                      title="Open in a new tab — bypasses the preview iframe so the browser can prompt for camera access"
+                      title={tx("Open in a new tab — bypasses the preview iframe so the browser can prompt for camera access")}
                       className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-2 text-[11px] font-bold"
                     >
-                      ↗ New tab
+                      {tx("↗ New tab")}
                     </button>
                   </div>
                 </div>
                 {typeof window !== "undefined" && window.self !== window.top && (
                   <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[10px] text-amber-700 dark:text-amber-300">
-                    You're inside the Lovable preview iframe. Camera permission may be blocked here
-                    — click <b>↗ New tab</b> to run the studio in a normal browser tab.
+                    {tx("You're inside an embedded preview. Camera permission may be blocked here — click")} <b>{tx("↗ New tab")}</b> {tx("to run the studio in a normal browser tab.")}
                   </p>
                 )}
                 {cameraDevices.length > 0 ? (
@@ -1194,7 +1203,7 @@ function LiveWizard(p: LiveWizardProps) {
                             {device.label || `Camera ${i + 1}`}
                           </span>
                           {checked && (
-                            <span className="text-[9px] font-bold text-primary">Queued</span>
+                            <span className="text-[9px] font-bold text-primary">{tx("Queued")}</span>
                           )}
                         </label>
                       );
@@ -1202,20 +1211,19 @@ function LiveWizard(p: LiveWizardProps) {
                   </div>
                 ) : (
                   <p className="rounded-lg bg-background p-2 text-[10px] text-muted-foreground">
-                    Click Scan and allow camera permission so the browser can show your laptop, USB,
-                    capture-card, and OBS Virtual Camera options.
+                    {tx("Click Scan and allow camera permission so the browser can show your laptop, USB, capture-card, and OBS Virtual Camera options.")}
                   </p>
                 )}
                 {cameraScanError && (
-                  <p className="mt-2 text-[10px] text-destructive">{cameraScanError}</p>
+                  <p className="mt-2 text-[10px] text-destructive">{tx(cameraScanError)}</p>
                 )}
               </div>
             )}
             <MethodCard
               active={p.streamMethod === "obs"}
               icon={<Monitor className="h-5 w-5" />}
-              title="OBS desktop"
-              hint="Pro encoder, overlays, multi-source. Step-by-step setup in OBS Hub."
+              title={tx("OBS desktop")}
+              hint={tx("Pro encoder, overlays, multi-source. Step-by-step setup in OBS Hub.")}
               onClick={() => {
                 p.setStreamMethod("obs");
                 p.setUseObs(true);
@@ -1228,7 +1236,7 @@ function LiveWizard(p: LiveWizardProps) {
               to="/obs-hub"
               className="block rounded-xl border border-primary/30 bg-primary/5 p-3 text-center text-xs font-semibold text-primary"
             >
-              Open OBS Streamer Hub →
+              {tx("Open OBS Streamer Hub →")}
             </Link>
           )}
           {p.streamMethod === "obs" && (
@@ -1240,13 +1248,12 @@ function LiveWizard(p: LiveWizardProps) {
       {((oneScreen && showMore) || p.step === 4) && (
         <section className="space-y-3 pb-panel p-4">
           <div>
-            <h2 className="text-base font-bold">Set up Pre-B (optional)</h2>
+            <h2 className="text-base font-bold">{tx("Set up Pre-B (optional)")}</h2>
             <p className="text-xs text-muted-foreground">
-              Pick cards from your Vault to seed your Pre-Bid Store. Viewers can bid before you go live.
-              You can still scan more cards live.
+              {tx("Pick cards from your Vault to seed your Pre-Bid Store. Viewers can bid before you go live. You can still scan more cards live.")}
             </p>
             <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] leading-snug text-amber-700 dark:text-amber-300">
-              ⚠️ Heads up: once a card is sold or won — anywhere (Pre-Bid, live auction, or marketplace) — it's automatically removed from your Vault, the Marketplace, and any scheduled Pre-Bid Stores. Please double-check before going live to make sure removed cards are no longer listed.
+              {tx("⚠️ Heads up: once a card is sold or won — anywhere (Pre-Bid, live auction, or marketplace) — it's automatically removed from your Vault, the Marketplace, and any scheduled Pre-Bid Stores. Please double-check before going live to make sure removed cards are no longer listed.")}
             </p>
           </div>
 
@@ -1254,11 +1261,11 @@ function LiveWizard(p: LiveWizardProps) {
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold">
                 <Library className="h-4 w-4 text-cyan-500" />
-                Your Vault
+                {tx("Your Vault")}
                 {vaultLoading && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
               </div>
               <span className="text-[10px] text-muted-foreground">
-                {p.prebidVaultPicks.length} selected
+                {p.prebidVaultPicks.length} {tx("selected")}
               </span>
             </div>
 
@@ -1266,15 +1273,15 @@ function LiveWizard(p: LiveWizardProps) {
               type="text"
               value={vaultSearch}
               onChange={(e) => setVaultSearch(e.target.value)}
-              placeholder="Search your vault by name, set, or number…"
+              placeholder={tx("Search your vault by name, set, or number…")}
               className="mb-2 w-full rounded-lg bg-input px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-cyan-500/40"
             />
 
             {!vaultLoading && vaultCards.length === 0 && (
               <p className="rounded-md bg-muted/40 p-3 text-center text-[11px] text-muted-foreground">
-                No vaulted cards yet. Add cards in your{" "}
+                {tx("No vaulted cards yet. Add cards in your")}{" "}
                 <Link to="/vault" className="font-bold text-primary underline">
-                  Vault
+                  {tx("Vault")}
                 </Link>
                 .
               </p>
@@ -1284,7 +1291,7 @@ function LiveWizard(p: LiveWizardProps) {
               <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
                 {filteredVault.length === 0 && (
                   <p className="rounded-md bg-muted/40 p-2 text-center text-[11px] text-muted-foreground">
-                    No matches for &ldquo;{vaultSearch}&rdquo;
+                    {tx("No matches for “")}{vaultSearch}&rdquo;
                   </p>
                 )}
                 {filteredVault.map((v) => {
@@ -1308,7 +1315,7 @@ function LiveWizard(p: LiveWizardProps) {
                         {picked && <Check className="h-3 w-3" />}
                       </span>
                       {v.image_url ? (
-                        <img
+                        <StorageImage
                           src={v.image_url}
                           alt={v.name}
                           className="h-10 w-8 shrink-0 rounded object-cover"
@@ -1337,11 +1344,10 @@ function LiveWizard(p: LiveWizardProps) {
           {p.prebidVaultPicks.length > 0 && (
             <div className="space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
-                Pre-B queue · {p.prebidVaultPicks.length} card{p.prebidVaultPicks.length === 1 ? "" : "s"}
+                {tx("Pre-B queue ·")} {p.prebidVaultPicks.length} {tx("card")}{p.prebidVaultPicks.length === 1 ? "" : "s"}
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                Set a starting bid or Buy Now price per card. Add a voice trigger phrase to
-                auto-pull the card on stream when you say it.
+                {tx("Set a starting bid or Buy Now price per card. Add a voice trigger phrase to auto-pull the card on stream when you say it.")}
               </p>
               <div className="space-y-2">
                 {p.prebidVaultPicks.map((v) => {
@@ -1357,7 +1363,7 @@ function LiveWizard(p: LiveWizardProps) {
                     >
                       <div className="mb-2 flex items-center gap-2">
                         {v.image_url ? (
-                          <img
+                          <StorageImage
                             src={v.image_url}
                             alt={v.name}
                             className="h-10 w-8 rounded object-cover"
@@ -1370,7 +1376,7 @@ function LiveWizard(p: LiveWizardProps) {
                           type="button"
                           onClick={() => toggleVaultPick(v)}
                           className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                          title="Remove from Pre-B"
+                          title={tx("Remove from Pre-B")}
                         >
                           ✕
                         </button>
@@ -1378,7 +1384,7 @@ function LiveWizard(p: LiveWizardProps) {
                       <div className="grid grid-cols-2 gap-2">
                         <label className="block">
                           <span className="mb-0.5 block text-[10px] font-bold text-muted-foreground">
-                            Starting bid ($)
+                            {tx("Starting bid ($)")}
                           </span>
                           <input
                             type="number"
@@ -1394,7 +1400,7 @@ function LiveWizard(p: LiveWizardProps) {
                         </label>
                         <label className="block">
                           <span className="mb-0.5 block text-[10px] font-bold text-muted-foreground">
-                            Buy Now ($)
+                            {tx("Buy Now ($)")}
                           </span>
                           <input
                             type="number"
@@ -1411,7 +1417,7 @@ function LiveWizard(p: LiveWizardProps) {
                       </div>
                       <label className="mt-2 block">
                         <span className="mb-0.5 block text-[10px] font-bold text-muted-foreground">
-                          🎙️ Voice trigger (optional)
+                          {tx("🎙️ Voice trigger (optional)")}
                         </span>
                         <input
                           type="text"
@@ -1431,14 +1437,13 @@ function LiveWizard(p: LiveWizardProps) {
           )}
 
           <div className="rounded-xl bg-muted/40 p-3 text-[12px] text-muted-foreground">
-            ⚡ <b>Scan-to-start</b> is on by default. While live, scan a card to instantly run an
-            auction with your saved settings.
+            ⚡ <b>{tx("Scan-to-start")}</b> {tx("is on by default. While live, scan a card to instantly run an auction with your saved settings.")}
           </div>
           <Link
             to="/my-listings"
             className="block rounded-xl border border-border bg-card p-3 text-center text-sm font-semibold"
           >
-            Manage existing listings →
+            {tx("Manage existing listings →")}
           </Link>
         </section>
       )}
@@ -1446,58 +1451,58 @@ function LiveWizard(p: LiveWizardProps) {
       {((oneScreen && showMore) || p.step === 5) && (
         <section className="space-y-3 pb-panel p-4">
           <div>
-            <h2 className="text-base font-bold">Auction settings</h2>
+            <h2 className="text-base font-bold">{tx("Auction settings")}</h2>
             <p className="text-xs text-muted-foreground">
-              Pick a preset to fill defaults, or fine-tune below.
+              {tx("Pick a preset to fill defaults, or fine-tune below.")}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <PresetCard
               active={p.auctionPreset === "sudden_death"}
               icon={<Zap className="h-4 w-4" />}
-              label="Sudden Death"
-              hint="10s timer, $1 start, fast pace."
+              label={tx("Sudden Death")}
+              hint={tx("10s timer, $1 start, fast pace.")}
               onClick={() => applyPreset("sudden_death")}
             />
             <PresetCard
               active={p.auctionPreset === "timed"}
               icon={<Timer className="h-4 w-4" />}
-              label="Timed Auction"
-              hint="30s timer, classic format."
+              label={tx("Timed Auction")}
+              hint={tx("30s timer, classic format.")}
               onClick={() => applyPreset("timed")}
             />
             <PresetCard
               active={p.auctionPreset === "wheel_spin"}
               icon={<Disc3 className="h-4 w-4" />}
-              label="Wheel Spin"
-              hint="Spin to pick a winner card."
+              label={tx("Wheel Spin")}
+              hint={tx("Spin to pick a winner card.")}
               onClick={() => applyPreset("wheel_spin")}
             />
             <PresetCard
               active={p.auctionPreset === "pull_box"}
               icon={<Package className="h-4 w-4" />}
-              label="Pull Box"
-              hint="20 slots, $10 each. Random pulls."
+              label={tx("Pull Box")}
+              hint={tx("20 slots, $10 each. Random pulls.")}
               onClick={() => applyPreset("pull_box")}
             />
             <PresetCard
               active={p.auctionPreset === "mystery_pack"}
               icon={<Sparkles className="h-4 w-4" />}
-              label="Mystery Pack"
-              hint="12 packs, $5 each. Surprise hits."
+              label={tx("Mystery Pack")}
+              hint={tx("12 packs, $5 each. Surprise hits.")}
               onClick={() => applyPreset("mystery_pack")}
             />
             <PresetCard
               active={p.auctionPreset === "custom"}
               icon={<Radio className="h-4 w-4" />}
-              label="Custom"
-              hint="Set every option yourself."
+              label={tx("Custom")}
+              hint={tx("Set every option yourself.")}
               onClick={() => applyPreset("custom")}
             />
           </div>
 
           <div className="space-y-2">
-            <Field label="Starting bid ($)" hint="Lowest amount viewers can bid first.">
+            <Field label={tx("Starting bid ($)")} hint={tx("Lowest amount viewers can bid first.")}>
               <input
                 type="number"
                 min="1"
@@ -1508,8 +1513,8 @@ function LiveWizard(p: LiveWizardProps) {
               />
             </Field>
             <Field
-              label="Bid timer (seconds)"
-              hint="How long after each bid until the auction ends."
+              label={tx("Bid timer (seconds)")}
+              hint={tx("How long after each bid until the auction ends.")}
             >
               <div className="grid grid-cols-6 gap-1">
                 {["5", "10", "15", "20", "30", "60"].map((s) => (
@@ -1519,12 +1524,12 @@ function LiveWizard(p: LiveWizardProps) {
                     onClick={() => p.setDefaultTimerSec(s)}
                     className={`min-h-11 rounded-lg text-sm font-bold ${p.defaultTimerSec === s ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                   >
-                    {s}s
+                    {s}{tx("s")}
                   </button>
                 ))}
               </div>
             </Field>
-            <Field label="Min. bid increment ($)" hint="Smallest jump between bids.">
+            <Field label={tx("Min. bid increment ($)")} hint={tx("Smallest jump between bids.")}>
               <input
                 type="number"
                 min="1"
@@ -1535,8 +1540,8 @@ function LiveWizard(p: LiveWizardProps) {
               />
             </Field>
             <Field
-              label="Default condition"
-              hint="Used for auto-priced auctions during scan-to-start."
+              label={tx("Default condition")}
+              hint={tx("Used for auto-priced auctions during scan-to-start.")}
             >
               <div className="grid grid-cols-4 gap-1">
                 {(["NM", "LP", "MP", "Damaged"] as const).map((c) => (
@@ -1546,7 +1551,7 @@ function LiveWizard(p: LiveWizardProps) {
                     onClick={() => p.setDefaultCondition(c)}
                     className={`min-h-11 rounded-lg text-sm font-bold ${p.defaultCondition === c ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                   >
-                    {c}
+                    {tx(c)}
                   </button>
                 ))}
               </div>
@@ -1559,38 +1564,38 @@ function LiveWizard(p: LiveWizardProps) {
       {(oneScreen || p.step === 6) && (
         <section className="space-y-3 rounded-2xl border border-live/30 bg-live/5 p-4">
           <div>
-            <h2 className="text-base font-bold">Ready to go live?</h2>
+            <h2 className="text-base font-bold">{tx("Ready to go live?")}</h2>
             <p className="text-xs text-muted-foreground">
-              Quick preview before we start your stream.
+              {tx("Quick preview before we start your stream.")}
             </p>
           </div>
           <ul className="space-y-2 rounded-xl bg-background/60 p-3 text-sm">
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Title</span>
+              <span className="text-muted-foreground">{tx("Title")}</span>
               <span className="truncate font-semibold">{p.streamTitle || "—"}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Category</span>
+              <span className="text-muted-foreground">{tx("Category")}</span>
               <span className="font-semibold">{p.streamCategory}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">TCG tags</span>
+              <span className="text-muted-foreground">{tx("TCG tags")}</span>
               <span className="font-semibold">{p.tcgTags.join(", ") || "—"}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Method</span>
+              <span className="text-muted-foreground">{tx("Method")}</span>
               <span className="font-semibold capitalize">{p.streamMethod}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Preset</span>
+              <span className="text-muted-foreground">{tx("Preset")}</span>
               <span className="font-semibold">{p.auctionPreset.replace("_", " ")}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Timer</span>
-              <span className="font-semibold">{p.defaultTimerSec}s</span>
+              <span className="text-muted-foreground">{tx("Timer")}</span>
+              <span className="font-semibold">{p.defaultTimerSec}{tx("s")}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">Start bid</span>
+              <span className="text-muted-foreground">{tx("Start bid")}</span>
               <span className="font-semibold">${p.startingBid}</span>
             </li>
           </ul>
@@ -1607,7 +1612,7 @@ function LiveWizard(p: LiveWizardProps) {
                     : "bg-muted text-muted-foreground"
                 }`}
               >
-                🔴 Go live now
+                {tx("🔴 Go live now")}
               </button>
               <button
                 type="button"
@@ -1627,13 +1632,13 @@ function LiveWizard(p: LiveWizardProps) {
                     : "bg-muted text-muted-foreground"
                 }`}
               >
-                📅 Schedule
+                {tx("📅 Schedule")}
               </button>
             </div>
             {p.scheduledFor && (
               <label className="block">
                 <span className="mb-1 block text-[10px] font-bold text-muted-foreground">
-                  Date &amp; time
+                  {tx("Date & time")}
                 </span>
                 <input
                   type="datetime-local"
@@ -1647,13 +1652,13 @@ function LiveWizard(p: LiveWizardProps) {
                   className="w-full rounded-md bg-input px-3 py-2 text-sm outline-none"
                 />
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Followers will get notified and viewers can pre-bid before you go live.
+                  {tx("Followers will get notified and viewers can pre-bid before you go live.")}
                 </p>
               </label>
             )}
             {p.scheduledFor && (
               <div className="space-y-2 rounded-lg bg-background/40 p-2">
-                <span className="block text-[10px] font-bold text-muted-foreground">Repeat</span>
+                <span className="block text-[10px] font-bold text-muted-foreground">{tx("Repeat")}</span>
                 <div className="grid grid-cols-4 gap-1">
                   {(["none", "daily", "weekly", "monthly"] as const).map((r) => (
                     <button
@@ -1673,7 +1678,7 @@ function LiveWizard(p: LiveWizardProps) {
                 {p.recurrence !== "none" && (
                   <label className="block">
                     <span className="mb-1 block text-[10px] font-bold text-muted-foreground">
-                      Repeat until (optional)
+                      {tx("Repeat until (optional)")}
                     </span>
                     <input
                       type="date"
@@ -1682,7 +1687,7 @@ function LiveWizard(p: LiveWizardProps) {
                       className="w-full rounded-md bg-input px-3 py-2 text-sm outline-none"
                     />
                     <p className="mt-1 text-[10px] text-muted-foreground">
-                      Next show is auto-created when this one goes live. Sold cards are removed from the next Pre-B automatically.
+                      {tx("Next show is auto-created when this one goes live. Sold cards are removed from the next Pre-B automatically.")}
                     </p>
                   </label>
                 )}
@@ -1703,7 +1708,7 @@ function LiveWizard(p: LiveWizardProps) {
                 : "bg-live text-live-foreground"
             }`}
           >
-            {p.scheduledFor ? "📅 Schedule Live" : "🔴 Start Live Stream"}
+            {tx(p.scheduledFor ? "📅 Schedule Live" : "🔴 Start Live Stream")}
           </button>
         </section>
       )}
@@ -1716,7 +1721,7 @@ function LiveWizard(p: LiveWizardProps) {
             onClick={() => p.setStep(p.step - 1)}
             className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-xl bg-muted text-sm font-bold"
           >
-            <ChevronLeft className="h-4 w-4" /> Back
+            <ChevronLeft className="h-4 w-4" /> {tx("Back")}
           </button>
         )}
         {p.step < total && (
@@ -1726,7 +1731,7 @@ function LiveWizard(p: LiveWizardProps) {
             onClick={() => p.setStep(p.step + 1)}
             className="min-h-12 flex-[2] rounded-xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-40"
           >
-            Continue → Step {p.step + 1}: {stepLabels[p.step]}
+            {tx("Continue → Step")} {p.step + 1}: {tx(stepLabels[p.step] ?? "")}
           </button>
         )}
       </div>
@@ -1796,7 +1801,7 @@ function PresetCard({
       className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left ${active ? "border-primary bg-primary/10" : "border-border bg-muted/30"}`}
     >
       <span className="flex items-center gap-1.5 text-sm font-bold">
-        {icon} {label}
+        {icon} {tx(label)}
       </span>
       <span className="text-[10px] text-muted-foreground">{hint}</span>
     </button>

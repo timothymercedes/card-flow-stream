@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * UserAvatar — reusable avatar with optional LIVE ring + click-through.
  *
@@ -53,7 +54,7 @@ export function UserAvatar({
         }`}
       >
         {avatarUrl ? (
-          <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+          <StorageImage src={avatarUrl} alt="" className="h-full w-full object-cover" />
         ) : username ? (
           <span className="text-[10px] font-bold text-muted-foreground">{initial}</span>
         ) : (

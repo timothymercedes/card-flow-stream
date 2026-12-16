@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
@@ -230,7 +231,7 @@ export function CollabPanel({
                     return (
                       <div key={u.id} className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs hover:bg-muted">
                         <div className="flex min-w-0 items-center gap-2">
-                          {u.avatar_url ? <img src={u.avatar_url} className="h-6 w-6 rounded-full object-cover" alt="" /> : <div className="h-6 w-6 rounded-full bg-muted-foreground/30" />}
+                          {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-6 w-6 rounded-full object-cover" alt="" /> : <div className="h-6 w-6 rounded-full bg-muted-foreground/30" />}
                           <span className="truncate">@{u.username}</span>
                           {u.age_verified && <BadgeCheck className="h-3 w-3 text-primary" />}
                         </div>
@@ -313,7 +314,7 @@ export function CollabPanel({
               {pendingReqs.map((r) => (
                 <div key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2 py-2 text-xs">
                   <div className="flex min-w-0 items-center gap-2">
-                    {r.requester_avatar_url ? <img src={r.requester_avatar_url} className="h-7 w-7 rounded-full object-cover" alt="" /> : <div className="h-7 w-7 rounded-full bg-muted-foreground/30" />}
+                    {r.requester_avatar_url ? <StorageImage src={r.requester_avatar_url} className="h-7 w-7 rounded-full object-cover" alt="" /> : <div className="h-7 w-7 rounded-full bg-muted-foreground/30" />}
                     <span className="truncate font-semibold">@{r.requester_username}</span>
                   </div>
                   <div className="flex shrink-0 gap-1">
@@ -336,7 +337,7 @@ export function CollabPanel({
               {participants.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2 py-2 text-xs">
                   <div className="flex min-w-0 items-center gap-2">
-                    {p.avatar_url ? <img src={p.avatar_url} className="h-7 w-7 rounded-full object-cover" alt="" /> : <div className="h-7 w-7 rounded-full bg-muted-foreground/30" />}
+                    {p.avatar_url ? <StorageImage src={p.avatar_url} className="h-7 w-7 rounded-full object-cover" alt="" /> : <div className="h-7 w-7 rounded-full bg-muted-foreground/30" />}
                     <span className="truncate font-semibold">@{p.username}</span>
                     {p.is_muted && <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-500">muted</span>}
                   </div>

@@ -1,14 +1,14 @@
+import { labelPurchaseProblem } from "./labelEligibility";
+import { carrierKey } from "./teamTestEnvironment";
 import { createServerFn } from "@tanstack/react-start";
 import { carrierToken } from "./carrierTracking";
-import { escapeHtml } from "@/lib/escapeHtml";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendEmail } from "@/server/email.server";
 import { sortRatesCheapestFirst, pickRecommendedRate } from "@/lib/shippingPresets";
-import { getStripe } from "@/lib/stripe.server";
+import { getStripe } from "@/lib/paymentClients.server";
 import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
-import { packageProtection, shippoExtra, labelRefundable } from "@/lib/shippingProtection";
+import { packageProtection, shippoExtra, labelRefundable, transactionRateDetails } from "@/lib/shippingProtection";
 import { verifyBuyerPayment } from "./stripeOwnership";
 import { labelChoiceAllowed, sellerLabelOptions } from "./shippingMargin";
 import { recordLabelPurchase, recordLabelRefund } from "./shippingMargin.server";
@@ -75,7 +75,7 @@ async function chargeHostForGiveawayLabel(opts: {
 const SHIPPO_BASE = "https://api.goshippo.com";
 
 function shippoHeaders() {
-  const key = process.env.SHIPPO_API_KEY;
+  const key = carrierKey(process.env);
   if (!key) throw new Error("SHIPPO_API_KEY not configured");
   return {
     Authorization: `ShippoToken ${key}`,
@@ -112,11 +112,12 @@ export const getShippoRates = createServerFn({ method: "POST" })
 
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, is_giveaway, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
+      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, is_giveaway, payment_status, status, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
     if (order.seller_id !== userId) throw new Error("Only the seller can fetch rates");
+    { const problem = labelPurchaseProblem(order as never); if (problem) throw new Error(problem); }
 
     const { data: seller } = await supabaseAdmin
       .from("profiles")
@@ -131,6 +132,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
     const { data: sellerAuth } = await supabaseAdmin.auth.admin.getUserById(order.seller_id);
     const sellerEmail = sellerAuth?.user?.email || "";
     if (!seller.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
+    if (!sellerEmail) throw new Error("Add an email address to your account — USPS requires the sender's email on labels");
     const addressTo = {
       name: order.ship_name,
       street1: order.ship_address,
@@ -158,19 +160,23 @@ export const getShippoRates = createServerFn({ method: "POST" })
     });
     const extra = shippoExtra(protection, String((order as any).title || "Collectible"));
 
+    const addressFrom = {
+      name: seller.full_name || "Seller",
+      street1: seller.address_line1,
+      city: seller.address_city,
+      state: seller.address_state,
+      zip: seller.address_zip,
+      country: seller.address_country || "US",
+      phone: seller.phone || "",
+      email: sellerEmail,
+    };
     const shipment = await shippo<any>("/shipments/", {
       method: "POST",
       body: JSON.stringify({
-        address_from: {
-          name: seller.full_name || "Seller",
-          street1: seller.address_line1,
-          city: seller.address_city,
-          state: seller.address_state,
-          zip: seller.address_zip,
-          country: seller.address_country || "US",
-          phone: seller.phone || "",
-          email: sellerEmail,
-        },
+        address_from: addressFrom,
+        // Unless the seller later gets a separate return address, carrier returns
+        // go back to this seller's own verified origin—not a platform default.
+        address_return: addressFrom,
         address_to: addressTo,
         ...(extra ? { extra } : {}),
         parcels: [{
@@ -414,17 +420,22 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     const { userId } = context;
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, buyer_id, title, amount, shipping_amount, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, ship_zip, ship_country")
+      .select("id, seller_id, buyer_id, title, amount, shipping_amount, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, payment_status, status, ship_zip, ship_country, signature_waived")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
     if (order.seller_id !== userId) throw new Error("Only the seller can buy a label");
+    // PullBid Live pays for this label: never for an order that is unpaid, cancelled or refunded.
+    { const problem = labelPurchaseProblem(order as never); if (problem) throw new Error(problem); }
 
     // Bind the caller-supplied rate to this order's shipment before paying for
     // it: the quote must run from the seller's address to the buyer's address.
     let shipmentExtra: any = null;
+    let sellerAllowsWaiver = false;
+    let quotedRate: any = null;
     {
       const rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
+      quotedRate = rate;
       const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
       const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
       const resolveAddr = async (a: any) =>
@@ -435,9 +446,10 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       }
       const { data: sellerAddr } = await supabaseAdmin
         .from("profiles")
-        .select("address_zip, address_country")
+        .select("address_zip, address_country, allow_signature_waiver")
         .eq("id", order.seller_id)
         .single();
+      sellerAllowsWaiver = !!(sellerAddr as any)?.allow_signature_waiver;
       shipmentExtra = shipment?.extra ?? null;
       const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: sellerAddr as any });
       if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
@@ -455,10 +467,19 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     }
 
     // Packages worth $100+ must carry insurance; refuse rates quoted without it.
-    const requiredProtection = packageProtection(Math.max(0, Math.round(Number((order as any).amount ?? 0) * 100) - Math.round(Number((order as any).shipping_amount ?? 0) * 100)));
+    const requiredProtection = packageProtection(
+      Math.max(0, Math.round(Number((order as any).amount ?? 0) * 100) - Math.round(Number((order as any).shipping_amount ?? 0) * 100)),
+      {
+        buyerWaivedSignature: !!(order as any).signature_waived,
+        sellerAllowsWaiver,
+      },
+    );
     const insuredUsd = Number(shipmentExtra?.insurance?.amount ?? 0);
     if (requiredProtection.required && insuredUsd * 100 < requiredProtection.insureCents) {
       throw new Error("This package needs insurance. Refresh rates and pick one again.");
+    }
+    if (requiredProtection.signature && !shipmentExtra?.signature_confirmation) {
+      throw new Error("This package needs signature confirmation. Refresh rates and pick one again.");
     }
 
     const isReissue = !!(order as any).tracking_number;
@@ -476,40 +497,80 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       await verifyBuyerPayment(getStripe(), pm.stripe_customer_id, pm.stripe_payment_method_id, userId);
     }
 
-    const tx = await shippo<any>("/transactions/", {
-      method: "POST",
-      body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false }),
-    });
+    // Claim the order atomically before asking the carrier for a label. A second
+    // click cannot pass this update while a purchase is pending or after tracking
+    // exists. A refunded label clears tracking and returns to pending_shipment,
+    // so the existing replacement workflow remains available.
+    const { data: purchaseClaim, error: claimError } = await supabaseAdmin
+      .from("orders")
+      .update({ label_purchase_started_at: new Date().toISOString() } as any)
+      .eq("id", order.id)
+      .eq("seller_id", userId)
+      .eq("shipping_status", "pending_shipment")
+      .is("tracking_number", null)
+      .is("label_purchase_started_at", null)
+      .select("id")
+      .maybeSingle();
+    if (claimError) throw new Error("The label purchase could not be locked. Do not retry until the order is checked.");
+    if (!purchaseClaim) throw new Error("A label already exists or another purchase is in progress. Do not buy another label.");
+
+    let tx: any;
+    try {
+      tx = await shippo<any>("/transactions/", {
+        method: "POST",
+        body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false }),
+      });
+    } catch (providerError) {
+      // A timeout can happen after the carrier accepts the request. Keep the
+      // claim closed until staff reconcile the provider transaction by rate/order.
+      console.error("Label purchase outcome unknown; keeping duplicate guard", { orderId: order.id, rateId: data.rateId, error: providerError });
+      throw new Error("The carrier did not confirm the label outcome. Do not retry until this order is checked for a purchased label.");
+    }
 
     if (tx.status !== "SUCCESS") {
+      // Shippo confirmed failure: there is no usable label to reconcile, so this
+      // order may be quoted and retried after the carrier problem is resolved.
+      const { error: releaseError } = await supabaseAdmin
+        .from("orders")
+        .update({ label_purchase_started_at: null } as any)
+        .eq("id", order.id)
+        .eq("shipping_status", "pending_shipment")
+        .is("tracking_number", null);
+      if (releaseError) {
+        throw new Error("The carrier declined the label, but the order lock needs reconciliation. Do not retry yet.");
+      }
       throw new Error(`Label purchase failed: ${(tx.messages || []).map((m: any) => m.text).join(", ") || "unknown"}`);
     }
+
+    // Shippo may serialize the transaction's rate as an ID. Use the already
+    // verified quote for provider, service and exact TEST cost persistence.
+    const rateDetails = transactionRateDetails<any>(tx.rate, quotedRate);
 
     // If this is a reissue, log a manual shipping adjustment.
     // After 3 free adjustments, the label cost is auto-deducted from the seller's balance.
     if (isReissue) {
-      const costCents = Math.round(Number(tx.rate?.amount ?? 0) * 100);
+      const costCents = Math.round(Number(rateDetails?.amount ?? 0) * 100);
       await supabaseAdmin.rpc("record_shipping_adjustment" as any, {
         _order_id: order.id,
         _type: "reissue_label",
         _cost_cents: costCents,
-        _notes: `Re-issued label via ${tx.rate?.provider ?? "carrier"}`,
+        _notes: `Re-issued label via ${rateDetails?.provider ?? "carrier"}`,
       });
     }
 
-    const labelCostCents = Math.round(Number(tx.rate?.amount ?? 0) * 100);
+    const labelCostCents = Math.round(Number(rateDetails?.amount ?? 0) * 100);
 
     // Label purchased — DO NOT mark as shipped. Carrier first-scan webhook
     // (or admin manual override) is what flips us to 'shipped' and starts
     // the 24h payout-eligibility timer.
     // Insurance is "active" only when the carrier label really includes it.
     const insuranceActive = insuredUsd > 0;
-    await supabaseAdmin
+    const { error: labelPersistError } = await supabaseAdmin
       .from("orders")
       .update({
         tracking_number: tx.tracking_number,
         tracking_url: tx.tracking_url_provider,
-        carrier: tx.rate?.provider || null,
+        carrier: rateDetails?.provider || null,
         label_url: tx.label_url || null,
         shipping_status: "label_created",
         label_purchased_at: new Date().toISOString(),
@@ -520,29 +581,44 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
           ? {
               insurance_status: "active",
               insurance_purchased_at: new Date().toISOString(),
-              insurance_provider_ref: tx.object_id || tx.rate?.object_id || null,
+              insurance_provider_ref: tx.object_id || rateDetails?.object_id || null,
             }
           : {}),
       } as any)
       .eq("id", order.id);
+    if (labelPersistError) {
+      console.error("Label tracking persistence failed", { orderId: order.id, transactionId: tx.object_id, code: labelPersistError.code });
+      let refundRequested = false;
+      try {
+        await shippo("/refunds/", { method: "POST", body: JSON.stringify({ transaction: tx.object_id, async: false }) });
+        refundRequested = true;
+      } catch (refundError) { console.error("Label recovery refund failed", { orderId: order.id, transactionId: tx.object_id, error: refundError }); }
+      throw new Error(refundRequested
+        ? "The label could not be saved to the order. A refund was requested; do not buy another label until support confirms the refund."
+        : "The label could not be saved to the order and its refund needs staff reconciliation. Do not buy another label.");
+    }
 
     // Log lifecycle event
-    await supabaseAdmin.from("shipment_events").insert({
+    const { error: lifecycleError } = await supabaseAdmin.from("shipment_events").insert({
       order_id: order.id,
       shipping_status: "label_created",
       source: "shippo_label_purchase",
-      message: `Label purchased via ${tx.rate?.provider ?? "carrier"}`,
+      message: `Label purchased via ${rateDetails?.provider ?? "carrier"}`,
       // Buyers and sellers can read this history: carrier and service only, never the label price.
-      raw: { tracking_number: tx.tracking_number, carrier: tx.rate?.provider ?? null, service: tx.rate?.servicelevel?.name ?? null },
+      raw: { tracking_number: tx.tracking_number, carrier: rateDetails?.provider ?? null, service: rateDetails?.servicelevel?.name ?? null },
     } as any);
+    if (lifecycleError) {
+      console.error("Label lifecycle persistence failed", { orderId: order.id, transactionId: tx.object_id, code: lifecycleError.code });
+      throw new Error("Tracking was saved, but the shipment history needs reconciliation. Do not buy another label.");
+    }
 
     // Register webhook tracking with Shippo (best-effort) so we get scan updates
     try {
-      if (tx.tracking_number && tx.rate?.provider) {
+      if (tx.tracking_number && rateDetails?.provider) {
         await shippo("/tracks/", {
           method: "POST",
           body: JSON.stringify({
-            carrier: carrierToken(String(tx.rate.provider)) ?? String(tx.rate.provider).toLowerCase(),
+            carrier: carrierToken(String(rateDetails.provider)) ?? String(rateDetails.provider).toLowerCase(),
             tracking_number: tx.tracking_number,
             metadata: order.id,
           }),
@@ -559,8 +635,8 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
         orderId: order.id,
         transactionId: tx.object_id || null,
         costCents: labelCostCents,
-        carrier: tx.rate?.provider ?? null,
-        service: tx.rate?.servicelevel?.name ?? null,
+        carrier: rateDetails?.provider ?? null,
+        service: rateDetails?.servicelevel?.name ?? null,
       });
     }
 
@@ -571,7 +647,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
           orderId: order.id,
           hostUserId: order.seller_id,
           amountCents: labelCostCents,
-          carrier: tx.rate?.provider ?? null,
+          carrier: rateDetails?.provider ?? null,
         });
         if (charge.charged) {
           await supabaseAdmin
@@ -611,7 +687,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     // Notify buyer in-app — label created, awaiting carrier scan
     await supabaseAdmin.from("notifications").insert({
       user_id: order.buyer_id,
-      type: "order_label_created",
+      type: "shipping",
       body: `Label created for "${order.title}" — tracking ${tx.tracking_number}. Status will update once the carrier scans it.`,
       link: "/orders",
     });
@@ -622,17 +698,11 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       const { data: buyer } = await supabaseAdmin.auth.admin.getUserById(order.buyer_id);
       const email = buyer?.user?.email;
       if (email) {
-        const carrier = tx.rate?.provider || "carrier";
-        await sendEmail({
-          to: email,
-          subject: `📦 Your order has shipped — ${order.title}`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px">
-            <h2>Your order is on its way!</h2>
-            <p><strong>${escapeHtml(order.title)}</strong></p>
-            <p>Carrier: ${escapeHtml(carrier)}<br/>Tracking: <strong>${escapeHtml(tx.tracking_number)}</strong></p>
-            ${tx.tracking_url_provider && /^https:\/\//i.test(String(tx.tracking_url_provider)) ? `<p><a href="${escapeHtml(tx.tracking_url_provider)}" style="background:#7c3aed;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;display:inline-block">Track Package</a></p>` : ""}
-            <p style="color:#666;font-size:12px">Thanks for shopping on PullBidLive.</p>
-          </div>`,
+        const carrier = rateDetails?.provider || "carrier";
+        const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+        await sendTemplateEmail("activity-notice", email, {
+          templateData: { headline: `📦 Your shipping label was created — ${order.title}`, detail: `Carrier: ${carrier}. Tracking: ${tx.tracking_number}. We'll let you know when the carrier scans the package.`, path: "/orders" },
+          idempotencyKey: `label-created-${order.id}-${tx.tracking_number}`,
         });
       }
     } catch (e) {
@@ -643,7 +713,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       trackingNumber: tx.tracking_number,
       trackingUrl: tx.tracking_url_provider,
       labelUrl: tx.label_url,
-      carrier: tx.rate?.provider,
+      carrier: rateDetails?.provider,
     };
   });
 
@@ -675,19 +745,22 @@ export const refundShippoLabel = createServerFn({ method: "POST" })
       refundId: refund?.object_id ? String(refund.object_id) : null, status,
     });
 
-    await supabaseAdmin.from("orders").update({
+    const { error: refundPersistError } = await supabaseAdmin.from("orders").update({
       label_refund_status: status,
       label_refund_requested_at: new Date().toISOString(),
       tracking_number: null, tracking_url: null, label_url: null, carrier: null,
+      label_purchase_started_at: null,
       shipping_status: "pending_shipment",
     } as any).eq("id", (order as any).id);
-    await supabaseAdmin.from("shipment_events").insert({
+    if (refundPersistError) throw new Error(`Label refund ${status.toLowerCase()}, but the order needs reconciliation. Do not buy another label.`);
+    const { error: refundEventError } = await supabaseAdmin.from("shipment_events").insert({
       order_id: (order as any).id,
       shipping_status: "pending_shipment",
       source: "shippo_label_refund",
       message: `Unused label refund ${status.toLowerCase()}`,
       raw: { refund_id: refund?.object_id, tracking_number: (order as any).tracking_number },
     } as any);
+    if (refundEventError) throw new Error(`Label refund ${status.toLowerCase()}, but the shipment history needs reconciliation.`);
     return { status };
   });
 
@@ -716,7 +789,19 @@ export const getShippoStatus = createServerFn({ method: "GET" })
       carriers = [...new Set<string>((r.results || []).filter((a: any) => a.active).map((a: any) => String(a.carrier)))].sort();
     } catch { reachable = false; }
     const { data: last } = await supabaseAdmin.from("shippo_webhook_events" as any).select("received_at").order("received_at", { ascending: false }).limit(1).maybeSingle();
-    return { mode, reachable, carriers, webhookSecretSet: !!process.env.SHIPPO_WEBHOOK_SECRET, lastWebhookAt: (last as any)?.received_at ?? null };
+    // Tracking recovery and delays, for the Owner's shipping page. A figure that could not be read is null, never zero.
+    const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+    const overdue = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    const [rec, lastRec, stuck, inFlight, delayed] = await Promise.all([
+      supabaseAdmin.from("shipment_events").select("id", { count: "exact", head: true }).eq("source", "shippo_recovery").gte("created_at", dayAgo),
+      supabaseAdmin.from("shipment_events").select("created_at").eq("source", "shippo_recovery").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("shippo_webhook_events" as any).select("event_key", { count: "exact", head: true }).is("processed_at", null).not("last_error", "is", null),
+      supabaseAdmin.from("orders").select("id", { count: "exact", head: true }).not("tracking_number", "is", null).in("shipping_status", ["label_created", "shipped", "in_transit"]).eq("payment_status", "paid"),
+      supabaseAdmin.from("orders").select("id", { count: "exact", head: true }).not("tracking_number", "is", null).in("shipping_status", ["shipped", "in_transit"]).eq("payment_status", "paid").lt("shipped_at", overdue),
+    ]);
+    const n = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count ?? 0);
+    const tracking = { recoveredLastDay: n(rec), lastRecoveredAt: (lastRec.data as any)?.created_at ?? null, unfinishedUpdates: n(stuck), parcelsOnTheWay: n(inFlight), parcelsOverdue: n(delayed), recoveryActive: mode === "live" };
+    return { mode, reachable, carriers, webhookSecretSet: !!(process.env.SHIPPO_WEBHOOK_SECRET || process.env.SHIPPO_WEBHOOK_TOKEN), lastWebhookAt: (last as any)?.received_at ?? null, tracking };
   });
 
 // =====================================================================
@@ -755,6 +840,7 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
     const addr = (p: any) => ({ name: p.full_name || "Trader", street1: p.address_line1, city: p.address_city, state: p.address_state, zip: p.address_zip, country: p.address_country || "US", phone: p.phone || "" });
     if (!me.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
     const { data: meAuth } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    if (!meAuth?.user?.email) throw new Error("Add an email address to your account — USPS requires the sender's email on labels");
     const shipment = await shippo<any>("/shipments/", {
       method: "POST",
       body: JSON.stringify({

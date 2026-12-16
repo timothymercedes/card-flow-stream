@@ -35,6 +35,6 @@ describe("live-start alerts cannot be replayed as spam", () => {
     const claim = fn.indexOf("ownsLiveStartAlert(");
     expect(fn.indexOf("liveStartAlertEligibility(")).toBeGreaterThan(-1);
     expect(fn.indexOf("liveStartAlertEligibility(")).toBeLessThan(claim);
-    for (const send of ["sendPushToUsers(", 'from("notifications").insert', "sendEmail("]) expect(claim).toBeLessThan(fn.indexOf(send));
+    for (const send of ["sendPushToUsers(", 'from("notifications").insert', "sendTemplateEmail("]) expect(claim).toBeLessThan(fn.indexOf(send));
   });
 });

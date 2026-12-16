@@ -65,8 +65,8 @@ export const Route = createFileRoute("/api/public/hooks/fraud-sweep")({
           if (!error) {
             out.lost_marked++;
             await supabaseAdmin.from("notifications").insert([
-              { user_id: o.buyer_id, type: "package_lost", body: `Your package "${o.title}" appears lost. Our team will refund you shortly.`, link: "/orders" },
-              { user_id: o.seller_id, type: "package_lost", body: `Order "${o.title}" marked as lost (no carrier scan in 14 days). Payout cancelled.`, link: "/seller" },
+              { user_id: o.buyer_id, type: "shipping", body: `Your package "${o.title}" appears lost. Our team will refund you shortly.`, link: "/orders" },
+              { user_id: o.seller_id, type: "shipping", body: `Order "${o.title}" marked as lost (no carrier scan in 14 days). Payout cancelled.`, link: "/seller" },
             ] as any);
           }
         }

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { controlledTestCapCents, liveSalesAccess, assertLiveSellerSalesOpen, liveSellerSalesOpen, mayPersistMarketplacePayment, paymentEnvironment, paymentState, refundConfirmed } from "./paymentConfirmation";
+import { checkoutConfirmationKey, currentCheckoutMessage, controlledTestCapCents, liveSalesAccess, assertLiveSellerSalesOpen, liveSellerSalesOpen, mayPersistMarketplacePayment, paymentEnvironment, paymentState, refundConfirmed } from "./paymentConfirmation";
+
+describe("account-scoped checkout confirmation", () => {
+  const key = checkoutConfirmationKey("buyer", "session", true);
+  const paid = { key, message: "Payment confirmed" };
+  it("shows only the matching confirmation", () => expect(currentCheckoutMessage(paid, key)).toBe("Payment confirmed"));
+  it.each([checkoutConfirmationKey("other", "session", true), checkoutConfirmationKey("buyer", "next", true), checkoutConfirmationKey("buyer", "session", false)])("clears stale confirmation for changed scope %s", next => {
+    expect(currentCheckoutMessage(paid, next)).toBe("Checking payment…");
+  });
+});
 
 describe("safe payment confirmation", () => {
   it("does not fulfill an unpaid completed checkout", () => expect(paymentState("unpaid")).toBe("pending"));
@@ -32,21 +41,21 @@ describe("real seller sales stay closed until released", () => {
   it("guards live-show automatic charges", () => {
     const src = read("./auctionCharge.functions.ts");
     const fn = src.slice(src.indexOf("async function performCharge"));
-    expect(fn.indexOf("liveSellerSalesOpen(")).toBeGreaterThan(-1);
-    expect(fn.indexOf("liveSellerSalesOpen(")).toBeLessThan(fn.indexOf("getStripe()"));
+    expect(fn.indexOf("sellerSalesOpenHere()")).toBeGreaterThan(-1);
+    expect(fn.indexOf("sellerSalesOpenHere()")).toBeLessThan(fn.indexOf("getStripe()"));
   });
   it("guards every offer path that authorizes or captures money, but not releases", () => {
     const src = read("./offers.functions.ts");
     for (const name of ["createOffer", "acceptOffer", "buyerAcceptCounter", "buyerCounterBack"]) {
       const body = src.slice(src.indexOf(`export const ${name} =`));
       const end = body.indexOf("\nexport const ", 10);
-      expect(body.slice(0, end === -1 ? undefined : end), name).toContain("getStripeClientForCharge()");
+      expect(body.slice(0, end === -1 ? undefined : end), name).toContain("await getStripeClientForCharge(");
     }
     for (const name of ["cancelOffer", "declineOffer", "buyerDeclineCounter"]) {
       const body = src.slice(src.indexOf(`export const ${name} =`));
-      expect(body.slice(0, body.indexOf("\nexport const ", 10)), name).not.toContain("getStripeClientForCharge()");
+      expect(body.slice(0, body.indexOf("\nexport const ", 10)), name).not.toContain("getStripeClientForCharge(");
     }
-    expect(read("./createOffer.functions.ts")).toContain('assertLiveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"])');
+    expect(read("./createOffer.functions.ts")).toContain("assertSellerSalesOpenHere()");
   });
 });
 

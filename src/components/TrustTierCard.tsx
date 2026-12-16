@@ -1,3 +1,4 @@
+import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { Shield, ShieldCheck, ShieldAlert, TrendingUp, Lock } from "lucide-react";
 import { PAYOUT_TIERS } from "@/lib/payoutTiers";
 
@@ -22,6 +23,7 @@ export function TrustTierCard({
   frozen?: boolean;
   manualOverride?: boolean;
 }) {
+  useTxLanguage();
   const cur = [...TIERS].reverse().find((t) => deliveries >= t.min) ?? TIERS[0];
   const next = TIERS.find((t) => t.min > deliveries);
   const progress = next ? Math.min(100, ((deliveries - cur.min) / (next.min - cur.min)) * 100) : 100;
@@ -34,17 +36,17 @@ export function TrustTierCard({
         <div className="flex items-center gap-2">
           <Icon className={`h-5 w-5 ${frozen ? "text-destructive" : cur.color}`} />
           <div>
-            <p className="text-[10px] uppercase text-muted-foreground">Trust level</p>
+            <p className="text-[10px] uppercase text-muted-foreground">{tx("Trust level")}</p>
             <p className={`text-base font-bold ${frozen ? "text-destructive" : cur.color}`}>
-              {frozen ? "Frozen" : cur.label}
+              {tx(frozen ? "Frozen" : cur.label)}
             </p>
           </div>
         </div>
         <div className="text-right">
-          <p className="text-[10px] uppercase text-muted-foreground">Payout release</p>
+          <p className="text-[10px] uppercase text-muted-foreground">{tx("Payout release")}</p>
           <p className="text-base font-bold text-primary">
             {frozen ? "0%" : `${instantPct}%`}
-            {manualOverride && !frozen && <span className="ml-1 text-[10px] text-amber-500">(adjusted)</span>}
+            {manualOverride && !frozen && <span className="ml-1 text-[10px] text-amber-500">{tx("(adjusted)")}</span>}
           </p>
         </div>
       </div>
@@ -52,14 +54,14 @@ export function TrustTierCard({
       {!frozen && (
         <div className="mt-3">
           <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>{deliveries} delivered</span>
+            <span>{tx("{{count}} delivered", { count: deliveries })}</span>
             {next ? (
               <span className="inline-flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />
-                {next.min - deliveries} to {next.label} ({next.pct}%)
+                {tx("{{count}} to {{tier}} ({{percent}}%)", { count: next.min - deliveries, tier: tx(next.label), percent: next.pct })}
               </span>
             ) : (
-              <span>Top tier reached</span>
+              <span>{tx("Top tier reached")}</span>
             )}
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
@@ -71,7 +73,7 @@ export function TrustTierCard({
       {frozen && (
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive">
           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>Account is frozen by platform review. Payouts are paused. Contact support.</span>
+          <span>{tx("Account is frozen by platform review. Payouts are paused. Contact support.")}</span>
         </div>
       )}
     </div>

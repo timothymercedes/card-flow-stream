@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { testerHiddenFrom } from './testerScope.server';
 import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier } from './personalProfileAudience';
 
 import { visitorGateDecision, RELEASE_ENV } from './personalProfileRelease';
@@ -6,6 +7,8 @@ import { effectivePhotoVisibility } from './personalPhotoPrivacy';
 import { loadCommunityPostsFor, type CommunityProfilePost } from './communityProfilePosts.server';
 import { canWatchRating, reelRatingFromPath } from './reelCreator';
 import { isVerifiedAdult } from './feedProfilePosts.server';
+import { normalizePageWallpaper, wallpaperUploadPrefix } from './pageWallpaper';
+import { normalizePersonalLook, type PersonalLook } from './personalAppearance';
 /** Server-only gate: default OFF; when ON every request still passes the full audience checks. */
 export function assertIsolatedPersonalProfile(request: Request) {
   const d = visitorGateDecision({ releaseFlag: process.env[RELEASE_ENV], backendUrl: process.env['SUPABASE_URL'], requestUrl: request.url });
@@ -50,7 +53,7 @@ async function findOwner(db: Admin, username: string) {
 }
 const text = (v: unknown) => typeof v === 'string' ? v : null;
 type VisitorPost = { id: string; caption: string; audience: string; source: 'feed' | 'personal'; image_url: string | null; allow_comments: boolean; pinned: boolean; collectible_id: string | null; created_at: string; activity_kind: string | null; activity_source_id: string | null; activity_href: string | null };
-export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, activity_visible: false, tier: null, extras: null, identity: null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
+export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
 
 /** Public-safe header extras: photo, store presence, follow counts, join date. */
 async function profileExtras(db: Admin, userId: string) {
@@ -77,6 +80,8 @@ export async function resolveProfileOwner(db: Admin, username: string) { return 
 export async function loadVisitorProfile(db: Admin, viewerId: string | null, username: string, cursor?: number, staffAccess = false) {
   const identity = await findOwner(db, username);
   if (!identity) return UNAVAILABLE;
+  // Private testing program: a tester's profile exists only for testers and staff.
+  if (await testerHiddenFrom(db, viewerId, identity.user_id)) return UNAVAILABLE;
   let tier = await relationship(db, viewerId, identity.user_id);
   if (staffAccess && tier !== 'owner') tier = 'friend';
   if (tier === 'blocked') return UNAVAILABLE;
@@ -89,7 +94,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     const uname = base.data?.username ?? identity.username;
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
-    return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
+    return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
       posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
       media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
   }
@@ -107,6 +112,9 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   }
   const ids = posts.map(p => p.id);
   const extrasPromise = profileExtras(db, identity.user_id);
+  const wallpaperPromise = db.from('personal_wallpapers').select('design').eq('user_id', identity.user_id).maybeSingle();
+  // Only the published look is ever read for a visitor; the owner's draft never leaves the owner's own studio.
+  const lookPromise = db.from('personal_appearance').select('look').eq('user_id', identity.user_id).maybeSingle();
   const [mediaRes, commentsRes, reactionsRes] = await Promise.all([
     db.from('personal_social_media').select('*').eq('user_id', identity.user_id).or(ids.length ? `post_id.in.(${ids.join(',')}),slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})` : `slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})`).limit(500),
     ids.length ? db.from('personal_social_comments').select('id,post_id,content,created_at').in('post_id', ids).order('created_at').limit(500) : Promise.resolve({ data: [], error: null }),
@@ -126,8 +134,12 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const cardsRes = cardIds.length ? await db.from('vault_cards').select('id,name,visibility').in('id', cardIds).eq('user_id', identity.user_id) : { data: [], error: null };
   const cards = (cardsRes.data ?? []).filter(c => c.visibility === 'public').map(c => ({ id: c.id, name: c.name }));
   const extras = await extrasPromise;
+  const wallpaperRow = await wallpaperPromise;
+  const wallpaper = wallpaperRow.error ? null : normalizePageWallpaper(wallpaperRow.data?.design, wallpaperUploadPrefix(process.env['SUPABASE_URL']!, 'personal-profile-media', identity.user_id));
+  const lookRow = await lookPromise;
+  const look = lookRow.error ? null : normalizePersonalLook(lookRow.data?.look);
   return {
-    unavailable: false as const, restricted: false, staff_gate: false, activity_visible, tier, extras,
+    unavailable: false as const, restricted: false, staff_gate: false, activity_visible, tier, extras, wallpaper, look,
     identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio },
     // Explicit allow-listed fields only, whatever the query returned.
     posts: projected.posts.map((p): VisitorPost => ({ id: p.id, caption: String(p.caption ?? ''), audience: p.audience, source: p.source === 'feed' ? 'feed' : 'personal', image_url: typeof p.image_url === 'string' ? p.image_url : null, allow_comments: p.allow_comments !== false, pinned: p.pinned === true, collectible_id: p.collectible_id, created_at: String(p.created_at), activity_kind: text((p as any).activity_kind), activity_source_id: text((p as any).activity_source_id), activity_href: text((p as any).activity_href) })),
@@ -148,6 +160,7 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   const m = { data: { id: r.id as string, user_id: r.user_id as string, post_id: (r.post_id ?? null) as string | null, slot: r.slot as string, kind: r.kind as string, object_path: r.object_path as string, photo_visibility: effectivePhotoVisibility(r) } };
   const ident = await db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle();
   if (!ident.data) return null;
+  if (await testerHiddenFrom(db, viewerId, m.data.user_id)) return null;
   const tier = await relationship(db, viewerId, m.data.user_id);
   if (!m.data.post_id && m.data.slot === 'avatar' && canSeeProfilePhoto(tier)) return m.data;
   if (tier === 'blocked' || !canSeeIdentity(tier, ident.data.audience)) return null;
@@ -166,6 +179,7 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
 export async function visitorInteract(db: Admin, viewerId: string, postId: string, action: { kind: 'react'; value: boolean } | { kind: 'comment'; content: string }) {
   const post = await db.from('personal_social_posts').select('id,user_id,audience,allow_comments').eq('id', postId).maybeSingle();
   if (!post.data) throw new Error('Story unavailable.');
+  if (await testerHiddenFrom(db, viewerId, post.data.user_id)) throw new Error('Story unavailable.');
   const ident = await db.from('personal_social_identities').select('audience').eq('user_id', post.data.user_id).maybeSingle();
   const tier = await relationship(db, viewerId, post.data.user_id);
   const { canInteract } = await import('./personalProfileAudience');

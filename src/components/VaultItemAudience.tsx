@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useCallback, useEffect, useState } from "react";
 import { Globe, Lock, UserCheck, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -106,7 +107,7 @@ export function VaultItemAudience({ userId, vaultAudience }: { userId: string; v
               return (
                 <li key={i.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border/60 p-2">
                   <Checkbox checked={selected.includes(i.id)} aria-label={i.name} onCheckedChange={(v) => setSelected((s) => (v === true ? [...s.filter((x) => x !== i.id), i.id] : s.filter((x) => x !== i.id)))} />
-                  {i.image_url ? <img src={i.image_url} alt="" loading="lazy" decoding="async" className="h-12 w-9 rounded object-cover" /> : <span className="h-12 w-9 rounded bg-muted" />}
+                  {i.image_url ? <StorageImage src={i.image_url} alt="" loading="lazy" decoding="async" className="h-12 w-9 rounded object-cover" /> : <span className="h-12 w-9 rounded bg-muted" />}
                   <span className="flex min-w-0 items-center gap-1.5 text-sm"><Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{i.name}</span></span>
                   <select aria-label={tx("Who sees {{name}}", { name: i.name })} disabled={busy} value={i.visibility} onChange={(e) => choose([i.id], itemAudienceOf(e.target.value))} className="h-9 rounded-md border border-input bg-background px-2 text-xs">
                     {ITEM_AUDIENCES.map((a) => <option key={a} value={a}>{tx(LABEL[a])}</option>)}

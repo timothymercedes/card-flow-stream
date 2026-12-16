@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { PromoCountdown } from '@/components/PromoCountdown';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
+import { useServerFn } from '@tanstack/react-start';
+import { getLiveShowBoostSettingsFn, setLiveShowBoostSettingsFn } from '@/lib/liveShowBoost.functions';
 
 type Settings = { allowance_per_week: number; duration_minutes: number; updated_at: string };
 type Claim = { id: string; stream_id: string; seller_id: string; starts_at: string; ends_at: string; duration_minutes: number; live_streams?: { title?: string } | null; profiles?: { username?: string } | null };
@@ -17,9 +19,11 @@ export function LiveShowBoostSettings({ owner }: { owner: boolean }) {
   const [claims, setClaims] = useState<Claim[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const readSettings = useServerFn(getLiveShowBoostSettingsFn);
+  const writeSettings = useServerFn(setLiveShowBoostSettingsFn);
   const load = useCallback(async () => {
-    const [{ data: s, error: se }, { data: history }] = await Promise.all([
-      supabase.from('live_show_boost_settings').select('allowance_per_week,duration_minutes,updated_at').eq('id', true).maybeSingle(),
+    const [s, { data: history }] = await Promise.all([
+      readSettings(),
       owner ? supabase.from('live_show_free_boosts').select('id,stream_id,seller_id,starts_at,ends_at,duration_minutes').order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
     ]);
     let enriched = (history ?? []) as Claim[];
@@ -32,17 +36,18 @@ export function LiveShowBoostSettings({ owner }: { owner: boolean }) {
       const titles = new Map((shows.data ?? []).map(s => [s.id, s.title]));
       enriched = enriched.map(c => ({ ...c, profiles: { username: names.get(c.seller_id) ?? undefined }, live_streams: { title: titles.get(c.stream_id) ?? tx('Live show') } }));
     }
-    setSettings(s); setClaims(enriched); setError(!!se || !s);
-  }, [owner]);
-  useEffect(() => { void load(); }, [load]);
+    setSettings(s); setClaims(enriched); setError(false);
+  }, [owner, readSettings]);
+  useEffect(() => { load().catch(() => setError(true)); }, [load]);
 
   async function save() {
     if (!owner || !settings || saving) return;
     setSaving(true);
-    const { error } = await supabase.rpc('owner_set_live_show_boost_settings', { _allowance: settings.allowance_per_week, _duration_minutes: settings.duration_minutes });
-    setSaving(false);
-    if (error) toast.error(error.message);
-    else { toast.success(tx('Live-show boost settings saved')); await load(); }
+    try {
+      await writeSettings({ data: { allowance: settings.allowance_per_week, durationMinutes: settings.duration_minutes } });
+      toast.success(tx('Live-show boost settings saved')); await load();
+    } catch (reason) { toast.error(reason instanceof Error ? reason.message : tx('Live-show settings could not be saved.')); }
+    finally { setSaving(false); }
   }
 
   return <Card className="space-y-3 p-4" data-testid="live-show-boost-settings">

@@ -4,6 +4,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { useGroupInbox } from "@/hooks/useGroupChat";
 import { splitInbox } from "@/lib/groupChat";
 import { chatBadge, messageSoundAllowed, type SoundPrefs } from "@/lib/messageRules";
+import { chatCounts } from "@/lib/unifiedInbox";
 import { playMessageSound } from "@/lib/messageSound";
 import { forgetRecent, recentRead } from "@/lib/recentRead";
 
@@ -13,9 +14,11 @@ export type ChatAlert = { id: string; type: string; body: string; link: string |
  * Messaging has its own alerts, apart from the notification bell: unread private messages, unread group
  * messages, waiting group invitations, and reactions or replies to the member's messages. Everything is read
  * from the account, so the count is the same on every device and updates as it happens.
+ * `chats` (unread private + group messages) and `requests` (message requests + group invitations) are the numbers shown;
+ * `total` also counts reactions and only decides when the message sound plays.
  * `channel` must differ between places mounted at the same time.
  */
-export function useChatAlerts(userId: string | undefined, dmUnread: number, channel: string) {
+export function useChatAlerts(userId: string | undefined, dmUnread: number, channel: string, dmRequests = 0) {
   const groups = useGroupInbox(userId, `${channel}-groups`);
   const [alerts, setAlerts] = useState<ChatAlert[]>([]);
   const load = useCallback(async (fresh = true) => {
@@ -23,7 +26,7 @@ export function useChatAlerts(userId: string | undefined, dmUnread: number, chan
     const key = `chat-alerts:${userId}`;
     if (fresh) forgetRecent(key);
     const { data } = await recentRead(key, 15_000, () => supabase.from("notifications").select("id,type,body,link,created_at")
-      .eq("user_id", userId).eq("read", false).like("link", "/messages%").in("type", ["like", "reaction", "reply"])
+      .eq("user_id", userId).eq("read", false).is("dismissed_at", null).like("link", "/messages%").in("type", ["like", "reaction", "reply"])
       .order("created_at", { ascending: false }).limit(20));
     setAlerts((data ?? []) as ChatAlert[]);
   }, [userId]);
@@ -31,7 +34,10 @@ export function useChatAlerts(userId: string | undefined, dmUnread: number, chan
   useRealtimeChannel({ name: `${channel}-alerts-${userId ?? "anon"}`, enabled: !!userId }, (ch) => ch
     .on("postgres_changes" as never, { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId ?? ""}` } as never, () => void load()));
   const split = splitInbox(groups.rows);
+  // Every screen (Chats and Requests tabs, header, phone bar, floating bubble) shows these same two numbers.
+  const counts = chatCounts({ dm: dmUnread, groups: split.unread, requests: dmRequests, invitations: split.invitations.length });
   return {
+    chats: counts.chats, requests: counts.requests, groups,
     total: chatBadge({ dm: dmUnread, groups: split.unread, invitations: split.invitations.length, alerts: alerts.length }),
     groupUnread: split.unread, invitations: split.invitations.length, alerts, reload: () => load(),
   };

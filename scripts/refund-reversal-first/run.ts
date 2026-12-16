@@ -1,6 +1,6 @@
 // Reverse-first refunds against the owner's Stripe account in TEST mode only. Fake money.
 // getTestStripe refuses anything but a test key; every object is checked to be non-live.
-import { getTestStripe } from "../../src/lib/stripe.server";
+import { getTestStripe } from "../../src/lib/paymentClients.server";
 import { transferIdempotencyKey } from "../../src/lib/sellerTransfers";
 import { reserveProtected } from "../../src/lib/refundOrder";
 import { memoryRefundCaseStore, refundWithReversalFirst, type RefundCase, type RefundStripe } from "../../src/lib/refundOrder.server";

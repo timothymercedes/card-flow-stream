@@ -28,9 +28,16 @@ export function settlementBeforeEnd(stream: RoundState, opts: { staffEndingAnoth
   if (opts.staffEndingAnotherShow) return { kind: 'force_settle' };
   return { kind: 'wait', secondsLeft: Math.max(1, Math.ceil((new Date(stream.ends_at).getTime() - opts.nowMs) / 1000)) };
 }
-export async function disableBroadcast(account: string, token: string, inputId: string, request: typeof fetch = fetch): Promise<void> {
+export async function disableBroadcast(account: string, token: string, inputId: string, sellerId: string, request: typeof fetch = fetch): Promise<void> {
   if (!/^[a-f0-9]{32}$/i.test(inputId) || !/^[a-f0-9]{32}$/i.test(account)) throw new Error('Broadcast identifier is invalid.');
-  const response = await request(`https://api.cloudflare.com/client/v4/accounts/${account}/stream/live_inputs/${inputId}`, {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${account}/stream/live_inputs/${inputId}`;
+  // Database owners can edit connection fields. Only the provider's
+  // server-written ownership stamp authorizes an external shutdown.
+  const probe = await request(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+  if (!probe.ok) throw new Error('The broadcast owner could not be verified.');
+  const identity = await probe.json() as { success?: boolean; result?: { meta?: { pullbid_user_id?: string } } };
+  if (!identity.success || !sellerId || identity.result?.meta?.pullbid_user_id !== sellerId) throw new Error('The broadcast owner could not be verified.');
+  const response = await request(url, {
     method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(15000),
   });

@@ -24,7 +24,7 @@ function OrderPage() {
   const cart = useBazaarCart();
   // Status comes only from the server (set by the verified payment webhook), never from the URL.
   const order = useQuery({ queryKey: ["bazaar-order", id, user?.id], enabled: !!user && /^[0-9a-f-]{36}$/i.test(id), queryFn: async () => {
-    const { data, error } = await supabase.from("bazaar_orders").select("*, bazaar_order_items(id, title, variant_label, sku, quantity, unit_price_cents, line_total_cents, image_url)").eq("id", id).maybeSingle();
+    const { data, error } = await supabase.from("bazaar_orders").select("*, bazaar_order_items(id, title, variant_label, sku, quantity, unit_price_cents, line_total_cents, image_url), bazaar_order_refunds(amount_cents, state), bazaar_order_shipments(carrier, tracking_number, delivered_at)").eq("id", id).maybeSingle();
     if (error) throw error; return data;
   }, refetchInterval: (q) => (q.state.data?.status === "pending_payment" ? 3000 : false) });
   const status = order.data?.status;
@@ -56,6 +56,8 @@ function OrderPage() {
           <div className="flex justify-between"><dt>Shipping</dt><dd>{o.shipping_cents ? formatCents(o.shipping_cents) : "Included"}</dd></div>
           <div className="flex justify-between"><dt>Sales tax ({o.tax_jurisdiction})</dt><dd>{formatCents(o.tax_cents)}</dd></div>
           <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{formatCents(o.total_cents)}</dd></div>
+          {(() => { const back = (o.bazaar_order_refunds ?? []).filter((r) => r.state === "confirmed").reduce((t, r) => t + r.amount_cents, 0); return back > 0 ? <div className="flex justify-between font-semibold text-primary"><dt>Refunded to you</dt><dd>{formatCents(back)}</dd></div> : null; })()}
+          {(() => { const sh = Array.isArray(o.bazaar_order_shipments) ? o.bazaar_order_shipments[0] : o.bazaar_order_shipments; return sh ? <div className="flex justify-between"><dt>Shipped with {sh.carrier}</dt><dd className="break-all">{sh.tracking_number}</dd></div> : null; })()}
         </dl>
         <div className="border-t border-border pt-3 text-sm"><p className="font-semibold">Ship to</p><p>{o.shipping_name}</p><p>{o.shipping_line1}{o.shipping_line2 ? `, ${o.shipping_line2}` : ""}</p><p>{o.shipping_city}, {o.shipping_region} {o.shipping_postal_code}</p></div>
       </>}

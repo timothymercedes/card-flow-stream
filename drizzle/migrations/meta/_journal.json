@@ -1401,6 +1401,300 @@
       "when": 1797022104363,
       "tag": "0199_store_appearance",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1797041447748,
+      "tag": "0200_seller_approval_notice_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1797050350499,
+      "tag": "0201_withdrawal_concurrency_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1797051338112,
+      "tag": "0202_withdrawal_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797051557049,
+      "tag": "0203_withdrawal_execution_hold_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797075571718,
+      "tag": "0204_payout_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1797076078211,
+      "tag": "0205_payout_control_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797079626886,
+      "tag": "0206_fix_marketplace_outbid_notice",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797082294348,
+      "tag": "0207_pb_hub_company_retail",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1797082971078,
+      "tag": "0208_order_address_column_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1797083918290,
+      "tag": "0209_trade_ownership_transfer",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1797084030309,
+      "tag": "0210_vault_sold_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1797084531183,
+      "tag": "0211_local_pickup_protection",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1797084586241,
+      "tag": "0212_local_pickup_compat",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1797085311499,
+      "tag": "0213_nightly_check_seller_processing",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797085406293,
+      "tag": "0214_account_deactivation",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797086146791,
+      "tag": "0215_listing_photo_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797087785718,
+      "tag": "0216_pickup_commission_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797088014790,
+      "tag": "0217_commission_adjustment_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797089721375,
+      "tag": "0218_vip_credit_payable",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797090637976,
+      "tag": "0219_pickup_refund_earnings",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797090768117,
+      "tag": "0220_pickup_refund_earnings_figures",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797091671915,
+      "tag": "0221_saved_alerts_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1797093330057,
+      "tag": "0222_bazaar_after_sale",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1797093865237,
+      "tag": "0223_dispute_filing_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1797094206025,
+      "tag": "0224_dispute_owner_final_appeal",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1797094612211,
+      "tag": "0225_seller_balance_view_server_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797096291345,
+      "tag": "0226_bazaar_refund_retry",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1797097942804,
+      "tag": "0227_live_smart_checkout",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1797098571822,
+      "tag": "0228_dispute_response_windows",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1797099481971,
+      "tag": "0229_order_address_release_bridge",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1797101142561,
+      "tag": "0230_support_role_reads_support_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1797103168525,
+      "tag": "0231_following_stores",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797368415365,
+      "tag": "0232_team_testing_consolidation",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1797368613912,
+      "tag": "0233_pb_hub_launch_starts_closed",
+      "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1797371543721,
+      "tag": "0234_pickup_seller_address_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1797375949186,
+      "tag": "0235_promotion_once_per_seller",
+      "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1797375981179,
+      "tag": "0236_promotion_eligibility_and_paid_settlement",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1797376009877,
+      "tag": "0237_promotion_includes_vault_offers",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1797376020720,
+      "tag": "0238_promotion_eligibility_reason_list_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1797376040665,
+      "tag": "0239_founder_program",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1797376065808,
+      "tag": "0240_founder_program_record_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1797377361651,
+      "tag": "0241_published_app_compatibility_bridge",
+      "breakpoints": true
     }
   ]
 }

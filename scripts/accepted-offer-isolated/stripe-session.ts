@@ -5,7 +5,8 @@
 //   bun scripts/accepted-offer-isolated/stripe-session.ts verify   -> reads it back from Stripe and checks everything
 import { writeFileSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { calculateFees, createStripeClient } from "@/lib/stripe.server";
+import { createStripeClient } from "@/lib/paymentClients.server";
+import { calculateFees } from "@/lib/stripe.server";
 import { calculateOrderTaxCents } from "@/lib/salesTax";
 import { classifyShipItem, quoteShipping } from "@/lib/shippingRules";
 import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";

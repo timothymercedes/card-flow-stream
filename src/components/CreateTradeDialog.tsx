@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -137,7 +138,7 @@ export function CreateTradeDialog({ userId, open, onOpenChange }: { userId: stri
                 return (
                   <button key={c.id} type="button" disabled={already} aria-pressed={on} onClick={() => setSelected((s) => on ? s.filter((x) => x !== c.id) : [...s, c.id])}
                     className={`relative overflow-hidden rounded-lg text-left ring-1 ${on ? "ring-2 ring-primary" : "ring-border"} ${already ? "opacity-60" : ""}`}>
-                    <div className="aspect-[3/4] bg-muted">{c.image_url && <img src={c.image_url} alt="" className="h-full w-full object-contain" loading="lazy" />}</div>
+                    <div className="aspect-[3/4] bg-muted">{c.image_url && <StorageImage src={c.image_url} alt="" className="h-full w-full object-contain" loading="lazy" />}</div>
                     <p className="line-clamp-1 p-1 text-[11px] font-semibold">{c.name}</p>
                     {already && <span className="absolute left-1 top-1 rounded bg-primary px-1 text-[9px] font-bold text-primary-foreground">OPEN</span>}
                     {on && <Check className="absolute right-1 top-1 h-4 w-4 rounded-full bg-primary p-0.5 text-primary-foreground" />}

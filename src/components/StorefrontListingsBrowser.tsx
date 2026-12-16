@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useState } from "react";
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { Link } from "@tanstack/react-router";
@@ -78,7 +79,7 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
 
   return (
     <div className="store-inventory min-w-0 space-y-5">
-      {!q && kind === "all" && category === "all" && condition === "all" && !maxPrice && featuredStoreListings(listings, featuredIds).length > 0 && <section className="store-featured" aria-label="Featured products"><div className="store-collection-heading"><div><span className="store-eyebrow">SELECTED BY THE SELLER</span><h2>In the spotlight.</h2></div></div><div className="store-featured-rail">{featuredStoreListings(listings, featuredIds).map(l => <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product min-w-0 overflow-hidden rounded-lg border border-border bg-card">{l.image_url && <img src={l.image_url} alt={l.title} className="aspect-square w-full object-contain" />}<span className="block line-clamp-2 p-3 text-sm font-semibold">{l.title}</span><span className="block px-3 pb-3 text-sm font-semibold text-primary">{getListingPriceDisplay(l).label}</span></Link>)}</div></section>}
+      {!q && kind === "all" && category === "all" && condition === "all" && !maxPrice && featuredStoreListings(listings, featuredIds).length > 0 && <section className="store-featured" aria-label="Featured products"><div className="store-collection-heading"><div><span className="store-eyebrow">SELECTED BY THE SELLER</span><h2>In the spotlight.</h2></div></div><div className="store-featured-rail">{featuredStoreListings(listings, featuredIds).map(l => <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product min-w-0 overflow-hidden rounded-lg border border-border bg-card">{l.image_url && <StorageImage src={l.image_url} alt={l.title} className="aspect-square w-full object-contain" />}<span className="block line-clamp-2 p-3 text-sm font-semibold">{l.title}</span><span className="block px-3 pb-3 text-sm font-semibold text-primary">{getListingPriceDisplay(l).label}</span></Link>)}</div></section>}
       <div className="store-collection-heading"><div><span className="store-eyebrow">THE COLLECTION</span><h2>Find your next favorite.</h2></div><span className="text-sm text-muted-foreground">{listings.length} items</span></div>
       <div className="store-discovery space-y-2">
         <div className="relative">
@@ -148,7 +149,7 @@ export function StorefrontListingsBrowser({ listings, featuredIds = [], sellerId
               <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="store-product flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-(--shadow-card) focus-visible:outline-2 focus-visible:outline-ring">
                 <div className="aspect-square overflow-hidden bg-muted">
                   {l.image_url ? (
-                    <img src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-contain" />
+                    <StorageImage src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-contain" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center"><Package className="h-8 w-8 text-muted-foreground" /></div>
                   )}

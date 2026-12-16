@@ -6,6 +6,7 @@ type World = {
   users: Record<string, { id: string; email_confirmed_at?: string | null; phone_confirmed_at?: string | null; is_anonymous?: boolean }>;
   roles: Record<string, string[]>;
   suspensions?: Record<string, Suspension[]>;
+  deactivated?: string[];
   failTable?: string;
 };
 const NOW = Date.parse("2026-12-01T12:00:00Z");
@@ -27,6 +28,7 @@ function world(w: World) {
             const all = w.roles[userId] ?? [];
             return Promise.resolve({ data: all.filter((r) => !wanted || wanted.includes(r)).map((role) => ({ role })), error: null }).then(ok);
           }
+          if (table === "account_deactivations") return Promise.resolve({ data: (w.deactivated ?? []).includes(userId) ? [{ user_id: userId }] : [], error: null }).then(ok);
           return Promise.resolve({ data: w.suspensions?.[userId] ?? [], error: null }).then(ok);
         },
       };
@@ -92,7 +94,12 @@ describe("staff exemption from the private-beta screen", () => {
     expect(await staffPassesBeta(r, over, NOW)).toBe(true);
   });
 
-  it.each(["user_roles", "user_suspensions"])("says no when %s cannot be read", async (failTable) => {
+  it.each(["tok-owner", "tok-admin", "tok-mod", "tok-support"])("refuses deactivated staff (%s) even with a valid sign-in", async (token) => {
+    const ids = ["u-owner", "u-admin", "u-mod", "u-support"];
+    expect(await staffPassesBeta(req({ authorization: `Bearer ${token}` }), world({ ...base, deactivated: ids }).db, NOW)).toBe(false);
+  });
+
+  it.each(["user_roles", "user_suspensions", "account_deactivations"])("says no when %s cannot be read", async (failTable) => {
     expect(await staffPassesBeta(req({ authorization: "Bearer tok-owner" }), world({ ...base, failTable }).db, NOW)).toBe(false);
   });
 });

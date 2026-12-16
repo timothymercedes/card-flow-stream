@@ -1,0 +1,1 @@
+- Legal dispute-appeal disclosures reuse LegalAppealPolicy; handbook generation stays in scripts/handbook outside app imports so document work cannot alter dispute or payment enforcement.

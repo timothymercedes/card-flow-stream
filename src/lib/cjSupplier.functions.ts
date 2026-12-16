@@ -36,7 +36,9 @@ export const getCJStatus = createServerFn({ method: "POST" }).middleware([requir
   await assertAdmin(context.supabase, context.userId);
   const configured = !!process.env.CJ_API_KEY;
   const { data: row } = await context.supabase.from("bazaar_suppliers").select("id,status").eq("name", CJ_SUPPLIER_NAME).eq("kind", "cj").maybeSingle();
-  const base = { configured, sandbox: process.env.CJ_MODE !== "live", ordersEnabled: process.env.CJ_ORDERS_ENABLED === "true", supplierRegistered: !!row };
+  const { outboundBlocked } = await import("./teamTestEnvironment");
+  const blocked = outboundBlocked(process.env);
+  const base = { configured, sandbox: process.env.CJ_MODE !== "live" || blocked, ordersEnabled: process.env.CJ_ORDERS_ENABLED === "true" && !blocked, supplierRegistered: !!row };
   if (!configured) return { ...base, ok: false, tested: false, message: "Not connected — no CJ API key has been added." };
   return { ...base, ok: true, tested: false, message: "API key added. Use Test connection to verify it with CJ." };
 });

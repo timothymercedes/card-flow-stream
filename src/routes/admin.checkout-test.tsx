@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
+import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
 import { createSafeCheckoutTest } from "@/lib/checkoutConfirmation.functions";
 import { Button } from "@/components/ui/button";
 import { FlaskConical as HeroIcon } from "lucide-react";
@@ -20,7 +20,7 @@ function CheckoutTest() {
   const [secret, setSecret] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [stripe] = useState(() => import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN?.startsWith("pk_test_") ? loadStripe(import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN) : null);
+  const [stripe] = useState(() => typeof window !== "undefined" ? checkoutStripeJs("sandbox").catch(() => null) : null);
   return <main className="mx-auto max-w-3xl px-6 py-10 space-y-6">
     <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Checkout test</>} subtitle={<>Test mode only. No real money is charged and no orders are changed.</>} /></div>
     {error && <p role="alert" className="text-destructive">{error}</p>}

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 /**
  * LiveMobileHostCard — compact, mobile-first host card for the /live route.
  * Shows avatar + handle + shop, follow button, and trust badges.
@@ -20,6 +21,8 @@ type Profile = {
 
 const profileCache = new Map<string, Profile>();
 const verifiedCache = new Map<string, boolean>();
+// A changed picture or store name is read again instead of staying as first seen.
+if (typeof window !== "undefined") window.addEventListener("pb:profile-changed", () => profileCache.clear());
 
 export function LiveMobileHostCard({
   sellerId,
@@ -73,7 +76,7 @@ export function LiveMobileHostCard({
         aria-label={`Open ${p.shop_name || `@${p.username}`}`}
       >
         {p.avatar_url ? (
-          <img
+          <StorageImage
             src={p.avatar_url}
             alt=""
             className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/20"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, BellOff, Gavel, Package, Megaphone, Radio } from "lucide-react";
+import { Bell, BellOff, Gavel, Package, Megaphone, Paintbrush, Radio, TrendingDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ensurePushSubscribed, pushSupported } from "@/lib/push";
@@ -9,6 +9,8 @@ type Prefs = {
   notify_new_listing: boolean;
   notify_auction_start: boolean;
   notify_promotions: boolean;
+  notify_price_drop: boolean;
+  notify_store_update: boolean;
 };
 
 export function FollowNotificationPrefs({
@@ -25,15 +27,18 @@ export function FollowNotificationPrefs({
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(initial);
 
-  useEffect(() => setPrefs(initial), [initial.notify_on_live, initial.notify_new_listing, initial.notify_auction_start, initial.notify_promotions]);
+  useEffect(() => setPrefs(initial), [initial.notify_on_live, initial.notify_new_listing, initial.notify_auction_start, initial.notify_promotions, initial.notify_price_drop, initial.notify_store_update]);
 
   async function toggle(key: keyof Prefs) {
     const next = { ...prefs, [key]: !prefs[key] };
     setPrefs(next);
     onChange?.(next);
-    const { error } = await (supabase.from("follows") as any).update({ [key]: next[key] }).eq("follower_id", userId).eq("followee_id", sellerId);
-    if (error) {
-      toast.error(error.message);
+    // Saved by the server for the signed-in follower only; a direct change to a follow record is not allowed and used to be lost silently.
+    const { data, error } = await supabase.rpc("set_follow_alert", { _seller: sellerId, _key: key, _on: next[key] });
+    if (error || data !== true) {
+      setPrefs(prefs);
+      onChange?.(prefs);
+      toast.error("That alert choice could not be saved. Please try again.");
       return;
     }
     if (next[key] && pushSupported()) {
@@ -42,7 +47,7 @@ export function FollowNotificationPrefs({
     }
   }
 
-  const anyOn = prefs.notify_on_live || prefs.notify_new_listing || prefs.notify_auction_start || prefs.notify_promotions;
+  const anyOn = prefs.notify_on_live || prefs.notify_new_listing || prefs.notify_auction_start || prefs.notify_promotions || prefs.notify_price_drop || prefs.notify_store_update;
 
   return (
     <div className="relative">
@@ -63,6 +68,8 @@ export function FollowNotificationPrefs({
             <Row icon={Package} label="Lists new items" on={prefs.notify_new_listing} onClick={() => toggle("notify_new_listing")} />
             <Row icon={Gavel} label="Starts auctions" on={prefs.notify_auction_start} onClick={() => toggle("notify_auction_start")} />
             <Row icon={Megaphone} label="Posts promotions" on={prefs.notify_promotions} onClick={() => toggle("notify_promotions")} />
+            <Row icon={TrendingDown} label="Lowers a price" on={prefs.notify_price_drop} onClick={() => toggle("notify_price_drop")} />
+            <Row icon={Paintbrush} label="Updates the store" on={prefs.notify_store_update} onClick={() => toggle("notify_store_update")} />
           </div>
         </>
       )}

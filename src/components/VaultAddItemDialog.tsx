@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useState } from "react";
 import { useComposerDraft } from "@/hooks/useComposerDraft";
 import { isEmptyVaultDraft, vaultDraftFields } from "@/lib/composerDrafts";
@@ -106,7 +107,7 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
           <button onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         <label className="flex aspect-video cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-muted ring-1 ring-border">
-          {photo ? <img src={photo} alt="" className="h-full w-full object-contain" /> : <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground"><Camera className="h-6 w-6" />Snap a photo — we recognize it and estimate its value</span>}
+          {photo ? <StorageImage src={photo} alt="" className="h-full w-full object-contain" /> : <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground"><Camera className="h-6 w-6" />Snap a photo — we recognize it and estimate its value</span>}
           <input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const img = await shrink(f); setPhoto(img); void scanItem(img); } }} />
         </label>
         {scanning && <p className="flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2 text-xs font-semibold text-primary"><Sparkles className="h-3.5 w-3.5 animate-pulse" />Recognizing your item and checking resale prices…</p>}

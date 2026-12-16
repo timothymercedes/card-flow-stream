@@ -11,6 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { retryAuctionCharge } from "@/lib/auctionCharge.functions";
 import { SavePaymentMethodModal } from "@/components/SavePaymentMethodModal";
+import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 type FailedOrder = {
   id: string;
@@ -19,6 +20,18 @@ type FailedOrder = {
   stream_id: string | null;
 };
 
+async function bankCheck(orderId: string, clientSecret: string, paymentIntentId: string): Promise<boolean> {
+  try {
+    const [{ loadStripe }, { getStripePublishableKey }, { confirmLiveCheckoutBankCheck }] = await Promise.all([import("@stripe/stripe-js"), import("@/lib/stripe-connect.functions"), import("@/lib/liveSmartCheckout.functions")]);
+    const stripe = await loadStripe((await getStripePublishableKey()).publishableKey);
+    if (!stripe) return false;
+    const { error } = await stripe.confirmCardPayment(clientSecret);
+    if (error) return false;
+    const r = await confirmLiveCheckoutBankCheck({ data: { orderId, paymentIntentId } });
+    return r.status === "authorized";
+  } catch { return false; }
+}
+
 export function FixPaymentModal({
   order, onClose, onResolved,
 }: {
@@ -26,6 +39,7 @@ export function FixPaymentModal({
   onClose: () => void;
   onResolved?: () => void;
 }) {
+  useTxLanguage();
   const retry = useServerFn(retryAuctionCharge);
   const [busy, setBusy] = useState(false);
   const [showSaveCard, setShowSaveCard] = useState(false);
@@ -49,18 +63,20 @@ export function FixPaymentModal({
     setBusy(true);
     try {
       const res = await retry({ data: { orderId: order!.id } });
-      if (res.status === "paid" || res.status === "processing") {
-        toast.success(res.status === "paid" ? "Payment successful · you're back in!" : "Card charged · confirming payment");
+      if (res.status === "paid" || res.status === "processing" || res.status === "authorized") {
+        toast.success(tx(res.status === "authorized" ? "Card hold placed · you can bid again" : res.status === "paid" ? "Payment successful · you're back in!" : "Card charged · confirming payment"));
         onResolved?.();
         onClose();
       } else if (res.status === "requires_action") {
-        toast.error("Your bank requires extra verification. Please use a different card.");
-        setShowSaveCard(true);
+        // Complete the bank's own check right here, without leaving the show; the server records the hold only if the provider confirms it.
+        const done = await bankCheck(order!.id, res.clientSecret, res.paymentIntentId);
+        if (done) { toast.success(tx("Card confirmed · you can bid again")); onResolved?.(); onClose(); }
+        else { toast.error(tx("Your bank did not confirm this card. Try again or use a different card.")); }
       } else {
-        toast.error(res.message || "Payment failed again");
+        toast.error(memberErrorText(res.message, "Payment failed again"));
       }
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not retry payment");
+      toast.error(memberErrorText(e, "Could not retry payment"));
     } finally {
       setBusy(false);
     }
@@ -73,9 +89,9 @@ export function FixPaymentModal({
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-rose-400" />
-              <h2 className="text-base font-bold">Payment failed</h2>
+              <h2 className="text-base font-bold">{tx("Payment failed")}</h2>
             </div>
-            <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted" aria-label="Close">
+            <button onClick={onClose} className="rounded-full p-1.5 hover:bg-muted" aria-label={tx("Close")}>
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -85,10 +101,7 @@ export function FixPaymentModal({
             <p className="text-rose-300 tabular-nums">${Number(order.amount).toFixed(2)}</p>
           </div>
 
-          <p className="mb-4 text-xs text-muted-foreground">
-            Your card on file was declined. Please retry or use a different card to
-            unblock your bidding and keep your win.
-          </p>
+          <p className="mb-4 text-xs text-muted-foreground">{tx("Your card on file was declined and nothing was charged. Retry or use a different card to unblock your bidding and keep your win. Only you can see this.")}</p>
 
           {defaultCard?.last4 && (
             <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px]">
@@ -104,7 +117,7 @@ export function FixPaymentModal({
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
-              Retry with saved card
+              {tx("Retry with saved card")}
             </button>
             <button
               disabled={busy}
@@ -112,13 +125,13 @@ export function FixPaymentModal({
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-sm font-bold hover:bg-muted disabled:opacity-50"
             >
               <CreditCard className="h-4 w-4" />
-              Use a different card
+              {tx("Use a different card")}
             </button>
             <Link
               to="/orders"
               className="text-center text-[11px] text-muted-foreground underline-offset-2 hover:underline"
             >
-              Open my orders instead
+              {tx("Open my orders instead")}
             </Link>
           </div>
         </div>

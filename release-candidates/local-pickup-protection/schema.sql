@@ -1472,7 +1472,11 @@ DECLARE
   v_available bigint;
   v_unscanned_count int;
   v_active_hold int;
+  v_in_progress bigint;
 BEGIN
+  -- One withdrawal decision per seller at a time (carried from the withdrawal-concurrency repair).
+  PERFORM pg_advisory_xact_lock(hashtext('payout:' || NEW.user_id::text));
+
   -- Block if active account hold
   SELECT COUNT(*) INTO v_active_hold
   FROM public.account_holds
@@ -1502,8 +1506,13 @@ BEGIN
   FROM public.v_seller_available_balance
   WHERE seller_id = NEW.user_id;
 
-  IF NEW.amount_cents > COALESCE(v_available, 0) THEN
-    RAISE EXCEPTION 'Requested % cents exceeds available balance % cents. Funds are held until carrier confirmation.', NEW.amount_cents, COALESCE(v_available,0);
+  -- Withdrawals already in progress count against the balance (carried from the withdrawal-concurrency repair).
+  SELECT COALESCE(sum(amount_cents), 0) INTO v_in_progress
+  FROM public.payout_requests
+  WHERE user_id = NEW.user_id AND status IN ('requested','processing');
+
+  IF NEW.amount_cents > COALESCE(v_available, 0) - v_in_progress THEN
+    RAISE EXCEPTION 'Requested % cents exceeds available balance % cents. Funds are held until carrier confirmation.', NEW.amount_cents, GREATEST(0, COALESCE(v_available,0) - v_in_progress);
   END IF;
 
   RETURN NEW;

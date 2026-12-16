@@ -1,0 +1,29 @@
+Genuine TEST-mode run on the Owner's payment account (…cKUh), Dec 12 2026, isolated draft backend. No real money.
+Command: bun scripts/withdrawal-execution/run.ts --provider --provider-only
+
+PASS  provider account is the Owner's account, test key
+PASS  genuine account still on the provider's automatic schedule: nothing is sent
+PASS  provider balance does not cover it yet: held, nothing sent
+PASS  test sale charged (test record) with the seller's share placed in the seller's provider balance
+PASS  the seller's provider balance covers the withdrawal
+PASS  4 simultaneous senders against the real provider: exactly one test bank payout exists
+PASS  it is a test bank payout of the exact amount to the seller's own bank destination; no platform transfer was made
+PASS  the provider itself returns the same payout for the same retry key
+PASS  after the provider accepted it, the withdrawal is still not completed
+PASS  app notice address refuses a notice with a wrong signature
+INFO  signed notice said 'paid'; the provider's own status at that moment: paid; app answered 200 {"received":true,"withdrawal":"paid"}
+PASS  app notice address: a correctly signed 'paid' notice is applied only as far as the provider itself confirms
+PASS  provider confirmed the test bank payout as paid: withdrawal completed, orders reduced by exactly the amount
+PASS  second withdrawal accepted by the provider towards a test bank that rejects payouts
+PASS  provider reported the test bank payout as failed: withdrawal failed/returned and the amount is available again
+PASS  test seller account restored to its earlier label and schedule
+15 passed, 0 failed
+
+What this is and is not:
+- Genuine: the test sale, the test seller's provider balance, the bank payouts, their paid/failed outcomes, the retry-key behaviour.
+- Simulated: the DELIVERY of the provider notice (signed here with the stored test signing secret and posted to the draft's own
+  address, because the provider cannot reach a draft). The app then read the payout back from the provider itself.
+- Not covered: a notice delivered by the provider to a reachable address; a withdrawal requested on screen by a seller;
+  an Express seller account (the ready test sellers are Custom accounts); real money.
+- Left behind in TEST mode on one test seller account (…ErBX): two test sales of $60.00, test payouts, one extra test bank
+  destination added and removed. Its label and schedule were restored.

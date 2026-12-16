@@ -1,8 +1,11 @@
 /**
  * Who pays card processing (pure, client-safe). Owner decision Dec 8 2026, Master Platform Improvement:
  *  - Marketplace and Vault sales: the seller pays card processing; the buyer pays none.
- *  - Live: no buyer platform fee; the buyer pays card processing on every payment where that is allowed,
- *    otherwise the seller pays it.
+ *  - Live Smart Checkout (Owner, Dec 8 2026, reconfirmed Dec 12 2026): no buyer platform fee. The buyer pays a
+ *    card processing line only where it is permitted and disclosed (a US credit card in a state that allows it),
+ *    never above the cap or the processor's real cost; PullBid Live absorbs the small remainder. Where a buyer may
+ *    not be asked (debit, prepaid, unknown, outside the US, listed states) the seller pays processing.
+ *    There is no payment counter: the rule is the same for every win in a show.
  * These rules replace the earlier ones only where the owner has released them: test payments always use
  * them so they can be reviewed, real payments keep the earlier rules until the release setting is "true".
  * PB Hub and PB Bazaar never use this module.
@@ -43,11 +46,15 @@ export function cappedBuyerProcessingCents(buyerProcessingCents: number, chargeB
   return Math.max(0, Math.min(Math.round(buyerProcessingCents), cap));
 }
 
-/** Live fee rules for one payment. `index` is the buyer's payment number in the show (1-based). */
-export function liveFeeRules(index: number, merchandiseCents: number, opts: { released: boolean; card?: BuyerCard; rules?: SurchargeRules; legacy: { platformFeeCents: (i: number, m: number) => number; mode: (i: number) => FeeSplitMode } }): { platformFeeCents: number; mode: FeeSplitMode; reason: string } {
+/** Live fee rules for one payment. `index` only matters to the earlier rules still used by unreleased real payments. */
+export function liveFeeRules(index: number, merchandiseCents: number, opts: { released: boolean; card?: BuyerCard; rules?: SurchargeRules; legacy: { platformFeeCents: (i: number, m: number) => number; mode: (i: number) => FeeSplitMode } }): { platformFeeCents: number; mode: FeeSplitMode; reason: string; buyerProcessingCapRate?: number } {
   if (!opts.released) return { platformFeeCents: opts.legacy.platformFeeCents(index, merchandiseCents), mode: opts.legacy.mode(index), reason: "earlier_rules" };
-  const may = buyerMayPayProcessing(opts.card ?? {}, opts.rules);
-  return { platformFeeCents: 0, mode: may.allowed ? "buyer" : "seller_absorbed", reason: may.reason };
+  const rules = opts.rules ?? DEFAULT_SURCHARGE_RULES;
+  const may = buyerMayPayProcessing(opts.card ?? {}, rules);
+  // Not permitted: the seller pays processing and the buyer pays none.
+  if (!may.allowed) return { platformFeeCents: 0, mode: "seller_absorbed", reason: may.reason };
+  // Permitted: a capped, disclosed buyer line; PullBid Live absorbs what the cap leaves uncovered.
+  return { platformFeeCents: 0, mode: "buyer", reason: "ok", buyerProcessingCapRate: rules.maxRate };
 }
 
 /**

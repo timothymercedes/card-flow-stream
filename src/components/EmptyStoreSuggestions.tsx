@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, Package } from "lucide-react";
@@ -36,7 +37,7 @@ export function EmptyStoreSuggestions({ excludeSellerId, mode = "shop" }: { excl
           const d = getListingPriceDisplay(l as any);
           return (
             <Link key={l.id} to="/market/$id" params={{ id: l.id }} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
-              <div className="flex aspect-square items-center justify-center bg-muted">{l.image_url ? <img src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-contain" /> : <Package className="h-6 w-6 text-muted-foreground" />}</div>
+              <div className="flex aspect-square items-center justify-center bg-muted">{l.image_url ? <StorageImage src={l.image_url} alt={l.title} loading="lazy" className="h-full w-full object-contain" /> : <Package className="h-6 w-6 text-muted-foreground" />}</div>
               <p className="truncate px-2 pt-1.5 text-xs font-semibold">{l.title}</p>
               <p className="px-2 pb-2 text-[11px] text-primary">{d.label}</p>
             </Link>
@@ -44,7 +45,7 @@ export function EmptyStoreSuggestions({ excludeSellerId, mode = "shop" }: { excl
         })}
         {cards.map((c) => (
           <Link key={c.id} to="/trades" className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex aspect-square items-center justify-center bg-muted">{c.image_url ? <img src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-contain" /> : <ArrowLeftRight className="h-6 w-6 text-muted-foreground" />}</div>
+            <div className="flex aspect-square items-center justify-center bg-muted">{c.image_url ? <StorageImage src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-contain" /> : <ArrowLeftRight className="h-6 w-6 text-muted-foreground" />}</div>
             <p className="truncate px-2 pt-1.5 text-xs font-semibold">{c.name}</p>
             <p className="px-2 pb-2 text-[11px] text-primary">Open for trade</p>
           </Link>

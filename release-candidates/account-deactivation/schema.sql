@@ -122,12 +122,22 @@ GRANT EXECUTE ON FUNCTION public.account_deactivation_blockers(uuid), public.acc
 
 -- Social visibility: posts and Stories of a deactivated account are hidden from everyone but the member and
 -- the Owner/Admins (moderation evidence stays reviewable). Added on top of the existing rules; none is replaced.
+-- Two rules, one per kind of visitor (Dec 12 2026): signed-out visitors cannot run the staff-role check, so a single
+-- rule naming it refused every signed-out read of this table.
 DROP POLICY IF EXISTS "Deactivated accounts are hidden" ON public.posts;
-CREATE POLICY "Deactivated accounts are hidden" ON public.posts AS RESTRICTIVE FOR SELECT
+DROP POLICY IF EXISTS "Deactivated accounts are hidden from visitors" ON public.posts;
+CREATE POLICY "Deactivated accounts are hidden from visitors" ON public.posts AS RESTRICTIVE FOR SELECT TO anon
+  USING (NOT public.account_is_deactivated(user_id));
+CREATE POLICY "Deactivated accounts are hidden" ON public.posts AS RESTRICTIVE FOR SELECT TO authenticated
   USING (user_id = (select auth.uid()) OR NOT public.account_is_deactivated(user_id)
          OR public.has_role((select auth.uid()), 'admin'::app_role) OR public.has_role((select auth.uid()), 'owner'::app_role));
+-- Two rules, one per kind of visitor (Dec 12 2026): signed-out visitors cannot run the staff-role check, so a single
+-- rule naming it refused every signed-out read of this table.
 DROP POLICY IF EXISTS "Deactivated accounts are hidden" ON public.stories;
-CREATE POLICY "Deactivated accounts are hidden" ON public.stories AS RESTRICTIVE FOR SELECT
+DROP POLICY IF EXISTS "Deactivated accounts are hidden from visitors" ON public.stories;
+CREATE POLICY "Deactivated accounts are hidden from visitors" ON public.stories AS RESTRICTIVE FOR SELECT TO anon
+  USING (NOT public.account_is_deactivated(user_id));
+CREATE POLICY "Deactivated accounts are hidden" ON public.stories AS RESTRICTIVE FOR SELECT TO authenticated
   USING (user_id = (select auth.uid()) OR NOT public.account_is_deactivated(user_id)
          OR public.has_role((select auth.uid()), 'admin'::app_role) OR public.has_role((select auth.uid()), 'owner'::app_role));
 

@@ -1,3 +1,4 @@
+import { associatedOrderStaff } from './storageMedia.server';
 /**
  * Live Sale evidence — server only. Evidence lives in the private "sale-evidence" bucket with no
  * browser access: bytes are stored, read back and released only here, after checking who is asking.
@@ -19,7 +20,11 @@ export async function evidenceViewer(request: Request): Promise<string | null> {
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token || token.startsWith("sb_")) return null;
   const { data, error } = await supabaseAdmin.auth.getUser(token);
-  return error ? null : data.user?.id ?? null;
+  if(error||!data.user)return null;
+  const {createClient}=await import('@supabase/supabase-js');
+  const caller=createClient(process.env['SUPABASE_URL']!,process.env['SUPABASE_PUBLISHABLE_KEY']!,{auth:{persistSession:false},global:{headers:{Authorization:`Bearer ${token}`}}});
+  const active=await caller.rpc('security_actor_active');
+  return active.error||active.data!==true?null:data.user.id;
 }
 
 export type StoreInput = { sellerId: string; orderId: string; kind: EvidenceKind; source: CaptureSource; bytes: Uint8Array; capturedAt: string; durationMs: number | null; flags: string[] };
@@ -67,12 +72,15 @@ export async function releaseEvidence(viewerId: string | null, evidenceId: strin
   const { data: e } = await db.from("live_sale_evidence").select("id,order_id,kind,status,object_path,content_type").eq("id", evidenceId).maybeSingle();
   if (!e?.object_path) return null;
   const { data: role } = await db.rpc("live_evidence_viewer_role", { _order_id: e.order_id, _viewer: viewerId });
-  if (!role) return null;
+  if (!role || (role === "staff" && !await associatedOrderStaff(db,viewerId,e.order_id))) return null;
   // Buyers see only fully verified evidence; a stored-but-unchecked video is visible to its seller (for the playback check) and staff.
   if (!(e.status === "verified" || (e.status === "stored" && role !== "buyer"))) return null;
   const file = await supabaseAdmin.storage.from(EVIDENCE_BUCKET).download(e.object_path);
   if (file.error || !file.data) return null;
-  if (role === "staff") await db.from("live_sale_evidence_audit").insert({ order_id: e.order_id, evidence_id: e.id, actor_id: viewerId, action: "staff_viewed", details: { kind: e.kind } });
+  const fresh=await db.rpc("live_evidence_viewer_role",{_order_id:e.order_id,_viewer:viewerId});
+  if(fresh.error||fresh.data!==role)return null;
+  if (role === "staff") { if(!await associatedOrderStaff(db,viewerId,e.order_id))return null;
+    const audit=await db.from("live_sale_evidence_audit").insert({ order_id: e.order_id, evidence_id: e.id, actor_id: viewerId, action: "staff_viewed", details: { kind: e.kind } });if(audit.error)return null; }
   return { data: file.data, contentType: e.content_type ?? (e.kind === "video" ? "video/mp4" : "image/jpeg") };
 }
 

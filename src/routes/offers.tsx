@@ -30,7 +30,7 @@ function BidsAndOffers() {
     <AppShell>
       <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-5">
         <header className="pb-hero p-4 sm:p-5">
-          <PageTitle icon={HandCoins} tone="primary" title={<>Bids &amp; Offers</>} subtitle={<>{tx("Your open auction bids, and the offers you sent and received, with their countdowns.")}</>} />
+          <PageTitle icon={HandCoins} tone="primary" title={<>{tx("Bids & Offers")}</>} subtitle={<>{tx("Your open auction bids, and the offers you sent and received, with their countdowns.")}</>} />
         </header>
         {!user ? (
           <div className="pb-panel p-5 text-center text-sm">
@@ -56,7 +56,7 @@ function BidsAndOffers() {
               <VaultOffersPanel userId={user.id} side="owner" />
               {isSeller && (
                 <div className="pb-panel grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4">
-                  <p className="min-w-0 text-sm">Offers on your Marketplace listings are answered in the Seller Hub, under Offers &amp; Sales.</p>
+                  <p className="min-w-0 text-sm">{tx("Offers on your Marketplace listings are answered in the Seller Hub, under Offers & Sales.")}</p>
                   <Button asChild size="sm" variant="outline"><Link to="/store">{tx("Open Seller Hub")}</Link></Button>
                 </div>
               )}

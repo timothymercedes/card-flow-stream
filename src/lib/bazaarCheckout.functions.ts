@@ -31,3 +31,28 @@ export const approveBazaarFulfillment = createServerFn({ method: "POST" }).middl
     const { authorizeBazaarFulfillment } = await import("@/lib/bazaarCheckout.server");
     return authorizeBazaarFulfillment(data.orderId, context.userId);
   });
+
+/** Staff refund on a paid PB Bazaar order (test mode). `amountCents` omitted = everything that is left. */
+export const refundBazaarOrder = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid(), amountCents: z.number().int().min(1).max(10_000_000).optional(), reason: z.string().trim().min(3).max(300), cancelOrder: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertOrderAdmin(context.supabase, context.userId);
+    const { refundBazaarOrder: run } = await import("@/lib/bazaarAfterSale.server");
+    return run({ orderId: data.orderId, staffId: context.userId, amountCents: data.cancelOrder ? null : data.amountCents ?? null, reason: data.reason, cancelOrder: data.cancelOrder });
+  });
+
+export const markBazaarShipped = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid(), carrier: z.string().trim().min(2).max(40), tracking: z.string().trim().min(4).max(80) }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertOrderAdmin(context.supabase, context.userId);
+    const { markBazaarShipped: run } = await import("@/lib/bazaarAfterSale.server");
+    return run(data.orderId, context.userId, data.carrier, data.tracking);
+  });
+
+export const markBazaarDelivered = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ orderId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertOrderAdmin(context.supabase, context.userId);
+    const { markBazaarDelivered: run } = await import("@/lib/bazaarAfterSale.server");
+    return run(data.orderId, context.userId);
+  });

@@ -8,6 +8,7 @@ import { ShieldAlert, RefreshCw, RotateCcw, PlayCircle } from "lucide-react";
 import { useServerFn } from '@tanstack/react-start';
 import { endLiveSession, listActiveFlexSessions } from '@/lib/liveTermination.functions';
 import { Button } from '@/components/ui/button';
+import { runAuctionRecoverySweep } from '@/lib/auctionRecovery.functions';
 
 export const Route = createFileRoute("/admin/recovery")({
   head: () => ({ meta: [{ title: 'Live Recovery — PullBid Live Admin' }, { name: 'description', content: 'Review stuck auctions and close Flex broadcasts with an audit reason.' }, { property: 'og:title', content: 'Live Recovery — PullBid Live Admin' }, { property: 'og:description', content: 'Administrative live-session recovery.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'robots', content: 'noindex,nofollow' }] }),
@@ -23,6 +24,7 @@ function AdminRecovery() {
   const [flex, setFlex] = useState<{ id: string; title: string | null; status: string | null; seller_id: string }[]>([]);
   const listFlex = useServerFn(listActiveFlexSessions);
   const terminate = useServerFn(endLiveSession);
+  const sweep = useServerFn(runAuctionRecoverySweep);
 
   useEffect(() => {
     if (!user) return;
@@ -60,11 +62,12 @@ function AdminRecovery() {
 
   async function runSweep() {
     setBusy("sweep");
-    const { data, error } = await (supabase.rpc as any)("sweep_stuck_auctions");
-    setBusy(null);
-    if (error) return toast.error(error.message);
-    toast.success(`Sweep: ${data?.finalized || 0} finalized, ${data?.rearmed || 0} rearmed`);
-    await refresh();
+    try {
+      const data = await sweep();
+      toast.success(`Sweep: ${data?.finalized || 0} finalized, ${data?.rearmed || 0} rearmed`);
+      await refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Auction recovery could not run.'); }
+    finally { setBusy(null); }
   }
 
   async function replayFinalize(id: string) {

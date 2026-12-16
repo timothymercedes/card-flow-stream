@@ -59,7 +59,7 @@ export function registerUploadHandlers() {
       const publicUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
       const verdict = await ctx.step("checked", async () => {
         ctx.setStatus("saving", 0.5);
-        const { data } = await supabase.functions.invoke("moderate-image", { body: { image_url: publicUrl } }).catch(() => ({ data: null }));
+        const { data } = await supabase.functions.invoke("moderate-image", { body: { image_url: await blobToDataUrl(image) } }).catch(() => ({ data: null }));
         return data && data.allowed === false ? { allowed: false, reason: String(data.reason || "not appropriate for a public profile") } : { allowed: true, reason: "" };
       });
       if (!verdict.allowed) { await supabase.storage.from("avatars").remove([path]); throw fatal(`This picture can't be used: ${verdict.reason}.`); }

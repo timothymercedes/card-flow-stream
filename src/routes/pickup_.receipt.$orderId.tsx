@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef } from "react";
 import { MapPin, ReceiptText } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyPanel, PageTitle, Panel } from "@/components/PageKit";
@@ -23,8 +24,16 @@ function PickupReceiptPage() {
   const { orderId } = Route.useParams();
   const { user, loading } = useAuth();
   const read = useServerFn(getPickupReceiptFn);
-  const { data, failed } = useServerLoad(() => read({ data: { orderId } }), !!user);
+  const { data, failed, reload } = useServerLoad(() => read({ data: { orderId } }), !!user);
   const r = data?.ok ? data.receipt : null;
+  // Payment is confirmed by the card processor to our server, not by this page: keep checking for up to three minutes.
+  const confirming = !!(data?.ok && data.confirming && r?.status === "quoted");
+  const checks = useRef(0);
+  useEffect(() => {
+    if (!confirming || checks.current >= 45) return;
+    const timer = setTimeout(() => { checks.current += 1; reload(); }, 4000);
+    return () => clearTimeout(timer);
+  }, [confirming, data, reload]);
   const Row = ({ k, v, bold }: { k: string; v: string; bold?: boolean }) => <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-3 ${bold ? "border-t border-border pt-2 font-bold" : ""}`}><dt className={bold ? "" : "min-w-0 text-muted-foreground"}>{k}</dt><dd className="tabular-nums">{v}</dd></div>;
   return (
     <AppShell>
@@ -35,7 +44,8 @@ function PickupReceiptPage() {
           : !r ? <EmptyPanel compact title="Receipt not found" tone="error">{data.ok ? "" : data.error}</EmptyPanel>
           : (
             <>
-              <Panel title={STATUS[r.status] ?? r.status}>
+              {confirming && <p role="status" className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-xs">Confirming your payment with the card processor… This page updates by itself, usually within a minute. You don't need to pay again.</p>}
+              <Panel title={confirming ? "Confirming your payment…" : STATUS[r.status] ?? r.status}>
                 {r.test && <p className="mb-3 text-xs text-muted-foreground">Test payment — no real money moved.</p>}
                 <dl className="space-y-1.5 text-sm">
                   <Row k="Item" v={money(r.merchandiseCents)} />
@@ -59,7 +69,7 @@ function PickupReceiptPage() {
                 {r.role === "seller" && <p className="mt-1 text-xs text-muted-foreground">Sales tax, the buyer's protection fee and card processing are not part of your earnings and are not shown here. Earnings become eligible four hours after the handover; existing payout rules still apply.</p>}
               </Panel>
               {r.refunds && r.refunds.length > 0 && <Panel title="Refunds"><ul className="space-y-1.5 text-sm">{r.refunds.map((x) => <li key={x.at} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3"><span className="min-w-0 text-muted-foreground">{when(x.at)} · {x.reason}</span><span className="tabular-nums">{money(x.cents)}</span></li>)}</ul></Panel>}
-              <Link to="/pickup" search={{ tab: r.role === "buyer" ? "mine" : "sales" }} className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">{r.status === "paid" ? "Schedule your pickup" : "Back to Local Pickup"}</Link>
+              <a href={r.role === "buyer" ? `/orders?pickup=${orderId}` : `/store?section=orders&tab=pickup&order=${orderId}`} className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">{r.status === "paid" ? "Schedule your pickup" : "Back to Local Pickup"}</a>
             </>
           )}
       </section>

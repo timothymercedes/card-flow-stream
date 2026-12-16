@@ -3,11 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { RetainedItem } from "./retainedContent";
 import { mediaReference } from "./securityMediaPolicy";
+import { assertStaffCodeUnlocked } from "./staffCode.server";
 
 async function staff(ctx: { supabase: any; userId: string }) {
   const active = await ctx.supabase.rpc("security_actor_active");
   if (active.error || active.data !== true) throw new Error("forbidden");
-  const { data, error } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).in("role", ["admin", "owner", "moderator"]);
+  await assertStaffCodeUnlocked(ctx.supabase);
+  const { data, error } = await ctx.supabase.from("user_roles").select("role").eq("user_id", ctx.userId).in("role", ["admin", "owner"]);
   if (error || !data?.length) throw new Error("forbidden");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as any;
@@ -46,6 +48,11 @@ export const actOnRetainedContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ kind: z.enum(["post", "story"]), id: z.string().uuid(), action: z.enum(["remove", "restore_private"]), reason: z.string().trim().min(3).max(500) }).parse(d))
   .handler(async ({ data, context }) => {
+    if (data.action === "restore_private") {
+      const owner = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "owner" });
+      if (owner.error || owner.data !== true) throw new Error("Owner access required.");
+      await assertStaffCodeUnlocked(context.supabase);
+    }
     const db = await staff(context);
     const table = data.kind === "post" ? "posts" : "stories";
     const { data: before } = await db.from(table).select("*").eq("id", data.id).maybeSingle();
@@ -56,6 +63,7 @@ export const actOnRetainedContent = createServerFn({ method: "POST" })
       : { deleted_at: null, deleted_by: null, deletion_reason: null, retain_until: null, visibility: "private" };
     const { data: after, error } = await db.from(table).update(patch).eq("id", data.id).select().maybeSingle();
     if (error) throw new Error(error.message);
-    await db.from("admin_action_log").insert({ admin_id: context.userId, action: `retained_content.${data.action}`, target_table: table, target_id: data.id, subject_user_id: before.user_id, before_state: before, after_state: after, reason: data.reason });
+    const audit = await db.from("admin_action_log").insert({ admin_id: context.userId, action: `retained_content.${data.action}`, target_table: table, target_id: data.id, subject_user_id: before.user_id, before_state: before, after_state: after, reason: data.reason });
+    if (audit.error) throw new Error("Review could not be recorded. Check the content status before retrying.");
     return { ok: true };
   });

@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { SavedListingAlertSwitch, useListingAlerts } from "@/components/SavedListingAlerts";
 import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { useState } from "react";
@@ -11,6 +12,7 @@ import { SavedDivision, SavedDivisionCount } from "@/components/SavedDivision";
 import { TAB_SOURCE } from "@/lib/savedItems";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
+import { SellerBadge } from "@/components/SellerBadge";
 import { PageTitle, TimeAgo } from "@/components/PageKit";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -192,10 +194,10 @@ function SavedListingCard({ item, collections, ready, onToggle, alerts }: { item
   return <article className="relative min-w-0 overflow-hidden rounded-lg border border-border bg-card">
     <div className="absolute right-2 top-2 z-10"><ListingFavoriteButton listingId={item.id} /></div>
     <Link to="/market/$id" params={{ id: item.id }} className="block"><div className="relative aspect-square bg-muted">
-      {listing.image_url ? <img src={listing.image_url} alt={listing.title} className="h-full w-full object-contain" loading="lazy" /> : <ImageIcon className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />}
+      {listing.image_url ? <StorageImage src={listing.image_url} alt={listing.title} className="h-full w-full object-contain" loading="lazy" /> : <ImageIcon className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />}
       {state !== "available" && <span className="absolute bottom-2 left-2 rounded bg-muted px-3 py-1 text-xs font-bold text-foreground">{tx(AVAILABILITY_LABEL[state])}</span>}
     </div><div className="p-3 pb-0"><h2 className="line-clamp-2 min-h-10 break-words text-sm font-semibold">{listing.title}</h2><p className="mt-2 text-sm font-bold text-primary">${price.toFixed(2)}</p>{state !== "available" && <p className="mt-1 text-xs text-muted-foreground">Last listed price · {AVAILABILITY_LABEL[state].toLowerCase()}</p>}</div></Link>
-    <div className="px-3 pb-3"><CollectionPicker itemKey={key} label={listing.title} collections={collections} ready={ready} onToggle={onToggle} />{alerts && item.id in alerts.choices && <SavedListingAlertSwitch userId={alerts.userId} listingId={item.id} on={alerts.choices[item.id] !== false} />}</div>
+    <div className="px-3 pb-3">{(listing as { seller_id?: string | null }).seller_id && <SellerBadge sellerId={(listing as { seller_id?: string | null }).seller_id!} size="xs" className="mb-2 flex-wrap" />}<CollectionPicker itemKey={key} label={listing.title} collections={collections} ready={ready} onToggle={onToggle} />{alerts && item.id in alerts.choices && <SavedListingAlertSwitch userId={alerts.userId} listingId={item.id} on={alerts.choices[item.id] !== false} />}</div>
   </article>;
 }
 
@@ -208,7 +210,7 @@ function SavedShows({ query, collections, collectionsReady, onToggle }: {
     <div className="mb-3"><h2 className="text-lg font-bold">{tx("Upcoming Live shows")}</h2><p className="text-xs text-muted-foreground">{tx("Your existing show bookmarks and reminders, synced to your account.")}</p></div>
     {rows.length === 0 ? <EmptySaved icon={CalendarClock} title={tx("No upcoming saved shows")} text={tx("Bookmark an upcoming show to keep it here and choose reminders.")} to="/shows" action="Browse upcoming shows" />
       : <div className="grid gap-3 md:grid-cols-2">{rows.map((row) => { const show = row.scheduled_shows!; return <article key={row.id} className="pb-card p-3">
-        <div className="flex gap-3"><Link to="/shows/$id" params={{ id: show.id }} className="shrink-0">{show.thumbnail_url ? <img src={show.thumbnail_url} alt="" className="size-20 rounded-lg object-cover" /> : <div className="flex size-20 items-center justify-center rounded-lg bg-muted"><CalendarClock className="size-7 text-muted-foreground" /></div>}</Link>
+        <div className="flex gap-3"><Link to="/shows/$id" params={{ id: show.id }} className="shrink-0">{show.thumbnail_url ? <StorageImage src={show.thumbnail_url} alt="" className="size-20 rounded-lg object-cover" /> : <div className="flex size-20 items-center justify-center rounded-lg bg-muted"><CalendarClock className="size-7 text-muted-foreground" /></div>}</Link>
           <div className="min-w-0 flex-1"><Link to="/shows/$id" params={{ id: show.id }} className="font-semibold hover:text-primary">{show.title}</Link><p className="mt-1 text-xs text-muted-foreground">@{show.seller_username}</p><p className="mt-2 text-xs font-semibold text-primary">{new Date(show.scheduled_for).toLocaleString()}</p></div>
           <BookmarkButton showId={show.id} compact />
         </div><CollectionPicker itemKey={savedItemKey("show", show.id)} label={show.title} collections={collections} ready={collectionsReady} onToggle={onToggle} />

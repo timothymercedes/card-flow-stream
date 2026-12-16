@@ -20,7 +20,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   } }; return b;
 } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: query, auth: { getUser: async () => ({ data: { user: state.token ? { id: "viewer" } : null } }) } } }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: query, rpc: async () => ({ data: [], error: null }), auth: { getUser: async () => ({ data: { user: state.token ? { id: "viewer" } : null } }) } } }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: () => (state.token ? `Bearer ${state.token}` : undefined) }));
 vi.mock("./securityAccount.server", () => ({ requestReadClient: (authorization?: string) => ({ rpc: async (name: string) => {
   if (name !== "public_profiles_by_ids") throw new Error("unexpected rpc");

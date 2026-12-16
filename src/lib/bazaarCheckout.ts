@@ -2,6 +2,9 @@
  * Pure, browser-safe rules for PB Bazaar retail checkout (Buy Now and cart share these).
  * Server code re-validates everything; nothing here is trusted as proof of payment.
  */
+import { apportionCents } from "./feePolicy";
+import { computePrice, type PricingRule } from "./bazaarPricing";
+import { cjPricingRule } from "./suppliers/cjProfitPolicy";
 import type { CartItem } from "./bazaarShopping";
 
 export const CHECKOUT_HOLD_SECONDS = 33 * 60; // > Stripe's 30-minute minimum, leaving room for request time
@@ -109,4 +112,18 @@ export async function createSessionWithRetry<T>(create: () => Promise<T>, attemp
     catch (e) { last = e; if (isDefinitiveStripeRejection(e)) return { outcome: "rejected", error: e }; }
   }
   return { outcome: "unknown", error: last };
+}
+
+/** Exact complete-order CJ freight, allocated once; prices stay as listed and per-unit profit rules stay intact. */
+export function allocateCjCheckoutFreight(lines: { quantity: number; unitPriceCents: number; itemCostCents: number }[], totalFreightCents: number, rule: PricingRule) {
+  rule = cjPricingRule(rule);
+  if (!Number.isSafeInteger(totalFreightCents) || totalFreightCents < 0 || !lines.length || lines.some(l => !Number.isSafeInteger(l.quantity) || l.quantity < 1 || !Number.isSafeInteger(l.unitPriceCents) || l.unitPriceCents < 0 || !Number.isSafeInteger(l.itemCostCents) || l.itemCostCents < 0)) throw new Error("Invalid confirmed freight");
+  const shares = apportionCents(totalFreightCents, lines.map(l => l.quantity));
+  return lines.map((line, index) => {
+    const freightTotalCents = shares[index]!;
+    const q = line.quantity;
+    const lineRule = { ...rule, min_profit_cents: rule.min_profit_cents * q, shipping_cost_cents: rule.shipping_cost_cents * q, fee_fixed_cents: rule.fee_fixed_cents * q, other_cost_cents: rule.other_cost_cents * q };
+    const result = computePrice(line.itemCostCents * q + freightTotalCents, lineRule, line.unitPriceCents * q);
+    return { freightTotalCents, unitFreightCeilingCents: Math.ceil(freightTotalCents / q), profitTotalCents: result.profitCents, belowFloor: result.belowFloor };
+  });
 }

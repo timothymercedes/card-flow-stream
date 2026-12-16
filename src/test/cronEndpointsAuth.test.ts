@@ -18,11 +18,12 @@ vi.mock("@/integrations/supabase/client.server", () => {
   return { supabaseAdmin: chain("admin") };
 });
 vi.mock("@/lib/offers.functions", () => ({ expireOffersInternal: async () => { record("expireOffers")(); return { expired: 0 }; } }));
+// Never reach the payment provider from a unit test.
+vi.mock("@/lib/payoutControl.server", () => ({ controlHere: async () => null, runPayoutControlMonitor: async () => ({}) }));
 vi.mock("@/lib/stripe-reconcile.server", () => ({ reconcileStripeCharges: async () => { record("stripeReconcile")(); return { checked: 0 }; } }));
 vi.mock("@/lib/shippingMargin.server", () => ({ syncPendingLabelRefunds: async () => { record("labelRefunds")(); return null; } }));
 vi.mock("@/lib/shippoClient.server", () => ({ getShippoRefund: async () => { record("shippo")(); return null; } }));
 vi.mock("@/server/push.server", () => ({ sendPushToUsers: async () => { record("push")(); } }));
-vi.mock("@/server/email.server", () => ({ sendEmail: async () => { record("email")(); } }));
 vi.mock("@/lib/email-templates/send-email", () => ({ sendTemplateEmail: async () => { record("templateEmail")(); } }));
 vi.mock("@/lib/email-templates/registry", () => ({ TEMPLATES: {} }));
 
@@ -34,6 +35,10 @@ const ENDPOINTS = [
   "stripe-reconciliation",
   "show-reminders",
   "daily-buyer-digest",
+  "withdrawal-sender",
+  "payout-control-monitor",
+  "pickup-safe-exit",
+  "live-tracking-sync",
 ] as const;
 
 const MANAGED = "managed-fixture";

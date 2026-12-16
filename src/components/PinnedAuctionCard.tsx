@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Timer, Zap, Trophy, Package, ChevronRight } from "lucide-react";
@@ -123,7 +124,7 @@ export function PinnedAuctionCard({
       <div className="flex items-center gap-1.5">
         <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-white/5 ring-1 ring-white/10">
           {currentImage ? (
-            <img src={currentImage} alt={currentItem || "Current item"} className="h-full w-full object-cover" />
+            <StorageImage src={currentImage} alt={currentItem || "Current item"} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-white/40">
               <Package className="h-4 w-4" />
@@ -178,7 +179,7 @@ export function PinnedAuctionCard({
           <span className="shrink-0 text-[9px] font-bold uppercase tracking-wider text-white/50">Next</span>
           {queue.map((q) => (
             <div key={q.id} className="flex shrink-0 items-center gap-1 rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] text-white/90 ring-1 ring-white/10">
-              {q.image_url && <img src={q.image_url} alt="" className="h-5 w-5 rounded object-cover" />}
+              {q.image_url && <StorageImage src={q.image_url} alt="" className="h-5 w-5 rounded object-cover" />}
               <span className="max-w-[8rem] truncate font-semibold">{q.title}</span>
               <span className="font-extrabold tabular-nums text-emerald-300">{fmtMoney(Number(q.starting_bid))}</span>
             </div>

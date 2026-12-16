@@ -1,0 +1,39 @@
+{
+  "at": "2026-12-14T14:52:17.908Z",
+  "mode": "stripe_test",
+  "strayFromRaisableAttempt": "canceled",
+  "first": {
+    "id": "pi_3UmabuEFKvOVcKUh1mLykua1",
+    "status": "requires_capture",
+    "capturable": 2905,
+    "increment": null
+  },
+  "raise": {
+    "refused": true,
+    "code": null,
+    "message": "This PaymentIntent is not eligible for incremental authorization because you did not request support using `request_incr"
+  },
+  "earlierAfterRefusal": {
+    "status": "requires_capture",
+    "capturable": 2905
+  },
+  "decision": "separate_hold",
+  "second": {
+    "id": "pi_3UmabvEFKvOVcKUh14lFObZI",
+    "status": "requires_capture",
+    "capturable": 1200,
+    "retrySameHold": true
+  },
+  "totalHeld": 4105,
+  "settle": {
+    "plan": {
+      "action": "capture",
+      "captureCents": 2800,
+      "releaseCents": 105
+    },
+    "firstCaptured": 2800,
+    "firstStatus": "succeeded",
+    "secondStatus": "canceled",
+    "secondCaptured": 0
+  }
+}

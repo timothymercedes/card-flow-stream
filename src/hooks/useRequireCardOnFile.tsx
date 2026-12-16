@@ -11,7 +11,7 @@
  *                     the save-card modal and returns false.
  *   - Modal:          the modal component (renders nothing if closed)
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { SavePaymentMethodModal } from "@/components/SavePaymentMethodModal";
@@ -20,6 +20,9 @@ export function useRequireCardOnFile() {
   const { user } = useAuth();
   const [hasCard, setHasCard] = useState<boolean | null>(null);
   const [showModal, setShowModal] = useState(false);
+  // Several parts of one page use this hook (the show and its offer window). Each needs its own channel:
+  // adding a listener to a channel another part already subscribed throws and takes the whole page down.
+  const instance = useId();
 
   const refresh = useCallback(async () => {
     if (!user) { setHasCard(false); return; }
@@ -35,7 +38,7 @@ export function useRequireCardOnFile() {
   useEffect(() => {
     if (!user) return;
     const ch = supabase
-      .channel(`buyer-pm-${user.id}`)
+      .channel(`buyer-pm-${user.id}-${instance}`)
       .on(
         "postgres_changes" as any,
         { event: "*", schema: "public", table: "buyer_payment_methods", filter: `user_id=eq.${user.id}` },
@@ -43,7 +46,7 @@ export function useRequireCardOnFile() {
       )
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [user, refresh]);
+  }, [user, refresh, instance]);
 
   const requireCard = useCallback((): boolean => {
     if (hasCard) return true;

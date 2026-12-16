@@ -1,74 +1,4 @@
-import Stripe from "stripe";
 import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
-import { isStripeTestKey } from "./connectStatus";
-import { teamTestBackend } from "./teamTestEnvironment";
-
-let _stripe: Stripe | null = null;
-let _teamTestStripe: Stripe | null = null;
-
-export function getStripe(): Stripe {
-  // The separate team test copy has no real-money credential: every payment step there uses Stripe test mode.
-  if (teamTestBackend(process.env)) return (_teamTestStripe ??= createStripeClient("sandbox"));
-  if (!_stripe) {
-    const key = process.env.STRIPE_SECRET_KEY;
-    if (!key) throw new Error("STRIPE_SECRET_KEY is not configured");
-    _stripe = new Stripe(key, { apiVersion: "2024-12-18.acacia" as any });
-  }
-  return _stripe;
-}
-
-/** Test-mode client for seller payout setup outside the published site. Refuses anything but a Stripe test key. */
-let _testStripe: Stripe | null = null;
-export function getTestStripe(): Stripe {
-  const key = process.env["STRIPE_TEST_SECRET_KEY"];
-  if (!isStripeTestKey(key)) throw new Error("Stripe test mode is not set up yet, so test seller accounts are unavailable.");
-  if (!_testStripe) _testStripe = new Stripe(key, { apiVersion: "2024-12-18.acacia" as any });
-  return _testStripe;
-}
-
-const getEnv = (key: string): string => {
-  const value = process.env[key];
-  if (!value) throw new Error(`${key} is not configured`);
-  return value;
-};
-export type StripeEnv = 'sandbox' | 'live';
-const GATEWAY_STRIPE_BASE = 'https://connector-gateway.lovable.dev/stripe';
-export function getConnectionApiKey(env: StripeEnv): string {
-  return env === 'sandbox' ? getEnv('STRIPE_SANDBOX_API_KEY') : getEnv('STRIPE_LIVE_API_KEY');
-}
-export function createStripeClient(env: StripeEnv): Stripe {
-  const connectionApiKey = getConnectionApiKey(env);
-  const lovableApiKey = getEnv('LOVABLE_API_KEY');
-  return new Stripe(connectionApiKey, {
-    apiVersion: '2026-03-25.dahlia',
-    httpClient: Stripe.createFetchHttpClient((input, init) => {
-      const stripeUrl = input instanceof Request ? input.url : input.toString();
-      const gatewayUrl = stripeUrl.replace('https://api.stripe.com', GATEWAY_STRIPE_BASE);
-      return fetch(gatewayUrl, {
-        ...init,
-        headers: {
-          ...Object.fromEntries(new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).entries()),
-          'X-Connection-Api-Key': connectionApiKey,
-          'Lovable-API-Key': lovableApiKey,
-        },
-      });
-    }),
-  });
-}
-export function getStripeErrorMessage(error: unknown): string {
-  if (error && typeof error === 'object') {
-    const e = error as { message?: string; raw?: { message?: string } };
-    if (e.raw?.message ?? e.message) return e.raw?.message ?? e.message ?? 'Stripe request failed';
-  }
-  return 'Stripe request failed';
-}
-export async function verifyManagedStripeEvent(request: Request, env: StripeEnv) {
-  const stripe = createStripeClient(env);
-  const secret = getEnv(env === 'sandbox' ? 'PAYMENTS_SANDBOX_WEBHOOK_SECRET' : 'PAYMENTS_LIVE_WEBHOOK_SECRET');
-  const signature = request.headers.get('stripe-signature');
-  if (!signature) throw new Error('Missing signature');
-  return stripe.webhooks.constructEventAsync(await request.text(), signature, secret);
-}
 
 // Fixed buyer platform fee added on top of marketplace purchases.
 // Helps offset Stripe processing fees (2.9% + $0.30) for sellers.
@@ -161,6 +91,12 @@ export function calculateFees(
      */
     extraChargeCents?: number;
     feeSplitMode?: "buyer" | "split" | "seller_absorbed";
+    /**
+     * Released safeguard for a buyer-paid processing line: never more than this share of the charge before the
+     * line, and never more than the processor's own fee on the resulting charge. PullBid Live absorbs what the
+     * buyer is not asked to pay (never the seller). 0 means the buyer pays no processing at all.
+     */
+    buyerProcessingCapRate?: number;
   },
 ) {
   const platformFee =
@@ -186,11 +122,16 @@ export function calculateFees(
   const processingBaseCents = preFeeBuyerCents + extraChargeCents;
 
   const splitMode = opts?.feeSplitMode ?? "buyer";
-  const buyerProcessingFee = splitMode === "seller_absorbed"
+  let buyerProcessingFee = splitMode === "seller_absorbed"
     ? 0
     : splitMode === "split"
       ? buyerHalfStripeFeeCents(processingBaseCents)
       : grossedUpStripeFeeCents(processingBaseCents);
+  const capRate = opts?.buyerProcessingCapRate;
+  if (splitMode === "buyer" && typeof capRate === "number") {
+    buyerProcessingFee = Math.min(buyerProcessingFee, Math.floor(processingBaseCents * Math.max(0, capRate)));
+    while (buyerProcessingFee > 0 && buyerProcessingFee > Math.round((processingBaseCents + buyerProcessingFee) * STRIPE_PROCESSING_RATE + STRIPE_PROCESSING_FIXED_CENTS)) buyerProcessingFee--;
+  }
   const buyerTotal = preFeeBuyerCents + buyerProcessingFee;
 
   // Actual Stripe fee Stripe will deduct from the charge on the buyer total.
@@ -203,8 +144,11 @@ export function calculateFees(
       ? Math.max(0, totalProcessingFee - buyerProcessingFee)
       : 0;
 
+  // What PullBid Live keeps must leave the seller exactly sellerNet. The buyer-paid processing amount is rounded up
+  // separately from the provider's fee estimate, so the two can differ by a cent; keeping the estimate instead of what
+  // the buyer actually paid sent that cent to the seller on top of their recorded earnings.
   const applicationFee =
-    platformFee + intlFee + commissionCents + sellerAbsorbedFee + totalProcessingFee;
+    platformFee + intlFee + commissionCents + sellerAbsorbedFee + buyerProcessingFee + sellerProcessingFee;
   const sellerNet = subtotalCents - commissionCents - sellerAbsorbedFee - sellerProcessingFee;
   return {
     subtotalCents,
@@ -219,6 +163,8 @@ export function calculateFees(
     buyerProcessingFee,
     // Portion of the Stripe fee deducted from the seller's payout.
     sellerProcessingFee,
+    // Part of the processor's fee PullBid Live absorbs (capped or disallowed buyer line); never charged to anyone.
+    companyProcessingFee: splitMode === "buyer" && typeof capRate === "number" ? Math.max(0, totalProcessingFee - buyerProcessingFee) : 0,
     feeSplitMode: splitMode,
     isInternational: Boolean(opts?.isInternational),
     applicationFee,

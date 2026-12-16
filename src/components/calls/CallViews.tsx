@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 // What a private call looks like: the incoming-call card, the full call screen, the small floating
 // window, and the hidden players that keep everyone's sound going on every page.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ const canPickOutput = () => typeof HTMLMediaElement !== 'undefined' && 'setSinkI
 function Face({ name, url, size }: { name: string; url: string | null; size: number }) {
   const [broken, setBroken] = useState(false);
   return url && !broken
-    ? <img src={url} alt="" width={size} height={size} onError={() => setBroken(true)} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+    ? <StorageImage src={url} alt="" width={size} height={size} onError={() => setBroken(true)} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
     : <span aria-hidden className="grid shrink-0 place-items-center rounded-full bg-muted font-bold uppercase text-muted-foreground" style={{ width: size, height: size, fontSize: size * 0.4 }}>{name.slice(0, 1) || '?'}</span>;
 }
 

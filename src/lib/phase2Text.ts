@@ -25,6 +25,16 @@ export function tx(text: string, vars?: Record<string, string | number>): string
   return i18n.t(text, { ns: "p2", keySeparator: false, nsSeparator: false, defaultValue: text, ...vars });
 }
 
+/**
+ * Member purchase screens may show a known, translated server refusal. Unknown provider/database
+ * details never bypass localization: they become a safe translated retry message instead.
+ */
+export function memberErrorText(reason: unknown, fallback = "Please try again."): string {
+  const message = reason instanceof Error ? reason.message : typeof reason === "string" ? reason : "";
+  const known = !!message && (Object.hasOwn(es, message) || Object.hasOwn(DISCOVERY_TEXT, message));
+  return tx(known ? message : fallback);
+}
+
 /** Call once at the top of a page or shared component so it redraws when the member changes language. */
 export function useTxLanguage(): string {
   return useTranslation().i18n.language;

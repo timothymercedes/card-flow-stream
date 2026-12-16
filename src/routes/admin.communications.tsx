@@ -1,3 +1,4 @@
+import { GroupSizeLimit } from "@/components/messaging/GroupInbox";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, PhoneCall } from "lucide-react";
@@ -94,6 +95,9 @@ function Page() {
         </div>
         <p className="text-[11px] text-muted-foreground">Data and cost are estimates worked out from call minutes (about 0.3 MB a minute for each person's sound and 7.8 MB a minute for each person's picture). The calling provider's own bill is the exact figure.</p>
       </Card>
+
+      {/* Owner-only: moved here from the Messages page so Messages holds conversations only. */}
+      {data.is_owner && <div data-testid="owner-group-limit"><GroupSizeLimit /></div>}
 
       <Card className="space-y-3 p-4">
         <p className="text-sm font-bold">Calling limits {data.is_owner ? "" : "(only the Owner can change these)"}</p>

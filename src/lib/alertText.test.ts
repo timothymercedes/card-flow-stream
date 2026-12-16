@@ -15,4 +15,8 @@ describe("safeAlertText", () => {
   it("strips control and direction characters", () => {
     expect(safeAlertText("hi\u202Ethere\n\u0007x")).toBe("hi there x");
   });
+  it("bounds a hostile title before processing rather than reading its tail", () => {
+    expect(safeAlertText("<".repeat(2048) + "Injected tail")).toBe("");
+    expect(safeAlertText({ toString: () => { throw new Error("must not run"); } })).toBe("");
+  });
 });

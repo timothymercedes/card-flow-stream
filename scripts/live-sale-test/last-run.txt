@@ -1,0 +1,20 @@
+PASS  the app accepted the charge for the signed-in buyer's own order
+PASS  the payment exists in the Owner's account in test mode and succeeded
+PASS  the seller's share is routed to the test seller
+PASS  buyer charge = item + shipping + buyer fees + tax, as recorded on the order
+PASS  amount kept by PullBid Live + seller share = buyer charge
+PASS  shipping ($5.00) stays with PullBid Live, not the seller
+      charged $32.26; kept $8.51 (commission $1.25, shipping $5.00, tax $1.20, platform fee $0.00, processing $1.06); seller share $23.75
+PASS  the order records the payment but is NOT marked paid by the app itself
+PASS  asking again returns the same payment, not a second charge
+PASS  exactly one successful payment exists for this buyer
+PASS  a declined card is reported to the buyer as failed
+PASS  the failed order is marked failed with one failure and a retry deadline
+PASS  the buyer is told once that the payment failed
+INFO  simulated signed payment notice -> answered 200; order payment status is now 'awaiting_payment'
+PASS  the simulated notice is acknowledged
+BLOCKED  order settlement from the notice: the settlement gate refused, as designed while real credentials are present in this workspace
+PASS  the test payment is refunded in full, taking back the seller's share
+PASS  the test seller's earlier label is restored
+
+15 passed, 0 failed

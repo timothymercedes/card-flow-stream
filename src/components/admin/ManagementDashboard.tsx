@@ -114,6 +114,7 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
 
   return (
     <div className="space-y-6" data-testid="management-dashboard">
+      {owner && <Link to="/admin/owner/pb-hub" className="block rounded-xl border border-primary/40 bg-card p-4"><span className="font-bold text-primary">PB Hub · Phase 2</span><span className="mt-1 block text-sm text-muted-foreground">Private inventory and activation. Public shopping stays off.</span></Link>}
       <Group title="Needs attention" tiles={attention} roles={roles} />
       {work.length > 0 && <Group title="Cases and members" tiles={work} roles={roles} />}
       {owner && (

@@ -1,3 +1,4 @@
+import { announceEventFn } from "@/lib/eventEmail.functions";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircleQuestion, X, Send, Sparkles, Play, Shield, ShieldAlert, Flag, Inbox, ChevronLeft, AlertTriangle, LifeBuoy, RotateCcw, Video } from "lucide-react";
 import { TutorialLibrary } from "@/components/tutorials/TutorialLibrary";
@@ -168,6 +169,7 @@ export function HelpBubble() {
       ai_conversation: messages,
     }).select().single();
     if (error) { setSubmitting(false); return toast.error(error.message); }
+    void announceEventFn({ data: { event: "ticket_created", ticketId: (data as any).id } }).catch(() => {});
     // Initial message from the user
     await supabase.from("support_ticket_messages").insert({
       ticket_id: (data as any).id, sender_id: me.id, body: escDetails, is_staff: false,

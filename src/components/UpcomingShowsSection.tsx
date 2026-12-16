@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, Radio } from "lucide-react";
@@ -51,7 +52,7 @@ export function UpcomingShowsSection({ sellerId }: { sellerId: string }) {
             >
               <div className="relative aspect-video w-full bg-muted">
                 {(s.banner_url || s.thumbnail_url) && (
-                  <img src={s.banner_url || s.thumbnail_url} alt={s.title} className="h-full w-full object-cover" loading="lazy" />
+                  <StorageImage src={s.banner_url || s.thumbnail_url} alt={s.title} className="h-full w-full object-cover" loading="lazy" />
                 )}
                 <span className={`absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${live ? "bg-live text-live-foreground" : "bg-black/60 text-white"}`}>
                   {live && <Radio className="h-2.5 w-2.5 animate-pulse" />} {label}

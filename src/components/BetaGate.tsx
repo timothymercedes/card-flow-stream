@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { useTutorialMode } from "@/lib/tutorialMode";
 import { supabase } from "@/integrations/supabase/client";
 import { brandHeaderLogo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
 
@@ -20,9 +19,8 @@ function BetaChecking() {
 }
 
 
-export const BETA_MODE_ENABLED =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_BETA_MODE === "true") ||
-  false;
+// The server/database setting decides admission; browser flags cannot disable the check.
+export const BETA_MODE_ENABLED = true;
 
 /** The server's answer, or null when it could not be reached at all (offline, dropped connection). */
 async function checkBetaAccess(): Promise<boolean | null> {
@@ -43,13 +41,12 @@ async function checkBetaAccess(): Promise<boolean | null> {
 let grantedFor: string | null = null;
 
 /**
- * Beta gate — shown only in beta mode for authenticated users without a beta cookie.
+ * Admission screen — appears only while the server-side admission setting is on (it is off: PullBid Live is open to every member).
  * Staff (owner, admin, moderator, support) are let through by the server after it verifies their sign-in.
  * Public marketing pages (no logged-in user) remain accessible.
  */
 export function BetaGate({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  const tutorial = useTutorialMode();
   const [hasCookie, setHasCookie] = useState<boolean>(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -79,10 +76,9 @@ export function BetaGate({ children }: { children: ReactNode }) {
   if (loading) return through(false);
   // Public marketing — only logged-in app is gated
   if (!user) return through(false);
-  // Tutorial mode (admin-only) bypasses the gate
-  if (tutorial) return through(false);
   if (hasCookie) return through(false);
-  if (!checked) return through(true);
+  // No cover while checking: the site is open to members, and the server still refuses data when admission is required.
+  if (!checked) return through(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -120,7 +116,7 @@ export function BetaGate({ children }: { children: ReactNode }) {
         <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-amber-500">
           ● Private Beta
         </div>
-        <h1 className="mb-1 text-xl font-bold">Pull Bid Live — Beta Access</h1>
+        <h1 className="mb-1 text-xl font-bold">PullBid Live — Beta Access</h1>
         <p className="mb-5 text-sm text-muted-foreground">
           This environment is invite-only while we test. Enter your beta password or invite code to continue.
         </p>

@@ -19,7 +19,7 @@ const seller = "aaaa1122-1111-4000-8000-000000000002";
 describe.skipIf(process.env["RUN_ISOLATED_FULFILLMENT"] !== "1")("isolated atomic Marketplace accounting", () => {
   let db: SupabaseClient<Database>;
   let processEvent: typeof import("./stripeWebhook.server").processStripeEvent;
-  let verify: typeof import("./stripe.server").verifyManagedStripeEvent;
+  let verify: typeof import("./paymentClients.server").verifyManagedStripeEvent;
   let stripe: Stripe;
   let secret: string;
   const seen: string[] = [];
@@ -37,7 +37,7 @@ describe.skipIf(process.env["RUN_ISOLATED_FULFILLMENT"] !== "1")("isolated atomi
       return nativeFetch(input, init);
     });
     db = createClient<Database>("http://127.0.0.1:8001", key, { auth: { persistSession: false } });
-    const utility = await import("./stripe.server");
+    const utility = await import("./paymentClients.server");
     verify = utility.verifyManagedStripeEvent;
     stripe = utility.createStripeClient("sandbox"); // Local signature generation only; no Stripe API calls.
     processEvent = (await import("./stripeWebhook.server")).processStripeEvent;

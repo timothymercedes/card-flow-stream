@@ -1,0 +1,15 @@
+
+== B. Genuine TEST-mode accounts on the Owner's payment account (no real money) ==
+PASS  provider account is the Owner's account, test key
+PASS  a new Express seller account created on request reads back as on request at the provider
+PASS  …and is recorded as controlled
+PASS  genuine test account on the provider's automatic daily schedule: not controlled, gate closed
+PASS  set to on request through the app's own step: the provider reads on request, gate open
+PASS  the schedule is changed back at the provider: the next monitor pass raises a drift alert and closes the gate
+PASS  set on request again: restored
+PASS  a genuine test bank payout made outside the withdrawal sender is found and alerted
+PASS  the next pass does not alert twice
+PASS  on request, the provider left the rest of the test balance in place
+PASS  test seller account restored to its earlier label and schedule
+
+11 passed, 0 failed

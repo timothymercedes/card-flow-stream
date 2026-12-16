@@ -21,7 +21,7 @@ function useLockout(until: string | null | undefined) {
  * decides everything (account, current role, code, lockouts); this screen only collects the entry.
  * While the personal-code records are not installed it shows the staff area exactly as before.
  */
-export function StaffCodeGate({ children }: { children: ReactNode }) {
+export function StaffCodeGate({ children, onUnlockedChange }: { children: ReactNode; onUnlockedChange?: (unlocked: boolean) => void }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const key = ["staff-code-status", user?.id];
@@ -33,10 +33,12 @@ export function StaffCodeGate({ children }: { children: ReactNode }) {
   const s = status.data;
   const wait = useLockout(lockedUntil ?? (s?.installed ? s.locked_until : null));
   const clear = () => { setCode(""); setConfirm(""); setTotp(""); };
+  const unlocked = !!s && (!s.installed || (s.is_staff && s.unlocked === true));
+  useEffect(() => { onUnlockedChange?.(unlocked); }, [onUnlockedChange, unlocked]);
 
   if (status.isPending) return <p role="status" className="p-6 text-sm text-muted-foreground">Checking staff access…</p>;
   if (status.isError || !s) return <div role="alert" className="mx-auto max-w-sm space-y-3 p-6 text-center"><p className="text-sm">Staff access could not be checked, so the staff area stays closed.</p><Button variant="outline" onClick={() => void status.refetch()}>Try again</Button></div>;
-  if (!s.installed || (s.is_staff && s.unlocked)) return <>{children}</>;
+  if (unlocked) return <>{children}</>;
   if (!s.is_staff) return <p role="alert" className="p-8 text-center text-sm text-muted-foreground">Staff access required.</p>;
 
   const finish = async (res: StaffCodeResult) => {

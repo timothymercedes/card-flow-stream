@@ -93,6 +93,7 @@ import { LiveGiveaway } from "@/components/LiveGiveaway";
 import { ViewerGiveawayJoin } from "@/components/ViewerGiveawayJoin";
 import { HostPaymentLog, logPaymentEvent } from "@/components/HostPaymentLog";
 import { FixPaymentModal } from "@/components/FixPaymentModal";
+import { LiveSmartCheckoutBuyer, LiveSmartCheckoutHost, useLiveSmartCheckout } from "@/components/LiveSmartCheckout";
 import { UserActionsMenu } from "@/components/UserActionsMenu";
 import { TipCheckout } from "@/components/TipCheckout";
 import { PromoteCheckout } from "@/components/PromoteCheckout";
@@ -1183,9 +1184,13 @@ function LiveDetail() {
       try {
         const { chargeAuctionWinner } = await import("@/lib/auctionCharge.functions");
         const res = await chargeAuctionWinner({ data: { orderId } });
-        if (res.status === "processing") {
+        if (res.status === "authorized") {
+          toast.success("✓ Card hold placed · captured when the show ends");
+          smartCheckout.refresh();
+        } else if (res.status === "processing") {
           toast.success("✓ Card charged · confirming payment");
-        } else if (res.status === "failed") {
+        } else if (res.status === "failed" || res.status === "requires_action") {
+          smartCheckout.refresh();
           // Order info for the modal
           const { data: o } = await supabase
             .from("orders")
@@ -2106,7 +2111,7 @@ function LiveDetail() {
         });
         await supabase.from("notifications").insert({
           user_id: stream.seller_id,
-          type: "live_inactivity",
+          type: "warning",
           body: "Your live stream is inactive — confirm you're still live to avoid auto-end.",
           link: `/live/${id}`,
         });
@@ -2560,6 +2565,7 @@ function LiveDetail() {
 
   const { requireAuth } = useAuthGate();
   const cardGate = useRequireCardOnFile();
+  const smartCheckout = useLiveSmartCheckout(id, user?.id, !!isSeller);
   function requireBuyerReady(action = "continue"): boolean {
     if (!requireAuth(action)) return false;
     if (!user || !profile) return false;
@@ -2612,6 +2618,7 @@ function LiveDetail() {
     if (!requireBuyerReady("bid")) return;
     // Phase 2 hard gate — every bid requires a card on file.
     if (!cardGate.requireCard()) return;
+    if (smartCheckout.blockForConsent()) return;
     if (!user || !profile) return;
     if (isSeller) return;
     if (await openStreamFixPaymentIfNeeded()) return;
@@ -2685,7 +2692,7 @@ function LiveDetail() {
       // Notify the new top bidder they're winning
       supabase.from("notifications").insert({
         user_id: user.id,
-        type: "winning",
+        type: "offer",
         body: `🥇 You're winning "${stream.current_item || stream.title}" at $${amount}`,
         link: `/live/${id}`,
       }).then(() => null);
@@ -2701,6 +2708,7 @@ function LiveDetail() {
     if (!stream?.snipe_price) return;
     if (!requireBuyerReady("buy")) return;
     if (!cardGate.requireCard()) return;
+    if (smartCheckout.blockForConsent()) return;
     if (!user || !profile) return;
     if (isSeller || bidInFlightRef.current) return;
     if (await openStreamFixPaymentIfNeeded()) return;
@@ -4050,8 +4058,7 @@ function LiveDetail() {
             ref={videoRef}
             playsInline
             muted
-            className={`h-full w-full ${cameraFit === "fit" ? "object-contain" : "object-cover"}`}
-          />
+            className={`h-full w-full ${cameraFit === "fit" ? "object-contain" : "object-cover"}`} />
         ) : shouldUseRealtimeStagePreview && hostRealtimeStagePreview ? (
           // Real-time host stage preview: this is the host's composited canvas
           // published through Calls, so viewers/co-hosts see the same production
@@ -4064,7 +4071,7 @@ function LiveDetail() {
           />
         ) : authorizedHlsUrl ? (
           // Public rooms use their manifest directly. Private Flex reaches this branch
-          // only with a freshly authorized short-lived token in the manifest path.
+          // only with an opaque grant whose media requests recheck current access.
           <HlsPlayer
             ref={hlsVideoRef}
             src={authorizedHlsUrl}
@@ -8171,7 +8178,8 @@ function LiveDetail() {
         <>
           {/* Payments pill is now inline in the header */}
 
-          <HostPaymentLog
+{id && <LiveSmartCheckoutHost streamId={id} />}
+                    <HostPaymentLog
             streamId={id}
             open={showPaymentLog}
             onClose={() => setShowPaymentLog(false)}
@@ -8430,8 +8438,12 @@ function LiveDetail() {
       <FixPaymentModal
         order={fixPaymentOpen ? failedOrder : null}
         onClose={() => setFixPaymentOpen(false)}
-        onResolved={() => { setFailedOrder(null); setFixPaymentOpen(false); }}
+        onResolved={() => { setFailedOrder(null); setFixPaymentOpen(false); smartCheckout.refresh(); }}
       />
+      {!isSeller && id && user && (
+        <LiveSmartCheckoutBuyer streamId={id} smart={smartCheckout} onAddCard={() => cardGate.requireCard()}
+          onFix={(o) => { setFailedOrder(o); setFixPaymentOpen(true); }} />
+      )}
     </div>
   );
 }

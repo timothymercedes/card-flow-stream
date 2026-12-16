@@ -9,6 +9,8 @@ import { TrendingUp, TrendingDown, Wallet, Clock, Receipt, AlertTriangle } from 
 
 const KIND_LABEL: Record<string, string> = {
   marketplace_commission: "Marketplace commission",
+  retail_sale: "PB Hub retail sales (gross: before cost of goods and card processing)",
+  retail_refund: "PB Hub retail refunds",
   intl_processing_fee: "International fee",
   tip_fee: "Tip platform fee",
   promotion: "Promotion revenue",

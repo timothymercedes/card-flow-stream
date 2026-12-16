@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Zap, Users, Radio } from "lucide-react";
@@ -69,7 +70,7 @@ export function KOViewerOverlay({
             <div className="absolute inset-0 animate-ping rounded-full bg-purple-500/30" />
             <div className="relative h-24 w-24 overflow-hidden rounded-full bg-gradient-to-br from-purple-500 to-blue-500 p-1 shadow-[0_0_60px_rgba(168,85,247,0.7)]">
               <div className="h-full w-full overflow-hidden rounded-full bg-black">
-                {hostAvatar ? <img src={hostAvatar} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-white">{hostUsername[0]?.toUpperCase()}</div>}
+                {hostAvatar ? <StorageImage src={hostAvatar} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-white">{hostUsername[0]?.toUpperCase()}</div>}
               </div>
             </div>
             <div className="absolute -right-2 -top-1 rounded-full bg-gradient-to-r from-purple-500 to-blue-500 p-1.5 shadow-[0_0_20px_rgba(168,85,247,0.8)]">
@@ -118,7 +119,7 @@ function DestCard({ d, onPick, featured }: { d: DestWithMeta; onPick: () => void
       className={`group relative w-full overflow-hidden rounded-2xl border border-purple-500/30 bg-gradient-to-br from-zinc-900 to-black p-3 text-left shadow-[0_0_30px_-10px_rgba(168,85,247,0.4)] transition-transform hover:scale-[1.02] active:scale-[0.98] ${featured ? "" : ""}`}>
       <div className="flex items-center gap-2">
         <div className={`overflow-hidden rounded-full bg-zinc-800 ${featured ? "h-14 w-14" : "h-10 w-10"}`}>
-          {d.avatar_url ? <img src={d.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center font-bold text-zinc-400">{d.username[0]?.toUpperCase()}</div>}
+          {d.avatar_url ? <StorageImage src={d.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center font-bold text-zinc-400">{d.username[0]?.toUpperCase()}</div>}
         </div>
         <div className="min-w-0 flex-1">
           <p className={`truncate font-extrabold text-white ${featured ? "text-base" : "text-xs"}`}>@{d.username}</p>

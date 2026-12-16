@@ -1,4 +1,5 @@
 import { AccountSyncNote } from "@/components/AccountSyncNote";
+import { AppearanceTheme } from "@/components/AppearanceTheme";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, LayoutGrid, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/appearance")({
   component: Appearance,
   head: () => ({ meta: [
     { title: "Appearance & Layout — PullBid Live" },
-    { name: "description", content: "Choose your PullBid Live Home sections, navigation shortcuts, top bar links and More menu order." },
+    { name: "description", content: "Choose your PullBid Live colors, theme, Home sections, navigation shortcuts, top bar links and More menu order." },
     { property: "og:title", content: "Appearance & Layout — PullBid Live" },
     { property: "og:description", content: "Reorder and hide the sections on your PullBid Live Home." },
     { property: "og:type", content: "website" },
@@ -36,7 +37,7 @@ function Appearance() {
     <AppShell>
       <div className="mx-auto w-full max-w-2xl px-4 py-5">
         <header className="pb-hero mb-4 p-4 sm:p-5">
-          <PageTitle icon={LayoutGrid} tone="primary" title={<>Appearance &amp; Layout</>} subtitle={<>{tx("Choose what your Home shows and in what order.")}</>} />
+          <PageTitle icon={LayoutGrid} tone="primary" title={<>Appearance &amp; Layout</>} subtitle={<>{tx("Choose your colors, what your Home shows and in what order.")}</>} />
         </header>
         {!user ? (
           <div className="pb-panel p-5 text-center text-sm">
@@ -45,6 +46,7 @@ function Appearance() {
           </div>
         ) : (
           <div className="space-y-4">
+          <AppearanceTheme userId={user.id} />
           <section aria-labelledby="home-sections" className="pb-panel p-4 sm:p-5">
             <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
               <div className="min-w-0">

@@ -4,6 +4,13 @@ import { MapPin } from "lucide-react";
 import { useServerLoad } from "@/components/pickup/PickupKit";
 import { getListingPickupFn } from "@/lib/pickupSelling.functions";
 
+/** True when the seller offers this listing for Local Pickup only, so shipping buttons must not show. */
+export function useListingPickupOnly(listingId: string, signedIn: boolean): boolean {
+  const read = useServerFn(getListingPickupFn);
+  const { data } = useServerLoad(() => read({ data: { listingIds: [listingId] } }), signedIn);
+  return data?.[listingId]?.mode === "pickup";
+}
+
 /**
  * Shown on a listing only when its seller offers Local Pickup: the public area (never the address) and the way into
  * pickup checkout. Renders nothing while Local Pickup is not available or the listing does not offer it.

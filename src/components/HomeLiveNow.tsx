@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
@@ -27,7 +28,7 @@ function Thumb({ src, alt }: { src: string | null; alt: string }) {
       <span className="line-clamp-2 text-[10px] font-semibold text-muted-foreground">{alt}</span>
     </div>
   );
-  return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />;
+  return <StorageImage src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />;
 }
 
 /** Homepage Live Now: public Live Auctions and Flex Live sessions streaming right now, the member's interests first. */

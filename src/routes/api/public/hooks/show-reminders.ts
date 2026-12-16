@@ -13,10 +13,8 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
-import { escapeHtml } from "@/lib/escapeHtml";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendPushToUsers } from "@/server/push.server";
-import { sendEmail } from "@/server/email.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 
 type Bookmark = {
@@ -82,7 +80,8 @@ async function dispatchReminders(window: "24h" | "1h") {
     const minsAway = Math.max(1, Math.round((new Date(show.scheduled_for).getTime() - now) / 60000));
     const niceWhen = window === "24h" ? "tomorrow" : `in ${minsAway} min`;
     const title = `⏰ ${show.seller_username}'s show is ${niceWhen}`;
-    const body = show.title;
+    // Seller-written show titles never go out in reminders; the wording is chosen here (security rule).
+    const body = "Tap to see the show";
     const url = `/seller/${show.seller_username}`;
 
     // Push (skip in quiet hours)
@@ -109,19 +108,16 @@ async function dispatchReminders(window: "24h" | "1h") {
     if (emailIds.length) {
       const { data: users } = await supabaseAdmin
         .from("profiles").select("id, email").in("id", emailIds);
-      const origin = process.env.PUBLIC_APP_URL || "https://pullbidlive.com";
-      const link = `${origin}${url}`;
       await Promise.all((users || []).map(async (u: any) => {
         if (!u.email) return;
-        const r = await sendEmail({
-          to: u.email,
-          subject: `⏰ ${show.seller_username}'s show starts ${niceWhen}`,
-          html: `<p><strong>${escapeHtml(show.seller_username)}</strong> goes live ${escapeHtml(niceWhen)}.</p>
-                 <p style="font-size:16px"><em>${escapeHtml(body)}</em></p>
-                 <p><a href="${escapeHtml(link)}">View seller profile →</a></p>
-                 <p style="color:#888;font-size:12px">You bookmarked this show. Manage reminders in the PullBidLive app.</p>`,
-        });
-        if ((r as any)?.ok) emailCount++;
+        try {
+          const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+          const r = await sendTemplateEmail("activity-notice", u.email, {
+            templateData: { headline: `⏰ ${show.seller_username}'s show starts ${niceWhen}`, detail: `${show.seller_username} goes live ${niceWhen}. You bookmarked this show.`, path: url },
+            idempotencyKey: `show-reminder-${window}-${show.id}-${u.id}`,
+          });
+          if (r.sent) emailCount++;
+        } catch (e) { console.error("Show reminder email failed", e); }
       }));
     }
 

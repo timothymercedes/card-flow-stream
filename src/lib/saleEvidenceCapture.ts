@@ -167,7 +167,10 @@ export async function fetchEvidenceBlob(id: string): Promise<Blob | null> {
   try {
     const token = await bearer();
     if (!token) return null;
-    const res = await fetch(`/api/sale-evidence/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-    return res.ok ? await res.blob() : null;
+    const before = await supabase.auth.getSession();
+    const res = await fetch(`/api/sale-evidence/${id}`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
+    const blob = res.ok ? await res.blob() : null;
+    const after = await supabase.auth.getSession();
+    return before.data.session?.user.id === after.data.session?.user.id ? blob : null;
   } catch { return null; }
 }

@@ -30,7 +30,10 @@ export function staffCodeFailureText(r: Extract<StaffCodeResult, { ok: false }>,
   if (r.reason === "locked" && r.locked_until) return `Too many wrong tries. Try again in ${lockWait(r.locked_until, now)}.`;
   if (r.reason === "wrong") return r.tries_before_lock ? `That code isn't right. ${r.tries_before_lock} more ${r.tries_before_lock === 1 ? "try" : "tries"} before a short pause.` : "That code isn't right.";
   if (r.reason === "no_code") return "You need to create your code first.";
-  if (r.reason === "unavailable") return "The check could not be completed. Nothing was unlocked. Please try again.";
+  if (r.reason === "unavailable") {
+    if (r.message === "Sign in again to continue.") return "Sign out, then sign in again with your Team Testing email or username and password. Nothing was unlocked.";
+    return "The check could not be completed. Nothing was unlocked. Please try again.";
+  }
   return r.message || "That didn't work. Please try again.";
 }
 export function lockWait(until: string, now = Date.now()): string {

@@ -6,11 +6,14 @@
 
 export const ORDER_ADDRESS_FIELDS = ["ship_name", "ship_address", "ship_city", "ship_zip"] as const;
 
+/** Columns only the server reads (the label-purchase lock). Members hold no read permission on them, so listing one refuses the whole order read. */
+export const ORDER_SERVER_ONLY_FIELDS = ["label_purchase_started_at"] as const;
+
 export type OrderAddress = { [K in (typeof ORDER_ADDRESS_FIELDS)[number]]: string | null };
 
 /** Every orders column a member screen may select. Kept in step with the table by orderAddresses.test.ts. */
 export const ORDER_MEMBER_COLUMNS: string = [
-  "id, listing_id, buyer_id, seller_id, title, amount",
+  "id, listing_id, buyer_id, seller_id, title, amount, company_retail",
   "ship_state, ship_country, status, tracking_number, carrier, created_at",
   "shipped_at, delivered_at, item_image_url, stream_id, description, commission_rate",
   "condition, order_group_id, payment_status, tracking_url, paid_at, seller_stripe_account_id",

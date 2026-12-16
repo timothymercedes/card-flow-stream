@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useRef, useState } from "react";
 import { managedStorageUpload } from "@/lib/uploadTasks";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,7 +65,7 @@ export function ListingPhotoManager({ value, onChange, label = "Photos", require
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {value.map((url, i) => (
           <div key={url} className="relative overflow-hidden rounded-lg ring-1 ring-border">
-            <img src={url} alt={`Photo ${i + 1}${i === 0 ? " (cover)" : ""}`} className="aspect-square w-full object-cover" />
+            <StorageImage src={url} alt={`Photo ${i + 1}${i === 0 ? " (cover)" : ""}`} className="aspect-square w-full object-cover" />
             {i === 0 && <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">Cover</span>}
             <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))} className="absolute right-1 top-1 rounded-full bg-background/90 p-1"><X className="h-3 w-3" /></button>
             <div className="flex justify-between bg-background/90 p-1">

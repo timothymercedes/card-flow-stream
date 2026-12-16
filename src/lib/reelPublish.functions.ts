@@ -72,6 +72,8 @@ async function ports(db: Db, userId: string): Promise<ReelPorts> {
       // Server-built name inside this member's own folder; the picture has already passed the content check.
       if (!path.startsWith(`${userId}/`)) return false;
       const bytes = Uint8Array.from(atob(image.slice(image.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+      // Only real JPEG bytes are stored, since the preview is always served as image/jpeg.
+      if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return false;
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const saved = await supabaseAdmin.storage.from(REEL_BUCKET).upload(path, bytes, { contentType: "image/jpeg", upsert: true });
       return !saved.error;

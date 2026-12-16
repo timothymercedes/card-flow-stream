@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, Loader2, Clock, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -422,7 +423,7 @@ export function ManualCardFinder({ onPick, onClose, initialQuery = "" }: Props) 
               >
                 <div className="aspect-[3/4] w-full bg-black">
                   {c.image_small ? (
-                    <img
+                    <StorageImage
                       src={c.image_small}
                       alt={c.name}
                       loading="lazy"

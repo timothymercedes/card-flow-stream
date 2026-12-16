@@ -1,5 +1,6 @@
 /** Pure helpers for the CJ discovery/import screen (browser-safe; no secrets). */
 import { computePrice, type PricingRule, type PriceResult } from "@/lib/bazaarPricing";
+import { cjPricingRule } from "./cjProfitPolicy";
 
 /** Turn supplier HTML into plain text so no supplier markup/scripts reach shoppers. */
 export function htmlToText(html: string | null | undefined, max = 5000): string {
@@ -14,7 +15,7 @@ export type LandedPrice = PriceResult & { itemCostCents: number; shippingCents: 
 export function landedPrice(itemCostCents: number, shippingCents: number | null, rule: PricingRule): LandedPrice {
   const ship = Math.max(0, shippingCents ?? 0);
   const landed = itemCostCents + ship;
-  return { ...computePrice(landed, rule), itemCostCents, shippingCents: ship, landedCostCents: landed };
+  return { ...computePrice(landed, cjPricingRule(rule)), itemCostCents, shippingCents: ship, landedCostCents: landed };
 }
 
 /** Pick the cheapest shipping quote (null when none). */
@@ -28,6 +29,7 @@ export const DEMO_LABEL = "DEMO SAMPLE — not real CJ inventory";
 export type ProfitBreakdown = { priceCents: number; itemCostCents: number; supplierShippingCents: number; ruleShippingCents: number; feeCents: number; otherCostCents: number; netProfitCents: number; marginPercent: number; minProfitCents: number; floorCents: number; belowFloor: boolean };
 /** Full per-variant breakdown; netProfit = price − item − CJ shipping − own shipping − payment fees − other costs. */
 export function profitBreakdown(itemCostCents: number, shippingCents: number | null, rule: PricingRule, priceOverride?: number | null): ProfitBreakdown {
+  rule = cjPricingRule(rule);
   const ship = Math.max(0, shippingCents ?? 0);
   const r = computePrice(itemCostCents + ship, rule, priceOverride);
   const feeCents = Math.round((r.priceCents * Number(rule.fee_percent)) / 100) + rule.fee_fixed_cents;

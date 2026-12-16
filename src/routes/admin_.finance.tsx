@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AppShell } from "@/components/AppShell";
@@ -87,6 +88,8 @@ function financeErrorMessage(error: unknown) {
 
 const KIND_LABEL: Record<string, string> = {
   marketplace_commission: "Marketplace commission",
+  retail_sale: "PB Hub retail sales (gross: before cost of goods and card processing)",
+  retail_refund: "PB Hub retail refunds",
   intl_processing_fee: "International fee",
   tip_fee: "Tip platform fee",
   promotion: "Promotion revenue",
@@ -295,7 +298,8 @@ function OwnerFinanceDashboard() {
             payouts={personalPayouts.data?.rows ?? []}
             onWithdraw={async (cents: number) => {
               try {
-                await reqSellerPayoutFn({ data: { amountCents: cents } });
+                try { await reqSellerPayoutFn({ data: { amountCents: cents, requestKey: withdrawalRetryKey(cents) } }); settleWithdrawalKey(cents); }
+                catch (err) { if (!isUnansweredFailure(err)) settleWithdrawalKey(cents); throw err; }
                 toast.success("Personal payout requested");
                 qc.invalidateQueries({ queryKey: ["owner-finance-personal-payouts"] });
                 qc.invalidateQueries({ queryKey: ["owner-seller-payable"] });

@@ -27,10 +27,10 @@ describe("guided pickup step", () => {
 });
 
 describe("the app only calls steps the rehearsed package defines, with the names it defines", () => {
-  const schema = readFileSync("release-candidates/local-pickup-protection/schema.sql", "utf8") + readFileSync("drizzle/migrations/0191_local_pickup_handoff_codes.sql", "utf8");
+  const schema = readFileSync("release-candidates/local-pickup-protection/schema.sql", "utf8") + readFileSync("drizzle/migrations/0191_local_pickup_handoff_codes.sql", "utf8") + readFileSync("drizzle/migrations/0232_team_testing_consolidation.sql", "utf8") + readFileSync("drizzle/migrations/0234_pickup_seller_address_control.sql", "utf8");
   const params = new Map<string, string[]>();
   for (const m of schema.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(([^)]*)\)/g)) params.set(m[1]!, m[2]!.split(",").map((p) => p.trim().split(/\s+/)[0]!).filter(Boolean));
-  const tables = new Set([...schema.matchAll(/CREATE TABLE IF NOT EXISTS public\.(\w+)/g)].map((m) => m[1]!).concat(["user_roles"]));
+  const tables = new Set([...schema.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?public\.(\w+)/g)].map((m) => m[1]!).concat(["user_roles", "profiles"]));
   const code = readFileSync("src/lib/pickupCenter.server.ts", "utf8");
   it("every database step and argument exists", () => {
     const calls = [...code.matchAll(/(?:rpc|act)\((?:db, )?"(\w+)"(?:, \{([^}]*)\})?/g)];

@@ -5,6 +5,7 @@
 import type Stripe from "stripe";
 import { fixPickupPlaceAndTax } from "./pickupSelling.server";
 import type { PickupTaxApi } from "./pickupTax.server";
+import { teamTestBackend } from "./teamTestEnvironment";
 import { splitPickupRefund } from "./pickupMoney";
 
 type Db = any;
@@ -48,6 +49,7 @@ export async function startPickupCheckout(db: Db, stripe: Stripe, p: {
   /** Use the buyer's Compensation Wallet credit toward this purchase (as much as is available and allowed). */
   useCredit?: boolean;
 }): Promise<PickupStart> {
+  if (p.environment !== "sandbox" || !teamTestBackend(process.env)) return { ok: false, unavailable: true, error: "Local Pickup checkout isn't open yet." };
   if (!p.policyAccepted) return { ok: false, unavailable: false, error: "Please accept the Local Pickup rules to continue." };
   const listing = await db.from("listings").select("id,title,price,seller_id").eq("id", p.listingId).maybeSingle();
   if (listing.error) return refuse(listing.error);
@@ -115,7 +117,7 @@ export async function startPickupCheckout(db: Db, stripe: Stripe, p: {
     await abandon();
     return { ok: false, unavailable: false, error: "The payment form couldn't be opened. No payment was taken. Please try again." };
   }
-  if (session.livemode !== (p.environment === "live") || session.amount_total !== breakdown.totalCents || session.currency !== "usd" || !session.client_secret) {
+  if (session.livemode !== false || session.amount_total !== breakdown.totalCents || session.currency !== "usd" || !session.client_secret) {
     try { await stripe.checkout.sessions.expire(session.id); } catch { /* expires by itself */ }
     await abandon();
     return { ok: false, unavailable: false, error: "Payment couldn't be started safely. No payment was taken. Please try again." };
@@ -131,11 +133,18 @@ export type PickupSettle = { outcome: "paid"; orderId: string; taxRecorded: bool
  * the session and its payment are read back from the card processor. A payment the rules refuse (wrong amount, ended
  * checkout, identity no longer valid, programme switched off) is sent back in full straight away.
  */
-export async function settlePickupSession(db: Db, stripe: Stripe, sessionId: string, environment: PickupEnv): Promise<PickupSettle> {
+export async function settlePickupSession(db: Db, stripe: Stripe, sessionId: string, environment: PickupEnv, expectedOrderId?: string): Promise<PickupSettle> {
+  if (environment !== "sandbox" || !teamTestBackend(process.env)) return { outcome: "pending" };
   const session = await stripe.checkout.sessions.retrieve(sessionId);
   const orderId = session.metadata?.["pickup_order_id"];
   if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) return { outcome: "not_pickup" };
-  if (session.livemode !== (environment === "live") || session.payment_status !== "paid") return { outcome: "pending" };
+  // A buyer's return visit may only confirm the payment session saved for that exact order.
+  if (expectedOrderId !== undefined) {
+    if (orderId !== expectedOrderId) return { outcome: "pending" };
+    const saved = await db.from("pickup_checkouts").select("session_reference").eq("order_id", expectedOrderId).maybeSingle();
+    if (saved.error || (saved.data as any)?.session_reference !== session.id) return { outcome: "pending" };
+  }
+  if (session.livemode !== false || session.payment_status !== "paid") return { outcome: "pending" };
   const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
   if (!piId) return { outcome: "pending" };
   const pi = await stripe.paymentIntents.retrieve(piId);
@@ -162,6 +171,28 @@ export async function settlePickupSession(db: Db, stripe: Stripe, sessionId: str
     } catch (e) { console.error("[pickup-checkout] tax record", (e as Error).message); }
   }
   return { outcome: "paid", orderId, taxRecorded };
+}
+
+/**
+ * Missed-notice recovery, run by the server every minute and never by a browser: every checkout still waiting for
+ * payment is read back from the card processor using the session saved for that order, and settled through the same
+ * once-only database step the signed notice uses. A checkout whose payment is not complete stays untouched.
+ */
+export async function recoverPickupPayments(db: Db, stripe: Stripe, environment: PickupEnv = "sandbox", limit = 25): Promise<{ checked: number; paid: number; returned: number; failed: number }> {
+  const out = { checked: 0, paid: 0, returned: 0, failed: 0 };
+  if (environment !== "sandbox" || !teamTestBackend(process.env)) return out;
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  const { data, error } = await db.from("pickup_checkouts").select("order_id, session_reference").eq("status", "quoted").eq("environment", environment)
+    .not("session_reference", "is", null).gte("created_at", since).order("created_at", { ascending: true }).limit(limit);
+  if (error) return out;
+  for (const row of (data ?? []) as { order_id: string; session_reference: string }[]) {
+    out.checked++;
+    try {
+      const r = await settlePickupSession(db, stripe, row.session_reference, environment, row.order_id);
+      if (r.outcome === "paid") out.paid++; else if (r.outcome === "returned") out.returned++;
+    } catch (e) { out.failed++; console.error("[pickup-recovery]", (e as Error).message); }
+  }
+  return out;
 }
 
 export type PickupRefundResult = { ok: true; refundedCents: number; cardCents: number; walletCents: number; already: boolean } | { ok: false; pending: boolean; error: string };
@@ -219,7 +250,7 @@ export async function pickupReceipt(db: Db, userId: string, orderId: string): Pr
       protectionFeeCents: cents(r.protection_fee_cents), creditAppliedCents: cents(r.credit_applied_cents), restoredCreditCents: cents(r.restored_credit_cents), processingFeeCents: cents(r.processing_fee_cents), refundedProcessingCents: cents(r.refunded_processing_cents), taxCents: r.tax_cents == null ? null : cents(r.tax_cents), totalCents: r.total_cents == null ? null : cents(r.total_cents),
       taxJurisdiction: r.tax_jurisdiction ?? null, refundedFeeCents: cents(r.refunded_fee_cents), refundedTaxCents: cents(r.refunded_tax_cents), refundedTotalCents: cents(r.refunded_total_cents),
       closedReason: r.closed_reason ?? null, refunds: ((r.refunds ?? []) as any[]).map((x) => ({ at: String(x.at), cents: cents(x.cents), reason: String(x.reason) })),
-    } : { commissionCents: cents(r.commission_cents), sellerPayoutCents: cents(r.seller_payout_cents) }),
+    } : { commissionCents: cents(r.commission_kept_cents ?? r.commission_cents), sellerPayoutCents: cents(r.seller_earnings_after_refunds_cents ?? r.seller_payout_cents) }),
   };
   let session: string | null = null;
   if (buyer && receipt.status === "quoted") { const s = await db.from("pickup_checkouts").select("session_reference").eq("order_id", orderId).maybeSingle(); session = (s.data as any)?.session_reference ?? null; }
@@ -238,7 +269,7 @@ export async function pickupSalesSummary(db: Db): Promise<Record<string, PickupS
   const { data, error } = await db.rpc("pickup_sales_summary");
   if (error) return null;
   return Object.fromEntries(Object.entries((data ?? {}) as Record<string, any>).map(([k, v]) => [k, { orders: cents(v.orders), merchandiseCents: cents(v.merchandise_cents), refundedMerchandiseCents: cents(v.refunded_merchandise_cents),
-    commissionCents: cents(v.commission_cents), sellerEarningsCents: cents(v.seller_earnings_cents), processingFeeCents: cents(v.processing_fee_cents), refundedProcessingCents: cents(v.refunded_processing_cents),
+    commissionCents: cents(v.commission_kept_cents ?? v.commission_cents), sellerEarningsCents: cents(v.seller_earnings_after_refunds_cents ?? v.seller_earnings_cents), processingFeeCents: cents(v.processing_fee_cents), refundedProcessingCents: cents(v.refunded_processing_cents),
     protectionFeeCents: cents(v.protection_fee_cents), refundedFeeCents: cents(v.refunded_fee_cents), creditAppliedCents: cents(v.credit_applied_cents), restoredCreditCents: cents(v.restored_credit_cents), cardCents: cents(v.card_cents) }]));
 }
 
@@ -246,10 +277,10 @@ export async function pickupSalesSummary(db: Db): Promise<Record<string, PickupS
 export async function handlePickupStripeEvent(event: { type: string; livemode: boolean; data: { object: any } }, env: PickupEnv): Promise<Response | null> {
   const obj = event.data.object;
   if (typeof obj?.metadata?.pickup_order_id !== "string") return null;
-  if (env !== "sandbox" || event.livemode) return Response.json({ received: true, ignored: "pickup_test_only" });
+  if (env !== "sandbox" || event.livemode || !teamTestBackend(process.env)) return Response.json({ received: true, ignored: "pickup_test_only" });
   if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") return Response.json({ received: true });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { createStripeClient } = await import("@/lib/stripe.server");
+  const { createStripeClient } = await import("@/lib/paymentClients.server");
   const r = await settlePickupSession(supabaseAdmin, createStripeClient("sandbox"), String(obj.id), "sandbox");
   return Response.json({ received: true, pickup: r.outcome });
 }

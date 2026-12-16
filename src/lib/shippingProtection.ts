@@ -22,6 +22,12 @@ export function shippoExtra(p: PackageProtection, content: string): Record<strin
   return extra;
 }
 
+/** Shippo transactions may embed the rate or return only its ID. In the latter
+ * case, retain the already validated quote so carrier/service/cost never disappear. */
+export function transactionRateDetails<T>(transactionRate: unknown, quotedRate: T): T {
+  return transactionRate && typeof transactionRate === "object" ? transactionRate as T : quotedRate;
+}
+
 /** Carrier label refunds are only allowed before the first carrier scan. */
 export function labelRefundable(o: { label_transaction_id?: string | null; shipping_status?: string | null; first_scan_at?: string | null; label_refund_status?: string | null }): boolean {
   return !!o.label_transaction_id && o.shipping_status === "label_created" && !o.first_scan_at

@@ -236,5 +236,8 @@ export async function createCJAdapterFromEnv(opts: { minIntervalMs?: number } = 
   let tokenStore: TokenStore | undefined;
   try { const { createSupabaseTokenStore } = await import("./tokenStore.server"); tokenStore = await createSupabaseTokenStore("cj"); }
   catch (e) { console.warn("[cj] persistent token store unavailable; using memory only:", (e as Error).message); }
-  return new CJDropshippingAdapter({ apiKey, tokenStore, baseUrl: process.env.CJ_API_BASE_URL || CJ_DEFAULT_BASE, sandbox: process.env.CJ_MODE !== "live", ordersEnabled: process.env.CJ_ORDERS_ENABLED === "true", minIntervalMs: opts.minIntervalMs });
+  // Outside the app's own backend a supplier order is never placed, whatever CJ_ORDERS_ENABLED says.
+  const { outboundBlocked } = await import("@/lib/teamTestEnvironment");
+  const ordersEnabled = process.env.CJ_ORDERS_ENABLED === "true" && !outboundBlocked(process.env);
+  return new CJDropshippingAdapter({ apiKey, tokenStore, baseUrl: process.env.CJ_API_BASE_URL || CJ_DEFAULT_BASE, sandbox: process.env.CJ_MODE !== "live" || outboundBlocked(process.env), ordersEnabled, minIntervalMs: opts.minIntervalMs });
 }

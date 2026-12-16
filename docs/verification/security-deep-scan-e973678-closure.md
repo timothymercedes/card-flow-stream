@@ -1,0 +1,31 @@
+# Deep security scan closure — e973678 findings
+
+Date: 2026-12-15  
+Scope: isolated PullBid Live – Team Testing only. Production was not changed; Stripe remains sandbox. No payment, supplier order, label, payout, or external charge was initiated.
+
+## Finding-by-finding disposition
+
+| Finding | Validation and correction | Verification level |
+|---|---|---|
+| Any signed-in trader can take a partner's cards | **Genuine, fixed.** `trade_action('receive')` now requires the incoming shipment's existing carrier-recorded `DELIVERED` status and delivery timestamp before participant receipt can complete the trade or transfer Vault ownership. No open trades existed when changed; PB Trade offer creation was not changed. | Implemented; migration/source regression. Full historical trade flow not rerun because offers remain disabled and no trade records exist. |
+| Owner can approve a store they own | **Genuine, fixed.** Every staff-owned store, including the Owner's, is forced to review on attempted active/verified insertion and cannot be activated or verified by its owner. A different Owner/Admin retains review authority over other stores. | Implemented; migration/source regression plus rolled-back real database insert proving an Owner's active/verified insert is forced to pending review. No store or role persisted. |
+| Deactivated users can read orders | **Genuine, fixed.** The participant read rule now requires `security_actor_active()` and is limited to authenticated users. Buyer/seller participation alone no longer suffices after deactivation or suspension. | Implemented; installed policy readback and regression. No existing account state was changed. |
+| Admins read profiles without personal code | **Genuine, fixed.** The administrator profile-read rule now also requires an active account and `staff_code_unlocked()`. Own-profile reads are separate and unchanged. Admin dashboard queries and realtime subscriptions now wait for the gate's actual unlocked status and reload after unlock. | Implemented; installed policy readback, typecheck and regression. Positive Owner code entry remains an Owner action. |
+| Invitation limit can be exceeded | **Genuine, fixed.** One atomic service-only update checks active status and `use_count < max_uses`; exhausted codes cannot be re-admitted. Comparison is case-insensitive on both sides because diagnosis also exposed an existing mixed-case invitation mismatch. | Real database concurrency check and full local HTTP endpoint check: each 12 simultaneous attempts against a one-use mixed-case invitation produced exactly one success, 11 refusals and stored count 1. Disposable invitations removed; no `SECURITY-%` invitations remain. |
+| Admin can make Stripe retrieve an arbitrary session | **Genuine, fixed.** A service-only ownership record binds each verification session to its creating Owner/Admin and environment. Confirmation checks that record before constructing the Stripe request, then retains the existing Stripe metadata/customer ownership check. Creation returns no client secret if the ownership record cannot be saved. | Three mocked server-handler tests: unrecorded session causes zero Stripe calls; recorded session succeeds; conflicting Stripe customer is refused. No payment was created. |
+| Anyone can trigger password reset emails | **Intentional recovery behavior retained, not hidden as a code fix.** Public recovery necessarily accepts an identifier without a session. Existing controls remain: generic account-existence-safe responses, independent quotas of 20/source/hour and 3/identifier/hour, bounded validated input and same-origin return, and required Turnstile verification on configured non-exempt public hosts. Team Testing has no Turnstile secret, so its quotas are the available abuse control. No sign-in requirement or unnecessary recovery redesign was added. | Rule tests confirm configured public recovery refuses a missing token and verifies a supplied token. No email was sent. If the scanner retains this warning, it should remain documented as accepted bounded recovery behavior rather than a false claim of a code correction. |
+| Signed-in user can alter shared card matching | **Genuine, fixed.** Member resolution no longer reads a member-editable Vault provider reference or sends provider keys to shared identity resolution. The shared patch planner ignores all provider keys for untrusted callers. Members can still resolve/link their own Vault card; trusted service jobs retain shared matching updates. | Unit/source regressions prove caller-selected and even server-known keys produce no untrusted shared patch. |
+| Deactivated member retains private Flex playback | **Genuine, fixed.** The shared playback authorization now checks `account_deactivations` on grant issuance and every media request, fails closed on read errors, and rejects deactivated users before signing or proxying provider media. | Ten playback tests pass, including immediate deactivation denial and no grant write. The media route uses this same recheck. |
+
+## Checks completed before publication
+
+- TypeScript typecheck passed after the StaffCodeGate callback correction.
+- 66 focused security/Bazaar/readiness tests passed; 11 seven-language dictionary/preference tests passed separately.
+- Real invitation race passed 1/12 with cleanup.
+- Rolled-back store insertion confirmed Owner active/verified insertion becomes pending review. The restricted diagnostic SQL role could not perform the subsequent update, so no claim of a real Owner update attempt is made from that harness.
+- Full regression: **3,104 passed, 12 isolated-only skipped, zero failures** across 398 files (396 passing, 2 skipped). This includes five real media-route tests, with an already-issued playback link denied immediately after deactivation before any provider request.
+- Publish/revision/deep-scan results are recorded separately after they finish; the implementation and test suite alone do not promote readiness.
+
+## Tracker position at implementation checkpoint
+
+Technical readiness remains **67/79 (84.8%)** and launch systems **9/18 (50.0%)** until the corrected revision is published, its deployed SHA is confirmed, and the final security report is evaluated. No requirement is promoted for implementation alone.

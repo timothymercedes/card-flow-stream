@@ -40,8 +40,14 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const { expireDueVaultOffers } = await import("@/lib/vaultOfferCheckout.server");
             vaultOffers = await expireDueVaultOffers(supabaseAdmin);
           } catch (e) { console.error("vault-offer expiry failed", e); vaultOffers = { error: true }; }
-          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers, negotiations }, { status: 500 });
-          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers, negotiations });
+          // Live Smart Checkout: ended shows are settled, holds near their bank deadline are captured early. Off unless switched on.
+          let smartCheckout: unknown = { enabled: false };
+          try {
+            const smart = await import("@/lib/liveSmartCheckout.server");
+            if (await smart.smartCheckoutOn()) smartCheckout = await smart.sweepSmartCheckout();
+          } catch (e) { console.error("smart checkout sweep failed", e); smartCheckout = { error: true }; }
+          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers, negotiations, smartCheckout }, { status: 500 });
+          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers, negotiations, smartCheckout });
         }
       }),
     },

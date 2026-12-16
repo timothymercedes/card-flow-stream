@@ -2,6 +2,8 @@
  * Store appearance: the one definition of what a store's design may contain. Everything read from the
  * database or from the editor passes normalizeLook, so member-written values never reach styles unchecked.
  */
+import { normalizePageWallpaper, type PageWallpaper } from './pageWallpaper';
+
 export const STORE_SECTION_KEYS = ['welcome', 'announcement', 'featured', 'collections', 'recent', 'popular', 'live', 'upcoming', 'sold', 'reviews', 'about', 'social'] as const;
 export type StoreSectionKey = typeof STORE_SECTION_KEYS[number];
 export const STORE_SECTION_LABEL: Record<StoreSectionKey, string> = {
@@ -35,6 +37,7 @@ export type StoreLook = {
   spacing: number; align: typeof ALIGNMENTS[number];
   sections: { key: StoreSectionKey; on: boolean }[];
   welcome: string; announcement: string; collections: StoreCollection[];
+  wallpaper: PageWallpaper | null;
 };
 export type StoreIdentity = { bio: string; social: Record<string, string>; featured: string[]; logo: string | null; banner: string | null };
 export type StoreDraft = { look: StoreLook; identity: StoreIdentity };
@@ -85,7 +88,7 @@ export const DEFAULT_LOOK: StoreLook = {
   font: 'modern', buttons: 'rounded', cards: 'bordered', logo: { shape: 'rounded', size: 'medium', placement: 'left' },
   banner: { height: 260, focal: 50 }, spacing: 20, align: 'left',
   sections: order(['welcome', 'announcement', 'featured', 'collections', 'recent', 'popular', 'live', 'upcoming', 'reviews', 'about', 'social', 'sold']),
-  welcome: '', announcement: '', collections: [],
+  welcome: '', announcement: '', collections: [], wallpaper: null,
 };
 export type StoreTemplate = { id: string; label: string; blurb: string; look: Omit<StoreLook, 'welcome' | 'announcement' | 'collections' | 'v'> };
 const template = (id: string, label: string, blurb: string, palette: string, rest: Partial<StoreLook>): StoreTemplate => {
@@ -106,7 +109,7 @@ export const TEMPLATES: StoreTemplate[] = [
 export function applyTemplate(look: StoreLook, id: string): StoreLook {
   const t = TEMPLATES.find(x => x.id === id);
   if (!t) return look;
-  return { ...look, ...structuredCloneSafe(t.look), background: { ...t.look.background, image: look.background.image }, v: 1 };
+  return { ...look, ...structuredCloneSafe(t.look), background: { ...t.look.background, image: look.background.image }, wallpaper: look.wallpaper, v: 1 };
 }
 export function applyPalette(look: StoreLook, id: string): StoreLook {
   const p = PALETTES.find(x => x.id === id);
@@ -158,6 +161,7 @@ export function normalizeLook(raw: unknown, imagePrefix?: string | null): StoreL
     spacing: num(r['spacing'], 12, 32, d.spacing), align: pick(r['align'], ALIGNMENTS, d.align),
     sections: normalizeSections(r['sections']), welcome: text(r['welcome'], 240), announcement: text(r['announcement'], 200),
     collections: normalizeCollections(r['collections']),
+    wallpaper: normalizePageWallpaper(r['wallpaper'], imagePrefix),
   };
 }
 export function normalizeIdentity(raw: unknown, imagePrefix?: string | null): StoreIdentity {
@@ -204,7 +208,7 @@ export function shownColors(look: StoreLook): { colors: StoreColors; notes: Read
 export function lookStyle(look: StoreLook): Record<string, string> {
   const { colors: c } = shownColors(look); const bg = c.background;
   const surface = mix(bg, c.text, .06);
-  const backgroundImage = look.background.style === 'gradient' ? `linear-gradient(${look.background.angle}deg, ${look.background.from}, ${look.background.to})`
+  const backgroundImage = look.wallpaper?.enabled ? 'none' : look.background.style === 'gradient' ? `linear-gradient(${look.background.angle}deg, ${look.background.from}, ${look.background.to})`
     : look.background.style === 'image' && look.background.image ? `linear-gradient(${bg}d9, ${bg}d9), url("${look.background.image}")` : 'none';
   return {
     '--background': bg, '--foreground': c.text, '--card': surface, '--card-foreground': c.text, '--popover': surface, '--popover-foreground': c.text,
@@ -212,6 +216,7 @@ export function lookStyle(look: StoreLook): Record<string, string> {
     '--secondary': c.secondary, '--secondary-foreground': readableOn(c.secondary), '--accent': mix(bg, c.accent, .22), '--accent-foreground': c.text,
     '--highlight': c.accent, '--border': c.border, '--input': c.border, '--ring': c.primary,
     '--store-button': c.button, '--store-button-fg': readableOn(c.button), '--store-gap': `${look.spacing}px`, '--store-banner-h': `${look.banner.height}px`,
+    '--wallpaper-card-opacity': `${look.wallpaper?.cardOpacity ?? 100}%`, '--wallpaper-accent': look.wallpaper?.accent ?? c.primary,
     backgroundColor: bg, backgroundImage, backgroundSize: 'cover', backgroundPosition: 'center', color: c.text,
   };
 }

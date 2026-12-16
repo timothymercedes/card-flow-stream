@@ -6,7 +6,7 @@ import { TEMPLATES } from './registry'
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
 
 // Configuration baked in at scaffold time
-const SITE_NAME = "Pull Bid Live"
+const SITE_NAME = "PullBid Live"
 // SENDER_DOMAIN is the verified sender FQDN: a delegated subdomain (e.g., "notify.example.com"), or, on a
 // domain registered through Lovable, the domain itself or a name under it (e.g., "example.com", "app.example.com").
 // It MUST match the sender verified in Lovable's email setup.
@@ -17,7 +17,16 @@ const FROM_DOMAIN = "pullbidlive.com"
 
 export type SendTemplateEmailResult =
   | { sent: true }
-  | { sent: false; reason: 'recipient_suppressed' }
+  | { sent: false; reason: 'recipient_suppressed' | 'test_backend_recipient_not_authorized' }
+
+/**
+ * A draft or team test copy holds test accounts with made-up addresses. From such a backend an email goes out only to
+ * an address the Owner listed in TEST_EMAIL_RECIPIENTS (comma-separated); everything else is skipped, never attempted.
+ */
+export function testBackendEmailAllowed(to: string, env: Record<string, string | undefined>): boolean {
+  const list = (env['TEST_EMAIL_RECIPIENTS'] ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+  return list.includes(to.trim().toLowerCase())
+}
 
 export interface SendTemplateEmailOptions {
   templateData?: Record<string, any>
@@ -57,7 +66,14 @@ export async function sendTemplateEmail(
     throw new Error('Recipient is required (the template defines no fixed recipient)')
   }
 
-  const templateData = options.templateData ?? {}
+  const { outsideProduction } = await import('@/lib/teamTestEnvironment')
+  if (outsideProduction(process.env) && !testBackendEmailAllowed(recipient, process.env)) {
+    return { sent: false, reason: 'test_backend_recipient_not_authorized' }
+  }
+
+  const { emailSiteUrl } = await import('@/lib/emailLinks')
+  // Buttons open the site this email was sent from (the official site, or a separate test copy).
+  const templateData = { siteUrl: emailSiteUrl(process.env), ...(options.templateData ?? {}) }
   const element = React.createElement(template.component, templateData)
   const html = await render(element)
   const text = await render(element, { plainText: true })

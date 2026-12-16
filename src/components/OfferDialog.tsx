@@ -18,6 +18,8 @@ import { useAuthGate } from "@/hooks/useAuthGate";
 import { createOffer } from "@/lib/createOffer.functions";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FINAL_SALE_POLICY_VERSION } from "@/lib/policy";
+import { OfferPriceLines } from "@/components/OfferPriceLines";
+import { tx } from "@/lib/phase2Text";
 
 interface Props {
   open: boolean;
@@ -47,25 +49,28 @@ export function OfferDialog({
   const [expiresInHours, setExpiresInHours] = useState<number>(24);
   const [busy, setBusy] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [totalCents, setTotalCents] = useState<number | null>(null);
+  const amountNumber = Number(amount) > 0 ? Number(amount) : null;
 
   const handleSubmit = async () => {
     if (!requireAuth("offer")) return;
     if (!requireCard()) return;
     const n = Number(amount);
-    if (!n || n <= 0) { toast.error("Enter a valid amount"); return; }
+    if (!n || n <= 0) { toast.error(tx("Enter a valid amount")); return; }
     if (minOffer && n < minOffer) { toast.error(`Minimum offer is $${minOffer}`); return; }
-    if (!acknowledged) { toast.error("Please confirm you understand the binding commitment"); return; }
+    if (!acknowledged) { toast.error(tx("Please confirm you understand the binding commitment")); return; }
+    if (totalCents == null) { toast.error(tx("Wait for the complete price before submitting")); return; }
 
     setBusy(true);
     try {
-      const res = await submitOffer({ data: { queueItemId, amount: n, expiresInHours } });
+      const res = await submitOffer({ data: { queueItemId, amount: n, expiresInHours, expectedTotalCents: totalCents } });
       await recordPolicy({
         data: {
           context: "offer_accept",
           metadata: { offer_id: (res as any).offerId, amount: n, queue_item_id: queueItemId, expires_in_hours: expiresInHours },
         },
       }).catch(() => {});
-      toast.success("Offer submitted — card authorized");
+      toast.success(tx("Offer submitted — card authorized"));
       onSubmitted?.((res as any).offerId);
       onClose();
     } catch (e: any) {
@@ -87,7 +92,7 @@ export function OfferDialog({
 
           <div className="space-y-4">
             <div>
-              <Label htmlFor="offer-amt">Your offer (USD)</Label>
+              <Label htmlFor="offer-amt">{tx("Your offer (USD)")}</Label>
               <Input
                 id="offer-amt"
                 type="number"
@@ -103,8 +108,10 @@ export function OfferDialog({
               ) : null}
             </div>
 
+            <OfferPriceLines queueItemId={queueItemId} amount={open ? amountNumber : null} onTotal={setTotalCents} />
+
             <div>
-              <Label>Offer expires in</Label>
+              <Label>{tx("Offer expires in")}</Label>
               <div className="mt-1.5 grid grid-cols-5 gap-1.5">
                 {([1, 2, 6, 12, 24] as const).map((h) => (
                   <button
@@ -122,7 +129,7 @@ export function OfferDialog({
                 ))}
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Shorter windows push sellers to respond faster. Default is 24 hours.
+                {tx("Shorter windows push sellers to respond faster. Default is 24 hours.")}
               </p>
             </div>
 
@@ -130,15 +137,15 @@ export function OfferDialog({
               <div className="flex items-start gap-2">
                 <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0" />
                 <div className="space-y-1">
-                  <p className="font-bold">Binding purchase commitment</p>
-                  <p>Submitting an offer is a binding purchase commitment if accepted by the seller.</p>
+                  <p className="font-bold">{tx("Binding purchase commitment")}</p>
+                  <p>{tx("Submitting an offer is a binding purchase commitment if accepted by the seller.")}</p>
                 </div>
               </div>
               <ul className="ml-6 list-disc space-y-1">
-                <li className="flex items-start gap-1"><CreditCard className="h-3 w-3 mt-0.5" /> Your card will be <b>pre-authorized</b> for ${amount || "—"} (not yet charged).</li>
+                <li className="flex items-start gap-1"><CreditCard className="h-3 w-3 mt-0.5" /> Your card will be <b>pre-authorized</b> for {totalCents != null ? `$${(totalCents / 100).toFixed(2)}` : "the total above"} (not yet charged).</li>
                 <li className="flex items-start gap-1"><Clock className="h-3 w-3 mt-0.5" /> Offer expires automatically in <b>{durationLabel}</b>.</li>
                 <li>You can cancel <b>only before</b> the seller accepts.</li>
-                <li>Once accepted, payment captures immediately and the sale is final.</li>
+                <li>{tx("Once accepted, payment captures immediately and the sale is final.")}</li>
               </ul>
             </div>
 
@@ -156,9 +163,9 @@ export function OfferDialog({
             </label>
 
             <div className="flex gap-2 justify-end">
-              <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-              <Button onClick={handleSubmit} disabled={busy || !acknowledged}>
-                {busy ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> Authorizing…</> : "Submit binding offer"}
+              <Button variant="ghost" onClick={onClose} disabled={busy}>{tx("Cancel")}</Button>
+              <Button onClick={handleSubmit} disabled={busy || !acknowledged || totalCents == null}>
+                {busy ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> {tx("Authorizing…")}</> : "Submit binding offer"}
               </Button>
             </div>
           </div>

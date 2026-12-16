@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -74,7 +75,7 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
         {rows.map((r) => (
           <li key={r.offerId} id={`my-offer-${r.offerId}`} data-testid="my-listing-offer" className="rounded-lg border bg-card p-2.5">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
-              {r.imageUrl ? <img src={r.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="h-12 w-12 rounded bg-muted" />}
+              {r.imageUrl ? <StorageImage src={r.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="h-12 w-12 rounded bg-muted" />}
               <div className="min-w-0">
                 <Link to="/market/$id" params={{ id: r.listingId }} className="block truncate text-sm font-semibold underline-offset-2 hover:underline">{r.title}</Link>
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">

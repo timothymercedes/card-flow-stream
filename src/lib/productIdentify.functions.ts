@@ -3,7 +3,15 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { sanitizeSuggestion, type ProductSuggestion } from './productIdentify';
 
-const input = z.object({ images: z.array(z.string().url().max(2000)).min(1).max(4), department: z.string().max(40), hint: z.string().max(300).optional() });
+// Only photos already stored in this app's own public listing storage may be sent; a caller can't point the AI service at any other address.
+function ownStorageImage(url: string): boolean {
+  try {
+    const u = new URL(url), base = new URL(process.env.SUPABASE_URL ?? '');
+    return u.protocol === 'https:' && u.origin === base.origin && u.pathname.startsWith('/storage/v1/object/public/') && !u.username && !u.password;
+  } catch { return false; }
+}
+export const isAllowedIdentifyImage = ownStorageImage;
+const input = z.object({ images: z.array(z.string().url().max(2000).refine(ownStorageImage, 'Use photos uploaded to this listing.')).min(1).max(4), department: z.string().max(40), hint: z.string().max(300).optional() });
 
 const PROMPT = `You identify second-hand merchandise for a marketplace listing. Look at the photos and return JSON only:
 {"matches":[{"name","brand","category","subcategory","model","specs":{key:value},"confidence":0-1}],"title","description","tags":[]}

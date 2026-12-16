@@ -1,3 +1,4 @@
+import { recordMediaReference } from './storageMedia';
 // Server-only: visitor reads of Vault items. Rows are chosen by the database's own visibility rules for the
 // caller (public, followers, blocks), and only the visitor-safe columns are ever requested or returned.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -91,5 +92,5 @@ export async function readSavedVaultItems(ids: string[]): Promise<SavedVaultItem
   const owners = [...new Set(rows.map((r) => r.user_id))];
   const names = owners.length ? await db.rpc("public_profiles_by_ids", { _ids: owners }) : { data: [] };
   const nameOf = new Map(((names.data ?? []) as Array<{ id: string; username: string | null }>).map((p) => [p.id, p.username]));
-  return rows.map((r) => ({ id: r.id, name: r.name ?? "", imageUrl: r.image_url, ownerId: r.user_id, ownerName: nameOf.get(r.user_id) ?? null, openForTrade: r.accept_trades === true && r.collection_only !== true }));
+  return rows.map((r) => ({ id: r.id, name: r.name ?? "", imageUrl: r.image_url ? recordMediaReference("vault",r.id) : null, ownerId: r.user_id, ownerName: nameOf.get(r.user_id) ?? null, openForTrade: r.accept_trades === true && r.collection_only !== true }));
 }

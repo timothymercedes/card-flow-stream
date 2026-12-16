@@ -41,11 +41,11 @@ export const publishStory = createServerFn({ method: "POST" })
     // never undoes the published Story (it can be saved again from the archive).
     if (data.saveToProfile) await saveStoryToProfile(supabase, userId, row.id).catch(() => console.error("story saved-to-profile step failed"));
 
-    if (verdict.status === "approved") {
+    if (data.mediaType === "image" && verdict.status === "approved") {
       const { error: upErr } = await supabaseAdmin.from("stories")
         .update({ moderation_status: "approved", moderation_category: verdict.category })
         .eq("id", row.id).eq("user_id", userId).eq("moderation_status", "pending");
       if (upErr) return { ok: true as const, id: row.id, status: "pending" as const };
     }
-    return { ok: true as const, id: row.id, status: verdict.status };
+    return { ok: true as const, id: row.id, status: data.mediaType === "video" ? "pending" as const : verdict.status };
   });

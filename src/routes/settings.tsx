@@ -1,3 +1,5 @@
+import { StorageImage } from '@/components/StorageMedia';
+import { GroupInvitePrivacy } from "@/components/messaging/GroupInbox";
 import { PageTitle } from "@/components/PageKit";
 import { Settings as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -18,6 +20,7 @@ import { ShippingAddressForm } from "@/components/ShippingAddressForm";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useTour } from "@/components/MascotGuide";
 import { DataRequestSection, MutedSection, PrivacyDashboardSection, SessionsSection } from "@/components/settings/SafetySections";
+import { TestingProgramCard } from "@/components/TestingProgramCard";
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
 import { DiscoveryPreferencesSection } from '@/components/settings/DiscoveryPreferencesSection';
 import { DepartmentInterestPicker } from '@/components/DepartmentInterestPicker';
@@ -25,8 +28,9 @@ import { CommunityActivityPreferencesSection } from '@/components/settings/Commu
 import { FlexPreferencesSection } from '@/components/settings/FlexPreferencesSection';
 import { DeactivateAccountSection } from '@/components/settings/DeactivateAccountSection';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { EmailChangeCard } from "@/components/settings/EmailChangeCard";
 
-const SECTION_KEYS = ["account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests", "flex", "deactivate"] as const;
+const SECTION_KEYS = ["messaging", "account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests", "flex", "deactivate"] as const;
 
 export const Route = createFileRoute("/settings")({
   // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
@@ -99,10 +103,11 @@ function SettingsPage() {
         {section === "community-activity" && <CommunityActivityPreferencesSection userId={user.id} />}
         {section === "accessibility" && <AccessibilitySection />}
         {section === "seller" && (isSeller ? <SellerSection /> : <ComingSoon label={tx("Seller settings open once your seller account is approved")} />)}
-        {section === "account" && <AccountSection />}
+        {section === "account" && <><AccountSection /><TestingProgramCard /></>}
         {section === "shipping" && <ShippingAddressForm />}
         {section === "notifications" && <NotificationSettings />}
         {section === "privacy" && <PrivacyIdentitySettings userId={user.id} />}
+        {section === "messaging" && <MessagingSection userId={user.id} />}
         {section === "payment" && <PaymentSection />}
         {section === "tutorials" && <TutorialsSection />}
         {section === "blocked" && <BlockedSection userId={user.id} />}
@@ -177,7 +182,7 @@ function BlockedSection({ userId }: { userId: string }) {
         <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-              {r.avatar_url ? <img src={r.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <UserIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+              {r.avatar_url ? <StorageImage src={r.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : <UserIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{r.username ? `@${r.username}` : tx("Member")}</span>
@@ -328,8 +333,8 @@ function AccountSection() {
   const { user } = useAuth();
   return (
     <div className="space-y-4">
+      <EmailChangeCard />
       <div className="pb-panel p-4 space-y-2 text-sm">
-        <p><span className="text-muted-foreground">{tx("Email:")}</span> {user?.email}</p>
         <Link to="/profile" className="inline-block text-xs font-bold text-primary">{tx("Edit profile →")}</Link>
       </div>
       <DeleteAccountSection />
@@ -368,4 +373,17 @@ function TutorialsSection() {
 
 function ComingSoon({ label }: { label: string }) {
   return <div className="pb-panel p-6 text-center text-xs text-muted-foreground">{label} — coming soon.</div>;
+}
+
+/** Messaging preferences: who may invite the member to groups, plus where message alerts are managed. */
+function MessagingSection({ userId }: { userId: string }) {
+  return (
+    <div className="space-y-3">
+      <GroupInvitePrivacy userId={userId} />
+      <section className="pb-panel grid gap-2 p-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <span><span className="font-semibold">{tx("Message alerts and sounds")}</span><span className="block text-xs text-muted-foreground">{tx("Push, email and sound choices for private and group messages.")}</span></span>
+        <Link to="/settings" search={{ section: "notifications" }} className="rounded-lg bg-muted px-3 py-2 text-center text-xs font-bold hover:bg-muted/70">{tx("Open notification settings")}</Link>
+      </section>
+    </div>
+  );
 }

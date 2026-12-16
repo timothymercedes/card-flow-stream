@@ -1,3 +1,6 @@
+import { SellerBadge } from "@/components/SellerBadge";
+import { isMemberSellerListing } from "@/lib/sellerIdentity";
+import { StorageImage } from '@/components/StorageMedia';
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
@@ -35,7 +38,7 @@ const shoppable = (rows: Row[], channel: string) => rows.filter((l) => l.channel
 function Picture({ src, alt, presentation = false }: { src: string | null; alt: string; presentation?: boolean }) {
   return (
     <div className="relative aspect-square overflow-hidden bg-muted">
-      {src ? <img src={src} alt={presentation ? `${alt} — AI presentation` : alt} loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
+      {src ? <StorageImage src={src} alt={presentation ? `${alt} — AI presentation` : alt} loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
         : <div className="flex h-full items-center justify-center"><Package className="h-7 w-7 text-primary/70" aria-hidden="true" /></div>}
       {presentation && <PresentationCoverLabel />}
     </div>
@@ -59,8 +62,15 @@ export function ListingCard({ l, promoted = false, methods = false, inert = fals
       </div>
     </>
   );
-  return inert ? <div className={cls} data-promoted={promoted ? "true" : undefined}>{body}</div>
-    : <Link to="/market/$id" params={{ id: l.id }} className={cls} data-promoted={promoted ? "true" : undefined}>{body}</Link>;
+  if (inert) return <div className={cls} data-promoted={promoted ? "true" : undefined}>{body}</div>;
+  // The seller line sits outside the listing link, so its @username and store name are links of their own.
+  const sellerId = (l as { seller_id?: string | null }).seller_id;
+  return (
+    <div className={cls} data-promoted={promoted ? "true" : undefined}>
+      <Link to="/market/$id" params={{ id: l.id }} className="relative flex min-w-0 flex-1 flex-col">{body}</Link>
+      {sellerId && isMemberSellerListing(l as { channel?: string | null }) && <div className="min-w-0 px-3 pb-3"><SellerBadge sellerId={sellerId} size="xs" className="flex-wrap gap-y-1" /></div>}
+    </div>
+  );
 }
 
 export type TrendingSeller = { username: string | null; avatar: string | null };
@@ -147,8 +157,8 @@ export function HomeTrendingMarket({ onShown, sample }: { onShown?: (ids: string
             const seller = q.data?.sellers?.[g.sellerId], name = seller?.username ? `@${seller.username}` : tx("A seller"), first = g.items[0]!;
             return (
               <div key={g.sellerId} className={HOME_POST_WIDTH} data-testid="home-trending-promoted"><CompactAnnouncement testId="boost-announcement"
-                avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">{seller?.avatar ? <img src={seller.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(seller?.username ?? "?")[0]?.toUpperCase()}</span>}</span>}
-                name={seller?.username ? <Link to="/seller/$username" params={{ username: seller.username }} className="text-primary">{name}</Link> : name}
+                avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-primary/40">{seller?.avatar ? <StorageImage src={seller.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{(seller?.username ?? "?")[0]?.toUpperCase()}</span>}</span>}
+                name={seller?.username ? <Link to="/@{$username}" params={{ username: seller.username }} className="text-primary">{name}</Link> : name}
                 badge={<span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25">{tx("Promoted")}</span>}
                 text={g.items.length === 1 ? `${boostAnnouncementText(name, 1)} ${first.title}` : boostAnnouncementText(name, g.items.length)}
                 note={g.items.length > 1 ? <PromoCountdown endsAt={first.boost_ends_at} prefix={tx("Next ends in")} /> : <PromoCountdown endsAt={first.boost_ends_at} />}
@@ -280,7 +290,7 @@ export function HomePublicVault({ sample, taken }: { sample?: VaultSample[] | un
         const open = sample ? { to: "/vault/discover" as const } : { to: "/vault/discover" as const, search: { owner: c.ownerName ?? "" } };
         return (
           <CompactAnnouncement key={c.ownerId} testId="vault-discovery-entry"
-            avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-highlight/40">{c.avatar ? <img src={c.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{c.ownerName?.[0]?.toUpperCase()}</span>}</span>}
+            avatar={<span className="block h-9 w-9 overflow-hidden rounded-full bg-muted ring-1 ring-highlight/40">{c.avatar ? <StorageImage src={c.avatar} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{c.ownerName?.[0]?.toUpperCase()}</span>}</span>}
             name={sample ? `@${c.ownerName}` : <Link to="/@{$username}" params={{ username: c.ownerName ?? "" }} className="text-primary">@{c.ownerName}</Link>}
             badge={(c.offers || c.trades) ? <span className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{c.offers ? tx("Open to offers") : tx("Open to trades")}</span> : undefined}
             text={`@${c.ownerName} opened their Vault to the public. Come check out their collection of ${c.items} ${c.items === 1 ? "item" : "items"}!`}

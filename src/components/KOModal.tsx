@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { X, Search, Radio, Users, Check, X as XIcon, Zap, Trash2 } from "lucide-react";
@@ -217,7 +218,7 @@ export function KOModal({
                 {visibleRequests.map((r) => (
                   <div key={r.id} className="flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.03] p-2">
                     <div className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-full bg-zinc-800">
-                      {r.from_avatar_url ? <img src={r.from_avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[11px] font-bold text-zinc-400">{r.from_username[0]?.toUpperCase()}</div>}
+                      {r.from_avatar_url ? <StorageImage src={r.from_avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[11px] font-bold text-zinc-400">{r.from_username[0]?.toUpperCase()}</div>}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1">
@@ -248,7 +249,7 @@ export function KOModal({
               {dests.map((d) => (
                 <div key={d.stream_id} className="flex items-center gap-2 rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-500/10 to-blue-500/10 p-2">
                   <div className="h-8 w-8 flex-shrink-0 overflow-hidden rounded-full bg-zinc-800">
-                    {d.avatar_url ? <img src={d.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-zinc-400">{d.username[0]?.toUpperCase()}</div>}
+                    {d.avatar_url ? <StorageImage src={d.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-zinc-400">{d.username[0]?.toUpperCase()}</div>}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-white">@{d.username}</p>
@@ -279,7 +280,7 @@ export function KOModal({
                   <button key={r.id} onClick={() => r.profile && addDest({ stream_id: r.id, seller_id: r.seller_id, username: r.profile.username, avatar_url: r.profile.avatar_url })}
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/5">
                     <div className="h-7 w-7 flex-shrink-0 overflow-hidden rounded-full bg-zinc-800">
-                      {r.profile?.avatar_url ? <img src={r.profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-zinc-400">{r.profile?.username?.[0]?.toUpperCase()}</div>}
+                      {r.profile?.avatar_url ? <StorageImage src={r.profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-zinc-400">{r.profile?.username?.[0]?.toUpperCase()}</div>}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-bold text-white">@{r.profile?.username || "host"}</p>

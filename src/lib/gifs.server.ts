@@ -18,3 +18,21 @@ export async function searchGifs(query: string): Promise<GifSearchAnswer> {
     return { status: "ok", items: cleanGifResults(body.data) };
   } catch (e) { console.error("gif search failed", (e as Error)?.name); return { status: "error" }; }
 }
+
+/** Remembers which GIFs the app's own search showed this member, so posting can accept only those (no caller-chosen lookups). */
+export async function recordGifOffers(userId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const now = new Date().toISOString();
+  const { error } = await supabaseAdmin.from("gif_offers").upsert(ids.map((gif_id) => ({ user_id: userId, gif_id, offered_at: now })));
+  if (error) console.error("gif offer record failed", error.code);
+}
+
+export const GIF_OFFER_DAYS = 7;
+/** True only when the app's search showed this member this GIF within the last week. */
+export async function gifWasOffered(userId: string, gifId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - GIF_OFFER_DAYS * 86400000).toISOString();
+  const { data, error } = await supabaseAdmin.from("gif_offers").select("gif_id").eq("user_id", userId).eq("gif_id", gifId).gte("offered_at", since).maybeSingle();
+  return !error && !!data;
+}

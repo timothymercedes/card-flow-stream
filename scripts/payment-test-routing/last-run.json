@@ -1,0 +1,118 @@
+{
+ "at": "2026-12-12T04:13:31.724Z",
+ "account": "acct_1TTpKjEFKvOVcKUh",
+ "mode": "test",
+ "environment": "draft (isolated backend)",
+ "counts": {
+  "pass": 20,
+  "fail": 0,
+  "blocked": 1
+ },
+ "results": [
+  {
+   "name": "checkout test client is the Owner's account in test mode",
+   "status": "PASS",
+   "detail": "account …cKUh, livemode=false"
+  },
+  {
+   "name": "real checkout client refuses outside the published site, before any request",
+   "status": "PASS",
+   "detail": "refused: The payment environment could not be determined, so no payment step was run."
+  },
+  {
+   "name": "saved-card/refund client refuses when the environment cannot be determined",
+   "status": "PASS",
+   "detail": "refused: The payment environment could not be determined, so no payment step was run."
+  },
+  {
+   "name": "a real key placed in the test setting is refused before any request",
+   "status": "PASS",
+   "detail": "refused with 0 requests: Test payments are not set up, so no payment step was run."
+  },
+  {
+   "name": "a test key of an unknown account is refused: only the identity read is sent, never the payment request",
+   "status": "PASS",
+   "detail": "refused after 3 identity read(s): An error occurred with our connection to Stripe. Request was retried 2 times."
+  },
+  {
+   "name": "customer and saved card (setup intent) in test mode",
+   "status": "PASS",
+   "detail": "customer cus_VnIG8usYz1Ly0N, setup seti_1UlhgQEFKvOVcKUhWmbX9vJ8 succeeded, card pm_1UlhgQEFKvOVcKUhhpfwwLAk, livemode=false"
+  },
+  {
+   "name": "off-session charge to the saved card (label / live-show charge shape), replay-safe",
+   "status": "PASS",
+   "detail": "pi_3UlhgREFKvOVcKUh0nqvLG9T $12.34 succeeded; replay returned the same payment"
+  },
+  {
+   "name": "offer hold: authorize, then release without capture",
+   "status": "PASS",
+   "detail": "pi_3UlhgSEFKvOVcKUh01Q7Dsue held $25.00 then released, nothing captured"
+  },
+  {
+   "name": "offer hold: authorize, then capture",
+   "status": "PASS",
+   "detail": "pi_3UlhgTEFKvOVcKUh14BYuZRF captured $18.00"
+  },
+  {
+   "name": "a ready test seller exists in the same account",
+   "status": "PASS",
+   "detail": "13 test sellers, 12 fully ready; using …ZbTl"
+  },
+  {
+   "name": "seller share: transfer from the test charge to the test seller, replay-safe",
+   "status": "PASS",
+   "detail": "tr_3UlhgREFKvOVcKUh0P5uOz8Z $10.00 to …ZbTl; replay returned the same transfer"
+  },
+  {
+   "name": "refund order: seller share taken back first, then the buyer refunded, replay-safe",
+   "status": "PASS",
+   "detail": "reversal trr_1UlhgaEFKvOVcKUhZbCS673e $10.00, refund re_3UlhgREFKvOVcKUh0BnFbhFA $12.34 succeeded; replay returned the same refund"
+  },
+  {
+   "name": "seller withdrawal shape: payout on the test seller account",
+   "status": "BLOCKED",
+   "detail": "BLOCKED: test seller has $-57.00 available (test transfers settle later), so no payout was attempted"
+  },
+  {
+   "name": "embedded checkout page in the same test account (then closed)",
+   "status": "PASS",
+   "detail": "cs_test_a0lfL1Zd0u1avgXcbX9ZaCcSDlrtW8Vh9iTXZGO2JR8CSTiV2vmLeRdlkV created (livemode=false), then expired"
+  },
+  {
+   "name": "an identifier from the earlier test account is not found here, and nothing falls back",
+   "status": "PASS",
+   "detail": "refused: No such payment_intent: 'pi_3QaaaaCqPFhfPudT0aaaaaaa'"
+  },
+  {
+   "name": "[simulated] test notice with a valid signature is accepted, and a replay gives the same answer",
+   "status": "PASS",
+   "detail": "200 {\"received\":true,\"test\":true} (twice, identical)"
+  },
+  {
+   "name": "[simulated] wrong, missing and stale signatures are refused",
+   "status": "PASS",
+   "detail": "wrong secret 400, no signature 400, one-hour-old 400, altered body 400"
+  },
+  {
+   "name": "[simulated] a real-money notice sent to the test address is applied to nothing",
+   "status": "PASS",
+   "detail": "{\"received\":true,\"ignored\":\"not a test event\"}"
+  },
+  {
+   "name": "[simulated] a notice from the earlier test account is acknowledged and applied to nothing",
+   "status": "PASS",
+   "detail": "{\"received\":true,\"ignored\":\"earlier test account\"}"
+  },
+  {
+   "name": "[simulated] a genuinely signed real-money notice is refused outside the published site",
+   "status": "PASS",
+   "detail": "400 Invalid signature"
+  },
+  {
+   "name": "[simulated] the old real-money address refuses in this environment",
+   "status": "PASS",
+   "detail": "400 Invalid webhook"
+  }
+ ]
+}

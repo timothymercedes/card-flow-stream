@@ -331,6 +331,10 @@ Deno.serve(async (req) => {
 
   const { image, language, multi, source } = body || {};
   if (!image) return jsonResp({ error: "Missing image" }, 400);
+  // Only a photo taken in the app (inline JPEG/PNG/WebP data, max ~8 MB) is sent to the AI service; links are refused.
+  if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 11_000_000) {
+    return jsonResp({ error: "Please take or upload a card photo." }, 400);
+  }
   const imgBytes = typeof image === "string" ? dataUrlBytes(image) : 0;
 
   const apiKey = Deno.env.get("LOVABLE_API_KEY");

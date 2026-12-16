@@ -1,3 +1,4 @@
+import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
 import { Heart as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -157,7 +158,7 @@ function WishRow({
   return (
     <Card className="flex gap-3 p-3">
       <div className="h-20 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
-        {item.image_url ? <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center"><Heart className="h-5 w-5 text-muted-foreground" /></div>}
+        {item.image_url ? <StorageImage src={item.image_url} alt={item.name} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center"><Heart className="h-5 w-5 text-muted-foreground" /></div>}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">

@@ -1,0 +1,28 @@
+PullBid Live - Team Testing bundle: checks recorded when it was made (Dec 12 2026, in the Critical Launch Readiness draft)
+
+PASSED
+- Privacy and credential scan of every bundled file: 0 findings (keys, signing secrets, access tokens, payment record
+  ids, real email addresses, real account names, env files, data exports).
+- Database rows about people in the bundle: none. The baseline is structure only; the example data is settings and one
+  PB Bazaar catalog product.
+- Database baseline on a throwaway EMPTY database shaped like a new backend (same sign-in and file tables and roles, and
+  the default open access a new backend gives): all 13 files applied in order without error; 377 tables, 900 functions,
+  367 triggers, 657 access rules, 946 indexes, 6 views, 22 value lists, 18 file areas, 45 file rules and 56 live-update
+  tables, each equal to the draft; row protection on for 377 of 377 tables; table, column and function permissions for
+  visitors, members and the server equal to the draft.
+- Example data: settings and catalog file loaded; sign-up gave each of 4 rehearsal accounts a profile; the team accounts
+  file refused while placeholders were left, then gave Owner, Support, approved seller and buyer, and ran twice safely.
+- Stand-alone build: unpacked into an empty folder, dependencies installed from the lockfile (878 packages), production
+  build completed with made-up backend settings and nothing from the draft's environment. The build needs more memory
+  than the default; it ran out at 4 GB and completed with 12 GB.
+- Unit tests in the unpacked bundle: 2,694 passed, 9 skipped, 0 failed (336 files). In the draft: 2,932 passed, 9 skipped.
+- Test-environment blocks (12 tests): texts, push alerts and supplier orders refused before any request; real carrier
+  keys ignored; emails only to listed inboxes; test payment returns go to the copy's own address and never to the live site.
+
+NOT CARRIED (14 test files, 238 tests): they read rehearsal packages, earlier database change files or phone-app build
+files that stay in the main project. They pass in the draft. List: scripts/team-test-bundle/tests-not-carried.txt there.
+
+NOT PROVEN UNTIL THE NEW PROJECT EXISTS
+- The baseline on a real new Lovable Cloud backend (file areas and sign-up steps depend on that backend's own permissions).
+- The import itself, the backend functions deployed there, and the pages running against the new backend.
+- A genuine Stripe test notice arriving at the new address, and one purchase per division through the real screens.
