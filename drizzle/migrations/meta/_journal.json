@@ -1716,6 +1716,13 @@
       "when": 1797381496582,
       "tag": "0244_cj_lookup_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1797382567732,
+      "tag": "0245_security_publish_guard_and_settings_read",
+      "breakpoints": true
     }
   ]
 }

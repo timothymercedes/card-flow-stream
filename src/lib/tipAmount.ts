@@ -9,3 +9,8 @@ export function tipAmountProblem(amountCents: unknown): string | null {
   if (!Number.isInteger(amountCents)) return "Tip amounts can't include fractions of a cent";
   return null;
 }
+
+/** Private shows accept tips only from an admitted co-host: on stage now, through an accepted invitation or request. */
+export function privateShowTipAllowed(onStage: boolean, acceptedInvite: boolean, acceptedRequest: boolean): boolean {
+  return onStage && (acceptedInvite || acceptedRequest);
+}

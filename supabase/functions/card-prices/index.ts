@@ -46,6 +46,15 @@ Deno.serve(async (req) => {
     const caller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!, { global: { headers: { Authorization: `Bearer ${auth.token}` } }, auth: { persistSession: false } });
     const active = await caller.rpc("security_actor_active");
     if (active.error || active.data !== true) return new Response(JSON.stringify({ error: "Access unavailable" }), { status: 403, headers: corsHeaders });
+    // The shared card catalog is written by staff only: a member's request never changes it.
+    const [isAdmin, isOwner] = await Promise.all([
+      caller.rpc("has_role", { _user_id: auth.userId, _role: "admin" }),
+      caller.rpc("has_role", { _user_id: auth.userId, _role: "owner" }),
+    ]);
+    if (isAdmin.data !== true && isOwner.data !== true) {
+      if (existing) return new Response(JSON.stringify({ card: existing, cached: true, stale: true }), { headers: { ...corsHeaders, "content-type": "application/json" } });
+      return new Response(JSON.stringify({ error: "Card not available yet" }), { status: 403, headers: { ...corsHeaders, "content-type": "application/json" } });
+    }
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`card-price-refresh:${auth.userId}`));
     const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
     const quota = await supabase.rpc("claim_security_request", { _key_hash: hash, _max: 30, _seconds: 3600 });

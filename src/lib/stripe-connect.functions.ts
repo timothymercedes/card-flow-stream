@@ -1,6 +1,6 @@
 import { FEE_RULES_RELEASE_SETTING, LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, marketplaceProcessingMode } from "./processingPolicy";
 import { createServerFn } from "@tanstack/react-start";
-import { tipAmountProblem } from "@/lib/tipAmount";
+import { privateShowTipAllowed, tipAmountProblem } from "@/lib/tipAmount";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { apportionCents, livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
@@ -688,12 +688,23 @@ export const createStreamTipPaymentIntent = createServerFn({ method: "POST" })
 
     const { data: stream } = await supabaseAdmin
       .from("live_streams")
-      .select("seller_id")
+      .select("seller_id, is_private")
       .eq("id", data.streamId)
       .maybeSingle();
     if (!stream) throw new Error("Stream not found");
     const sellerId = (stream as any).seller_id as string;
     if (sellerId === userId) throw new Error("You can't tip yourself");
+    // Private shows: only an admitted co-host may tip, the same audience allowed to watch. Outsiders get the
+    // same answer as for a show that does not exist, before any tip record or payment is created.
+    if ((stream as { is_private?: boolean | null }).is_private === true) {
+      const [part, invite, request] = await Promise.all([
+        supabaseAdmin.from("stream_collab_participants").select("id").eq("stream_id", data.streamId).eq("user_id", userId).limit(1),
+        supabaseAdmin.from("stream_collab_invites").select("id").eq("stream_id", data.streamId).eq("host_id", sellerId).eq("invitee_id", userId).eq("status", "accepted").limit(1),
+        supabaseAdmin.from("stream_collab_join_requests").select("id").eq("stream_id", data.streamId).eq("host_id", sellerId).eq("requester_id", userId).eq("status", "accepted").limit(1),
+      ]);
+      if (part.error || invite.error || request.error) throw new Error("Tips are unavailable right now. Please try again.");
+      if (!privateShowTipAllowed(!!part.data?.length, !!invite.data?.length, !!request.data?.length)) throw new Error("Stream not found");
+    }
 
     const { data: sellerAcct } = await supabaseAdmin
       .from("stripe_accounts")

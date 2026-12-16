@@ -328,22 +328,23 @@ async function estimatePriceWithAI(q: {
 }
 
 // Only signed-in users or trusted server jobs (service key) may use paid pricing lookups.
-async function isAuthorizedCaller(req: Request): Promise<boolean> {
+async function callerKind(req: Request): Promise<"service" | "member" | null> {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token) return false;
+  if (!token) return null;
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (svc && token === svc) return true;
+  if (svc && token === svc) return "service";
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false },
   });
   const { data, error } = await sb.auth.getUser(token);
-  return !error && !!data?.user;
+  return !error && !!data?.user ? "member" : null;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-  if (!(await isAuthorizedCaller(req))) {
+  const kind = await callerKind(req);
+  if (!kind) {
     return new Response(JSON.stringify({ error: "Sign in required" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
   const t0 = Date.now();
@@ -806,7 +807,11 @@ Deno.serve(async (req) => {
       const mkt = (payload.price as any)?.market as number | null;
       // Privileged price writes go only to an identity the server resolved
       // itself, never to a caller-supplied ID.
-      if (resolvedId && typeof mkt === "number" && mkt > 0) {
+      // The shared price every owner sees changes only from a trusted server job, or from a member's lookup
+      // when the result is fully verified (confident match, trusted source, not an AI estimate, not stale).
+      // Uncertain or estimated results stay in that member's own answer and never overwrite the shared value.
+      const sharedPriceAllowed = kind === "service" || payload.pricing_tier === "verified";
+      if (sharedPriceAllowed && resolvedId && typeof mkt === "number" && mkt > 0) {
         await setIdentityMarketPrice({
           identity_id: resolvedId,
           market_cents: Math.round(mkt * 100),

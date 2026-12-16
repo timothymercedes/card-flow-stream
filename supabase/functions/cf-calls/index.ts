@@ -161,6 +161,57 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...CORS, "content-type": "application/json" } });
     }
   }
+  // Pulling someone else's audio or video: every remote session named in the request must be one this member
+  // is allowed to watch. Without this, any signed-in member could name another show's or call's session.
+  if (req.method === "POST" && /\/tracks\/new$/.test(path)) {
+    const refuse = (status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers: { ...CORS, "content-type": "application/json" } });
+    let tracks: unknown;
+    try { tracks = JSON.parse(body || "{}")?.tracks; } catch { return refuse(400, "Invalid request"); }
+    if (!Array.isArray(tracks) || tracks.length === 0 || tracks.length > 16) return refuse(400, "Invalid request");
+    const remoteSessions = new Set<string>();
+    for (const t of tracks as Array<Record<string, unknown>>) {
+      if (t?.location === "remote") {
+        if (typeof t.sessionId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(t.sessionId)) return refuse(400, "Invalid request");
+        if (t.sessionId !== targetSession) remoteSessions.add(t.sessionId);
+      } else if (t?.location !== "local" || t.sessionId !== undefined) {
+        return refuse(400, "Invalid request");
+      }
+    }
+    const rows = async (query: string): Promise<Array<Record<string, unknown>> | null> => {
+      const r = await fetch(`${SB_URL}/rest/v1/${query}`, { headers: sbHeaders });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return Array.isArray(j) ? j : null;
+    };
+    const uid = encodeURIComponent(auth.userId);
+    for (const remote of remoteSessions) {
+      const sid = encodeURIComponent(remote);
+      // Who really opened that session: a published row naming it counts only when it belongs to that same member.
+      const owner = (await rows(`cf_call_sessions?session_id=eq.${sid}&select=user_id`))?.[0]?.user_id;
+      if (typeof owner !== "string") return refuse(403, "Forbidden");
+      const own = encodeURIComponent(owner);
+      let allowed = false;
+      // Live shows: public shows are open to signed-in viewers; private shows only to the host and on-stage co-hosts.
+      const published = await rows(`stream_cohost_tracks?session_id=eq.${sid}&user_id=eq.${own}&select=stream_id`);
+      for (const row of published ?? []) {
+        const streamId = encodeURIComponent(String(row.stream_id));
+        const show = (await rows(`live_streams?id=eq.${streamId}&select=seller_id,is_private`))?.[0];
+        if (!show) continue;
+        if (show.is_private !== true || show.seller_id === auth.userId) { allowed = true; break; }
+        const onStage = await rows(`stream_collab_participants?stream_id=eq.${streamId}&user_id=eq.${uid}&select=id&limit=1`);
+        if (onStage?.length) { allowed = true; break; }
+      }
+      // Private calls: only someone who has joined the same call.
+      if (!allowed) {
+        const calls = await rows(`private_call_participants?session_id=eq.${sid}&user_id=eq.${own}&select=call_id`);
+        for (const row of calls ?? []) {
+          const mine = await rows(`private_call_participants?call_id=eq.${encodeURIComponent(String(row.call_id))}&user_id=eq.${uid}&status=eq.joined&select=user_id&limit=1`);
+          if (mine?.length) { allowed = true; break; }
+        }
+      }
+      if (!allowed) return refuse(403, "Forbidden");
+    }
+  }
   try {
     const upstream = await fetch(`${config.base}${path}`, {
       method: req.method,

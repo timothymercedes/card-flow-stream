@@ -7,6 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import type { NormalizedCard } from "../_shared/cards/sources.ts";
 import { resolveGame, listGames } from "../_shared/cards/games.ts";
+import { verifyUser } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,7 +51,14 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "content-type": "application/json" },
       });
     }
-    const name = String(body?.name || "").trim();
+    // Catalog searches read the shared card records and spend provider lookups: signed-in members only.
+    const caller = await verifyUser(req);
+    if (!caller.ok) {
+      return new Response(JSON.stringify({ error: "Sign in to search the card catalog" }), {
+        status: 401, headers: { ...corsHeaders, "content-type": "application/json" },
+      });
+    }
+    const name = String(body?.name || "").trim().slice(0, 120);
     const number = body?.number ? String(body.number).trim() : "";
     const set = body?.set ? String(body.set).trim() : "";
     const limit = Math.min(Math.max(Number(body?.limit) || 8, 1), 20);
