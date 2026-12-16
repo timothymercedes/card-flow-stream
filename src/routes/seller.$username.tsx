@@ -550,7 +550,7 @@ function StoreContent() {
 
         {listOpen && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setListOpen(null)}>
-            <div onClick={(e) => e.stopPropagation()} className="max-h-[70vh] w-full max-w-md overflow-y-auto pb-panel p-4">
+            <div onClick={(e) => e.stopPropagation()} className="max-h-[70dvh] w-full max-w-md overflow-y-auto pb-panel p-4">
               <p className="mb-3 text-sm font-bold capitalize">{listOpen}</p>
               {(listOpen === "followers" ? followersList : followingList)?.length === 0 && (
                 <p className="py-8 text-center text-xs text-muted-foreground">{(listOpen === "followers" ? seller?.show_followers_list === false || (followers > 0) : seller?.show_following_list === false || (following > 0)) ? `@${seller?.username}'s ${listOpen} list is private.` : "No users yet."}</p>

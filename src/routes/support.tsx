@@ -177,7 +177,7 @@ function Support() {
               </div>
               <button onClick={() => setActive(null)} className="text-xs text-muted-foreground hover:text-foreground">← Back</button>
             </div>
-            <div className="max-h-[50vh] space-y-2 overflow-y-auto p-3">
+            <div className="max-h-[50dvh] space-y-2 overflow-y-auto p-3">
               {msgs.map((m) => (
                 <div key={m.id} className={`flex ${m.is_staff ? "justify-start" : "justify-end"}`}>
                   <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.is_staff ? "bg-muted" : "bg-primary text-primary-foreground"}`}>

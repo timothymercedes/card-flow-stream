@@ -22,7 +22,7 @@ export function SmartSuggestions({ scope, term, open, onPick, onDone }: { scope:
   const typed = term.trim();
   const go = (t: string) => { history.remember(t); onPick(t); onDone(); };
   const leave = (t?: string) => { if (t) history.remember(t); onDone(); };
-  const panel = "absolute left-0 right-0 z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-popover text-left text-popover-foreground shadow-lg";
+  const panel = "absolute left-0 right-0 z-50 mt-1 max-h-[70dvh] overflow-y-auto rounded-xl border border-border bg-popover text-left text-popover-foreground shadow-lg";
 
   if (typed.length < 2) {
     if (history.recent.length === 0) return null;

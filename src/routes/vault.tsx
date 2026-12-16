@@ -3109,7 +3109,7 @@ function SellModal({ card, onClose, onSubmit }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 overflow-y-auto pb-panel p-4 max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md space-y-3 overflow-y-auto pb-panel p-4 max-h-[90dvh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <p className="font-bold">List "{card.name}"</p>
           <button onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>

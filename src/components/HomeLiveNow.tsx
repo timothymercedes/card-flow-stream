@@ -1,4 +1,4 @@
-import { StorageImage } from '@/components/StorageMedia';
+import { LiveShowCover } from "@/components/LiveShowCover";
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
@@ -7,7 +7,7 @@ import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Gavel, Package, Radio, Users } from "lucide-react";
+import { Gavel, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { SellerBadge } from "@/components/SellerBadge";
@@ -18,18 +18,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import { useShuffleBucket, shuffleBy } from "@/lib/shuffle";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null; promotion_active_until?: string | null; free_promotion_until?: string | null };
-
-function Thumb({ src, alt }: { src: string | null; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-linear-to-br from-primary/20 via-card to-accent p-3 text-center">
-      <Package className="h-7 w-7 text-primary/70" />
-      <span className="line-clamp-2 text-[10px] font-semibold text-muted-foreground">{alt}</span>
-    </div>
-  );
-  return <StorageImage src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />;
-}
+export type Stream = { id: string; title: string; thumbnail_url: string | null; seller_id: string; stream_type: string | null; current_bid: number | null; category: string | null; promotion_active_until?: string | null; free_promotion_until?: string | null; cf_playback_hls?: string | null };
 
 /** Homepage Live Now: public Live Auctions and Flex Live sessions streaming right now, the member's interests first. */
 export type LiveSample = { streams: Stream[]; viewers: Record<string, number>; hosts: Record<string, string> };
@@ -84,7 +73,7 @@ export function HomeLiveNow({ interests, limit = 10, onEmpty, sample }: { intere
         const card = (
           <>
             <div className="relative aspect-video overflow-hidden bg-muted">
-              <Thumb src={s.thumbnail_url} alt={s.title} />
+              {sample ? <LiveShowCover sellerId="" cover={s.thumbnail_url} title={s.title} /> : <LiveShowCover sellerId={s.seller_id} cover={s.thumbnail_url} title={s.title} hlsUrl={s.cf_playback_hls} preview className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />}
               <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />{flex ? tx("FLEX LIVE") : tx("LIVE AUCTION")}</span>
               {showTier(s, promotionNow) !== "organic" && <PromoCountdown endsAt={showTier(s, promotionNow) === "paid" ? s.promotion_active_until : s.free_promotion_until} prefix={showTier(s, promotionNow) === "paid" ? tx("Paid boost") : tx("Free boost")} className="absolute bottom-2 left-2 rounded-full bg-background/90 px-2 py-1" />}
               <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-semibold"><Users className="h-3 w-3" aria-hidden="true" />{watching(s.id)}</span>

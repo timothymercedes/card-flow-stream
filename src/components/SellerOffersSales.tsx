@@ -171,7 +171,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
         </div>
       )}
       <Dialog open={!!counterFor} onOpenChange={(o) => { if (!o && busy === null) setCounterFor(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base">{tx("Send a counteroffer")}</DialogTitle>
             <DialogDescription className="truncate">{counterFor?.title}</DialogDescription>

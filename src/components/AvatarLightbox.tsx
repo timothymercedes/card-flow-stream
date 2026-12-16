@@ -50,7 +50,7 @@ export function AvatarLightbox({
         <DialogContent className="w-[min(92vw,640px)] max-w-[92vw] border-0 bg-transparent p-0 shadow-none [&>button]:bg-background/80 [&>button]:p-1.5 [&>button]:opacity-100">
           <DialogTitle className="sr-only">{name ? `@${name}'s profile picture` : "Profile picture"}</DialogTitle>
           <DialogDescription className="sr-only">Enlarged profile picture. Press Escape or click outside to close.</DialogDescription>
-          <img src={src ?? undefined} alt={name ? `@${name}'s profile picture` : "Profile picture"} className="mx-auto h-auto max-h-[85vh] w-full rounded-xl object-contain" />
+          <img src={src ?? undefined} alt={name ? `@${name}'s profile picture` : "Profile picture"} className="mx-auto h-auto max-h-[85dvh] w-full rounded-xl object-contain" />
         </DialogContent>
       </Dialog>
     </>

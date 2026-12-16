@@ -59,13 +59,8 @@ export const getCheckoutBrowserKey = createServerFn({ method: "GET" })
  * Create or reuse the seller's own Stripe Express account and return an onboarding link.
  * Previews use Stripe test mode and a separate test table; only the published site uses real accounts.
  */
-export const createConnectOnboardingLink = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: { returnUrl: string; refreshUrl: string }) => {
-    if (!data.returnUrl || !data.refreshUrl) throw new Error("Missing URLs");
-    return data;
-  })
-  .handler(async ({ data, context }) => {
+/** Shared by both entry points below: create or reuse the seller's own Stripe account and return its onboarding link. */
+async function buildOnboardingLink(data: { returnUrl: string; refreshUrl: string }, context: { userId: string; supabase: any }) {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const env = currentConnectEnv();
@@ -116,6 +111,47 @@ export const createConnectOnboardingLink = createServerFn({ method: "POST" })
     });
 
     return { url: link.url, stripeAccountId, environment: env };
+}
+
+export const createConnectOnboardingLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { returnUrl: string; refreshUrl: string }) => {
+    if (!data.returnUrl || !data.refreshUrl) throw new Error("Missing URLs");
+    return data;
+  })
+  .handler(async ({ data, context }) => buildOnboardingLink(data, context));
+
+export type SellerVerificationStart =
+  | { ok: true; url: string; environment: "test" | "live" }
+  | { ok: false; code: "return_page" | "sign_in" | "account_mismatch" | "records" | "stripe_setup" | "stripe_unavailable"; };
+
+/**
+ * Seller verification entry point that says why it could not start. The same checks as above run first; the
+ * answer is a short reason code, never a provider message, so nothing private reaches the browser and the
+ * seller is told what to do instead of "Please try again".
+ */
+export const startSellerVerification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { returnUrl: string; refreshUrl: string }) => {
+    if (!data.returnUrl || !data.refreshUrl) throw new Error("Missing URLs");
+    return data;
+  })
+  .handler(async ({ data, context }): Promise<SellerVerificationStart> => {
+    try {
+      const link = await buildOnboardingLink(data, context);
+      return { ok: true, url: link.url, environment: link.environment };
+    } catch (e) {
+      const error = e as { message?: string; type?: string; code?: string; statusCode?: number };
+      const message = error?.message ?? "";
+      // Reason only: provider bodies and identifiers are never logged or returned.
+      console.error("Seller verification could not start", { type: error?.type ?? "app", code: error?.code ?? null, status: error?.statusCode ?? null, reason: /^(Invalid payment return address\.|Payment access unavailable\.|Seller account ownership could not be verified\.|Seller account lookup is unavailable\.|Seller account could not be saved\.)$/.test(message) ? message : "provider" });
+      if (message === "Invalid payment return address.") return { ok: false, code: "return_page" };
+      if (message === "Payment access unavailable.") return { ok: false, code: "sign_in" };
+      if (message === "Seller account ownership could not be verified.") return { ok: false, code: "account_mismatch" };
+      if (message === "Seller account lookup is unavailable." || message === "Seller account could not be saved.") return { ok: false, code: "records" };
+      if (typeof error?.type === "string" && /Stripe(InvalidRequest|Permission|Authentication)Error/.test(error.type)) return { ok: false, code: "stripe_setup" };
+      return { ok: false, code: "stripe_unavailable" };
+    }
   });
 
 /**

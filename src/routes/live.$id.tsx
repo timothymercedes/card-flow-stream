@@ -7,6 +7,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from 'react-dom';
 import { endLiveSession } from '@/lib/liveTermination.functions';
+import { getShowSummary } from '@/lib/liveShowSummary.functions';
+import { ShowSummaryCard } from '@/components/ShowSummaryCard';
 import { Button } from '@/components/ui/button';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
 import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/lib/liveIngest';
@@ -79,7 +81,8 @@ import { toast } from "sonner";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
 import { CardScanner } from "@/components/CardScanner";
 import { CardSpotlight } from "@/components/CardSpotlight";
-import { HlsPlayer, type HlsVideoMetrics } from "@/components/HlsPlayer";
+import { type HlsVideoMetrics } from "@/components/HlsPlayer";
+import { LivePlayer } from "@/components/LivePlayer";
 import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency";
 import {
   SHIPPING_PRESETS,
@@ -252,6 +255,7 @@ function LiveDetail() {
   const chatExtras = useLiveChatExtras(id, user?.id);
   const audienceRequests = useRef(latestChatRequest());
   const refreshAudienceChat = useRef<() => Promise<any[]>>(async () => []);
+  const [roomSyncOk, setRoomSyncOk] = useState(false);
   const [input, setInput] = useState("");
   const [chatAudience, setChatAudience] = useState<"public" | "mods_only" | "host_mods">("public");
   const [showChat, setShowChat] = useState(true);
@@ -863,9 +867,11 @@ function LiveDetail() {
         { event: "INSERT", schema: "public", table: "chat_messages", filter: `stream_id=eq.${id}` },
         async (p) => {
           // Only a freshly authorized read may supply message content or notifications.
-          const rows = await refreshAudienceChat.current();
+          let rows = await refreshAudienceChat.current();
           if (!active || activeViewer.current !== user?.id) return;
-          const msg = rows.find((row) => row.id === (p.new as any)?.id);
+          let msg = rows.find((row) => row.id === (p.new as any)?.id);
+          // The read that was already running may have started before this message was saved: read once more.
+          if (!msg) { rows = await refreshAudienceChat.current(); if (!active || activeViewer.current !== user?.id) return; msg = rows.find((row) => row.id === (p.new as any)?.id); }
           if (!msg) return;
           // 🆕 Viewer-side SOLD banner: parse the system "🏆 Bid #N — \"item\" sold to @user for $X"
           if (msg?.is_system && typeof msg.body === "string" && msg.body.startsWith("🏆")) {
@@ -893,10 +899,8 @@ function LiveDetail() {
             isStaffRef.current
           ) {
             setModUnread((n) => n + 1);
-            toast.message(
-              `${audVal === "host_mods" ? "🛡️ Host+Mods" : "🛡️ Mods"} · @${msg.username}`,
-              { description: String(msg.content).slice(0, 120) },
-            );
+            // Discreet: the alert never shows the private text itself.
+            toast.message("New private team message", { duration: 2500 });
           }
         },
       )
@@ -1048,13 +1052,37 @@ function LiveDetail() {
           setTimeout(() => setTipOverlay((cur) => (cur && cur.id === t.id ? null : cur)), 5000);
         },
       )
-      .subscribe();
+      .subscribe((status) => { if (active) setRoomSyncOk(status === "SUBSCRIBED"); });
     return () => {
       active = false;
       setStream(null);
       supabase.removeChannel(ch);
     };
   }, [id, user?.id]);
+
+  // Missed-update recovery. Bids, the timer, the show's status and chat normally arrive over the live-update
+  // channel. Whenever that channel is not connected (a busy connection, a sleeping phone, a network change) the
+  // page reads the same facts itself every few seconds, and once more the moment it returns, so nothing is lost.
+  useEffect(() => {
+    let cancelled = false;
+    const catchUp = async () => {
+      const { data } = await supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("id", id).maybeSingle();
+      if (cancelled || !data) return;
+      setStream((prev: any) => (prev ? mergePublicStreamUpdate(prev, data) : prev));
+      void refreshAudienceChat.current();
+    };
+    const onWake = () => { if (document.visibilityState === "visible") void catchUp(); };
+    window.addEventListener("online", onWake);
+    document.addEventListener("visibilitychange", onWake);
+    const timer = roomSyncOk ? null : window.setInterval(() => { void catchUp(); }, 3000);
+    if (roomSyncOk) void catchUp();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearInterval(timer);
+      window.removeEventListener("online", onWake);
+      document.removeEventListener("visibilitychange", onWake);
+    };
+  }, [id, roomSyncOk]);
 
   // 🆕 Presence — count viewers + announce joins to chat
   useEffect(() => {
@@ -1287,13 +1315,22 @@ function LiveDetail() {
     let cancelled = false;
     const requests = audienceRequests.current;
     requests.cancel(); setMessages([]);
-    const refresh = async () => {
-      const version = requests.begin();
-      setMessages((rows) => rows.filter((row) => row.audience === "public"));
-      const rows = await readAuthorizedAudienceChat(supabase, id, user?.id).catch(() => null);
-      if (cancelled || !requests.current(version)) return [];
-      setMessages(rows ?? []);
-      return rows ?? [];
+    // One read at a time: a request made while one is running waits for it and then runs once more, so frequent
+    // catch-up reads can never cancel each other and leave the chat empty. Private rows stay on screen only
+    // while each fresh read still returns them; a refused or failed read removes them at once.
+    let inflight: Promise<any[]> | null = null;
+    let queued = false;
+    const refresh = (): Promise<any[]> => {
+      if (inflight) { queued = true; return inflight; }
+      inflight = (async () => {
+        const version = requests.begin();
+        const rows = await readAuthorizedAudienceChat(supabase, id, user?.id).catch(() => null);
+        if (cancelled || !requests.current(version)) return [];
+        if (rows) setMessages(rows);
+        else setMessages((current) => current.filter((row) => row.audience === "public"));
+        return rows ?? [];
+      })().finally(() => { inflight = null; if (queued && !cancelled) { queued = false; void refresh(); } });
+      return inflight;
     };
     refreshAudienceChat.current = refresh;
     void refresh();
@@ -1323,8 +1360,9 @@ function LiveDetail() {
     const viewerId = user.id;
     const refresh = async () => {
       const version = requests.begin();
-      // Hide cached content while fresh permission is unknown.
-      setModChat([]); setStaffAccess(null);
+      // The account or show changing clears everything above. A routine re-check keeps the screen steady and
+      // applies its answer the moment it arrives, so staff tools no longer blink every few seconds; a "no"
+      // still removes the private content immediately.
       const rows = await readAuthorizedModChat(supabase, id, viewerId).catch(() => null);
       if (cancelled || !requests.current(version)) return;
       setStaffAccess({ streamId: id, userId: viewerId, allowed: rows !== null });
@@ -1463,9 +1501,6 @@ function LiveDetail() {
     };
   }, [id, isSeller]);
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -2157,9 +2192,12 @@ function LiveDetail() {
   // multi-guest tiles overlaid on the HLS broadcast — no mic/cam permission required.
   // In compositor mode, cohosts are already baked into the HLS feed, so regular
   // viewers must not open invisible Calls sessions or they can hit stale 410s.
+  // A show playing over WebRTC is a browser broadcast: every camera, co-hosts included, is already inside that
+  // picture, so a plain viewer opens no second video connection (it only cost battery and data).
+  const [liveSource, setLiveSource] = useState<"webrtc" | "hls" | null>(null);
   const viewerCall = useCloudflareCalls({
     enabled:
-      !!stream && stream.status !== "ended" && !isSeller && (!isCohostParticipant || !callJoined),
+      !!stream && stream.status !== "ended" && !isSeller && (!isCohostParticipant || !callJoined) && (liveSource !== "webrtc" || isCohostParticipant),
     streamId: stream?.id ?? null,
     userId: user?.id ?? null,
     username: profile?.username ?? null,
@@ -2329,6 +2367,8 @@ function LiveDetail() {
     if (res.error && isMissingSchema(res.error)) res = await supabase.from("chat_messages").insert(row as any);
     else if (res.error && !isSystem) toast.error(res.error.message);
     else if (!res.error && ownComment && (draft.reply_to_id || content.includes("@"))) chatExtras.announce(commentId);
+    // Show it now from a fresh authorized read; never wait for the live-update channel to deliver the sender's own message.
+    if (!res.error) { chatAtBottom.current[row.audience === "public" ? "public" : "team"] = true; void refreshAudienceChat.current(); }
     if (!isSystem) safety.touch("chat");
   }
 
@@ -2479,24 +2519,68 @@ function LiveDetail() {
     [mods],
   );
   const isMobileViewport = useIsMobile();
-  const visibleChatMessages = useMemo(() => {
-    const tail = messages.length > 80 ? messages.slice(-80) : messages;
-    const filtered = tail.filter((m) => {
-      if (m.is_system || m.is_announcement) return false;
-      if (m.deleted_at || chatExtras.removed.has(m.id)) return false;
-      if (m.user_id && myBlockedIds.has(m.user_id)) return false;
-      if (m.user_id && streamBannedIds.has(m.user_id) && !isStaff) return false;
-      if (isStaff && hideModsChat && m.user_id && modUserIdSet.has(m.user_id)) return false;
-      // 🔒 Private audience messages — only host & mods see them.
-      const aud = (m as any).audience || "public";
-      if ((aud === "mods_only" || aud === "host_mods") && !isStaff) return false;
-      return true;
-    });
-    if (isMobileViewport && filtered.length > 6) return filtered.slice(-6);
-    return filtered;
-  }, [messages, myBlockedIds, streamBannedIds, isStaff, hideModsChat, modUserIdSet, isMobileViewport, chatExtras.removed]);
+  // Public and Private Team chat are two separate lists. Private rows only ever reach this page for the host and
+  // this show's moderators (the database refuses them to everyone else); the split below is presentation.
+  const shownChatMessages = useMemo(() => messages.slice(-200).filter((m) => {
+    if (m.is_system || m.is_announcement) return false;
+    if (m.deleted_at || chatExtras.removed.has(m.id)) return false;
+    if (m.user_id && myBlockedIds.has(m.user_id)) return false;
+    if (m.user_id && streamBannedIds.has(m.user_id) && !isStaff) return false;
+    if (isStaff && hideModsChat && m.user_id && modUserIdSet.has(m.user_id)) return false;
+    return true;
+  }), [messages, myBlockedIds, streamBannedIds, isStaff, hideModsChat, modUserIdSet, chatExtras.removed]);
+  const publicChatMessages = useMemo(() => shownChatMessages.filter((m) => ((m as any).audience || "public") === "public"), [shownChatMessages]);
+  const teamChatMessages = useMemo(() => (isStaff ? shownChatMessages.filter((m) => ((m as any).audience || "public") !== "public") : []), [shownChatMessages, isStaff]);
 
+  // The phone chat sits directly above the controls, whatever their height (host controls are much taller than a
+  // buyer's bid button), so it can never cover them.
+  const bottomPanelRef = useRef<HTMLDivElement>(null);
+  const [bottomPanelHeight, setBottomPanelHeight] = useState(128);
+  useEffect(() => {
+    const panel = bottomPanelRef.current;
+    if (!panel || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setBottomPanelHeight(Math.round(panel.getBoundingClientRect().height)));
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [stream?.id]);
 
+  // Each tab keeps its own place, its own unread count and follows new messages only while the reader is at the bottom.
+  const [chatTab, setChatTab] = useState<"public" | "team">("public");
+  const activeChatTab: "public" | "team" = chatTab === "team" && isStaff ? "team" : "public";
+  const teamScrollRef = useRef<HTMLDivElement>(null);
+  const chatDockPublicRef = useRef<HTMLDivElement>(null);
+  const chatDockTeamRef = useRef<HTMLDivElement>(null);
+  const chatAtBottom = useRef({ public: true, team: true });
+  const [chatSeen, setChatSeen] = useState<{ public: string; team: string }>({ public: "", team: "" });
+  const chatBoxes = (tab: "public" | "team") => (tab === "public" ? [chatScrollRef.current, chatDockPublicRef.current] : [teamScrollRef.current, chatDockTeamRef.current]);
+  const newestAt = (rows: any[]) => String(rows[rows.length - 1]?.created_at ?? "");
+  const unreadSince = (rows: any[], seen: string) => rows.filter((m) => String(m.created_at) > seen && m.user_id !== user?.id).length;
+  const publicUnread = unreadSince(publicChatMessages, chatSeen.public);
+  const teamUnread = unreadSince(teamChatMessages, chatSeen.team);
+  const chatNewBelow = activeChatTab === "public" ? publicUnread : teamUnread;
+  const markChatSeen = (tab: "public" | "team") => {
+    const at = newestAt(tab === "public" ? publicChatMessages : teamChatMessages);
+    setChatSeen((seen) => (seen[tab] >= at ? seen : { ...seen, [tab]: at }));
+  };
+  const scrollChatToEnd = (tab: "public" | "team") => { for (const box of chatBoxes(tab)) if (box) box.scrollTop = box.scrollHeight; };
+  function onChatScroll(e: React.UIEvent<HTMLDivElement>) {
+    const box = e.currentTarget;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+    chatAtBottom.current[activeChatTab] = atBottom;
+    if (atBottom) markChatSeen(activeChatTab);
+  }
+  function jumpChatToLatest() { chatAtBottom.current[activeChatTab] = true; scrollChatToEnd(activeChatTab); markChatSeen(activeChatTab); }
+  function switchChatTab(tab: "public" | "team") {
+    setChatTab(tab);
+    setChatAudience(tab === "team" ? "host_mods" : "public");
+    if (tab === "team") setModUnread(0);
+  }
+  // Losing team access (assignment removed) returns the page to Public at once.
+  useEffect(() => { if (!isStaff && chatTab === "team") { setChatTab("public"); setChatAudience("public"); } }, [isStaff, chatTab]);
+  useEffect(() => {
+    if (chatAtBottom.current[activeChatTab]) { scrollChatToEnd(activeChatTab); markChatSeen(activeChatTab); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicChatMessages, teamChatMessages, activeChatTab]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -3075,6 +3159,13 @@ function LiveDetail() {
   }
 
   async function startAuction(opts?: { reserved?: boolean }) {
+    // Confirmed broadcast interruption (the host's own connection, not one viewer's): no new round starts until
+    // the video is back. A round already running keeps its timer and every bid already placed stands.
+    if (usingCompositor && hostStudio.sources.length > 0 && hostStudio.publishState === "reconnecting") {
+      if (opts?.reserved) releaseAuctionStartLock();
+      toast.error("Your video is not reaching viewers right now. Start the next round as soon as the broadcast reconnects.");
+      return;
+    }
     if (!canRunAuction(stream, !!isSeller) || !obsEvidenceCleared()) {
       if (opts?.reserved) releaseAuctionStartLock();
       return;
@@ -3517,23 +3608,46 @@ function LiveDetail() {
     finally { if (activeViewer.current === ownerId) setActivatingObs(false); }
   }
 
+  // End Live: the server decides. A round a bidder still holds finishes on its own timer first (the video stays
+  // on until then); a repeat tap or a retry never creates a second order or charge because every step is idempotent.
+  const [endWait, setEndWait] = useState<number | null>(null);
+  const [endedSummary, setEndedSummary] = useState(false);
+  const endRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadShowSummary = useServerFn(getShowSummary);
+  useEffect(() => () => { if (endRetryTimer.current) clearTimeout(endRetryTimer.current); }, []);
+  function cancelPendingEnd() {
+    if (endRetryTimer.current) clearTimeout(endRetryTimer.current);
+    endRetryTimer.current = null; setEndWait(null);
+  }
   async function confirmEndLive() {
     if (!isSeller || endingSessionRef.current) return;
     endingSessionRef.current = true;
     setEndingSession(true);
-    hostStudio.stopPublish();
-    stopLegacyCameraPreview();
-    setCallJoined(false);
+    if (endRetryTimer.current) clearTimeout(endRetryTimer.current);
+    endRetryTimer.current = null;
     try {
-      await terminateSession({ data: { streamId: id } });
+      const result = await terminateSession({ data: { streamId: id } });
+      if (!result.ended) {
+        // A bidder holds the round: keep broadcasting and finish by ourselves when the timer is up.
+        setEndWait(result.waitSeconds);
+        endRetryTimer.current = setTimeout(() => { void confirmEndLive(); }, (result.waitSeconds + 1) * 1000);
+        return;
+      }
+      setEndWait(null);
+      hostStudio.stopPublish();
+      for (const source of hostStudio.sources) hostStudio.removeSource(source.id); // releases cameras and microphones
+      stopLegacyCameraPreview();
+      setCallJoined(false);
       setStream((previous: any) => previous ? { ...previous, status: 'ended', is_active: false } : previous);
       await recordStreamMinutes();
-      await sendMsg(`🛑 Live ended`, true);
+      if (!result.alreadyEnded) await sendMsg(`🛑 Live ended`, true);
       toast.success('Live ended');
       setEndLiveOpen(false);
-      nav({ to: '/store' });
+      const summary = await loadShowSummary({ data: { streamId: id } }).catch(() => null);
+      if (summary && summary.orders > 0) nav({ to: '/store', search: { section: 'orders', show: id } });
+      else setEndedSummary(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not close the live session. Please retry.');
+      toast.error(error instanceof Error && error.message ? error.message : 'The show could not be closed just now. Nothing was charged twice; please try End Live again.');
     } finally {
       endingSessionRef.current = false;
       setEndingSession(false);
@@ -4019,9 +4133,177 @@ function LiveDetail() {
       toast.success(`${devices.length} camera${devices.length === 1 ? "" : "s"} found`);
   }
 
+  // One chat line, shared by the Public and Team lists on every screen size.
+  const renderChatRow = (m: any) => {
+                const parts = String(m.content).split(/(@[A-Za-z0-9_]+)/g);
+                const isBlocked = m.user_id && chatBlockSet.has(m.user_id);
+                const aud = (m as any).audience || "public";
+                const isModOnly = aud === "mods_only";
+                const isHostMods = aud === "host_mods";
+                return (
+
+                  <div
+                    key={m.id}
+                    className={`w-full rounded-2xl border-l-2 px-3 py-1.5 text-[13px] leading-relaxed text-white shadow-[0_2px_10px_-4px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-all break-all [overflow-wrap:anywhere] [word-break:break-word] ${
+                      isBlocked
+                        ? "border-red-300/60 bg-red-500/25 line-through opacity-60"
+                        : isHostMods
+                          ? "border-fuchsia-300/70 bg-gradient-to-r from-fuchsia-600/45 to-fuchsia-500/25 ring-1 ring-fuchsia-300/40"
+                          : isModOnly
+                            ? "border-amber-300/70 bg-gradient-to-r from-amber-500/35 to-amber-400/20 ring-1 ring-amber-300/40"
+                            : "border-primary/40 bg-gradient-to-r from-black/55 via-black/45 to-black/30 ring-1 ring-white/10"
+                    }`}
+                  >
+                    {(isModOnly || isHostMods) && (
+                      <span className="mr-1 rounded bg-black/40 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/90">
+                        {isHostMods ? "Host+Mods" : "Mods"}
+                      </span>
+                    )}
+                    {isStaff &&
+                    m.user_id &&
+                    m.user_id !== user?.id &&
+                    m.user_id !== stream.seller_id ? (
+                      <button
+                        onClick={() =>
+                          setChatActionMenu({ userId: m.user_id, username: m.username })
+                        }
+                        className="mr-1.5 font-semibold text-live-foreground hover:underline"
+                        title="Mod actions"
+                      >
+                        @{m.username}
+                      </button>
+                    ) : (
+                      <span className="mr-1.5 font-semibold text-live-foreground">
+                        @{m.username}
+                      </span>
+                    )}
+                    <EarlyMemberMark userId={m.user_id} className="mr-1.5" />
+                    {gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : <span className="break-words">
+                      {parts.map((p, i) =>
+                        p.startsWith("@") ? (
+                          <Link
+                            key={i}
+                            to="/seller/$username"
+                            params={{ username: p.slice(1) }}
+                            className="font-semibold text-primary hover:underline"
+                          >
+                            {p}
+                          </Link>
+                        ) : (
+                          <span key={i}>{p}</span>
+                        ),
+                      )}
+                    </span>}
+                    {user && m.user_id && m.user_id !== user.id && (
+                      <ReportDialog
+                        targetType="message"
+                        messageScope="live"
+                        targetId={m.id}
+                        targetLabel={`@${m.username}: ${String(m.content).slice(0, 60)}`}
+                        trigger={
+                          <button
+                            className="ml-1.5 align-middle text-white/40 hover:text-white"
+                            title="Report message"
+                          >
+                            <Flag className="inline h-2.5 w-2.5" />
+                          </button>
+                        }
+                      />
+                    )}
+                    {user && m.user_id && m.user_id !== user.id && (
+                      <UserActionsMenu
+                        meId={user.id}
+                        targetUserId={m.user_id}
+                        targetUsername={m.username}
+                        isStreamStaff={isStaff}
+                        streamId={id}
+                      />
+                    )}
+                    {!isModOnly && !isHostMods && (
+                      <LiveCommentExtras
+                        m={m}
+                        parent={(m as any).reply_to_id ? messages.find((x) => x.id === (m as any).reply_to_id) : null}
+                        extras={chatExtras}
+                        isStaff={isStaff}
+                        meId={meBlockedOrBanned ? undefined : user?.id}
+                      />
+                    )}
+                  </div>
+                );
+              };
+
+  // The message box, shared by the phone bar and the desktop chat panel. It always says which chat it posts to.
+  const renderComposer = () => (
+    <>
+            <LiveComposerExtras extras={chatExtras} isStaff={isStaff} signedIn={!!user && !meBlockedOrBanned} />
+            <form onSubmit={handleSend} className="relative flex gap-2">
+              {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller} />}
+              {tagOpen && tagResults.length > 0 && (
+                <div className="absolute bottom-full left-0 right-12 mb-2 max-h-48 overflow-y-auto rounded-xl bg-card text-foreground shadow-xl">
+                  {tagResults.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        const next = input.replace(/@([A-Za-z0-9_]*)$/, `@${u.username} `);
+                        setInput(next);
+                        setTagOpen(false);
+                        setTagResults([]);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted"
+                    >
+                      @{u.username}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <input
+                value={input}
+                data-tour="chat"
+                enterKeyHint="send"
+                autoComplete="off"
+                autoCorrect="off"
+                inputMode="text"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setInput(v);
+                  const m = v.match(/@([A-Za-z0-9_]*)$/);
+                  if (m) {
+                    setTagOpen(true);
+                    searchUsers(m[1], setTagResults);
+                  } else {
+                    setTagOpen(false);
+                    setTagResults([]);
+                  }
+                }}
+                placeholder={
+                  !user
+                    ? "Sign in to chat"
+                    : meBlockedOrBanned
+                      ? "🚫 You're muted in this stream"
+                      : chatAudience === "public" ? "Message everyone… use @ to tag" : "Private team message…"
+                }
+                disabled={!user || meBlockedOrBanned}
+                className="min-h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 py-2.5 text-base text-white ring-1 ring-white/15 placeholder:text-white/50 outline-none focus:ring-primary/60 disabled:opacity-50"
+              />
+              {user && !meBlockedOrBanned && chatAudience === "public" && (
+                <span className="[&_button]:text-white"><GifPicker onSend={(gifId) => void sendMsg(gifMessage(gifId), false, { audience: "public" })} /></span>
+              )}
+              <button
+                type="submit"
+                disabled={meBlockedOrBanned || !input.trim()}
+                aria-label="Send message"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-1 ring-white/20 active:scale-90 disabled:opacity-40"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </form>
+    </>
+  );
+
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-black text-white"
+      className="live-room relative h-dvh w-full overflow-hidden bg-black text-white"
       onTouchStart={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchStart}
       onTouchEnd={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchEnd}
     >
@@ -4073,14 +4355,15 @@ function LiveDetail() {
         ) : authorizedHlsUrl ? (
           // Public rooms use their manifest directly. Private Flex reaches this branch
           // only with an opaque grant whose media requests recheck current access.
-          <HlsPlayer
+          <LivePlayer
             ref={hlsVideoRef}
-            src={authorizedHlsUrl}
+            hlsUrl={authorizedHlsUrl}
+            hlsOnly={stream.is_private === true}
             className="h-full w-full"
             style={obsVideoStyle}
             onVideoMetrics={setObsMetrics}
             onPlaybackState={setPlaybackState}
-            autoPlay
+            onStatus={(_status, source) => setLiveSource(source)}
             muted={isSeller ? true : !audioUnmuted}
           />
         ) : (
@@ -4166,17 +4449,22 @@ function LiveDetail() {
       {/* Pinned card overlay (host scan → broadcast) */}
       {/* Pinned-card overlay removed — the AI Spotlight is the single source of truth for the scanned card. */}
 
+      {/* Host broadcast notices: said plainly, never hidden, and they clear by themselves. */}
+      {isSeller && usingCompositor && !ended && !paused && (hostStudio.publishState === "reconnecting" || hostStudio.lostSourceIds.length > 0 || hostStudio.cameraPaused) && (
+        <div role="alert" className="absolute left-1/2 top-24 z-[60] w-[min(92vw,30rem)] -translate-x-1/2 rounded-2xl border border-amber-400/50 bg-black/85 p-3 text-xs text-white shadow-2xl backdrop-blur">
+          {hostStudio.publishState === "reconnecting" && <p><strong>Your broadcast lost its connection.</strong> Reconnecting automatically — keep this page open. Bids, orders and chat are safe, and the round timer keeps running.</p>}
+          {hostStudio.lostSourceIds.length > 0 && <p className="mt-1"><strong>A camera or microphone stopped.</strong> Check the cable or close other apps using it; it comes back by itself as soon as the device is available.</p>}
+          {hostStudio.cameraPaused && <p className="mt-1 flex flex-wrap items-center gap-2"><span><strong>Camera paused.</strong> Viewers see a “Camera paused” screen; the show, chat and bidding continue.</span><button type="button" onClick={() => hostStudio.setCameraPaused(false)} className="rounded-full bg-primary px-3 py-1 font-bold text-primary-foreground">Resume camera</button></p>}
+        </div>
+      )}
       {isSeller && usingCompositor && showHostCameraEditor && !ended && !showSettings && (
         <>
-          <FreeformOverlay
+          {hostStudio.scene === "freeform" && <FreeformOverlay
             sources={hostStudio.sources}
             layouts={hostStudio.layouts}
             expandedId={hostStudio.expandedId}
-            onInteractionStart={() => hostStudio.setScene("freeform")}
-            onLayoutChange={(sid, patch) => {
-              hostStudio.setScene("freeform");
-              hostStudio.setLayout(sid, patch);
-            }}
+            onInteractionStart={() => {}}
+            onLayoutChange={(sid, patch) => hostStudio.setLayout(sid, patch)}
             onBringToFront={hostStudio.bringToFront}
             onSendToBack={hostStudio.sendToBack}
             onExpand={hostStudio.expandSource}
@@ -4184,9 +4472,9 @@ function LiveDetail() {
             onToggleLock={hostStudio.toggleLock}
             onToggleVisible={undefined}
             onRename={hostStudio.renameSource}
-          />
+          />}
           {hostCameraPanelCollapsed ? null : (
-            <div className="absolute inset-x-3 top-16 z-50 rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur sm:left-auto sm:w-80">
+            <div className="absolute inset-x-3 top-16 z-50 max-h-[min(46dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur sm:left-auto sm:w-80">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-xs font-extrabold">
                   <Layout className="h-3.5 w-3.5" /> Cameras
@@ -4204,12 +4492,23 @@ function LiveDetail() {
                   <button
                     key={sceneId}
                     onClick={() => hostStudio.setScene(sceneId)}
-                    className={`flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[9px] font-bold ${hostStudio.scene === sceneId ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+                    disabled={(sceneId === "split" || sceneId === "grid") && hostStudio.sources.length < 2}
+                    aria-pressed={hostStudio.scene === sceneId}
+                    className={`flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[9px] font-bold disabled:opacity-40 ${hostStudio.scene === sceneId ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                   >
                     <Icon className="h-3.5 w-3.5" /> {label}
                   </button>
                 ))}
               </div>
+              <p className="mb-2 text-[10px] text-muted-foreground">
+                {hostStudio.sources.length < 2
+                  ? "Split and Grid need two or more cameras. Add another camera below to use them."
+                  : hostStudio.scene === "solo" ? "Solo shows one camera full screen. Tap a camera name below to choose it."
+                  : hostStudio.scene === "split" ? "Split shows the chosen camera and the next one side by side. Tap a name to choose the left side."
+                  : hostStudio.scene === "grid" ? "Grid shows every connected camera (up to four)."
+                  : "Move: drag a camera on the video to place it, drag its corner to resize."}
+                {" "}Viewers see exactly this layout. Changing it never interrupts the auction, chat or broadcast.
+              </p>
               <div className="mb-2 grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => {
@@ -4346,9 +4645,10 @@ function LiveDetail() {
                         <>
                           <button
                             onClick={() => hostStudio.setActiveId(s.id)}
-                            className="min-w-0 flex-1 truncate text-left text-[10px] font-bold"
+                            aria-pressed={hostStudio.activeId === s.id}
+                            className={`min-w-0 flex-1 truncate rounded px-1 text-left text-[10px] font-bold ${hostStudio.activeId === s.id && hostStudio.scene !== "freeform" ? "text-primary" : ""}`}
                           >
-                            {s.label}
+                            {hostStudio.lostSourceIds.includes(s.id) ? "⚠ " : ""}{s.label}{hostStudio.activeId === s.id && hostStudio.scene !== "freeform" ? " · selected" : ""}
                           </button>
                           <button
                             onClick={() => hostStudio.toggleLock(s.id)}
@@ -4504,7 +4804,7 @@ function LiveDetail() {
       )}
 
       {isCohostParticipant && callJoined && showCohostCameraPanel && !ended && (
-        <div className="absolute inset-x-3 top-16 z-50 max-h-[38vh] overflow-y-auto rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl ring-1 ring-border/70 backdrop-blur sm:left-auto sm:w-80">
+        <div className="absolute inset-x-3 top-16 z-50 max-h-[38dvh] overflow-y-auto rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl ring-1 ring-border/70 backdrop-blur sm:left-auto sm:w-80">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-extrabold">
               <Camera className="h-3.5 w-3.5" /> Co-host camera
@@ -4651,7 +4951,7 @@ function LiveDetail() {
           When the host runs the studio compositor, the HLS feed already contains
           every co-host tile baked-in at the host's chosen positions, so we must
           not re-render them as a floating overlay on top. */}
-      {!isSeller && !isCohostParticipant && !usingCompositor && viewerOverlayRemotes.length > 0 && (
+      {!isSeller && !isCohostParticipant && !usingCompositor && liveSource !== "webrtc" && viewerOverlayRemotes.length > 0 && (
         <CoHostStage
           streamId={id}
           mode="viewer"
@@ -4744,7 +5044,7 @@ function LiveDetail() {
             className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider ring-1 ring-white/20 backdrop-blur ${ended ? "bg-muted text-muted-foreground" : "bg-live text-live-foreground shadow-[0_0_12px_rgba(239,68,68,0.4)]"}`}
           >
             {!ended && <span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />}{" "}
-            {ended ? 'ENDED' : paused ? 'PAUSED' : (isSeller && !usingObs ? hostStudio.publishing : playbackState === 'live') ? 'LIVE' : playbackState === 'failed' ? 'FAILED' : playbackState === 'reconnecting' ? 'RECONNECTING' : 'CONNECTING'}
+            {ended ? 'ENDED' : paused ? 'PAUSED' : (isSeller && !usingObs ? hostStudio.publishing : playbackState === 'live') ? 'LIVE' : isSeller && !usingObs && hostStudio.publishState === 'reconnecting' ? 'RECONNECTING' : playbackState === 'failed' ? 'OFFLINE' : playbackState === 'reconnecting' ? 'RECONNECTING' : 'CONNECTING'}
           </div>
           {!ended && (
             <AnimatedViewerCount
@@ -4821,9 +5121,31 @@ function LiveDetail() {
               onClick={toggleHostMic}
               className={`rounded-full p-2 backdrop-blur ${hostMicMuted ? "bg-destructive" : "bg-emerald-600/80"}`}
               title={hostMicMuted ? "Unmute host mic" : "Mute host mic"}
+              aria-label={hostMicMuted ? "Unmute microphone" : "Mute microphone"} aria-pressed={hostMicMuted}
             >
               {hostMicMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
+          )}
+          {!ended && isSeller && usingCompositor && hostStudioCameras.length > 0 && (
+            <>
+              <button
+                onClick={() => { const next = !hostStudio.cameraPaused; hostStudio.setCameraPaused(next); toast.message(next ? "Camera paused — viewers see a paused screen, the show stays live" : "Camera resumed"); }}
+                aria-pressed={hostStudio.cameraPaused}
+                aria-label={hostStudio.cameraPaused ? "Resume camera" : "Pause camera"}
+                className={`rounded-full p-2 backdrop-blur ${hostStudio.cameraPaused ? "bg-destructive" : "bg-emerald-600/80"}`}
+                title={hostStudio.cameraPaused ? "Resume camera" : "Pause camera (the show stays live)"}
+              >
+                {hostStudio.cameraPaused ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+              </button>
+              <button
+                onClick={async () => { if (await hostStudio.flipCamera()) toast.message("Camera switched"); }}
+                aria-label="Switch between front and rear camera"
+                className="rounded-full bg-white/15 p-2 backdrop-blur"
+                title="Switch front / rear camera"
+              >
+                <SwitchCamera className="h-4 w-4" />
+              </button>
+            </>
           )}
           {!ended && !isSeller && isCohostParticipant && callJoined && (
             <button
@@ -5238,7 +5560,7 @@ function LiveDetail() {
 
       {/* Flex Live settings panel — host controls chat + co-hosts (no auction stuff) */}
       {isSeller && showSettings && !ended && stream.mode === "show_off" && (
-        <div className="absolute inset-x-2 bottom-24 z-30 max-h-[55vh] overflow-y-auto rounded-2xl bg-card/95 p-4 text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur">
+        <div className="absolute inset-x-2 bottom-24 z-30 max-h-[55dvh] overflow-y-auto rounded-2xl bg-card/95 p-4 text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-bold">✨ Flex settings</p>
             <button onClick={() => setShowSettings(false)}>
@@ -5421,7 +5743,7 @@ function LiveDetail() {
 
 
       {isSeller && showSettings && !ended && stream.mode !== "show_off" && (
-        <div className="absolute inset-x-2 bottom-24 z-30 max-h-[55vh] overflow-y-auto rounded-2xl bg-card/95 p-4 text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur">
+        <div className="absolute inset-x-2 bottom-24 z-30 max-h-[55dvh] overflow-y-auto rounded-2xl bg-card/95 p-4 text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-bold">Item & Auction</p>
             <button onClick={() => setShowSettings(false)}>
@@ -6049,7 +6371,7 @@ function LiveDetail() {
 
       {/* Auction notification feed (separate from chat, pinnable) */}
       {pinned && messages.some((m) => m.is_system && !m.is_announcement && !hiddenSysIds.has(m.id)) && (
-        <div className="pointer-events-none absolute right-3 top-32 z-10 flex max-h-[28vh] w-56 flex-col items-end gap-1 overflow-hidden">
+        <div className="pointer-events-none absolute right-3 top-32 z-10 flex max-h-[28dvh] w-56 flex-col items-end gap-1 overflow-hidden">
           {messages
             .filter((m) => m.is_system && !m.is_announcement && !hiddenSysIds.has(m.id))
             .slice(-5)
@@ -6186,121 +6508,72 @@ function LiveDetail() {
         </div>
       )}
 
-      {/* Chat overlay — floating, immersive, no heavy container on mobile */}
-      {showChat && !isSeller && !(isStaff && hostFocus) && !(stream.mode === "show_off" && flexImmersive) && (
-        <div
-          ref={chatScrollRef}
-          className={`chat-scroll absolute z-10 overflow-y-auto overscroll-contain
-            left-2 right-16 bottom-32 max-h-[40vh]
-            md:left-auto md:right-3 md:top-16 md:bottom-32 md:w-96 md:max-h-none`}
-        >
-          <div className="flex flex-col items-start gap-1.5 pr-1">
-            <LivePinnedComment extras={chatExtras} isStaff={isStaff} />
-            {visibleChatMessages.map((m) => {
-                const parts = String(m.content).split(/(@[A-Za-z0-9_]+)/g);
-                const isBlocked = m.user_id && chatBlockSet.has(m.user_id);
-                const aud = (m as any).audience || "public";
-                const isModOnly = aud === "mods_only";
-                const isHostMods = aud === "host_mods";
-                return (
-
-                  <div
-                    key={m.id}
-                    className={`w-full rounded-2xl border-l-2 px-3 py-1.5 text-[13px] leading-relaxed text-white shadow-[0_2px_10px_-4px_rgba(0,0,0,0.5)] backdrop-blur-xl transition-all break-all [overflow-wrap:anywhere] [word-break:break-word] ${
-                      isBlocked
-                        ? "border-red-300/60 bg-red-500/25 line-through opacity-60"
-                        : isHostMods
-                          ? "border-fuchsia-300/70 bg-gradient-to-r from-fuchsia-600/45 to-fuchsia-500/25 ring-1 ring-fuchsia-300/40"
-                          : isModOnly
-                            ? "border-amber-300/70 bg-gradient-to-r from-amber-500/35 to-amber-400/20 ring-1 ring-amber-300/40"
-                            : "border-primary/40 bg-gradient-to-r from-black/55 via-black/45 to-black/30 ring-1 ring-white/10"
-                    }`}
-                  >
-                    {(isModOnly || isHostMods) && (
-                      <span className="mr-1 rounded bg-black/40 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/90">
-                        {isHostMods ? "Host+Mods" : "Mods"}
-                      </span>
-                    )}
-                    {isStaff &&
-                    m.user_id &&
-                    m.user_id !== user?.id &&
-                    m.user_id !== stream.seller_id ? (
-                      <button
-                        onClick={() =>
-                          setChatActionMenu({ userId: m.user_id, username: m.username })
-                        }
-                        className="mr-1.5 font-semibold text-live-foreground hover:underline"
-                        title="Mod actions"
-                      >
-                        @{m.username}
-                      </button>
-                    ) : (
-                      <span className="mr-1.5 font-semibold text-live-foreground">
-                        @{m.username}
-                      </span>
-                    )}
-                    <EarlyMemberMark userId={m.user_id} className="mr-1.5" />
-                    {gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : <span className="break-words">
-                      {parts.map((p, i) =>
-                        p.startsWith("@") ? (
-                          <Link
-                            key={i}
-                            to="/seller/$username"
-                            params={{ username: p.slice(1) }}
-                            className="font-semibold text-primary hover:underline"
-                          >
-                            {p}
-                          </Link>
-                        ) : (
-                          <span key={i}>{p}</span>
-                        ),
-                      )}
-                    </span>}
-                    {user && m.user_id && m.user_id !== user.id && (
-                      <ReportDialog
-                        targetType="message"
-                        messageScope="live"
-                        targetId={m.id}
-                        targetLabel={`@${m.username}: ${String(m.content).slice(0, 60)}`}
-                        trigger={
-                          <button
-                            className="ml-1.5 align-middle text-white/40 hover:text-white"
-                            title="Report message"
-                          >
-                            <Flag className="inline h-2.5 w-2.5" />
-                          </button>
-                        }
-                      />
-                    )}
-                    {user && m.user_id && m.user_id !== user.id && (
-                      <UserActionsMenu
-                        meId={user.id}
-                        targetUserId={m.user_id}
-                        targetUsername={m.username}
-                        isStreamStaff={isStaff}
-                        streamId={id}
-                      />
-                    )}
-                    {!isModOnly && !isHostMods && (
-                      <LiveCommentExtras
-                        m={m}
-                        parent={(m as any).reply_to_id ? messages.find((x) => x.id === (m as any).reply_to_id) : null}
-                        extras={chatExtras}
-                        isStaff={isStaff}
-                        meId={meBlockedOrBanned ? undefined : user?.id}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            <div ref={chatEndRef} />
+      {/* Phone: floating chat over the video, scrollable, never over the controls */}
+      {showChat && !(isStaff && hostFocus) && !(stream.mode === "show_off" && flexImmersive) && (
+        <div className="absolute left-2 right-16 z-10 md:hidden" style={{ bottom: bottomPanelHeight + 8 }}>
+          <div
+            ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef}
+            onScroll={onChatScroll}
+            className={`chat-scroll overflow-y-auto overscroll-contain ${isSeller ? "max-h-[22dvh]" : "max-h-[40dvh]"}`}
+          >
+            <div className="flex flex-col items-start gap-1.5 pr-1">
+              {activeChatTab === "public" && <LivePinnedComment extras={chatExtras} isStaff={isStaff} />}
+              {(activeChatTab === "public" ? publicChatMessages : teamChatMessages).slice(-30).map(renderChatRow)}
+            </div>
           </div>
+          {chatNewBelow > 0 && <button type="button" onClick={jumpChatToLatest} className="mt-1 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground shadow">{chatNewBelow} new message{chatNewBelow === 1 ? "" : "s"} ↓</button>}
         </div>
+      )}
+
+      {/* Computer: dedicated chat panel in the lower-right corner, beside the auction controls */}
+      {showChat && !(stream.mode === "show_off" && flexImmersive) && (
+        <section
+          aria-label="Live chat"
+          className={`absolute bottom-2 right-2 z-30 hidden w-[18rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/80 shadow-2xl backdrop-blur-xl md:flex ${isSeller ? "h-[min(24rem,43vh)]" : "top-16"}`}
+        >
+          <div role="tablist" aria-label="Chat" className="flex shrink-0 items-stretch border-b border-white/10 text-xs font-bold">
+            <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-1.5 py-2.5 text-[11px] ${activeChatTab === "public" ? "bg-white/10 text-white" : "text-white/60 hover:text-white"}`}>
+              <MessageCircle className="h-3.5 w-3.5" /> Public Chat
+              {publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread > 99 ? "99+" : publicUnread}</span>}
+            </button>
+            {isStaff && (
+              <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-1.5 py-2.5 text-[11px] ${activeChatTab === "team" ? "bg-fuchsia-500/25 text-white" : "text-white/60 hover:text-white"}`}>
+                <Lock className="h-3.5 w-3.5" /> Private Team Chat
+                {teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white">{teamUnread > 99 ? "99+" : teamUnread}</span>}
+              </button>
+            )}
+          </div>
+          <div className="relative min-h-0 flex-1">
+            <div ref={chatDockPublicRef} onScroll={onChatScroll} role="tabpanel" aria-label="Public Chat" className={`chat-scroll absolute inset-0 overflow-y-auto overscroll-contain p-2 ${activeChatTab === "public" ? "" : "invisible"}`}>
+              <div className="flex flex-col items-start gap-1.5">
+                <LivePinnedComment extras={chatExtras} isStaff={isStaff} />
+                {publicChatMessages.length === 0 && <p className="w-full py-6 text-center text-xs text-white/50">No messages yet. Say hello.</p>}
+                {publicChatMessages.map(renderChatRow)}
+              </div>
+            </div>
+            {isStaff && (
+              <div ref={chatDockTeamRef} onScroll={onChatScroll} role="tabpanel" aria-label="Private Team Chat" className={`chat-scroll absolute inset-0 overflow-y-auto overscroll-contain p-2 ${activeChatTab === "team" ? "" : "invisible"}`}>
+                <div className="flex flex-col items-start gap-1.5">
+                  {teamChatMessages.length === 0 && <p className="w-full py-6 text-center text-xs text-white/50">Only the host and this show’s moderators can read and write here.</p>}
+                  {teamChatMessages.map(renderChatRow)}
+                </div>
+              </div>
+            )}
+            {chatNewBelow > 0 && <button type="button" onClick={jumpChatToLatest} className="absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground shadow-lg">{chatNewBelow} new message{chatNewBelow === 1 ? "" : "s"} ↓</button>}
+          </div>
+          <div className="shrink-0 space-y-1.5 border-t border-white/10 p-2">
+            <p className={`text-[10px] font-bold uppercase tracking-wide ${activeChatTab === "team" && isStaff ? "text-fuchsia-300" : "text-white/60"}`}>
+              {activeChatTab === "team" && isStaff ? "Posting to Private Team Chat — buyers never see this" : "Posting to Public Chat — everyone in the show sees this"}
+            </p>
+            {renderComposer()}
+          </div>
+        </section>
       )}
 
       {/* Bottom panel */}
       <div
-        className={`absolute bottom-0 left-0 right-0 z-20 space-y-2.5 bg-gradient-to-t from-black via-black/85 to-transparent p-3 pt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:right-[19rem] ${showHostCameraEditor && !hostCameraPanelCollapsed ? "pointer-events-none opacity-30" : ""}`}
+        ref={bottomPanelRef}
+        className={`absolute bottom-0 left-0 right-0 z-20 space-y-2.5 bg-gradient-to-t from-black via-black/85 to-transparent p-3 pt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:right-[19rem]`}
       >
         {stream.mode === "show_off" && (
           <>
@@ -6939,70 +7212,16 @@ function LiveDetail() {
         {/* Chat input — hidden in Flex immersive mode */}
         {!(stream.mode === "show_off" && flexImmersive) && (
           <>
-            {/* Audience selector moved to Dashboard › Chat (host/mod controls) */}
-            <LiveComposerExtras extras={chatExtras} isStaff={isStaff} signedIn={!!user && !meBlockedOrBanned} />
-            <form onSubmit={handleSend} className="relative flex gap-2">
-              {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller} />}
-              {tagOpen && tagResults.length > 0 && (
-                <div className="absolute bottom-full left-0 right-12 mb-2 max-h-48 overflow-y-auto rounded-xl bg-card text-foreground shadow-xl">
-                  {tagResults.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        const next = input.replace(/@([A-Za-z0-9_]*)$/, `@${u.username} `);
-                        setInput(next);
-                        setTagOpen(false);
-                        setTagResults([]);
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted"
-                    >
-                      @{u.username}
-                    </button>
-                  ))}
+            <div className="space-y-1.5 md:hidden">
+              {isStaff && (
+                <div role="tablist" aria-label="Chat" className="flex gap-1 text-[11px] font-bold">
+                  <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex items-center gap-1 rounded-full px-3 py-1 ${activeChatTab === "public" ? "bg-white text-black" : "bg-white/10 text-white"}`}>Public Chat{publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread}</span>}</button>
+                  <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex items-center gap-1 rounded-full px-3 py-1 ${activeChatTab === "team" ? "bg-fuchsia-500 text-white" : "bg-white/10 text-white"}`}><Lock className="h-3 w-3" /> Private Team Chat{teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white ring-1 ring-white/40">{teamUnread}</span>}</button>
                 </div>
               )}
-              <input
-                value={input}
-                data-tour="chat"
-                enterKeyHint="send"
-                autoComplete="off"
-                autoCorrect="off"
-                inputMode="text"
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setInput(v);
-                  const m = v.match(/@([A-Za-z0-9_]*)$/);
-                  if (m) {
-                    setTagOpen(true);
-                    searchUsers(m[1], setTagResults);
-                  } else {
-                    setTagOpen(false);
-                    setTagResults([]);
-                  }
-                }}
-                placeholder={
-                  !user
-                    ? "Sign in to chat"
-                    : meBlockedOrBanned
-                      ? "🚫 You're muted in this stream"
-                      : "Say something… use @ to tag"
-                }
-                disabled={!user || meBlockedOrBanned}
-                className="min-h-11 flex-1 rounded-full bg-white/10 px-4 py-2.5 text-base text-white ring-1 ring-white/15 placeholder:text-white/50 outline-none focus:ring-primary/60 disabled:opacity-50"
-              />
-              {user && !meBlockedOrBanned && chatAudience === "public" && (
-                <span className="[&_button]:text-white"><GifPicker onSend={(gifId) => void sendMsg(gifMessage(gifId), false, { audience: "public" })} /></span>
-              )}
-              <button
-                type="submit"
-                disabled={meBlockedOrBanned || !input.trim()}
-                aria-label="Send message"
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-1 ring-white/20 active:scale-90 disabled:opacity-40"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </form>
+              {isStaff && activeChatTab === "team" && <p className="text-[10px] font-bold uppercase tracking-wide text-fuchsia-300">Posting to Private Team Chat — buyers never see this</p>}
+              {renderComposer()}
+            </div>
           </>
         )}
       </div>
@@ -7037,6 +7256,11 @@ function LiveDetail() {
               placeholder='Optional message — e.g. "Bathroom break, back at 9pm"'
               className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none"
             />
+            {endWait !== null && <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+              <p className="font-bold">A bidder holds this round.</p>
+              <p className="mt-0.5 text-muted-foreground">Your video stays on and the show ends by itself in about {endWait} seconds, as soon as the timer finishes and the winner is recorded. No bid is lost.</p>
+              <button type="button" onClick={cancelPendingEnd} className="mt-2 rounded-lg border border-border px-3 py-1.5 font-bold">Keep the show running</button>
+            </div>}
             <div className="space-y-2">
               <button
                 onClick={pauseLiveFor3h}
@@ -7058,6 +7282,19 @@ function LiveDetail() {
               >
                 Cancel
               </button>
+            </div>
+          </div>
+        </div>, document.body
+      )}
+      {endedSummary && isSeller && createPortal(
+        <div role="dialog" aria-label="Show summary" aria-modal="true" className="app-dialog-backdrop fixed inset-0 z-[200] flex items-end justify-center overflow-y-auto bg-background/90 p-3 sm:items-center">
+          <div className="w-full max-w-lg space-y-3 rounded-2xl bg-card p-4 text-foreground shadow-2xl">
+            <p className="text-sm font-bold">Your show has ended</p>
+            <p className="text-xs text-muted-foreground">Viewers were told, the show left Live Now and your camera and microphone were released. No sales were recorded in this show.</p>
+            <ShowSummaryCard streamId={id} />
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={() => nav({ to: '/store' })}>Go to Seller Hub</Button>
+              <Button variant="outline" onClick={() => setEndedSummary(false)}>Stay here</Button>
             </div>
           </div>
         </div>, document.body
@@ -7485,7 +7722,7 @@ function LiveDetail() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-card text-foreground shadow-2xl"
+            className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-2xl bg-card text-foreground shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-border/50 p-4 pb-3">
               <p className="flex items-center gap-1.5 text-sm font-bold">
@@ -7696,7 +7933,7 @@ function LiveDetail() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`pointer-events-auto flex w-full max-w-sm flex-col animate-in slide-in-from-bottom rounded-2xl bg-card p-3 text-foreground shadow-2xl ring-1 ring-border/60 ${stream.break_force_visible ? "max-h-[85vh]" : "max-h-[70vh]"}`}
+              className={`pointer-events-auto flex w-full max-w-sm flex-col animate-in slide-in-from-bottom rounded-2xl bg-card p-3 text-foreground shadow-2xl ring-1 ring-border/60 ${stream.break_force_visible ? "max-h-[85dvh]" : "max-h-[70dvh]"}`}
             >
               <div className="mb-3 flex items-center justify-between">
                 <p className="flex items-center gap-1.5 text-sm font-bold">

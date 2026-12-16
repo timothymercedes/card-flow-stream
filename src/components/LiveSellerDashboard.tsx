@@ -120,6 +120,9 @@ export function LiveSellerDashboard({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [hidden, setHidden] = useState(false);
+  // On a phone the open dashboard covered the bid and the auction controls, so it starts as a small tab on the
+  // edge of the screen; one tap opens it and the X folds it away again.
+  useEffect(() => { if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) setHidden(true); }, []);
   const [tab, setTab] = useState<Tab>("chat");
   const [stats, setStats] = useState<Stats>({ grossSales: 0, orderCount: 0, tipsAndPromo: 0, pendingPayments: 0, bookmarks: 0 });
   const [shareCount, setShareCount] = useState(0);
@@ -293,7 +296,8 @@ export function LiveSellerDashboard({
       <button
         onClick={() => setHidden(false)}
         className="pointer-events-auto flex items-center gap-1 rounded-l-lg bg-primary/90 px-2 py-2 text-[10px] font-bold text-primary-foreground shadow-lg backdrop-blur"
-        title="Open Seller Dashboard"
+        title="Open Seller Dashboard" aria-label="Open Seller Dashboard"
+        style={{ minHeight: 44, minWidth: 44 }}
       >
         📊 <span className="hidden md:inline">Dashboard</span>
       </button>
@@ -329,7 +333,7 @@ export function LiveSellerDashboard({
   );
 
   return (
-    <div className="pointer-events-auto flex max-h-[80vh] w-56 flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:w-64">
+    <div className="pointer-events-auto flex max-h-[80dvh] w-56 flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:w-64">
       <div className="mb-2 flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.15em] text-white">
           <span className="relative flex h-2 w-2">

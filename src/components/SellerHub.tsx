@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ORDER_MEMBER_COLUMNS, attachOrderAddresses, orderAddressOpenToSeller, sellerAddressNote } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
+import { ShowSummaryCard } from "@/components/ShowSummaryCard";
 import {
   Package, Truck, CheckCircle2, Star, Store as StoreIcon,
   ListChecks, Radio, DollarSign, MessageSquare, Box, XCircle,
@@ -225,7 +226,7 @@ function KpiDrillModal({
         {list.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">No orders match.</p>
         ) : (
-          <ul className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+          <ul className="max-h-[55dvh] space-y-2 overflow-y-auto pr-1">
             {list.map((o) => {
               const amt = Number(o.amount || 0);
               const fee = o.platform_fee_cents != null ? Number(o.platform_fee_cents) / 100 : amt * COMM;
@@ -298,6 +299,8 @@ export function SellerHub() {
   // UI
   const [section, setSection] = useState<Section>("overview");
   const [focusOrder, setFocusOrder] = useState<string | null>(null);
+  // Arriving from a show that just ended: only that show's orders, with its summary on top.
+  const [showFilter, setShowFilter] = useState<string | null>(null);
   // Existing notice links keep working; the new overview remains the default landing section.
   useEffect(() => {
     const open = () => {
@@ -307,6 +310,8 @@ export function SellerHub() {
       // Pickup notices open the exact order: ?section=orders&tab=pickup&order=<id>
       if (q.get("tab") === "pickup") setOrdersTab("pickup");
       setFocusOrder(q.get("order"));
+      const show = q.get("show");
+      setShowFilter(show && /^[0-9a-f-]{36}$/i.test(show) ? show : null);
     };
     open(); window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
@@ -662,6 +667,7 @@ export function SellerHub() {
 
   // Filtered orders by sub-tab
   const filteredOrders = orders.filter((o) =>
+    showFilter ? o.stream_id === showFilter :
     ordersTab === "pickup" ? isPickup(o) && o.status !== "cancelled" && o.payment_status !== "refunded" :
     ordersTab === "awaiting" || ordersTab === "to_ship" ? orderTabOf(o, isPickup(o)) === ordersTab :
     ordersTab === "shipped" ? o.status === "shipped" :
@@ -801,7 +807,14 @@ export function SellerHub() {
         {/* ORDERS */}
         {section === "orders" && (inspection ? <OwnerInspectionShipment /> : (
           <>
-            <SubTabs
+            {showFilter && <div className="mb-3 space-y-3">
+              <ShowSummaryCard streamId={showFilter} />
+              <div className="pb-panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                <p className="font-semibold">Showing only the orders from the show you just ended ({filteredOrders.length}).</p>
+                <button type="button" onClick={() => { setShowFilter(null); const url = new URL(window.location.href); url.searchParams.delete("show"); window.history.replaceState(null, "", url.toString()); }} className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold">Show all orders</button>
+              </div>
+            </div>}
+            {!showFilter && <SubTabs
               value={ordersTab}
               onChange={setOrdersTab}
               tabs={[
@@ -814,8 +827,8 @@ export function SellerHub() {
                 { k: "refunded", l: "Refunded", n: counts.refunds },
                 { k: "failed", l: "Failed", n: counts.failed },
               ]}
-            />
-            {ordersTab === "to_ship" && <BatchLabelPrinter orders={filteredOrders} />}
+            />}
+            {!showFilter && ordersTab === "to_ship" && <BatchLabelPrinter orders={filteredOrders} />}
             {filteredOrders.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing here</p>}
             <div className="space-y-3">
               {filteredOrders.map((o) => {

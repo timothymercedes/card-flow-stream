@@ -2343,5 +2343,13 @@
   "Read the Terms of Service": "Consulter les Conditions d'utilisation",
   "Read the Privacy Policy": "Consulter la Politique de confidentialité",
   "Read the Community Guidelines": "Consulter les Règles de la communauté",
-  "Refunds in the Terms of Service": "Remboursements dans les Conditions d'utilisation"
+  "Refunds in the Terms of Service": "Remboursements dans les Conditions d'utilisation",
+  "Verification could not start from this page. Open Sell from the menu and start verification there.": "La vérification n’a pas pu démarrer depuis cette page. Ouvrez Vendre dans le menu et lancez-la à partir de là.",
+  "Your sign-in has expired or your account is restricted. Sign out, sign in again, then start verification.": "Votre session a expiré ou votre compte est restreint. Déconnectez-vous, reconnectez-vous, puis lancez la vérification.",
+  "Your existing Stripe seller account could not be matched to this profile, so nothing was changed. Contact PullBid Live support before trying again.": "Votre compte vendeur Stripe existant n’a pas pu être associé à ce profil ; rien n’a donc été modifié. Contactez l’assistance PullBid Live avant de réessayer.",
+  "We could not reach your seller record just now. Nothing was created twice. Try again in a minute.": "Nous n’avons pas pu accéder à votre dossier vendeur pour le moment. Rien n’a été créé en double. Réessayez dans une minute.",
+  "Stripe refused the request to open verification. Nothing is wrong with your details. Please contact PullBid Live support so the payment setup can be checked.": "Stripe a refusé la demande d’ouverture de la vérification. Vos informations ne sont pas en cause. Contactez l’assistance PullBid Live afin que la configuration des paiements soit vérifiée.",
+  "Stripe did not answer just now. Your progress is saved. Try again in a minute to continue where you left off.": "Stripe n’a pas répondu pour le moment. Votre progression est enregistrée. Réessayez dans une minute pour reprendre là où vous vous êtes arrêté.",
+  "You are offline. Reconnect to the internet, then start verification again.": "Vous êtes hors ligne. Reconnectez-vous à Internet, puis relancez la vérification.",
+  "You started verification but did not finish. Continue where you left off; what you already entered is saved with Stripe.": "Vous avez commencé la vérification sans la terminer. Reprenez là où vous vous êtes arrêté ; ce que vous avez déjà saisi est enregistré chez Stripe."
 }

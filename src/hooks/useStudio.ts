@@ -203,6 +203,10 @@ export function useStudio(opts: {
   const [scene, setScene] = useState<StudioScene>("freeform");
   const [activeId, setActiveId] = useState<string | null>(null); // featured source for solo/grid
   const [publishing, setPublishing] = useState(false);
+  const [publishState, setPublishState] = useState<StudioPublishState>("idle");
+  const [cameraPaused, setCameraPausedState] = useState(false);
+  const cameraPausedRef = useRef(false);
+  const [lostSourceIds, setLostSourceIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
@@ -386,7 +390,6 @@ export function useStudio(opts: {
               : { ...prev, [existingCamera.id]: makeDefaultLayout(Object.keys(prev).length) },
           );
           setActiveId(existingCamera.id);
-          setScene("freeform");
           setError(null);
           return existingCamera.id;
         }
@@ -399,7 +402,6 @@ export function useStudio(opts: {
         }
         requestKey = cameraRequestKey(deviceId);
         if (openingCameraKeysRef.current.has(requestKey)) {
-          setScene("freeform");
           setError(null);
           return (
             sourcesRef.current.find((s) => s.kind === "camera" && hasLiveVideoTrack(s.stream))
@@ -806,8 +808,9 @@ export function useStudio(opts: {
       ctx!.fillText(t.source.label, t.x + 20, t.y + t.h - 16);
     }
 
-    function tick() {
+    function draw() {
       if (!ctx) return;
+      if (cameraPausedRef.current) { drawPausedCard(ctx); return; }
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
@@ -817,7 +820,6 @@ export function useStudio(opts: {
         ctx.font = "bold 28px system-ui";
         ctx.textAlign = "center";
         ctx.fillText("Add a camera to start", CANVAS_W / 2, CANVAS_H / 2);
-        rafRef.current = requestAnimationFrame(tick);
         return;
       }
 
@@ -827,7 +829,6 @@ export function useStudio(opts: {
         : null;
       if (exp) {
         drawTile({ source: exp, x: 0, y: 0, w: CANVAS_W, h: CANVAS_H });
-        rafRef.current = requestAnimationFrame(tick);
         return;
       }
 
@@ -848,7 +849,6 @@ export function useStudio(opts: {
             h: l.h * CANVAS_H,
           });
         });
-        rafRef.current = requestAnimationFrame(tick);
         return;
       }
 
@@ -856,16 +856,35 @@ export function useStudio(opts: {
       const others = visible.filter((s) => s.id !== featured.id);
       const tiles = layoutTiles(sceneRef.current, visible.length, featured, others);
       tiles.forEach(drawTile);
-
-      rafRef.current = requestAnimationFrame(tick);
     }
-    rafRef.current = requestAnimationFrame(tick);
+
+    // Browsers stop animation frames when the tab is hidden, the phone locks or another app comes forward,
+    // which froze the picture viewers received. While hidden, a background timer keeps drawing at a lower rate.
+    function frame() {
+      draw();
+      rafRef.current = document.hidden ? null : requestAnimationFrame(frame);
+    }
+    let worker: Worker | null = null;
+    let fallback: ReturnType<typeof setInterval> | null = null;
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)},100)"], { type: "text/javascript" })));
+      worker.onmessage = () => { if (document.hidden) draw(); };
+    } catch {
+      fallback = setInterval(() => { if (document.hidden) draw(); }, 250);
+    }
+    const onVisibility = () => { if (!document.hidden && rafRef.current === null) rafRef.current = requestAnimationFrame(frame); };
+    document.addEventListener("visibilitychange", onVisibility);
+    rafRef.current = requestAnimationFrame(frame);
 
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+      document.removeEventListener("visibilitychange", onVisibility);
+      worker?.terminate();
+      if (fallback) clearInterval(fallback);
     };
   }, []);
+
 
   // ─── WHIP publish ───────────────────────────────────────────────────────
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -957,19 +976,12 @@ export function useStudio(opts: {
           if (intentionalStopRef.current) return;
           teardownPc();
           setPublishing(false);
-          const attempt = reconnectAttemptsRef.current + 1;
-          reconnectAttemptsRef.current = attempt;
-          if (attempt > 6) {
-            setError("Broadcast disconnected — please tap Go Live to resume.");
-            return;
-          }
-          const delay = Math.min(8000, 500 * 2 ** (attempt - 1));
-          if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
-          reconnectTimerRef.current = setTimeout(() => { void startPublish(); }, delay);
+          scheduleReconnectRef.current();
         } else if (state === "connected") {
           reconnectAttemptsRef.current = 0;
         }
       });
+      setPublishState(reconnectAttemptsRef.current > 0 ? "reconnecting" : "connecting");
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
@@ -982,15 +994,30 @@ export function useStudio(opts: {
         throw new Error('Broadcast connection was not ready. Please retry.');
       }
       setPublishing(true);
+      setPublishState("live");
+      setError(null);
       reconnectAttemptsRef.current = 0;
       void requestWakeLock();
     } catch {
       // Network/browser exceptions can contain the private request URL as well.
-      setError('Could not connect the broadcast. Please retry.');
       teardownPc();
       setPublishing(false);
+      // A failed attempt is not the end of the show: keep trying until the host stops or the connection returns.
+      if (!intentionalStopRef.current) scheduleReconnectRef.current();
     }
   }, [whipUrl, teardownPc, requestWakeLock]);
+  // The broadcast reconnects for as long as the show is on: quickly at first, then every 15 seconds.
+  const scheduleReconnectRef = useRef<() => void>(() => {});
+  scheduleReconnectRef.current = () => {
+    if (intentionalStopRef.current) return;
+    const attempt = reconnectAttemptsRef.current + 1;
+    reconnectAttemptsRef.current = attempt;
+    setPublishState("reconnecting");
+    if (attempt === 3) setError("Your broadcast lost its connection. Reconnecting automatically — bids, orders and chat are safe.");
+    const delay = Math.min(15000, 500 * 2 ** Math.min(attempt - 1, 5));
+    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = setTimeout(() => { reconnectTimerRef.current = null; void startPublish(); }, delay);
+  };
 
   const stopPublish = useCallback(() => {
     intentionalStopRef.current = true;
@@ -1002,16 +1029,24 @@ export function useStudio(opts: {
     teardownPc();
     releaseWakeLock();
     setPublishing(false);
+    setPublishState("idle");
   }, [teardownPc, releaseWakeLock]);
 
   // Re-acquire wake lock when the tab returns to foreground (browsers drop it on hide).
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState === "visible" && publishing) void requestWakeLock();
+      if (document.visibilityState !== "visible") return;
+      if (publishing) void requestWakeLock();
+      // Back from the lock screen or another app: reconnect now instead of waiting for the next timed attempt.
+      else if (!intentionalStopRef.current && whipUrl && !pcRef.current && reconnectAttemptsRef.current > 0) {
+        if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+        void startPublish();
+      }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [publishing, requestWakeLock]);
+  }, [publishing, requestWakeLock, whipUrl, startPublish]);
 
   // Kick a reconnect immediately when the device comes back online.
   useEffect(() => {
@@ -1028,7 +1063,7 @@ export function useStudio(opts: {
   // Auto-publish once we have at least one source + WHIP URL
   useEffect(() => {
     if (!autoPublish || !whipUrl) return;
-    if (intentionalStopRef.current || reconnectTimerRef.current || reconnectAttemptsRef.current > 6) return;
+    if (intentionalStopRef.current || reconnectTimerRef.current || reconnectAttemptsRef.current > 0) return;
     if (publishing) return;
     if (sources.length === 0) return;
     startPublish();
@@ -1125,6 +1160,14 @@ export function useStudio(opts: {
     setPresets((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
+  // After a source's microphone track is replaced, the mixer must be pointed at the new track or the show goes silent.
+  const rewireAudio = useCallback((id: string) => {
+    const node = audioNodesRef.current.get(id);
+    try { node?.disconnect(); } catch { /* already disconnected */ }
+    audioNodesRef.current.delete(id);
+    setSources((prev) => { const next = [...prev]; sourcesRef.current = next; return next; });
+  }, []);
+
   // Pick microphone — hot-swap the audio track on whichever camera source owns audio.
   const setMicDevice = useCallback(async (deviceId: string | null) => {
     setMicDeviceIdState(deviceId);
@@ -1152,10 +1195,127 @@ export function useStudio(opts: {
         try { audioOwner.stream.removeTrack(t); t.stop(); } catch {/* ignore */}
       });
       audioOwner.stream.addTrack(newTrack);
+      rewireAudio(audioOwner.id);
     } catch (e: any) {
       setError(e?.message || "Could not switch microphone");
     }
+  }, [rewireAudio]);
+
+  // ─── Camera pause, front/rear switch and automatic recovery ─────────────
+  const setCameraPaused = useCallback((paused: boolean) => {
+    cameraPausedRef.current = paused;
+    setCameraPausedState(paused);
+    // The lens really stops sending while paused; viewers get the "Camera paused" card drawn into the picture.
+    sourcesRef.current.forEach((s) => { if (s.kind === "camera" && s.ownsStream !== false) s.stream.getVideoTracks().forEach((t) => { t.enabled = !paused; }); });
   }, []);
+
+  const swapCameraVideo = useCallback(async (id: string, video: MediaTrackConstraints) => {
+    const source = sourcesRef.current.find((s) => s.id === id);
+    if (!source) return false;
+    const fresh = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    const track = fresh.getVideoTracks()[0];
+    if (!track) return false;
+    source.stream.getVideoTracks().forEach((t) => { try { source.stream.removeTrack(t); t.stop(); } catch { /* already gone */ } });
+    source.stream.addTrack(track);
+    track.enabled = !cameraPausedRef.current;
+    const el = videoElsRef.current.get(id);
+    if (el) { el.srcObject = source.stream; void el.play().catch(() => {}); }
+    const deviceId = track.getSettings().deviceId;
+    setSources((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, ...(deviceId ? { deviceId } : {}), label: s.label.startsWith("Camera") || !track.label ? s.label : track.label } : s));
+      sourcesRef.current = next;
+      return next;
+    });
+    return true;
+  }, []);
+
+  /** Front ↔ rear on phones and tablets. False when the device has no other lens. */
+  const flipCamera = useCallback(async () => {
+    const source = sourcesRef.current.find((s) => s.kind === "camera" && s.ownsStream !== false);
+    if (!source) return false;
+    const facing = source.stream.getVideoTracks()[0]?.getSettings().facingMode;
+    const next = facing === "environment" ? "user" : "environment";
+    try { return await swapCameraVideo(source.id, { facingMode: { exact: next }, width: { ideal: 1280 }, height: { ideal: 720 } }); }
+    catch { setError("This device has no second camera to switch to."); return false; }
+  }, [swapCameraVideo]);
+
+  // A camera or microphone can stop on its own: a USB cable moves, the phone takes a call, another app grabs the
+  // lens. The source is kept in place (layout, name and settings unchanged) and reopened automatically, again on
+  // every device change and when the page returns to the front, until it works or the host removes it.
+  const watchedTracksRef = useRef<WeakSet<MediaStreamTrack>>(new WeakSet());
+  const recoveringRef = useRef<Set<string>>(new Set());
+  const recoverSource = useCallback(async (id: string) => {
+    const source = sourcesRef.current.find((s) => s.id === id);
+    if (!source || source.ownsStream === false || recoveringRef.current.has(id)) return;
+    recoveringRef.current.add(id);
+    try {
+      if (source.kind === "camera" && !hasLiveVideoTrack(source.stream)) {
+        const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+        let ok = false;
+        if (source.deviceId) ok = await swapCameraVideo(id, { ...size, deviceId: { exact: source.deviceId } }).catch(() => false);
+        // Only a single-camera show may fall back to "any camera"; with several, another lens would show the wrong view.
+        if (!ok && sourcesRef.current.filter((s) => s.kind === "camera").length === 1) ok = await swapCameraVideo(id, size).catch(() => false);
+        if (!ok) return;
+      }
+      const audio = source.stream.getAudioTracks();
+      if (source.kind === "camera" && audio.length > 0 && audio.every((t) => t.readyState === "ended")) {
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, ...(micDeviceIdRef.current ? { deviceId: { ideal: micDeviceIdRef.current } } : {}) } }).catch(() => null);
+        const track = mic?.getAudioTracks()[0];
+        if (track) {
+          audio.forEach((t) => { try { source.stream.removeTrack(t); } catch { /* already gone */ } });
+          source.stream.addTrack(track);
+          track.enabled = !source.muted;
+          rewireAudio(id);
+        }
+      }
+      setLostSourceIds((prev) => prev.filter((x) => x !== id));
+    } finally { recoveringRef.current.delete(id); }
+  }, [swapCameraVideo, rewireAudio]);
+
+  useEffect(() => {
+    for (const s of sources) {
+      if (s.ownsStream === false) continue;
+      for (const track of s.stream.getTracks()) {
+        if (watchedTracksRef.current.has(track)) continue;
+        watchedTracksRef.current.add(track);
+        track.addEventListener("ended", () => {
+          if (!sourcesRef.current.some((x) => x.id === s.id && x.stream.getTracks().includes(track))) return; // removed on purpose
+          setLostSourceIds((prev) => (prev.includes(s.id) ? prev : [...prev, s.id]));
+          void recoverSource(s.id);
+        });
+      }
+    }
+    setLostSourceIds((prev) => { const next = prev.filter((id) => sources.some((s) => s.id === id)); return next.length === prev.length ? prev : next; });
+  }, [sources, recoverSource]);
+
+  useEffect(() => {
+    if (lostSourceIds.length === 0) return;
+    const retry = () => { if (document.visibilityState === "visible") lostSourceIds.forEach((id) => { void recoverSource(id); }); };
+    const timer = setInterval(retry, 5000);
+    navigator.mediaDevices?.addEventListener?.("devicechange", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      clearInterval(timer);
+      navigator.mediaDevices?.removeEventListener?.("devicechange", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [lostSourceIds, recoverSource]);
+
+  // Layout choice is remembered on this device and a preset always replaces an expanded tile.
+  const chooseScene = useCallback((next: StudioScene) => {
+    if (next !== "freeform") setExpandedId(null);
+    setScene(next);
+    try { window.localStorage.setItem("pb:studio:scene", next); } catch { /* private mode */ }
+  }, []);
+  const restoredSceneRef = useRef(false);
+  useEffect(() => {
+    if (restoredSceneRef.current || sources.length === 0) return;
+    restoredSceneRef.current = true;
+    try {
+      const saved = window.localStorage.getItem("pb:studio:scene");
+      if (saved === "solo" || saved === "split" || saved === "grid" || saved === "freeform") setScene(saved);
+    } catch { /* private mode */ }
+  }, [sources.length]);
 
 
   return {
@@ -1163,6 +1323,11 @@ export function useStudio(opts: {
     scene,
     activeId,
     publishing,
+    publishState,
+    cameraPaused,
+    setCameraPaused,
+    flipCamera,
+    lostSourceIds,
     error,
     cameraDevices,
     audioDevices,
@@ -1175,7 +1340,7 @@ export function useStudio(opts: {
     canvas: canvasEl,
     canvasW: CANVAS_W,
     canvasH: CANVAS_H,
-    setScene,
+    setScene: chooseScene,
     setActiveId,
     setSnapEnabled,
     refreshDevices,
@@ -1204,6 +1369,36 @@ export function useStudio(opts: {
     stopPublish,
     clearError: () => setError(null),
   };
+}
+
+export type StudioPublishState = "idle" | "connecting" | "live" | "reconnecting";
+
+/** What viewers see while the host has paused the camera: the show is still on, nothing is broken. */
+function drawPausedCard(ctx: CanvasRenderingContext2D) {
+  const gradient = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
+  gradient.addColorStop(0, "#0b0b0d");
+  gradient.addColorStop(1, "#1c1608");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.strokeStyle = "rgba(212,175,55,0.55)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(24, 24, CANVAS_W - 48, CANVAS_H - 48);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 30px system-ui";
+  ctx.fillText("PULLBID LIVE", CANVAS_W / 2, CANVAS_H / 2 - 70);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 54px system-ui";
+  ctx.fillText("Camera paused", CANVAS_W / 2, CANVAS_H / 2 + 6);
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.font = "26px system-ui";
+  ctx.fillText("The show is still live. The host will be right back.", CANVAS_W / 2, CANVAS_H / 2 + 58);
+  // A moving dot keeps frames flowing so players never mistake the pause for a dropped stream.
+  const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 400);
+  ctx.fillStyle = `rgba(212,175,55,${0.35 + 0.65 * pulse})`;
+  ctx.beginPath();
+  ctx.arc(CANVAS_W / 2, CANVAS_H / 2 + 110, 8, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 // ─── Layout helpers ──────────────────────────────────────────────────────

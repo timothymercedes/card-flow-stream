@@ -86,7 +86,7 @@ export function UploadManager() {
               <button type="button" aria-label="Hide uploads" onClick={() => setOpen(false)} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted"><ChevronDown className="h-5 w-5" /></button>
             </div>
           </header>
-          <ul className="max-h-[50vh] divide-y divide-border/60 overflow-y-auto">
+          <ul className="max-h-[50dvh] divide-y divide-border/60 overflow-y-auto">
             {tasks.map((t) => (
               <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5" data-upload-status={t.status}>
                 <div className="min-w-0">

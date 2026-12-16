@@ -81,7 +81,7 @@ export function SaleEvidencePanel({ evidence, title }: { evidence: OrderEvidence
       <Dialog open={!!zoom} onOpenChange={(v) => { if (!v) setZoom(null); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{zoom ? `${label(zoom.source)} · ${when(zoom.capturedAt)}` : ""}</DialogDescription></DialogHeader>
-          {zoomUrl ? <StorageImage src={zoomUrl} alt={title} className="max-h-[70vh] w-full rounded-lg object-contain" /> : <p className="text-sm text-muted-foreground">Loading photo…</p>}
+          {zoomUrl ? <StorageImage src={zoomUrl} alt={title} className="max-h-[70dvh] w-full rounded-lg object-contain" /> : <p className="text-sm text-muted-foreground">Loading photo…</p>}
         </DialogContent>
       </Dialog>
     </div>
@@ -106,7 +106,7 @@ export function LiveShowReceipt({ orders, evidence, open, onClose }: { orders: O
   const allRecorded = totals.every((t) => t != null);
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[88dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Live show receipt</DialogTitle>
           <DialogDescription>{orders.length} item{orders.length === 1 ? "" : "s"} from this show{orders[0]?.["created_at"] ? ` · ${new Date(orders[0]["created_at"]).toLocaleDateString()}` : ""}</DialogDescription>

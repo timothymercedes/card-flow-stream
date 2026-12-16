@@ -210,7 +210,7 @@ export function CardSpotlight({ card, isHost, onClose }: Props) {
           <StorageImage
             src={card.image}
             alt={card.name}
-            className="max-h-[80vh] max-w-full rounded-xl object-contain shadow-2xl"
+            className="max-h-[80dvh] max-w-full rounded-xl object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           />
           <div className="mt-3 text-center">

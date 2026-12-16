@@ -83,7 +83,7 @@ export function ProductEditor({ storeId, productId, open, onClose, onSaved }: { 
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogHeader><DialogTitle>{productId ? "Edit product" : "New product"}</DialogTitle></DialogHeader>
         {loading ? <Loader2 className="mx-auto h-6 w-6 animate-spin" /> : (
           <div className="space-y-4">

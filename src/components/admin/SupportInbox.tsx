@@ -196,7 +196,7 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
         </div>
         <label className="block"><span className="sr-only">Search cases</span>
           <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="Member, subject or case number" className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm outline-hidden focus-visible:border-primary" /></label>
-        <div className="max-h-[70vh] space-y-1.5 overflow-y-auto pr-1">
+        <div className="max-h-[70dvh] space-y-1.5 overflow-y-auto pr-1">
           {filtered.map((t) => (
             <button key={t.id} onClick={() => setActive(t)}
               className={`w-full rounded-xl border border-border bg-card p-3 text-left transition hover:bg-muted/40 ${active?.id === t.id ? "ring-2 ring-primary" : ""}`}>
@@ -249,7 +249,7 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
             <TicketCasePanel ticketId={active.id} onChanged={() => { void loadTickets(); void supabase.from("support_tickets").select("status").eq("id", active.id).maybeSingle().then(({ data }) => { if (data) setActive((cur) => (cur && cur.id === active.id ? { ...cur, status: (data as { status: string }).status } : cur)); }); }} />
 
             {/* Body: AI history + messages */}
-            <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-3 max-h-[55vh]">
+            <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-3 max-h-[55dvh]">
               {Array.isArray(active.ai_conversation) && active.ai_conversation.length > 0 && (
                 <details className="rounded-lg border border-border bg-muted/20 p-2 text-[11px]">
                   <summary className="cursor-pointer font-bold text-muted-foreground">

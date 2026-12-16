@@ -41,7 +41,7 @@ export function SellerAgreementGate({ children }: { children: React.ReactNode })
 
   return (
     <div className="fixed inset-0 z-[290] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="flex w-full max-w-lg flex-col rounded-2xl bg-card border border-border shadow-2xl max-h-[95vh]">
+      <div className="flex w-full max-w-lg flex-col rounded-2xl bg-card border border-border shadow-2xl max-h-[95dvh]">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div className="grid h-10 w-10 place-content-center rounded-full bg-primary/15 text-primary">
             <ShieldCheck className="h-5 w-5" />

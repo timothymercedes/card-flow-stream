@@ -749,7 +749,7 @@ function CategoryDrillModal({
   const balanceOnly = category === "available" || category === "pending_payout" || category === "reserve";
   return (
     <Dialog open={!!category} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{tx(CATEGORY_LABELS[category])}</DialogTitle>
         </DialogHeader>
@@ -816,7 +816,7 @@ function OrderDetailModal({
   const buyer = buyerNames[order.buyer_id];
   return (
     <Dialog open={!!order} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="truncate">{order.title}</span>

@@ -1,3 +1,4 @@
+import { LiveShowCover } from "@/components/LiveShowCover";
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { PageTitle } from "@/components/PageKit";
@@ -329,7 +330,7 @@ function ShowOff() {
           {shownStreams.map((s) => (
             <Link key={s.id} to="/live/$id" params={{ id: s.id }}>
               <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br from-fuchsia-500/30 to-violet-500/30">
-                {s.thumbnail_url && <img src={s.thumbnail_url} className="h-full w-full object-cover" alt={s.title} />}
+                {s.is_private ? (s.thumbnail_url && <img src={s.thumbnail_url} className="h-full w-full object-cover" alt={s.title} />) : <LiveShowCover sellerId={s.seller_id} cover={s.thumbnail_url} title={s.title} />}
                 <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-fuchsia-500 px-2 py-0.5 text-[10px] font-bold text-white">
                   <Sparkles className="h-2.5 w-2.5" /> FLEX
                 </div>

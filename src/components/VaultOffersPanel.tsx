@@ -107,7 +107,7 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
       </ul>
 
       <Dialog open={!!counterFor} onOpenChange={(o) => { if (!o && busy === null) setCounterFor(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base">{counterFor?.role === "owner" ? tx("Send a counteroffer") : tx("Send a new offer")}</DialogTitle>
             <DialogDescription>{counterFor ? `${counterFor.role === "owner" ? tx("Buyer's offer") : tx("Your last offer")} ${money(counterFor.amountCents)}${counterFor.counterCents != null ? ` · ${counterFor.role === "owner" ? "your last price" : "owner's price"} ${money(counterFor.counterCents)}` : ""}` : ""}</DialogDescription>

@@ -114,7 +114,7 @@ export function TutorialPlayer({ tutorial, onClose }: { tutorial: Tutorial; onCl
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur" onClick={onClose}>
-      <div className="relative max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-card sm:max-w-md sm:rounded-2xl" onClick={e => e.stopPropagation()}>
+      <div className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-card sm:max-w-md sm:rounded-2xl" onClick={e => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Close" className="absolute right-2 top-2 z-10 rounded-full bg-black/60 p-1.5 text-white">
           <X className="h-4 w-4" />
         </button>

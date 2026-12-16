@@ -27,7 +27,7 @@ export function MarketQuickView({ listing, open, onOpenChange }: {
   if (!listing) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] max-w-lg flex-col overflow-hidden p-0 md:max-w-3xl">
+      <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col overflow-hidden p-0 md:max-w-3xl">
         <DialogTitle className="sr-only">{listing.title}</DialogTitle>
         <QuickViewBody key={listing.id} listing={listing} close={() => onOpenChange(false)} />
       </DialogContent>

@@ -40,7 +40,7 @@ export function SmartScanPhoto({ evidenceId, version = "derivative", thumbnail =
       <DialogContent className="max-w-3xl">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> {tx("PB Smart Scan Verified")}</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">{tx("{{reference}} · {{time}} · Preparation evidence only, not carrier acceptance.", { reference, time: new Date(verifiedAt).toLocaleString() })}</p>
-        {visibleUrl && <img src={visibleUrl} alt={tx("Full privacy-protected package photo with PB Smart Scan stamp")} className="max-h-[75vh] w-full rounded-lg object-contain" />}
+        {visibleUrl && <img src={visibleUrl} alt={tx("Full privacy-protected package photo with PB Smart Scan stamp")} className="max-h-[75dvh] w-full rounded-lg object-contain" />}
       </DialogContent>
     </Dialog>
   </>;

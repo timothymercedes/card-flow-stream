@@ -87,7 +87,7 @@ export function MessageAttachment({ message, scope = "dm" }: { message: { id: st
         <StorageImage src={src} alt={att.name || "Photo"} className="max-h-64 w-auto max-w-full object-cover" loading="lazy" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl border-0 bg-black/90 p-2"><DialogTitle className="sr-only">Photo</DialogTitle><StorageImage src={src} alt={att.name || "Photo"} className="max-h-[85vh] w-full object-contain" /></DialogContent>
+        <DialogContent className="max-w-3xl border-0 bg-black/90 p-2"><DialogTitle className="sr-only">Photo</DialogTitle><StorageImage src={src} alt={att.name || "Photo"} className="max-h-[85dvh] w-full object-contain" /></DialogContent>
       </Dialog>
     </>
   );

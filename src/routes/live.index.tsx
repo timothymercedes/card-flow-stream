@@ -1,3 +1,4 @@
+import { LiveShowCover } from "@/components/LiveShowCover";
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
 import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
@@ -202,7 +203,7 @@ function LiveList() {
     <div key={s.id} className="group min-w-0">
       <Link to="/live/$id" params={{ id: s.id }} className="pb-card block overflow-hidden">
         <div className="relative aspect-video overflow-hidden bg-muted">
-          {s.thumbnail_url ? <img src={s.thumbnail_url} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" alt={s.title} /> : <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-primary/25 via-card to-highlight/25"><Radio className="h-10 w-10 text-live" /></div>}
+          <LiveShowCover sellerId={s.seller_id} cover={s.thumbnail_url} title={s.title} hlsUrl={(s as { cf_playback_hls?: string | null }).cf_playback_hls} preview className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
           <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground shadow-[var(--shadow-sm)]">
             <span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" /> LIVE
           </div>
@@ -393,7 +394,7 @@ function LiveList() {
                 ) : (
                   <Link to="/live/$id" params={{ id: featured.id }} className="pb-hero group grid min-w-0 gap-4 p-3 sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] sm:items-center sm:p-4" aria-label={`Featured live show: ${featured.title}`}>
                     <div className="relative aspect-video overflow-hidden rounded-xl bg-muted ring-1 ring-highlight/50">
-                      {featured.thumbnail_url ? <img src={featured.thumbnail_url} fetchPriority="high" className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-primary/25 via-card to-highlight/25"><Radio className="h-12 w-12 text-live" /></div>}
+                      <LiveShowCover sellerId={featured.seller_id} cover={featured.thumbnail_url} title={featured.title} hlsUrl={(featured as { cf_playback_hls?: string | null }).cf_playback_hls} preview eager />
                       <span className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-live px-2 py-1 text-xs font-bold text-live-foreground"><span className="h-1.5 w-1.5 live-pulse rounded-full bg-live-foreground" />LIVE</span>
                       {showTier(featured, promotionNow) !== "organic" && <PromoCountdown endsAt={showTier(featured, promotionNow) === "paid" ? featured.promotion_active_until : featured.free_promotion_until} prefix={showTier(featured, promotionNow) === "paid" ? tx("Paid boost") : tx("Free boost")} className="absolute bottom-2 left-2 rounded-full bg-background/90 px-2 py-1" />}
                     </div>

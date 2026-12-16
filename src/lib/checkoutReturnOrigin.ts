@@ -43,7 +43,8 @@ export function validatePaymentReturnUrl(raw: string, configured: string | undef
       const session = url.searchParams.get("session_id");
       if (session !== null && session !== "{CHECKOUT_SESSION_ID}" && !/^cs_[a-zA-Z0-9_]+$/.test(session)) throw new Error();
     } else {
-      if (!/^\/(?:payouts|sell|seller(?:\/[^/]+)?|hub)$/.test(url.pathname)) throw new Error();
+      // Every page that can show the seller verification step may be the page Stripe returns to.
+      if (!/^\/(?:payouts|sell(?:\/bulk)?|seller(?:\/[^/]+)?|hub|store|listings\/new)$/.test(url.pathname)) throw new Error();
       for (const [key, value] of url.searchParams) {
         if (!((key === "from" && value === "stripe") || (key === "connect" && ["return", "refresh"].includes(value)))) throw new Error();
       }

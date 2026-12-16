@@ -185,7 +185,7 @@ function Page() {
 
         {/* Table */}
         <Card className="overflow-hidden">
-          <div className="max-h-[60vh] overflow-auto">
+          <div className="max-h-[60dvh] overflow-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-card text-xs font-bold text-muted-foreground uppercase border-b border-border">
                 <tr>

@@ -228,7 +228,7 @@ export function ShareLiveModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-card p-4 text-foreground shadow-2xl"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-card p-4 text-foreground shadow-2xl"
       >
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm font-bold">Share this live</p>

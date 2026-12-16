@@ -161,7 +161,7 @@ export function PreBidPanel({
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm md:items-center" onClick={onClose}>
       <div
-        className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-t-2xl bg-card text-card-foreground shadow-2xl ring-1 ring-border md:rounded-2xl"
+        className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-card text-card-foreground shadow-2xl ring-1 ring-border md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">

@@ -34,7 +34,7 @@ export function VaultOfferDialog({ target, onClose }: { target: VaultOfferTarget
 
   return (
     <Dialog open={!!target} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-base">{whole ? tx("Offer for the whole collection") : tx("Make an offer")}</DialogTitle>
           <DialogDescription className="truncate">{whole ? `Every item ${target?.ownerName ? `@${target.ownerName}` : "this member"} has opened to whole-collection offers` : target?.itemName}</DialogDescription>

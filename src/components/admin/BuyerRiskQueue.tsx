@@ -166,7 +166,7 @@ function BuyerRiskDetail({
 
   return (
     <div className="fixed inset-0 z-[300] flex items-end justify-center bg-black/70 sm:items-center" onClick={onClose}>
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-2xl bg-card sm:rounded-2xl border border-border" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl bg-card sm:rounded-2xl border border-border" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h3 className="text-sm font-bold">Buyer risk review</h3>
           <button onClick={onClose}><X className="h-4 w-4" /></button>

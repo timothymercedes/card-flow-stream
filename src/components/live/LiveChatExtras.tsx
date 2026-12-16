@@ -200,7 +200,7 @@ export function LiveChatTools({ streamId, extras, isHost }: { streamId: string; 
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Chat tools" title="Chat tools" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><Wrench className="h-4 w-4" /></button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4" /> Chat tools</DialogTitle></DialogHeader>
           {isHost && (
             <button type="button" role="switch" aria-checked={extras.photosEnabled} onClick={() => extras.setPhotosEnabled(!extras.photosEnabled)} className="flex w-full items-start justify-between gap-3 rounded-xl bg-muted p-3 text-left">

@@ -341,7 +341,7 @@ function ChatThread() {
   const now = useMessageClock(useMemo(() => messages.filter((m) => m.sender_id === user?.id && !m.deleted_at).slice(-20).map((m) => m.created_at), [messages, user?.id]));
   const status = signal === "typing" ? "typing…" : signal === "recording" ? "recording a voice message…" : lastActiveLabel(presence);
 
-  if (!user) return <AppShell><div className="flex min-h-[50vh] items-center justify-center bg-background text-sm text-muted-foreground">Sign in to chat</div></AppShell>;
+  if (!user) return <AppShell><div className="flex min-h-[50dvh] items-center justify-center bg-background text-sm text-muted-foreground">Sign in to chat</div></AppShell>;
 
   return (
     <AppShell>

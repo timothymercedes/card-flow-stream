@@ -289,7 +289,7 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
       )}
 
       <Dialog open={open != null} onOpenChange={(o) => { if (!o) setOpen(null); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
           {open && d && (
             <>
               <DialogHeader><DialogTitle>Order {open.orderNumber ?? open.orderId.slice(0, 8)}</DialogTitle><DialogDescription>{entryStatus(open)} · {open.division === "live" ? "Live" : "Marketplace"}{open.environment === "test" ? " · test label, not real money" : ""}</DialogDescription></DialogHeader>

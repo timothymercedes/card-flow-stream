@@ -116,7 +116,9 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
   style?: CSSProperties;
   onVideoMetrics?: (metrics: HlsVideoMetrics) => void;
   onPlaybackState?: (state: PlaybackState) => void;
-}>(function HlsPlayer({ src, className, muted = false, autoPlay = true, controls = false, style, onVideoMetrics, onPlaybackState }, externalRef) {
+  /** The parent shows its own status and retry (LivePlayer), so this draws only the video. */
+  bare?: boolean;
+}>(function HlsPlayer({ src, className, muted = false, autoPlay = true, controls = false, style, onVideoMetrics, onPlaybackState, bare = false }, externalRef) {
   const ref = useRef<HTMLVideoElement>(null);
   const metricsRef = useRef(onVideoMetrics);
   const [state, setState] = useState<PlaybackState>('connecting');
@@ -275,11 +277,11 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
 
   return <div className="relative h-full w-full">
     <video ref={ref} className={className} style={style} crossOrigin="anonymous" playsInline muted={muted} controls={controls} autoPlay={autoPlay} />
-    {state !== 'live' && <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/90 p-6 text-center text-foreground">
+    {!bare && state !== 'live' && <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/90 p-6 text-center text-foreground">
       {state === 'failed' ? <RefreshCw className="h-8 w-8" /> : <Loader2 className="h-8 w-8 animate-spin" />}
       <p className="font-semibold">{state === 'failed' ? 'Failed to connect' : state === 'reconnecting' ? 'Reconnecting' : 'Connecting'}</p>
       {state === 'failed' && <Button onClick={() => setRestart(value => value + 1)}><RefreshCw className="h-4 w-4" /> Retry playback</Button>}
     </div>}
-    {state === 'live' && <span className="pointer-events-none absolute left-3 top-3 rounded bg-live px-2 py-1 text-xs font-bold text-live-foreground">Live</span>}
+    {!bare && state === 'live' && <span className="pointer-events-none absolute left-3 top-3 rounded bg-live px-2 py-1 text-xs font-bold text-live-foreground">Live</span>}
   </div>;
 });

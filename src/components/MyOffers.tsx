@@ -182,7 +182,7 @@ export function MyOffers() {
 
       {acceptFor && (
         <Dialog open onOpenChange={(o) => { if (!o) setAcceptFor(null); }}>
-          <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-base">Accept ${Number(acceptFor.counter_amount).toFixed(2)} for {acceptFor.auction_queue?.title || "this item"}</DialogTitle>
             </DialogHeader>

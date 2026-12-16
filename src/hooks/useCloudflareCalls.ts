@@ -109,6 +109,7 @@ export function useCloudflareCalls(opts: {
   const pulledRef = useRef<Set<string>>(new Set()); // remote sessionIds already pulled
   const remoteStreamsByUserRef = useRef<Map<string, MediaStream>>(new Map());
   const negotiationRef = useRef<Promise<void>>(Promise.resolve());
+  const retryRef = useRef(0);
 
   const refreshCameraDevices = useCallback(async () => {
     try {
@@ -184,6 +185,7 @@ export function useCloudflareCalls(opts: {
     if (!viewerMode && (!userId || !username)) return;
     setError(null);
     let cancelled = false;
+    let dropTimer: ReturnType<typeof setTimeout> | null = null;
     const pulledSessions = pulledRef.current;
     const remoteStreamsByUser = remoteStreamsByUserRef.current;
 
@@ -219,8 +221,18 @@ export function useCloudflareCalls(opts: {
         pc.addEventListener("connectionstatechange", () => {
           if (cancelled) return;
           setConnectionState(pc.connectionState);
-          if (pc.connectionState === "failed") {
-            setError("Peer connection failed — please refresh to reconnect");
+          // Reconnect by itself: at once after a failure, and after 6 seconds of a "disconnected" state that
+          // does not recover (a network change or a phone waking up). No refresh is ever needed.
+          if (dropTimer) { clearTimeout(dropTimer); dropTimer = null; }
+          if (pc.connectionState === "connected") { retryRef.current = 0; setError(null); }
+          if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+            const wait = pc.connectionState === "failed" ? Math.min(8000, 500 * 2 ** Math.min(retryRef.current, 4)) : 6000;
+            setError("Video connection dropped — reconnecting…");
+            dropTimer = setTimeout(() => {
+              if (cancelled || pcRef.current !== pc || pc.connectionState === "connected") return;
+              retryRef.current += 1;
+              setSessionGen((n) => n + 1);
+            }, wait);
           }
         });
         pc.ontrack = (ev) => {
@@ -308,6 +320,7 @@ export function useCloudflareCalls(opts: {
 
     return () => {
       cancelled = true;
+      if (dropTimer) clearTimeout(dropTimer);
       try {
         pcRef.current?.close();
       } catch {

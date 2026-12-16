@@ -96,10 +96,10 @@ export function FlexVaultSpotlightPicker({ onSpotlight }: { onSpotlight: (s: Fle
   return <>
     <button type="button" onClick={() => setOpen(true)} className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-3 z-40 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-bold text-accent-foreground shadow-lg"><Sparkles className="h-4 w-4" />Flex from Vault</button>
     {open && <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 p-3 backdrop-blur-sm sm:items-center" onClick={() => setOpen(false)}>
-      <div className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={e => e.stopPropagation()}>
+      <div className="max-h-[80dvh] w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border p-3"><h2 className="font-black">Spotlight a Vault item</h2><button type="button" aria-label="Close" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></div>
         <div className="p-3"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search your Vault…" className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" /></div>
-        <div className="grid max-h-[55vh] grid-cols-3 gap-2 overflow-y-auto p-3 pt-0 sm:grid-cols-4">
+        <div className="grid max-h-[55dvh] grid-cols-3 gap-2 overflow-y-auto p-3 pt-0 sm:grid-cols-4">
           {items === null ? <p className="col-span-full py-6 text-center text-sm text-muted-foreground">Loading your Vault…</p>
             : shown.length === 0 ? <p className="col-span-full py-6 text-center text-sm text-muted-foreground">{items.length ? 'No matches.' : 'Your Vault is empty — add items to flex them live.'}</p>
             : shown.map(i => <button key={i.id} type="button" onClick={() => { onSpotlight({ id: `vault-${i.id}-${Date.now()}`, name: i.name, category: i.category ?? 'Collection', set_guess: i.tcg_set ?? '', rarity_vibe: 'From the Vault', image: i.image_url ?? '', hype_lines: ['Straight out of the Vault ✨'] }); setOpen(false); }} className="group overflow-hidden rounded-xl border border-border bg-muted text-left transition hover:border-primary">

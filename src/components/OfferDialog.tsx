@@ -85,7 +85,7 @@ export function OfferDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base">Make an offer on {itemTitle}</DialogTitle>
           </DialogHeader>

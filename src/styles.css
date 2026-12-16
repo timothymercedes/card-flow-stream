@@ -1492,3 +1492,32 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
   .personal-dialog { padding-top: max(20px, env(safe-area-inset-top)) !important; }
 }
 @media (pointer: coarse) { body { overflow-x: clip; } }
+
+/* ===== Edit Profile: one full-screen editor on every device =====
+   It fills the visible screen (shrinking above an open keyboard), keeps clear of the status bar, notch and home
+   indicator, scrolls inside itself and keeps its section bar and Close button in reach. */
+.personal-dialog.profile-editor-dialog {
+  display: block; width: 100vw; max-width: 100vw !important; height: var(--app-vvh, 100dvh); max-height: var(--app-vvh, 100dvh) !important;
+  top: var(--app-vv-top, 0px); left: 0; translate: none; transform: none; border-radius: 0; border: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
+}
+.profile-editor-dialog > * { max-width: 1180px; margin-inline: auto; }
+.profile-editor-dialog > h2 { padding-right: 56px; }
+/* Close stays in the corner of the screen while the editor scrolls. */
+.profile-editor-dialog > button.absolute { position: fixed; top: calc(var(--app-vv-top, 0px) + max(10px, env(safe-area-inset-top))); right: max(10px, env(safe-area-inset-right)); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--muted); opacity: 1; z-index: 6; }
+.profile-editor-nav { position: sticky; top: calc(-1 * max(16px, env(safe-area-inset-top))); z-index: 5; display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; margin-block: 8px 16px; background: var(--background); border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.profile-editor-nav > button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.profile-editor-nav > button svg { width: 16px; height: 16px; }
+.profile-editor-nav > button[aria-current="page"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.profile-editor-dialog > p { padding-right: 56px; }
+
+/* ===== Hand-built full-screen layers on touch devices =====
+   Many older pop-ups, sheets and pickers are plain "fixed inset-0" layers rather than the shared Dialog. On phones
+   and tablets they now cover exactly the visible screen: when the keyboard opens or the browser bars change, the
+   layer shrinks with it, so a bottom sheet's Save, Cancel and Close buttons stay above the keyboard instead of
+   under it. One rule for all of them; the shared Dialog and Sheet already follow the same two variables. */
+@media (pointer: coarse) {
+  .fixed.inset-0 { top: var(--app-vv-top, 0px); bottom: auto; height: var(--app-vvh, 100dvh); }
+}
+/* The live room is the whole visible screen; its bottom controls keep clear of the home indicator. */
+.live-room { height: var(--app-vvh, 100dvh); }

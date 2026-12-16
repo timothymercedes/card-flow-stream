@@ -79,7 +79,7 @@ export function ReelDraftsPanel({ drafts, currentId, tasks, onResume, onPublish,
         ? <p className="mt-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No drafts yet. Anything you start here is saved by itself.</p>
         : <ul className="mt-3 grid gap-2 md:grid-cols-2">{drafts.map((d) => <Row key={d.id} draft={d} current={d.id === currentId} task={tasks.get(d.id)} onResume={() => onResume(d.id)} onPreview={() => setPreview(d.id)} onPublish={() => onPublish(d)} onDelete={() => setRemoving(d.id)} />)}</ul>}
       <Dialog open={!!shown} onOpenChange={(o) => { if (!o) setPreview(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader><DialogTitle>Draft preview</DialogTitle><DialogDescription>This is how your Reel will look. Only you can see it.</DialogDescription></DialogHeader>
           {shown && <PreviewVideo draft={shown} />}
         </DialogContent>

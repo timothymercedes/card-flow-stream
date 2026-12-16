@@ -181,7 +181,7 @@ export function KOModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-purple-500/30 bg-gradient-to-b from-zinc-950 to-black p-4 shadow-[0_0_60px_-10px_rgba(168,85,247,0.5)]">
+        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-purple-500/30 bg-gradient-to-b from-zinc-950 to-black p-4 shadow-[0_0_60px_-10px_rgba(168,85,247,0.5)]">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="rounded-lg bg-gradient-to-br from-purple-500 to-blue-500 p-1.5 shadow-[0_0_20px_rgba(168,85,247,0.6)]">

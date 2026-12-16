@@ -2701,5 +2701,13 @@
   "Read the Terms of Service": "阅读服务条款",
   "Read the Privacy Policy": "阅读隐私政策",
   "Read the Community Guidelines": "阅读社区准则",
-  "Refunds in the Terms of Service": "服务条款中的退款细则"
+  "Refunds in the Terms of Service": "服务条款中的退款细则",
+  "Verification could not start from this page. Open Sell from the menu and start verification there.": "无法从此页面开始验证。请从菜单打开“出售”，在那里开始验证。",
+  "Your sign-in has expired or your account is restricted. Sign out, sign in again, then start verification.": "您的登录已过期或账户受到限制。请退出后重新登录，再开始验证。",
+  "Your existing Stripe seller account could not be matched to this profile, so nothing was changed. Contact PullBid Live support before trying again.": "您现有的 Stripe 卖家账户无法与此个人资料匹配，因此未做任何更改。请在重试前联系 PullBid Live 客服。",
+  "We could not reach your seller record just now. Nothing was created twice. Try again in a minute.": "暂时无法访问您的卖家记录。没有重复创建任何内容。请一分钟后重试。",
+  "Stripe refused the request to open verification. Nothing is wrong with your details. Please contact PullBid Live support so the payment setup can be checked.": "Stripe 拒绝了打开验证的请求。您的资料没有问题。请联系 PullBid Live 客服，以便检查支付设置。",
+  "Stripe did not answer just now. Your progress is saved. Try again in a minute to continue where you left off.": "Stripe 暂时没有响应。您的进度已保存。请一分钟后重试，从上次中断的地方继续。",
+  "You are offline. Reconnect to the internet, then start verification again.": "您已离线。请重新连接互联网，然后再次开始验证。",
+  "You started verification but did not finish. Continue where you left off; what you already entered is saved with Stripe.": "您已开始验证但尚未完成。请从上次中断的地方继续；您已填写的内容已保存在 Stripe。"
 }

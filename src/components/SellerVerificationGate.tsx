@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { useTutorialMode } from "@/lib/tutorialMode";
 import {
-  createConnectOnboardingLink,
+  startSellerVerification,
   syncConnectAccountStatus,
   getConnectEnvironment,
   getMyConnectStatus,
@@ -23,6 +23,17 @@ import { toast } from "sonner";
  *
  * Pairs with SellerAgreementGate (legal acceptance).
  */
+/** Pages that can show this step (kept in step with the server's approved return pages). */
+const VERIFICATION_RETURN_PAGES = /^\/(?:payouts|sell(?:\/bulk)?|seller(?:\/[^/]+)?|hub|store|listings\/new)$/;
+const VERIFICATION_PROBLEMS: Record<"return_page" | "sign_in" | "account_mismatch" | "records" | "stripe_setup" | "stripe_unavailable", string> = {
+  return_page: "Verification could not start from this page. Open Sell from the menu and start verification there.",
+  sign_in: "Your sign-in has expired or your account is restricted. Sign out, sign in again, then start verification.",
+  account_mismatch: "Your existing Stripe seller account could not be matched to this profile, so nothing was changed. Contact PullBid Live support before trying again.",
+  records: "We could not reach your seller record just now. Nothing was created twice. Try again in a minute.",
+  stripe_setup: "Stripe refused the request to open verification. Nothing is wrong with your details. Please contact PullBid Live support so the payment setup can be checked.",
+  stripe_unavailable: "Stripe did not answer just now. Your progress is saved. Try again in a minute to continue where you left off.",
+};
+
 export function SellerVerificationGate({ children, setupPage = false }: { children: React.ReactNode; setupPage?: boolean }) {
   useTxLanguage();
   const { user, loading } = useAuth();
@@ -32,7 +43,9 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
   const [verified, setVerified] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const createLink = useServerFn(createConnectOnboardingLink);
+  const [resumable, setResumable] = useState(false);
+  const startVerification = useServerFn(startSellerVerification);
+  const [problem, setProblem] = useState<string | null>(null);
   const sync = useServerFn(syncConnectAccountStatus);
   const getEnvironment = useServerFn(getConnectEnvironment);
   const getStatus = useServerFn(getMyConnectStatus);
@@ -49,13 +62,22 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
         if (!active) return;
         if (mode?.environment === "test") { setVerified(true); setChecking(false); setCheckedFor(user.id); return; }
       }
-      const sa = await getStatus().catch(() => null);
+      let sa: any = await getStatus().catch(() => null);
       if (!active) return;
-      setVerified(sellerConnectReady(sa)); setSubmitted(!!sa?.details_submitted);
+      // Coming back from Stripe, or holding an account that is not marked ready yet: ask Stripe for the current
+      // state now so a seller who finished verification is recognized without pressing anything.
+      const returning = typeof window !== "undefined" && /[?&]connect=return/.test(window.location.search);
+      if (!sellerConnectReady(sa) && (returning || sa?.stripe_account_id)) {
+        const fresh: any = await sync({ data: undefined as any }).catch(() => null);
+        if (!active) return;
+        if (fresh?.connected) sa = { ...(sa ?? {}), ...fresh };
+      }
+      setVerified(sellerConnectReady(sa)); setSubmitted(!!sa?.details_submitted || !!sa?.stripe_account_id);
+      setResumable(!!sa?.stripe_account_id && !sa?.details_submitted);
       setCheckedFor(user.id); setChecking(false);
     })();
     return () => { active = false; };
-  }, [user?.id, loading, tutorial, setupPage, getEnvironment, getStatus]);
+  }, [user?.id, loading, tutorial, setupPage, getEnvironment, getStatus, sync]);
 
   if (tutorial) return <>{children}</>;
   if (loading || checking || (user && checkedFor !== user.id)) return null;
@@ -63,19 +85,23 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
   if (verified) return <>{children}</>;
 
   async function startOnboarding() {
-    setBusy(true);
+    setBusy(true); setProblem(null);
     try {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
-      const path = typeof window !== "undefined" ? window.location.pathname : "/sell";
-      const res = await createLink({
+      const here = typeof window !== "undefined" ? window.location.pathname.replace(/\/+$/, "") : "/sell";
+      // Stripe may only send the seller back to a page that shows this step; anywhere else returns to Sell.
+      const path = VERIFICATION_RETURN_PAGES.test(here) ? here : "/sell";
+      const res = await startVerification({
         data: {
           returnUrl: `${origin}${path}?connect=return`,
           refreshUrl: `${origin}${path}?connect=refresh`,
         },
       });
-      window.location.href = res.url;
-    } catch (e: any) {
-      toast.error(memberErrorText(e));
+      if (res.ok) { window.location.href = res.url; return; }
+      setProblem(tx(VERIFICATION_PROBLEMS[res.code]));
+      setBusy(false);
+    } catch {
+      setProblem(tx(typeof navigator !== "undefined" && navigator.onLine === false ? "You are offline. Reconnect to the internet, then start verification again." : VERIFICATION_PROBLEMS.stripe_unavailable));
       setBusy(false);
     }
   }
@@ -99,7 +125,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
 
   return (
     <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="flex w-full max-w-lg flex-col rounded-2xl bg-card border border-border shadow-2xl max-h-[95vh]">
+      <div className="flex w-full max-w-lg flex-col rounded-2xl bg-card border border-border shadow-2xl max-h-[95dvh]">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div className="grid h-10 w-10 place-content-center rounded-full bg-primary/15 text-primary">
             <ShieldAlert className="h-5 w-5" />
@@ -124,11 +150,16 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
           <p className="text-xs text-muted-foreground">
             {tx("This protects buyers, sellers, and the platform from fraud, chargebacks, and payout abuse. Takes ~2 minutes.")}
           </p>
-          {submitted && (
+          {resumable ? (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+              {tx("You started verification but did not finish. Continue where you left off; what you already entered is saved with Stripe.")}
+            </div>
+          ) : submitted && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
               {tx("Stripe is reviewing your information. Refresh status after a minute.")}
             </div>
           )}
+          {problem && <div role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs font-semibold text-foreground">{problem}</div>}
         </div>
 
         <div className="space-y-2 border-t border-border px-5 py-4">

@@ -32,7 +32,7 @@ export function NotificationBell() {
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{unreadCount > 9 ? "9+" : unreadCount}</span>}
       </button></DialogTrigger>
-        <DialogContent aria-describedby={undefined} className="max-h-[75vh] w-[calc(100%-2rem)] max-w-sm gap-0 overflow-hidden p-0">
+        <DialogContent aria-describedby={undefined} className="max-h-[75dvh] w-[calc(100%-2rem)] max-w-sm gap-0 overflow-hidden p-0">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <DialogTitle className="text-sm font-bold">{tx("Recent notifications")}</DialogTitle>
           </div>
@@ -40,7 +40,7 @@ export function NotificationBell() {
             <Button variant="outline" size="sm" disabled={unreadCount === 0} onClick={() => act(markAllRead)}>{tx("Mark All as Read")}</Button>
             <Button variant="outline" size="sm" onClick={() => act(clearAll)}>{tx("Clear All")}</Button>
           </div>}
-          <div className="max-h-[55vh] overflow-y-auto">
+          <div className="max-h-[55dvh] overflow-y-auto">
             {loading && <p role="status" className="px-4 py-6 text-center text-xs text-muted-foreground">{tx("Loading your notifications…")}</p>}
             {error && <div role="alert" className="space-y-3 px-4 py-6 text-center"><p className="text-xs text-muted-foreground">{tx(error)}</p><Button variant="outline" size="sm" onClick={() => void reload()}>{tx("Retry")}</Button></div>}
             {!loading && !error && items.length === 0 && <p className="px-4 py-12 text-center text-xs text-muted-foreground">{tx("No notifications yet.")}</p>}

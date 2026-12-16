@@ -67,7 +67,7 @@ export function OwnerInspectionShipment() {
       {data.evidence.map(e => <div key={e.id} className="space-y-2"><p className="break-all text-xs">{e.reference} · {e.status} · {new Date(e.verifiedAt).toLocaleString()}</p><SmartScanPhoto evidenceId={e.id} reference={e.reference} verifiedAt={e.verifiedAt} />{e.canOriginal && <SmartScanPhoto evidenceId={e.id} version="original" reference={`${e.reference} — original`} verifiedAt={e.verifiedAt} />}</div>)}
       {!data.evidence.length && <p>No authorized saved scan is available.</p>}
     </section>
-    <Dialog open={!!label} onOpenChange={open => { if (!open) { if (label) URL.revokeObjectURL(label); setLabel(null); } }}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>Purchased USPS label — read-only</DialogTitle></DialogHeader>{label && <><iframe title="Existing purchased USPS label" src={label} className="h-[65vh] w-full" /><a data-inspection-safe href={label} target="_blank" rel="noopener noreferrer">Open existing label PDF</a></>}</DialogContent></Dialog>
+    <Dialog open={!!label} onOpenChange={open => { if (!open) { if (label) URL.revokeObjectURL(label); setLabel(null); } }}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>Purchased USPS label — read-only</DialogTitle></DialogHeader>{label && <><iframe title="Existing purchased USPS label" src={label} className="h-[65dvh] w-full" /><a data-inspection-safe href={label} target="_blank" rel="noopener noreferrer">Open existing label PDF</a></>}</DialogContent></Dialog>
   </div>;
 }
 export function OwnerInspectionCustomization({ initialPanel = "identity" }: { initialPanel?: PanelKey }) {

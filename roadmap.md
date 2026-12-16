@@ -1,3 +1,14 @@
+# Launch-blocking fixes from buyer/seller testing — Dec 16 2026 (nothing published)
+- [x] Buyer video: viewers now play browser broadcasts over WebRTC with HLS as second route (root cause: the video service serves no HLS for browser broadcasts). Service behaviour confirmed with a temporary channel; picture between two real devices NOT yet seen.
+- [x] End Live: Owner/Admin hosts no longer need a staff code for their own show; repeat-safe; waits for a held round; Seller Hub opens on that show's orders, or a summary when there were none.
+- [x] Chat: sender sees own message at once, automatic catch-up when live updates drop, Public / Private Team tabs, desktop panel lower-right, phone chat above the controls.
+- [x] Host camera: background drawing, automatic camera/microphone/broadcast recovery, pause/resume, front/rear switch, layouts fixed, settings no longer block bidding.
+- [x] Stripe verification: started from every seller page, resumes, auto-recognizes, names the reason.
+- [x] One full-screen Edit Profile, settings gear, central phone fix for pop-ups; 30 screens swept at phone size.
+- [x] Live cards never blank; timeline pictures never use a store logo.
+- [ ] Waiting on the Owner: approve removing the test-pattern store logo on @timmy013120; approve a server rule that pauses new bids when the host's broadcast is confirmed down; approve a saved field for personal social links; publish.
+- [ ] Device checks still needed (not done here): real buyer + seller on two devices with picture and sound, iPhone/Android app, 2+ physical cameras, USB unplug/replug, keyboard over sheets, long session.
+
 # Current Critical Launch closure — Dec 12, 17:39 UTC
 - [x] Fee cap/company absorption; eligible VIP credit funding engine; Marketplace browser/lifecycle; live failed-payment/concurrency; Bazaar after-sale; dispute/appeal/chargeback repairs; seven-language core cart; staff shifts; loaded safe concurrency. See docs/development/launch-readiness-status.md for actual evidence and limits.
 - [ ] Internal unfinished acceptance: dispute 48-hour windows; VIP automatic post-credit clawback/genuine funding; full checkout/staff localization; CJ taxed browser cart/fulfillment; actual media/reconnect; saved/social/idle/staff-role coverage and international/parcel permutations. Not Owner decisions, not labelled complete.

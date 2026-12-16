@@ -2335,5 +2335,13 @@
   "Read the Terms of Service": "利用規約を読む",
   "Read the Privacy Policy": "プライバシーポリシーを読む",
   "Read the Community Guidelines": "コミュニティガイドラインを読む",
-  "Refunds in the Terms of Service": "利用規約における返金について"
+  "Refunds in the Terms of Service": "利用規約における返金について",
+  "Verification could not start from this page. Open Sell from the menu and start verification there.": "このページからは確認を開始できませんでした。メニューの「出品」を開いて、そこから確認を始めてください。",
+  "Your sign-in has expired or your account is restricted. Sign out, sign in again, then start verification.": "ログインの有効期限が切れたか、アカウントが制限されています。一度ログアウトして再度ログインし、確認を始めてください。",
+  "Your existing Stripe seller account could not be matched to this profile, so nothing was changed. Contact PullBid Live support before trying again.": "既存のStripe出品者アカウントをこのプロフィールと照合できなかったため、何も変更されていません。もう一度試す前にPullBid Liveサポートへご連絡ください。",
+  "We could not reach your seller record just now. Nothing was created twice. Try again in a minute.": "現在、出品者情報にアクセスできませんでした。重複して作成されたものはありません。1分後にもう一度お試しください。",
+  "Stripe refused the request to open verification. Nothing is wrong with your details. Please contact PullBid Live support so the payment setup can be checked.": "Stripeが確認の開始リクエストを拒否しました。お客様の情報に問題はありません。支払い設定を確認できるよう、PullBid Liveサポートへご連絡ください。",
+  "Stripe did not answer just now. Your progress is saved. Try again in a minute to continue where you left off.": "現在Stripeから応答がありませんでした。進行状況は保存されています。1分後にもう一度お試しいただくと、続きから再開できます。",
+  "You are offline. Reconnect to the internet, then start verification again.": "オフラインです。インターネットに再接続してから、もう一度確認を始めてください。",
+  "You started verification but did not finish. Continue where you left off; what you already entered is saved with Stripe.": "確認を始めましたが、まだ完了していません。続きから再開してください。入力済みの内容はStripeに保存されています。"
 }
