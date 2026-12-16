@@ -257,7 +257,10 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
     if (active.error || active.data !== true) throw new Error("Owner account is not active.");
     const { since, until } = auditRange(data);
     // The Owner may always see order addresses, but members hold no direct read of those columns
-    // (column lock), so this confirmed-Owner read uses the server client.
+    // (column lock), so this read uses the server client. It therefore repeats the check the orders
+    // read rule makes for staff: the personal staff code must be unlocked for this sign-in.
+    const { assertStaffCodeUnlocked } = await import("./staffCode.server");
+    await assertStaffCodeUnlocked(supabase);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("orders")

@@ -8,10 +8,10 @@ const server: { db: unknown } = { db: null };
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { return server.db; } }));
 import { getOrdersAuditFn } from "./owner-finance.functions";
 const handler = getOrdersAuditFn as unknown as (input: unknown) => Promise<{ rows: unknown[] }>;
-function fixture(owner = true, active = true) {
+function fixture(owner = true, active = true, code = true) {
   const bounds: Record<string, unknown> = {};
   const db = {
-    rpc: async () => ({ data: active, error: null }),
+    rpc: async (name: string) => ({ data: name === 'staff_code_unlocked' ? code : active, error: null }),
     from: (table: string) => {
       const q: any = {
         select: () => q, eq: () => q,
@@ -31,6 +31,11 @@ describe("owner audit handler — mocks only", () => {
     await expect(handler({ data: {}, context: { userId: "viewer", supabase: unrelated.db } })).rejects.toThrow();
     await expect(handler({ data: {}, context: { userId: "owner", supabase: disabled.db } })).rejects.toThrow();
     expect(unrelated.bounds).toEqual({}); expect(disabled.bounds).toEqual({});
+  });
+  it("refuses the Owner's order read until the personal staff code is unlocked", async () => {
+    const locked = fixture(true, true, false);
+    await expect(handler({ data: {}, context: { userId: "owner", supabase: locked.db } })).rejects.toThrow(/staff authorization code/);
+    expect(locked.bounds).toEqual({});
   });
   it("keeps valid owner results bounded and uses a literal filter", async () => {
     const f = fixture();
