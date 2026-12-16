@@ -1709,6 +1709,13 @@
       "when": 1797381163507,
       "tag": "0243_order_address_protection_on",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1797381496582,
+      "tag": "0244_cj_lookup_limit",
+      "breakpoints": true
     }
   ]
 }

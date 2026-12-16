@@ -1,0 +1,18 @@
+PASS   1  the package applies twice without error
+PASS   2  no existing function was changed by the package
+PASS   3  a visitor cannot count a lookup
+PASS   4  a member without a staff role is refused
+PASS   5  a member cannot read the counters
+PASS   6  a member cannot write the counters
+PASS   7  the first lookup is allowed with 119 left
+PASS   8  of the next 125 lookups exactly 119 are allowed
+PASS   9  the 121st and later are refused with nothing left
+PASS  10  the counter stops at 120
+PASS  11  another staff member is unaffected
+PASS  12  the next hour starts a fresh allowance
+PASS  13  old counters are tidied on the next lookup
+PASS  14  only the current hour remains for that staff member
+PASS  15  240 simultaneous lookups stop at exactly 120
+PASS  16  switched off: the counting step is gone and counters are kept
+PASS  17  switched back on: counting resumes from the kept counters
+ALL 17 CHECKS PASSED

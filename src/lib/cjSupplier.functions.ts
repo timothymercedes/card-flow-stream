@@ -26,6 +26,19 @@ async function assertCJOperator(db: Db, uid: string) {
   const { assertStaffCodeUnlocked } = await import("./staffCode.server");
   await assertStaffCodeUnlocked(db);
 }
+/**
+ * The Owner's limit: 120 CJ lookups per staff member per clock hour, counted by the database step cj_lookup_take
+ * (the limit lives there, so a caller cannot raise it). Returns the sentence to show when refused, else null.
+ * A database without the step yet (PGRST202) has no limit; any other failure refuses, so a fault never opens CJ.
+ */
+async function lookupRefusal(db: Db): Promise<string | null> {
+  const { data, error } = await (db as unknown as { rpc: (fn: string) => Promise<{ data: unknown; error: { code?: string } | null }> }).rpc("cj_lookup_take");
+  if (error) return error.code === "PGRST202" ? null : "CJ lookups are unavailable right now. Try again shortly.";
+  const r = (data ?? {}) as { allowed?: boolean; limit?: number; resets_at?: string };
+  if (r.allowed === true) return null;
+  const minutes = Math.max(1, Math.ceil((new Date(r.resets_at ?? 0).getTime() - Date.now()) / 60000));
+  return `You've reached the limit of ${r.limit ?? 120} CJ lookups this hour. Try again in ${Number.isFinite(minutes) && minutes <= 60 ? minutes : 60} minute${minutes === 1 ? "" : "s"}.`;
+}
 /** CJ product IDs are letters, digits and hyphens only; anything else is refused before CJ is contacted. */
 const CJ_PRODUCT_ID = z.string().trim().regex(/^[A-Za-z0-9-]{6,64}$/, "That is not a CJ product ID.");
 async function adapter() {
@@ -60,6 +73,8 @@ export const getCJStatus = createServerFn({ method: "POST" }).middleware([requir
 export const testCJConnection = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await assertCJOperator(context.supabase, context.userId);
   if (!process.env.CJ_API_KEY) return { ok: false, loggedIn: false, refreshed: false, message: "No CJ API key has been added." };
+  const refused = await lookupRefusal(context.supabase);
+  if (refused) return { ok: false, loggedIn: false, refreshed: false, message: refused };
   let loggedIn = false;
   try {
     const cj = await adapter();
@@ -77,6 +92,9 @@ export const searchCJProducts = createServerFn({ method: "POST" }).middleware([r
     const pid = data.pid?.trim() ?? "", categoryId = data.categoryId?.trim() ?? "";
     if (pid && !CJ_PRODUCT_ID.safeParse(pid).success) return { error: "That is not a CJ product ID. Use letters, digits and hyphens only.", total: 0, items: [] };
     if (categoryId && !CJ_PRODUCT_ID.safeParse(categoryId).success) return { error: "That is not a CJ category ID. Use letters, digits and hyphens only.", total: 0, items: [] };
+    if (!pid && !data.keyword?.trim() && !categoryId) return { error: "Enter a keyword, CJ product ID or category ID.", total: 0, items: [] };
+    const refused = await lookupRefusal(context.supabase);
+    if (refused) return { error: refused, total: 0, items: [] };
     try {
       const cj = await adapter();
       if (pid) {
@@ -115,6 +133,8 @@ export const getCJProductDetail = createServerFn({ method: "POST" }).middleware(
   .inputValidator((i: unknown) => z.object({ pid: CJ_PRODUCT_ID }).parse(i))
   .handler(async ({ data, context }) => {
     await assertCJOperator(context.supabase, context.userId);
+    const refused = await lookupRefusal(context.supabase);
+    if (refused) return { error: refused, product: null };
     try { return { error: null, product: await loadDetail(context.supabase, data.pid) }; }
     catch (e) { return { error: friendly(e), product: null }; }
   });
@@ -124,6 +144,8 @@ export const importCJProduct = createServerFn({ method: "POST" }).middleware([re
   .handler(async ({ data, context }) => {
     const db = context.supabase;
     await assertCJOperator(db, context.userId);
+    const refused = await lookupRefusal(db);
+    if (refused) return { error: refused, productId: null };
     try {
       // Re-fetch from CJ on the server: never trust browser-supplied costs, stock or prices.
       const p = await loadDetail(db, data.pid, new Set(data.vids)); // quote every selected option individually
@@ -170,6 +192,8 @@ export const recheckCJProduct = createServerFn({ method: "POST" }).middleware([r
   .handler(async ({ data, context }) => {
     const db = context.supabase;
     await assertCJOperator(db, context.userId);
+    const refused = await lookupRefusal(db);
+    if (refused) return { error: refused, changed: 0, checked: 0, missing: 0 };
     try {
       const { recheckOutcome } = await import("@/lib/suppliers/cjImport");
       const { data: links, error } = await db.from("bazaar_supplier_product_links").select("id, variant_id, supplier_item_ref, supplier_sku, supplier_cost_cents, review_status, bazaar_suppliers!inner(kind)").eq("product_id", data.productId).eq("bazaar_suppliers.kind", "cj");

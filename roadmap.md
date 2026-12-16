@@ -243,7 +243,7 @@ Status key: [x] built and tested in isolation, [ ] not finished. Full report in 
 - [x] PSA arbitrary-record access (Dec 5, 23:38 UTC): lookups now require the caller's own Vault card, reuse the owner's saved record for 24h, and return only the summary; 16 tests pass. No PSA key is installed, so the hosted function makes no paid calls. Grading release and the 10/hour, 30/day limits still wait for owner review.
 - [x] Address enforcement activation: column lock switched on live Dec 16 2026 (migration 0243, Owner request); verified by database permissions and tests, not yet seen on screen as a seller.
 - [ ] After the next publication: remove the two bridge read rules from 0241 (group size setting, live-show boost allowance) that only the Dec 12 published screens still need.
-- [ ] CJ lookups: per-staff hourly limit waits on the Owner's answer (no built-in limiter).
+- [x] CJ lookups: 120 per staff member per hour (Owner, Dec 16 2026), migration 0244 after a 17-check rehearsal; not yet tried on the supplier screen.
 
 ## Profile follower lists (Dec 5, 22:11 UTC)
 - [x] Added Followers / Following pop-ups with linked usernames and photos through existing privacy-filtered reads; four tests pass, real-owner desktop/phone lists and profile navigation verified. No database changes or publishing.

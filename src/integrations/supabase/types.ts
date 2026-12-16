@@ -3522,6 +3522,28 @@ export type Database = {
           },
         ]
       }
+      cj_lookup_usage: {
+        Row: {
+          hour_start: string
+          updated_at: string
+          used: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          hour_start: string
+          updated_at?: string
+          used?: number
+          user_id: string
+        }
+        Update: {
+          hour_start?: string
+          updated_at?: string
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       collection_goals: {
         Row: {
           category: string
@@ -20657,6 +20679,7 @@ export type Database = {
         Args: { _id: string; _reason?: string }
         Returns: undefined
       }
+      cj_lookup_take: { Args: Record<PropertyKey, never>; Returns: Json }
       claim_break_slots: {
         Args: { _slot_numbers: number[]; _stream_id: string }
         Returns: {
