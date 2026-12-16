@@ -1,6 +1,7 @@
 // Payout server functions — gates against v_seller_available_balance and
 // allocates payouts back to orders FIFO on success.
 import { createServerFn } from "@tanstack/react-start";
+import { OWN_SALE_REFUSAL, isOwnSale } from "./staffConflict";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
@@ -78,6 +79,13 @@ export const requestPayout = createServerFn({ method: "POST" })
   });
 
 // Admin-only: manually release payout eligibility for an order
+/** Staff who also sell never hold or release the payout of their own sale; another authorized person decides it. */
+async function assertNotOwnSale(actorId: string, orderId: string) {
+  const { data: order, error } = await supabaseAdmin.from("orders").select("seller_id").eq("id", orderId).maybeSingle();
+  if (error) throw new Error("That order could not be checked. Try again.");
+  if (isOwnSale(actorId, (order as { seller_id?: string | null } | null)?.seller_id)) throw new Error(OWN_SALE_REFUSAL);
+}
+
 export const adminReleasePayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ orderId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d))
@@ -86,6 +94,7 @@ export const adminReleasePayout = createServerFn({ method: "POST" })
     const { data: role } = await supabaseAdmin.rpc("has_role" as any, { _user_id: userId, _role: "admin" });
     const { data: ownerRole } = await supabaseAdmin.rpc("has_role" as any, { _user_id: userId, _role: "owner" });
     if (!role && !ownerRole) throw new Error("Admin only");
+    await assertNotOwnSale(userId, data.orderId);
 
     // Mandatory checks (carrier delivery, disputes, investigations) live in the database
     // function and cannot be skipped; every decision is written to the payout ledger.
@@ -112,6 +121,7 @@ export const adminHoldPayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ orderId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d))
   .handler(async ({ data, context }) => {
+    await assertNotOwnSale(context.userId, data.orderId);
     const { error } = await supabaseAdmin.rpc("admin_decide_payout_hold" as any, {
       _actor: context.userId,
       _order_id: data.orderId,

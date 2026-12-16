@@ -48,7 +48,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
   const startVerification = useServerFn(startSellerVerification);
   const [problem, setProblem] = useState<string | null>(null);
   // Where the application stands at Stripe right now, and in which mode (test verification is never real verification).
-  const [progress, setProgress] = useState<{ environment?: "test" | "live"; details_submitted?: boolean; charges_enabled?: boolean; payouts_enabled?: boolean; transfers_active?: boolean; outstanding?: string[]; under_review?: boolean } | null>(null);
+  const [progress, setProgress] = useState<{ environment?: "test" | "live"; details_submitted?: boolean; charges_enabled?: boolean; payouts_enabled?: boolean; transfers_active?: boolean; outstanding?: string[]; under_review?: boolean; owner_eligibility?: { eligible: boolean; missing: string[] } | null } | null>(null);
   const sync = useServerFn(syncConnectAccountStatus);
   const getEnvironment = useServerFn(getConnectEnvironment);
   const getStatus = useServerFn(getMyConnectStatus);
@@ -171,6 +171,10 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
                 ))}
               </ul>
               {!!progress.outstanding?.length && <><p className="mt-2 font-semibold text-foreground">{tx("Stripe still needs:")}</p><ul className="mt-1 list-disc space-y-0.5 pl-5">{progress.outstanding.map((o) => <li key={o}>{tx(o)}</li>)}</ul></>}
+              {progress.owner_eligibility && !progress.owner_eligibility.eligible && !!progress.owner_eligibility.missing.length && (
+                <><p className="mt-2 font-semibold text-foreground">{tx("Owner seller account: checked automatically, still missing:")}</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">{progress.owner_eligibility.missing.map((m) => <li key={m}>{tx(({ stripe_verification: "Completed Stripe verification", seller_agreement: "The accepted Seller Agreement", mailing_address: "A mailing address on your account", account_standing: "An account in good standing" } as Record<string, string>)[m] ?? "Another recorded requirement")}</li>)}</ul></>
+              )}
               {progress.under_review && !progress.outstanding?.length && <p className="mt-2">{tx("Stripe is checking what you sent. This usually takes minutes, sometimes a day or two.")}</p>}
             </div>
           )}

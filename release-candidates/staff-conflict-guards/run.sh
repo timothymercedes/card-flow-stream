@@ -23,7 +23,7 @@ $P -v ON_ERROR_STOP=1 --single-transaction -f schema.sql; $P -v ON_ERROR_STOP=1 
 # Decision rows are written with the tables' other triggers switched off, so only the new check is exercised.
 $P -v ON_ERROR_STOP=1 <<'SQL'
 SET session_replication_role = replica;
-INSERT INTO public.disputes SELECT * FROM jsonb_populate_record(NULL::public.disputes, jsonb_build_object('id','d1000000-0000-4000-8000-000000000001','order_id','0d000000-0000-4000-8000-000000000001','buyer_id','b0000000-0000-4000-8000-0000000000b0','seller_id','c0000000-0000-4000-8000-0000000000c0','opened_by','b0000000-0000-4000-8000-0000000000b0','reason','x','status','open','created_at',now(),'updated_at',now()));
+INSERT INTO public.disputes (id, order_id, buyer_id, seller_id, reporter_id, reporter_username, reason, description) VALUES ('d1000000-0000-4000-8000-000000000001','0d000000-0000-4000-8000-000000000001','b0000000-0000-4000-8000-0000000000b0','c0000000-0000-4000-8000-0000000000c0','b0000000-0000-4000-8000-0000000000b0','buyer','x','x');
 SET session_replication_role = DEFAULT;
 CREATE TABLE public.t_results(n serial, name text, ok boolean);
 CREATE FUNCTION public.t_try(_name text, _table text, _who_col text, _who uuid, _expect text) RETURNS void LANGUAGE plpgsql AS $f$

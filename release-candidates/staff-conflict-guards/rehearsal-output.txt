@@ -1,6 +1,13 @@
 psql:schema.sql:13: NOTICE:  trigger "a_dispute_decision_no_party" for relation "public.dispute_initial_decisions" does not exist, skipping
 psql:schema.sql:15: NOTICE:  trigger "a_dispute_decision_no_party" for relation "public.dispute_appeal_decisions" does not exist, skipping
 PASS every existing step and trigger is unchanged; applying twice is harmless
-ERROR:  null value in column "reporter_id" of relation "disputes" violates not-null constraint
-DETAIL:  Failing row contains (d1000000-0000-4000-8000-000000000001, 0d000000-0000-4000-8000-000000000001, null, null, null, null, x, null, null, open, null, null, null, 2026-12-16 17:19:29.775484+00, 2026-12-16 17:19:29.775484+00, null, null, null, null, null, null, null, null, null, null, null, null, b0000000-0000-4000-8000-0000000000b0, c0000000-0000-4000-8000-0000000000c0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).
-exit=3
+PASS first decision: the buyer cannot decide their own dispute -> You are the buyer or seller in this dispute, so another authorized reviewer must decide it.
+PASS first decision: the seller cannot decide their own dispute -> You are the buyer or seller in this dispute, so another authorized reviewer must decide it.
+PASS first decision: an uninvolved reviewer is not stopped by this check -> passed the check
+PASS appeal decision: the seller cannot decide their own dispute -> You are the buyer or seller in this dispute, so another authorized reviewer must decide it.
+PASS appeal decision: a party named as reviewer is refused -> You are the buyer or seller in this dispute, so another authorized reviewer must decide it.
+PASS appeal decision: an uninvolved reviewer is not stopped by this check -> passed the check
+PASS switch-off disables the check and removes nothing
+PASS switched back on
+ALL PASS
+exit=0

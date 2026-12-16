@@ -184,8 +184,20 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
       const saved = await saveConnectSnapshot(supabaseAdmin as any, env, account as any);
       if (!saved || saved.sellerId !== userId) throw new Error("Seller account ownership could not be verified.");
 
+      // The Owner never approves their own seller account: the database confirms it from recorded facts (real Stripe
+      // verification, seller agreement, mailing address, account standing) and writes the audit line. Live mode only.
+      let ownerEligibility: { eligible: boolean; missing: string[] } | null = null;
+      if (env === "live") {
+        const { data: isOwner } = await supabaseAdmin.rpc("has_role" as any, { _user_id: userId, _role: "owner" });
+        if (isOwner) {
+          const { data: res, error: eligErr } = await supabaseAdmin.rpc("owner_seller_eligibility_apply" as any, { _user: userId });
+          if (!eligErr && res) ownerEligibility = { eligible: (res as any).eligible === true, missing: Array.isArray((res as any).missing) ? (res as any).missing.map(String) : [] };
+        }
+      }
+
       return {
         connected: true as const,
+        owner_eligibility: ownerEligibility,
         charges_enabled: saved.chargesEnabled,
         payouts_enabled: saved.payoutsEnabled,
         details_submitted: saved.detailsSubmitted,

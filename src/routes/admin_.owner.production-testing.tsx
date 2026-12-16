@@ -37,7 +37,7 @@ function ProductionTesting() {
   const [tab, setTab] = useState<string>("controls"), [form, setForm] = useState<Record<string, string> | null>(null), [note, setNote] = useState(""), [account, setAccount] = useState(""), [confirmOn, setConfirmOn] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["production-testing"] });
   const change = useMutation({
-    mutationFn: (input: Parameters<typeof update>[0]["data"]) => update({ data: input }),
+    mutationFn: (input: { enabled?: boolean; note?: string; limits?: { max_merch_cents: number; max_total_cents: number; daily_tester_cents: number; overall_budget_cents: number } }) => update({ data: input }),
     onSuccess: (r) => { if (r.ok) { toast.success("Saved and recorded"); setForm(null); setNote(""); setConfirmOn(false); void refresh(); } else toast.error(r.message); },
     onError: () => toast.error("The change could not be saved. Nothing was changed."),
   });
