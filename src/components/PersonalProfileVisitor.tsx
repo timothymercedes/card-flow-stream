@@ -28,6 +28,8 @@ import { ProfileSections } from './ProfileSections';
 import { ProfileSharePanel } from './ProfileSharePanel';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
+import { StaffAccessBanner, StaffAccessForm, useStaffAccessKeepAlive, type StaffAccess } from './security/StaffAccessGate';
+import { accessDeniedText, accessEndedText } from '@/lib/staffAccess';
 import { loadPersonalVisitor, interactPersonalVisitor, staffOpenPrivateProfile } from '@/lib/personalProfileVisitor.functions';
 import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
 import { ProfileReposts } from './PostShare';
@@ -48,8 +50,14 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   const load = useServerFn(loadPersonalVisitor), interact = useServerFn(interactPersonalVisitor), staffOpen = useServerFn(staffOpenPrivateProfile);
   type StaffView = Awaited<ReturnType<typeof staffOpenPrivateProfile>>;
   const [staffView, setStaffView] = useState<StaffView | null>(null);
-  const [staffReason, setStaffReason] = useState('');
+  const [staffAccess, setStaffAccess] = useState<StaffAccess | null>(null);
+  const [staffNote, setStaffNote] = useState<{ error?: string; ended?: string }>({});
   const [staffBusy, setStaffBusy] = useState(false);
+  // The server decides when access ends; the profile is taken off the screen the moment it says so.
+  useStaffAccessKeepAlive(staffAccess, (next, endedBecause) => {
+    setStaffAccess(next);
+    if (!next) { setStaffView(null); setStaffNote({ ended: accessEndedText(endedBecause) }); }
+  });
   const client = useQueryClient();
   const key = ['personal-visitor', viewer ?? 'guest', username];
   const q = useInfiniteQuery({ queryKey: key, initialPageParam: 0, queryFn: ({ pageParam }) => load({ data: { username, cursor: pageParam } }), getNextPageParam: last => last.nextCursor ?? undefined, staleTime: 30_000, retry: false });
@@ -60,7 +68,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   const [following, setFollowing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [followDelta, setFollowDelta] = useState(0);
-  useEffect(() => { setOpen(null); setComment(''); setError(''); setTab('Posts'); setStaffView(null); setStaffReason(''); setSharing(false); }, [viewer, username]);
+  useEffect(() => { setOpen(null); setComment(''); setError(''); setTab('Posts'); setStaffView(null); setStaffAccess(null); setStaffNote({}); setSharing(false); }, [viewer, username]);
   const ownerId = q.data?.pages[0]?.extras?.profile_id;
   useEffect(() => {
     setFollowDelta(0);
@@ -71,6 +79,30 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   if (q.isError) return <div className="personal-empty" role="alert"><Lock /><h1>Profile couldn’t load</h1><p>Something went wrong. Please try again.</p><Button onClick={() => q.refetch()}>Try again</Button></div>;
   const first = staffView ?? q.data.pages[0];
   if (!first || first.unavailable) return <div className="personal-empty" data-profile-state="unavailable"><Lock /><h1>This profile isn’t available to you.</h1><p>It may be private, or it may not exist.</p><Button asChild variant="outline"><Link to="/">Back to PullBid Live</Link></Button></div>;
+  // Private profile, staff viewer, no recorded reason yet: a locked placeholder. Nothing about the member was sent to this browser.
+  if (first.locked && !staffView) return <main className="personal-page personal-page--approved" data-profile-view="staff-locked" data-testid="staff-locked-profile">
+    <section className="mx-auto w-full max-w-2xl px-4 py-8">
+      <div aria-hidden className="pointer-events-none select-none rounded-2xl border border-border bg-card p-5 blur-sm">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4"><div className="h-20 w-20 rounded-full bg-muted" /><div className="space-y-2"><div className="h-5 w-40 rounded bg-muted" /><div className="h-3 w-24 rounded bg-muted" /><div className="h-3 w-56 max-w-full rounded bg-muted" /></div></div>
+        <div className="mt-5 grid grid-cols-3 gap-2">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="aspect-square rounded-lg bg-muted" />)}</div>
+      </div>
+      <h1 className="mt-5 flex items-center gap-2 text-xl font-bold"><Lock className="h-5 w-5 text-primary" aria-hidden />@{first.identity?.username ?? username} — private profile, locked</h1>
+      <p className="mt-1 text-sm text-muted-foreground">The picture, cover, bio, badges, followers, posts, Stories, Reels and Vault of this member stay hidden and are not loaded until your access is authorized and recorded.</p>
+      <div className="mt-4"><StaffAccessForm title="Staff access to a private profile" busy={staffBusy} error={staffNote.error ?? null} ended={staffNote.ended ?? null}
+        about={<>Write why you need to open this profile (for example a report, dispute or support case). Your reason, the time and this visit are recorded for the site owner, including refused attempts.</>}
+        onSubmit={async (reason) => {
+          setStaffBusy(true); setStaffNote({});
+          try {
+            const res = await staffOpen({ data: { username, reason } });
+            if (res.denied) setStaffNote({ error: accessDeniedText(res.denied) });
+            else if (res.unavailable || !res.session || !res.expiresAt) setStaffNote({ error: 'This profile is not available.' });
+            else { setStaffView(res); setStaffAccess({ session: res.session, expiresAt: res.expiresAt }); toast.success(`Access granted and recorded · visit #${res.visits}`); }
+          } catch (e) { setStaffNote({ error: e instanceof Error ? e.message : 'Access could not be recorded, so the profile stays locked.' }); }
+          finally { setStaffBusy(false); }
+        }} /></div>
+      <Button asChild variant="outline" className="mt-4"><Link to="/">Back to PullBid Live</Link></Button>
+    </section>
+  </main>;
   const pages = staffView ? [staffView] : q.data.pages.filter(p => !p.unavailable);
   const posts = pages.flatMap(p => p.posts), media = pages.flatMap(p => p.media), comments = pages.flatMap(p => p.comments), reactions = pages.flatMap(p => p.reactions), cards = pages.flatMap(p => p.cards);
   const slot = (s: string) => media.find(m => m.slot === s);
@@ -106,14 +138,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
       </div>
       <div className="personal-cover">{(['cover0', 'cover1', 'cover2'] as const).map(s => { const m = slot(s); return <div key={s} className="personal-candidate-panel">{m ? <VisitorMedia id={m.id} kind="image" viewer={viewer} /> : <div className="personal-empty"><Gem /></div>}</div>; })}<div className="personal-cover-caption"><span>COLLECTOR JOURNAL / 01</span><h2>Stories worth keeping.</h2></div></div>
     </section>
-    {first.restricted && first.staff_gate && !staffView && <section className="mx-auto my-4 max-w-2xl rounded-xl border border-primary/40 bg-card p-4" data-testid="staff-access-gate">
-      <h2 className="flex items-center gap-2 text-base font-semibold"><ShieldCheck className="h-5 w-5 text-primary" />Staff access to a private profile</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Write why you need to open this page (for example a report, dispute or support case). Your reason and this visit are recorded for the site owner.</p>
-      <Textarea className="mt-3" aria-label="Reason for access" value={staffReason} maxLength={1000} onChange={e => setStaffReason(e.target.value)} placeholder="Reason for opening this private profile…" />
-      <Button className="mt-3" disabled={staffBusy || staffReason.trim().length < 10} onClick={async () => { setStaffBusy(true); try { const res = await staffOpen({ data: { username, reason: staffReason.trim() } }); if (res.unavailable) toast.error('This profile is not available.'); else { setStaffView(res); toast.success(`Access recorded · visit #${res.visits}`); } } catch (e) { toast.error(e instanceof Error ? e.message : 'Access could not be recorded.'); } finally { setStaffBusy(false); } }}>Open with reason</Button>
-      {staffReason.trim().length > 0 && staffReason.trim().length < 10 && <p className="mt-2 text-xs text-muted-foreground">Please write at least 10 characters.</p>}
-    </section>}
-    {staffView && <p className="mx-auto my-3 max-w-2xl rounded-lg border border-primary/40 bg-card px-3 py-2 text-sm" role="status"><ShieldCheck className="mr-1 inline h-4 w-4 text-primary" />Staff view · visit #{staffView.visits} to this profile is on record.</p>}
+    {staffView && staffAccess && <div className="my-3 px-3"><StaffAccessBanner access={staffAccess} label={`Staff view · visit #${staffView.visits}.`} onLocked={() => { setStaffAccess(null); setStaffView(null); setStaffNote({ ended: accessEndedText('manual') }); }} /></div>}
     <ProfileSections value={tab} onChange={setTab} />
     <div className="personal-body"><section className="personal-timeline">
       {tab === 'Posts' && <><div className="personal-section-heading"><h2>Latest posts</h2><span>{posts.length} stories</span></div>{ownerId && <ProfileReposts userId={ownerId} />}<div className="personal-post-grid">{groupProfileActivity(posts.map(p => ({ ...p, user_id: ownerId ?? '', username: identity.username }))).map((item) => { if (item.type === 'vault') return <div id={`post-${item.group.anchor.id}`} key={item.group.anchor.id}><VaultGroupCard group={item.group} audience="Public" /></div>; if (item.type === 'merchandise') return <div id={`post-${item.group.anchor.id}`} key={item.group.anchor.id}><MerchandiseGroupCard group={item.group} audience="Public" /></div>; const p = item.post; if (p.activity_kind) return <div id={`post-${p.id}`} key={p.id}><ActivityCard post={p} audience={LABELS[p.audience]} /></div>; return <article id={`post-${p.id}`} key={p.id} className={`personal-post ${media.some(m => m.post_id === p.id) ? 'photo-story' : 'note-story'} ${p.collectible_id ? 'collectible-story' : ''}`}>

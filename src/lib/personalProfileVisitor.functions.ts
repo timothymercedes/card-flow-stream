@@ -28,25 +28,27 @@ export const interactPersonalVisitor = createServerFn({ method: 'POST' })
     return s.visitorInteract(db, viewer, data.post_id, data.kind === 'react' ? { kind: 'react', value: !!data.value } : { kind: 'comment', content: data.content! });
   });
 
-// Staff may open a private profile only after writing a reason; every opening is
-// recorded in an owner-only log, and the visit count is returned to the staff member.
+// Staff may open a private profile only after submitting a reason. The database decides (role, sign-in, reason) and
+// records the request, granted or refused, before anything is read; the access then lasts 30 minutes without activity.
 export const staffOpenPrivateProfile = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => z.object({ username: z.string().min(1).max(40), reason: z.string().trim().min(10).max(1000) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ username: z.string().min(1).max(40), reason: z.string().trim().min(1).max(1000) }).parse(input))
   .handler(async ({ data }) => {
     const request = getRequest();
     const s = await import('./personalProfileVisitor.server');
-    try { s.assertIsolatedPersonalProfile(request); } catch { return { ...s.UNAVAILABLE, visits: 0 }; }
+    const closed = { ...s.UNAVAILABLE, visits: 0, session: null as string | null, expiresAt: null as string | null, denied: null as string | null };
+    try { s.assertIsolatedPersonalProfile(request); } catch { return closed; }
     const db = await s.admin();
     const viewer = await s.optionalViewer(db, request);
     if (!viewer) throw new Error('Sign in required.');
-    const role = await s.staffRoleOf(db, viewer);
-    if (!role) throw new Error('Only staff can open private pages.');
     const target = await s.resolveProfileOwner(db, data.username);
-    if (!target) return { ...s.UNAVAILABLE, visits: 0 };
+    if (!target) return closed;
+    const { requestReadClient } = await import('./securityAccount.server');
+    const { openStaffAccess } = await import('./staffAccess.server');
+    const opened = await openStaffAccess(requestReadClient(request.headers.get('authorization') ?? '') as never, 'private_profile', target.user_id, `/@${target.username}`, data.reason);
+    if (!opened.ok) return { ...closed, unavailable: false as const, restricted: true, staff_gate: true, locked: true, denied: opened.reason };
     const me = await db.from('profiles').select('username').eq('id', viewer).maybeSingle();
-    const ins = await db.from('staff_private_access_log').insert({ staff_id: viewer, staff_username: me.data?.username ?? null, staff_role: role, target_user_id: target.user_id, target_username: target.username, page: `/@${target.username}`, reason: data.reason });
+    const ins = await db.from('staff_private_access_log').insert({ staff_id: viewer, staff_username: me.data?.username ?? null, staff_role: opened.role, target_user_id: target.user_id, target_username: target.username, page: `/@${target.username}`, reason: data.reason, session_id: opened.session });
     if (ins.error) throw new Error('Access could not be recorded, so the page stays closed.');
-    const count = await db.from('staff_private_access_log').select('id', { count: 'exact', head: true }).eq('staff_id', viewer).eq('target_user_id', target.user_id);
     const profile = await s.loadVisitorProfile(db, viewer, data.username, undefined, true);
-    return { ...profile, visits: count.count ?? 1 };
+    return { ...profile, visits: opened.visits, session: opened.session, expiresAt: opened.expiresAt, denied: null as string | null };
   });

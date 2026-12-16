@@ -1,4 +1,5 @@
 import { sellerConnectReady } from "@/lib/connectStatus";
+import { sellerProgressText } from "@/lib/sellerRequirements";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -46,6 +47,8 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
   const [resumable, setResumable] = useState(false);
   const startVerification = useServerFn(startSellerVerification);
   const [problem, setProblem] = useState<string | null>(null);
+  // Where the application stands at Stripe right now, and in which mode (test verification is never real verification).
+  const [progress, setProgress] = useState<{ environment?: "test" | "live"; details_submitted?: boolean; charges_enabled?: boolean; payouts_enabled?: boolean; transfers_active?: boolean; outstanding?: string[]; under_review?: boolean } | null>(null);
   const sync = useServerFn(syncConnectAccountStatus);
   const getEnvironment = useServerFn(getConnectEnvironment);
   const getStatus = useServerFn(getMyConnectStatus);
@@ -64,6 +67,8 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
       }
       let sa: any = await getStatus().catch(() => null);
       if (!active) return;
+      const mode = await getEnvironment().catch(() => null);
+      if (!active) return;
       // Coming back from Stripe, or holding an account that is not marked ready yet: ask Stripe for the current
       // state now so a seller who finished verification is recognized without pressing anything.
       const returning = typeof window !== "undefined" && /[?&]connect=return/.test(window.location.search);
@@ -72,6 +77,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
         if (!active) return;
         if (fresh?.connected) sa = { ...(sa ?? {}), ...fresh };
       }
+      setProgress({ ...(sa ?? {}), environment: (sa?.environment ?? mode?.environment) as "test" | "live" | undefined });
       setVerified(sellerConnectReady(sa)); setSubmitted(!!sa?.details_submitted || !!sa?.stripe_account_id);
       setResumable(!!sa?.stripe_account_id && !sa?.details_submitted);
       setCheckedFor(user.id); setChecking(false);
@@ -110,6 +116,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
     setBusy(true);
     try {
       const res: any = await sync({ data: undefined as any });
+      if (res?.connected) setProgress(res);
       if (sellerConnectReady(res)) {
         setVerified(true);
         toast.success(tx("Verification confirmed"));
@@ -150,6 +157,23 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
           <p className="text-xs text-muted-foreground">
             {tx("This protects buyers, sellers, and the platform from fraud, chargebacks, and payout abuse. Takes ~2 minutes.")}
           </p>
+          <div data-testid="seller-verification-mode" className={`rounded-xl border p-3 text-xs ${progress?.environment === "test" ? "border-sky-500/40 bg-sky-500/10" : "border-border bg-muted/40"}`}>
+            {progress?.environment === "test"
+              ? <><strong className="block text-sm">{tx("Test mode (sandbox)")}</strong>{tx("This address uses Stripe test mode. Verification here uses Stripe's test details, is not real identity verification, and never allows real sales or payouts. Real verification happens on the published site.")}</>
+              : <><strong className="block text-sm">{tx("Real Stripe verification")}</strong>{tx("Stripe checks your real identity, business and bank details. PullBid Live never sees your ID document or full bank number, and nobody at PullBid Live can mark this step as passed.")}</>}
+          </div>
+          {progress && (submitted || resumable) && (
+            <div data-testid="seller-verification-progress" className="rounded-xl border border-border p-3 text-xs">
+              <p className="font-semibold text-foreground">{tx(sellerProgressText(progress))}</p>
+              <ul className="mt-2 space-y-1">
+                {([["Form submitted to Stripe", progress.details_submitted], ["Payments enabled by Stripe", progress.charges_enabled], ["Payouts enabled by Stripe", progress.payouts_enabled]] as const).map(([label, done]) => (
+                  <li key={label} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2"><span aria-hidden className={done ? "text-emerald-500" : "text-muted-foreground"}>{done ? "✓" : "○"}</span><span>{tx(label)}<span className="sr-only">: {done ? tx("done") : tx("not yet")}</span></span></li>
+                ))}
+              </ul>
+              {!!progress.outstanding?.length && <><p className="mt-2 font-semibold text-foreground">{tx("Stripe still needs:")}</p><ul className="mt-1 list-disc space-y-0.5 pl-5">{progress.outstanding.map((o) => <li key={o}>{tx(o)}</li>)}</ul></>}
+              {progress.under_review && !progress.outstanding?.length && <p className="mt-2">{tx("Stripe is checking what you sent. This usually takes minutes, sometimes a day or two.")}</p>}
+            </div>
+          )}
           {resumable ? (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
               {tx("You started verification but did not finish. Continue where you left off; what you already entered is saved with Stripe.")}

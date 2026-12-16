@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -62,9 +63,9 @@ function BazaarAdmin() {
           <p role="alert" className="text-sm text-destructive">Admins only.</p>
         ) : (
           <>
-            <div className="flex gap-2 overflow-x-auto">{TABS.map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${tab === k ? "bg-primary text-primary-foreground ring-primary" : "ring-border text-muted-foreground"}`}>{l}</button>
-            ))}</div>
+            <ScrollStrip label="PB Bazaar sections"><div className="flex gap-2">{TABS.map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${tab === k ? "bg-primary text-primary-foreground ring-primary" : "ring-border text-muted-foreground"}`}>{l}</button>
+            ))}</div></ScrollStrip>
             {stores.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : !stores.data?.length ? (
               <p className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border">Nothing here.</p>
             ) : (

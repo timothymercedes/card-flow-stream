@@ -34,7 +34,12 @@ export const listMessageEvidence = createServerFn({ method: "POST" })
 
     const { data: me } = await db.from("profiles").select("username").eq("id", ctx.userId).maybeSingle();
     const role = roles.some((r: any) => r.role === "owner") ? "owner" : "admin";
-    const log = await db.from("staff_private_access_log").insert({
+    // The database authorizes and records the request (granted or refused) before anything is read.
+    const { openStaffAccess } = await import("./staffAccess.server");
+    const { accessDeniedText } = await import("./staffAccess");
+    const opened = await openStaffAccess(ctx.supabase, "message_review", target.id, `Message review (${data.scope}): @${target.username}`, data.reason);
+    if (!opened.ok) throw new Error(accessDeniedText(opened.reason));
+    const log = await db.from("staff_private_access_log").insert({ session_id: opened.session,
       staff_id: ctx.userId, staff_username: me?.username ?? null, staff_role: role,
       target_user_id: target.id, target_username: target.username, page: `message-evidence:${data.scope}`, reason: data.reason,
     });

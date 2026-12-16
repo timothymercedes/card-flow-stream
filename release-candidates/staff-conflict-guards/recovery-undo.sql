@@ -1,0 +1,2 @@
+ALTER TABLE public.dispute_initial_decisions ENABLE TRIGGER a_dispute_decision_no_party;
+ALTER TABLE public.dispute_appeal_decisions ENABLE TRIGGER a_dispute_decision_no_party;

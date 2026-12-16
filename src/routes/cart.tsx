@@ -34,6 +34,7 @@ import { orderItemCents, type CartAcceptedOffers } from "@/lib/acceptedOfferOrde
 import { useRealtimeChannel } from "@/lib/realtime";
 import { CartProductDetails } from "@/components/CartProductDetails";
 import { useQueries } from "@tanstack/react-query";
+import { RealPaymentWarning } from "@/components/RealPaymentWarning";
 import { AcceptedOfferCard, TimeBar } from "@/components/NegotiationCard";
 import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
 import { getCartQuote } from "@/lib/cartQuote.functions";
@@ -361,6 +362,7 @@ function Cart() {
             const openPay = () => (addressOk ? setCheckoutSeller(groupKey) : setShowAddressForm(true));
             return (
               <section key={groupKey} data-testid="cart-seller-group" className="pb-panel overflow-hidden p-0">
+                {!isRetail && <RealPaymentWarning sellerId={sellerId} viewerId={user?.id} live={QUOTE_ENV === "live"} />}
                 <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 p-4">
                   {seller?.username ? (
                     <Link to="/seller/$username" params={{ username: seller.username }} data-testid="cart-seller-link" className="flex min-w-0 items-center gap-3 rounded-lg hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary">
@@ -554,6 +556,7 @@ function Cart() {
                     onChange={(fee) => setInsuranceFeeCents(fee)}
                   />
                 </div>
+                <div className="mb-3"><RealPaymentWarning sellerId={cartGroupSeller(checkoutSeller)} viewerId={user?.id} live={QUOTE_ENV === "live"} /></div>
                 <StripeCheckout
                   sellerId={cartGroupSeller(checkoutSeller)}
                   subtotalCents={Math.round(checkoutSubtotal * 100) + insuranceFeeCents}

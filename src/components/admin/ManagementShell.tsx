@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Store,
   ArrowLeft, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Gem, LayoutDashboard, Menu, Settings, ShieldAlert, ShoppingBag, Star, UserCog, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -151,6 +152,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
           <div className="flex min-h-14 items-center gap-2 px-3 py-1.5 lg:gap-3 lg:px-8">
             <button type="button" onClick={() => setDrawer(true)} aria-label="Open the management menu" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border lg:hidden"><Menu className="h-5 w-5" aria-hidden="true" /></button>
             <ManagementSearch departments={departments} canRestrict={tier === 'owner' || tier === 'admin'} />
+            <Link to="/store" data-testid="mgmt-to-seller-hub" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:border-primary hover:text-primary" aria-label="Switch to your Seller Hub"><Store className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Seller Hub</span></Link>
             <span className="hidden shrink-0 text-xs text-muted-foreground xl:block">Authorized personnel only</span>
           </div>
           <nav aria-label="You are here" className="flex min-h-9 flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-border px-4 py-1 text-xs text-muted-foreground lg:px-8" data-testid="mgmt-path">

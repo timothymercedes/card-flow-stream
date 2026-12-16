@@ -1,4 +1,6 @@
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
+import { StaffPortalSwitch } from "@/components/StaffPortalSwitch";
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { useOwnerSellerInspection, refuseSellerInspectionWrite } from "@/lib/ownerSellerPreview";
 import { OwnerInspectionShipment, OwnerInspectionCustomization } from "@/components/OwnerInspectionParts";
 import { recordMediaReference } from '@/lib/storageMedia';
@@ -103,17 +105,17 @@ function orderTabOf(o: { status: string; payment_status: string | null }, pickup
 
 function SubTabs<T extends string>({ tabs, value, onChange }: { tabs: { k: T; l: string; n?: number }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="mb-3 flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+    <ScrollStrip className="mb-3" label="Seller Hub sections" items={tabs.map((t) => ({ key: t.k, label: t.l }))} current={value} onPick={(k) => onChange(k as T)}><div className="flex gap-1 rounded-lg bg-muted p-1">
       {tabs.map((t) => (
         <button
-          key={t.k}
+          key={t.k} type="button" aria-pressed={value === t.k}
           data-inspection-safe onClick={() => onChange(t.k)}
           className={`flex-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold ${value === t.k ? "bg-background shadow" : "text-muted-foreground"}`}
         >
           {t.l}{typeof t.n === "number" ? ` (${t.n})` : ""}
         </button>
       ))}
-    </div>
+    </div></ScrollStrip>
   );
 }
 
@@ -707,6 +709,7 @@ export function SellerHub() {
           </div>
           <div className="flex flex-col items-end gap-1.5">
             <Link to="/sell" className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">+ New Listing</Link>
+            {!inspection && <StaffPortalSwitch />}
               <button data-inspection-safe onClick={() => setSection("analytics")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Analytics</button>
             <button data-inspection-safe onClick={() => setSection("shipping")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Shipping setup</button>
           </div>

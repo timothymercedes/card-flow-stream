@@ -1,6 +1,7 @@
 // Owner Finance → Shipping Reserve. Every figure comes from the Owner's shipping records; nothing is estimated,
 // and a figure that cannot be read shows a dash. Separate from the Company Protection Reserve.
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -172,9 +173,9 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
       {d && !d.complete && <p role="status" className="text-xs text-muted-foreground">This period holds more records than one screen loads. Balances are complete; lists and period totals cover the most recent records. Narrow the dates for exact period totals.</p>}
       {proof && !proof.balanced && <p role="alert" className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"><TriangleAlert className="h-4 w-4" />The accounting check found a difference. Open Reconciliation and run the re-check before any withdrawal.</p>}
 
-      <div role="tablist" aria-label="Shipping Reserve sections" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+      <ScrollStrip label="Shipping Reserve sections"><div role="tablist" aria-label="Shipping Reserve sections" className="flex gap-1">
         {RESERVE_SECTIONS.map(([key, label]) => <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${section === key ? "bg-gold text-gold-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>{label}</button>)}
-      </div>
+      </div></ScrollStrip>
 
       {section === "overview" && (
         <div className="space-y-4">

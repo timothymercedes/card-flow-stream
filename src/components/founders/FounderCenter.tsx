@@ -1,5 +1,6 @@
 // Founder Management Center, Owner only. Every figure comes from the server as recorded; lists refresh every 30 seconds.
 import { useState } from "react";
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,7 +43,7 @@ export function FounderCenter() {
         <Button type="submit">Search</Button>
       </form>
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="max-w-full overflow-x-auto"><TabsList className="w-max">{TABS.map(([k, label]) => <TabsTrigger key={k} value={k}>{label}</TabsTrigger>)}</TabsList></div>
+        <ScrollStrip label="Founder Management sections" items={TABS.map(([key, label]) => ({ key, label }))} current={tab} onPick={setTab}><TabsList className="w-max">{TABS.map(([k, label]) => <TabsTrigger key={k} value={k}>{label}</TabsTrigger>)}</TabsList></ScrollStrip>
         <TabsContent value="overview" className="space-y-4">
           <Section title="Overview" about={`As of ${when(d.asOf)}. Refreshes every 30 seconds.`} actions={<Button asChild variant="outline" size="sm"><Link to="/admin/owner/founder-account">Open the PullBid Founder Account</Link></Button>}>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -136,7 +137,7 @@ function FounderDetail({ id, onChanged }: { id: string; onChanged: () => void })
         </div>
       </Section>
       <Tabs defaultValue="overview">
-        <div className="max-w-full overflow-x-auto"><TabsList className="w-max">{["Overview", "Sellers", "Buyers", "Earnings", "Withdrawals", "Inactivity", "Agreements", "Evidence"].map((t) => <TabsTrigger key={t} value={t.toLowerCase()}>{t}</TabsTrigger>)}</TabsList></div>
+        <ScrollStrip label="Founder record sections"><TabsList className="w-max">{["Overview", "Sellers", "Buyers", "Earnings", "Withdrawals", "Inactivity", "Agreements", "Evidence"].map((t) => <TabsTrigger key={t} value={t.toLowerCase()}>{t}</TabsTrigger>)}</TabsList></ScrollStrip>
         <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Lifetime earned" value={money(b.lifetimeCents)} /><Stat label="Pending" value={money(b.pendingCents)} /><Stat label="Available" value={money(b.availableCents)} /><Stat label="Being paid" value={money(b.processingCents)} />

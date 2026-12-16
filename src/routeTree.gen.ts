@@ -155,6 +155,7 @@ import { Route as AdminOwnerFoundersRouteImport } from './routes/admin_.owner.fo
 import { Route as AdminOwnerLaunchReadinessRouteImport } from './routes/admin_.owner.launch-readiness'
 import { Route as AdminOwnerPbHubRouteImport } from './routes/admin_.owner.pb-hub'
 import { Route as AdminOwnerPickupFinanceRouteImport } from './routes/admin_.owner.pickup-finance'
+import { Route as AdminOwnerProductionTestingRouteImport } from './routes/admin_.owner.production-testing'
 import { Route as AdminOwnerProtectionReserveRouteImport } from './routes/admin_.owner.protection-reserve'
 import { Route as AdminOwnerStaffActivityRouteImport } from './routes/admin_.owner.staff-activity'
 import { Route as AdminOwnerTimesheetsRouteImport } from './routes/admin_.owner.timesheets'
@@ -942,6 +943,12 @@ const AdminOwnerPickupFinanceRoute = AdminOwnerPickupFinanceRouteImport.update({
   path: '/admin/owner/pickup-finance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminOwnerProductionTestingRoute =
+  AdminOwnerProductionTestingRouteImport.update({
+    id: '/admin_/owner/production-testing',
+    path: '/admin/owner/production-testing',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminOwnerProtectionReserveRoute =
   AdminOwnerProtectionReserveRouteImport.update({
     id: '/admin_/owner/protection-reserve',
@@ -1352,6 +1359,7 @@ export interface FileRoutesByFullPath {
   '/admin/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
   '/admin/owner/pb-hub': typeof AdminOwnerPbHubRoute
   '/admin/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
+  '/admin/owner/production-testing': typeof AdminOwnerProductionTestingRoute
   '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
@@ -1546,6 +1554,7 @@ export interface FileRoutesByTo {
   '/admin/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
   '/admin/owner/pb-hub': typeof AdminOwnerPbHubRoute
   '/admin/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
+  '/admin/owner/production-testing': typeof AdminOwnerProductionTestingRoute
   '/admin/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin/owner/timesheets': typeof AdminOwnerTimesheetsRoute
@@ -1743,6 +1752,7 @@ export interface FileRoutesById {
   '/admin_/owner/launch-readiness': typeof AdminOwnerLaunchReadinessRoute
   '/admin_/owner/pb-hub': typeof AdminOwnerPbHubRoute
   '/admin_/owner/pickup-finance': typeof AdminOwnerPickupFinanceRoute
+  '/admin_/owner/production-testing': typeof AdminOwnerProductionTestingRoute
   '/admin_/owner/protection-reserve': typeof AdminOwnerProtectionReserveRoute
   '/admin_/owner/staff-activity': typeof AdminOwnerStaffActivityRoute
   '/admin_/owner/timesheets': typeof AdminOwnerTimesheetsRoute
@@ -1941,6 +1951,7 @@ export interface FileRouteTypes {
     | '/admin/owner/launch-readiness'
     | '/admin/owner/pb-hub'
     | '/admin/owner/pickup-finance'
+    | '/admin/owner/production-testing'
     | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
@@ -2135,6 +2146,7 @@ export interface FileRouteTypes {
     | '/admin/owner/launch-readiness'
     | '/admin/owner/pb-hub'
     | '/admin/owner/pickup-finance'
+    | '/admin/owner/production-testing'
     | '/admin/owner/protection-reserve'
     | '/admin/owner/staff-activity'
     | '/admin/owner/timesheets'
@@ -2331,6 +2343,7 @@ export interface FileRouteTypes {
     | '/admin_/owner/launch-readiness'
     | '/admin_/owner/pb-hub'
     | '/admin_/owner/pickup-finance'
+    | '/admin_/owner/production-testing'
     | '/admin_/owner/protection-reserve'
     | '/admin_/owner/staff-activity'
     | '/admin_/owner/timesheets'
@@ -2499,6 +2512,7 @@ export interface RootRouteChildren {
   AdminOwnerLaunchReadinessRoute: typeof AdminOwnerLaunchReadinessRoute
   AdminOwnerPbHubRoute: typeof AdminOwnerPbHubRoute
   AdminOwnerPickupFinanceRoute: typeof AdminOwnerPickupFinanceRoute
+  AdminOwnerProductionTestingRoute: typeof AdminOwnerProductionTestingRoute
   AdminOwnerProtectionReserveRoute: typeof AdminOwnerProtectionReserveRoute
   AdminOwnerStaffActivityRoute: typeof AdminOwnerStaffActivityRoute
   AdminOwnerTimesheetsRoute: typeof AdminOwnerTimesheetsRoute
@@ -3572,6 +3586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOwnerPickupFinanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin_/owner/production-testing': {
+      id: '/admin_/owner/production-testing'
+      path: '/admin/owner/production-testing'
+      fullPath: '/admin/owner/production-testing'
+      preLoaderRoute: typeof AdminOwnerProductionTestingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/owner/protection-reserve': {
       id: '/admin_/owner/protection-reserve'
       path: '/admin/owner/protection-reserve'
@@ -4134,6 +4155,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminOwnerLaunchReadinessRoute: AdminOwnerLaunchReadinessRoute,
   AdminOwnerPbHubRoute: AdminOwnerPbHubRoute,
   AdminOwnerPickupFinanceRoute: AdminOwnerPickupFinanceRoute,
+  AdminOwnerProductionTestingRoute: AdminOwnerProductionTestingRoute,
   AdminOwnerProtectionReserveRoute: AdminOwnerProtectionReserveRoute,
   AdminOwnerStaffActivityRoute: AdminOwnerStaffActivityRoute,
   AdminOwnerTimesheetsRoute: AdminOwnerTimesheetsRoute,

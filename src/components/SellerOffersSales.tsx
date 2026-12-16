@@ -1,4 +1,5 @@
 import { StorageImage } from '@/components/StorageMedia';
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -71,14 +72,14 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
         <button type="button" onClick={() => void refresh()} aria-label={tx("Refresh offers and sales")} className="shrink-0 rounded-full bg-muted p-2"><RefreshCw className="h-4 w-4" /></button>
       </div>
 
-      <div role="tablist" aria-label={tx("Offers and sales sections")} className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      <ScrollStrip label="Offers and sales sections"><div role="tablist" aria-label={tx("Offers and sales sections")} className="flex gap-2">
         {SALES_TABS.map((t) => (
           <button key={t.key} role="tab" type="button" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
             className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${tab === t.key ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}>
             {tx(t.label)}{rows ? <span className="ml-1 tabular-nums opacity-80">{counts[t.key]}</span> : null}
           </button>
         ))}
-      </div>
+      </div></ScrollStrip>
 
       {failed && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Offers and sales could not be loaded. Nothing here should be read as \"none\"; please refresh.")}</p>}
 

@@ -31,7 +31,7 @@ function Page() {
   const m = useMutation({
     mutationFn: (v: { account: string; on: boolean }) => change({ data: v }),
     onSuccess: (r, v) => {
-      if (!r.ok) return void toast.error(r.reason === "limit" ? "The list is full (ten accounts). Remove one first." : r.reason === "not_found" ? "No account has that username." : "That change was refused.");
+      if (!r.ok) return void toast.error(r.reason === "limit" ? "The list is full (ten accounts). Remove one first." : r.reason === "not_found" ? "No account has that username." : r.reason === "not_staff" ? "Only Owner and Admin accounts can be authorized for production testing." : "Only the Owner, after the personal staff code, can change this list.");
       toast.success(!r.changed ? "Nothing to change." : v.on ? "Account added to the test list." : "Account removed from the test list.");
       if (v.on) setName("");
       void qc.invalidateQueries({ queryKey: ["live-test-accounts"] });
@@ -52,8 +52,8 @@ function Page() {
           <Card className="p-4" data-testid="test-accounts-status">
             <h2 className="font-semibold">Status</h2>
             <ul className="mt-2 space-y-1 text-sm">
-              <li>Real test payments: <strong>{d.publicSalesOpen ? "not needed — real sales are open to everyone" : d.approved ? "approved by the Owner" : "off — the Owner has not approved testing, so no real charge is possible"}</strong></li>
-              <li>Largest single test payment: <strong>{money(d.capCents)}</strong> (testing only; not a platform rule)</li>
+              <li>Real test payments: <strong>{d.publicSalesOpen ? "not needed — real sales are open to everyone" : d.approved ? "switched on by the Owner in the Production Testing Center" : "off — the Owner has not switched production testing on, so no real charge is possible"}</strong></li>
+              <li>Largest single test checkout, with shipping and tax: <strong>{money(d.capCents)}</strong> (testing only; not a platform rule). Only the Owner changes the list and the limits.</li>
               <li>A test payment needs a listed buyer and a different listed seller. Everyone else stays blocked.</li>
             </ul>
           </Card>

@@ -1,3 +1,14 @@
+# Post-publication corrections + restricted production testing — approved Dec 16 2026 16:39 UTC (nothing published, nothing switched on)
+- [x] 5. $1 test checkout: editor preview address approved for test returns; stuck button fixed; full test payment confirmed on screen.
+- [x] Database additions rehearsed (94 checks + simultaneous-payment race) and applied as 0251: access sessions, staff seller rule, production testing limits (off).
+- [ ] 1. Scrolling tab rows (built, applied to Founder Management, Seller Hub and portal strips) — check on screen.
+- [ ] 2. Private profile lock for staff (built) — check on screen.
+- [ ] 3. Content Archive submit step (built); Owner Access Audit Center with PDF/CSV — in progress.
+- [ ] 4. Staff seller onboarding: Owner-only approval of staff applications (database done); screens, Management Center / Seller Hub switch, conflict-of-interest checks.
+- [ ] 6. Production Testing Center, limits enforced at checkout incl. Live Auction wins, REAL PAYMENT warning.
+- [ ] 7. iOS app: profile editor opens half off-screen with the left side cut off (Owner screenshot Dec 16 17:02 UTC). Earlier fix did NOT hold on the real device. Find the real cause (WebView, viewport, dialog positioning, transforms, cached files), fix every editor/upload/crop dialog, say whether a new Codemagic build is needed. Not resolved until the Owner confirms on an iPhone.
+- [ ] Tests, rules, completion report with activation and manual test steps.
+
 # Launch-blocking fixes from buyer/seller testing — Dec 16 2026 (nothing published)
 - [x] Buyer video: viewers now play browser broadcasts over WebRTC with HLS as second route (root cause: the video service serves no HLS for browser broadcasts). Service behaviour confirmed with a temporary channel; picture between two real devices NOT yet seen.
 - [x] End Live: Owner/Admin hosts no longer need a staff code for their own show; repeat-safe; waits for a held round; Seller Hub opens on that show's orders, or a summary when there were none.

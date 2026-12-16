@@ -73,7 +73,7 @@ function Page() {
             </select>
           </div>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for this review (report, dispute or safety case)" aria-label="Reason for this review" rows={2} required className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-hidden" />
-          <button disabled={busy || allowed !== true} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "Searching…" : "Record reason and search"}</button>
+          <button disabled={busy || allowed !== true} className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "Recording your reason…" : "Submit Reason & Grant Access"}</button>
         </form>
         {note && <p className="pb-panel p-4 text-sm text-muted-foreground">{note}</p>}
         <ul className="space-y-2">

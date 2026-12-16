@@ -8,7 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
-import { listAdminContentArchive } from "@/lib/contentArchiveAdmin.functions";
+import { listAdminContentArchive, openContentArchive } from "@/lib/contentArchiveAdmin.functions";
+import { StaffAccessBanner, StaffAccessForm, useStaffAccessKeepAlive, type StaffAccess } from "@/components/security/StaffAccessGate";
+import { accessDeniedText, accessEndedText } from "@/lib/staffAccess";
 import { actOnRetainedContent } from "@/lib/retainedContent.functions";
 import { ARCHIVE_FOLDERS, canOpenArchive, easternStamp, localStamp, type ArchiveFolder, type ArchiveRecord } from "@/lib/contentArchiveAdmin";
 
@@ -36,7 +38,8 @@ type Result = { records: ArchiveRecord[]; total: number; page: number; pageSize:
 function Page() {
   const { user, loading } = useAuth();
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [reason, setReason] = useState("");
+  const [access, setAccess] = useState<StaffAccess | null>(null);
+  const [gate, setGate] = useState<{ error?: string; ended?: string; busy?: boolean }>({});
   const [folder, setFolder] = useState<ArchiveFolder | null>(null);
   const [username, setUsername] = useState("");
   const [from, setFrom] = useState("");
@@ -47,6 +50,17 @@ function Page() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const list = useServerFn(listAdminContentArchive);
+  const openArchive = useServerFn(openContentArchive);
+  const lock = (endedBecause?: string) => { setAccess(null); setFolder(null); setResult(null); setError(""); setGate({ ended: accessEndedText(endedBecause) }); };
+  useStaffAccessKeepAlive(access, (next, endedBecause) => { if (next) setAccess(next); else lock(endedBecause); });
+  async function submitReason(reason: string) {
+    setGate({ busy: true });
+    try {
+      const r = await openArchive({ data: { reason } });
+      if (r.ok) { setAccess({ session: r.session, expiresAt: r.expiresAt }); setGate({}); toast.success("Access granted and recorded"); }
+      else setGate({ error: accessDeniedText(r.reason) });
+    } catch (e) { setGate({ error: e instanceof Error && e.message === "forbidden" ? "This account is not allowed to open the Content Archive." : e instanceof Error ? e.message : "Access could not be recorded, so the archive stays locked." }); }
+  }
   const act = useServerFn(actOnRetainedContent);
 
   useEffect(() => {
@@ -56,11 +70,11 @@ function Page() {
   }, [user, loading]);
 
   async function load(f: ArchiveFolder, page = 0) {
-    if (reason.trim().length < 3) { toast.error("Write why you are opening the archive first"); return; }
+    if (!access) return;
     setBusy(true); setError("");
     try {
-      setResult(await list({ data: { folder: f, sort, page, reason, ...(username.trim() ? { username } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) } }));
-    } catch (e) { setResult(null); setError(e instanceof Error && e.message === "forbidden" ? "This account is not allowed to open the Content Archive." : e instanceof Error ? e.message : "The archive could not be opened."); }
+      setResult(await list({ data: { folder: f, sort, page, session: access.session, ...(username.trim() ? { username } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) } }));
+    } catch (e) { if (e instanceof Error && e.message.startsWith("access_ended:")) { lock(e.message.slice(13)); return; } setResult(null); setError(e instanceof Error && e.message === "forbidden" ? "This account is not allowed to open the Content Archive." : e instanceof Error ? e.message : "The archive could not be opened."); }
     finally { setBusy(false); }
   }
   function open(f: ArchiveFolder) {
@@ -96,9 +110,16 @@ function Page() {
           <Archive className="h-7 w-7 shrink-0 text-primary" />
           <div className="min-w-0"><h1 className="text-2xl font-black tracking-tight">Content Archive</h1><p className="text-sm text-muted-foreground">Removed, edited and restored member content. Owner and Admins only. Every folder you open is recorded.</p></div>
         </div>
-        <label className="mt-5 block text-sm font-bold">Why are you opening the archive? (required, recorded)
-          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Example: reviewing a report about a removed post" className="mt-1 block w-full rounded-xl bg-input px-3 py-2.5 text-sm font-normal" />
-        </label>
+        {!access ? (
+          <div className="mt-5" data-testid="archive-locked">
+            <StaffAccessForm testId="archive-access" title="The Content Archive is locked" busy={gate.busy === true} error={gate.error ?? null} ended={gate.ended ?? null} onSubmit={(r) => { void submitReason(r); }}
+              about={<>Write why you are opening the archive, then press the button. Folders stay closed until the server authorizes and records your request. Refused attempts are recorded too.</>} />
+            <ul className="mt-6 grid grid-cols-2 gap-3 opacity-60 sm:grid-cols-3 lg:grid-cols-4" aria-label="Archive folders (locked)">
+              {ARCHIVE_FOLDERS.map((f) => <li key={f.key} className="flex min-h-24 flex-col items-start gap-2 rounded-2xl border border-border bg-card p-4"><FolderLock className="h-6 w-6 text-muted-foreground" aria-hidden /><span className="text-sm font-bold">{f.label}</span><span className="text-xs text-muted-foreground">Locked</span></li>)}
+            </ul>
+          </div>
+        ) : (<>
+        <div className="mt-5"><StaffAccessBanner access={access} label="Every folder you open is recorded." onLocked={() => lock("manual")} /></div>
 
         {!folder ? (
           <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Archive folders">
@@ -181,6 +202,7 @@ function Page() {
             </>)}
           </section>
         )}
+        </>)}
       </div>
     </AppShell>
   );

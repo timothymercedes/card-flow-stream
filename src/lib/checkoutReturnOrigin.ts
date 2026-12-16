@@ -1,6 +1,16 @@
 import { teamTestOrigin } from "./teamTestEnvironment";
 
 const productionOrigins = new Set(["https://pullbidlive.com", "https://www.pullbidlive.com", "https://card-flow-stream.lovable.app"]);
+/**
+ * This project's own preview addresses, written out in full (never a pattern): the local server, the shared preview,
+ * the outside-caller host and the address the Lovable editor shows the preview on. Test-mode returns only.
+ */
+const PROJECT_PREVIEW_ORIGINS: ReadonlySet<string> = new Set([
+  "http://localhost:8080",
+  "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app",
+  "https://project--c81c8301-d89c-4830-8ab7-06f678968bc1-dev.lovable.app",
+  "https://c81c8301-d89c-4830-8ab7-06f678968bc1.lovableproject.com",
+]);
 /** A separate team test copy returns shoppers to itself, never to the published site (server setting, test backends only). */
 const copyOrigin = (): string | null => teamTestOrigin(typeof process === "undefined" ? {} : process.env, productionOrigins);
 
@@ -29,8 +39,7 @@ export function validatePaymentReturnUrl(raw: string, configured: string | undef
     const origin = trustedCheckoutOrigin(configured);
     const copy = copyOrigin();
     // Localhost and this project's preview are permitted only for sandbox confirmation.
-    const preview = url.origin === "http://localhost:8080" || url.origin === "https://id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app"
-      || url.origin === "https://project--c81c8301-d89c-4830-8ab7-06f678968bc1-dev.lovable.app" || url.origin === copy
+    const preview = PROJECT_PREVIEW_ORIGINS.has(url.origin) || url.origin === copy
       || (!!copy && url.origin === copy.replace("id-preview--", "project--").replace(".lovable.app", "-dev.lovable.app"));
     if (url.username || url.password || url.hash || (!productionOrigins.has(url.origin) && !(previewAllowed && preview))) throw new Error();
     if (checkout) {

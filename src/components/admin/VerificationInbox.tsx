@@ -24,12 +24,22 @@ export function VerificationInbox() {
   const [items, setItems] = useState<Req[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  // Staff applicants (their application is the Owner's alone to decide) and whether the person looking is the Owner.
+  const [staffIds, setStaffIds] = useState<Set<string>>(new Set());
+  const [viewerIsOwner, setViewerIsOwner] = useState(false);
 
   async function load() {
     setLoading(true);
     const { data, error } = await (supabase.rpc as any)("admin_list_verification_requests", { _limit: 100 });
     if (error) toast.error(error.message);
-    setItems((data as Req[]) || []);
+    const rows = (data as Req[]) || [];
+    setItems(rows);
+    const me = (await supabase.auth.getUser()).data.user?.id;
+    const ids = [...new Set([...rows.map((r) => r.id), ...(me ? [me] : [])])];
+    const roles = ids.length ? await supabase.from("user_roles").select("user_id, role").in("user_id", ids) : { data: [] };
+    const staff = ((roles.data ?? []) as { user_id: string; role: string }[]).filter((r) => ["owner", "admin", "moderator", "support"].includes(r.role));
+    setStaffIds(new Set(staff.map((r) => r.user_id)));
+    setViewerIsOwner(!!me && staff.some((r) => r.user_id === me && r.role === "owner"));
     setLoading(false);
   }
 
@@ -46,7 +56,7 @@ export function VerificationInbox() {
       _target_user: u.id, _status: status, _reason: reason,
     });
     setBusy(null);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(/staff member's seller application/.test(error.message) ? "Only the Owner can decide a staff member's seller application." : /your own verification/.test(error.message) ? "You cannot decide your own application." : error.message);
     if (status === "approved") void announceEventFn({ data: { event: "seller_approved", userId: u.id } }).catch(() => {});
     toast.success(status === "approved" ? `Approved @${u.username}` : status === "denied" ? `Denied @${u.username}` : `Re-verify required for @${u.username}`);
     load();
@@ -87,7 +97,12 @@ export function VerificationInbox() {
               <AlertTriangle className="h-3 w-3" /> {u.report_count} report{u.report_count === 1 ? "" : "s"} on this account
             </p>
           )}
-          <div className="mt-2 flex flex-wrap gap-2">
+          {staffIds.has(u.id) && (
+            <p className="mt-1.5 rounded border border-primary/40 bg-primary/10 p-2 text-[11px]" data-testid="staff-seller-application">
+              <strong>Staff member's seller application.</strong> {viewerIsOwner ? "Only you, as Owner, can decide it. Stripe verification is still required and cannot be skipped." : "Only the Owner can decide it. Staff cannot approve a colleague's or their own application."}
+            </p>
+          )}
+          <div className={`mt-2 flex flex-wrap gap-2 ${staffIds.has(u.id) && !viewerIsOwner ? "hidden" : ""}`}>
             <button disabled={busy === u.id} onClick={() => setStatus(u, "approved")}
               className="rounded-lg bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground disabled:opacity-50">Approve</button>
             <button disabled={busy === u.id} onClick={() => setStatus(u, "denied")}

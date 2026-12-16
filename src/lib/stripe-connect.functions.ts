@@ -9,7 +9,7 @@ import { getStripe } from "@/lib/paymentClients.server";
 import { calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { z } from "zod";
-import { LIVE_SALES_CLOSED_MESSAGE, controlledTestCapCents, CONTROLLED_TEST_CAP_SETTING, liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
+import { LIVE_SALES_CLOSED_MESSAGE, liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
@@ -18,6 +18,7 @@ import { assertActiveBearer, requestReadClient } from "./securityAccount.server"
 import { deliverySelectionSchema } from "./buyerDelivery";
 import { connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectStatus";
 import { connectStripe, currentConnectEnv } from "./connectEnv.server";
+import { sellerRequirementLabels } from "./sellerRequirements";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
 function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }, previewAllowed = false) {
@@ -191,6 +192,9 @@ export const syncConnectAccountStatus = createServerFn({ method: "POST" })
         transfers_active: saved.transfersActive,
         onboarding_status: saved.status,
         environment: env,
+        // What Stripe still asks for, in plain words (never the raw codes or any personal detail).
+        outstanding: sellerRequirementLabels([...((account as any).requirements?.past_due ?? []), ...((account as any).requirements?.currently_due ?? [])]),
+        under_review: ((account as any).requirements?.pending_verification ?? []).length > 0,
       };
     } catch (e: any) {
       // Never log provider response bodies.
@@ -255,6 +259,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
+    // Set while a production test payment is reserved but its checkout has not opened yet; a failure in between gives the amount back.
+    let productionTestKey: string | null = null;
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     // Stage 1: real Marketplace checkout stays closed until the owner releases it.
@@ -525,9 +531,14 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const buyerChargeTotal = fees.buyerTotal + totalShippingCents + totalTaxCents + insuranceCents;
     const applicationFeeWithTax = fees.applicationFee + totalShippingCents + totalTaxCents + insuranceCents;
     if (controlledLive) {
-      if (liveRows.length > 0) throw new Error("Controlled testing covers Marketplace orders only. No charge was made.");
-      const cap = controlledTestCapCents(process.env[CONTROLLED_TEST_CAP_SETTING]);
-      if (buyerChargeTotal > cap) throw new Error(`Controlled test payments are limited to $${(cap / 100).toFixed(2)}. No charge was made.`);
+      // Production testing: the database decides, one request at a time, whether this real payment fits the Owner's limits
+      // (merchandise, whole checkout, tester's day, overall budget) and records it. Marketplace orders and Live Auction wins alike.
+      const { reserveProductionTest } = await import("./productionTesting.server");
+      const merchCents = (orderRows as any[]).reduce((sum, o) => sum + Math.max(0, Math.round(Number(o.amount) * 100) - Math.round(Number(o.shipping_amount || 0) * 100)), 0);
+      const key = `ptest:${userId}:${[...orderIds].sort().join(",")}:${buyerChargeTotal}`;
+      const reserved = await reserveProductionTest({ buyerId: userId, sellerId: data.sellerId, kind: liveRows.length > 0 ? "live_auction" : "marketplace", orderIds, merchCents, totalCents: buyerChargeTotal, key });
+      if (!reserved.ok) throw new Error(reserved.message);
+      productionTestKey = key;
     }
 
     // The itemized charge: its lines must add up to exactly what is charged, or the payment does not start.
@@ -589,6 +600,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       },
       metadata: { userId, buyer_id: userId, order_ids: orderIds.join(","), verification_only: String(data.environment === "sandbox"), ...(controlledLive ? { controlled_live_test: "true" } : {}) },
     }, { idempotencyKey: `checkout:v2:${data.environment}:${idemKey}` });
+    productionTestKey = null; // the checkout exists and may be paid: its amount keeps counting
     const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
     // Stamp the PI + computed commission/payout on every order in this group
@@ -701,7 +713,10 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       buyerTotal: buyerChargeTotal,
       applicationFee: applicationFeeWithTax,
     };
-    } catch (error) { return { error: getStripeErrorMessage(error) }; }
+    } catch (error) {
+      if (productionTestKey) { const { releaseProductionTest } = await import("./productionTesting.server"); await releaseProductionTest(productionTestKey, "checkout did not open"); }
+      return { error: getStripeErrorMessage(error) };
+    }
   });
 
 /**

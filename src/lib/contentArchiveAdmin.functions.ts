@@ -27,7 +27,7 @@ const input = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   sort: z.enum(["newest", "oldest"]).default("newest"),
   page: z.number().int().min(0).max(10_000).default(0),
-  reason: z.string().trim().min(3).max(300),
+  session: z.string().uuid(),
 });
 
 const blank = (folder: ArchiveFolder, type: ArchiveRecord["type"], id: string): ArchiveRecord => ({
@@ -36,12 +36,28 @@ const blank = (folder: ArchiveFolder, type: ArchiveRecord["type"], id: string): 
   removed_by: null, reason: null, retain_until: null, action: null, actor_username: null, action_at: null, comment_count: null, can_restore: false,
 });
 
+/** Step one: the reason is submitted, the database authorizes and records it, and only then may folders be opened. */
+export const openContentArchive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ reason: z.string().trim().min(1).max(1000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await archiveStaff(context as any);
+    const { openStaffAccess } = await import("./staffAccess.server");
+    const opened = await openStaffAccess((context as any).supabase, "content_archive", null, "Content Archive", data.reason);
+    return opened.ok ? { ok: true as const, session: opened.session, expiresAt: opened.expiresAt } : { ok: false as const, reason: opened.reason };
+  });
+
 export const listAdminContentArchive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }) => {
     const db = await archiveStaff(context as any);
     const userId = (context as any).userId as string;
+    // Folders open only inside an access the database granted and recorded, and only while it is still open.
+    const { checkStaffAccess } = await import("./staffAccess.server");
+    const access = await checkStaffAccess((context as any).supabase, data.session, true);
+    if (!access.active || access.category !== "content_archive") throw new Error(`access_ended:${access.active ? "not_found" : access.reason}`);
+    const reason = access.reason;
     const from = data.from ? easternDayBounds(data.from, false) : null;
     const to = data.to ? easternDayBounds(data.to, true) : null;
     const asc = data.sort === "oldest";
@@ -51,7 +67,7 @@ export const listAdminContentArchive = createServerFn({ method: "POST" })
     const name = (data.username ?? "").replace(/^@/, "").replace(/[^a-zA-Z0-9_.-]/g, "");
     if (name) {
       const { data: prof } = await db.from("profiles").select("id").ilike("username", name).maybeSingle();
-      if (!prof) { await log(db, userId, data, 0); return { records: [] as ArchiveRecord[], total: 0, page: data.page, pageSize: ARCHIVE_PAGE_SIZE, memberFound: false }; }
+      if (!prof) { await log(db, userId, data, reason, 0); return { records: [] as ArchiveRecord[], total: 0, page: data.page, pageSize: ARCHIVE_PAGE_SIZE, memberFound: false }; }
       subject = prof.id as string;
     }
     const window = (q: any, col: string) => { if (from) q = q.gte(col, from); if (to) q = q.lt(col, to); return q.order(col, { ascending: asc }).range(start, end); };
@@ -96,7 +112,7 @@ export const listAdminContentArchive = createServerFn({ method: "POST" })
       if (res.error) throw new Error("Archive could not be read.");
       total = res.count ?? 0;
       records = ((res.data ?? []) as any[]).map((r) => ({ ...blank(data.folder, "story", r.id), author_id: r.user_id, author_username: r.username, content: r.caption,
-        media_url: Date.parse(r.retain_until ?? "") > Date.now() ? mediaReference("story", r.id, true, data.reason) : null, protected_media: true, is_video: r.media_type === "video",
+        media_url: Date.parse(r.retain_until ?? "") > Date.now() ? mediaReference("story", r.id, true, reason) : null, protected_media: true, is_video: r.media_type === "video",
         created_at: r.created_at, removed_at: r.deleted_at, removed_by: r.deleted_by, reason: r.deletion_reason, retain_until: r.retain_until, can_restore: true }));
     } else if (data.folder === "edited_history") {
       let q = db.from("post_edits").select("*", { count: "exact" });
@@ -127,13 +143,13 @@ export const listAdminContentArchive = createServerFn({ method: "POST" })
         created_at: typeof before.created_at === "string" ? before.created_at : null, removed_at: typeof before.deleted_at === "string" ? before.deleted_at : null,
         reason: r.reason, action: r.action, actor_username: nameOf.get(r.admin_id) ?? null, action_at: r.created_at }; });
     }
-    await log(db, userId, data, records.length);
+    await log(db, userId, data, reason, records.length);
     return { records, total, page: data.page, pageSize: ARCHIVE_PAGE_SIZE, memberFound: true };
   });
 
 // Every look into the archive is written to the existing administration audit log.
-async function log(db: any, adminId: string, data: z.infer<typeof input>, shown: number) {
-  const audit = await db.from("admin_action_log").insert({ admin_id: adminId, action: "content_archive.viewed", target_table: "content_archive", reason: data.reason,
-    after_state: { folder: data.folder, username: data.username ?? null, from: data.from ?? null, to: data.to ?? null, sort: data.sort, page: data.page, shown } });
+async function log(db: any, adminId: string, data: z.infer<typeof input>, reason: string, shown: number) {
+  const audit = await db.from("admin_action_log").insert({ admin_id: adminId, action: "content_archive.viewed", target_table: "content_archive", reason,
+    after_state: { session: data.session, folder: data.folder, username: data.username ?? null, from: data.from ?? null, to: data.to ?? null, sort: data.sort, page: data.page, shown } });
   if (audit.error) throw new Error("This review could not be recorded, so nothing was shown.");
 }

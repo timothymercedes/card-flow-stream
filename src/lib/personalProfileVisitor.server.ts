@@ -54,7 +54,7 @@ async function findOwner(db: Admin, username: string) {
 }
 const text = (v: unknown) => typeof v === 'string' ? v : null;
 type VisitorPost = { id: string; caption: string; audience: string; source: 'feed' | 'personal'; image_url: string | null; allow_comments: boolean; pinned: boolean; collectible_id: string | null; created_at: string; activity_kind: string | null; activity_source_id: string | null; activity_href: string | null };
-export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
+export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, locked: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
 
 /** Public-safe header extras: photo, store presence, follow counts, join date. */
 async function profileExtras(db: Admin, userId: string) {
@@ -89,13 +89,17 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const activity_visible = canSee(tier, (identity as { activity_audience?: string }).activity_audience ?? 'public');
   if (!canSeeIdentity(tier, identity.audience)) {
     const staff_gate = !!viewerId && !!(await staffRoleOf(db, viewerId));
+    // Staff see nothing of a private profile until a reason is submitted and recorded: only the name already in the
+    // address. Picture, cover, bio, badges, counts, posts, Stories and Vault are not read here at all.
+    if (staff_gate) return { ...UNAVAILABLE, unavailable: false as const, restricted: true, staff_gate: true, locked: true, tier,
+      identity: { username: identity.username, display_name: identity.username, bio: null, social_links: normalizePersonalLinks([]) } };
     // Private social profile: show only the basics already public on the storefront
     // plus approved public feed posts. No private social posts, media or comments.
     const base = await db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle();
     const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     const uname = base.data?.username ?? identity.username;
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
-    return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
+    return { unavailable: false as const, restricted: true, staff_gate, locked: false, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
       posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
       media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
   }
@@ -140,7 +144,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const lookRow = await lookPromise;
   const look = lookRow.error ? null : normalizePersonalLook(lookRow.data?.look);
   return {
-    unavailable: false as const, restricted: false, staff_gate: false, activity_visible, tier, extras, wallpaper, look,
+    unavailable: false as const, restricted: false, staff_gate: false, locked: false, activity_visible, tier, extras, wallpaper, look,
     identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio, social_links: normalizePersonalLinks((identity as { social_links?: unknown }).social_links) },
     // Explicit allow-listed fields only, whatever the query returned.
     posts: projected.posts.map((p): VisitorPost => ({ id: p.id, caption: String(p.caption ?? ''), audience: p.audience, source: p.source === 'feed' ? 'feed' : 'personal', image_url: typeof p.image_url === 'string' ? p.image_url : null, allow_comments: p.allow_comments !== false, pinned: p.pinned === true, collectible_id: p.collectible_id, created_at: String(p.created_at), activity_kind: text((p as any).activity_kind), activity_source_id: text((p as any).activity_source_id), activity_href: text((p as any).activity_href) })),
@@ -162,7 +166,12 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   const ident = await db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle();
   if (!ident.data) return null;
   if (await testerHiddenFrom(db, viewerId, m.data.user_id)) return null;
-  const tier = await relationship(db, viewerId, m.data.user_id);
+  let tier = await relationship(db, viewerId, m.data.user_id);
+  // Staff with access that is open right now (reason recorded, under 30 minutes idle, role still held) see what a close friend sees.
+  if (viewerId && tier !== 'owner' && !canSeeIdentity(tier, ident.data.audience)) {
+    const open = await (db as any).rpc('staff_access_active_for', { _staff: viewerId, _target: m.data.user_id });
+    if (!open.error && open.data === true) tier = 'friend';
+  }
   if (!m.data.post_id && m.data.slot === 'avatar' && canSeeProfilePhoto(tier)) return m.data;
   if (tier === 'blocked' || !canSeeIdentity(tier, ident.data.audience)) return null;
   if (!m.data.post_id) return (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.data.slot) ? m.data : null;

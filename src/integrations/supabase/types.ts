@@ -13487,6 +13487,121 @@ export type Database = {
         }
         Relationships: []
       }
+      production_test_reservations: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          id: string
+          kind: string
+          merch_cents: number
+          order_ids: string[]
+          release_reason: string | null
+          released_at: string | null
+          request_key: string
+          seller_id: string
+          total_cents: number
+          production_test_counts: boolean | null
+        }
+        ComputedFields: "production_test_counts"
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          merch_cents: number
+          order_ids: string[]
+          release_reason?: string | null
+          released_at?: string | null
+          request_key: string
+          seller_id: string
+          total_cents: number
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          merch_cents?: number
+          order_ids?: string[]
+          release_reason?: string | null
+          released_at?: string | null
+          request_key?: string
+          seller_id?: string
+          total_cents?: number
+        }
+        Relationships: []
+      }
+      production_test_settings: {
+        Row: {
+          daily_tester_cents: number
+          enabled: boolean
+          id: boolean
+          max_merch_cents: number
+          max_total_cents: number
+          overall_budget_cents: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          daily_tester_cents?: number
+          enabled?: boolean
+          id?: boolean
+          max_merch_cents?: number
+          max_total_cents?: number
+          overall_budget_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          daily_tester_cents?: number
+          enabled?: boolean
+          id?: boolean
+          max_merch_cents?: number
+          max_total_cents?: number
+          overall_budget_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      production_test_settings_history: {
+        Row: {
+          actor_id: string
+          created_at: string
+          daily_tester_cents: number
+          enabled: boolean
+          id: number
+          max_merch_cents: number
+          max_total_cents: number
+          note: string | null
+          overall_budget_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          daily_tester_cents: number
+          enabled: boolean
+          id?: never
+          max_merch_cents: number
+          max_total_cents: number
+          note?: string | null
+          overall_budget_cents: number
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          daily_tester_cents?: number
+          enabled?: boolean
+          id?: never
+          max_merch_cents?: number
+          max_total_cents?: number
+          note?: string | null
+          overall_budget_cents?: number
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           a11y_settings: NonNullable<Json>
@@ -16322,6 +16437,64 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_access_sessions: {
+        Row: {
+          auth_session_id: string | null
+          category: string
+          deny_reason: string | null
+          end_reason: string | null
+          ended_at: string | null
+          granted_at: string
+          id: string
+          last_activity_at: string
+          outcome: string
+          reason: string
+          staff_id: string
+          staff_role: string
+          staff_username: string | null
+          target_ref: string
+          target_user_id: string | null
+          target_username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auth_session_id?: string | null
+          category: string
+          deny_reason?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          granted_at?: string
+          id?: string
+          last_activity_at?: string
+          outcome: string
+          reason: string
+          staff_id: string
+          staff_role: string
+          staff_username?: string | null
+          target_ref: string
+          target_user_id?: string | null
+          target_username?: string | null
+        }
+        Update: {
+          auth_session_id?: string | null
+          category?: string
+          deny_reason?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          granted_at?: string
+          id?: string
+          last_activity_at?: string
+          outcome?: string
+          reason?: string
+          staff_id?: string
+          staff_role?: string
+          staff_username?: string | null
+          target_ref?: string
+          target_user_id?: string | null
+          target_username?: string | null
+        }
+        Relationships: []
+      }
       staff_auth_code_events: {
         Row: {
           actor_id: string
@@ -16491,6 +16664,7 @@ export type Database = {
           id: string
           page: string
           reason: string
+          session_id: string | null
           staff_id: string
           staff_role: string
           staff_username: string | null
@@ -16503,6 +16677,7 @@ export type Database = {
           id?: string
           page: string
           reason: string
+          session_id?: string | null
           staff_id: string
           staff_role: string
           staff_username?: string | null
@@ -16514,6 +16689,7 @@ export type Database = {
           id?: string
           page?: string
           reason?: string
+          session_id?: string | null
           staff_id?: string
           staff_role?: string
           staff_username?: string | null
@@ -22639,6 +22815,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      owner_seller_eligibility_apply: { Args: { _user: string }; Returns: Json }
       owner_set_live_show_boost_settings: {
         Args: { _allowance: number; _duration_minutes: number }
         Returns: {
@@ -23345,6 +23522,46 @@ export type Database = {
         Returns: Json
       }
       private_call_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      production_test_counts: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["production_test_reservations"]["Row"],
+            Database["public"]["Tables"]["production_test_reservations"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      production_test_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      production_test_release: {
+        Args: { _key: string; _why: string }
+        Returns: boolean
+      }
+      production_test_reserve: {
+        Args: {
+          _buyer: string
+          _key: string
+          _kind: string
+          _merch: number
+          _order_ids: string[]
+          _seller: string
+          _total: number
+        }
+        Returns: Json
+      }
+      production_test_update: {
+        Args: {
+          _daily: number
+          _enabled: boolean
+          _max_merch: number
+          _max_total: number
+          _note?: string
+          _overall: number
+        }
+        Returns: Json
+      }
       protection_reserve_record: {
         Args: { _revenue_id: string }
         Returns: number
@@ -24246,6 +24463,35 @@ export type Database = {
         }[]
       }
       spin_live_wheel: { Args: { _wheel_id: string }; Returns: Json }
+      staff_access_active_for: {
+        Args: { _staff: string; _target: string }
+        Returns: boolean
+      }
+      staff_access_check: {
+        Args: { _session: string; _touch?: boolean }
+        Returns: Json
+      }
+      staff_access_end: {
+        Args: { _session: string; _why?: string }
+        Returns: boolean
+      }
+      staff_access_minutes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      staff_access_open: {
+        Args: {
+          _category: string
+          _reason: string
+          _target: string
+          _target_ref: string
+        }
+        Returns: Json
+      }
+      staff_access_role_allowed: {
+        Args: { _category: string; _role: string }
+        Returns: boolean
+      }
       staff_activity_ping: { Args: { _interacted: boolean }; Returns: boolean }
       staff_audit_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       staff_auth_attempt: {

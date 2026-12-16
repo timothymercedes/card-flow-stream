@@ -21,7 +21,7 @@ import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, M
 import { SupportInbox } from "@/components/admin/SupportInbox";
 import { OwnerTimesheetsPanel } from "@/components/admin/OwnerTimesheetsPanel";
 import { OrderLookup } from "@/components/admin/OrderLookup";
-import { StaffPrivateAccessLog } from "@/components/admin/StaffPrivateAccessLog";
+import { AccessAuditCenter } from "@/components/admin/AccessAuditCenter";
 import { SellerBadgesAdmin } from "@/components/admin/SellerBadgesAdmin";
 import { VerificationInbox } from "@/components/admin/VerificationInbox";
 import { TutorialsAdmin } from "@/components/admin/TutorialsAdmin";
@@ -798,7 +798,7 @@ function Admin() {
         {tab === "audit" && isAdmin && <AuditLogsAdmin />}
         {tab === "beta" && isAdmin && <BetaInvitesAdmin />}
         {tab === "revenue" && isOwner && <PlatformRevenueAdmin />}
-        {tab === "private_access" && isOwner && <StaffPrivateAccessLog />}
+        {tab === "private_access" && isOwner && <AccessAuditCenter />}
         {tab === "seller_badges" && (isOwner || isAdmin) && <SellerBadgesAdmin key={search.member ?? ""} {...(search.member ? { initialSeller: search.member } : {})} />}
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}

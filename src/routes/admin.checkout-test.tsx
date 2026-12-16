@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
@@ -20,7 +20,9 @@ function CheckoutTest() {
   const [secret, setSecret] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [stripe] = useState(() => typeof window !== "undefined" ? checkoutStripeJs("sandbox").catch(() => null) : null);
+  // Loaded after the page is on screen: a value that differs between the server's page and the browser left the button switched off.
+  const [stripe, setStripe] = useState<ReturnType<typeof checkoutStripeJs> | null>(null);
+  useEffect(() => { setStripe(checkoutStripeJs("sandbox").catch(() => null) as ReturnType<typeof checkoutStripeJs>); }, []);
   return <main className="mx-auto max-w-3xl px-6 py-10 space-y-6">
     <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Checkout test</>} subtitle={<>Test mode only. No real money is charged and no orders are changed.</>} /></div>
     {error && <p role="alert" className="text-destructive">{error}</p>}

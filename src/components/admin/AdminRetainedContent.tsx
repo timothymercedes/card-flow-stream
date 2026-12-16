@@ -1,4 +1,5 @@
 import { StorageImage, StorageVideo } from '@/components/StorageMedia';
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { ProtectedImage } from "@/components/ProtectedMedia";
 import { isFeedVideoUrl } from "@/lib/feedVideo";
 import { useState } from "react";
@@ -45,13 +46,13 @@ export function AdminRetainedContent() {
       {data && !data.profile && <p className="text-sm text-muted-foreground">No member with that username.</p>}
       {data?.profile && (
         <>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <ScrollStrip label="Retained content filters"><div className="flex gap-2">
             {RETAINED_FILTERS.map((f) => (
-              <button key={f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${filter === f ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${filter === f ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                 {LABEL[f]} ({(data.items || []).filter((i) => matchesRetainedFilter(i, f)).length})
               </button>
             ))}
-          </div>
+          </div></ScrollStrip>
           {items.length === 0 && <p className="text-sm text-muted-foreground">Nothing in this filter.</p>}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((i) => {

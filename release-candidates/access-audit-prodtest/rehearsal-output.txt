@@ -1,0 +1,127 @@
+psql:setup.sql:22: NOTICE:  column "deleted_at" of relation "users" already exists, skipping
+psql:setup.sql:22: NOTICE:  column "banned_until" of relation "users" already exists, skipping
+PASS sql  before: the two steps this change replaces are byte-for-byte the ones live today
+psql:schema.sql:22: NOTICE:  policy "Owner reads staff access sessions" for relation "public.staff_access_sessions" does not exist, skipping
+psql:schema.sql:36: NOTICE:  trigger "staff_access_sessions_keep" for relation "public.staff_access_sessions" does not exist, skipping
+psql:schema.sql:241: NOTICE:  policy "Service manages production test settings" for relation "public.production_test_settings" does not exist, skipping
+psql:schema.sql:243: NOTICE:  policy "Service reads production test history" for relation "public.production_test_settings_history" does not exist, skipping
+psql:schema.sql:245: NOTICE:  policy "Service manages production test reservations" for relation "public.production_test_reservations" does not exist, skipping
+psql:schema.sql:250: NOTICE:  trigger "production_test_history_keep" for relation "public.production_test_settings_history" does not exist, skipping
+psql:schema.sql:261: NOTICE:  trigger "production_test_reservations_keep" for relation "public.production_test_reservations" does not exist, skipping
+PASS sql  every other existing step, rule, trigger and table permission is unchanged
+PASS sql  existing members, orders, roles, access log and tester list are untouched
+psql:schema.sql:14: NOTICE:  relation "staff_access_sessions" already exists, skipping
+psql:schema.sql:15: NOTICE:  relation "staff_access_sessions_open_idx" already exists, skipping
+psql:schema.sql:16: NOTICE:  relation "staff_access_sessions_time_idx" already exists, skipping
+psql:schema.sql:17: NOTICE:  relation "staff_access_sessions_target_idx" already exists, skipping
+psql:schema.sql:39: NOTICE:  column "session_id" of relation "staff_private_access_log" already exists, skipping
+psql:schema.sql:223: NOTICE:  relation "production_test_settings" already exists, skipping
+psql:schema.sql:228: NOTICE:  relation "production_test_settings_history" already exists, skipping
+psql:schema.sql:233: NOTICE:  relation "production_test_reservations" already exists, skipping
+psql:schema.sql:234: NOTICE:  relation "production_test_reservations_buyer_idx" already exists, skipping
+psql:schema.sql:235: NOTICE:  relation "production_test_reservations_orders_idx" already exists, skipping
+PASS sql  applying the change a second time is harmless
+PASS a member cannot open a private profile as staff -> {"ok": false, "reason": "not_staff"}
+PASS that refusal is on record as denied -> denied:not_staff:none
+PASS a short reason is refused -> reason_not_meaningful
+PASS a filler reason is refused -> reason_not_meaningful
+PASS a reason of only digits is refused -> reason_not_meaningful
+PASS a moderator with a real reason is let in -> true
+PASS the access is recorded with the reason, role and target -> mod:moderator:private:Reviewing report 4411 about this member:true
+PASS the open access answers active -> true
+PASS pictures: the server sees open access to that member -> true
+PASS pictures: no access to a different member -> false
+PASS another staff member cannot use that access -> not_found
+PASS a different sign-in (after signing out) closes it -> signed_out
+PASS once closed it stays closed for the first sign-in too -> signed_out
+PASS a new reason opens a new access -> true
+PASS 29 minutes without activity: still open -> ok:true
+PASS 31 minutes without activity: expired -> ok:expired
+PASS the record ends exactly 30 minutes after the last activity -> expired:00:30:00
+PASS pictures: closed again after expiry -> false
+PASS open again -> true
+PASS the staff member locks it again -> true
+PASS locked: no longer active -> manual
+PASS open once more -> true
+PASS role removed: pictures close at once -> false
+PASS role removed: the access ends -> role_removed
+PASS a moderator cannot open the Content Archive -> role_not_permitted
+PASS an Admin without the staff code cannot open the Content Archive -> staff_code_required
+PASS an Admin with the code and a reason opens the Content Archive -> true
+PASS typing a reason without submitting unlocks nothing (no access exists for admin2) -> 0
+PASS browsers hold no write permission on access records -> false
+PASS an Admin sees no access records -> 0
+PASS a moderator sees no access records, not even their own -> 0
+PASS the Owner with the staff code sees every record, refusals included -> 5/6
+PASS the Owner without the staff code sees none -> 0
+PASS nobody can delete an access record, the server included -> ERROR: Access audit records are permanent
+PASS nobody can rewrite a reason, the server included -> ERROR: Access audit records cannot be rewritten
+PASS a closed record cannot be reopened -> ERROR: A closed access record cannot be changed
+PASS guests cannot call the access steps -> false
+PASS an Admin cannot approve a fellow Admin's seller application -> ERROR: Only the Owner can review a staff member's seller application
+PASS the fellow Admin stays pending -> pending
+PASS an Admin cannot approve their own application -> ERROR: You cannot change your own verification status
+PASS an Admin still decides an ordinary member's application -> 
+PASS the ordinary member is approved -> approved
+PASS the Owner approves the Admin's application -> 
+PASS the Admin is approved, and keeps the Admin role -> approved:admin
+PASS the Owner cannot approve the Owner's own application -> ERROR: You cannot change your own verification status
+PASS browsers cannot run the automatic Owner check -> false
+PASS automatic check: nothing recorded yet, so not eligible and nothing changes -> ["stripe_verification", "seller_agreement", "mailing_address"]
+PASS automatic check: the Owner is still not a seller -> none
+PASS automatic check: payouts not enabled at Stripe, so still not eligible -> ["stripe_verification"]
+PASS automatic check: every fact recorded, the Owner becomes an approved seller -> true
+PASS automatic check: recorded as a system decision, not a self-approval -> approved:owner_auto_eligibility:system
+PASS automatic check: the Owner keeps the Owner role -> owner
+PASS automatic check: repeating it changes nothing -> false
+PASS automatic check: it is written to the audit log once -> 1
+PASS automatic check: refused for anyone who is not an Owner -> ERROR: Owner account required
+PASS starts switched off with the approved limits -> false:2500:5000:10000:30000
+PASS browsers cannot read or write the settings, history or records -> false
+PASS browsers cannot reserve or release a payment -> false
+PASS while switched off no payment is let through -> disabled
+PASS an Admin cannot switch it on -> ERROR: Owner access required
+PASS the Owner without the staff code cannot switch it on -> ERROR: Enter your staff access code
+PASS the Owner switches it on -> true
+PASS the change is in the permanent history -> 1:start
+PASS the history cannot be edited -> ERROR: Production testing history cannot be changed
+PASS a limit outside the allowed range is refused -> ERROR: new row for relation "production_test_settings" violates check constraint "production_test_limits"
+PASS merchandise over $25 is refused -> merchandise_limit
+PASS a checkout over $50 with shipping and tax is refused -> checkout_limit
+PASS a buyer cannot buy from themselves -> same_account
+PASS an Admin who is not authorized is refused -> not_authorized
+PASS a regular member is refused -> not_authorized
+PASS someone else's order is refused -> orders
+PASS an authorized buyer and seller within every limit are let through -> true
+PASS the same request repeated is recognised, not counted twice -> true:1
+PASS a new attempt for the same order replaces the earlier one -> true:1
+PASS a reused request key with other amounts is refused -> key_reused
+PASS a paid order cannot be reserved again -> orders
+PASS second and third payments today fit -> truetrue
+PASS the next one would pass $100 for the day and is refused -> {"ok": false, "reason": "daily_limit", "used_cents": 9100, "limit_cents": 10000}
+PASS a payment that was not started stops counting at once -> truetrue
+PASS a paid payment can never be released -> false
+PASS an abandoned unpaid attempt stops counting after 35 minutes -> true
+PASS the Owner lowers the overall budget to $100 -> 10000
+PASS another tester is refused once the overall budget would be passed -> {"ok": false, "reason": "overall_budget", "used_cents": 9100, "limit_cents": 10000}
+PASS the Owner sees what is used -> 9100:9100
+PASS an Admin cannot see the overview -> ERROR: Owner access required
+PASS an authorized tester whose Admin role was removed is refused -> not_authorized
+PASS an Admin cannot authorize a tester -> ERROR: Only the Owner authorizes production test accounts
+PASS the Owner cannot authorize a regular member -> not_staff
+PASS the Owner removes an authorized Admin -> true
+PASS the removed Admin is off the list, with the change in its history -> 0:removed
+PASS the Owner stops production testing -> false
+PASS after the stop no new payment is let through -> disabled
+PASS the stop leaves existing orders and records as they were -> 6:paid
+PASS production test records cannot be deleted -> ERROR: Production test records are permanent
+PASS 94 exact database assertions
+PASS race 12 simultaneous $30 payments against a $100 daily limit: exactly 3 let through
+PASS sql  race: recorded total never passes the daily limit
+PASS sql  switch-off: no record removed
+PASS sql  switch-off: production testing is off and staff can no longer open restricted sections
+PASS sql  switched back on: entry points return, production testing stays off until the Owner switches it on
+PASS sql  undo of the two replaced steps: byte-for-byte what is live today
+PASS sql  undo: no record removed
+ALL PASS
+exit=0

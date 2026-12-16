@@ -118,7 +118,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
     { key: "buyer_risk", label: "Buyer risk", about: "Buyers flagged for review.", tab: "buyer_risk" },
     { key: "identity-audit", label: "Identity audits", about: "Card identity records and their history.", to: "/admin/identity-audit", also: ["/admin/identity/"], min: "admin" },
     { key: "recovery", label: "Account recovery", about: "Recovery requests.", to: "/admin/recovery", min: "admin" },
-    { key: "private_access", label: "Private access log", about: "Every time staff opened private information.", tab: "private_access" },
+    { key: "private_access", label: "Access Audit Center", about: "Who opened restricted information, why and when; granted and denied; PDF and CSV reports.", tab: "private_access" },
     { key: "audit", label: "Administration history", about: "Actions taken by staff.", tab: "audit" },
     { key: "mod_audit", label: "Moderation history", about: "Decisions on reports and restrictions.", tab: "mod_audit" },
   ] },
@@ -137,6 +137,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
   ] },
   { key: "settings", label: "Testing & Notifications", group: "settings", about: "Testing tools and notifications.", tools: [
     { key: "push-subscriptions", label: "Notifications", about: "Push notification delivery.", to: "/admin/push-subscriptions", min: "admin" },
+    { key: "production-testing", label: "Production Testing Center", about: "Restricted real-money testing: switch, limits, testers and transactions.", to: "/admin/owner/production-testing", min: "owner" },
     { key: "test-accounts", label: "Test accounts", about: "Accounts used for testing.", to: "/admin/test-accounts", min: "admin" },
     { key: "checkout-test", label: "Checkout test", about: "Test-mode checkout check.", to: "/admin/checkout-test", min: "admin" },
   ] },
