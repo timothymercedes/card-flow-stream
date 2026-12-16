@@ -17,20 +17,27 @@ export function OpenShiftReminder() {
   const status = useServerFn(getTimesheetStatus);
   const q = useQuery({ queryKey: ["my-open-shift", user?.id], enabled: !!user, queryFn: () => status(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000, retry: false });
   const [now, setNow] = useState(() => Date.now());
+  const [more, setMore] = useState(false);
+  useEffect(() => { try { setMore(sessionStorage.getItem("pb.shift-reminder.open") === "1"); } catch { /* private browsing */ } }, []);
+  const toggleMore = () => setMore((v) => { try { sessionStorage.setItem("pb.shift-reminder.open", v ? "0" : "1"); } catch { /* private browsing */ } return !v; });
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
   const shift = q.data?.installed ? q.data.shift : null;
   const flag = shift ? shiftFlag({ clock_in: shift.clock_in, clock_out: null }, now) : null;
   if (!shift || !flag) return null;
   const length = formatHM(Math.round((now - Date.parse(shift.clock_in)) / 1000));
+  const headline = flag === "forgotten" ? "Did you forget to clock out?" : flag === "long" ? "Your shift is unusually long." : "You are still clocked in.";
+  // One compact line; the explanation opens on request and the choice is kept for the visit.
   return (
-    <div role="status" data-testid="open-shift-reminder" className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b px-4 py-3 text-sm lg:px-8 ${flag === "reminder" ? "border-border bg-primary/10" : "border-warning/40 bg-warning/15"}`}>
-      <AlarmClock className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-      <p className="min-w-0">
-        <strong>{flag === "forgotten" ? "Did you forget to clock out?" : flag === "long" ? "Your shift is unusually long." : "You are still clocked in."}</strong>{" "}
-        You have been clocked in since {easternDateTime(shift.clock_in)} ET ({length}).{" "}
-        {flag === "reminder" ? "Clock out when you finish." : "If you already stopped working, clock out now and then ask for a correction with the time you really stopped. Nothing is changed automatically."}{" "}
-        <Link to="/admin/timesheet" className="font-semibold text-primary underline">Open my timesheet</Link>
-      </p>
+    <div role="status" data-testid="open-shift-reminder" className={`border-b px-4 text-sm lg:px-8 ${flag === "reminder" ? "border-border bg-primary/10" : "border-warning/40 bg-warning/15"}`}>
+      <div className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+        <AlarmClock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <p className="min-w-0 truncate"><strong>{headline}</strong> <span className="text-muted-foreground">{length}</span></p>
+        <span className="flex shrink-0 items-center gap-1">
+          <Link to="/admin/timesheet" className="inline-flex min-h-9 items-center rounded-lg px-2 font-semibold text-primary underline">My timesheet</Link>
+          <button type="button" aria-expanded={more} aria-controls="open-shift-details" onClick={toggleMore} className="inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:text-foreground">{more ? "Hide" : "Details"}</button>
+        </span>
+      </div>
+      {more && <p id="open-shift-details" className="pb-3 text-muted-foreground">You have been clocked in since {easternDateTime(shift.clock_in)} ET ({length}). {flag === "reminder" ? "Clock out when you finish." : "If you already stopped working, clock out now and then ask for a correction with the time you really stopped. Nothing is changed automatically."}</p>}
     </div>
   );
 }

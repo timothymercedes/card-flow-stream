@@ -1338,3 +1338,14 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Editing windows and pop-ups stay inside the screen (shared fix) — verified in a phone-sized browser; real iPhone/Android check by the Owner after publishing.
 - [x] Marketplace previous/next listing — verified in the browser on phone and desktop sizes.
 - [x] Early Member badges: applied live with Owner approval Dec 16 2026; nine exclusions recorded and Original 50 #1-#8 assigned in exact registration order. Live badge reads verified; all 57 isolated checks and five app tests passed.
+
+## Management Center and company identity (Dec 16 2026)
+- [x] Management Center: eight expandable categories, path, Quick Access, recently visited, Action Center, compact timesheet reminder (browser-checked desktop and phone).
+- [x] Management search: tools plus members, staff, founders, orders, tracking numbers, tickets, reports, listings, live shows by role (real-data read check; on-screen record results not seen behind the staff code).
+- [x] Restrictions: account chosen by search or from a search result, with current restrictions and open orders; no member ID typing.
+- [x] Footer (five sections), 27 company pages at /info, announcement bar, seven languages.
+- [x] Customize PullBid Live editor (/customize): drafts, preview sizes, publish, reset, version history, restore; records live as migration 0249 (62 checks).
+- [ ] Social links: waiting for the Owner's "social update".
+- [ ] Original Dec 15 18-section identity text: not found in the project; waiting for the Owner to supply it.
+- [ ] Awaiting Owner check with the real staff code: editor save/publish against the live records, search record results, restriction form account card.
+- [ ] Not built: cookie-preference switches (no optional cookies exist), newsletter sign-up, Quick Access sync across devices, transactions/withdrawals in search, opening a specific ticket or report from a search result.

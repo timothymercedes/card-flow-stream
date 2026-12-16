@@ -25,6 +25,7 @@ import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CollectionRouteImport } from './routes/collection'
 import { Route as CompensationWalletRouteImport } from './routes/compensation-wallet'
+import { Route as CustomizeRouteImport } from './routes/customize'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as DisputesRouteImport } from './routes/disputes'
 import { Route as FavoritesRouteImport } from './routes/favorites'
@@ -108,6 +109,7 @@ import { Route as CommunitiesIndexRouteImport } from './routes/communities.index
 import { Route as CommunitiesSlugRouteImport } from './routes/communities.$slug'
 import { Route as FoundersIndexRouteImport } from './routes/founders.index'
 import { Route as FoundersJoinRouteImport } from './routes/founders.join'
+import { Route as InfoSlugRouteImport } from './routes/info.$slug'
 import { Route as LegalAccountDeletionRouteImport } from './routes/legal.account-deletion'
 import { Route as LegalBuyerTermsRouteImport } from './routes/legal.buyer-terms'
 import { Route as LegalCommunityGuidelinesRouteImport } from './routes/legal.community-guidelines'
@@ -281,6 +283,11 @@ const CollectionRoute = CollectionRouteImport.update({
 const CompensationWalletRoute = CompensationWalletRouteImport.update({
   id: '/compensation-wallet',
   path: '/compensation-wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomizeRoute = CustomizeRouteImport.update({
+  id: '/customize',
+  path: '/customize',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DiscoverRoute = DiscoverRouteImport.update({
@@ -698,6 +705,11 @@ const FoundersIndexRoute = FoundersIndexRouteImport.update({
 const FoundersJoinRoute = FoundersJoinRouteImport.update({
   id: '/founders/join',
   path: '/founders/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfoSlugRoute = InfoSlugRouteImport.update({
+  id: '/info/$slug',
+  path: '/info/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalAccountDeletionRoute = LegalAccountDeletionRouteImport.update({
@@ -1210,6 +1222,7 @@ export interface FileRoutesByFullPath {
   '/cart': typeof CartRoute
   '/collection': typeof CollectionRouteWithChildren
   '/compensation-wallet': typeof CompensationWalletRoute
+  '/customize': typeof CustomizeRoute
   '/discover': typeof DiscoverRoute
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
@@ -1289,6 +1302,7 @@ export interface FileRoutesByFullPath {
   '/collection/missing': typeof CollectionMissingRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
   '/founders/join': typeof FoundersJoinRoute
+  '/info/$slug': typeof InfoSlugRoute
   '/legal/account-deletion': typeof LegalAccountDeletionRoute
   '/legal/buyer-terms': typeof LegalBuyerTermsRoute
   '/legal/community-guidelines': typeof LegalCommunityGuidelinesRoute
@@ -1403,6 +1417,7 @@ export interface FileRoutesByTo {
   '/bookmarks': typeof BookmarksRoute
   '/cart': typeof CartRoute
   '/compensation-wallet': typeof CompensationWalletRoute
+  '/customize': typeof CustomizeRoute
   '/discover': typeof DiscoverRoute
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
@@ -1481,6 +1496,7 @@ export interface FileRoutesByTo {
   '/collection/missing': typeof CollectionMissingRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
   '/founders/join': typeof FoundersJoinRoute
+  '/info/$slug': typeof InfoSlugRoute
   '/legal/account-deletion': typeof LegalAccountDeletionRoute
   '/legal/buyer-terms': typeof LegalBuyerTermsRoute
   '/legal/community-guidelines': typeof LegalCommunityGuidelinesRoute
@@ -1597,6 +1613,7 @@ export interface FileRoutesById {
   '/cart': typeof CartRoute
   '/collection': typeof CollectionRouteWithChildren
   '/compensation-wallet': typeof CompensationWalletRoute
+  '/customize': typeof CustomizeRoute
   '/discover': typeof DiscoverRoute
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
@@ -1676,6 +1693,7 @@ export interface FileRoutesById {
   '/collection/missing': typeof CollectionMissingRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
   '/founders/join': typeof FoundersJoinRoute
+  '/info/$slug': typeof InfoSlugRoute
   '/legal/account-deletion': typeof LegalAccountDeletionRoute
   '/legal/buyer-terms': typeof LegalBuyerTermsRoute
   '/legal/community-guidelines': typeof LegalCommunityGuidelinesRoute
@@ -1793,6 +1811,7 @@ export interface FileRouteTypes {
     | '/cart'
     | '/collection'
     | '/compensation-wallet'
+    | '/customize'
     | '/discover'
     | '/disputes'
     | '/favorites'
@@ -1872,6 +1891,7 @@ export interface FileRouteTypes {
     | '/collection/missing'
     | '/communities/$slug'
     | '/founders/join'
+    | '/info/$slug'
     | '/legal/account-deletion'
     | '/legal/buyer-terms'
     | '/legal/community-guidelines'
@@ -1986,6 +2006,7 @@ export interface FileRouteTypes {
     | '/bookmarks'
     | '/cart'
     | '/compensation-wallet'
+    | '/customize'
     | '/discover'
     | '/disputes'
     | '/favorites'
@@ -2064,6 +2085,7 @@ export interface FileRouteTypes {
     | '/collection/missing'
     | '/communities/$slug'
     | '/founders/join'
+    | '/info/$slug'
     | '/legal/account-deletion'
     | '/legal/buyer-terms'
     | '/legal/community-guidelines'
@@ -2179,6 +2201,7 @@ export interface FileRouteTypes {
     | '/cart'
     | '/collection'
     | '/compensation-wallet'
+    | '/customize'
     | '/discover'
     | '/disputes'
     | '/favorites'
@@ -2258,6 +2281,7 @@ export interface FileRouteTypes {
     | '/collection/missing'
     | '/communities/$slug'
     | '/founders/join'
+    | '/info/$slug'
     | '/legal/account-deletion'
     | '/legal/buyer-terms'
     | '/legal/community-guidelines'
@@ -2374,6 +2398,7 @@ export interface RootRouteChildren {
   CartRoute: typeof CartRoute
   CollectionRoute: typeof CollectionRouteWithChildren
   CompensationWalletRoute: typeof CompensationWalletRoute
+  CustomizeRoute: typeof CustomizeRoute
   DiscoverRoute: typeof DiscoverRoute
   DisputesRoute: typeof DisputesRoute
   FavoritesRoute: typeof FavoritesRoute
@@ -2430,6 +2455,7 @@ export interface RootRouteChildren {
   CheckoutReturnRoute: typeof CheckoutReturnRoute
   CommunitiesSlugRoute: typeof CommunitiesSlugRoute
   FoundersJoinRoute: typeof FoundersJoinRoute
+  InfoSlugRoute: typeof InfoSlugRoute
   LegalAccountDeletionRoute: typeof LegalAccountDeletionRoute
   LegalBuyerTermsRoute: typeof LegalBuyerTermsRoute
   LegalCommunityGuidelinesRoute: typeof LegalCommunityGuidelinesRoute
@@ -2634,6 +2660,13 @@ declare module '@tanstack/react-router' {
       path: '/compensation-wallet'
       fullPath: '/compensation-wallet'
       preLoaderRoute: typeof CompensationWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customize': {
+      id: '/customize'
+      path: '/customize'
+      fullPath: '/customize'
+      preLoaderRoute: typeof CustomizeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/discover': {
@@ -3215,6 +3248,13 @@ declare module '@tanstack/react-router' {
       path: '/founders/join'
       fullPath: '/founders/join'
       preLoaderRoute: typeof FoundersJoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/info/$slug': {
+      id: '/info/$slug'
+      path: '/info/$slug'
+      fullPath: '/info/$slug'
+      preLoaderRoute: typeof InfoSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal/account-deletion': {
@@ -3992,6 +4032,7 @@ const rootRouteChildren: RootRouteChildren = {
   CartRoute: CartRoute,
   CollectionRoute: CollectionRouteWithChildren,
   CompensationWalletRoute: CompensationWalletRoute,
+  CustomizeRoute: CustomizeRoute,
   DiscoverRoute: DiscoverRoute,
   DisputesRoute: DisputesRoute,
   FavoritesRoute: FavoritesRoute,
@@ -4049,6 +4090,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutReturnRoute: CheckoutReturnRoute,
   CommunitiesSlugRoute: CommunitiesSlugRoute,
   FoundersJoinRoute: FoundersJoinRoute,
+  InfoSlugRoute: InfoSlugRoute,
   LegalAccountDeletionRoute: LegalAccountDeletionRoute,
   LegalBuyerTermsRoute: LegalBuyerTermsRoute,
   LegalCommunityGuidelinesRoute: LegalCommunityGuidelinesRoute,

@@ -6,7 +6,10 @@ import { getOwnerFinanceOverviewFn } from '@/lib/owner-finance.functions';
 import { getOwnerTimesheets } from '@/lib/staffTimesheet.functions';
 import { getSecurityAlertsFn } from '@/lib/trustSafety.functions';
 import { staffTier } from '@/lib/staffPortal';
-import { MGMT_DEPARTMENTS, toolVisible, type MgmtTool } from '@/lib/managementCenter';
+import { ArrowLeft, Star, X } from 'lucide-react';
+import { MGMT_DEPARTMENTS, toolVisible, visibleTools, type MgmtTool } from '@/lib/managementCenter';
+import { movePin, togglePin } from '@/lib/managementShortcuts';
+import { useMgmtShortcuts } from './useMgmtShortcuts';
 import { ToolLink } from './ManagementShell';
 
 type Tile = { label: string; value: number | string | null | undefined; note?: string; tool: string; alert?: boolean };
@@ -27,6 +30,34 @@ function StatTile({ tile, roles }: { tile: Tile; roles: readonly string[] }) {
   return tool && toolVisible(tool, roles)
     ? <ToolLink tool={tool} className={`${cls} transition-colors hover:border-primary/60`}>{body}</ToolLink>
     : <div className={cls}>{body}</div>;
+}
+
+/** The staff member's own Quick Access shortcuts and the tools they opened most recently. */
+function Shortcuts({ roles }: { roles: readonly string[] }) {
+  const [shortcuts, update] = useMgmtShortcuts();
+  const offered = visibleTools(roles);
+  const pins = shortcuts.pins.flatMap((k) => { const t = offered.get(k); return t ? [t] : []; });
+  const recent = shortcuts.recent.filter((k) => !shortcuts.pins.includes(k)).flatMap((k) => { const t = offered.get(k); return t ? [t] : []; }).slice(0, 6);
+  const chip = "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold hover:border-primary/60";
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <section aria-label="Quick Access" data-testid="dashboard-quick-access">
+        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Quick Access</h2>
+        {pins.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">Open any tool and choose “Add to Quick Access” to keep it here and at the top of the menu.</p>
+          : <ul className="flex flex-wrap gap-2">{pins.map(({ tool }, i) => (
+            <li key={tool.key} className="flex min-w-0 items-center gap-1">
+              <ToolLink tool={tool} className={chip}><Star className="h-3.5 w-3.5 shrink-0 fill-current text-primary" aria-hidden="true" /><span className="truncate">{tool.label}</span></ToolLink>
+              {pins.length > 1 && <button type="button" disabled={i === 0} aria-label={`Move ${tool.label} earlier`} onClick={() => update((s) => movePin(s, tool.key, -1))} className="flex h-11 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>}
+              <button type="button" aria-label={`Remove ${tool.label} from Quick Access`} onClick={() => update((s) => togglePin(s, tool.key))} className="flex h-11 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive"><X className="h-4 w-4" aria-hidden="true" /></button>
+            </li>))}</ul>}
+      </section>
+      <section aria-label="Recently visited" data-testid="dashboard-recent">
+        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Recently visited</h2>
+        {recent.length === 0 ? <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">The tools you open will be listed here.</p>
+          : <ul className="flex flex-wrap gap-2">{recent.map(({ tool, department }) => <li key={tool.key} className="min-w-0"><ToolLink tool={tool} className={chip}><span className="truncate">{tool.label}</span><span className="hidden shrink-0 text-xs font-normal text-muted-foreground sm:inline">{department.label}</span></ToolLink></li>)}</ul>}
+      </section>
+    </div>
+  );
 }
 
 function Group({ title, tiles, roles }: { title: string; tiles: Tile[]; roles: readonly string[] }) {
@@ -115,7 +146,12 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
   return (
     <div className="space-y-6" data-testid="management-dashboard">
       {owner && <Link to="/admin/owner/pb-hub" className="block rounded-xl border border-primary/40 bg-card p-4"><span className="font-bold text-primary">PB Hub · Phase 2</span><span className="mt-1 block text-sm text-muted-foreground">Private inventory and activation. Public shopping stays off.</span></Link>}
-      <Group title="Needs attention" tiles={attention} roles={roles} />
+      <Shortcuts roles={roles} />
+      <section aria-label="Action Center" data-testid="action-center">
+        <h2 className="text-base font-semibold">Action Center</h2>
+        <p className="mb-2 text-sm text-muted-foreground">Approvals, alerts, disputes and tasks waiting for a decision. Items with something waiting come first.</p>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">{[...attention].sort((a, b) => Number(!!b.alert) - Number(!!a.alert)).map((t) => <StatTile key={t.label} tile={t} roles={roles} />)}</div>
+      </section>
       {work.length > 0 && <Group title="Cases and members" tiles={work} roles={roles} />}
       {owner && (
         <>

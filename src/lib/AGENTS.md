@@ -343,3 +343,5 @@
 - Bazaar products become Published only for Owner/Admin or a server job (bazaar_products_publish_guard); tips on private shows and paid certificate checks recheck the audience/standing on the server before any provider call.
 
 - Marketplace previous/next uses the identifier list remembered by src/lib/listingSequence.ts and replaces history on each step; the listing page is keyed by id so no bid, offer or checkout state carries over, and every listing is still read and authorized on its own page.
+- Site content (Customize PullBid Live): siteContent.functions.ts is Owner-only behind assertStaffCodeUnlocked and the site_content_* database steps repeat the Owner check; every save and publish stores normalizeSiteContent output. Legal agreements are never stored there, so their versions and acceptance records stay separate.
+- managementSearch.server.ts searches each record kind only for roles that can already open it (members/listings/shows admin+, reports moderator+, orders/tickets all staff, founders owner); sign-in email matches return the member, never the email, and email/order searches are written to admin_action_log.

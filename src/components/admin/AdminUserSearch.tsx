@@ -5,10 +5,11 @@ import { Search } from "lucide-react";
 import { searchUsersFn } from "@/lib/moderation.functions";
 import { AdminUserDossier } from "./AdminUserDossier";
 
-export function AdminUserSearch() {
+/** Opens straight on one member when the Management search (or a link) names them. */
+export function AdminUserSearch({ initialId }: { initialId?: string } = {}) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<any[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
   const [loading, setLoading] = useState(false);
   const search = useServerFn(searchUsersFn);
 

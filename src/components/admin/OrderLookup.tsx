@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { Search } from "lucide-react";
@@ -7,10 +7,13 @@ import { lookupOrders } from "@/lib/orderLookup.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function OrderLookup() {
-  const [q, setQ] = useState("");
+/** Opens with a search already run when the Management search (or a link) names an order. */
+export function OrderLookup({ initial }: { initial?: string } = {}) {
+  const [q, setQ] = useState(initial ?? "");
   const run = useServerFn(lookupOrders);
   const m = useMutation({ mutationFn: (term: string) => run({ data: { q: term } }) });
+  const { mutate } = m;
+  useEffect(() => { if (initial) mutate(initial); }, [initial, mutate]);
   const rows = m.data?.rows ?? [];
   return (
     <div className="space-y-3">

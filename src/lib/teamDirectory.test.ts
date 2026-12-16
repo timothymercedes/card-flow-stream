@@ -24,7 +24,7 @@ describe("team directory", () => {
     expect(roleChangeProblem(owner, { id: "s", roles: [] }, "support")).toBeNull();
   });
   it("shows a role's real permissions", () => {
-    expect(rolePermissions("support").map((p) => p.department)).toEqual(["Dashboard", "Support", "Team", "Help & Training"]);
+    expect(rolePermissions("support").map((p) => p.department)).toEqual(["Dashboard", "Team", "Help & Training", "Support"]);
     expect(rolePermissions("admin").map((p) => p.department)).not.toContain("Finance");
   });
 });

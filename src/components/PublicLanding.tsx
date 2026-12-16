@@ -13,6 +13,7 @@ import heroCards from "@/assets/hero-cards.jpg";
 import { brandMark as logo } from "@/lib/brand";
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 
+import { SiteFooter } from "@/components/site/SiteFooter";
 export default function PublicLanding() {
   const [streams, setStreams] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
@@ -422,45 +423,5 @@ function BetaForm() {
 }
 
 function Footer() {
-  return (
-    <footer className="border-t border-border">
-      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-10 md:grid-cols-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <StorageImage src={logo} alt="" width={512} height={268} loading="lazy" className="h-10 w-auto" />
-            <span className="text-sm font-black tracking-tight">PullBid Live</span>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Live card auctions, holo drops & a global collector community.</p>
-          <div className="mt-3 inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-            <Globe className="h-3 w-3" /> Worldwide · Private Beta
-          </div>
-        </div>
-        <FooterCol title="Product" links={[["Live", "/live"], ["Marketplace", "/market"], ["Flex Live", "/showoff"], ["Tutorials", "/tutorials"]]} />
-        <FooterCol title="Legal" links={[["Terms", "/legal/tos"], ["Privacy", "/legal/privacy"], ["Buyer Terms", "/legal/buyer-terms"], ["Seller Agreement", "/legal/seller-agreement"], ["Community", "/legal/community-guidelines"]]} />
-        <FooterCol title="Support" links={[["Help & Tutorials", "/tutorials"], ["Contact", "mailto:support@pullbidlive.com"], ["Status", "#"]]} />
-      </div>
-      <div className="border-t border-border px-5 py-4 text-center text-[11px] text-muted-foreground">
-        © {new Date().getFullYear()} PullBid Live · All rights reserved
-      </div>
-    </footer>
-  );
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <div>
-      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{title}</p>
-      <ul className="mt-3 space-y-2 text-sm">
-        {links.map(([label, href]) => (
-          <li key={label}>
-            {href.startsWith("/") ? (
-              <Link to={href as any} className="text-foreground/80 hover:text-primary">{label}</Link>
-            ) : (
-              <a href={href} className="text-foreground/80 hover:text-primary">{label}</a>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <SiteFooter />;
 }

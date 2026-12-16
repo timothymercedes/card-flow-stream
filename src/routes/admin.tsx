@@ -31,6 +31,7 @@ import { PlatformRevenueAdmin } from "@/components/admin/PlatformRevenueAdmin";
 import { AdminVipQueue } from "@/components/admin/AdminVipQueue";
 import { BuyerRiskQueue } from "@/components/admin/BuyerRiskQueue";
 import { AdminUserSearch } from "@/components/admin/AdminUserSearch";
+import { RestrictionForm } from "@/components/admin/RestrictionForm";
 import { AdminReportsQueue } from "@/components/admin/AdminReportsQueue";
 import { AdminDisputesQueue } from "@/components/admin/AdminDisputesQueue";
 import { AdminAppealsQueue } from "@/components/admin/AdminAppealsQueue";
@@ -82,6 +83,8 @@ export const Route = createFileRoute("/admin")({
   validateSearch: zodValidator(z.object({
     tab: z.string().optional(),
     filter: z.string().optional(),
+    member: z.string().optional(),
+    q: z.string().optional(),
   })),
   component: AdminLayout,
 });
@@ -107,7 +110,6 @@ function Admin() {
   const [reports, setReports] = useState<any[]>([]);
   const [reportFilter, setReportFilter] = useState<typeof REPORT_GROUPS[number]["key"]>("all");
   const [reportStatus, setReportStatus] = useState<"open" | "all">("open");
-  const [banForm, setBanForm] = useState({ user_id: "", username: "", reason: "", type: "suspension", days: "7" });
   const [roles, setRoles] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null }[]>([]);
   const [rolesListState, setRolesListState] = useState<"loading" | "ready" | "error">("loading");
   const [profilesUnavailable, setProfilesUnavailable] = useState(false);
@@ -355,25 +357,6 @@ function Admin() {
     loadAll();
   }
 
-  async function suspend() {
-    if (!banForm.user_id || !banForm.username || !banForm.reason) return toast.error("All fields required");
-    const expires_at = banForm.type === "ban" ? null :
-      new Date(Date.now() + Number(banForm.days || 7) * 86400000).toISOString();
-    const { error } = await supabase.from("user_suspensions").insert({
-      user_id: banForm.user_id,
-      username: banForm.username,
-      type: banForm.type,
-      reason: banForm.reason,
-      by_admin_id: user!.id,
-      expires_at,
-      active: true,
-    });
-    if (error) return toast.error(error.message);
-    toast.success(banForm.type === "ban" ? "User banned" : "User suspended");
-    setBanForm({ user_id: "", username: "", reason: "", type: "suspension", days: "7" });
-    loadAll();
-  }
-
   async function lift(id: string) {
     const { error } = await supabase.from("user_suspensions").update({ active: false }).eq("id", id);
     if (error) return toast.error(error.message);
@@ -565,7 +548,7 @@ function Admin() {
 
         {can(tab) && tab === "support" && <SupportInbox canModerate={isAdmin || myRoles.includes("moderator")} />}
 
-        {can(tab) && tab === "lookup" && <OrderLookup />}
+        {can(tab) && tab === "lookup" && <OrderLookup key={search.q ?? ""} {...(search.q ? { initial: search.q } : {})} />}
 
         {can(tab) && tab === "verifications" && <VerificationInbox />}
 
@@ -762,25 +745,7 @@ function Admin() {
 
         {tab === "suspensions" && (
           <>
-            <div className="pb-panel p-4 space-y-2">
-              <p className="text-sm font-bold">Suspend or ban a user</p>
-              <input placeholder="User ID (uuid)" value={banForm.user_id} onChange={(e) => setBanForm({ ...banForm, user_id: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-              <input placeholder="Username" value={banForm.username} onChange={(e) => setBanForm({ ...banForm, username: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-              <input placeholder="Reason" value={banForm.reason} onChange={(e) => setBanForm({ ...banForm, reason: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-              <div className="flex gap-2">
-                <select value={banForm.type} onChange={(e) => setBanForm({ ...banForm, type: e.target.value })} className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none">
-                  <option value="suspension">Suspension (temporary)</option>
-                  <option value="ban">Ban (permanent)</option>
-                </select>
-                {banForm.type === "suspension" && (
-                  <input type="number" min="1" placeholder="Days" value={banForm.days} onChange={(e) => setBanForm({ ...banForm, days: e.target.value })} className="w-20 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-                )}
-              </div>
-              <button onClick={suspend} className="flex w-full items-center justify-center gap-2 rounded-lg bg-destructive py-2 text-xs font-bold text-destructive-foreground">
-                {banForm.type === "ban" ? <Ban className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                {banForm.type === "ban" ? "Ban User" : "Suspend User"}
-              </button>
-            </div>
+            <RestrictionForm key={search.member ?? ""} {...(search.member ? { memberId: search.member } : {})} actorId={user!.id} onDone={loadAll} />
             <div className="space-y-2">
               {suspensions.map((s) => { const currentName = suspensionNames[s.user_id]; return (
                 <div key={s.id} className="pb-panel p-3">
@@ -836,7 +801,7 @@ function Admin() {
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
         {tab === "fraud_security" && isAdmin && <FraudSecurityCenter />}
-        {tab === "mod_users" && isAdmin && <AdminUserSearch />}
+        {tab === "mod_users" && isAdmin && <AdminUserSearch key={search.member ?? ""} {...(search.member ? { initialId: search.member } : {})} />}
         {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue />}
         {tab === "mod_disputes" && isAdmin && <><AdminAppealsQueue /><AdminDisputesQueue /></>}
         {tab === "evidence" && isAdmin && <AdminEvidenceQueue />}

@@ -15820,6 +15820,93 @@ export type Database = {
           },
         ]
       }
+      site_content_events: {
+        Row: {
+          action: string
+          actor: string
+          created_at: string
+          details: NonNullable<Json>
+          id: number
+          version: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          version?: number | null
+        }
+        Update: {
+          action?: string
+          actor?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          version?: number | null
+        }
+        Relationships: []
+      }
+      site_content_state: {
+        Row: {
+          draft: Json | null
+          draft_updated_at: string | null
+          draft_updated_by: string | null
+          id: boolean
+          published: Json | null
+          published_at: string | null
+          published_version: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          draft?: Json | null
+          draft_updated_at?: string | null
+          draft_updated_by?: string | null
+          id?: boolean
+          published?: Json | null
+          published_at?: string | null
+          published_version?: number | null
+        }
+        Update: {
+          draft?: Json | null
+          draft_updated_at?: string | null
+          draft_updated_by?: string | null
+          id?: boolean
+          published?: Json | null
+          published_at?: string | null
+          published_version?: number | null
+        }
+        Relationships: []
+      }
+      site_content_versions: {
+        Row: {
+          content: NonNullable<Json>
+          note: string | null
+          published_at: string
+          published_by: string
+          restored_from: number | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          content: NonNullable<Json>
+          note?: string | null
+          published_at?: string
+          published_by: string
+          restored_from?: number | null
+          version: number
+        }
+        Update: {
+          content?: NonNullable<Json>
+          note?: string | null
+          published_at?: string
+          published_by?: string
+          restored_from?: number | null
+          version?: number
+        }
+        Relationships: []
+      }
       smart_scan_attempts: {
         Row: {
           actor_id: string
@@ -24011,6 +24098,32 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      site_content_accept: { Args: { _content: Json }; Returns: undefined }
+      site_content_owner: { Args: { _actor: string }; Returns: undefined }
+      site_content_public: { Args: Record<PropertyKey, never>; Returns: Json }
+      site_content_publish: {
+        Args: {
+          _actor: string
+          _content: Json
+          _note?: string
+          _restored_from?: number
+        }
+        Returns: Json
+      }
+      site_content_read: { Args: { _actor: string }; Returns: Json }
+      site_content_reset_draft: { Args: { _actor: string }; Returns: Json }
+      site_content_restore: {
+        Args: { _actor: string; _version: number }
+        Returns: Json
+      }
+      site_content_save_draft: {
+        Args: { _actor: string; _content: Json }
+        Returns: Json
+      }
+      site_content_version: {
+        Args: { _actor: string; _version: number }
+        Returns: Json
+      }
       smart_scan_complete: {
         Args: {
           _actor: string

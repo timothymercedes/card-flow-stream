@@ -1744,6 +1744,13 @@
       "when": 1797392490521,
       "tag": "0248_early_member_open_target_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1797430009226,
+      "tag": "0249_site_content_editor",
+      "breakpoints": true
     }
   ]
 }

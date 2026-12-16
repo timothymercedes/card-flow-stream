@@ -6,7 +6,7 @@ import { prepareProfileImage } from "@/lib/profileImagePrepare";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
-import { LogOut, Radio, Tag, Package, Store as StoreIcon, ShieldCheck, Upload, Fingerprint, Phone, CheckCircle2, Bell, BellOff, Banknote, Star, ExternalLink, MessageSquare, LifeBuoy, User, Lock } from "lucide-react";
+import { Paintbrush, LogOut, Radio, Tag, Package, Store as StoreIcon, ShieldCheck, Upload, Fingerprint, Phone, CheckCircle2, Bell, BellOff, Banknote, Star, ExternalLink, MessageSquare, LifeBuoy, User, Lock } from "lucide-react";
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -66,6 +66,7 @@ function AccountProfile() {
   const [listOpen, setListOpen] = useState<null | "followers" | "following">(null);
   const [listRows, setListRows] = useState<any[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
 
   const [otpSent, setOtpSent] = useState(false);
@@ -88,7 +89,7 @@ function AccountProfile() {
     supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", user.id).then(({ count }) => setFollowing(count || 0));
     (supabase.rpc as any)("get_seller_completed_count", { _user: user.id }).then(({ data }: any) => setSellerCompleted(Number(data ?? 0)));
     (supabase.rpc as any)("get_buyer_completed_count", { _user: user.id }).then(({ data }: any) => setBuyerCompleted(Number(data ?? 0)));
-    supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner","admin","moderator","support"]).then(({ data }) => setIsAdmin((data?.length ?? 0) > 0));
+    supabase.from("user_roles").select("role").eq("user_id", user.id).in("role", ["owner","admin","moderator","support"]).then(({ data }) => { setIsAdmin((data?.length ?? 0) > 0); setIsOwner((data ?? []).some((r) => r.role === "owner")); });
     supabase.from("live_streams").select("id").eq("seller_id", user.id).eq("status","live").order("started_at",{ascending:false}).limit(1).maybeSingle().then(({ data }) => setMyLiveStreamId((data as any)?.id ?? null));
     (supabase.rpc as any)("get_seller_stats", { _seller_id: user.id }).then(({ data }: any) => setMyStats(Array.isArray(data) ? data[0] : data));
     supabase.from("user_suspensions").select("*").eq("user_id", user.id).eq("active", true).order("created_at",{ascending:false}).limit(1).maybeSingle().then(({ data }) => setRestriction(data));
@@ -393,6 +394,12 @@ function AccountProfile() {
           </section>
         )}
 
+        {isOwner && (
+          <Link to="/customize" data-testid="customize-site-link" className="flex items-center justify-between rounded-xl border border-gold/40 bg-gold/10 p-3 hover:bg-gold/20">
+            <span className="flex items-center gap-2 text-sm font-bold text-gold"><Paintbrush className="h-4 w-4" /> Customize PullBid Live</span>
+            <span className="text-xs text-gold">Website header, footer and company pages →</span>
+          </Link>
+        )}
         {isAdmin && (
           <Link to="/admin" className="flex items-center justify-between rounded-xl bg-primary/10 p-3 hover:bg-primary/20">
             <span className="flex items-center gap-2 text-sm font-bold text-primary"><ShieldCheck className="h-4 w-4" /> Admin Dashboard</span>

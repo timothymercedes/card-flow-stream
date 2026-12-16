@@ -33,6 +33,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { Paintbrush } from 'lucide-react';
+import { useStaffRoles } from '@/components/admin/ManagementShell';
 import { type PersonalProfileTab } from '@/lib/personalProfilePreview';
 import { ProfileSections } from './ProfileSections';
 import { ProfileAboutExtras } from './ProfileAboutExtras';
@@ -69,6 +71,8 @@ type Audience = keyof typeof LABELS;
 export function PersonalProfileCandidate({ username }: { username?: string }) {
   useTxLanguage();
   const { session, profile } = useAuth();
+  // Only the Owner is offered the website editor; the editor itself checks the Owner and the staff code again.
+  const siteOwner = useStaffRoles().roles.includes('owner');
   const viewer = session?.user.id;
   // Skip the owner load entirely when the signed-in user is clearly visiting someone else.
   const ownName = (profile?.username ?? '').toLowerCase();
@@ -212,6 +216,7 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
               <DropdownMenuItem className="min-h-11" onSelect={() => setDialog('Personal Design Studio')}><Palette />Customize Profile</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => setDialog('Profile picture')}><Camera />Profile Photo</DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => setDialog('Cover photo')}><ImagePlus />Cover Photo</DropdownMenuItem>
+              {siteOwner && <DropdownMenuItem asChild className="min-h-11"><Link to="/customize" data-testid="customize-site-menu"><Paintbrush />Customize PullBid Live</Link></DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="min-h-11" asChild><Link to="/profile"><Settings />Settings</Link></DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" disabled={!identity} onSelect={() => setDialog('Share profile')}><Share2 />{tx('Share profile')}</DropdownMenuItem>

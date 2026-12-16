@@ -56,6 +56,9 @@ import { brandHeaderLogo as logo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
 import { forgetRecent, recentRead } from '@/lib/recentRead';
 import { staffPortalTitle } from '@/lib/staffPortal';
 import { ManagementShell } from '@/components/admin/ManagementShell';
+import { SiteFooter } from '@/components/site/SiteFooter';
+import { SiteAnnouncement } from '@/components/site/SiteAnnouncement';
+import { useSiteContent } from '@/components/site/useSiteContent';
 import { tx } from "@/lib/phase2Text";
 
 // Primary nav — shown on desktop top bar AND in mobile bottom bar (trimmed)
@@ -71,6 +74,8 @@ const PRIMARY = [
 ] as const;
 
 const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "PB Bazaar", "nav.community": "Community" };
+
+const NO_FOOTER = ["/live", "/reels", "/messages", "/stories", "/studio", "/store-editor", "/customize", "/checkout", "/cart", "/bazaar/cart", "/bazaar/checkout", "/auth", "/onboarding", "/pickup", "/join-cam", "/obs-hub", "/reset-password"] as const;
 
 export function AppShell({ children, fullBleed = false }: { children: ReactNode; fullBleed?: boolean }) {
   const headerRef = useRef<HTMLElement>(null);
@@ -97,6 +102,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   // The cart's totals sit at the right edge; the floating buttons would cover the amounts on phones.
   const onCart = loc.pathname === "/cart";
   const tutorial = useTutorialMode();
+  const site = useSiteContent();
   const { t } = useTranslation();
   const inbox = useInbox(user?.id, "dm-shell", !tutorial);
   // Chat has its own count, apart from the notification bell: private and group messages, group invitations and message reactions.
@@ -174,6 +180,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
   ];
 
+  // Screens that fill the phone (live rooms, Reels, chat, editors, checkout) keep their own layout without the company footer.
+  const showFooter = !tutorial && !NO_FOOTER.some((prefix) => loc.pathname === prefix || loc.pathname.startsWith(`${prefix}/`));
   if (loc.pathname === '/admin' || loc.pathname.startsWith('/admin/')) {
     return <ManagementShell>{children}</ManagementShell>;
   }
@@ -185,13 +193,16 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       {!tutorial && <AccountHoldBanner />}
       {!tutorial && <AdminAlertBanner />}
       {!tutorial && <PromoMarquee />}
+      {!tutorial && <SiteAnnouncement />}
 
       {/* ========== Header ========== */}
       <header ref={headerRef} className="app-header relative z-30 border-b border-border/70 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/70">
         {/* Top row — logo + (desktop nav) + actions */}
         <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:flex sm:px-4 sm:py-2.5">
           <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="PullBid Live home">
-            <StorageImage src={logo} alt="" aria-hidden="true" {...BRAND_HEADER_LOGO_SIZE} className="h-11 w-auto object-contain lg:h-14.5" />
+            {site.brand.logoUrl
+              ? <img src={site.brand.logoUrl} alt="" aria-hidden="true" className="h-11 w-auto max-w-[10rem] object-contain lg:h-14.5" />
+              : <StorageImage src={logo} alt="" aria-hidden="true" {...BRAND_HEADER_LOGO_SIZE} className="h-11 w-auto object-contain lg:h-14.5" />}
           </Link>
 
           {/* Desktop nav links */}
@@ -486,11 +497,13 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       <main
         id="main-content"
         tabIndex={-1}
-        className={`mx-auto w-full flex-1 pb-24 lg:pb-8 ${fullBleed ? "" : "max-w-7xl"}`}
+        className={`mx-auto w-full flex-1 ${showFooter ? "pb-8" : "pb-24 lg:pb-8"} ${fullBleed ? "" : "max-w-7xl"}`}
       >
         <PageBack />
         {children}
       </main>
+      {/* The company footer sits under the page; phones keep room below it for the bottom bar. */}
+      {showFooter && <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0"><SiteFooter /></div>}
 
       {/* ========== Global widgets ========== */}
       {/* Reels fill the screen and keep their buttons bottom-right, so the floating help and message buttons stay off that page. */}
