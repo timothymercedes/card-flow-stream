@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Landmark } from "lucide-react";
@@ -12,6 +13,7 @@ import { AGING_LABEL, MONITOR_FLAG_LABEL, MONITOR_STATE_LABEL, MONITOR_STATES, t
 import { CONTROL_REASON_LABEL } from "@/lib/payoutControl";
 
 export const Route = createFileRoute("/admin_/owner/withdrawals")({
+  validateSearch: z.object({ withdrawal: z.string().optional() }),
   component: WithdrawalMonitoring,
   head: () => ({ meta: [
     { title: "Withdrawal Monitoring — PullBid Live" }, { name: "description", content: "Owner-only monitoring of seller withdrawals, bank confirmations and payout control." },
@@ -41,11 +43,19 @@ function WithdrawalMonitoring() {
   const review = useServerFn(reviewWithdrawalAlertFn);
   const { data, failed, reload } = useServerLoad(() => load(), !!user);
   const [state, setState] = useState<MonitorState | "all" | "attention">("all");
-  const [open, setOpen] = useState<string | null>(null);
+  const wanted = Route.useSearch().withdrawal;
+  const [open, setOpen] = useState<string | null>(wanted ?? null);
   const [busy, setBusy] = useState(false);
   const rows = data?.withdrawals ?? [];
   const shown = useMemo(() => rows.filter((w) => state === "all" || (state === "attention" ? w.flags.length > 0 : w.state === state)), [rows, state]);
   const attention = rows.filter((w) => w.flags.length > 0).length;
+  // Opened from the Management search: show that exact withdrawal, expanded and in view.
+  const wantedFound = !!wanted && rows.some((w) => w.id === wanted);
+  useEffect(() => {
+    if (!wanted || !wantedFound) return;
+    setState("all"); setOpen(wanted);
+    document.getElementById(`withdrawal-${wanted}`)?.scrollIntoView({ block: "center" });
+  }, [wanted, wantedFound]);
   const openAlerts = (data?.alerts ?? []).filter((a) => !a.reviewed && !a.resolvedAt).length + (data?.controlEvents ?? []).filter((e) => e.alert && !e.reviewed).length
     + rows.reduce((n, w) => n + w.history.filter((h) => h.alert && !h.reviewed).length, 0);
 
@@ -93,6 +103,7 @@ function WithdrawalMonitoring() {
             </select>
             <p className="text-xs text-muted-foreground">{shown.length} of {rows.length}</p>
           </div>
+          {wanted && data && !wantedFound && <p role="alert" className="mb-3 rounded-lg border border-destructive/40 p-3 text-sm">That withdrawal is not in this list.</p>}
           <ul className="space-y-2">
             {shown.map((w) => <WithdrawalRow key={w.id} w={w} open={open === w.id} busy={busy} onToggle={() => setOpen(open === w.id ? null : w.id)}
               onCheck={() => void act(() => check({ data: { id: w.id } }))}
@@ -146,7 +157,7 @@ function WithdrawalMonitoring() {
 
 function WithdrawalRow({ w, open, busy, onToggle, onCheck, onNotSent, onReview }: { w: MonitorWithdrawal; open: boolean; busy: boolean; onToggle: () => void; onCheck: () => void; onNotSent: () => void; onReview: (id: number) => void }) {
   const s = w.sending;
-  return <li className="pb-panel min-w-0 p-4" data-testid="withdrawal-row">
+  return <li id={`withdrawal-${w.id}`} className="pb-panel min-w-0 p-4" data-testid="withdrawal-row">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
       <div className="min-w-0"><p className="font-semibold">{money(w.amountCents)} <span className="font-normal text-muted-foreground">· {w.seller ? `@${w.seller}` : "seller"}</span></p>
         <p className="text-xs text-muted-foreground">Requested {when(w.requestedAt)} · {AGING_LABEL[w.aging]}</p></div>

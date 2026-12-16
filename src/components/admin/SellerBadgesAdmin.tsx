@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 type Row = { seller_id: string; username: string | null; trusted_active: boolean; trusted_eligible: boolean; admin_state: string; admin_note: string | null; metrics: Record<string, number | boolean>; evaluated_at: string };
 type Audit = { id: string; seller_id: string; action: string; note: string | null; created_at: string };
 
-export function SellerBadgesAdmin() {
+export function SellerBadgesAdmin({ initialSeller }: { initialSeller?: string } = {}) {
   const qc = useQueryClient();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialSeller ?? "");
   const list = useQuery({
     queryKey: ["admin-seller-badges"],
     queryFn: async () => {

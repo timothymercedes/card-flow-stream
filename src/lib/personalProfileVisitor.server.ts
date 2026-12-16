@@ -1,3 +1,4 @@
+import { normalizePersonalLinks } from './personalSocialLinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { testerHiddenFrom } from './testerScope.server';
 import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier } from './personalProfileAudience';
@@ -41,12 +42,12 @@ export async function relationship(db: Admin, viewerId: string | null, ownerId: 
 async function findOwner(db: Admin, username: string) {
   const uuid = /^[0-9a-f-]{36}$/i;
   if (!/^[a-z0-9_.-]{1,40}$/i.test(username) || uuid.test(username)) return null;
-  const direct = await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('username', username.toLowerCase()).maybeSingle();
+  const direct = await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience,social_links').eq('username', username.toLowerCase()).maybeSingle();
   if (direct.data) return direct.data;
   // Platform usernames (feeds, comments, search) map to the same person's social identity.
   const profile = await db.from('profiles').select('id,username,bio').ilike('username', username).maybeSingle();
   if (!profile.data) return null;
-  const linked = (await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('user_id', profile.data.id).maybeSingle()).data;
+  const linked = (await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience,social_links').eq('user_id', profile.data.id).maybeSingle()).data;
   if (linked) return linked;
   // Not customized yet: show the same public basics the storefront already shows.
   return { user_id: profile.data.id, username: profile.data.username, display_name: profile.data.username, bio: profile.data.bio ?? null, audience: 'public', activity_audience: 'public' };
@@ -94,7 +95,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     const uname = base.data?.username ?? identity.username;
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
-    return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null },
+    return { unavailable: false as const, restricted: true, staff_gate, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
       posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
       media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
   }
@@ -140,7 +141,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const look = lookRow.error ? null : normalizePersonalLook(lookRow.data?.look);
   return {
     unavailable: false as const, restricted: false, staff_gate: false, activity_visible, tier, extras, wallpaper, look,
-    identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio },
+    identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio, social_links: normalizePersonalLinks((identity as { social_links?: unknown }).social_links) },
     // Explicit allow-listed fields only, whatever the query returned.
     posts: projected.posts.map((p): VisitorPost => ({ id: p.id, caption: String(p.caption ?? ''), audience: p.audience, source: p.source === 'feed' ? 'feed' : 'personal', image_url: typeof p.image_url === 'string' ? p.image_url : null, allow_comments: p.allow_comments !== false, pinned: p.pinned === true, collectible_id: p.collectible_id, created_at: String(p.created_at), activity_kind: text((p as any).activity_kind), activity_source_id: text((p as any).activity_source_id), activity_href: text((p as any).activity_href) })),
     media: projected.media.map(m => ({ id: m.id, post_id: m.post_id, kind: m.kind, slot: m.slot })),

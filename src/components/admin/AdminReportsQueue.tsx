@@ -19,15 +19,16 @@ const NEXT_LABEL: Record<string, string> = { investigating: "Take under review",
  * people, related item, assignment and history note. Decisions need a written reason, a decided case cannot be decided
  * again, and a staff member who is part of a case cannot handle it; the server applies the same rules.
  */
-export function AdminReportsQueue() {
+/** initialReport opens that exact case (whatever its status) and brings it into view. */
+export function AdminReportsQueue({ initialReport }: { initialReport?: string } = {}) {
   const { user } = useAuth();
   const me = user?.id ?? "";
-  const [status, setStatus] = useState<Status | "">("open");
+  const [status, setStatus] = useState<Status | "">(initialReport ? "" : "open");
   const [filter, setFilter] = useState<CaseFilter>({ assignment: "all", severity: "all" });
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [openUser, setOpenUser] = useState<string | null>(null);
-  const [openCase, setOpenCase] = useState<string | null>(null);
+  const [openCase, setOpenCase] = useState<string | null>(initialReport ?? null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const list = useServerFn(listReportsFn), update = useServerFn(updateReportStatusFn), assign = useServerFn(assignReportToMeFn);
@@ -55,6 +56,11 @@ export function AdminReportsQueue() {
   }
 
   const shown = filterCases(rows, me, filter);
+  const wantedMissing = !!initialReport && state === "ready" && !rows.some((r) => r.id === initialReport);
+  useEffect(() => {
+    if (!initialReport || state !== "ready") return;
+    document.getElementById(`case-${initialReport}`)?.scrollIntoView({ block: "center" });
+  }, [initialReport, state]);
   return (
     <div className="space-y-3" data-testid="report-cases">
       <div className="flex flex-wrap gap-2">
@@ -63,6 +69,7 @@ export function AdminReportsQueue() {
         <label><span className="sr-only">Priority</span><select value={filter.severity} onChange={(e) => setFilter({ ...filter, severity: e.target.value })} className={field}><option value="all">All priorities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
         <span className="ml-auto self-center text-sm text-muted-foreground">{state === "ready" ? `${shown.length} ${shown.length === 1 ? "case" : "cases"}` : ""}</span>
       </div>
+      {wantedMissing && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">That case is not among the newest 200 with this status. Choose “All statuses” or search by the member instead.</p>}
       {state === "loading" ? <p role="status" className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Loading cases…</p>
         : state === "error" ? <div role="alert" className="rounded-lg border border-destructive/40 p-4 text-sm">Cases couldn’t load. <Button variant="outline" size="sm" className="ml-2" onClick={() => void refresh()}>Try again</Button></div>
         : shown.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No cases match these filters.</p>
@@ -72,7 +79,7 @@ export function AdminReportsQueue() {
               const expanded = openCase === r.id, open = (OPEN_CASE_STATUSES as readonly string[]).includes(r.status);
               const conflict = me === r.reporter_id || me === r.subject_user_id;
               return (
-                <li key={r.id}>
+                <li key={r.id} id={`case-${r.id}`}>
                   <button type="button" onClick={() => { setOpenCase(expanded ? null : r.id); setNotes(""); }} aria-expanded={expanded} className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left hover:bg-foreground/5">
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{caseNumber(r.id)} · {r.category ?? "Report"}</span>

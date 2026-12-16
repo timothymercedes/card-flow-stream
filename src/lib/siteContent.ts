@@ -241,8 +241,8 @@ Our community is built on respect, integrity and responsible participation.
 Review the standards governing member interactions, content, listings, live shows and acceptable platform behavior.`),
     p("refund-policy", "Refund Policy", "Cancellation, refund and dispute requirements.", `
 Review the applicable cancellation, refund, dispute and purchase eligibility requirements for transactions completed through PullBid Live.`),
-    p("cookie-preferences", "Cookie Preferences", "Your website cookie and privacy preferences.", `
-Manage your available website cookie and privacy preferences.`),
+    p("cookie-preferences", "Cookie Preferences", "What this website keeps in your browser, and why.", `
+This page lists what PullBid Live keeps in your browser, and why.`),
   ] },
 ];
 

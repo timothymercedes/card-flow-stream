@@ -51,11 +51,14 @@ const STATUS_STYLE: Record<string, string> = {
   closed: "bg-muted text-muted-foreground",
 };
 
-export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) {
+/** initialTicket opens that exact ticket; initialMember (a username) lists that member's tickets. Both only choose what is shown. */
+export function SupportInbox({ canModerate = true, initialTicket, initialMember }: { canModerate?: boolean; initialTicket?: string; initialMember?: string }) {
   const { user } = useAuth();
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [filter, setFilter] = useState<"open" | "urgent" | "mine" | "unassigned" | "all">("open");
-  const [words, setWords] = useState("");
+  const [filter, setFilter] = useState<"open" | "urgent" | "mine" | "unassigned" | "all">(initialTicket || initialMember ? "all" : "open");
+  const [words, setWords] = useState(initialMember ? `@${initialMember}` : "");
+  const [wanted, setWanted] = useState<string | null>(initialTicket ?? null);
+  const [missing, setMissing] = useState(false);
   // Who holds each case and its stage come from the case history, read on the server after a staff check.
   const loadCases = useServerFn(listTicketCasesFn);
   const cases = useQuery({ queryKey: ["ticket-cases"], queryFn: () => loadCases(), staleTime: 15_000, retry: false });
@@ -81,6 +84,16 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
       list.forEach((t) => { t.username = map.get(t.user_id); });
     }
     setTickets(list);
+    // A ticket opened from the Management search: the one asked for, even when it is older than the newest 200.
+    if (wanted) {
+      let hit = list.find((t) => t.id === wanted) ?? null;
+      if (!hit) {
+        const one = await supabase.from("support_tickets").select("*").eq("id", wanted).maybeSingle();
+        if (one.data) { hit = one.data as Ticket; const who = await supabase.from("profiles").select("username").eq("id", hit.user_id).maybeSingle(); hit.username = (who.data as { username?: string } | null)?.username; setTickets([hit, ...list]); }
+      }
+      setWanted(null);
+      if (hit) setActive(hit); else setMissing(true);
+    }
   }
 
   useEffect(() => { loadTickets(); }, []);
@@ -194,6 +207,7 @@ export function SupportInbox({ canModerate = true }: { canModerate?: boolean }) 
             </button>
           ))}
         </div>
+        {missing && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">That ticket could not be opened. It may have been removed, or your role cannot see it.</p>}
         <label className="block"><span className="sr-only">Search cases</span>
           <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="Member, subject or case number" className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm outline-hidden focus-visible:border-primary" /></label>
         <div className="max-h-[70dvh] space-y-1.5 overflow-y-auto pr-1">

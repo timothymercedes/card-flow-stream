@@ -12,7 +12,7 @@ const U = "user-1";
 
 describe("account sync stores", () => {
   it("covers every kind the database accepts, once", () => {
-    expect(SYNC_STORES.map((s) => s.kind).sort()).toEqual(["activity", "appearance", "home_layout", "nav_layout", "recent_searches", "saved_collections"]);
+    expect(SYNC_STORES.map((s) => s.kind).sort()).toEqual(["activity", "appearance", "home_layout", "mgmt_shortcuts", "nav_layout", "recent_searches", "saved_collections"]);
   });
   it("a device that holds nothing reports nothing, so an empty device never overwrites the account", () => {
     for (const s of SYNC_STORES) expect(readDevice(s, U, memory())).toBeNull();

@@ -2,7 +2,7 @@
 // already open it in the Management Center, so the search can never show more than the tools themselves.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeOrderFragment } from "./orderLookup";
-import { searchShape, type MgmtHit } from "./managementShortcuts";
+import { maskReference, paymentReference, searchShape, type MgmtHit } from "./managementShortcuts";
 import { staffTier, type StaffRole } from "./staffPortal";
 
 const db = supabaseAdmin as any;
@@ -50,7 +50,7 @@ export async function managementSearch(actor: string, raw: string): Promise<Mgmt
     const founderOf = new Map(((founders.data ?? []) as any[]).map((f) => [f.user_id, f]));
     for (const m of members) {
       const f = founderOf.get(m.id), role = roleOf.get(m.id);
-      hits.push({ kind: "member", id: m.id, title: `@${m.username}`, username: m.username, ...(role ? { staffRole: role } : {}), ...(held.has(m.id) ? { restricted: true } : {}),
+      hits.push({ kind: "member", id: m.id, title: `@${m.username}`, username: m.username, ...(role ? { staffRole: role } : {}), ...(held.has(m.id) ? { restricted: true } : {}), ...(m.is_seller ? { seller: true } : {}),
         detail: [m.full_name, m.shop_name ? `Store: ${m.shop_name}` : null, m.is_seller ? "Seller" : "Member", role ? `Staff: ${role}` : null, f ? `Founder #${f.founder_no}` : null, held.has(m.id) ? "Restricted now" : null, q.email ? "Matched by sign-in email" : null].filter(Boolean).join(" · "),
         to: "/admin", search: { tab: "mod_users", member: m.id } });
     }
@@ -83,16 +83,51 @@ export async function managementSearch(actor: string, raw: string): Promise<Mgmt
   }
   if (q.email && can("admin")) await db.from("admin_action_log").insert({ admin_id: actor, action: "member.search_by_email", target_table: "profiles", reason: `management search by sign-in email → ${members.length} result(s)` });
 
+
+  // Payments and seller withdrawals (Owner only: company money is never shown to other staff).
+  if (tier === "owner") {
+    const ref = paymentReference(q.text), dollars = (c: unknown) => `$${(Number(c ?? 0) / 100).toFixed(2)}`;
+    let financeHits = 0;
+    if (ref || q.uuid) {
+      const cols = "id,order_number,title,amount,status,payment_status,stripe_payment_intent_id,stripe_charge_id";
+      const paid = new Map<string, any>();
+      if (ref) for (const o of rows<any>(await db.from("orders").select(cols).or(`stripe_payment_intent_id.eq.${ref},stripe_charge_id.eq.${ref}`).order("created_at", { ascending: false }).limit(5), fail)) paid.set(o.id, o);
+      const entries = ref
+        ? rows<any>(await db.from("platform_revenue").select("order_id").or(`stripe_payment_intent_id.eq.${ref},stripe_charge_id.eq.${ref}`).not("order_id", "is", null).limit(10), fail)
+        : rows<any>(await db.from("platform_revenue").select("order_id").eq("id", q.uuid).not("order_id", "is", null).limit(1), fail);
+      const more = [...new Set(entries.map((e) => e.order_id as string))].filter((id) => !paid.has(id));
+      if (more.length) for (const o of rows<any>(await db.from("orders").select(cols).in("id", more).limit(5), fail)) paid.set(o.id, o);
+      for (const o of paid.values()) { financeHits++; hits.push({ kind: "transaction", id: o.id, title: `Payment · ${o.order_number ?? String(o.id).slice(0, 8)}`,
+        detail: [o.title, `$${Number(o.amount ?? 0).toFixed(2)}`, o.payment_status ? `payment ${o.payment_status}` : null, o.status, o.stripe_payment_intent_id ? `Reference ${maskReference(o.stripe_payment_intent_id)}` : null].filter(Boolean).join(" · "),
+        to: "/admin", search: { tab: "lookup", q: o.order_number ?? "" } }); }
+    }
+    const sellers = members.map((m) => m.id as string);
+    if (ref || q.uuid || sellers.length) {
+      const cols = "id,user_id,amount_cents,status,requested_at,stripe_transfer_id";
+      const base = () => db.from("payout_requests").select(cols).order("requested_at", { ascending: false });
+      const found = ref ? rows<any>(await base().eq("stripe_transfer_id", ref).limit(3), fail)
+        : q.uuid ? rows<any>(await base().or(`id.eq.${q.uuid},user_id.eq.${q.uuid}`).limit(4), fail)
+        : rows<any>(await base().in("user_id", sellers).limit(4), fail);
+      const who = new Map<string, string>(members.map((m) => [m.id as string, m.username as string]));
+      const missing = [...new Set(found.map((w) => w.user_id as string))].filter((id) => !who.has(id));
+      if (missing.length) for (const p of rows<any>(await db.from("profiles").select("id,username").in("id", missing), fail)) who.set(p.id, p.username);
+      for (const w of found) { financeHits++; hits.push({ kind: "withdrawal", id: w.id, title: `Withdrawal · ${dollars(w.amount_cents)}`,
+        detail: [who.get(w.user_id) ? `Seller @${who.get(w.user_id)}` : null, String(w.status), w.requested_at ? `requested ${String(w.requested_at).slice(0, 10)}` : null, w.stripe_transfer_id ? `Reference ${maskReference(w.stripe_transfer_id)}` : null].filter(Boolean).join(" · "),
+        to: "/admin/owner/withdrawals", search: { withdrawal: w.id } }); }
+    }
+    if (financeHits) await db.from("admin_action_log").insert({ admin_id: actor, action: "finance.search", target_table: "payout_requests", reason: `management search for payments and withdrawals → ${financeHits} result(s)` });
+  }
+
   const words = !q.uuid && !q.email && q.handle && q.handle.length >= 3 ? like(q.handle) : null;
   // Support tickets (every staff role)
   if (q.uuid || words) {
     const t = q.uuid ? db.from("support_tickets").select("id,subject,status,priority,category").eq("id", q.uuid) : db.from("support_tickets").select("id,subject,status,priority,category").ilike("subject", words!).order("updated_at", { ascending: false });
-    for (const x of rows<any>(await t.limit(4), fail)) hits.push({ kind: "ticket", id: x.id, title: x.subject || "Support ticket", detail: `Support ticket · ${x.status} · ${x.priority} · ${x.category}`, to: "/admin", search: { tab: "support" } });
+    for (const x of rows<any>(await t.limit(4), fail)) hits.push({ kind: "ticket", id: x.id, title: x.subject || "Support ticket", detail: `Support ticket · ${x.status} · ${x.priority} · ${x.category}`, to: "/admin", search: { tab: "support", ticket: x.id } });
   }
   // Reports and disputes (Moderator and above)
   if (can("moderator") && (q.uuid || words)) {
     const r = q.uuid ? db.from("moderation_reports").select("id,category,status,severity,description").eq("id", q.uuid) : db.from("moderation_reports").select("id,category,status,severity,description").ilike("description", words!).order("created_at", { ascending: false });
-    for (const x of rows<any>(await r.limit(4), fail)) hits.push({ kind: "report", id: x.id, title: `Report · ${String(x.category).replace(/_/g, " ")}`, detail: `${x.status} · ${x.severity}${x.description ? ` · ${String(x.description).slice(0, 80)}` : ""}`, to: "/admin", search: { tab: "mod_reports" } });
+    for (const x of rows<any>(await r.limit(4), fail)) hits.push({ kind: "report", id: x.id, title: `Report · ${String(x.category).replace(/_/g, " ")}`, detail: `${x.status} · ${x.severity}${x.description ? ` · ${String(x.description).slice(0, 80)}` : ""}`, to: "/admin", search: { tab: "mod_reports", report: x.id } });
   }
   // Listings, auctions and live shows (Administrator and above)
   if (can("admin") && (q.uuid || words)) {

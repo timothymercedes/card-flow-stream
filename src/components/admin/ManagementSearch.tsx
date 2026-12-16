@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, FileText, Flag, Gem, LifeBuoy, Radio, Search, ShoppingBag, Tag, User, Wrench, X, type LucideIcon } from "lucide-react";
+import { Clock, CreditCard, FileText, Flag, Gem, Landmark, LifeBuoy, Radio, Search, ShoppingBag, Tag, User, Wrench, X, type LucideIcon } from "lucide-react";
 import { managementSearchFn } from "@/lib/managementSearch.functions";
 import { searchTools, type MgmtDepartment } from "@/lib/managementCenter";
 import { cleanSearch, rememberSearch, type MgmtHit } from "@/lib/managementShortcuts";
@@ -9,10 +9,10 @@ import { ToolLink } from "./ManagementShell";
 import { useMgmtShortcuts } from "./useMgmtShortcuts";
 
 const KIND: Record<MgmtHit["kind"], { label: string; icon: LucideIcon }> = {
-  member: { label: "Members, sellers and staff", icon: User }, order: { label: "Orders and shipments", icon: ShoppingBag }, ticket: { label: "Support tickets", icon: LifeBuoy },
+  member: { label: "Members, sellers and staff", icon: User }, order: { label: "Orders and shipments", icon: ShoppingBag }, transaction: { label: "Payments (Owner only)", icon: CreditCard }, withdrawal: { label: "Seller withdrawals (Owner only)", icon: Landmark }, ticket: { label: "Support tickets", icon: LifeBuoy },
   report: { label: "Reports", icon: Flag }, listing: { label: "Listings and auctions", icon: Tag }, show: { label: "Live shows", icon: Radio }, founder: { label: "Founders", icon: Gem },
 };
-const ORDER: MgmtHit["kind"][] = ["member", "order", "ticket", "report", "listing", "show", "founder"];
+const ORDER: MgmtHit["kind"][] = ["member", "order", "transaction", "withdrawal", "ticket", "report", "listing", "show", "founder"];
 
 /**
  * One search for the whole Management Center: tools and settings at once, and matching records as you type. Choosing a
@@ -59,7 +59,7 @@ export function ManagementSearch({ departments, canRestrict }: { departments: re
         <div id="mgmt-search-results" data-testid="mgmt-search-results" className="absolute inset-x-0 top-full z-40 mt-1 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-xl">
           {words.length < 2 ? (
             shortcuts.searches.length === 0
-              ? <p className="px-3 py-3 text-sm text-muted-foreground">Type a username, name, sign-in email, member ID, order number, tracking number or the name of a tool.</p>
+              ? <p className="px-3 py-3 text-sm text-muted-foreground">Type a username, name, sign-in email, member ID, order number, tracking number, case ID or the name of a tool.</p>
               : <><p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Recent searches</p>
                 <ul>{shortcuts.searches.map((s) => <li key={s}><button type="button" className={`${row} flex w-full items-center gap-2 text-left`} onClick={() => setText(s)}><Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{s}</span></button></li>)}</ul></>
           ) : (
@@ -77,6 +77,8 @@ export function ManagementSearch({ departments, canRestrict }: { departments: re
                       {h.kind === "member" && (
                         <div className="flex flex-wrap gap-2 px-3 pb-2 pl-10">
                           <Link to="/admin" search={{ tab: "mod_users", member: h.id } as never} onClick={chosen} className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary">Management profile</Link>
+                          {h.username && <Link to="/admin" search={{ tab: "support", member: h.username } as never} onClick={chosen} className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary">Support tickets</Link>}
+                          {h.username && h.seller && canRestrict && <Link to="/admin" search={{ tab: "seller_badges", member: h.username } as never} onClick={chosen} className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary">Seller badges</Link>}
                           {h.username && <Link to="/@{$username}" params={{ username: h.username }} onClick={chosen} className="inline-flex min-h-9 items-center rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary">Public profile</Link>}
                           {canRestrict && <Link to="/admin" search={{ tab: "suspensions", member: h.id } as never} onClick={chosen} className="inline-flex min-h-9 items-center rounded-lg border border-destructive/50 px-3 text-xs font-semibold text-destructive hover:bg-destructive/10">Suspend account…</Link>}
                         </div>

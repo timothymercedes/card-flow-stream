@@ -1,0 +1,53 @@
+PASS sql  before: the two bidding steps in the rehearsal are byte-for-byte the ones live today
+psql:schema.sql:10: NOTICE:  constraint "personal_social_links_shape" of relation "personal_social_identities" does not exist, skipping
+psql:schema.sql:79: NOTICE:  trigger "trg_live_bids_broadcast_guard" for relation "public.live_bids" does not exist, skipping
+PASS sql  every existing step, rule, trigger and table permission is unchanged
+PASS sql  existing bids, shows, saved preferences and identities are untouched
+psql:schema.sql:9: NOTICE:  column "social_links" of relation "personal_social_identities" already exists, skipping
+psql:schema.sql:27: NOTICE:  relation "live_broadcast_health" already exists, skipping
+PASS sql  applying the change a second time is harmless
+PASS sql  guests cannot report a broadcast
+PASS sql  browsers cannot read or write the broadcast register
+PASS nobody reported: bidding works as before -> true
+PASS a viewer cannot report the host's broadcast down -> ERROR: Only the host can report this show's broadcast
+PASS a guest cannot report at all -> ERROR: permission denied for function report_broadcast_health
+PASS after the viewer's attempt bidding still works -> true
+PASS an unknown state is refused -> ERROR: Unknown broadcast state
+PASS host reports the broadcast up -> up
+PASS up: bidding works -> true
+PASS host reports the broadcast down -> down
+PASS down: a new bid is refused with the pause message -> ERROR: Bidding is paused while the host's video reconnects. Earlier bids are safe.
+PASS down: the refused bid was not recorded -> 0
+PASS down: the standing bid and bidder are unchanged -> 40 cccccccc-0000-4000-8000-0000000000cc
+PASS down: all four earlier bids are still recorded -> 4
+PASS down: members can see that bidding is paused -> true
+PASS down: another host's show is not paused -> true
+PASS a second down report keeps the first interruption time -> true
+PASS host reports up again -> up
+PASS up again: bidding resumes -> true
+PASS up again: the interruption time is cleared -> none
+PASS silent for 59 seconds: still open -> true
+PASS host device silent for over a minute: bids are refused -> ERROR: Bidding is paused while the host's video reconnects. Earlier bids are safe.
+PASS outside encoder: host marks the show untracked -> untracked
+PASS outside encoder: never paused, however old the report -> true
+PASS members cannot read the register -> ERROR: permission denied for table live_broadcast_health
+PASS members cannot write the register -> ERROR: permission denied for table live_broadcast_health
+PASS members cannot mark another show down by writing the register -> ERROR: permission denied for table live_broadcast_health
+PASS host reports down for the switch-off check -> down
+PASS existing identity starts with no links -> []
+PASS owner saves links -> 1
+PASS another member cannot change them -> 0
+PASS another member cannot read them from the table -> 0
+PASS more than eight links are refused -> ERROR: new row for relation "personal_social_identities" violates check constraint "personal_social_links_shap
+PASS a value that is not a list is refused -> ERROR: new row for relation "personal_social_identities" violates check constraint "personal_social_links_shap
+PASS a member keeps Management shortcuts with their own account -> 1
+PASS nobody can keep them under another account -> ERROR: new row violates row-level security policy for table "member_synced_state"
+PASS another member cannot read them -> 0
+PASS an unknown kind is still refused -> ERROR: new row for relation "member_synced_state" violates check constraint "member_synced_state_kind"
+PASS the earlier saved preference is untouched -> {"a": 1}
+PASS 37 exact database assertions
+PASS sql  switch-off: no record removed
+PASS sql  switch-off: bids, shows, preferences and identities untouched
+PASS switch-off: a bid goes through while the broadcast is marked down -> true
+PASS switched back on: bids are refused again -> ERROR: Bidding is paused while the host's video reconnects. Earlier bids are safe.
+ALL PASS

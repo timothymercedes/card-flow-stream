@@ -83,6 +83,7 @@ import { CardScanner } from "@/components/CardScanner";
 import { CardSpotlight } from "@/components/CardSpotlight";
 import { type HlsVideoMetrics } from "@/components/HlsPlayer";
 import { LivePlayer } from "@/components/LivePlayer";
+import { broadcastReport, shouldSendReport, type BroadcastInput, type BroadcastReport } from "@/lib/broadcastHealth";
 import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency";
 import {
   SHIPPING_PRESETS,
@@ -1520,6 +1521,28 @@ function LiveDetail() {
     storageKey: id,
   });
   const terminateSession = useServerFn(endLiveSession);
+  // The host's device tells the server whether its broadcast is reaching viewers. While it is confirmed down the
+  // server refuses new bids (existing bids, rounds and orders stand). Viewers never report, so one viewer's own
+  // connection problem cannot pause the show.
+  const broadcastInput = useRef<BroadcastInput | null>(null);
+  broadcastInput.current = { isHost: !!isSeller, showLive: stream?.status === "live", sellsItems: stream?.mode !== "show_off" && stream?.stream_type !== "show_off", externalEncoder: !!isSeller && usingObs, browserBroadcast: usingCompositor, publishState: hostStudio.publishState, reconnectingForMs: 0 };
+  useEffect(() => {
+    if (!isSeller) return;
+    let last: BroadcastReport | null = null, lastAt = 0, since: number | null = null;
+    const tick = () => {
+      const input = broadcastInput.current;
+      if (!input) return;
+      since = input.publishState === "reconnecting" ? since ?? Date.now() : null;
+      const report = broadcastReport({ ...input, reconnectingForMs: since ? Date.now() - since : 0 });
+      if (!report) { last = null; return; }
+      if (!shouldSendReport(report, last, Date.now() - lastAt)) return;
+      last = report; lastAt = Date.now();
+      void supabase.rpc("report_broadcast_health" as any, { _stream_id: id, _state: report }).then(({ error }) => { if (error) last = null; });
+    };
+    tick();
+    const timer = setInterval(tick, 2000);
+    return () => clearInterval(timer);
+  }, [isSeller, id]);
   const activateObs = useServerFn(activateOwnObsStream);
   const [activatingObs, setActivatingObs] = useState(false);
   // OBS sale shows: the page cannot take item photos or sale clips, so the host must acknowledge that before selling.
@@ -4452,7 +4475,7 @@ function LiveDetail() {
       {/* Host broadcast notices: said plainly, never hidden, and they clear by themselves. */}
       {isSeller && usingCompositor && !ended && !paused && (hostStudio.publishState === "reconnecting" || hostStudio.lostSourceIds.length > 0 || hostStudio.cameraPaused) && (
         <div role="alert" className="absolute left-1/2 top-24 z-[60] w-[min(92vw,30rem)] -translate-x-1/2 rounded-2xl border border-amber-400/50 bg-black/85 p-3 text-xs text-white shadow-2xl backdrop-blur">
-          {hostStudio.publishState === "reconnecting" && <p><strong>Your broadcast lost its connection.</strong> Reconnecting automatically — keep this page open. Bids, orders and chat are safe, and the round timer keeps running.</p>}
+          {hostStudio.publishState === "reconnecting" && <p><strong>Your broadcast lost its connection.</strong> Reconnecting automatically — keep this page open. New bids are paused until your video is back. Earlier bids, orders and chat are safe, and the round timer keeps running.</p>}
           {hostStudio.lostSourceIds.length > 0 && <p className="mt-1"><strong>A camera or microphone stopped.</strong> Check the cable or close other apps using it; it comes back by itself as soon as the device is available.</p>}
           {hostStudio.cameraPaused && <p className="mt-1 flex flex-wrap items-center gap-2"><span><strong>Camera paused.</strong> Viewers see a “Camera paused” screen; the show, chat and bidding continue.</span><button type="button" onClick={() => hostStudio.setCameraPaused(false)} className="rounded-full bg-primary px-3 py-1 font-bold text-primary-foreground">Resume camera</button></p>}
         </div>

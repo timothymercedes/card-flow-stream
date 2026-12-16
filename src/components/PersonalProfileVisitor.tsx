@@ -1,3 +1,4 @@
+import { ProfileSocialLinks } from '@/components/ProfileSocialLinks';
 import { personalLookProps } from '@/lib/personalAppearance';
 import { PostTime } from "@/components/PageKit";
 import { AutoLoadMore } from "@/components/AutoLoadMore";
@@ -94,7 +95,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
       <div className="personal-identity">
         <div className="personal-portrait">{avatar ? <VisitorMedia id={avatar.id} kind="image" viewer={viewer} /> : extras?.avatar_url ? <AvatarLightbox src={extras.avatar_url} username={identity.username} sizeClass="h-full w-full" className="rounded-[inherit]" /> : <span>{identity.display_name.slice(0, 1)}</span>}</div>
         <div className="personal-name"><h1>{identity.display_name}<em>.</em></h1><p>@{identity.username}</p><ProfileBadges userId={extras?.profile_id} className="mt-2" /></div>
-        <p className="personal-bio">{identity.bio}</p>
+        <p className="personal-bio">{identity.bio}</p><ProfileSocialLinks links={identity.social_links} className="mt-2" />
         {extras && <div className="personal-stories"><StoryRail userId={extras.profile_id} /><StoryHighlights userId={extras.profile_id} /></div>}
         {extras ? <ProfileFollowCounts userId={extras.profile_id} followers={followerCount} following={extras.following} /> : <div className="personal-counts"><span><strong>—</strong> Followers</span><span><strong>—</strong> Following</span></div>}
         <div className="personal-identity-actions">

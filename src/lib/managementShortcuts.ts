@@ -1,6 +1,6 @@
 // Quick Access shortcuts, recently visited tools and recent searches of the Management Center (pure, client-safe).
-// They are personal conveniences kept on the staff member's device; they never grant access: a shortcut to a tool the
-// role is not offered is simply not shown.
+// They are personal conveniences kept on the staff member's device and with their own account, so they follow them to
+// every device; they never grant access: a shortcut to a tool the role is not offered is simply not shown.
 export const MAX_PINS = 12, MAX_RECENT_TOOLS = 8, MAX_RECENT_SEARCHES = 8;
 export type MgmtShortcuts = { pins: string[]; recent: string[]; searches: string[] };
 export const EMPTY_SHORTCUTS: MgmtShortcuts = { pins: [], recent: [], searches: [] };
@@ -34,6 +34,10 @@ export function rememberSearch(s: MgmtShortcuts, words: string): MgmtShortcuts {
 /** What was typed, without accidental spaces around it or doubled inside it. */
 export const cleanSearch = (raw: string) => raw.replace(/\s+/g, " ").trim().slice(0, 100);
 export type SearchShape = { text: string; uuid: string | null; email: string | null; order: string | null; handle: string | null };
+/** A payment provider reference (payment, charge, transfer, bank payout or refund), or null. Owner-only searches use it. */
+export const paymentReference = (raw: string): string | null => { const t = cleanSearch(raw); return /^(pi|ch|py|tr|po|re)_[A-Za-z0-9]{8,80}$/.test(t) ? t : null; };
+/** A reference shown in results with its middle hidden, so a result list never displays a whole provider reference. */
+export const maskReference = (ref: string) => (ref.length <= 12 ? ref : `${ref.slice(0, 6)}…${ref.slice(-4)}`);
 /** Recognises what a search looks like, so one box can find a member, an order, a tracking number or a reference. */
 export function searchShape(raw: string): SearchShape {
   const text = cleanSearch(raw);
@@ -47,9 +51,9 @@ export function searchShape(raw: string): SearchShape {
 
 /** One record found by the Management Center search, with the place it opens. */
 export type MgmtHit = {
-  kind: "member" | "order" | "ticket" | "report" | "listing" | "show" | "founder";
+  kind: "member" | "order" | "transaction" | "withdrawal" | "ticket" | "report" | "listing" | "show" | "founder";
   id: string; title: string; detail: string;
   /** Where the record opens. */
   to: string; search?: Record<string, string>; params?: Record<string, string>;
-  username?: string; staffRole?: string; restricted?: boolean;
+  username?: string; staffRole?: string; restricted?: boolean; seller?: boolean;
 };

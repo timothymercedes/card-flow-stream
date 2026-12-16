@@ -9,6 +9,7 @@ import { normalizedPhotoVisibility } from './personalPhotoPrivacy';
 import { PHOTO_POST_DELETE_MESSAGE, POST_PHOTO_BUCKET } from './personalPostPhoto';
 import { notInDatabase, removePersonalPost, removePostPhoto } from './personalPostRemoval.server';
 import { normalizePageWallpaper, wallpaperUploadPrefix } from './pageWallpaper';
+import { MAX_PERSONAL_LINKS, normalizePersonalLinks } from './personalSocialLinks';
 
 // Every handler repeats this guard inside the server boundary. Acceptance alone
 // cannot activate this owner candidate against a hosted/shared production backend.
@@ -28,7 +29,7 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     const communityRead = import('./communityProfilePosts.server').then(m => m.loadCommunityPostsFor(supabase as never, userId));
     communityRead.catch(() => {});
     const [identityResult, profileResult, postsRes, mediaRes, cardsRes, legacyPhotosRes, feedPostsRes, wallpaperRes, appearanceRes] = await Promise.all([
-      supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience').eq('user_id', userId).maybeSingle(),
+      supabase.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience,social_links').eq('user_id', userId).maybeSingle(),
       supabase.from('profiles').select('username').eq('id', userId).maybeSingle(),
       supabase.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(100),
       supabase.from('personal_social_media').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(500),
@@ -42,7 +43,8 @@ export const loadPersonalCandidate = createServerFn({ method: 'POST' }).middlewa
     if (profileResult.error) throw new Error(profileResult.error.message);
     const platformName = (profileResult.data?.username ?? '').toLowerCase();
     // Fallback: first visit before any social identity row exists. Safe fields only; privacy defaults to Only Me.
-    const identity = identityResult.data ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me', activity_audience: 'public' } : null);
+    const identityRow = identityResult.data ? { ...identityResult.data, social_links: normalizePersonalLinks(identityResult.data.social_links) } : null;
+    const identity = identityRow ?? (profileResult.data ? { user_id: userId, username: platformName.replace(/[^a-z0-9_.]/g, '').slice(0, 40), display_name: (profileResult.data.username || 'Collector').slice(0, 100), bio: '', audience: 'only_me', activity_audience: 'public', social_links: normalizePersonalLinks([]) } : null);
     const requested = data.username?.replace(/^@/, '').toLowerCase();
     const ownsRequested = !requested || requested === identity?.username?.toLowerCase() || (!!platformName && requested === platformName);
     if (!ownsRequested) return { unavailable: true as const, look: null, designUnavailable: false, identity: null, posts: [], media: [], comments: [], reactions: [], cards: [], legacyPhotos: [], legacyPhotosUnavailable: false, feedPostsUnavailable: false, feedPosts: [] as { id: string; image_url: string | null; caption: string | null; created_at: string; visibility: string; allow_comments: boolean }[], communityPosts: [] as { id: string; body: string; image_url: string | null; created_at: string; community: { name: string; slug: string } }[] };
@@ -87,6 +89,19 @@ export const savePersonalIdentity = createServerFn({ method: 'POST' }).middlewar
     const saved = checked(await context.supabase.from('personal_social_identities').select('username,display_name,bio,audience').eq('user_id', context.userId).single());
     if (saved.username !== data.username || saved.display_name !== data.display_name || saved.bio !== data.bio || saved.audience !== data.audience) throw new Error('Saved identity could not be verified.');
     return saved;
+  });
+/** The member's own social links. Every address is checked again here, saved, then read back before success is reported. */
+export const savePersonalSocialLinks = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator(input => z.object({ links: z.array(z.object({ platform: z.string().max(20), url: z.string().max(300) })).max(MAX_PERSONAL_LINKS) }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (!context.userId) throw new Error('Sign in to edit your own profile.');
+    const links = normalizePersonalLinks(data.links);
+    if (links.length !== data.links.length) throw new Error('One of those links is not an address on that network. Nothing was saved.');
+    const saved = await context.supabase.from('personal_social_identities').update({ social_links: links }).eq('user_id', context.userId).select('social_links').maybeSingle();
+    if (saved.error) throw new Error('Your links could not be saved. Please try again.');
+    if (!saved.data) throw new Error('Save your profile name first, then add your links.');
+    if (JSON.stringify(normalizePersonalLinks(saved.data.social_links)) !== JSON.stringify(links)) throw new Error('Your links could not be confirmed as saved. Please try again.');
+    return { links };
   });
 export const savePersonalPost = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => candidateMediaPost.parse(input))
   .handler(async ({ data, context }) => {

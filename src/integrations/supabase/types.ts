@@ -7999,6 +7999,42 @@ export type Database = {
           },
         ]
       }
+      live_broadcast_health: {
+        Row: {
+          down_since: string | null
+          heartbeat_at: string
+          host_id: string
+          state: string
+          stream_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          down_since?: string | null
+          heartbeat_at?: string
+          host_id: string
+          state: string
+          stream_id: string
+          updated_at?: string
+        }
+        Update: {
+          down_since?: string | null
+          heartbeat_at?: string
+          host_id?: string
+          state?: string
+          stream_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_broadcast_health_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: true
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       live_capture_settings: {
         Row: {
           capture_phrase: string
@@ -11251,6 +11287,7 @@ export type Database = {
           bio: string
           created_at: string
           display_name: string
+          social_links: NonNullable<Json>
           user_id: string
           username: string
         }
@@ -11261,6 +11298,7 @@ export type Database = {
           bio?: string
           created_at?: string
           display_name: string
+          social_links?: NonNullable<Json>
           user_id: string
           username: string
         }
@@ -11270,6 +11308,7 @@ export type Database = {
           bio?: string
           created_at?: string
           display_name?: string
+          social_links?: NonNullable<Json>
           user_id?: string
           username?: string
         }
@@ -22127,6 +22166,7 @@ export type Database = {
         Returns: boolean
       }
       listing_units_free: { Args: { _listing_id: string }; Returns: number }
+      live_bidding_paused: { Args: { _stream_id: string }; Returns: boolean }
       live_checkout_bid_refusal: {
         Args: { _stream_id: string; _user_id: string }
         Returns: string
@@ -23698,6 +23738,10 @@ export type Database = {
       reply_to_story: {
         Args: { _message: string; _story_id: string }
         Returns: undefined
+      }
+      report_broadcast_health: {
+        Args: { _state: string; _stream_id: string }
+        Returns: Json
       }
       report_message: {
         Args: {

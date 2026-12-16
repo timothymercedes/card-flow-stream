@@ -85,6 +85,8 @@ export const Route = createFileRoute("/admin")({
     filter: z.string().optional(),
     member: z.string().optional(),
     q: z.string().optional(),
+    ticket: z.string().optional(),
+    report: z.string().optional(),
   })),
   component: AdminLayout,
 });
@@ -546,7 +548,7 @@ function Admin() {
           );
         })()}
 
-        {can(tab) && tab === "support" && <SupportInbox canModerate={isAdmin || myRoles.includes("moderator")} />}
+        {can(tab) && tab === "support" && <SupportInbox key={`${search.ticket ?? ""}|${search.member ?? ""}`} canModerate={isAdmin || myRoles.includes("moderator")} {...(search.ticket ? { initialTicket: search.ticket } : {})} {...(search.member ? { initialMember: search.member } : {})} />}
 
         {can(tab) && tab === "lookup" && <OrderLookup key={search.q ?? ""} {...(search.q ? { initial: search.q } : {})} />}
 
@@ -797,12 +799,12 @@ function Admin() {
         {tab === "beta" && isAdmin && <BetaInvitesAdmin />}
         {tab === "revenue" && isOwner && <PlatformRevenueAdmin />}
         {tab === "private_access" && isOwner && <StaffPrivateAccessLog />}
-        {tab === "seller_badges" && (isOwner || isAdmin) && <SellerBadgesAdmin />}
+        {tab === "seller_badges" && (isOwner || isAdmin) && <SellerBadgesAdmin key={search.member ?? ""} {...(search.member ? { initialSeller: search.member } : {})} />}
         {tab === "vip" && isAdmin && <AdminVipQueue />}
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
         {tab === "fraud_security" && isAdmin && <FraudSecurityCenter />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch key={search.member ?? ""} {...(search.member ? { initialId: search.member } : {})} />}
-        {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue />}
+        {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue key={search.report ?? ""} {...(search.report ? { initialReport: search.report } : {})} />}
         {tab === "mod_disputes" && isAdmin && <><AdminAppealsQueue /><AdminDisputesQueue /></>}
         {tab === "evidence" && isAdmin && <AdminEvidenceQueue />}
         {tab === "mod_audit" && isAdmin && <AdminAuditLog />}

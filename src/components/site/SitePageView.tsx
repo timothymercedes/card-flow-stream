@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
 import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE, LIVE_BUYER_PAID_TRANSACTIONS, LIVE_PLATFORM_FEE_CAP_CENTS, LIVE_PLATFORM_FEE_RATE, MARKETPLACE_BUYER_FEE_CENTS, VIP_THRESHOLD_CENTS } from "@/lib/feePolicy";
+import { CookieDetails } from "./CookieDetails";
 import { PAGE_ACTIONS, pageBlocks, type SiteContent } from "@/lib/siteContent";
 
 const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
@@ -51,7 +52,7 @@ export function SitePageView({ slug, content, preview }: { slug: string; content
       {slug === "contact-us" && (
         <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm"><Mail className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /><span className="min-w-0">{tx("Email")}: {preview ? <strong>{content.contact.supportEmail}</strong> : <a href={`mailto:${content.contact.supportEmail}`} className="font-semibold text-primary underline">{content.contact.supportEmail}</a>}</span></p>
       )}
-      {slug === "cookie-preferences" && <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{tx("PullBid Live currently uses only the storage needed to keep you signed in, remember your settings and protect your account. There are no optional advertising cookies to switch off.")}</p>}
+      {slug === "cookie-preferences" && <CookieDetails />}
       {actions.length > 0 && (
         <div className="flex flex-wrap gap-3 pt-1">
           {actions.map((a, i) => preview

@@ -4,6 +4,7 @@ import { activityKey, normalizeHistory } from "@/lib/activityHistory";
 import type { SyncKind } from "@/lib/accountSync";
 import { homeLayoutStorageKey, normalizeHomeLayout } from "@/lib/homeLayout";
 import { navLayoutStorageKey, normalizeNavLayout } from "@/lib/navLayout";
+import { normalizeShortcuts, shortcutsKey } from "@/lib/managementShortcuts";
 import { normalizeSavedCollections } from "@/lib/savedCenter";
 import { cleanRecent, recentSearchKey } from "@/lib/smartSearch";
 import { APPEARANCE_CHANGED, appearanceStorageKey, normalizeAppearance } from "@/lib/siteAppearance";
@@ -29,6 +30,8 @@ export const SYNC_STORES: SyncStore[] = [
   single("saved_collections", SAVED_COLLECTIONS_CHANGED, savedCollectionsKey, normalizeSavedCollections),
   single("appearance", APPEARANCE_CHANGED, appearanceStorageKey, normalizeAppearance),
   single("activity", "pb:activity-history-changed", activityKey, normalizeHistory),
+  // Management Center Quick Access, recent tools and recent searches: a staff member's own, on every device they sign in on.
+  single("mgmt_shortcuts", "pb:mgmt-shortcuts-changed", shortcutsKey, normalizeShortcuts),
   { kind: "recent_searches", event: "pb:recent-searches-changed", keys: () => [recentSearchKey("global"), recentSearchKey("market")], normalize: (values) => [cleanRecent(values[0]), cleanRecent(values[1])] },
 ];
 
