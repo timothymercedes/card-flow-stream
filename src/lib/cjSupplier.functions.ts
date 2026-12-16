@@ -15,6 +15,19 @@ async function assertAdmin(db: Db, uid: string) {
   const { data } = await db.rpc("is_bazaar_admin", { _uid: uid });
   if (!data) throw new Error("Admins only.");
 }
+/**
+ * Every step that spends the company's CJ account allowance: an Owner or Admin whose account is in good standing
+ * and whose personal staff code is unlocked for this sign-in. A stolen or left-open session alone is not enough.
+ */
+async function assertCJOperator(db: Db, uid: string) {
+  await assertAdmin(db, uid);
+  const active = await db.rpc("security_actor_active");
+  if (active.error || active.data !== true) throw new Error("Your staff access is not active.");
+  const { assertStaffCodeUnlocked } = await import("./staffCode.server");
+  await assertStaffCodeUnlocked(db);
+}
+/** CJ product IDs are letters, digits and hyphens only; anything else is refused before CJ is contacted. */
+const CJ_PRODUCT_ID = z.string().trim().regex(/^[A-Za-z0-9-]{6,64}$/, "That is not a CJ product ID.");
 async function adapter() {
   const { createCJAdapterFromEnv } = await import("@/lib/suppliers/cjAdapter.server");
   return createCJAdapterFromEnv();
@@ -45,7 +58,7 @@ export const getCJStatus = createServerFn({ method: "POST" }).middleware([requir
 
 /** Real sign-in + refresh-token exchange against CJ. Reports pass/fail only, never token values. */
 export const testCJConnection = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  await assertAdmin(context.supabase, context.userId);
+  await assertCJOperator(context.supabase, context.userId);
   if (!process.env.CJ_API_KEY) return { ok: false, loggedIn: false, refreshed: false, message: "No CJ API key has been added." };
   let loggedIn = false;
   try {
@@ -59,15 +72,19 @@ export const testCJConnection = createServerFn({ method: "POST" }).middleware([r
 export const searchCJProducts = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ keyword: z.string().max(200).optional(), pid: z.string().max(80).optional(), categoryId: z.string().max(80).optional(), page: z.number().int().min(1).max(500).default(1) }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertCJOperator(context.supabase, context.userId);
+    // Typed by a person, so a malformed ID gets a plain answer instead of an error; either way CJ is never asked.
+    const pid = data.pid?.trim() ?? "", categoryId = data.categoryId?.trim() ?? "";
+    if (pid && !CJ_PRODUCT_ID.safeParse(pid).success) return { error: "That is not a CJ product ID. Use letters, digits and hyphens only.", total: 0, items: [] };
+    if (categoryId && !CJ_PRODUCT_ID.safeParse(categoryId).success) return { error: "That is not a CJ category ID. Use letters, digits and hyphens only.", total: 0, items: [] };
     try {
       const cj = await adapter();
-      if (data.pid?.trim()) {
-        const d = await cj.getProductDetail(data.pid.trim());
+      if (pid) {
+        const d = await cj.getProductDetail(pid);
         return { error: null, total: 1, items: [{ ref: d.ref, title: d.title, imageUrl: d.images[0] ?? null, costCents: d.variants.length ? Math.min(...d.variants.map((v) => v.costCents)) : null, categoryName: d.categoryName }] };
       }
-      if (!data.keyword?.trim() && !data.categoryId?.trim()) return { error: "Enter a keyword, CJ product ID or category ID.", total: 0, items: [] };
-      const r = await cj.searchProducts({ keyword: data.keyword, categoryId: data.categoryId || undefined, page: data.page, pageSize: 20 });
+      if (!data.keyword?.trim() && !categoryId) return { error: "Enter a keyword, CJ product ID or category ID.", total: 0, items: [] };
+      const r = await cj.searchProducts({ keyword: data.keyword, categoryId: categoryId || undefined, page: data.page, pageSize: 20 });
       return { error: null, ...r };
     } catch (e) { return { error: friendly(e), total: 0, items: [] }; }
   });
@@ -95,18 +112,18 @@ async function loadDetail(db: Db, pid: string, quoteVids?: Set<string>) {
 }
 
 export const getCJProductDetail = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ pid: z.string().min(1).max(80) }).parse(i))
+  .inputValidator((i: unknown) => z.object({ pid: CJ_PRODUCT_ID }).parse(i))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertCJOperator(context.supabase, context.userId);
     try { return { error: null, product: await loadDetail(context.supabase, data.pid) }; }
     catch (e) { return { error: friendly(e), product: null }; }
   });
 
 export const importCJProduct = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ pid: z.string().min(1).max(80), vids: z.array(z.string().min(1).max(80)).min(1).max(40), title: z.string().trim().min(2).max(160), description: z.string().max(5000).optional(), department: z.string().max(60).nullable().optional() }).parse(i))
+  .inputValidator((i: unknown) => z.object({ pid: CJ_PRODUCT_ID, vids: z.array(z.string().min(1).max(80)).min(1).max(40), title: z.string().trim().min(2).max(160), description: z.string().max(5000).optional(), department: z.string().max(60).nullable().optional() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    await assertAdmin(db, context.userId);
+    await assertCJOperator(db, context.userId);
     try {
       // Re-fetch from CJ on the server: never trust browser-supplied costs, stock or prices.
       const p = await loadDetail(db, data.pid, new Set(data.vids)); // quote every selected option individually
@@ -152,7 +169,7 @@ export const recheckCJProduct = createServerFn({ method: "POST" }).middleware([r
   .inputValidator((i: unknown) => z.object({ productId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    await assertAdmin(db, context.userId);
+    await assertCJOperator(db, context.userId);
     try {
       const { recheckOutcome } = await import("@/lib/suppliers/cjImport");
       const { data: links, error } = await db.from("bazaar_supplier_product_links").select("id, variant_id, supplier_item_ref, supplier_sku, supplier_cost_cents, review_status, bazaar_suppliers!inner(kind)").eq("product_id", data.productId).eq("bazaar_suppliers.kind", "cj");

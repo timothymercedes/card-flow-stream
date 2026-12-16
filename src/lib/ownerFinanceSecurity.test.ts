@@ -3,6 +3,9 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   const builder = { middleware: () => builder, inputValidator: () => builder, handler: (fn: unknown) => fn }; return builder;
 } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+// The confirmed-Owner order read uses the server client (members hold no direct read of address columns).
+const server: { db: unknown } = { db: null };
+vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { return server.db; } }));
 import { getOrdersAuditFn } from "./owner-finance.functions";
 const handler = getOrdersAuditFn as unknown as (input: unknown) => Promise<{ rows: unknown[] }>;
 function fixture(owner = true, active = true) {
@@ -20,7 +23,7 @@ function fixture(owner = true, active = true) {
         then: (resolve: any) => Promise.resolve({ data: table === 'user_roles' ? (owner ? [{ role: 'owner' }] : [{ role: 'admin' }]) : [], error: null }).then(resolve),
       }; return q;
     },
-  }; return { db, bounds };
+  }; server.db = db; return { db, bounds };
 }
 describe("owner audit handler — mocks only", () => {
   it("denies unrelated/admin callers and disabled owners", async () => {

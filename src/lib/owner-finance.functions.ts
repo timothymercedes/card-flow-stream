@@ -256,7 +256,10 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
     const active = await supabase.rpc("security_actor_active" as any);
     if (active.error || active.data !== true) throw new Error("Owner account is not active.");
     const { since, until } = auditRange(data);
-    let q = supabase
+    // The Owner may always see order addresses, but members hold no direct read of those columns
+    // (column lock), so this confirmed-Owner read uses the server client.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin
       .from("orders")
       .select(
         "id,order_number,title,amount,shipping_amount,commission_rate,commission_amount,seller_payout_amount,refunded_amount,payment_status,status,seller_id,buyer_id,stream_id,stripe_charge_id,stripe_payment_intent_id,tracking_number,carrier,ship_name,ship_city,ship_state,created_at,paid_at,refunded_at,shipment_verified_at",

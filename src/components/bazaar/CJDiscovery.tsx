@@ -47,12 +47,14 @@ export function CJDiscovery() {
     if (isDemo) { setResults({ items: DEMO_ITEMS, total: DEMO_ITEMS.length }); return; }
     setSearching(true); setPage(p);
     try { const r = await searchFn({ data: { keyword: q.keyword || undefined, pid: q.pid || undefined, categoryId: q.categoryId || undefined, page: p } }); if (r.error) toast.error(r.error); setResults({ items: r.items, total: r.total }); }
+    catch (e) { toast.error(e instanceof Error && e.message.length < 120 ? e.message : "The search could not run."); }
     finally { setSearching(false); }
   }
   async function open(ref: string) {
     if (isDemo) { setDetail(DEMO_DETAIL); return; }
     setLoadingPid(ref);
     try { const r = await detailFn({ data: { pid: ref } }); if (r.error || !r.product) toast.error(r.error ?? "Couldn't load product"); else setDetail(r.product); }
+    catch (e) { toast.error(e instanceof Error && e.message.length < 120 ? e.message : "Couldn't load product"); }
     finally { setLoadingPid(null); }
   }
 

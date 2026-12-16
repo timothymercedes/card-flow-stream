@@ -1,4 +1,7 @@
-# Buyer address privacy on orders (candidate, NOT applied — needs the owner's explicit approval)
+# Buyer address privacy on orders — APPLIED LIVE (Dec 16 2026, migration 0243, Owner request)
+
+The column lock is on: members cannot read ship_name, ship_address, ship_city, ship_zip or label_purchase_started_at from orders.
+Switch back with `SELECT public.order_address_lock_release();` (nothing is deleted either way).
 
 Scan item "Any signed-in seller can see cancelled buyers' shipping addresses", plus the owner's Dec 5 2026 request
 to cover orders that were never paid.
