@@ -1,4 +1,5 @@
 import { StorageImage } from '@/components/StorageMedia';
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -35,7 +36,7 @@ export function TeamDirectory({ rows, state, viewer, suspendedIds, onChanged, on
   const ids = staff.map((m) => m.userId).join(',');
   const pictures = useQuery({
     queryKey: ['team-pictures', ids], enabled: !!ids, staleTime: 300_000,
-    queryFn: async () => { const { data } = await supabase.from('profiles').select('id, avatar_url').in('id', ids.split(',')); return new Map((data ?? []).map((p) => [p.id, p.avatar_url])); },
+    queryFn: async () => { const { data } = await supabase.from('profiles').select('id, avatar_url').setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('id', ids.split(',')); return new Map((data ?? []).map((p) => [p.id, p.avatar_url])); },
   });
   const record = useServerFn(recordStaffRoleChangeFn);
   const [busy, setBusy] = useState(false);
@@ -146,7 +147,7 @@ function AddStaffDialog({ viewer, staff, onClose, onAdd, busy }: { viewer: { id:
     const uname = name.trim().replace(/^@+/, '');
     if (!uname) return toast.error('Enter a username, store name or member ID');
     setLooking(true);
-    const { data } = await supabase.from('profiles').select('id, username, avatar_url').ilike('username', uname).maybeSingle();
+    const { data } = await supabase.from('profiles').select('id, username, avatar_url').setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).ilike('username', uname).maybeSingle();
     setLooking(false);
     if (!data?.username) return toast.error('No member has that username. Pick one from the suggestions.');
     setFound({ id: data.id, username: data.username, avatar_url: data.avatar_url }); setStep(2);

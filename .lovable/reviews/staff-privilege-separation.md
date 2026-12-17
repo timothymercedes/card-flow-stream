@@ -15,3 +15,5 @@ All four roles on the regular site and in the portal, with and without the code;
 - The published site's staff screens do not send the mark yet. If this is applied before the next publication, staff screens on the published site lose member names until you publish. I recommend applying it together with the publication.
 - It removes no record and creates none. Undo: `release-candidates/staff-privilege-separation/rollback.sql`.
 - Not covered: other staff-only records (all orders, disputes, reports, the role list) stay readable from any page while the code is unlocked. That is a larger follow-up.
+- The staff alert count for pending verifications in the top bar reads from regular pages, so after this change it shows only inside the Staff Portal screens.
+- Moderator and Support accounts must each have their personal staff code set up before this is applied, or they cannot open private profiles.

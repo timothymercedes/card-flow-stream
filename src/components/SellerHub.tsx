@@ -689,7 +689,7 @@ export function SellerHub() {
     ["failed", "chargeback"].includes(o.payment_status)
   );
   // Search and sort inside the open tab: item, order number, tracking, buyer username or name.
-  const filteredOrders = sortOrders(tabOrders.filter((o) => orderMatchesSearch(o, orderQuery, [buyerMap[o.buyer_id]?.u, buyerMap[o.buyer_id]?.n, o.carrier])), orderSort);
+  const filteredOrders = sortOrders(tabOrders.filter((o) => orderMatchesSearch(o, orderQuery, [buyerMap[o.buyer_id]?.u, buyerMap[o.buyer_id]?.n, typeof o.buyer_username === "string" ? o.buyer_username : null, o.ship_name, pickupCards.map[o.id]?.counterpart, o.carrier])), orderSort);
 
   const tabListings = listings.filter((l) => {
     const s = l.auction_status || "active";
