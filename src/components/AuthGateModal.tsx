@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { appleSignInOffered } from "@/lib/appleSignIn";
-import { nativeAuthAvailable } from "@/lib/nativeAuth";
+import { isNative, nativePlatform } from "@/lib/capacitor";
 import { safeReturnTo } from "@/lib/returnTo";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ export function AuthGateModal({
   const compact = typeof window !== "undefined" && /^\/(live|shows)\//.test(window.location.pathname);
   // Apple is deferred for the web launch (Owner, Dec 17 2026); the iPhone app keeps it.
   const [appleOffered, setAppleOffered] = useState(false);
-  useEffect(() => { setAppleOffered(appleSignInOffered(nativeAuthAvailable("apple"))); }, []);
+  useEffect(() => { setAppleOffered(appleSignInOffered(isNative() && nativePlatform() === "ios")); }, []);
   useEffect(() => {
     if (!open || compact) return;
     const prev = document.body.style.overflow;

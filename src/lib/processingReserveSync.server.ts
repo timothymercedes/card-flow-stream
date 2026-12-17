@@ -66,7 +66,9 @@ export async function reserveSyncDeps(): Promise<ReserveSyncDeps> {
   return {
     async orders(sinceIso, limit) {
       const { data, error } = await db.from("orders").select("id,stripe_payment_intent_id,stripe_charge_id,buyer_processing_fee_cents")
-        .not("stripe_charge_id", "is", null).not("paid_at", "is", null).gt("buyer_processing_fee_cents", 0).gte("paid_at", sinceIso)
+        .not("stripe_charge_id", "is", null).not("paid_at", "is", null).gt("buyer_processing_fee_cents", 0)
+        // Paid in the window, or refunded in it: a refund long after the payment must still reach the reserve.
+        .or(`paid_at.gte.${sinceIso.slice(0, 19)}Z,refunded_at.gte.${sinceIso.slice(0, 19)}Z`)
         .order("paid_at", { ascending: false }).order("id", { ascending: true }).limit(limit);
       if (error) throw new Error(error.message);
       return (data ?? []) as ReserveOrder[];

@@ -276,9 +276,18 @@ export async function promotionOverview(adminId: string): Promise<PromotionOverv
   const progress = new Map<string, { promoCents: number; returnedCents: number; delivered: boolean }[]>();
   let progressRead = true;
   try {
-    const usage = await db.from("promotion_order_usage").select("enrollment_id,order_id,promo_cents,returned_cents").eq("status", "applied").order("order_id", { ascending: true }).limit(1000);
-    if (usage.error) throw new Error(usage.error.message);
-    const orderIds = (usage.data ?? []).map((u: any) => u.order_id);
+    const enrollmentIds = (en.data ?? []).map((e: any) => e.id);
+    const rows: any[] = [];
+    for (let from = 0; enrollmentIds.length > 0; from += 1000) {
+      // Complete read or no figure at all: a partial list would show a wrong amount.
+      if (from >= 10_000) throw new Error("too many promotion sales to total here");
+      const page = await db.from("promotion_order_usage").select("enrollment_id,order_id,promo_cents,returned_cents").eq("status", "applied").in("enrollment_id", enrollmentIds).order("order_id", { ascending: true }).range(from, from + 999);
+      if (page.error) throw new Error(page.error.message);
+      rows.push(...(page.data ?? []));
+      if ((page.data ?? []).length < 1000) break;
+    }
+    const usage = { data: rows };
+    const orderIds = rows.map((u: any) => u.order_id);
     const delivered = new Set<string>();
     for (let i = 0; i < orderIds.length; i += 200) {
       const o = await db.from("orders").select("id,delivered_at,carrier_delivered_at").in("id", orderIds.slice(i, i + 200));
