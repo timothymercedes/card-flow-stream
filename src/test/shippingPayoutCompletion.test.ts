@@ -72,3 +72,14 @@ describe("why earnings are held", () => {
     expect(holdInfo("something_new").label).toBe("Payout on hold");
   });
 });
+
+describe("older orders without stored figures", () => {
+  it("a Live sale without a recorded processing figure takes the seller's half of the estimate", () => {
+    const m = sellerOrderMoney({ amount: 100, stream_id: "s1" });
+    expect(m.processing).toBeCloseTo((100 * 0.029 + 0.3) / 2, 5);
+    expect(m.net).toBeCloseTo(100 - 5 - 1.6, 5);
+  });
+  it("reads shipping saved in cents when the dollar field is empty", () => {
+    expect(sellerOrderMoney({ amount: 25, shipping_cents: 500 }).item).toBe(20);
+  });
+});

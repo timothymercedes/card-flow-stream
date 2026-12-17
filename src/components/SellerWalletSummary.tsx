@@ -25,7 +25,7 @@ export function SellerWalletSummary({ onOpenWallet, onOpenHistory }: { onOpenWal
     try { setP(await getPayable({})); setFailed(false); } catch { setFailed(true); }
   }, [getPayable]);
   useEffect(() => { if (user) void load(); }, [user, load]);
-  const withdrawal = useWithdrawalRequest(async (fresh) => { if (fresh) setP(fresh); else await load(); });
+  const withdrawal = useWithdrawalRequest(async (fresh) => { if (fresh) setP(fresh); await load(); });
 
   const inFlight = (p?.in_flight_cents ?? 0) > 0;
   const can = !!p && canRequestWithdrawal({ enabled: p.requests_enabled === true, frozen: !!p.frozen, inFlight, availableCents: p.payable_cents });

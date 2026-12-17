@@ -620,17 +620,18 @@ export function SellerHub() {
     const grossOrders = recent.filter(
       (o) => o.status !== "cancelled" && o.payment_status !== "refunded",
     );
-    const gross = grossOrders.reduce((s, o) => s + Math.max(0, Number(o.amount || 0) - Number(o.shipping_amount || 0)), 0);
-    const commission = grossOrders.reduce((s, o) => s + (o.platform_fee_cents != null ? Number(o.platform_fee_cents) / 100 : Math.max(0, Number(o.amount || 0) - Number(o.shipping_amount || 0)) * Number(o.commission_rate ?? COMMISSION)), 0);
-    const processing = grossOrders.reduce((s, o) => s + Number(o.seller_processing_fee_cents || 0) / 100, 0);
+    // Same order formula as the order cards and Sales & Wallet.
+    const gross = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).item, 0);
+    const commission = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).commission, 0);
+    const processing = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).processing, 0);
     const pending = recent.filter(
       (o) => o.payment_status === "paid" && o.status !== "delivered" && o.status !== "cancelled",
-    ).reduce((s, o) => s + (o.seller_payout_amount != null ? Number(o.seller_payout_amount) : Math.max(0, Number(o.amount || 0) - Number(o.shipping_amount || 0) - (o.platform_fee_cents != null ? Number(o.platform_fee_cents) / 100 : Number(o.amount || 0) * Number(o.commission_rate ?? COMMISSION)) - Number(o.seller_processing_fee_cents || 0) / 100)), 0);
+    ).reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).net, 0);
     const refund = recent.filter((o) => o.payment_status === "refunded")
       .reduce((s, o) => s + Number(o.refunded_amount || o.amount || 0), 0);
     const cancelled = recent.filter((o) => o.status === "cancelled")
       .reduce((s, o) => s + Number(o.amount || 0), 0);
-    const net = grossOrders.reduce((s, o) => s + (o.seller_payout_amount != null ? Number(o.seller_payout_amount) : Math.max(0, Number(o.amount || 0) - Number(o.shipping_amount || 0) - Number(o.platform_fee_cents || 0) / 100 - Number(o.seller_processing_fee_cents || 0) / 100)), 0);
+    const net = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).net, 0);
     return { gross, commission, net, pending, refund, cancelled };
   }, [orders]);
 

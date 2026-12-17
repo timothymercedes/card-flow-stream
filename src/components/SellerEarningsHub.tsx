@@ -15,13 +15,12 @@ import {
 import { csvCell } from "@/lib/csvSafe";
 import { getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
 import { useWithdrawalRequest } from "@/hooks/useWithdrawalRequest";
+import { sellerOrderMoney } from "@/lib/sellerOrderMoney";
 import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
 import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const PLATFORM_FEE = 0.05;
-const PROCESSING_RATE = 0.029;
-const PROCESSING_FIXED = 0.30;
 const PAYOUT_ETA_BIZ_DAYS = "1–2 business days";
 // Days after delivery before an order moves to "Completed" (refund window closed)
 const COMPLETION_WINDOW_DAYS = 14;
@@ -140,28 +139,14 @@ function isArchivedOrder(o: Pick<Order, "status" | "payment_status">) {
 }
 
 function computeBreakdown(o: Order, recoveryByRef: Map<string, number>) {
-  const totalChargedForOrder = Number(o.amount || 0);
-  const shipping = Number(o.shipping_amount ?? 0) || (o.shipping_cents ?? 0) / 100;
-  const gross = Math.max(0, totalChargedForOrder - shipping);
-  const platformFee = o.platform_fee_cents != null
-    ? o.platform_fee_cents / 100
-    : gross * Number(o.commission_rate ?? PLATFORM_FEE);
-  const isLiveSale = !!o.stream_id;
-  const fullProcessingFee = gross > 0 ? gross * PROCESSING_RATE + PROCESSING_FIXED : 0;
-  const processingFee = o.seller_processing_fee_cents != null
-    ? o.seller_processing_fee_cents / 100
-    : isLiveSale ? fullProcessingFee / 2 : 0;
+  // Item, commission, processing and the stored seller amount come from the one shared order formula.
+  const money = sellerOrderMoney(o, PLATFORM_FEE);
+  const { item: gross, shipping, commission: platformFee, processing: processingFee, gapCents } = money;
   const promo = (o.promo_cents ?? 0) / 100;
   const refund = Number(o.refunded_amount ?? 0);
   const recovery = (recoveryByRef.get(o.id) ?? 0) / 100;
   const totalDeductions = platformFee + processingFee + shipping + promo + refund + recovery;
-  const net = o.seller_payout_amount != null
-    ? Math.max(0, Number(o.seller_payout_amount) - refund - recovery)
-    : Math.max(0, gross - platformFee - processingFee - refund - recovery);
-  // Stored seller amount against its own parts (before refunds). Shown when they differ; never corrected here.
-  const gapCents = o.seller_payout_amount != null
-    ? Math.round(gross * 100) - Math.round(platformFee * 100) - Math.round(processingFee * 100) - Math.round(Number(o.seller_payout_amount) * 100)
-    : 0;
+  const net = Math.max(0, money.net - refund - recovery);
   return { gross, platformFee, processingFee, shipping, promo, refund, recovery, totalDeductions, net, gapCents };
 }
 
