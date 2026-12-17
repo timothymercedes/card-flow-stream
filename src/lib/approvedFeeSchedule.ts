@@ -8,7 +8,7 @@
  */
 import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE, LIVE_PLATFORM_FEE_RATE, MARKETPLACE_BUYER_FEE_CENTS, VIP_THRESHOLD_CENTS } from "./feePolicy";
 import { DEFAULT_SURCHARGE_RULES } from "./processingPolicy";
-import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE } from "./introPromotion";
+import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "./introPromotion";
 
 export const FEE_SCHEDULE_VERSION = "2026-12-17.3";
 export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[] = [
@@ -30,6 +30,9 @@ export const APPROVED_FEE_SCHEDULE = {
   buyerPlatformFee: { marketplaceCents: MARKETPLACE_BUYER_FEE_CENTS, liveRate: LIVE_PLATFORM_FEE_RATE },
   cardProcessing: { marketplacePaidBy: "buyer" as const, live: { paymentCounter: null, buyerPaysOn: "permitted_us_credit_card" as const, buyerMaxRate: DEFAULT_SURCHARGE_RULES.maxRate, sellerPaysInStates: DEFAULT_SURCHARGE_RULES.prohibitedStates, fixedAmountPerCombinedPayment: 1 } },
 } as const;
+
+/** The new seller promotion that goes with the seller tiers (Owner, Dec 17 2026). Pages that present the tiers use this; pages that state what is charged today use APPROVED_FEE_SCHEDULE.firstTimeSeller. The two are the same once the tiers are active. */
+export const TIER_PROMOTION = { rate: INTRO_PROMO_RATE_REVISED, days: INTRO_PROMO_DAYS, capCents: INTRO_PROMO_CAP_CENTS } as const;
 
 export const feePct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
 export const feeUsd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: cents % 100 ? 2 : 0 })}`;

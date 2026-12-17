@@ -1,5 +1,11 @@
+import { SELLER_TIERS_ACTIVE } from "./sellerTiers";
+
 /** Introductory seller promotion (pure, client-safe). Not wired into live commission until the owner approves. */
-export const INTRO_PROMO_RATE = 0.03;
+/** The rate enrollments get today, and the rate the Owner set on Dec 17 2026 for enrollments made once the rolling tiers start. */
+export const INTRO_PROMO_RATE_TODAY = 0.03;
+export const INTRO_PROMO_RATE_REVISED = 0.05;
+/** What a new enrollment is charged right now. It changes together with the tiers, because the database default changes in the same package. */
+export const INTRO_PROMO_RATE = SELLER_TIERS_ACTIVE ? INTRO_PROMO_RATE_REVISED : INTRO_PROMO_RATE_TODAY;
 export const INTRO_PROMO_DAYS = 14;
 export const INTRO_PROMO_CAP_CENTS = 300_000; // $3,000
 const DAY_MS = 86_400_000;
@@ -19,7 +25,7 @@ export function promoRemainingCents(e: PromoEnrollment | null, at: Date): number
 }
 
 /**
- * Split one sale: the part inside the remaining allowance is charged 3%; the rest goes to the
+ * Split one sale: the part inside the remaining allowance is charged the promotional rate; the rest goes to the
  * seller's normal commission, which the caller computes (returned as standardCents for that).
  */
 export function splitSaleForPromo(e: PromoEnrollment | null, saleCents: number, at: Date) {

@@ -1,19 +1,21 @@
 import { Check, Clock } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
-import { SELLER_TIERS, STANDARD_RATE_BPS, ratePct } from "@/lib/sellerTiers";
+import { TIER_PROMOTION as P, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { LOWEST_TIER as lowest, PROTECTION_DAYS, STANDARD_RATE_BPS, ratePct } from "@/lib/sellerTiers";
 
-type Row = { feature: string; ours: string; soon?: boolean };
-const VARIES = "Varies by platform";
-const lowest = SELLER_TIERS[SELLER_TIERS.length - 1]!;
+/** `ours` is an English sentence translated at render; `vars` fill its {{…}} and `tier` is a tier name, translated too. */
+type Row = { feature: string; ours: string; vars?: Record<string, string | number>; tier?: string; soon?: boolean };
+export const VARIES = "Varies by platform";
 
 /** What PullBid Live offers, by area. The other column never names a company and never says a feature is missing elsewhere. */
 export const COMPARISON_GROUPS: readonly { title: string; rows: readonly Row[] }[] = [
   { title: "Financial benefits", rows: [
-    { feature: "Starting selling fee", ours: `${ratePct(STANDARD_RATE_BPS)} (Standard)` },
-    { feature: "Lowest regular selling fee", ours: `${ratePct(lowest.rateBps)} (${lowest.name})` },
+    { feature: "Starting selling fee", ours: "{{rate}} ({{tier}})", vars: { rate: ratePct(STANDARD_RATE_BPS) }, tier: "Standard" },
+    { feature: "Lowest regular selling fee", ours: "{{rate}} ({{tier}})", vars: { rate: ratePct(lowest.rateBps) }, tier: lowest.name },
     { feature: "Universal category qualification", ours: "One tier table for every eligible category" },
-    { feature: "First-time seller promotion", ours: `${feePct(S.firstTimeSeller.rate)} for ${S.firstTimeSeller.days} days or ${feeUsd(S.firstTimeSeller.capCents)} in delivered sales, whichever comes first` },
+    { feature: "First-time seller promotion", ours: "{{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first", vars: { rate: feePct(P.rate), days: P.days, cap: feeUsd(P.capCents) } },
+    { feature: "Selling rate protection", ours: "A tier you reach keeps its rate for {{days}} days", vars: { days: PROTECTION_DAYS } },
+    { feature: "Automatic tier upgrades", ours: "Unlocked the moment you reach a threshold, with no application" },
     { feature: "Combined Marketplace and Live sales qualification", ours: "Counted together toward your tier" },
     { feature: "Smart Checkout", ours: "Several Live wins paid together in one payment" },
     { feature: "Seller processing costs", ours: "Card processing is a separate line from the selling fee. Final terms are subject to compliance approval." },
@@ -57,7 +59,7 @@ export function PlatformComparison({ groups }: { groups?: readonly string[] }) {
                 <span className="font-semibold">{tx(r.feature)}</span>
                 <span className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-white/90">
                   {r.soon ? <Clock className="mt-0.5 h-4 w-4 text-white/60" aria-hidden="true" /> : <Check className="mt-0.5 h-4 w-4 text-gold" aria-hidden="true" />}
-                  <span>{tx(r.ours)}{r.soon && <span className="sr-only"> ({tx("not available yet")})</span>}</span>
+                  <span>{tx(r.ours, { ...r.vars, ...(r.tier ? { tier: tx(r.tier) } : {}) })}{r.soon && <span className="sr-only"> ({tx("not available yet")})</span>}</span>
                 </span>
                 <span className="text-white/60"><span className="md:hidden">{tx("Traditional Selling Platform")}: </span>{tx(VARIES)}</span>
               </li>

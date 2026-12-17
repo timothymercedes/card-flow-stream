@@ -1469,13 +1469,13 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Processing Reserve: connect payments (collected lines, Stripe deductions, refunds) — needs separate Owner approval
 
 ## Seller pricing and platform advantage (Dec 17 2026)
-- [x] Six monthly tiers prepared: rules, database package (21-check rehearsal), switch off; real sales unchanged.
-- [x] Seller Hub → My Selling Rate with new seller promotion progress (real records).
-- [x] Public Seller Tiers & Benefits page, footer link, calculator, comparison, ecosystem diagram; Home band; Become a Seller and Seller Fees pages.
-- [x] Owner Finance → Sellers: seller pricing view (read-only).
+- [x] Seven tiers, rolling 30-day qualification and 30-day rate protection prepared (replaces the monthly package, removed): rules, database package (35-check rehearsal), switch off; real sales unchanged.
+- [x] First-time seller promotion 5% prepared with the tiers; lower valid rate applies; today's enrollments stay 3% until activation.
+- [x] Seller Growth Dashboard on the Seller Hub Overview (rate, tier, rolling sales, protection countdown, expiring sales, projected tier, graph, forecast, goals, achievements, community growth).
+- [x] My Selling Rate, Seller Tiers & Benefits, calculator, Home strip, Become a Seller, Seller Fees and Owner Finance updated to the new rules.
+- [x] Personal notices (close to the next tier, protection ending, upgrade, renewal, change) built; switched off until the tiers start.
+- [x] All page texts, comparison rows, tier names and diagram labels in seven languages (machine-translated).
 - [x] Processing Reserve daily run skips fully recorded payments (tested with 500 payments).
-- [ ] Waits on the Owner: approval to add the monthly tiers to the live database and to switch real sales to them (see .lovable/reviews/seller-monthly-tiers.md).
-- [ ] After that approval: personal agreement controls and saved qualification history in the Owner Portal; Seller Hub weekly commission card replaced.
-- [x] New page sentences translated into six more languages.
-- [ ] Comparison table rows, tier names and diagram labels are still English only.
+- [ ] Waits on the Owner: approval to add the tier package to the live database, to switch real sales to it and to start the hourly notices job (see .lovable/reviews/seller-rolling-tiers.md, ten choices to confirm).
+- [ ] After that approval: Owner screens for personal agreements and the fraud review; Seller Hub weekly commission card replaced.
 - [ ] Waits on the Owner (unchanged): email test, Codemagic builds, Apple Developer credentials, Stripe "Sellers" test destination, release approval.

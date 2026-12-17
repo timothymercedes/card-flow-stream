@@ -1,19 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, TIER_PROMOTION, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { CookieDetails } from "./CookieDetails";
 import { SellerEarningsCalculator } from "@/components/pricing/SellerEarningsCalculator";
 import { SellerTierTable, TierStatusNote } from "@/components/pricing/SellerTierTable";
-import { SELLER_TIERS, SELLER_TIERS_ACTIVE, ratePct } from "@/lib/sellerTiers";
+import { LOWEST_TIER, PROTECTION_DAYS, SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, ratePct } from "@/lib/sellerTiers";
 import { PAGE_ACTIONS, pageBlocks, type SiteContent } from "@/lib/siteContent";
 
 
 /** The seller fee schedule, read from the same rules checkout uses, so this page can never show a rate that is not charged. */
 function SellerFeeSchedule() {
   const rows: [string, string][] = [
-    // The weekly rule is what is charged until the monthly tiers are activated; afterwards the tiers replace both lines.
-    ...(SELLER_TIERS_ACTIVE ? [[tx("Selling fee — Marketplace and Live Auction sales"), tx("Set each month by your eligible delivered sales in the month before, from {{start}} down to {{low}}. See the monthly seller tiers below.", { start: ratePct(SELLER_TIERS[0]!.rateBps), low: ratePct(SELLER_TIERS[SELLER_TIERS.length - 1]!.rateBps) })] as [string, string]] : [
+    // The weekly rule is what is charged until the seller tiers are activated; afterwards the tiers replace both lines.
+    ...(SELLER_TIERS_ACTIVE ? [[tx("Selling fee — Marketplace and Live Auction sales"), tx("Set by your eligible delivered sales of the last 30 days, from {{start}} down to {{low}}. A tier you reach keeps its rate for {{days}} days. See the seller tiers below.", { start: ratePct(STANDARD_RATE_BPS), low: ratePct(LOWEST_TIER.rateBps), days: PROTECTION_DAYS })] as [string, string]] : [
       [tx("Seller commission — Marketplace and Live Auction sales"), tx("{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.", { base: feePct(S.commission.baseRate), tier: feeUsd(S.commission.weeklyTierCents), upper: feePct(S.commission.upperRate) })] as [string, string],
       [tx("VIP review"), tx("Weeks with {{amount}} or more in verified delivered sales are reviewed by our team; when approved, that week's commission is credited back to a flat {{base}}.", { amount: feeUsd(S.vipReview.weeklyDeliveredCents), base: feePct(S.vipReview.approvedRate) })] as [string, string],
     ]),
@@ -35,14 +35,14 @@ function SellerFeeSchedule() {
   );
 }
 
-/** The six monthly tiers with the new seller promotion, read from the one tier list, and whether they are charged yet. */
+/** The seven seller tiers with the new seller promotion, read from the one tier list, and whether they are charged yet. */
 function SellerTiersSummary({ heading }: { heading: string }) {
   return (
     <section aria-label={heading} className="space-y-3 rounded-xl border border-gold/30 bg-card p-4 sm:p-5" data-testid="seller-tiers-summary">
       <h2 className="text-base font-bold text-gold">{heading}</h2>
       <TierStatusNote />
       <SellerTierTable compact />
-      <p className="text-sm text-muted-foreground">{tx("Your eligible delivered sales in one month set your selling fee for the next month. Marketplace and Live sales count together, in every category.")} {tx("New sellers: {{rate}} for the first {{days}} days or {{cap}} in eligible delivered sales, whichever comes first.", { rate: feePct(S.firstTimeSeller.rate), days: S.firstTimeSeller.days, cap: feeUsd(S.firstTimeSeller.capCents) })}</p>
+      <p className="text-sm text-muted-foreground">{tx("Each eligible delivered sale counts toward your tier for 30 days. Reaching a tier unlocks its rate at once and protects it for {{days}} days. Marketplace and Live sales count together, in every category.", { days: PROTECTION_DAYS })} {tx("New sellers: {{rate}} for the first {{days}} days or {{cap}} in eligible delivered sales, whichever comes first.", { rate: feePct(TIER_PROMOTION.rate), days: TIER_PROMOTION.days, cap: feeUsd(TIER_PROMOTION.capCents) })}</p>
       <Link to="/seller-tiers" className="inline-block text-sm font-semibold text-gold underline underline-offset-4">{tx("Seller Tiers & Benefits")}</Link>
     </section>
   );
@@ -70,7 +70,7 @@ export function SitePageView({ slug, content, preview }: { slug: string; content
           : <p key={i}>{b.text}</p>)}
       </div>
       {slug === "seller-fees" && <SellerFeeSchedule />}
-      {slug === "seller-fees" && <SellerTiersSummary heading={tx("Monthly seller tiers")} />}
+      {slug === "seller-fees" && <SellerTiersSummary heading={tx("Seller tiers")} />}
       {slug === "become-a-seller" && <><SellerTiersSummary heading={tx("Selling fee benefits")} /><SellerEarningsCalculator /></>}
       {slug === "contact-us" && (
         <p className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm"><Mail className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /><span className="min-w-0">{tx("Email")}: {preview ? <strong>{content.contact.supportEmail}</strong> : <a href={`mailto:${content.contact.supportEmail}`} className="font-semibold text-primary underline">{content.contact.supportEmail}</a>}</span></p>

@@ -1,3 +1,5 @@
+import { feePct } from "@/lib/approvedFeeSchedule";
+import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "@/lib/introPromotion";
 import { useEffect, useState } from "react";
 import { promoBlockerMessage } from "@/lib/introPromotion";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,7 +47,7 @@ export function PromotionAbusePanel() {
     <section className="space-y-3 rounded-xl bg-card p-3 ring-1 ring-border">
       <div>
         <p className="text-xs font-bold">Intro seller promotion & duplicate accounts</p>
-        <p className="text-[11px] text-muted-foreground">3% commission for 14 days or {usd(300_000)} in delivered sales, whichever comes first; one per verified person or business. A paid sale holds its place toward the limit until it is delivered, so 3% never applies to more than the limit. Shared devices or networks only open a review — nobody is banned automatically.</p>
+        <p className="text-[11px] text-muted-foreground">{feePct(INTRO_PROMO_RATE)} commission for {INTRO_PROMO_DAYS} days or {usd(INTRO_PROMO_CAP_CENTS)} in delivered sales, whichever comes first; one per verified person or business. A paid sale holds its place toward the limit until it is delivered, so the promotional rate never applies to more than the limit. New enrollments change to {feePct(INTRO_PROMO_RATE_REVISED)} when the seller tiers start; a seller already enrolled keeps the rate they were given. Shared devices or networks only open a review — nobody is banned automatically.</p>
         {data && !data.released && <p className="mt-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-500">Switched off: you can enroll sellers, but no one's commission changes until you approve the launch.</p>}
       </div>
       {error && <p className="text-[11px] text-destructive">Couldn't load this section.</p>}

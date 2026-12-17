@@ -39,15 +39,15 @@ export async function allocateOrderCommissions(
   sellerId: string,
   orders: { id: string; itemCents: number }[],
   persist: boolean,
-  monthlyTiers: boolean = SELLER_TIERS_ACTIVE,
+  tiers: boolean = SELLER_TIERS_ACTIVE,
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  // Monthly selling fee tiers (prepared Dec 17 2026; off until the Owner approves activation). One rate for the whole
-  // month, set by the previous month's delivered sales. With the switch on and the database step missing, checkout
-  // stops here rather than charge a fee under the wrong rule.
-  if (monthlyTiers && !persist) {
-    const { previewMonthlyRateBps } = await import("./sellerRate.server");
-    const rateBps = await previewMonthlyRateBps(sellerId);
+  // Rolling selling fee tiers (prepared Dec 17 2026; off until the Owner approves activation). The seller's protected
+  // tier rate, kept on the order for good. With the switch on and the database step missing, checkout stops here
+  // rather than charge a fee under the wrong rule.
+  if (tiers && !persist) {
+    const { previewTierRateBps } = await import("./sellerRate.server");
+    const rateBps = await previewTierRateBps(sellerId);
     for (const o of orders) out.set(o.id, sellingFeeCents(o.itemCents, rateBps));
     return out;
   }
@@ -61,20 +61,30 @@ export async function allocateOrderCommissions(
     return out;
   }
   for (const o of orders) {
-    const { data, error } = await admin.rpc(monthlyTiers ? "allocate_seller_monthly_commission" : "allocate_seller_weekly_commission", {
+    const { data, error } = await admin.rpc(tiers ? "allocate_seller_tier_commission" : "allocate_seller_weekly_commission", {
       _order_id: o.id, _seller_id: sellerId, _sale_cents: Math.max(0, Math.round(o.itemCents)),
     });
     if (error) throw new Error(`Commission allocation failed: ${error.message}`);
     const row = Array.isArray(data) ? data[0] : data;
-    if (monthlyTiers && !Number.isFinite(Number(row?.commission_cents))) throw new Error("Commission allocation failed: no selling fee returned");
+    if (tiers && !(Number.isFinite(Number(row?.commission_cents)) && row?.commission_cents != null && Number.isFinite(Number(row?.rate_bps)) && row?.rate_bps != null)) throw new Error("Commission allocation failed: no selling fee returned");
     let commission = Number(row?.commission_cents ?? 0);
-    // Intro 3% promotion (owner-approved Nov 30, 2026): idempotent per order, capped and time-boxed in the DB.
+    // New-seller promotion (owner-approved Nov 30, 2026): idempotent per order, capped and time-boxed in the DB.
     if (process.env.INTRO_PROMO_RELEASED === "true") {
-      const promo = await admin.rpc("apply_intro_promo_commission", {
-        _order_id: o.id, _seller_id: sellerId, _sale_cents: Math.max(0, Math.round(o.itemCents)), _standard_commission_cents: commission,
-      });
-      if (promo.error) console.error("intro promo commission failed; standard commission kept", promo.error.message);
-      else if (promo.data != null) commission = Number(promo.data);
+      // Under the tiers a seller in the promotion pays whichever valid rate is lower. When the seller's own rate is
+      // already as low as the promotional one, the promotion is not drawn on, so its allowance is kept for sales it helps.
+      let usePromo = true;
+      if (tiers) {
+        const offered = await admin.rpc("intro_promo_rate_bps", { _seller_id: sellerId });
+        if (offered.error) { console.error("intro promo rate unreadable; seller's own rate kept", offered.error.message); usePromo = false; }
+        else usePromo = offered.data != null && Number(offered.data) < Number(row.rate_bps);
+      }
+      if (usePromo) {
+        const promo = await admin.rpc("apply_intro_promo_commission", {
+          _order_id: o.id, _seller_id: sellerId, _sale_cents: Math.max(0, Math.round(o.itemCents)), _standard_commission_cents: commission,
+        });
+        if (promo.error) console.error("intro promo commission failed; standard commission kept", promo.error.message);
+        else if (promo.data != null) commission = tiers ? Math.min(commission, Number(promo.data)) : Number(promo.data);
+      }
     }
     out.set(o.id, commission);
   }

@@ -14,10 +14,10 @@ const field = "min-h-11 w-full rounded-lg border border-input bg-background px-3
  */
 export function SellerEarningsCalculator() {
   const id = useId();
-  const [sales, setSales] = useState(10_000), [average, setAverage] = useState(50), [count, setCount] = useState(200);
+  const [sales, setSales] = useState(20_000), [average, setAverage] = useState(50), [count, setCount] = useState(400);
   const [tier, setTier] = useState<SellerTierKey | "auto">("auto"), [withProcessing, setWithProcessing] = useState(false);
   const applied = tier === "auto" ? tierForSales(sales * 100) : tierByKey(tier);
-  const r = estimateSellerEarnings({ monthlySalesCents: Math.round(sales * 100), transactions: count, rateBps: applied.rateBps, includeSellerProcessing: withProcessing });
+  const r = estimateSellerEarnings({ salesCents: Math.round(sales * 100), transactions: count, rateBps: applied.rateBps, includeSellerProcessing: withProcessing });
   const onSales = (v: string) => { const s = num(v, 10_000_000); setSales(s); if (average > 0) setCount(Math.round(s / average)); };
   const onAverage = (v: string) => { const a = num(v, 1_000_000); setAverage(a); if (a > 0) setCount(Math.round(sales / a)); };
   const onCount = (v: string) => { const n = Math.floor(num(v, 1_000_000)); setCount(n); setSales(Math.round(n * average * 100) / 100); };
@@ -26,7 +26,7 @@ export function SellerEarningsCalculator() {
     ...(withProcessing ? [[tx("Card processing in this example"), usd(r.pullbidProcessingCents)] as [string, string]] : []),
     [tx("Illustrative traditional platform fees"), usd(r.traditionalFeeCents)],
     [tx("Estimated seller earnings on PullBid Live"), usd(r.pullbidEarningsCents)],
-    [tx("Potential monthly savings"), usd(r.monthlySavingsCents), true],
+    [tx("Potential savings in 30 days"), usd(r.periodSavingsCents), true],
     [tx("Potential annual savings"), usd(r.annualSavingsCents), true],
   ];
   return (
@@ -35,7 +35,7 @@ export function SellerEarningsCalculator() {
       <p className="mt-1 text-sm text-muted-foreground">{tx("Enter your own numbers to see an estimate. Nothing you type is saved.")}</p>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <div className="grid content-start gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-s`}>{tx("Monthly sales volume ($)")}<input id={`${id}-s`} inputMode="decimal" className={field} value={sales} onChange={(e) => onSales(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-s`}>{tx("Delivered sales in 30 days ($)")}<input id={`${id}-s`} inputMode="decimal" className={field} value={sales} onChange={(e) => onSales(e.target.value)} /></label>
           <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-a`}>{tx("Average transaction amount ($)")}<input id={`${id}-a`} inputMode="decimal" className={field} value={average} onChange={(e) => onAverage(e.target.value)} /></label>
           <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-n`}>{tx("Number of transactions")}<input id={`${id}-n`} inputMode="numeric" className={field} value={count} onChange={(e) => onCount(e.target.value)} /></label>
           <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-t`}>{tx("PullBid Live selling fee tier")}
@@ -59,7 +59,7 @@ export function SellerEarningsCalculator() {
         </dl>
       </div>
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-        {tx("This is an illustrative example only. The comparison uses a {{fee}} selling fee plus {{pct}} and {{fixed}} of seller-paid card processing per transaction; it is not the rate of any particular company, and fees on other platforms vary. On PullBid Live card processing is a separate line from the selling fee and on some payments the seller pays it, which lowers these figures. Shipping and sales tax are not included. Estimates are not a promise of earnings or savings.", {
+        {tx("This is an illustrative example only. The comparison uses a {{fee}} selling fee plus {{pct}} and {{fixed}} of seller-paid card processing per transaction; it is not the rate of any particular company, and fees on other platforms vary. On PullBid Live card processing is a separate line from the selling fee and on some payments the seller pays it, which lowers these figures. Shipping and sales tax are not included. The yearly figure is twelve 30-day periods at the same sales. Estimates are not a promise of earnings or savings.", {
           fee: ratePct(ILLUSTRATIVE_TRADITIONAL.feeBps), pct: ratePct(ILLUSTRATIVE_TRADITIONAL.processingBps), fixed: usd(ILLUSTRATIVE_TRADITIONAL.processingFixedCents),
         })}
       </p>

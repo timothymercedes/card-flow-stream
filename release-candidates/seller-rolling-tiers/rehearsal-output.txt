@@ -1,0 +1,36 @@
+ok 1 - promotion steps used here are the ones running live (4 hashes)
+ok 2 - all seven thresholds, one cent below and exactly at each
+ok 3 - eligible sales: Marketplace + Live, shipping, refunds, cancellations, disputes, retail, giveaways excluded
+ok 4 - individual sale expires exactly 720 hours after delivery
+ok 5 - date and time boundaries, including a clock change
+ok 6 - automatic upgrade the moment the threshold is reached
+ok 7 - protected rate holds while older sales expire
+ok 8 - a small sale does not restart protection
+ok 9 - automatic downgrade when protection ends
+ok 10 - rate changes apply to later sales only; past fees kept
+ok 11 - protection renews for 30 days when the seller still qualifies
+ok 12 - upgrade during protection starts a new 30 days
+ok 13 - at review the seller moves to the tier the balance earns, not always Standard
+ok 14 - Elite is automatic at $200,000
+ok 15 - same history whether checked every six hours or once
+ok 16 - refunded and cancelled sales never qualify
+ok 17 - a refund during protection is felt at the review
+ok 18 - fraudulent qualification loses its protection at once
+ok 19 - fraud review: Owner or Admin only, not own account, reason, once per request
+ok 20 - promotion is 5% for new enrollments; earlier enrollments keep their rate
+ok 21 - promotional allowance: held when checked out, used when paid, split at the limit
+ok 22 - promotional sales count toward the tier
+ok 23 - overlapping rates: the lower valid rate is identified
+ok 24 - order fee: retry, unpaid re-price at the same rate, paid never, wrong seller and negative refused
+ok 25 - Platinum 4.5% in whole cents
+ok 26 - personal agreements: Owner only, capped at 8%, never above the seller's own lower rate
+ok 27 - history permanent
+ok 28 - browser permissions
+ok 29 - seller privacy: own records only, Admin none, Owner all
+ok 30 - concurrent transactions: one fee per order, one upgrade, one history line
+ok 31 - scheduled upkeep records changes without a new sale; each notice is sent once
+ok 32 - historical fees: weekly fee history and orders untouched
+ok 33 - switch-off keeps every record and every enrollment's rate; undo restores
+ok 34 - removal refused while records exist
+ok 35 - removal on an empty copy leaves nothing
+ALL PASS: 35 checks

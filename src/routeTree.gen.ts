@@ -194,6 +194,7 @@ import { Route as ApiPublicHooksLiveTrackingSyncRouteImport } from './routes/api
 import { Route as ApiPublicHooksPayoutControlMonitorRouteImport } from './routes/api/public/hooks/payout-control-monitor'
 import { Route as ApiPublicHooksPickupSafeExitRouteImport } from './routes/api/public/hooks/pickup-safe-exit'
 import { Route as ApiPublicHooksRefreshVaultValuesRouteImport } from './routes/api/public/hooks/refresh-vault-values'
+import { Route as ApiPublicHooksSellerTierReviewRouteImport } from './routes/api/public/hooks/seller-tier-review'
 import { Route as ApiPublicHooksShippingRemindersRouteImport } from './routes/api/public/hooks/shipping-reminders'
 import { Route as ApiPublicHooksShippoTrackingRouteImport } from './routes/api/public/hooks/shippo-tracking'
 import { Route as ApiPublicHooksShowRemindersRouteImport } from './routes/api/public/hooks/show-reminders'
@@ -1154,6 +1155,12 @@ const ApiPublicHooksRefreshVaultValuesRoute =
     path: '/api/public/hooks/refresh-vault-values',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSellerTierReviewRoute =
+  ApiPublicHooksSellerTierReviewRouteImport.update({
+    id: '/api/public/hooks/seller-tier-review',
+    path: '/api/public/hooks/seller-tier-review',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksShippingRemindersRoute =
   ApiPublicHooksShippingRemindersRouteImport.update({
     id: '/api/public/hooks/shipping-reminders',
@@ -1416,6 +1423,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/payout-control-monitor': typeof ApiPublicHooksPayoutControlMonitorRoute
   '/api/public/hooks/pickup-safe-exit': typeof ApiPublicHooksPickupSafeExitRoute
   '/api/public/hooks/refresh-vault-values': typeof ApiPublicHooksRefreshVaultValuesRoute
+  '/api/public/hooks/seller-tier-review': typeof ApiPublicHooksSellerTierReviewRoute
   '/api/public/hooks/shipping-reminders': typeof ApiPublicHooksShippingRemindersRoute
   '/api/public/hooks/shippo-tracking': typeof ApiPublicHooksShippoTrackingRoute
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
@@ -1614,6 +1622,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/payout-control-monitor': typeof ApiPublicHooksPayoutControlMonitorRoute
   '/api/public/hooks/pickup-safe-exit': typeof ApiPublicHooksPickupSafeExitRoute
   '/api/public/hooks/refresh-vault-values': typeof ApiPublicHooksRefreshVaultValuesRoute
+  '/api/public/hooks/seller-tier-review': typeof ApiPublicHooksSellerTierReviewRoute
   '/api/public/hooks/shipping-reminders': typeof ApiPublicHooksShippingRemindersRoute
   '/api/public/hooks/shippo-tracking': typeof ApiPublicHooksShippoTrackingRoute
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
@@ -1815,6 +1824,7 @@ export interface FileRoutesById {
   '/api/public/hooks/payout-control-monitor': typeof ApiPublicHooksPayoutControlMonitorRoute
   '/api/public/hooks/pickup-safe-exit': typeof ApiPublicHooksPickupSafeExitRoute
   '/api/public/hooks/refresh-vault-values': typeof ApiPublicHooksRefreshVaultValuesRoute
+  '/api/public/hooks/seller-tier-review': typeof ApiPublicHooksSellerTierReviewRoute
   '/api/public/hooks/shipping-reminders': typeof ApiPublicHooksShippingRemindersRoute
   '/api/public/hooks/shippo-tracking': typeof ApiPublicHooksShippoTrackingRoute
   '/api/public/hooks/show-reminders': typeof ApiPublicHooksShowRemindersRoute
@@ -2017,6 +2027,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/payout-control-monitor'
     | '/api/public/hooks/pickup-safe-exit'
     | '/api/public/hooks/refresh-vault-values'
+    | '/api/public/hooks/seller-tier-review'
     | '/api/public/hooks/shipping-reminders'
     | '/api/public/hooks/shippo-tracking'
     | '/api/public/hooks/show-reminders'
@@ -2215,6 +2226,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/payout-control-monitor'
     | '/api/public/hooks/pickup-safe-exit'
     | '/api/public/hooks/refresh-vault-values'
+    | '/api/public/hooks/seller-tier-review'
     | '/api/public/hooks/shipping-reminders'
     | '/api/public/hooks/shippo-tracking'
     | '/api/public/hooks/show-reminders'
@@ -2415,6 +2427,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/payout-control-monitor'
     | '/api/public/hooks/pickup-safe-exit'
     | '/api/public/hooks/refresh-vault-values'
+    | '/api/public/hooks/seller-tier-review'
     | '/api/public/hooks/shipping-reminders'
     | '/api/public/hooks/shippo-tracking'
     | '/api/public/hooks/show-reminders'
@@ -2585,6 +2598,7 @@ export interface RootRouteChildren {
   ApiPublicHooksPayoutControlMonitorRoute: typeof ApiPublicHooksPayoutControlMonitorRoute
   ApiPublicHooksPickupSafeExitRoute: typeof ApiPublicHooksPickupSafeExitRoute
   ApiPublicHooksRefreshVaultValuesRoute: typeof ApiPublicHooksRefreshVaultValuesRoute
+  ApiPublicHooksSellerTierReviewRoute: typeof ApiPublicHooksSellerTierReviewRoute
   ApiPublicHooksShippingRemindersRoute: typeof ApiPublicHooksShippingRemindersRoute
   ApiPublicHooksShippoTrackingRoute: typeof ApiPublicHooksShippoTrackingRoute
   ApiPublicHooksShowRemindersRoute: typeof ApiPublicHooksShowRemindersRoute
@@ -3897,6 +3911,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksRefreshVaultValuesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/seller-tier-review': {
+      id: '/api/public/hooks/seller-tier-review'
+      path: '/api/public/hooks/seller-tier-review'
+      fullPath: '/api/public/hooks/seller-tier-review'
+      preLoaderRoute: typeof ApiPublicHooksSellerTierReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/shipping-reminders': {
       id: '/api/public/hooks/shipping-reminders'
       path: '/api/public/hooks/shipping-reminders'
@@ -4255,6 +4276,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksPayoutControlMonitorRoute,
   ApiPublicHooksPickupSafeExitRoute: ApiPublicHooksPickupSafeExitRoute,
   ApiPublicHooksRefreshVaultValuesRoute: ApiPublicHooksRefreshVaultValuesRoute,
+  ApiPublicHooksSellerTierReviewRoute: ApiPublicHooksSellerTierReviewRoute,
   ApiPublicHooksShippingRemindersRoute: ApiPublicHooksShippingRemindersRoute,
   ApiPublicHooksShippoTrackingRoute: ApiPublicHooksShippoTrackingRoute,
   ApiPublicHooksShowRemindersRoute: ApiPublicHooksShowRemindersRoute,

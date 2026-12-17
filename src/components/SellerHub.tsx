@@ -59,6 +59,7 @@ import { LiveShippingSettingsCard } from '@/components/LiveShippingSettingsCard'
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { attachSellerCommission } from '@/lib/sellerLedger';
 import { SellerRatePanel } from "@/components/seller/SellerRatePanel";
+import { SellerGrowthDashboard } from "@/components/seller/SellerGrowthDashboard";
 import { Award } from "lucide-react";
 
 const COMMISSION = 0.05;
@@ -745,6 +746,8 @@ export function SellerHub() {
           <KpiCard label="Refund" value={`$${totals.refund.toFixed(2)}`} tone="amber" onClick={() => setKpiOpen("refund")} />
           <KpiCard label="Cancelled" value={`$${totals.cancelled.toFixed(2)}`} tone="destructive" onClick={() => setKpiOpen("cancelled")} />
         </div>
+
+        {!tutorial && !inspection && profile?.is_seller && <SellerGrowthDashboard onOpenRate={() => setSection("rate")} />}
 
         {!tutorial && !inspection && <SellerWalletSummary onOpenWallet={() => { setWalletTab("financials"); setSection("payouts"); }} onOpenHistory={() => { setWalletTab("history"); setSection("payouts"); }} />}
 

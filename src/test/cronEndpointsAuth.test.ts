@@ -39,6 +39,7 @@ const ENDPOINTS = [
   "payout-control-monitor",
   "pickup-safe-exit",
   "live-tracking-sync",
+  "seller-tier-review",
 ] as const;
 
 const MANAGED = "managed-fixture";
