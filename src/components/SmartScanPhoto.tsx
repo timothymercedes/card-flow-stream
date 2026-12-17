@@ -13,9 +13,11 @@ export function SmartScanPhoto({ evidenceId, version = "derivative", thumbnail =
   const [url, setUrl] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => setOpen(false), [evidenceId, version, user?.id]);
   useEffect(() => {
     let cancelled = false, objectUrl: string | null = null;
-    setUrl(null); setLoadedFor(null); setFailed(false); setOpen(false);
+    setUrl(null); setLoadedFor(null); setFailed(false);
     void (async () => {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
@@ -26,13 +28,13 @@ export function SmartScanPhoto({ evidenceId, version = "derivative", thumbnail =
       if (!cancelled) { setUrl(objectUrl); setLoadedFor(data.session!.user.id); } else URL.revokeObjectURL(objectUrl);
     })();
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [evidenceId, version, user?.id]);
+  }, [evidenceId, version, user?.id, refresh]);
   const visibleUrl = smartScanPhotoForViewer(user?.id, loadedFor) ? url : null;
   if (failed) return <span className="text-[10px] text-muted-foreground">{tx("Private photo unavailable")}</span>;
   return <>
-    <button data-inspection-safe type="button" disabled={!visibleUrl} onClick={() => setOpen(true)} className="group inline-flex items-center gap-2 text-left" aria-label={tx("View PB Smart Scan package photo {{reference}}", { reference })}>
-      <span className={`${thumbnail ? "h-14 w-14" : "h-20 w-20"} shrink-0 overflow-hidden rounded-md border border-border bg-muted`}>
-        {visibleUrl ? <img src={visibleUrl} alt={tx("Privacy-protected package photo")} className="h-full w-full object-cover" /> : <span className="block h-full w-full animate-pulse bg-muted" />}
+    <button data-inspection-safe type="button" disabled={!visibleUrl} onClick={() => { setOpen(true); setRefresh(n => n + 1); }} className="group inline-flex items-center gap-2 text-left" aria-label={tx("View PB Smart Scan package photo {{reference}}", { reference })}>
+      <span className={`${thumbnail ? "h-20 w-28" : "h-28 w-40"} shrink-0 overflow-hidden rounded-md border border-border bg-muted`}>
+        {visibleUrl ? <img src={visibleUrl} alt={tx("Privacy-protected package photo")} className="h-full w-full object-contain" /> : <span className="block h-full w-full animate-pulse bg-muted" />}
       </span>
       {thumbnail && <span className="text-[10px] font-semibold text-primary"><span className="block">{tx("Package prepared")}</span><span className="mt-0.5 inline-flex items-center gap-1"><ExternalLink className="h-3 w-3" /> {tx("View photo")}</span></span>}
     </button>

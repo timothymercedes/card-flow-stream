@@ -1,4 +1,4 @@
-# Shipping, payout and Smart Scan completion — Owner request Dec 17 2026 (nothing published; no database change)
+# Shipping, payout and Smart Scan completion — Owner request Dec 17 2026 (nothing published; photo addition approved)
 - [x] 2. Order card net corrected: Seller Hub order cards left out card processing ($9.50 instead of $8.91); every screen now uses the stored seller amount.
 - [x] 2. Reconciliation warning now names the orders and figures behind it; no record changed. Which order causes the $0.50 in Team Testing is NOT known from here (its data is unreadable from this project).
 - [x] 3. Smart Scan box follows the carrier (prepared, accepted, in transit, out for delivery, delivered, problem) beside the unchanged preparation evidence.
@@ -6,7 +6,8 @@
 - [x] 6. Seller Hub earnings card: total, available, pending, on hold, Request Payout, Payout History (one shared withdrawal step). Seen on desktop and phone as the Owner with $0.00 figures.
 - [x] 7. Sales & Wallet explains each held order, expected release, what the seller must do, and the release rules.
 - [ ] 1. $0 available on PB-001002: cause not confirmed (Team Testing data unreadable here). Rules say a held order shows its reason under "On hold" in Sales & Wallet; if released at the Starter tier only 10% ($0.89) becomes available. Owner to read the reason on that screen.
-- [ ] 4. Buyer photo: waits on the Owner's choice (extra whole-package photo vs close-up only); needs a database update and device testing.
+- [x] 4. Separate whole-package photo: seller camera step after label verification, adjustable opaque privacy masks, stamp, protected buyer photo, original label retained. Approved additive storage applied; isolated custody/refund/retry checks and synthetic portrait/landscape/desktop UI checks pass.
+- [ ] 4. Actual iPhone camera/save and buyer readback on a private test shipment remain unverified; Team Testing is a separate project and does not have these changes.
 - [ ] 8. Reviews: form, store display and one-review-per-order rule confirmed by reading code and the database index; NOT submitted on screen. Found: the database lets a buyer review their own order before delivery if they bypass the screen — fix needs Owner approval.
 - [ ] 9. Tracker stays 67/79 and 9/18 (docs/verification/shipping-payout-smart-scan-2026-12-17.md).
 - [ ] These fixes are in this project only. The Team Testing site keeps the old behaviour until the same changes are made there.

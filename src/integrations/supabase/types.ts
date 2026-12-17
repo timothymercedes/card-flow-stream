@@ -16205,6 +16205,7 @@ export type Database = {
           id: string
           original_path: string
           original_sha256: string
+          package_photo: Json | null
           quality: NonNullable<Json>
           redaction: NonNullable<Json>
           replaced_at: string | null
@@ -16225,6 +16226,7 @@ export type Database = {
           id: string
           original_path: string
           original_sha256: string
+          package_photo?: Json | null
           quality: NonNullable<Json>
           redaction: NonNullable<Json>
           replaced_at?: string | null
@@ -16244,6 +16246,7 @@ export type Database = {
           id?: string
           original_path?: string
           original_sha256?: string
+          package_photo?: Json | null
           quality?: NonNullable<Json>
           redaction?: NonNullable<Json>
           replaced_at?: string | null
@@ -24384,6 +24387,10 @@ export type Database = {
       site_content_version: {
         Args: { _actor: string; _version: number }
         Returns: Json
+      }
+      smart_scan_attach_package_photo: {
+        Args: { _actor: string; _id: string; _photo: Json }
+        Returns: boolean
       }
       smart_scan_complete: {
         Args: {

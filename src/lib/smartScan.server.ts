@@ -146,8 +146,8 @@ export async function listSmartScan(caller: any, userId: string, orderIds: strin
 
 export async function releaseSmartScanMedia(request: Request, evidenceId: string, version: string) {
   const userId = await evidenceViewer(request);
-  if (!userId || !/^[0-9a-f-]{36}$/i.test(evidenceId) || !["original", "derivative"].includes(version)) return null;
-  const found = await db.from("smart_scan_shipments").select("id,seller_id,buyer_id,status,original_path,derivative_path").eq("id", evidenceId).maybeSingle();
+  if (!userId || !/^[0-9a-f-]{36}$/i.test(evidenceId) || !["original", "derivative", "package"].includes(version)) return null;
+  const found = await db.from("smart_scan_shipments").select("id,seller_id,buyer_id,status,original_path,derivative_path,package_photo").eq("id", evidenceId).maybeSingle();
   const row = found.data;
   if (!row) return null;
   const links = await db.from("smart_scan_orders").select("order_id").eq("shipment_id", evidenceId);
@@ -159,7 +159,7 @@ export async function releaseSmartScanMedia(request: Request, evidenceId: string
     if (scopedOwner) { try { await assertStaffCodeUnlocked(mediaCaller(request)); } catch { return null; } }
   }
   const seller = row.seller_id === userId || scopedOwner;
-  let allowed = version === "derivative" && row.status === "verified" && row.buyer_id === userId;
+  let allowed = version !== "original" && row.status === "verified" && row.buyer_id === userId;
   if (seller) allowed = true;
   if (!allowed && version === "original" && orderIds.length) {
     const roles = await db.from("user_roles").select("role").eq("user_id", userId).in("role", ["owner", "admin", "moderator", "support"]);
@@ -170,7 +170,8 @@ export async function releaseSmartScanMedia(request: Request, evidenceId: string
     }
   }
   if (!allowed) return null;
-  const path = version === "original" ? row.original_path : row.derivative_path;
+  const path = version === "original" ? row.original_path : version === "package" ? row.package_photo?.buyerPath : row.package_photo?.buyerPath ?? row.derivative_path;
+  if (!path) return null;
   const file = await db.storage.from(BUCKET).download(path);
   if (file.error || !file.data) return null;
   if (version === "original" && !seller) {
@@ -209,4 +210,49 @@ export async function recordSmartScanDiagnostics(userId: string, d: SmartScanDia
   });
   if (ins.error) console.error("smart scan diagnostics insert failed", ins.error.message);
   return { ok: !ins.error };
+}
+
+/** Adds one separately captured photo; the original label evidence and order state never change. */
+export async function attachPackagePhoto(caller: any, userId: string, input: import('./packagePhoto').PackagePhotoInput) {
+  const active = await caller.rpc('security_actor_active');
+  if (active.error || active.data !== true) throw new Error('Sign in again to continue.');
+  const found = await db.from('smart_scan_shipments').select('id,seller_id,status,package_photo').eq('id',input.evidenceId).maybeSingle();
+  const row = found.data;
+  if (!row || row.seller_id !== userId || row.status !== 'verified') throw new Error('Only this shipment’s seller can add a package photo.');
+  if (row.package_photo) return { ok: true, already: true };
+  const { maskPackagePixels } = await import('./packagePhoto');
+  const jpegCodec = await import('jpeg-js');
+  const original = jpeg(input.original), stamped = jpeg(input.stamped);
+  const image = jpegCodec.decode(original, {useTArray:true, maxResolutionInMP:2, maxMemoryUsageInMB:32});
+  const footer = jpegCodec.decode(stamped, {useTArray:true, maxResolutionInMP:3, maxMemoryUsageInMB:32});
+  if (image.width > 1200 || image.height > 1200 || Math.min(image.width,image.height)<360 || footer.width !== image.width || footer.height !== image.height+80) throw new Error('Retake a clear whole-package photo.');
+  maskPackagePixels(image.data,image.width,image.height,input.regions);
+  // Rebuild from the original, not an untrusted preview; take only the separate stamp strip.
+  const pixels = new Uint8Array(image.width*footer.height*4);
+  pixels.set(image.data); pixels.set(footer.data.subarray(image.data.length),image.data.length);
+  const buyer = new Uint8Array(jpegCodec.encode({data:pixels,width:image.width,height:footer.height},85).data);
+  const originalSha256=await sha256Hex(original), buyerSha256=await sha256Hex(buyer);
+  const uploadId = crypto.randomUUID();
+  const prefix = `${userId}/${input.evidenceId}/package/${uploadId}`;
+  const originalPath=`${prefix}/original-${originalSha256}.jpg`, buyerPath=`${prefix}/buyer-${buyerSha256}.jpg`;
+  const staged: string[] = [];
+  // Unique upload namespace means cleanup can never remove another in-flight request's files.
+  async function cleanup() {
+    const linked = await db.from('smart_scan_shipments').select('package_photo').eq('id',input.evidenceId).maybeSingle();
+    if (linked.error) return; // Uncertain commit: retain for reconciliation, never erase evidence.
+    const winner = linked.data?.package_photo;
+    const unlinked = staged.filter(path => path !== winner?.originalPath && path !== winner?.buyerPath);
+    if (unlinked.length) await db.storage.from(BUCKET).remove(unlinked);
+  }
+  let rpcStarted = false, rpcSettled = false;
+  try {
+    staged.push(originalPath); await store(originalPath,original,originalSha256);
+    staged.push(buyerPath); await store(buyerPath,buyer,buyerSha256);
+    rpcStarted = true;
+    const saved = await db.rpc('smart_scan_attach_package_photo',{_id:input.evidenceId,_actor:userId,_photo:{uploadId,originalPath,buyerPath,originalSha256,buyerSha256,regions:input.regions,privacyConfirmed:true}});
+    rpcSettled = !saved.error || /^[0-9A-Z]{5}$/.test(saved.error.code ?? '');
+    if (saved.error) throw new Error('Package photo was not attached. The label scan is preserved. Retry before carrier drop-off.');
+    if (saved.data!==true) await cleanup();
+    return {ok:true,already:saved.data!==true};
+  } catch (error) { if (!rpcStarted || rpcSettled) await cleanup().catch(() => undefined); throw error; }
 }

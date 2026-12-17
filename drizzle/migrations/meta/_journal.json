@@ -1772,6 +1772,27 @@
       "when": 1797457287149,
       "tag": "0252_dispute_decision_no_party",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1797514050862,
+      "tag": "0253_smart_scan_whole_package_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1797514199245,
+      "tag": "0254_smart_scan_package_photo_retry_paths",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1797514519717,
+      "tag": "0255_smart_scan_package_photo_save_guards",
+      "breakpoints": true
     }
   ]
 }

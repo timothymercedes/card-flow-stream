@@ -12,6 +12,7 @@ import {
 import { playSfx } from "@/lib/sfx";
 import { haptic } from "@/lib/motion";
 import { toast } from "sonner";
+import { WholePackageCapture } from "./WholePackageCapture";
 import type { DecodeMode, DecodeOutcome } from "@/lib/barcodeDecode";
 
 type Decoder = "native" | "zxing";
@@ -145,6 +146,7 @@ export function PackageScanner({ open, onClose, onScanned, bulk = false, orderId
   const [phase, setPhase] = useState<Phase>("scanning");
   const [capturedPreview, setCapturedPreview] = useState<string | null>(null);
   const [recent, setRecent] = useState<Saved[]>([]);
+  const [packageEvidence, setPackageEvidence] = useState<Saved | null>(null);
   const [torch, setTorch] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
   const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null);
@@ -196,13 +198,12 @@ export function PackageScanner({ open, onClose, onScanned, bulk = false, orderId
       const problem = captureProblem(input); if (problem) throw new Error(problem);
       const result = await verify({ data: input }) as unknown as Saved;
       if (raw) savedRawRef.current.add(normalizeBarcode(raw));
-      setRecent(r => [result, ...r].slice(0, 6)); onScanned?.(result);
+      setRecent(r => [result, ...r].slice(0, 6));
       setMatchState(tx("Saved {{reference}}", { reference: result.reference }));
       sendDiagnostics(result.already ? "saved_duplicate" : `saved_${source}`, true);
       playSfx("sold"); haptic([20, 40, 20]);
       toast.success(result.already ? tx("{{reference}} was already saved — no duplicate evidence.", { reference: result.reference }) : tx("{{reference}} verified. Ready for carrier drop-off.", { reference: result.reference }));
-      if (bulk) later(() => resume("Saved. Aim at the next package's shipping barcode."), 900);
-      else later(onClose, 700);
+      setPackageEvidence(result);
     } catch (reason) {
       haptic(80);
       const message = reason instanceof Error ? reason.message : "Saving failed. Nothing changed; aim at the barcode again to retry.";
@@ -461,6 +462,7 @@ export function PackageScanner({ open, onClose, onScanned, bulk = false, orderId
   }
 
   if (!open) return null;
+  const packageStep = packageEvidence ? <WholePackageCapture evidence={packageEvidence} source={() => videoRef.current} onDone={() => { const saved = packageEvidence; setPackageEvidence(null); onScanned?.(saved); if (bulk) resume("Saved. Aim at the next package's shipping barcode."); else onClose(); }} /> : null;
   const working = phase !== "scanning";
   const d = diag.current;
   const outdated = !!serverVersion && serverVersion !== SMART_SCAN_VERSION;
@@ -476,7 +478,7 @@ export function PackageScanner({ open, onClose, onScanned, bulk = false, orderId
     ...(account ? [["Account", account.ready ? "ready to prepare this shipment" : (account.reason ?? "not ready")]] as Array<[string, string]> : []),
     ...(decoderIssue ? [["Note", decoderIssue]] as Array<[string, string]> : []),
   ];
-  return <div style={tutorial ? { top: "3rem" } : undefined} className="fixed inset-0 z-[80] flex flex-col bg-background text-foreground" role="dialog" aria-modal="true" aria-label={tx("PB Smart Scan")}>
+  return <><div style={tutorial ? { top: "3rem" } : undefined} className="fixed inset-0 z-[80] flex flex-col bg-background text-foreground" role="dialog" aria-modal="true" aria-label={tx("PB Smart Scan")}>
     <header className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
       <div className="min-w-0"><p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest"><ScanLine className="h-4 w-4 shrink-0 text-primary" /> {tx("PB Smart Scan")} {bulk && <span className="rounded-full bg-primary/15 px-2 text-[9px] text-primary">{tx("Bulk")}</span>}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{tx("Live camera · preparation evidence only")}</p></div>
       <button data-inspection-safe onClick={onClose} aria-label={tx("Close PB Smart Scan")} className="min-h-11 min-w-11 shrink-0 rounded-full bg-muted p-2"><X className="h-5 w-5" /></button>
@@ -510,5 +512,5 @@ export function PackageScanner({ open, onClose, onScanned, bulk = false, orderId
       {recent.length > 0 && <ul className="space-y-1 text-[11px]" aria-live="polite">{recent.map((r, i) => <li key={`${r.id}-${i}`} className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-primary" /><span>{tx("{{reference}} saved", { reference: r.reference })}{bulk ? ` · ${tx("camera ready for next package")}` : ""}</span></li>)}</ul>}
       <p className="flex items-start gap-1.5 text-[10px] text-muted-foreground"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {tx("A saved scan proves preparation only—not package contents, carrier acceptance, delivery or payout eligibility. The buyer sees only a privacy-protected copy.")}</p>
     </footer>
-  </div>;
+  </div>{packageStep}</>;
 }

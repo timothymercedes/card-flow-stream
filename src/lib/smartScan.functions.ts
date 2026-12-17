@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { smartScanInput } from "./smartScan";
+import { packagePhotoInput } from "./packagePhoto";
 
 export const verifySmartScan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -46,4 +47,12 @@ export const reportSmartScanDiagnostics = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { recordSmartScanDiagnostics } = await import("./smartScan.server");
     return await recordSmartScanDiagnostics(context.userId, data);
+  });
+
+export const saveSmartScanPackagePhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => packagePhotoInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { attachPackagePhoto } = await import('./smartScan.server');
+    return await attachPackagePhoto(context.supabase, context.userId, data);
   });

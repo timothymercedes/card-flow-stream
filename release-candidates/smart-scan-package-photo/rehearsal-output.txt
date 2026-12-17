@@ -1,0 +1,2 @@
+NOTICE:  ALL PASS: seller scope, invalid metadata, custody refusal, save, replay, retained label/order, service-only access
+NOTICE:  PASS concurrent carrier transaction commits before photo: photo waits and refuses
