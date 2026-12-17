@@ -159,7 +159,9 @@ const DEC15_EVIDENCE: Record<string, string> = {
 const DEC17_EVIDENCE: Record<string, string> = {
   "p5-real-labels": "Dec 16, Team Testing, order PB-001002 (Owner-verified, physical): the same USPS Ground Advantage parcel (tracking 9300120845500133283573, Shippo transaction 2e0f7b59…) was accepted and scanned by USPS and delivered; PullBid Live changed the seller and buyer orders to Delivered without manual action, sent the delivery notices at 11:35:08 AM and raised the completed-delivery count. This row already passed on Dec 14, so the delivery is added evidence, not a second pass. Payout release after delivery is a separate check (p4-auto-payouts) and is not claimed.",
   "p5-inapp": "Dec 16, Team Testing, PB-001002: the status change to Delivered and the delivery notices, first passed with simulated scans, were observed on a genuine USPS delivery. The four-hour release and bank payout were not observed and stay under p4-auto-payouts.",
-  "p2-social": "Dec 17 Owner decision: Apple sign-in is deferred for the first web launch and the Apple button is no longer offered on the website. A deferral is not a pass. Still needed: one completed Google sign-in and one registration confirmation email received by the Owner.",
+  "p2-social": "Dec 17 Owner decision: Apple sign-in is deferred for the first web launch and the Apple button is no longer offered on the website. A deferral is not a pass. Still needed: one completed Google sign-in and one registration confirmation email received by the Owner. Dec 17 18:14 UTC, published site records (read only): the Owner's own account signs in with Google (last sign-in today 12:13 UTC) and three other Google accounts completed sign-in; four email registrations were confirmed from the emailed link (Nov 12 in 48 seconds, Nov 16 in 15 seconds), and password recovery emails of Dec 6 were accepted for delivery. Not shown by these records: inbox placement and the look of today's email design. The row stays Not Tested because Apple is deferred, not passed.",
+  "p2-native": "Dec 17 18:13 UTC, published site (read only): both app-link files answer 200 with the app identifiers (iPhone team F9D8V67RMY, com.pullbidlive.app; Android com.pullbidlive.app with its signing fingerprint). The iPhone app is installed on the Owner's phone (Owner screenshot Dec 16; Smart Scan on the iPhone, Dec 14). Open: an Android build on a real phone, and the iPhone profile editor that opens partly off-screen (Owner, Dec 16).",
+  "p3-bazaar": "Dec 17 18:15 UTC, live records (read only): CJ has refused the catalog scan since Dec 16 01:00 UTC with \"Your API access has been disabled\"; nothing has been imported or rechecked since. Only the Owner can reactivate it in the CJ account (Authorization, API). The other connected supplier keeps syncing every three hours (last 15:23 UTC). CJ checkout rechecks cost and stock at CJ before taking payment, so CJ items cannot be bought while access is off.",
   "p6-scan": "Dec 17: staff privilege separation rehearsed again on a private copy (31 of 31 checks, Owner, Admin, Moderator and Support). The Owner approved applying it together with the next authorized release; it is not applied, so this row is unchanged.",
 };
 
@@ -167,16 +169,17 @@ const DEC17_EVIDENCE: Record<string, string> = {
  * The Owner's fixed list of 18 launch systems (Dec 17 reconciliation). "complete" means every part that can be tested
  * before release passed on recorded evidence. Nine were complete before Dec 17; Shipping and tracking was added on the
  * Owner's physical delivery evidence. A report earlier on Dec 17 said 11 because it counted Shippo twice.
+ * Dec 17 18:30 UTC: Registration, sign-in and recovery (4) became the eleventh on published-site sign-in records.
  */
 export const LAUNCH_SYSTEMS: LaunchSystem[] = [
   { n: 1, name: "Seller approval and onboarding", status: "complete", remaining: "Release step only." },
-  { n: 2, name: "Stripe test payments and notices", status: "partial", remaining: "A genuine payment notice round trip passed in Team Testing (Dec 13). Still needed: Stripe-delivered payout and seller-account notices, and the seller dashboard controls." },
+  { n: 2, name: "Stripe test payments and notices", status: "partial", remaining: "Genuine payment notice round trip (Team Testing, Dec 13). Dec 17 18:18 UTC: a genuine Stripe test notice for a seller account was delivered, verified by its signature and applied here within five seconds. Stripe already has the Team Testing destinations for payments and for seller accounts with payout notices (created Dec 13) and reports its payout notices of Dec 14 and Dec 16 as delivered; that the Team Testing site applied them is not confirmed from here. Still needed: that confirmation, and the seller dashboard controls." },
   { n: 3, name: "Shippo carrier connection", status: "complete", remaining: "Genuine label (Dec 14), carrier scans and delivery (Dec 16). Release step only." },
-  { n: 4, name: "Registration, sign-in and recovery", status: "partial", remaining: "Apple deferred for the web launch (Owner, Dec 17). Still needed: the Owner receives a registration confirmation email and completes one Google sign-in." },
+  { n: 4, name: "Registration, sign-in and recovery", status: "complete", remaining: "Complete on published-site records read Dec 17: the Owner's account signs in with Google (last today), email registrations were confirmed from the emailed link (Nov 12 and Nov 16) and recovery emails were accepted for delivery (Dec 6). Apple is deferred for the web launch, which is not a pass. Not shown by records: inbox placement and the look of today's email design; watch the first registration after release." },
   { n: 5, name: "Marketplace", status: "complete", remaining: "Release step only." },
   { n: 6, name: "Live auctions", status: "partial", remaining: "A real two-device video session: broadcast, playback, reconnect and one bid." },
   { n: 7, name: "PB Store", status: "complete", remaining: "Purchases stay closed until the Owner opens them; PB Hub is Phase 2." },
-  { n: 8, name: "PB Bazaar", status: "partial", remaining: "One CJ product qualified by the hosted scan and bought in a test checkout; supplier ordering stays off." },
+  { n: 8, name: "PB Bazaar", status: "partial", remaining: "Blocked by CJ since Dec 16: CJ answers \"Your API access has been disabled\". The Owner reactivates it in the CJ account; then one CJ product is qualified by the scan and bought in a test checkout. Supplier ordering stays off." },
   { n: 9, name: "PB Trade and Vault", status: "complete", remaining: "Release step only." },
   { n: 10, name: "Local Pickup", status: "complete", remaining: "Selling still needs a tax registration (system 13)." },
   { n: 11, name: "Seller payouts and reserves", status: "failed", remaining: "Real seller accounts pay out automatically every day, which bypasses the delivery release rules. Needs the Owner-approved change to on-request payouts, then one delivered sale followed to a confirmed bank payout." },
@@ -185,7 +188,7 @@ export const LAUNCH_SYSTEMS: LaunchSystem[] = [
   { n: 14, name: "Shipping and tracking", status: "complete", remaining: "Genuine USPS label, scans and automatic delivery (PB-001002). Signature-required and insured parcels were checked by the rules only, not with a physical parcel." },
   { n: 15, name: "Security, permissions and staff boundaries", status: "partial", remaining: "Staff separation approved and rehearsed (31 checks); it applies with the next authorized release. Then a clean security scan of the released version." },
   { n: 16, name: "Performance and stability", status: "complete", remaining: "Real-traffic measurement after release." },
-  { n: 17, name: "Website and phone apps", status: "partial", remaining: "Signed iPhone and Android builds installed on real phones." },
+  { n: 17, name: "Website and phone apps", status: "partial", remaining: "Both app-link files are served by the published site and the iPhone app runs on the Owner's phone. Still needed: an Android build on a real phone, and the iPhone profile editor fix confirmed on the device." },
   { n: 18, name: "Owner readiness center", status: "complete", remaining: "Release step only." },
 ];
 
@@ -199,5 +202,5 @@ export function launchReadinessView(): ReadinessView {
     const latest = dec17 ? { ...mid, evidence: `${mid.evidence} ${dec17}`, date: "2026-12-17", environment: ENV2, commit: "Dec 17 reconciliation" } : mid;
     return r.status === "passed" ? { ...latest, development: "complete" as const } : DEV[r.id] ? { ...latest, development: DEV[r.id]![0], ownerAction: DEV[r.id]![1] } : latest;
   });
-  return { generatedAt: "2026-12-17T16:00:00Z", commit: "Dec 17 reconciliation", environment: ENV2, rows, systems: LAUNCH_SYSTEMS };
+  return { generatedAt: "2026-12-17T18:30:00Z", commit: "Dec 17 reconciliation", environment: ENV2, rows, systems: LAUNCH_SYSTEMS };
 }

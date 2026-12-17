@@ -1,3 +1,13 @@
+# Launch focus — Owner priority Dec 17 2026 18:12 UTC (no new scope; nothing published, no live change)
+Records: docs/verification/launch-focus-2026-12-17.md, docs/verification/owner-checklist-2026-12-17.md
+- [x] Tracker: 11/18 systems (Registration added on published-site sign-in records), 67/79 checks unchanged.
+- [x] Genuine Stripe test notice for a seller account delivered and applied here (18:18 UTC).
+- [x] Seller dashboard with sales checked in isolation (made-up seller, 3 tests); live zero balances are correct.
+- [x] Read-only today: tax registrations 0; real seller account on daily automatic payouts; real notice destination sends only checkout completed; CJ access disabled since Dec 16; no open security finding; iPhone editor fix is on the published site.
+- [ ] Waiting on the Owner: decisions A1–A5 and actions B1–B8 in the Owner checklist.
+- [ ] After A1: publish with the staff separation, re-check roles on the published site, new security scan.
+- [ ] After B1: confirm the CJ scan resumed, qualify one product, buy it in a test checkout.
+
 # Launch completion round — Owner approval Dec 17 2026 15:49 UTC (nothing published, no database change)
 Record: docs/verification/launch-completion-2026-12-17.md
 - [x] 1. Trackers reconciled and saved: 67/79 checks, 10/18 systems (earlier "68" and "11" were wrong); USPS PB-001002 evidence kept; Owner screen shows the official rows and the 18 systems.
