@@ -1435,4 +1435,5 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Not exercised with a real staff code: reason form, granted view and photos in the portal (needs the Owner or a staff member to try it)
 - [ ] Audit findings needing a database change and Owner approval: (1) Admin/Owner see posts and Stories of deactivated accounts everywhere; (2) Admin/Owner with the staff code unlocked can read full member account rows from any page; (3) the database step that opens a private profile does not itself require the staff code (the server does)
 - [x] Processing Reserve applied live (migration 0258, Dec 17, Owner-approved)
-- [ ] Processing Reserve: Owner Finance screen; then, with separate approval, connect payments
+- [x] Processing Reserve screen in Finance → Platform (figures, Owner funding and adjustments, history); not yet viewed as the Owner
+- [ ] Processing Reserve: connect payments (collected lines, Stripe deductions, refunds) — needs separate Owner approval

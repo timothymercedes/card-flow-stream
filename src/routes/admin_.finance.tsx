@@ -43,6 +43,7 @@ import { TAX_DIVISION_LABEL, type SalesTaxReport } from "@/lib/revenueKinds";
 import { SHIPPING_DIVISION_LABEL, type ShippingRevenueReport } from "@/lib/shippingMargin";
 import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDashboard";
 import { BuyerFeeNameCard } from "@/components/finance/BuyerFeeNameCard";
+import { ProcessingReserveCard } from "@/components/finance/ProcessingReserveCard";
 
 
 export const Route = createFileRoute("/admin_/finance")({
@@ -291,7 +292,7 @@ function OwnerFinanceDashboard() {
             }}
           />
         )}
-        {financeErrors.length === 0 && tab === "platform" && <div className="mt-4"><BuyerFeeNameCard /></div>}
+        {financeErrors.length === 0 && tab === "platform" && <div className="mt-4 space-y-4"><ProcessingReserveCard /><BuyerFeeNameCard /></div>}
         {financeErrors.length === 0 && tab === "personal" && (
           <PersonalTab
             overview={overview.data}
