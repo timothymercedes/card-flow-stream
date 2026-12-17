@@ -3,12 +3,15 @@
  *
  * One rule (Owner, Dec 17 2026): the tax is Stripe Tax's own answer for the delivery address — state, county, city and
  * special districts — or the payment does not start. There is no rate table in this project and no fallback estimate.
+ * What happens in each state is the Owner's state register (tax_state_register): registered collects, registration
+ * required or not yet reviewed stops the payment, no obligation / no sales tax sells without tax with the reason recorded.
  * Local Pickup uses the pickup place instead (pickupTax.server.ts); PB Bazaar asks Stripe Tax in its own checkout.
  *
  * Tax is added on top of the buyer's total and is held for the tax authorities: it is never part of seller earnings,
  * commission, processing gross-up thresholds or PullBid Live revenue.
  */
 import type { StripeTaxApi, TaxLine } from "./stage3/stripeTaxRates";
+import { providerCollecting, readRegisterDecision, type TaxRegisterDecision } from "./taxRegister";
 
 export type TaxQuoteInput = {
   /** Item subtotal in cents (pre-shipping, pre-tax), after any discount the buyer received. */
@@ -28,6 +31,8 @@ export type TaxQuoteInput = {
   environment?: "sandbox" | "live";
   /** Order reference recorded with the provider's calculation. */
   orderRef?: string;
+  /** A price shown before payment (cart, offer screens): decided the same way, but not written to the Owner's decision record. */
+  preview?: boolean;
   /** Kept for callers of controlled test payments; every payment is now taxed the same strict way. */
   controlledLive?: boolean;
 };
@@ -46,6 +51,10 @@ export type TaxQuote = {
   /** The provider's calculation reference and its per-jurisdiction lines. */
   reference?: string;
   lines?: TaxLine[];
+  /** Whether Stripe Tax is collecting at this address (see providerCollecting); the state register decides with it. */
+  providerCollecting?: boolean;
+  /** Set when the Owner's register allows this sale without tax: the recorded reason, never an assumption. */
+  noTaxReason?: string;
 };
 
 export interface TaxProvider {
@@ -102,6 +111,7 @@ export class DestinationTaxProvider implements TaxProvider {
       state: plan.quote.destination.state,
       reference: plan.quote.calculationId,
       lines: plan.quote.lines,
+      providerCollecting: providerCollecting(plan.taxCents, plan.kind === "no_tax_due" ? plan.reasons : []),
     };
   }
 }
@@ -115,7 +125,29 @@ export function getTaxProvider(input?: Pick<TaxQuoteInput, "environment">): TaxP
     const clients = await import("@/lib/paymentClients.server");
     const stripe = environment === "live" ? clients.createStripeClient("live") : clients.getTestStripe();
     return stripe.tax as unknown as StripeTaxApi;
-  }, { environment, strict: UNREGISTERED_DESTINATION_STOPS_PAYMENT, taxCode: TANGIBLE_GOODS_TAX_CODE }));
+    // Not strict here: the Owner's state register decides what an unregistered place means (quoteTax below).
+  }, { environment, strict: false, taxCode: TANGIBLE_GOODS_TAX_CODE }));
+}
+
+/** Applies the register's answer to Stripe's quote: collect it, sell without tax for a recorded reason, or stop. */
+export function applyRegisterDecision(quote: TaxQuote, decision: TaxRegisterDecision): TaxQuote {
+  if (decision.action === "collect") return quote;
+  if (decision.action === "allow_no_tax" && quote.taxCents === 0) return { ...quote, taxRateBps: 0, jurisdiction: null, noTaxReason: decision.reason };
+  throw new Error(TAX_NOT_SET_UP_MESSAGE);
+}
+
+/** Asks the database's one payment rule. Any failure to get a clear answer stops the payment. */
+async function registerDecision(quote: TaxQuote, input: TaxQuoteInput, environment: "sandbox" | "live"): Promise<TaxRegisterDecision> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any).rpc("tax_checkout_decision", {
+      _code: quote.state ?? "", _provider_collecting: quote.providerCollecting ?? null, _tax_cents: quote.taxCents,
+      // A price preview has no order yet; only real payment attempts are written to the Owner's decision record.
+      _order_ref: input.orderRef ?? null, _environment: environment, _record: !!input.orderRef && !input.preview,
+    });
+    if (error) throw new Error(TAX_UNAVAILABLE_MESSAGE);
+    return readRegisterDecision(data);
+  } catch { throw new Error(TAX_UNAVAILABLE_MESSAGE); }
 }
 
 /** Used by every shipped-goods payment path. Throws the buyer's message when tax cannot be worked out; never returns a guess. */
@@ -130,5 +162,6 @@ export async function quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
     const { currentPaymentMode } = await import("@/lib/paymentClients.server");
     environment = currentPaymentMode() === "live" ? "live" : "sandbox";
   }
-  return getTaxProvider({ environment }).quoteTax(input);
+  const quote = await getTaxProvider({ environment }).quoteTax(input);
+  return applyRegisterDecision(quote, await registerDecision(quote, input, environment));
 }

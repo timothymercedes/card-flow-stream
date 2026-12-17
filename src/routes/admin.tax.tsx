@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FinancialAdminGate } from "@/components/admin/FinancialAdminGate";
+import { TaxRegisterPanel } from "@/components/admin/TaxRegisterPanel";
 import { getLiveTestReadiness, getOwnerTaxCenter, getOwnerTaxOverview } from "@/lib/taxForms.functions";
 import { TAX_CENTER_DIVISION_LABEL } from "@/lib/tax/taxCenter";
 
@@ -87,6 +88,7 @@ function Page() {
               <div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">State</th><th className="py-1 pr-3">Jurisdictions</th><th className="py-1 pr-3">Division</th><th className="py-1 pr-3">Worked out by</th><th className="py-1 pr-3 text-right">Sales</th><th className="py-1 pr-3 text-right">Collected</th><th className="py-1 pr-3 text-right">Refunded</th><th className="py-1 text-right">Held</th></tr></thead>
                 <tbody>{c.rows.map((r) => <tr key={[r.division, r.test, r.state, r.jurisdiction, r.source].join("|")} className="border-t border-border align-top"><td className="py-1 pr-3">{r.state}</td><td className="py-1 pr-3">{r.jurisdiction}</td><td className="py-1 pr-3">{TAX_CENTER_DIVISION_LABEL[r.division]}{r.test && <span className="ml-1 rounded bg-muted px-1 text-[10px]">test mode</span>}</td><td className="py-1 pr-3">{r.source}</td><td className="py-1 pr-3 text-right tabular-nums">{r.sales}</td><td className="py-1 pr-3 text-right tabular-nums">{money(r.collectedCents)}</td><td className="py-1 pr-3 text-right tabular-nums">{money(r.refundedCents)}</td><td className="py-1 text-right tabular-nums">{money(r.heldCents)}</td></tr>)}</tbody></table></div>}
           </Card>
+          <TaxRegisterPanel />
           <Card className="p-4" data-testid="tax-center-registrations">
             <h2 className="font-semibold">Registrations and filing deadlines</h2>
             {!ready ? <p className="mt-2 text-sm text-muted-foreground">Loading…</p> : !ready.live.ok ? <p className="mt-2 text-sm">Stripe's list of tax registrations for the real account could not be read from here.</p> : ready.live.states.length === 0 ? <p className="mt-2 text-sm">No state is registered for tax collection in the real Stripe account. Until a state is registered there, every payment shipped to it is stopped before any charge.</p> :

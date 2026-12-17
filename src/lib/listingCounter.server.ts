@@ -88,7 +88,7 @@ export async function loadAcceptedOfferSummary(db: Db, userId: string, offerId: 
     try {
       const { quoteTax } = await import("./tax/taxProvider.server");
       const { taxAddress } = await import("./tax/taxAddress");
-      taxCents = (await quoteTax({ itemCents, shippingCents, ...taxAddress(null, p), orderRef: String(o.id) })).taxCents;
+      taxCents = (await quoteTax({ preview: true, itemCents, shippingCents, ...taxAddress(null, p), orderRef: String(o.id) })).taxCents;
     } catch { taxCents = null; }
   }
   return { ready: true, itemCents, shippingCents, feeCents, taxCents, totalCents: itemCents + shippingCents + feeCents + (taxCents ?? 0) };

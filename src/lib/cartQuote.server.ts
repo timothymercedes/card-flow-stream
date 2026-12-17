@@ -63,7 +63,7 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
       const shipById = new Map(((shipRows ?? []) as Array<{ id: string } & import("./tax/taxAddress").OrderShipTo>).map((r) => [String(r.id), r]));
       const quotes = await Promise.all(orders.map((o) => {
         const shippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
-        return quoteTax({ itemCents: Math.max(0, Math.round(Number(o.amount) * 100) - shippingCents), shippingCents, ...taxAddress(shipById.get(o.id), buyer), sellerId: input.sellerId, environment: input.environment, orderRef: o.id, ...(controlledLive ? { controlledLive: true } : {}) });
+        return quoteTax({ preview: true, itemCents: Math.max(0, Math.round(Number(o.amount) * 100) - shippingCents), shippingCents, ...taxAddress(shipById.get(o.id), buyer), sellerId: input.sellerId, environment: input.environment, orderRef: o.id, ...(controlledLive ? { controlledLive: true } : {}) });
       }));
       taxCents = quotes.reduce((a, q) => a + q.taxCents, 0);
       taxProvider = quotes[0]?.provider ?? null;

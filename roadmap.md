@@ -1416,8 +1416,10 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Live processing: counters removed everywhere (code, pages, six languages)
 - [ ] "Buyer Platform Fee" wording: waits on the Owner's legal confirmation (card rules treat a credit-only pass-through as a surcharge whatever it is called)
 - [x] State tax register applied live (migration 0256, Dec 17, Owner-approved); every line starts Unknown
-- [ ] Connect checkout to the register (quoteTax → tax_checkout_decision); until then checkout keeps the stop-if-unregistered rule
-- [ ] Tax Center: register screen for the Owner (status, thresholds, filing dates, remitted), nexus alerts, Stripe registration sync, per-jurisdiction amounts
+- [x] Checkout connected to the register (quoteTax → tax_checkout_decision, fails closed); not yet exercised with a real test payment
+- [x] Tax Center: Owner register screen (status, thresholds, filing dates, remitted, alerts, blocked payments); not yet viewed as the Owner
+- [ ] Tax Center: Owner notifications for alerts, Stripe registration sync, per-jurisdiction amounts per order
 - [ ] PB Store emails/receipts: confirm wording on a real PB Store order once the store opens
 - [x] State-by-state tax register: prepare and rehearse in isolation (Owner approved preparing it Dec 17); show the exact database change before applying
 - [x] PB Store: its own top-bar tab beside PB Hub and PB Bazaar, plus its Home and Marketplace sections once the Owner opens it (Owner answer "Both", Dec 17)
+- [ ] Fee name setting prepared and rehearsed (release-candidates/buyer-fee-label), waits on Owner approval of the database change; then wire screens. Rule: keep "Card processing" until Stripe and counsel confirm; make the buyer-line name an Owner-only setting that cannot switch to "Buyer Platform Fee" without a recorded compliance approval (Owner, Dec 17). No extra buyer fee, no counters, no automatic move of all processing to sellers.

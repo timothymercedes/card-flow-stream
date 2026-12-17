@@ -1,0 +1,1 @@
+NOTICE:  ALL PASS: default name, Owner only, compliance record required, invented names refused, switch and switch back with history, guests read only the name, rollback keeps records
