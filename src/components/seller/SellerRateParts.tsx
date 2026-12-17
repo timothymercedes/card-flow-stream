@@ -15,7 +15,7 @@ export function countdown(from: string, to: string): { days: number; hours: numb
 }
 
 export function Figure({ label, value, hint }: { label: string; value: string; hint?: string | undefined }) {
-  return <div className="rounded-xl border border-border bg-background/60 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black tabular-nums">{value}</p>{hint && <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{hint}</p>}</div>;
+  return <div className="min-w-0 rounded-xl border border-border bg-background/60 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-black tabular-nums wrap-anywhere sm:text-xl">{value}</p>{hint && <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{hint}</p>}</div>;
 }
 export function Bar({ percent, label }: { percent: number; label: string }) {
   return <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gold" style={{ width: `${percent}%` }} /></div>;
@@ -65,9 +65,9 @@ export function RateFigures({ r }: { r: MySellingRate }) {
         <div className="mt-2"><Bar percent={r.outlook.percentToNext} label={tx("Progress toward the next tier")} /></div>
         <div className="mt-1 grid grid-cols-2 text-[11px] text-muted-foreground"><span>{tx(tier.name)} {tx("from {{amount}}", { amount: usd0(tier.minCents) })}</span>{next && <span className="text-right">{tx(next.name)} {tx("at {{amount}}", { amount: usd0(next.minCents) })}</span>}</div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Figure label={r.tiersActive ? tx("Current protected selling rate") : tx("Your selling rate under the new tiers")} value={ratePct(r.current.rateBps)} hint={r.current.source === "custom" ? tx("Personal agreement") : undefined} />
-        <Figure label={r.tiersActive ? tx("Current seller tier") : tx("Your tier under the new tiers")} value={tx(tier.name)} hint={tx("Earned {{date}}", { date: day(r.current.earnedAt) })} />
+        <Figure label={r.tiersActive ? tx("Current seller tier") : tx("Your tier under the new tiers")} value={tx(tier.name)} hint={tier.minCents > 0 ? tx("Earned {{date}}", { date: day(r.current.earnedAt) }) : undefined} />
         <Figure label={tx("Rolling 30-day eligible sales")} value={usd(r.outlook.rollingCents)} hint={tx("Each sale counts for 30 days from its delivery.")} />
         <Figure label={tx("Sales awaiting delivery")} value={usd(r.awaitingDeliveryCents)} hint={tx("Paid and on the way. They count from the day they are delivered.")} />
         <Figure label={tx("Rate protection ends")} value={r.current.protectedUntil ? day(r.current.protectedUntil, { year: undefined }) : "—"}

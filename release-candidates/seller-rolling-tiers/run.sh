@@ -244,8 +244,13 @@ BEGIN
  INSERT INTO orders(id, seller_id, buyer_id, listing_id, amount, payment_status, status) VALUES ('eeeeeeee-0000-4000-8000-000000000042', sid(42), sid(90), 'bbbbbbbb-0000-4000-8000-000000000001', 100, 'pending', 'pending');
  p2 := apply_intro_promo_commission('eeeeeeee-0000-4000-8000-000000000042', sid(42), 10000, 800, '2027-01-06 00:00+00');
  IF p2 <> 650 THEN RAISE EXCEPTION 'split fee %', p2; END IF;
- -- With the allowance fully held, no promotional rate is offered.
- IF intro_promo_rate_bps(sid(42), '2027-01-06 00:00+00') IS NOT NULL THEN RAISE EXCEPTION 'rate offered with no allowance'; END IF;
+ -- A checkout retry on that order, which now holds the last of the allowance: the promotion is still offered and the order keeps its 650.
+ IF intro_promo_rate_bps(sid(42), '2027-01-06 00:00+00') <> 500 THEN RAISE EXCEPTION 'promotion not offered on retry'; END IF;
+ IF apply_intro_promo_commission('eeeeeeee-0000-4000-8000-000000000042', sid(42), 10000, 800, '2027-01-06 00:01+00') <> 650 THEN RAISE EXCEPTION 'retry changed the fee'; END IF;
+ -- A further sale finds no allowance left and pays the seller's own 8%; nothing more is held.
+ INSERT INTO orders(id, seller_id, buyer_id, listing_id, amount, payment_status, status) VALUES ('eeeeeeee-0000-4000-8000-000000000043', sid(42), sid(90), 'bbbbbbbb-0000-4000-8000-000000000001', 100, 'pending', 'pending');
+ IF apply_intro_promo_commission('eeeeeeee-0000-4000-8000-000000000043', sid(42), 10000, 800, '2027-01-06 00:02+00') <> 800 THEN RAISE EXCEPTION 'fee past the limit'; END IF;
+ IF (SELECT used_cents + reserved_cents FROM promotion_enrollments WHERE id = e2) <> 300000 THEN RAISE EXCEPTION 'allowance exceeded'; END IF;
  -- Promotional sales count toward the regular tier like any other delivered sale.
  UPDATE orders SET payment_status = 'paid', status = 'delivered', delivered_at = '2027-01-08 00:00+00' WHERE id = o;
  IF seller_rolling_eligible_cents(sid(42), '2027-01-08 00:00+00') <> 10000 THEN RAISE EXCEPTION 'promotional sale not counted'; END IF;
@@ -257,7 +262,7 @@ BEGIN
  IF (b->>'rate_bps')::int <> 300 OR intro_promo_rate_bps(sid(44), '2027-01-05 00:00+00') <> 500 OR LEAST((b->>'rate_bps')::int, intro_promo_rate_bps(sid(44), '2027-01-05 00:00+00')) <> 300 THEN RAISE EXCEPTION 'overlap %', b; END IF;
 END $$;
 SQL
-ok "promotion is 5% for new enrollments; earlier enrollments keep their rate"; ok "promotional allowance: held when checked out, used when paid, split at the limit"
+ok "promotion is 5% for new enrollments; earlier enrollments keep their rate"; ok "promotional allowance: held when checked out, used when paid, split at the limit, kept on a checkout retry"
 ok "promotional sales count toward the tier"; ok "overlapping rates: the lower valid rate is identified"
 $P <<'SQL'
 SET timezone = 'America/New_York';

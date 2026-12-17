@@ -30,6 +30,8 @@ describe("seller tier notices", () => {
     expect(b.sent).toEqual([{ to: "s1", body: "You are $1,000.00 in delivered sales away from Bronze (7%)." }]);
     expect((await runSellerTierReview(b.deps, NOW, true)).sent.nearUpgrade).toBe(0);
     expect(b.sent).toHaveLength(1);
+    // A Standard seller who comes close again a 30-day window later is told again.
+    expect((await runSellerTierReview(b.deps, new Date(NOW.getTime() + 31 * 86_400_000), true)).sent.nearUpgrade).toBe(1);
   });
   it("warns a seller whose protection ends within 7 days and whose remaining sales no longer qualify", async () => {
     const until = "2027-02-15T00:00:00Z";

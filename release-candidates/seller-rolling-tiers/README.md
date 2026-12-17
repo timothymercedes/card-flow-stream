@@ -21,4 +21,6 @@ Owner directive, Dec 17 2026. Replaces `seller-monthly-tiers`, which was never a
   taken from a live structure snapshot.
 - Nothing ran against a real payment. The promotion's allowance for an abandoned checkout is given back by the
   promotion's own 30-minute check; the weekly hold that also released it is not used under the tiers.
+- `seller_fee_allocations.fee_cents` is the fee under the tier rule. On a promotional sale the amount actually charged
+  is in `promotion_order_usage` and on the order; nothing reads the allocation table as "what was charged" yet.
 - No screen yet lets the Owner set a personal agreement or run the fraud review; the database steps exist and are tested.

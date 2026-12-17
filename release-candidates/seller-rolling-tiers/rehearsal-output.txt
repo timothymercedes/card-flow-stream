@@ -18,7 +18,7 @@ ok 17 - a refund during protection is felt at the review
 ok 18 - fraudulent qualification loses its protection at once
 ok 19 - fraud review: Owner or Admin only, not own account, reason, once per request
 ok 20 - promotion is 5% for new enrollments; earlier enrollments keep their rate
-ok 21 - promotional allowance: held when checked out, used when paid, split at the limit
+ok 21 - promotional allowance: held when checked out, used when paid, split at the limit, kept on a checkout retry
 ok 22 - promotional sales count toward the tier
 ok 23 - overlapping rates: the lower valid rate is identified
 ok 24 - order fee: retry, unpaid re-price at the same rate, paid never, wrong seller and negative refused

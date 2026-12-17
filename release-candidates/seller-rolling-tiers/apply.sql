@@ -355,11 +355,13 @@ ALTER TABLE public.promotion_enrollments ALTER COLUMN rate_bps SET DEFAULT 500;
 
 -- The promotional rate a seller could draw on at a moment, or NULL. Read-only; the app uses it to charge whichever of
 -- the promotional rate and the seller's own rate is lower, without spending allowance that would not help the seller.
+-- It looks at the enrollment's rate and dates only: the live promotion step enforces the $3,000 itself and returns the
+-- fee it already gave an order, so a checkout retry on an order that holds the last of the allowance keeps its fee.
 CREATE FUNCTION public.intro_promo_rate_bps(_seller_id uuid, _at timestamptz DEFAULT now()) RETURNS int
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT e.rate_bps FROM public.promotion_enrollments e
   WHERE e.program = 'intro_3pct' AND e.status = 'active' AND (e.user_id = _seller_id OR _seller_id = ANY (e.linked_user_ids))
-    AND e.activated_at <= _at AND e.expires_at > _at AND e.cap_cents - e.used_cents - e.reserved_cents > 0
+    AND e.activated_at <= _at AND e.expires_at > _at
   ORDER BY e.activated_at LIMIT 1 $$;
 
 REVOKE ALL ON FUNCTION public.seller_rolling_eligible_cents(uuid, timestamptz), public.seller_tier_refresh(uuid, timestamptz), public.seller_selling_rate(uuid, timestamptz),

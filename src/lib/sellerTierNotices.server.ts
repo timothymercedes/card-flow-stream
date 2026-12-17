@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { AT_RISK_DAYS, NEAR_UPGRADE_SHARE, PROTECTION_DAYS, SELLER_TIERS, SELLER_TIERS_ACTIVE, ratePct, tierByKey, tierRank } from "./sellerTiers";
+import { AT_RISK_DAYS, NEAR_UPGRADE_SHARE, PROTECTION_DAYS, SELLER_TIERS, SELLER_TIERS_ACTIVE, TIER_WINDOW_MS, ratePct, tierByKey, tierRank } from "./sellerTiers";
 
 const usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
@@ -40,7 +40,7 @@ export async function runSellerTierReview(deps: TierReviewDeps, now = new Date()
     else await send(c.sellerId, "changed", c.id, `Your rate protection ended and your last 30 days of delivered sales earn ${t.name}: your selling fee is now ${ratePct(c.toRateBps)} on new sales. Past sales keep the fee they were charged.`, "changed");
   }
   for (const s of await deps.standings()) {
-    const tier = tierByKey(s.tier), next = SELLER_TIERS[tierRank(tier.key) + 1], period = s.protectedUntil ?? s.earnedAt;
+    const tier = tierByKey(s.tier), next = SELLER_TIERS[tierRank(tier.key) + 1], period = s.protectedUntil ?? `w${Math.floor(now.getTime() / TIER_WINDOW_MS)}`; // no protection period (Standard): at most one notice per 30 days
     if (next && s.rollingCents < next.minCents && s.rollingCents >= next.minCents * NEAR_UPGRADE_SHARE)
       await send(s.sellerId, "near_upgrade", `${next.key}:${period}`, `You are ${usd(next.minCents - s.rollingCents)} in delivered sales away from ${next.name} (${ratePct(next.rateBps)}).`, "nearUpgrade");
     if (s.protectedUntil && Date.parse(s.protectedUntil) - now.getTime() <= AT_RISK_DAYS * 86_400_000 && Date.parse(s.protectedUntil) > now.getTime()) {
