@@ -49,6 +49,8 @@ import { useTutorialMode } from "@/lib/tutorialMode";
 import { demoListings, demoOrders, demoSellerAnalytics } from "@/lib/tutorialDemoData";
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { UnifiedFinancialCenter } from "@/components/UnifiedFinancialCenter";
+import { SellerWalletSummary } from "@/components/SellerWalletSummary";
+import { sellerOrderMoney } from "@/lib/sellerOrderMoney";
 import { StoreCouponsManager } from "@/components/StoreCouponsManager";
 import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
 import { LiveShippingSettingsCard } from '@/components/LiveShippingSettingsCard';
@@ -321,6 +323,9 @@ export function SellerHub() {
   const [listingsTab, setListingsTab] = useState<"active" | "draft" | "scheduled" | "sold">("active");
   const [ordersTab, setOrdersTab] = useState<"awaiting" | "to_ship" | "pickup" | "shipped" | "delivered" | "cancelled" | "refunded" | "failed">("to_ship");
   const [kpiOpen, setKpiOpen] = useState<null | "gross" | "fees" | "net" | "pending" | "refund" | "cancelled">(null);
+  const [walletTab, setWalletTab] = useState<"financials" | "history">("financials");
+  // Opening Sales & Wallet from the menu always starts on the overview; only the Payout History button opens history.
+  useEffect(() => { if (section !== "payouts") setWalletTab("financials"); }, [section]);
   const [buyerMap, setBuyerMap] = useState<Record<string, { u: string; n: string }>>({});
   const [liveTab, setLiveTab] = useState<"upcoming" | "history" | "tools">("upcoming");
   const [shippingTab, setShippingTab] = useState<"presets" | "auto" | "combined" | "caps" | "carriers">("presets");
@@ -730,6 +735,8 @@ export function SellerHub() {
           <KpiCard label="Cancelled" value={`$${totals.cancelled.toFixed(2)}`} tone="destructive" onClick={() => setKpiOpen("cancelled")} />
         </div>
 
+        {!tutorial && !inspection && <SellerWalletSummary onOpenWallet={() => { setWalletTab("financials"); setSection("payouts"); }} onOpenHistory={() => { setWalletTab("history"); setSection("payouts"); }} />}
+
         {!tutorial && !inspection && payoutStatus !== "complete" && (
           <div className="mb-4 rounded-xl border border-dashed border-primary/40 bg-card p-3">
             <p className="text-sm font-bold">💳 Connect your payout account</p>
@@ -836,9 +843,8 @@ export function SellerHub() {
             <div className="space-y-3">
               {filteredOrders.map((o) => {
                 const amount = Number(o.amount || 0);
-                const rate = Number(o.commission_rate ?? COMMISSION);
-                const fee = amount * rate;
-                const net = amount - fee;
+                // Same stored figures as Sales & Wallet: commission and card processing both come off.
+                const money = sellerOrderMoney(o, COMMISSION);
                 return (
                   <div key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
@@ -856,7 +862,7 @@ export function SellerHub() {
                           {o.title}
                         </p>
                         <p className="text-xs font-semibold text-primary">${amount.toFixed(2)}</p>
-                        <p className="text-[10px] text-muted-foreground">Fee ${fee.toFixed(2)} · Net <span className="font-bold text-primary">${net.toFixed(2)}</span></p>
+                        <p className="text-[10px] text-muted-foreground" data-testid="order-card-money">Commission ${money.commission.toFixed(2)}{money.processing > 0 ? ` · Card processing $${money.processing.toFixed(2)}` : ""} · Net <span className="font-bold text-primary">${money.net.toFixed(2)}</span></p>
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />
@@ -1239,7 +1245,7 @@ export function SellerHub() {
         ))}
 
         {/* PAYOUTS / EARNINGS */}
-        {section === "payouts" && <UnifiedFinancialCenter orders={orders} />}
+        {section === "payouts" && <UnifiedFinancialCenter orders={orders} initialTab={walletTab} />}
 
         {section === "analytics" && <div className="space-y-4">{!tutorial && !inspection && <SellerCommissionCard />}{inspection && <UnifiedFinancialCenter orders={orders} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">Store analytics</h2><p className="mt-1 text-sm text-muted-foreground">Review sales trends and shipping performance. Financial totals always come from the same Sales & Wallet ledger.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/seller/insights" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Open insights</Link><Link to="/seller/shipping-analytics" className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">Shipping analytics</Link></div></div></div>}
 

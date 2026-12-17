@@ -12,7 +12,7 @@ import { PayoutBreakdown } from './PayoutBreakdown';
 import { Button } from '@/components/ui/button';
 
 /** One financial dashboard shared by Seller Hub → Sales & Wallet and the /payouts shortcut. */
-export function UnifiedFinancialCenter({ orders: suppliedOrders }: { orders?: any[] }) {
+export function UnifiedFinancialCenter({ orders: suppliedOrders, initialTab }: { orders?: any[]; initialTab?: "financials" | "history" }) {
   useTxLanguage();
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>(suppliedOrders ?? []);
@@ -33,7 +33,7 @@ export function UnifiedFinancialCenter({ orders: suppliedOrders }: { orders?: an
     return () => { live = false; };
   }, [user?.id, suppliedOrders]);
   return <div className="space-y-5">
-    <section aria-labelledby="sales-wallet-title"><div className="mb-3"><h2 id="sales-wallet-title" className="text-xl font-black text-primary">{tx("Sales & Wallet")}</h2><p className="mt-1 text-sm text-muted-foreground">{tx("One ledger for gross sales, commission, actual processing, net earnings, availability, holds and payout history. Unknown figures remain unavailable rather than being presented as zero.")}</p></div>{loading ? <div className="flex justify-center p-10" role="status"><Loader2 className="animate-spin" /><span className="sr-only">{tx("Loading financial ledger")}</span></div> : error ? <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">{memberErrorText(error)}</p> : <SellerEarningsHub orders={orders} />}</section>
+    <section aria-labelledby="sales-wallet-title"><div className="mb-3"><h2 id="sales-wallet-title" className="text-xl font-black text-primary">{tx("Sales & Wallet")}</h2><p className="mt-1 text-sm text-muted-foreground">{tx("One ledger for gross sales, commission, actual processing, net earnings, availability, holds and payout history. Unknown figures remain unavailable rather than being presented as zero.")}</p></div>{loading ? <div className="flex justify-center p-10" role="status"><Loader2 className="animate-spin" /><span className="sr-only">{tx("Loading financial ledger")}</span></div> : error ? <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">{memberErrorText(error)}</p> : <SellerEarningsHub orders={orders} {...(initialTab ? { initialTab } : {})} />}</section>
     <SellerBankControls />
     <section aria-labelledby="financial-records-title" className="space-y-3"><div><h2 id="financial-records-title" className="text-lg font-bold">{tx("Statements, reserves & tax records")}</h2><p className="text-sm text-muted-foreground">{tx("Export itemized transactions above, review recovery obligations, and manage auxiliary wallet and tax records without creating another seller balance.")}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" asChild><Link to="/compensation-wallet">{tx("Compensation wallet")}</Link></Button><Button variant="outline" asChild><Link to="/seller/debts">{tx("Debts & recovery")}</Link></Button><Button variant="outline" asChild><Link to="/seller/tax-form">{tx("Tax center")}</Link></Button></div><PayoutBreakdown /></section>
   </div>;

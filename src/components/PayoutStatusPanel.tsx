@@ -2,18 +2,10 @@ import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useState } from "react";
 import { Clock, Lock, Wallet, Hourglass, TrendingUp } from "lucide-react";
 import { payoutTierFor, DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
+import { holdInfo } from "@/lib/payoutHolds";
 
 type Countdown = { order_id: string; title: string | null; release_at: string; amount_cents: number };
 type Hold = { order_id: string; title: string | null; reason: string; amount_cents: number };
-
-const HOLD_LABEL: Record<string, string> = {
-  new_seller_screening: "Extra review (new seller check)",
-  admin_hold: "Held by PullBid review",
-  active_dispute: "Open dispute",
-  fraud_flag: "Under security review",
-  delivery_investigation: "Delivery investigation",
-  payout_hold: "Payout on hold",
-};
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
@@ -58,7 +50,7 @@ export function PayoutStatusPanel(props: {
         <Stat icon={<Wallet className="h-4 w-4" />} label={tx("Total earnings")} value={usd(props.totalCents)} />
         <Stat icon={<Hourglass className="h-4 w-4" />} label={tx("Pending")} value={usd(props.pendingCents)} />
         <Stat icon={<TrendingUp className="h-4 w-4" />} label={tx("Available")} value={usd(props.availableCents)} accent />
-        <Stat icon={<Lock className="h-4 w-4" />} label={tx("On delivery hold")} value={usd(props.onHoldCents)} />
+        <Stat icon={<Lock className="h-4 w-4" />} label={tx("On hold")} value={usd(props.onHoldCents)} />
       </div>
 
       <p className="mt-3 text-[11px] text-muted-foreground">
@@ -72,27 +64,54 @@ export function PayoutStatusPanel(props: {
         <div className="mt-3 space-y-1.5">
           <p className="text-[10px] font-semibold uppercase text-muted-foreground">{tx("Releasing soon")}</p>
           {props.countdowns.map((c) => (
-            <div key={c.order_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
-              <span className="min-w-0 truncate">{c.title ?? "Order"} · {usd(c.amount_cents)}</span>
-              <span className="inline-flex shrink-0 items-center gap-1 font-mono text-primary">
-                <Clock className="h-3 w-3" />{left(new Date(c.release_at).getTime() - now)}
-              </span>
+            <div key={c.order_id} className="rounded-lg bg-muted/40 px-3 py-2 text-xs">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                <span className="min-w-0 truncate">{c.title ?? tx("Order")} · {usd(c.amount_cents)}</span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-primary">
+                  <Clock className="h-3 w-3" />{left(new Date(c.release_at).getTime() - now)}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{tx("Expected release")}: {new Date(c.release_at).toLocaleString()}</p>
             </div>
           ))}
         </div>
       )}
 
       {props.holds.length > 0 && (
-        <div className="mt-3 space-y-1.5">
+        <div className="mt-3 space-y-1.5" data-testid="payout-holds">
           <p className="text-[10px] font-semibold uppercase text-muted-foreground">{tx("On hold")}</p>
-          {props.holds.map((h) => (
-            <div key={h.order_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
-              <span className="min-w-0 truncate">{h.title ?? "Order"} · {tx(HOLD_LABEL[h.reason] ?? "On hold")}</span>
-              <span className="shrink-0 font-semibold">{usd(h.amount_cents)}</span>
-            </div>
-          ))}
+          {props.holds.map((h) => {
+            const info = holdInfo(h.reason);
+            return (
+              <div key={h.order_id} className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                  <span className="min-w-0 truncate font-semibold">{h.title ?? tx("Order")} · {tx(info.label)}</span>
+                  <span className="shrink-0 font-semibold">{usd(h.amount_cents)}</span>
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">{tx(info.why)}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">{tx("Expected release")}:</span> {tx(info.release)}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">{tx("What you need to do")}:</span> {info.action ? tx(info.action) : tx("Nothing right now. We will contact you if we need anything.")}</p>
+              </div>
+            );
+          })}
         </div>
       )}
+
+      {props.availableCents <= 0 && props.pendingCents > 0 && props.countdowns.length === 0 && props.holds.length === 0 && (
+        <p className="mt-3 rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground" data-testid="payout-pending-note">
+          {tx("Nothing is available yet because your pending earnings are waiting for the carrier to confirm delivery, or stay pending at your current tier.")}
+        </p>
+      )}
+
+      <details className="mt-3 rounded-lg bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+        <summary className="cursor-pointer font-semibold text-foreground">{tx("How earnings are released")}</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-4">
+          <li>{tx("Earnings from a sale are pending until the carrier confirms delivery.")}</li>
+          <li>{tx("{{hours}} hours after that confirmation, {{percent}}% of the order becomes available at your current tier.", { hours: DELIVERY_RELEASE_HOURS, percent: props.releasePct })}</li>
+          <li>{tx("The rest stays pending and becomes available as your completed deliveries grow: 10% at the start, 30% from 50 deliveries, 70% from 75 and 95% from 100.")}</li>
+          <li>{tx("An order with a dispute, a delivery problem or a review stays on hold until that is resolved. A refunded order earns nothing.")}</li>
+        </ol>
+      </details>
     </div>
   );
 }

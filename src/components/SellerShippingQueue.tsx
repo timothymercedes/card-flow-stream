@@ -8,7 +8,7 @@ import { markOrderPacked, PREP_LABEL, type PrepStatus } from "@/lib/shipping";
 import { Package, Box, Truck, CheckCircle2, ScanLine, Clock, Copy, ExternalLink, Search, AlertTriangle, History } from "lucide-react";
 import { PackageScanner } from "@/components/PackageScanner";
 import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
-import { shippingDeadlineLabel, shippingStage, type ShippingStage } from "@/lib/smartScan";
+import { CARRIER_STEP_LABEL, carrierStep, shippingDeadlineLabel, shippingStage, type ShippingStage } from "@/lib/smartScan";
 import { getSmartScanEvidence } from "@/lib/smartScan.functions";
 import { getPickupHandoffsFn } from "@/lib/pickupHandoff.functions";
 import { isLocalPickupOrder } from "@/lib/pickupOrder";
@@ -132,13 +132,13 @@ export function SellerShippingQueue() {
           {o.tracking_number && <button data-inspection-safe onClick={() => copyTracking(o.tracking_number!)} className="mt-1 inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">#{o.tracking_number}<Copy className="h-2.5 w-2.5" /></button>}
           {deadline && !shipped && <p className={`mt-1 text-[10px] font-semibold ${deadline.startsWith("Overdue") ? "text-destructive" : "text-primary"}`}><Clock className="mr-1 inline h-3 w-3" />{deadline.startsWith("Overdue by ") ? tx("Overdue by {{span}}", { span: deadline.slice(11) }) : tx("Ship within {{span}}", { span: deadline.slice(12) })} · {tx("Due {{date}}", { date: new Date(o.shipping_due_at!).toLocaleDateString() })}</p>}
           {inspection && <p className="mt-1 text-xs">Preparation: {o.prep_status} · Carrier: {o.shipping_status ?? "Unavailable"} · First carrier scan: {o.first_scan_at ?? "Not recorded"} · Delivery: {o.carrier_delivered_at ?? "Not recorded"}</p>}
-          {reference && <p className="mt-1 inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary"><CheckCircle2 className="h-3 w-3" /> PB Smart Scan · {reference}</p>}
-        </div><span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-extrabold uppercase">{tx(PREP_LABEL[o.prep_status] ?? o.prep_status)}</span></div>
+          {reference && <p className="mt-1 inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary"><CheckCircle2 className="h-3 w-3" /> {tx("Package prepared (PB Smart Scan)")} · {reference}</p>}
+        </div><span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-extrabold uppercase">{shipped ? tx(CARRIER_STEP_LABEL[carrierStep(o)]) : tx(PREP_LABEL[o.prep_status] ?? o.prep_status)}</span></div>
         {!shipped && <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <button onClick={() => pack(o.id)} disabled={!!inspection || busyId === o.id || packed} className="min-h-9 rounded-full bg-muted px-3 py-1 text-[11px] font-bold disabled:opacity-40">{packed ? `✓ ${tx("Packed")}` : tx("Mark packed")}</button>
           <button data-inspection-safe onClick={() => setScanner({ orderId: o.id, captureMode: o.tracking_number ? "tracked" : "untracked" })} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground"><ScanLine className="h-3.5 w-3.5" />{o.tracking_number ? "PB Smart Scan" : tx("Photo-only Smart Scan")}</button>
         </div>}
-        {shipped && <p className="mt-2 text-[10px] text-muted-foreground">{shippingStage(o) === "delivered" ? tx("Delivered {{time}}", { time: o.carrier_delivered_at ? new Date(o.carrier_delivered_at).toLocaleString() : tx("by genuine carrier update") }) : tx("Awaiting genuine carrier delivery; preparation evidence cannot change this status.")}</p>}
+        {shipped && <p className="mt-2 text-[10px] text-muted-foreground">{shippingStage(o) === "delivered" ? tx("Delivered {{time}}", { time: o.carrier_delivered_at ? new Date(o.carrier_delivered_at).toLocaleString() : tx("by genuine carrier update") }) : `${tx("Carrier tracking")}: ${tx(CARRIER_STEP_LABEL[carrierStep(o)])}${o.first_scan_at ? ` · ${new Date(o.first_scan_at).toLocaleString()}` : ""}`}</p>}
       </li>;
     })}</ul>
     <PackageScanner open={!!scanner} onClose={() => { setScanner(null); void load(); }} onScanned={() => void load()} bulk={scanner?.orderId === null} orderId={scanner?.orderId ?? null} captureMode={scanner?.captureMode ?? "tracked"} />

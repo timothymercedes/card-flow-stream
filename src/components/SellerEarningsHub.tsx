@@ -1,4 +1,4 @@
-import { useOwnerSellerInspection, refuseSellerInspectionWrite } from "@/lib/ownerSellerPreview";
+import { useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { withdrawalLabel } from "@/lib/withdrawalExecution";
@@ -12,10 +12,9 @@ import {
   Download, ChevronRight, AlertTriangle, Wallet, Clock, CheckCircle2, ArrowDownToLine,
   Loader2, DollarSign, TrendingUp, Hourglass, RotateCcw, XCircle, ShieldAlert, Lock, X,
 } from "lucide-react";
-import { toast } from "sonner";
 import { csvCell } from "@/lib/csvSafe";
-import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
-import { requestPayoutFn, getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
+import { getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
+import { useWithdrawalRequest } from "@/hooks/useWithdrawalRequest";
 import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
 import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -159,7 +158,11 @@ function computeBreakdown(o: Order, recoveryByRef: Map<string, number>) {
   const net = o.seller_payout_amount != null
     ? Math.max(0, Number(o.seller_payout_amount) - refund - recovery)
     : Math.max(0, gross - platformFee - processingFee - refund - recovery);
-  return { gross, platformFee, processingFee, shipping, promo, refund, recovery, totalDeductions, net };
+  // Stored seller amount against its own parts (before refunds). Shown when they differ; never corrected here.
+  const gapCents = o.seller_payout_amount != null
+    ? Math.round(gross * 100) - Math.round(platformFee * 100) - Math.round(processingFee * 100) - Math.round(Number(o.seller_payout_amount) * 100)
+    : 0;
+  return { gross, platformFee, processingFee, shipping, promo, refund, recovery, totalDeductions, net, gapCents };
 }
 
 type PayoutRequest = {
@@ -173,7 +176,7 @@ type PayoutRequest = {
 };
 
 // ============================ MAIN ============================
-export function SellerEarningsHub({ orders }: { orders: Order[] }) {
+export function SellerEarningsHub({ orders, initialTab = "financials" }: { orders: Order[]; initialTab?: "financials" | "history" }) {
   const inspection = useOwnerSellerInspection();
   useTxLanguage();
   const { user } = useAuth();
@@ -181,11 +184,11 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   const [hold, setHold] = useState<Hold | null>(null);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
   const [buyerNames, setBuyerNames] = useState<Record<string, { u: string; d: string }>>({});
-  const [tab, setTab] = useState<"financials" | "orders" | "archive" | "history">("financials");
+  const [tab, setTab] = useState<"financials" | "orders" | "archive" | "history">(initialTab);
+  useEffect(() => { setTab(initialTab); }, [initialTab]);
   const [isStaff, setIsStaff] = useState(false);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [drillCategory, setDrillCategory] = useState<CategoryKey | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [serverPayable, setServerPayable] = useState<{
     available_cents: number; pending_cents: number; locked_cents: number;
     in_flight_cents: number; owed_cents: number; payable_cents: number;
@@ -195,7 +198,6 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
     holds: { order_id: string; title: string | null; reason: string; amount_cents: number }[];
   } | null>(null);
   const [trust, setTrust] = useState<{ completed_deliveries: number; manual_override_pct: number | null } | null>(null);
-  const requestPayoutCall = useServerFn(requestPayoutFn);
   const getPayable = useServerFn(getSellerPayableFn);
   const getTrust = useServerFn(getSellerTrustFn);
 
@@ -366,27 +368,14 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
   const isFrozen = !!serverPayable?.frozen;
   const requestsEnabled = serverPayable?.requests_enabled === true;
 
-  async function requestPayout() {
-    refuseSellerInspectionWrite(inspection);
-    if (!requestsEnabled) { toast.error(tx("Seller withdrawals are disabled here. No payout was requested.")); return; }
-    if (hasInflightPayout) { toast.error(tx("A payout is already in progress.")); return; }
-    if (isFrozen) { toast.error(tx("Account is frozen. Contact support.")); return; }
-    if (displayPayable <= 0) { toast.error(tx("No earnings are available to withdraw yet.")); return; }
-    if (hold && !confirm(tx("{{amount}} owed will be deducted before release. Continue?", { amount: fmt(totals.owed) }))) return;
-    setSubmitting(true);
-    try {
-      const fresh = await getPayable({});
-      setServerPayable(fresh as any);
-      const cents = (fresh as any).payable_cents as number;
-      if (cents <= 0 || !(fresh as any).requests_enabled) { toast.error(tx("No earnings are available to withdraw here.")); return; }
-      try { await requestPayoutCall({ data: { amountCents: cents, requestKey: withdrawalRetryKey(cents) } }); settleWithdrawalKey(cents); }
-      catch (err) { if (!isUnansweredFailure(err)) settleWithdrawalKey(cents); throw err; }
-      toast.success(tx("Withdrawal of {{amount}} requested. Bank status appears in payout history.", { amount: fmt(cents/100) }));
-      await load();
-    } catch (e: any) {
-      toast.error(memberErrorText(e, "Could not start payout"));
-    } finally { setSubmitting(false); }
-  }
+  const withdrawal = useWithdrawalRequest(async (fresh) => { if (fresh) setServerPayable(fresh as any); await load(); });
+  const submitting = withdrawal.submitting;
+  const requestPayout = () => withdrawal.request({
+    requestsEnabled, inFlight: hasInflightPayout, frozen: isFrozen,
+    payableCents: Math.round(displayPayable * 100), owedCents: hold ? Math.round(totals.owed * 100) : 0,
+  });
+  const unreconciled = breakdowns.filter((b) => Math.abs(b.gapCents) >= 1);
+  const unreconciledCents = unreconciled.reduce((sum, b) => sum + Math.abs(b.gapCents), 0);
 
   return (
     <div className="space-y-3">
@@ -420,9 +409,18 @@ export function SellerEarningsHub({ orders }: { orders: Order[] }) {
         />
       )}
 
-      {Math.abs(totals.gross - totals.platformFee - totals.processingFee - totals.net) >= 0.005 && (
+      {unreconciled.length > 0 && (
         <Banner tone="amber" icon={<AlertTriangle className="h-4 w-4" />}>
-          <strong>{fmt(Math.abs(totals.gross - totals.platformFee - totals.processingFee - totals.net))} {tx("needs reconciliation.")}</strong> {tx("An older test fixture has no matching commission allocation. Its original records are preserved and excluded from any payout decision.")}
+          <strong>{fmt(unreconciledCents / 100)} {tx("needs reconciliation.")}</strong>{" "}
+          {tx("On the orders below, the stored seller amount differs from the sale minus commission and card processing. Payouts use the stored amount; the original records are unchanged.")}
+          <span className="mt-1 block" data-testid="unreconciled-orders">
+            {unreconciled.slice(0, 5).map((b) => (
+              <span key={b.order.id} className="block">
+                {(b.order as { order_number?: string | null }).order_number ?? b.order.title} · {tx("Sale")} {fmt(b.gross)} − {tx("Commission")} {fmt(b.platformFee)} − {tx("Card processing")} {fmt(b.processingFee)} ≠ {tx("Stored seller amount")} {fmt(Number(b.order.seller_payout_amount))} ({fmt(Math.abs(b.gapCents) / 100)})
+              </span>
+            ))}
+            {unreconciled.length > 5 && <span className="block">{tx("and {{count}} more", { count: unreconciled.length - 5 })}</span>}
+          </span>
         </Banner>
       )}
 

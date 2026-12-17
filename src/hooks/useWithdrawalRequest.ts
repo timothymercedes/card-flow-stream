@@ -1,0 +1,46 @@
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { getSellerPayableFn, requestPayoutFn } from "@/lib/payouts.functions";
+import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
+import { memberErrorText, tx } from "@/lib/phase2Text";
+import { refuseSellerInspectionWrite, useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
+
+export type WithdrawalState = { requestsEnabled: boolean; inFlight: boolean; frozen: boolean; payableCents: number; owedCents: number };
+type Payable = Awaited<ReturnType<typeof getSellerPayableFn>>;
+
+/**
+ * The one way a seller asks for a withdrawal. Sales & Wallet and the Seller Hub wallet card both call it,
+ * so the checks, the retry key and the server decide the same thing wherever the button is pressed.
+ */
+export function useWithdrawalRequest(onDone?: (fresh: Payable | null) => void | Promise<void>) {
+  const inspection = useOwnerSellerInspection();
+  const getPayable = useServerFn(getSellerPayableFn);
+  const requestPayoutCall = useServerFn(requestPayoutFn);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function request(state: WithdrawalState) {
+    refuseSellerInspectionWrite(inspection);
+    if (!state.requestsEnabled) { toast.error(tx("Seller withdrawals are disabled here. No payout was requested.")); return; }
+    if (state.inFlight) { toast.error(tx("A payout is already in progress.")); return; }
+    if (state.frozen) { toast.error(tx("Account is frozen. Contact support.")); return; }
+    if (state.payableCents <= 0) { toast.error(tx("No earnings are available to withdraw yet.")); return; }
+    if (state.owedCents > 0 && !confirm(tx("{{amount}} owed will be deducted before release. Continue?", { amount: `$${(state.owedCents / 100).toFixed(2)}` }))) return;
+    setSubmitting(true);
+    let fresh: Payable | null = null;
+    try {
+      fresh = await getPayable({});
+      const cents = Number((fresh as { payable_cents?: number }).payable_cents ?? 0);
+      if (cents <= 0 || !(fresh as { requests_enabled?: boolean }).requests_enabled) { toast.error(tx("No earnings are available to withdraw here.")); return; }
+      try { await requestPayoutCall({ data: { amountCents: cents, requestKey: withdrawalRetryKey(cents) } }); settleWithdrawalKey(cents); }
+      catch (err) { if (!isUnansweredFailure(err)) settleWithdrawalKey(cents); throw err; }
+      toast.success(tx("Withdrawal of {{amount}} requested. Bank status appears in payout history.", { amount: `$${(cents / 100).toFixed(2)}` }));
+    } catch (e) {
+      toast.error(memberErrorText(e, "Could not start payout"));
+    } finally {
+      setSubmitting(false);
+      await onDone?.(fresh);
+    }
+  }
+  return { submitting, request };
+}

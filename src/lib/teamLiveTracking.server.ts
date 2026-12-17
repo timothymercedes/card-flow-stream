@@ -65,6 +65,22 @@ export async function verifiedSingleOrderCarrierEvent(db: Db, orderId: string, t
   return [actual.tracking_status, ...(actual.tracking_history ?? [])].some((e) => e?.status === status && sameMoment(e.status_date, occurredAt));
 }
 
+/**
+ * The order's own status step already tells the buyer "shipped" and "delivered" (database notice on the status change).
+ * Returns that notice type for a scan that moved the status, so the same scan is not announced to the buyer twice.
+ */
+export function orderStepNoticeType(e: CarrierEntry, firstMovement: boolean): "order_delivered" | "order_shipped" | null {
+  if (e.status === "DELIVERED") return "order_delivered";
+  if (e.status === "TRANSIT" && firstMovement && e.substatus?.code !== "out_for_delivery") return "order_shipped";
+  return null;
+}
+
+/** True when a notice of that type for this order reached the buyer within the window. */
+export function buyerAlreadyTold(recent: { body: string | null; created_at: string }[], title: string | null, now: number, windowMs = 10 * 60_000): boolean {
+  if (!title) return false;
+  return recent.some((n) => !!n.body && n.body.includes(`"${title}"`) && now - Date.parse(n.created_at) <= windowMs && now - Date.parse(n.created_at) >= -60_000);
+}
+
 /** Buyer and seller notices; called only after the event key was claimed, so each scan notifies once. */
 export async function notifyCarrierEvent(db: Db, orderId: string, e: CarrierEntry, firstMovement: boolean): Promise<void> {
   const what = carrierNotice(e, firstMovement);
@@ -72,12 +88,21 @@ export async function notifyCarrierEvent(db: Db, orderId: string, e: CarrierEntr
   const o = await db.from("orders").select("buyer_id,seller_id,title,order_number").eq("id", orderId).maybeSingle();
   if (o.error || !o.data) return;
   const label = `"${o.data.title ?? o.data.order_number ?? "Your order"}"`;
+  let buyerTold = false;
+  const stepType = orderStepNoticeType(e, firstMovement);
+  if (o.data.buyer_id && stepType) {
+    const recent = await db.from("notifications").select("body,created_at").eq("user_id", o.data.buyer_id).eq("type", stepType).order("created_at", { ascending: false }).limit(20);
+    // A failed lookup never silences a notice: the buyer is told as before.
+    buyerTold = !recent.error && buyerAlreadyTold((recent.data ?? []) as { body: string | null; created_at: string }[], o.data.title, Date.now());
+  }
   const rows = [
-    o.data.buyer_id && { user_id: o.data.buyer_id, type: "shipping", body: `${label} ${what}.`, link: "/orders" },
+    o.data.buyer_id && !buyerTold && { user_id: o.data.buyer_id, type: "shipping", body: `${label} ${what}.`, link: "/orders" },
     o.data.seller_id && { user_id: o.data.seller_id, type: "shipping", body: `Your sale ${label} ${what}.`, link: "/store" },
   ].filter(Boolean);
-  const { error } = await db.from("notifications").insert(rows as never);
-  if (error) console.error("[carrier-notice] insert failed", error.code);
+  if (rows.length) {
+    const { error } = await db.from("notifications").insert(rows as never);
+    if (error) console.error("[carrier-notice] insert failed", error.code);
+  }
   // Buyer email for the same scan (once per scan; the member's Orders email switch decides).
   if (o.data.buyer_id) {
     const { sendEventEmail } = await import("./eventEmails.server");

@@ -182,6 +182,32 @@ export function shippingStage(o: { prep_status?: string | null; shipping_status?
   return "awaiting";
 }
 
+/** Where the carrier says the parcel is. Separate from Smart Scan, which only proves the seller prepared it. */
+export type CarrierStep = "prepared" | "accepted" | "in_transit" | "out_for_delivery" | "delivered" | "delivered_unconfirmed" | "exception";
+export const CARRIER_STEP_LABEL: Record<CarrierStep, string> = {
+  prepared: "Waiting for the carrier's first scan",
+  accepted: "Accepted by the carrier",
+  in_transit: "In transit",
+  out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  delivered_unconfirmed: "Marked delivered (not confirmed by the carrier)",
+  exception: "Delivery problem reported by the carrier",
+};
+const CARRIER_PROBLEMS = ["delivery_attempted", "address_issue", "package_held", "package_damaged", "package_lost", "return_to_sender", "package_undeliverable", "package_disposed"];
+export function carrierStep(
+  o: { shipping_status?: string | null; first_scan_at?: string | null; carrier_delivered_at?: string | null },
+  latest?: { tracking_status?: string | null; substatus?: string | null } | null,
+): CarrierStep {
+  if (o.carrier_delivered_at) return "delivered";
+  if (["delivery_failed", "returned", "lost_package"].includes(o.shipping_status ?? "")) return "exception";
+  if (latest && (latest.tracking_status === "FAILURE" || latest.tracking_status === "RETURNED" || CARRIER_PROBLEMS.includes(latest.substatus ?? ""))) return "exception";
+  if (o.shipping_status === "delivered") return "delivered_unconfirmed";
+  if (latest?.tracking_status === "TRANSIT" && latest.substatus === "out_for_delivery") return "out_for_delivery";
+  if (o.shipping_status === "in_transit") return "in_transit";
+  if (o.first_scan_at || o.shipping_status === "shipped") return "accepted";
+  return "prepared";
+}
+
 export function shippingDeadlineLabel(due: string | null | undefined, now = Date.now()): string | null {
   if (!due || !Number.isFinite(Date.parse(due))) return null;
   const ms = Date.parse(due) - now;

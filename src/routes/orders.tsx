@@ -39,6 +39,7 @@ import { ShippingAddressForm } from "@/components/ShippingAddressForm";
 import { correctOrderDeliveryAddress } from "@/lib/orderAddressCorrection.functions";
 import type { ShippingAddress } from "@/lib/address";
 import { SmartScanPhoto } from "@/components/SmartScanPhoto";
+import { SmartScanStatus } from "@/components/SmartScanStatus";
 import { getSmartScanEvidence } from "@/lib/smartScan.functions";
 
 export const Route = createFileRoute("/orders")({ component: Orders });
@@ -318,9 +319,9 @@ function Orders() {
                 )}
                 {o.tracking_number && <OrderTrackingHistory orderId={o.id} />}
                 {smartScans.get(o.id) && <div className="mt-2 rounded-lg border border-primary/25 bg-primary/5 p-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-start gap-2">
                     <SmartScanPhoto evidenceId={smartScans.get(o.id)!.id} reference={smartScans.get(o.id)!.reference} verifiedAt={smartScans.get(o.id)!.verifiedAt} />
-                    <div className="min-w-0 text-[10px]"><p className="font-semibold text-primary">Verified through PB Smart Scan</p><p className="mt-0.5 text-muted-foreground">{new Date(smartScans.get(o.id)!.verifiedAt).toLocaleString()} · {smartScans.get(o.id)!.reference}</p><p className="mt-1 font-medium">Awaiting carrier acceptance until a genuine carrier update arrives.</p></div>
+                    <SmartScanStatus order={o} reference={smartScans.get(o.id)!.reference} verifiedAt={smartScans.get(o.id)!.verifiedAt} />
                   </div>
                 </div>}
                 {pickupCards.map[o.id] ? <ContinuePickup p={pickupCards.map[o.id]!} from="orders" focus={focusPickup === o.id} onChanged={() => { pickupCards.reload(); load(); }} /> : <PickupHandoffPanel info={pickups[o.id]} paid={pay === "paid"} onDone={load} />}
