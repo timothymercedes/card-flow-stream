@@ -84,7 +84,7 @@ async function promoFor(sellerId: string, now: Date): Promise<SellerPromoProgres
 /** A seller's own selling rate, tier progress, history and promotion progress. Every figure comes from saved orders and promotion records. */
 export async function mySellingRate(sellerId: string, now = new Date()): Promise<MySellingRate> {
   const monthStart = easternMonthStart(now), nextStart = easternMonthStart(now, 1), since = easternMonthStart(now, -HISTORY_MONTHS).toISOString();
-  const orders = await readOrders((q) => q.eq("seller_id", sellerId).eq("payment_status", "paid").or(`delivered_at.gte.${since},paid_at.gte.${monthStart.toISOString()}`), 20_000);
+  const orders = await readOrders((q) => q.eq("seller_id", sellerId).eq("payment_status", "paid").or(`delivered_at.gte.${since},paid_at.gte.${monthStart.toISOString()},and(delivered_at.is.null,paid_at.gte.${since})`), 20_000);
   const open = await openDisputeOrders(orders.map((o) => o.id));
   const byMonth = new Map<string, number>();
   let awaitingDeliveryCents = 0, feesChargedCents = 0, standardFeeCents = 0;

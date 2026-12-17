@@ -73,13 +73,30 @@ export async function reserveSyncDeps(): Promise<ReserveSyncDeps> {
   const stripe = getStripe();
   return {
     async orders(sinceIso, limit) {
-      const { data, error } = await db.from("orders").select("id,stripe_payment_intent_id,stripe_charge_id,buyer_processing_fee_cents,refunded_at,refunded_amount")
-        .not("stripe_charge_id", "is", null).not("paid_at", "is", null).gt("buyer_processing_fee_cents", 0)
-        // Paid in the window, or refunded in it: a refund long after the payment must still reach the reserve.
-        .or(`paid_at.gte.${sinceIso.slice(0, 19)}Z,refunded_at.gte.${sinceIso.slice(0, 19)}Z`)
+      const columns = "id,stripe_payment_intent_id,stripe_charge_id,buyer_processing_fee_cents,refunded_at,refunded_amount", since = `${sinceIso.slice(0, 19)}Z`;
+      const paid = await db.from("orders").select(columns).not("stripe_charge_id", "is", null).gt("buyer_processing_fee_cents", 0).gte("paid_at", since)
         .order("paid_at", { ascending: false }).order("id", { ascending: true }).limit(limit);
-      if (error) throw new Error(error.message);
-      return (data ?? []) as ReserveOrder[];
+      if (paid.error) throw new Error(paid.error.message);
+      // Refunded in the window, however long ago the payment was. Read apart from the paid list and to the end, so a
+      // busy week can never push a late refund off the list.
+      const refunded: ReserveOrder[] = [];
+      for (let from = 0; from < 5000; from += 1000) {
+        const page = await db.from("orders").select(columns).not("stripe_charge_id", "is", null).not("stripe_payment_intent_id", "is", null).not("paid_at", "is", null).gte("refunded_at", since)
+          .order("id", { ascending: true }).range(from, from + 999);
+        if (page.error) throw new Error(page.error.message);
+        refunded.push(...((page.data ?? []) as ReserveOrder[]));
+        if ((page.data ?? []).length < 1000) break;
+      }
+      // A refund is shared out over the whole payment, so every order of a refunded payment is read, not only the refunded one.
+      const intents = [...new Set(refunded.map((o) => o.stripe_payment_intent_id).filter((x): x is string => !!x))], whole: ReserveOrder[] = [];
+      for (let i = 0; i < intents.length; i += 100) {
+        const all = await db.from("orders").select(columns).not("stripe_charge_id", "is", null).not("paid_at", "is", null).in("stripe_payment_intent_id", intents.slice(i, i + 100)).order("id", { ascending: true }).limit(1000);
+        if (all.error) throw new Error(all.error.message);
+        whole.push(...((all.data ?? []) as ReserveOrder[]));
+      }
+      const byId = new Map<string, ReserveOrder>();
+      for (const o of [...((paid.data ?? []) as ReserveOrder[]), ...refunded, ...whole]) byId.set(o.id, o);
+      return [...byId.values()];
     },
     async charge(chargeId) {
       const c = await stripe.charges.retrieve(chargeId, { expand: ["balance_transaction"] });
