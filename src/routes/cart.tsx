@@ -1,6 +1,8 @@
 import { recordMediaReference } from '@/lib/storageMedia';
 import { StorageImage } from '@/components/StorageMedia';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { useBuyerFeeLabel } from "@/hooks/useBuyerFeeLabel";
+import { buyerFeeLineName } from "@/lib/buyerFeeLabel";
 import { PageTitle } from "@/components/PageKit";
 import { cartGroupIsRetail, cartGroupKey, cartGroupSeller } from "@/lib/companyRetail";
 import { ShoppingBag as HeroIcon } from "lucide-react";
@@ -54,6 +56,7 @@ const cartKeyHash = (key: string) => { let h = 5381; for (let i = 0; i < key.len
 
 function Cart() {
   useTxLanguage();
+  const feeLabel = useBuyerFeeLabel();
   const QUOTE_ENV = useCheckoutEnvironment();
   const SELLER_PAYS_PROCESSING = QUOTE_ENV === "sandbox";
   const { user } = useAuth();
@@ -454,7 +457,7 @@ function Cart() {
                             <div key={l.key} className="flex items-center justify-between gap-2 text-muted-foreground"><span>{tx(l.label)}</span><span className="tabular-nums text-foreground">${(l.cents / 100).toFixed(2)}</span></div>
                           ))}
                           <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                            <span>Card processing fee{quote.sellerPaysProcessing ? (isRetail ? " (paid by PullBid Live)" : " (paid by the seller)") : ""}</span>
+                            <span>{tx(buyerFeeLineName(feeLabel))}{quote.sellerPaysProcessing ? (isRetail ? " (paid by PullBid Live)" : " (paid by the seller)") : ""}</span>
                             <span data-testid="cart-processing-amount" className="tabular-nums text-foreground">${(quote.processingFeeCents / 100).toFixed(2)}</span>
                           </div>
                           <div className="flex items-center justify-between gap-2 text-muted-foreground">

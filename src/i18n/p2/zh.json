@@ -2828,5 +2828,7 @@
   "Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.": "运费在付款前向买家显示。单张卡牌按较低的固定价格寄送，其他商品按目的地的实际包裹费率寄送，您也可以提供免运费。如果因您的包装或商品信息导致运单费用高于向买家收取的金额，差额将从该订单的收入中扣除。",
   "PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.": "PB Store 和 PB Bazaar 是 PullBid Live 自营的零售部门；卖家佣金和这些费用不适用于它们。",
   "Fee schedule version {{version}}.": "费率表版本 {{version}}。",
-  "A buyer paying with a US credit card pays a card processing line of up to {{max}} of the charge, shown before payment. On any other card, or where a buyer may not be asked to pay it, the seller pays card processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.": "使用美国信用卡付款的买家需支付最高为收费金额 {{max}} 的刷卡处理费，并在付款前显示。使用其他任何卡片，或在不得向买家收取该费用的情况下，由卖家支付刷卡处理费。该规则适用于一场直播中的每一笔付款，多件中标商品合并付款时，固定处理金额只收取一次。"
+  "A buyer paying with a US credit card pays a card processing line of up to {{max}} of the charge, shown before payment. On any other card, or where a buyer may not be asked to pay it, the seller pays card processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.": "使用美国信用卡付款的买家需支付最高为收费金额 {{max}} 的刷卡处理费，并在付款前显示。使用其他任何卡片，或在不得向买家收取该费用的情况下，由卖家支付刷卡处理费。该规则适用于一场直播中的每一笔付款，多件中标商品合并付款时，固定处理金额只收取一次。",
+  "PB Store (opens later)": "PB Store（稍后开放）",
+  "Buyer Platform Fee": "买家平台费"
 }

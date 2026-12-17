@@ -2602,6 +2602,59 @@ export type Database = {
         }
         Relationships: []
       }
+      buyer_fee_label_history: {
+        Row: {
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          changed_at: string
+          changed_by: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          changed_at?: string
+          changed_by: string
+          id?: never
+        }
+        Update: {
+          after?: NonNullable<Json>
+          before?: NonNullable<Json>
+          changed_at?: string
+          changed_by?: string
+          id?: never
+        }
+        Relationships: []
+      }
+      buyer_fee_label_settings: {
+        Row: {
+          compliance_confirmed_at: string | null
+          compliance_note: string | null
+          id: boolean
+          label: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          compliance_confirmed_at?: string | null
+          compliance_note?: string | null
+          id?: boolean
+          label?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          compliance_confirmed_at?: string | null
+          compliance_note?: string | null
+          id?: boolean
+          label?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       buyer_payment_methods: {
         Row: {
           brand: string | null
@@ -21245,6 +21298,7 @@ export type Database = {
         Args: { _amount: number; _offer_id: string }
         Returns: Json
       }
+      buyer_fee_label: { Args: Record<PropertyKey, never>; Returns: string }
       can_react_to_message: {
         Args: { _message: string; _scope: string; _stream: string }
         Returns: boolean
@@ -22944,6 +22998,10 @@ export type Database = {
         }
       }
       owner_seller_eligibility_apply: { Args: { _user: string }; Returns: Json }
+      owner_set_buyer_fee_label: {
+        Args: { _compliance_note: string; _label: string }
+        Returns: string
+      }
       owner_set_live_show_boost_settings: {
         Args: { _allowance: number; _duration_minutes: number }
         Returns: {

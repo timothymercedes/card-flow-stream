@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DestinationTaxProvider, getTaxProvider, quoteTax } from "./taxProvider.server";
+import { applyRegisterDecision, DestinationTaxProvider, getTaxProvider, quoteTax } from "./taxProvider.server";
 import { taxAddress, taxAddressStamp } from "./taxAddress";
 import type { StripeTaxApi } from "./stage3/stripeTaxRates";
 
@@ -83,18 +83,16 @@ describe("tax on a real payment", () => {
     line_items: { data: [{ amount: p.line_items[0]!.amount, amount_tax: tax, reference: p.line_items[0]!.reference, tax_breakdown: tax ? [{ amount: tax, taxable_amount: p.line_items[0]!.amount, jurisdiction: { level: "state", display_name: "New York" }, tax_rate_details: { percentage_decimal: "8.875" } }] : reason ? [{ amount: 0, taxability_reason: reason }] : [] }] },
     shipping_cost: null,
   }) as never } });
-  const strict = (a: StripeTaxApi) => new DestinationTaxProvider(async () => a, { environment: "live", strict: true });
+  const real = (a: StripeTaxApi) => new DestinationTaxProvider(async () => a, { environment: "live" });
   it("charges the provider's exact amount", async () => {
-    expect(await strict(live(178)).quoteTax(input)).toMatchObject({ taxCents: 178, provider: "stripe_tax" });
+    expect(await real(live(178)).quoteTax(input)).toMatchObject({ taxCents: 178, provider: "stripe_tax", providerCollecting: true });
   });
-  it("stops instead of assuming tax-exempt when no registration exists or $0 is unexplained", async () => {
-    await expect(strict(live(0, "not_collecting")).quoteTax(input)).rejects.toThrow("Sales tax is not set up");
-    await expect(strict(live(0)).quoteTax(input)).rejects.toThrow("Sales tax is not set up");
-  });
-  it("accepts $0 only when the provider says the sale is not taxable there", async () => {
-    expect(await strict(live(0, "not_subject_to_tax")).quoteTax(input)).toMatchObject({ taxCents: 0, provider: "stripe_tax" });
+  it("never decides by itself that an unregistered or unexplained $0 is tax-free: it reports it for the Owner's register", async () => {
+    expect(await real(live(0, "not_collecting")).quoteTax(input)).toMatchObject({ taxCents: 0, providerCollecting: false });
+    const unexplained = await real(live(0)).quoteTax(input);
+    expect(() => applyRegisterDecision(unexplained, { action: "block", reason: "unknown" })).toThrow("Sales tax is not set up");
   });
   it("refuses a Test Mode answer on a real payment", async () => {
-    await expect(strict(api(178)).quoteTax(input)).rejects.toThrow("Tax could not be worked out");
+    await expect(real(api(178)).quoteTax(input)).rejects.toThrow("Tax could not be worked out");
   });
 });

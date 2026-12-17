@@ -51,6 +51,8 @@ export async function quoteLivePayment(admin: any, p: {
   shipTo?: OrderShipTo | null;
   /** A price preview while bidding. Never set for a charge: a charge stops when tax cannot be worked out. */
   preview?: boolean;
+  /** The order or offer this payment is for. Given on a real payment attempt so a stopped payment or a sale without tax reaches the Owner's tax record. */
+  orderRef?: string;
 }): Promise<LivePaymentQuote> {
   const itemCents = Math.max(0, Math.round(p.itemCents));
   const [{ data: buyer }, { data: sellerAcct }] = await Promise.all([
@@ -67,7 +69,7 @@ export async function quoteLivePayment(admin: any, p: {
   const feeIndex = await liveTransactionIndex(admin, p.buyerId, p.streamId);
   const rules = liveFeeRules({ card: { funding: p.cardFunding ?? null, buyerCountry, buyerState } });
   let taxPending = false;
-  const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(p.shipTo ?? null, buyer as any), sellerId: p.sellerId }).catch((e) => {
+  const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(p.shipTo ?? null, buyer as any), sellerId: p.sellerId, preview: !!p.preview, ...(p.orderRef && !p.preview ? { orderRef: p.orderRef } : {}) }).catch((e) => {
     if (!p.preview) throw e;
     taxPending = true;
     return { taxCents: 0, taxableSubtotalCents: itemCents + shippingCents, taxRateBps: 0, jurisdiction: null, provider: "none" as const, country: buyerCountry, state: buyerState };
@@ -129,9 +131,11 @@ export const offerPriceChangedMessage = (totalCents: number) =>
  */
 export async function quoteOfferForBuyer(admin: any, stripe: any, p: {
   buyerId: string; sellerId: string; streamId: string; itemCents: number; paymentMethodId: string; expectedTotalCents?: number | null;
+  /** The listing, queue item or offer the hold is for; recorded with the tax decision. */
+  orderRef?: string;
 }): Promise<LivePaymentQuote> {
   const cardFunding = await stripe.paymentMethods.retrieve(p.paymentMethodId).then((m: any) => m?.card?.funding ?? null).catch(() => null);
-  const q = await quoteLivePayment(admin, { buyerId: p.buyerId, sellerId: p.sellerId, streamId: p.streamId, itemCents: p.itemCents, cardFunding });
+  const q = await quoteLivePayment(admin, { buyerId: p.buyerId, sellerId: p.sellerId, streamId: p.streamId, itemCents: p.itemCents, cardFunding, orderRef: p.orderRef ?? `live-offer:${p.streamId}:${p.buyerId}` });
   if (p.expectedTotalCents == null) throw new Error(OFFER_PRICE_NOT_REVIEWED);
   if (Math.round(p.expectedTotalCents) !== q.totalCents) throw new Error(offerPriceChangedMessage(q.totalCents));
   return q;

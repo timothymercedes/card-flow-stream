@@ -11,6 +11,8 @@ import { AlertTriangle, ChevronDown, ChevronUp, CreditCard, Loader2, ShieldCheck
 import { acceptLiveCheckout, getHostLiveCheckout, getMyLiveCheckout } from "@/lib/liveSmartCheckout.functions";
 import { previewBuyerFee } from "@/lib/buyerFeePreview.functions";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
+import { useBuyerFeeLabel } from "@/hooks/useBuyerFeeLabel";
+import { buyerFeeLineName } from "@/lib/buyerFeeLabel";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const STATE_LABEL: Record<string, string> = { pending: "Authorizing", authorized: "Authorized", declined: "Declined", captured: "Paid", excluded: "Released unpaid", released: "Released" };
@@ -36,6 +38,7 @@ type Hook = ReturnType<typeof useLiveSmartCheckout>;
 
 export function LiveSmartCheckoutBuyer({ streamId, smart, onFix, onAddCard }: { streamId: string; smart: Hook; onFix: (o: { id: string; title: string; amount: number; stream_id: string | null }) => void; onAddCard: () => void }) {
   useTxLanguage();
+  const feeLabel = useBuyerFeeLabel();
   const accept = useServerFn(acceptLiveCheckout);
   const preview = useServerFn(previewBuyerFee);
   const [agreed, setAgreed] = useState(false);
@@ -97,7 +100,7 @@ export function LiveSmartCheckoutBuyer({ streamId, smart, onFix, onAddCard }: { 
                 <dt>{tx("Winning prices")}</dt><dd>{usd(view.balance.bidsCents)}</dd>
                 <dt>{tx("Shipping")}</dt><dd>{usd(view.balance.shippingCents)}</dd>
                 <dt>{tx("Sales tax")}</dt><dd>{usd(view.balance.taxCents)}</dd>
-                {view.balance.processingCents > 0 && (<><dt>{tx("Card processing fee")}</dt><dd>{usd(view.balance.processingCents)}</dd></>)}
+                {view.balance.processingCents > 0 && (<><dt>{tx(buyerFeeLineName(feeLabel))}</dt><dd>{usd(view.balance.processingCents)}</dd></>)}
                 <dt className="font-bold">{tx("Total authorized")}</dt><dd className="font-bold">{usd(view.balance.totalCents)}</dd>
               </dl>
               <p className="text-muted-foreground">
@@ -116,7 +119,7 @@ export function LiveSmartCheckoutBuyer({ streamId, smart, onFix, onAddCard }: { 
             {view.receipt.lines.map((l: { title: string; cents: number }, n: number) => (<div key={n} className="contents"><dt className="min-w-0 truncate">{l.title}</dt><dd>{usd(l.cents)}</dd></div>))}
             <dt>{tx("Shipping")}</dt><dd>{usd(view.receipt.shippingCents)}</dd>
             <dt>{tx("Sales tax")}</dt><dd>{usd(view.receipt.taxCents)}</dd>
-            {view.receipt.processingCents > 0 && (<><dt>{tx("Card processing fee")}</dt><dd>{usd(view.receipt.processingCents)}</dd></>)}
+            {view.receipt.processingCents > 0 && (<><dt>{tx(buyerFeeLineName(feeLabel))}</dt><dd>{usd(view.receipt.processingCents)}</dd></>)}
             <dt className="font-bold">{tx("Total charged")}</dt><dd className="font-bold">{usd(view.receipt.totalCents)}</dd>
           </dl>
           {view.receipt.charges.length > 1 && <p className="mt-1 text-muted-foreground">{tx("Charged as separate card charges, one per win:")} {view.receipt.charges.map((c: number) => usd(c)).join(" + ")}</p>}

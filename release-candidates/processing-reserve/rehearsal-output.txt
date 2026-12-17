@@ -1,0 +1,1 @@
+NOTICE:  ALL PASS (14 checks): one line per combined payment, retries and six simultaneous deliveries add nothing, signs enforced, payment step cannot fund, shortfall/surplus/pending/available add up, test money apart, Owner only, reasons required, funding once per request, history permanent, other accounts untouched, switch-off keeps records

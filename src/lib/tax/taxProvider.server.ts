@@ -66,12 +66,6 @@ export const TAX_NOT_SET_UP_MESSAGE = "Sales tax is not set up for this delivery
 export const TAX_UNAVAILABLE_MESSAGE = "Tax could not be worked out right now. Please try again in a moment; you have not been charged.";
 /** Stripe's general code for physical goods; used until the accountant confirms a code per department. */
 export const TANGIBLE_GOODS_TAX_CODE = "txcd_99999999";
-/**
- * When Stripe Tax answers "not registered to collect there" (or gives an unexplained $0), the payment stops instead of
- * being treated as tax-free. A $0 answer is accepted only with a real reason, such as a state with no sales tax on the item.
- */
-export const UNREGISTERED_DESTINATION_STOPS_PAYMENT = true;
-
 export function jurisdictionLabel(state: string, lines: readonly TaxLine[]): string {
   const names = [...new Set(lines.filter((l) => l.tax_cents > 0).map((l) => l.jurisdiction_name))];
   return `US-${state}${names.length ? ` (${names.join(", ").slice(0, 160)})` : ""}`;
@@ -81,7 +75,7 @@ export class DestinationTaxProvider implements TaxProvider {
   readonly name = "stripe_tax" as const;
   constructor(
     private readonly api: () => Promise<StripeTaxApi>,
-    private readonly opts: { environment?: "sandbox" | "live"; strict?: boolean; taxCode?: string } = {},
+    private readonly opts: { environment?: "sandbox" | "live"; taxCode?: string } = {},
   ) {}
 
   async quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
@@ -96,10 +90,7 @@ export class DestinationTaxProvider implements TaxProvider {
       merchandiseCents: itemCents, shippingCents,
     });
     if (plan.kind === "stop") throw new Error(plan.buyerMessage);
-    // Never treat "no tax registration there" (or an unexplained $0) as tax-exempt.
-    if (this.opts.strict && plan.kind === "no_tax_due" && (plan.reasons.length === 0 || plan.reasons.includes("not_collecting"))) {
-      throw new Error(TAX_NOT_SET_UP_MESSAGE);
-    }
+    // What a $0 answer means (no sales tax there, or not registered) is decided by the Owner's state register in quoteTax.
     const taxable = itemCents + shippingCents;
     return {
       taxCents: plan.taxCents,
@@ -116,6 +107,9 @@ export class DestinationTaxProvider implements TaxProvider {
   }
 }
 
+/** Territories on the Owner's register; an address saved with one of these as its country is decided by the register. */
+export const US_TERRITORY_CODES: ReadonlySet<string> = new Set(["PR", "GU", "VI", "AS", "MP"]);
+
 const providers: Partial<Record<"sandbox" | "live", TaxProvider>> = {};
 
 /** The engine for one payment environment. Test payments ask Stripe's test account, real payments the real account. */
@@ -125,8 +119,7 @@ export function getTaxProvider(input?: Pick<TaxQuoteInput, "environment">): TaxP
     const clients = await import("@/lib/paymentClients.server");
     const stripe = environment === "live" ? clients.createStripeClient("live") : clients.getTestStripe();
     return stripe.tax as unknown as StripeTaxApi;
-    // Not strict here: the Owner's state register decides what an unregistered place means (quoteTax below).
-  }, { environment, strict: false, taxCode: TANGIBLE_GOODS_TAX_CODE }));
+  }, { environment, taxCode: TANGIBLE_GOODS_TAX_CODE }));
 }
 
 /** Applies the register's answer to Stripe's quote: collect it, sell without tax for a recorded reason, or stop. */
@@ -152,7 +145,9 @@ async function registerDecision(quote: TaxQuote, input: TaxQuoteInput, environme
 
 /** Used by every shipped-goods payment path. Throws the buyer's message when tax cannot be worked out; never returns a guess. */
 export async function quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
-  const country = (input.buyerCountry || "").trim().toUpperCase();
+  let country = (input.buyerCountry || "").trim().toUpperCase();
+  // A US territory saved as its own country is still a line on the Owner's state register, never "abroad".
+  if (US_TERRITORY_CODES.has(country)) { input = { ...input, buyerCountry: "US", buyerState: country }; country = "US"; }
   // Goods exported from the United States carry no US sales tax; duties are the buyer's and are disclosed separately.
   if (country && country !== "US") {
     return { taxCents: 0, taxableSubtotalCents: Math.max(0, Math.round(input.itemCents + input.shippingCents)), taxRateBps: 0, jurisdiction: null, provider: "none", country, state: (input.buyerState || "").toUpperCase() || null };

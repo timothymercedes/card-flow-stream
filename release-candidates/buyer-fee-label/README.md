@@ -1,4 +1,4 @@
-# Owner-only fee name setting — PREPARED, NOT APPLIED (Dec 17 2026)
+# Owner-only fee name setting — APPLIED LIVE Dec 17 2026 (migration 0257, Owner-approved, body identical to apply.sql)
 
 Owner decision: keep "Card processing" until Stripe and legal counsel confirm; the name must be an Owner-only setting, with compliance approval before activation.
 

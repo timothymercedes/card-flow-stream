@@ -175,7 +175,7 @@ export async function authorizeWin(p: { orderId: string; userId: string; payment
       const funding = await stripe.paymentMethods.retrieve(card.stripe_payment_method_id).then((m) => m.card?.funding ?? null).catch(() => null);
       if (card.id !== session.payment_method_row) await db.from("live_checkout_sessions").update({ payment_method_row: card.id, card_funding: funding }).eq("id", session.id);
       const { quoteLivePayment } = await import("./liveOfferPayment.server");
-      const q = await quoteLivePayment(supabaseAdmin, { buyerId: p.userId, sellerId: order.seller_id, streamId: order.stream_id, itemCents, shippingCents, cardFunding: funding, shipTo: order });
+      const q = await quoteLivePayment(supabaseAdmin, { buyerId: p.userId, sellerId: order.seller_id, streamId: order.stream_id, itemCents, shippingCents, cardFunding: funding, shipTo: order, orderRef: String(order.id) });
       const { allocateOrderCommissions } = await import("./feePolicy.server");
       const commissionCents = (await allocateOrderCommissions(supabaseAdmin, order.seller_id, [{ id: order.id, itemCents }], true)).get(order.id) ?? 0;
       const appFee = (x: { commission: number; sellerProc: number; proc: number; ship: number; tax: number }) => x.commission + x.sellerProc + x.proc + x.ship + x.tax;

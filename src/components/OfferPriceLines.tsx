@@ -8,11 +8,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { previewOfferPrice } from "@/lib/createOffer.functions";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
+import { useBuyerFeeLabel } from "@/hooks/useBuyerFeeLabel";
+import { buyerFeeLineName } from "@/lib/buyerFeeLabel";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 export function OfferPriceLines({ queueItemId, amount, onTotal }: { queueItemId: string; amount: number | null; onTotal: (totalCents: number | null) => void }) {
   useTxLanguage();
+  const feeLabel = useBuyerFeeLabel();
   const preview = useServerFn(previewOfferPrice);
   const [q, setQ] = useState<Awaited<ReturnType<typeof previewOfferPrice>> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function OfferPriceLines({ queueItemId, amount, onTotal }: { queueItemId:
       {row(tx("Shipping"), q.shippingCents)}
       {row(tx("Sales tax"), q.taxCents)}
       {q.otherFeesCents > 0 ? row(tx("International fee"), q.otherFeesCents) : null}
-      {row(tx("Card processing"), q.processingCents)}
+      {row(tx(buyerFeeLineName(feeLabel, false)), q.processingCents)}
       <div className="flex justify-between border-t border-border pt-1 text-sm font-bold">
         <span>{tx("Total if accepted")}</span><span data-testid="offer-total">{usd(q.totalCents)}</span>
       </div>

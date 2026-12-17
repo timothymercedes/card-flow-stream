@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import type { DeliverySelection, DeliveryOption } from "@/lib/buyerDelivery";
 import { chargeTotalCents, type ChargeLine } from "@/lib/checkoutBreakdown";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
+import { useBuyerFeeLabel } from "@/hooks/useBuyerFeeLabel";
+import { renameBuyerFeeLine } from "@/lib/buyerFeeLabel";
 
 interface Props {
   sellerId: string;
@@ -23,6 +25,7 @@ interface Props {
 
 export function StripeCheckout(props: Props) {
   useTxLanguage();
+  const feeLabel = useBuyerFeeLabel();
   const create = useServerFn(createMarketplaceCheckout);
   const environment = useCheckoutEnvironment();
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
@@ -62,7 +65,7 @@ export function StripeCheckout(props: Props) {
     {testDelivery && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">{tx("Test mode — no real money charged; your orders remain unpaid.")}</p>}
     {lines && !error && (
       <dl aria-label={tx("Order total")} data-testid="checkout-breakdown" className="space-y-1 rounded-lg bg-muted/40 px-3 py-2 text-sm">
-        {lines.map((l) => <div key={l.key} className="flex items-center justify-between gap-3 text-muted-foreground"><dt>{l.label}</dt><dd className="tabular-nums">${(l.cents / 100).toFixed(2)}</dd></div>)}
+        {lines.map((l) => <div key={l.key} className="flex items-center justify-between gap-3 text-muted-foreground"><dt>{renameBuyerFeeLine(l.label, feeLabel)}</dt><dd className="tabular-nums">${(l.cents / 100).toFixed(2)}</dd></div>)}
         <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-1 font-bold text-foreground"><dt>{tx("Total charged")}</dt><dd className="tabular-nums">${(chargeTotalCents(lines) / 100).toFixed(2)}</dd></div>
       </dl>
     )}

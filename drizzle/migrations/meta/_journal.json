@@ -1800,6 +1800,13 @@
       "when": 1797517736441,
       "tag": "0256_tax_state_register",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1797518257589,
+      "tag": "0257_buyer_fee_label",
+      "breakpoints": true
     }
   ]
 }

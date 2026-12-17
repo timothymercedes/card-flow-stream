@@ -42,6 +42,7 @@ import { runStripeReconciliationFn } from "@/lib/stripe-reconcile.functions";
 import { TAX_DIVISION_LABEL, type SalesTaxReport } from "@/lib/revenueKinds";
 import { SHIPPING_DIVISION_LABEL, type ShippingRevenueReport } from "@/lib/shippingMargin";
 import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDashboard";
+import { BuyerFeeNameCard } from "@/components/finance/BuyerFeeNameCard";
 
 
 export const Route = createFileRoute("/admin_/finance")({
@@ -290,6 +291,7 @@ function OwnerFinanceDashboard() {
             }}
           />
         )}
+        {financeErrors.length === 0 && tab === "platform" && <div className="mt-4"><BuyerFeeNameCard /></div>}
         {financeErrors.length === 0 && tab === "personal" && (
           <PersonalTab
             overview={overview.data}
