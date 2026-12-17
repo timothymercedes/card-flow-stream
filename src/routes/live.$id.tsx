@@ -2221,7 +2221,8 @@ function LiveDetail() {
   const [liveSource, setLiveSource] = useState<"webrtc" | "hls" | null>(null);
   const viewerCall = useCloudflareCalls({
     enabled:
-      !!stream && stream.status !== "ended" && !isSeller && (!isCohostParticipant || !callJoined) && (liveSource !== "webrtc" || isCohostParticipant),
+      // Signed-out viewers cannot open a co-host video connection (it needs an account), so they do not try.
+      !!user && !!stream && stream.status !== "ended" && !isSeller && (!isCohostParticipant || !callJoined) && (liveSource !== "webrtc" || isCohostParticipant),
     streamId: stream?.id ?? null,
     userId: user?.id ?? null,
     username: profile?.username ?? null,
@@ -3185,9 +3186,12 @@ function LiveDetail() {
   async function startAuction(opts?: { reserved?: boolean }) {
     // Confirmed broadcast interruption (the host's own connection, not one viewer's): no new round starts until
     // the video is back. A round already running keeps its timer and every bid already placed stands.
-    if (usingCompositor && hostStudio.sources.length > 0 && hostStudio.publishState === "reconnecting") {
+    // The same holds before the broadcast has connected for the first time: no round starts without a picture.
+    if (usingCompositor && !hostStudio.publishing) {
       if (opts?.reserved) releaseAuctionStartLock();
-      toast.error("Your video is not reaching viewers right now. Start the next round as soon as the broadcast reconnects.");
+      toast.error(hostStudio.publishState === "reconnecting"
+        ? "Your video is not reaching viewers right now. Start the next round as soon as the broadcast reconnects."
+        : "Your broadcast has not connected yet. Start the round as soon as the badge shows LIVE.");
       return;
     }
     if (!canRunAuction(stream, !!isSeller) || !obsEvidenceCleared()) {
@@ -4402,7 +4406,8 @@ function LiveDetail() {
       </div>
 
       {/* Tap to unmute — required because browsers block autoplay with sound */}
-      {!ended && !paused && !isSeller && (authorizedHlsUrl || hostRealtimeStagePreview) && !audioUnmuted && (
+      {/* Only once a picture is really playing: before that it sat on top of the connecting / waiting message. */}
+      {!ended && !paused && !isSeller && (authorizedHlsUrl || hostRealtimeStagePreview) && !audioUnmuted && playbackState === 'live' && (
         <button
           onClick={() => setAudioUnmuted(true)}
           className="absolute inset-0 z-30 flex items-center justify-center bg-black/20 backdrop-blur-[2px]"
@@ -5384,7 +5389,7 @@ function LiveDetail() {
                 </div>
               ) : stream.mode === "show_off" ? null : (
                 <div className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/80 shadow-md ring-1 ring-white/15 backdrop-blur">
-                  {ended ? "Ended" : stream.current_item ? "Ready" : "Auction not started"}
+                  {ended ? "Ended" : stream.current_item ? "Next item ready" : "Auction not started"}
                 </div>
               )}
             </div>

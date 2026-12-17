@@ -1489,3 +1489,9 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Waits on the Owner: approval to add the tier package to the live database, to switch real sales to it and to start the hourly notices job (see .lovable/reviews/seller-rolling-tiers.md, ten choices to confirm).
 - [ ] After that approval: Owner screens for personal agreements and the fraud review; Seller Hub weekly commission card replaced.
 - [ ] Waits on the Owner (unchanged): email test, Codemagic builds, Apple Developer credentials, Stripe "Sellers" test destination, release approval.
+
+## Live video failure in the Owner's real-device test (Dec 17 2026, 20:24 UTC)
+- Root cause (confirmed with Cloudflare's own records): the seller's broadcast reached Cloudflare ("connected" over WebRTC from 20:25 UTC), but the viewer address saved on every show was built from the account ID instead of the address Cloudflare returns. That address answers "not found", so every viewer waited for the host's video. Every show since the first one carries this.
+- Fixed: `create-stream-input` now takes the viewer address from Cloudflare's response (deployed; a new channel was created, checked and switched off). The app also corrects saved setups from the broadcast's own address. Test: `src/test/livePlaybackAddress.test.ts`.
+- Also changed in preview (needs a release to reach pullbidlive.com): no auction round starts before the broadcast has connected; "Tap to unmute" no longer sits on top of the waiting message; "Ready" reads "Next item ready"; signed-out viewers no longer make failing co-host video requests.
+- NOT verified: real video frames, sound, chat, bidding and reconnection across separate devices (the sandbox cannot receive live video). Live auctions stay not complete until the Owner's next real-device test. Shows created before the fix (the Dec 17 test show and one scheduled show) still carry the wrong address: start a new show.

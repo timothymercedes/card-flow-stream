@@ -3,6 +3,7 @@
 import { verifyUser } from "../_shared/auth.ts";
 import { confirmedPrivateRecording, liveInputRecording, PRIVATE_FLEX_SIGNING_SETUP_ERROR } from "./privacy.ts";
 import { privateWhipStorageReady } from './storage-contract.ts';
+import { playbackHlsUrl } from './playback.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -105,7 +106,8 @@ Deno.serve(async (req) => {
     const rtmps_url = typeof r?.rtmps?.url === "string" ? r.rtmps.url : "";
     const stream_key = typeof r?.rtmps?.streamKey === "string" ? r.rtmps.streamKey : "";
     const whip_url = typeof r?.webRTC?.url === "string" ? r.webRTC.url : "";
-    if (!/^[a-f0-9]{32}$/i.test(live_input_id) || !rtmps_url || !stream_key || !whip_url.includes("/webRTC/publish")) {
+    const hls_url = playbackHlsUrl(r, live_input_id);
+    if (!/^[a-f0-9]{32}$/i.test(live_input_id) || !rtmps_url || !stream_key || !whip_url.includes("/webRTC/publish") || !hls_url) {
       // A partial provider response must not leave an unowned, enabled orphan.
       if (/^[a-f0-9]{32}$/i.test(live_input_id)) {
         await fetch(providerUrl(accountId, live_input_id), { method: "PUT", headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ enabled: false }), signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -117,8 +119,7 @@ Deno.serve(async (req) => {
       return json({ error: "The new broadcast connection could not be recorded. It was disabled; please retry." }, 503);
     }
     return json({
-      live_input_id, rtmps_url, stream_key, whip_url,
-      hls_url: `https://customer-${accountId}.cloudflarestream.com/${live_input_id}/manifest/video.m3u8`,
+      live_input_id, rtmps_url, stream_key, whip_url, hls_url,
     });
   } catch {
     return json({ error: "Cloudflare Stream setup is temporarily unavailable." }, 503);

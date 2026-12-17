@@ -26,6 +26,16 @@ export function parseProvisionedLiveInput(value: unknown): ProvisionedLiveInput 
   if (!result.hls_url.startsWith('https://') || !result.whip_url.startsWith('https://') || !result.whip_url.includes('/webRTC/publish')) {
     throw new Error('The broadcast provider returned an invalid playback or publish URL.');
   }
+  // Viewers play from the same Cloudflare address the broadcast is sent to. Saved setups made before Dec 17 2026
+  // carry a playback address built from the account ID, which answers "not found" and leaves viewers waiting, so
+  // the address is corrected here from the broadcast's own address; anything else that disagrees is refused.
+  const whipHost = new URL(result.whip_url).hostname.toLowerCase();
+  if (new URL(result.hls_url).hostname.toLowerCase() !== whipHost) {
+    if (!/^customer-[a-z0-9]{8,40}\.cloudflarestream\.com$/.test(whipHost)) {
+      throw new Error('The broadcast provider returned a playback address that does not match the broadcast.');
+    }
+    result.hls_url = `https://${whipHost}/${result.live_input_id}/manifest/video.m3u8`;
+  }
   return result;
 }
 
