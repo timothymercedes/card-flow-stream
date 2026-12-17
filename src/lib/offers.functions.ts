@@ -164,7 +164,7 @@ export const createOffer = createServerFn({ method: "POST" })
     const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
     const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
       buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: amountCents,
-      paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+      paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${(item as any).id}`,
     });
     let piId: string;
     try {
@@ -617,7 +617,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     const { quoteOfferForBuyer, liveQuoteMetadata, orderFieldsFromQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
     const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
       buyerId: userId, sellerId: o.auction_queue.host_id, streamId: o.auction_queue.stream_id, itemCents: counterCents,
-      paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+      paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${o.id}`,
     });
     const quoteMd = liveQuoteMetadata(quote);
 
@@ -818,7 +818,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
     const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
     const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
       buyerId: userId, sellerId: o.auction_queue.host_id, streamId: (qi as any)?.stream_id, itemCents: newCents,
-      paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+      paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${o.id}`,
     });
     let newPiId: string;
     try {

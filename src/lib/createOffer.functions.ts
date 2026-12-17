@@ -113,7 +113,7 @@ export const createOffer = createServerFn({ method: "POST" })
     const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
     const quote = await quoteOfferForBuyer(supabaseAdmin, stripe, {
       buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: amountCents,
-      paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents,
+      paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${(item as any).id}`,
     });
     let piId: string;
     try {

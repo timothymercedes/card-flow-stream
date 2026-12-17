@@ -1,6 +1,6 @@
 # Processing Reserve — the database change to approve
 
-**What it is.** A separate, Owner-only account book for card processing. It is tested in isolation and is not in the live database.
+**What it is.** A separate, Owner-only account book for card processing. Applied to the live database on Dec 17 2026 (migration 0258) with the Owner's approval. Nothing records into it until payments are connected, which needs separate approval.
 
 **What it adds**
 - One permanent record book with five kinds of lines: collected from buyers, Stripe's processing expense, refunds, your funding from company revenue, and your adjustments.

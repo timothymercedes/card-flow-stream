@@ -1425,8 +1425,7 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Fee name setting applied live (migration 0257, Dec 17, Owner-approved); stays "Card processing". Owner control in Finance → Platform; cart, offer, Smart Checkout and payment screens read the name.
 - [ ] Fee name: emailed receipts, order receipt pages and legal/pricing pages still say "Card processing" in fixed text; update them before the Owner ever switches the name (needs Stripe and counsel confirmation first)
 - [x] Tax review fixes: Live offer holds and Smart Checkout holds reach the Owner's tax record; territories saved as their own country follow the register; PB Store shortcut shows "opens later"
-- [x] Processing Reserve prepared and rehearsed in isolation (release-candidates/processing-reserve, 14 checks); waits on Owner approval of the database change
-- [ ] Processing Reserve after approval: Owner Finance screen; then, with separate approval, connect payments (collected lines, Stripe balance-transaction expenses, refunds)
+- [x] Processing Reserve prepared and rehearsed in isolation (release-candidates/processing-reserve, 14 checks); applied live as migration 0258 (see below)
 
 ## Staff Portal and member privacy separation (Owner, Dec 17 2026)
 - [x] Private profiles open for staff only in the Staff Portal (/admin/member-profile): staff code, recorded reason, 30-minute expiry, audit record
