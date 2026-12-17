@@ -9,7 +9,7 @@ export const Route = createFileRoute("/sold")({
   head: () => ({
     meta: [
       { title: "Recently Sold | PullBid Live" },
-      { name: "description", content: "Verified recent sales on PullBid Live at the price actually paid, across the Marketplace, Live, PB Hub and PB Bazaar." },
+      { name: "description", content: "Verified recent sales on PullBid Live at the price actually paid, across the Marketplace, Live, PB Store and PB Bazaar." },
       { property: "og:title", content: "Recently Sold | PullBid Live" },
       { property: "og:description", content: "Verified recent sales on PullBid Live at the price actually paid." },
       { property: "og:type", content: "website" },

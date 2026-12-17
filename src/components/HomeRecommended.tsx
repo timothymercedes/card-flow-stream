@@ -62,7 +62,7 @@ function Card({ c, inert }: { c: RecCard; inert: boolean }) {
 }
 
 /**
- * Homepage Recommended For You: eligible items from the Marketplace, PB Hub, PB Bazaar, public Vaults,
+ * Homepage Recommended For You: eligible items from the Marketplace, PB Store, PB Bazaar, public Vaults,
  * Live Auctions, Flex Live and Reels, the member's interests first. Every source is read with its own
  * public-visibility and availability rules, and a source that cannot be read is simply left out.
  */

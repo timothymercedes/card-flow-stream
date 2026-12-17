@@ -7,7 +7,7 @@ vi.mock("./staffCode.server", () => ({ assertStaffCodeUnlocked: async () => { st
 vi.mock("./liveSmartCheckout.server", () => ({ smartCheckoutOn: async () => false, settleShow: async () => {} }));
 vi.mock("./securityAccount.server", () => ({ assertActiveBearer: vi.fn(), requestReadClient: vi.fn() }));
 vi.mock("@/lib/paymentClients.server", () => ({ currentPaymentMode: () => "live", getStripe: () => state.provider, getTestStripe: () => state.provider }));
-vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
+vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn() }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
 vi.mock("./payoutControl.server", () => ({ payoutControlEnforcedHere: async () => false }));
 function db(admin: boolean) {

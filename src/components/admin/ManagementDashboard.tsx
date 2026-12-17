@@ -145,7 +145,7 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
 
   return (
     <div className="space-y-6" data-testid="management-dashboard">
-      {owner && <Link to="/admin/owner/pb-hub" className="block rounded-xl border border-primary/40 bg-card p-4"><span className="font-bold text-primary">PB Hub · Phase 2</span><span className="mt-1 block text-sm text-muted-foreground">Private inventory and activation. Public shopping stays off.</span></Link>}
+      {owner && <Link to="/admin/owner/pb-hub" className="block rounded-xl border border-primary/40 bg-card p-4"><span className="font-bold text-primary">PB Store · Phase 2</span><span className="mt-1 block text-sm text-muted-foreground">Private inventory and activation. Public shopping stays off.</span></Link>}
       <Shortcuts roles={roles} />
       <section aria-label="Action Center" data-testid="action-center">
         <h2 className="text-base font-semibold">Action Center</h2>

@@ -29,7 +29,7 @@
     "orders": "Orders",
     "settings": "Settings",
     "sell": "Sell",
-    "shop": "PB Hub",
+    "shop": "PB Store",
     "flexLive": "Flex Live",
     "community": "Community"
   },
@@ -74,7 +74,7 @@
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Everyday merchandise at fixed prices.",
     "div_store_name": "PB Hub",
-    "div_store_desc": "New trading cards and sealed products.",
+    "div_store_desc": "A new PullBid Live division. Coming soon.",
     "div_social_name": "PB Social",
     "div_social_desc": "Collectors, stories and community posts.",
     "div_vault_name": "Vault",
@@ -157,7 +157,7 @@
       "bazaar": "PB Bazaar product",
       "post": "Community post",
       "reel": "Reel",
-      "hub": "PB Hub product",
+      "hub": "PB Store product",
       "vault": "Vault item",
       "trade": "Trade item"
     }

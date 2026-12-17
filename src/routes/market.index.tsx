@@ -445,7 +445,7 @@ function Market() {
             <Button variant="outline" disabled={page * 40 >= total || loading} onClick={() => update({ page: page + 1 })}>Next</Button>
           </div>
         )}
-        {/* Three separate sections, always in this order: seller listings above, then PB Hub, then PB Bazaar. Each shows only products that fit the chosen category or search. */}
+        {/* Three separate sections, always in this order: seller listings above, then PB Store, then PB Bazaar. Each shows only products that fit the chosen category or search. */}
         {!inTrending && <MarketHubShelf query={q} department={department} categories={groupKeys} typed={!!tile?.type} label={departmentLabel} />}
         {!inTrending && (() => {
           const words = [bazaarShelf?.search, q].filter(Boolean).join(' ');

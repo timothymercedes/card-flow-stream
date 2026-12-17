@@ -1,3 +1,4 @@
+import { usePbStoreOpen } from "@/hooks/usePbStoreOpen";
 import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ export type HubProduct = { id: string; title: string; description: string | null
 export const plainWords = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /**
- * Which PB Hub products belong beside the current Marketplace choice. PB Hub sells trading cards and related
+ * Which PB Store products belong beside the current Marketplace choice. PB Store sells trading cards and related
  * collectibles only, so another department has none; unrelated products are never shown to fill the section.
  */
 export function hubMatches(items: HubProduct[], opts: { query?: string; department?: string; categories?: readonly string[] | undefined; typed?: boolean }): HubProduct[] {
@@ -27,7 +28,7 @@ export function hubMatches(items: HubProduct[], opts: { query?: string; departme
   });
 }
 
-/** PB Hub products for the current Marketplace category or search, in their own section below the seller listings. */
+/** PB Store products for the current Marketplace category or search, in their own section below the seller listings. */
 function ActiveMarketHubShelf({ query, department, categories, typed, label }: { query: string; department: string; categories?: readonly string[] | undefined; typed?: boolean; label?: string | undefined }) {
   const products = useQuery({
     queryKey: ["market-hub-shelf"], staleTime: 60_000,
@@ -44,12 +45,12 @@ function ActiveMarketHubShelf({ query, department, categories, typed, label }: {
   const items = hubMatches(products.data ?? [], { query, department, categories, ...(typed ? { typed } : {}) }).slice(0, 10);
   const narrowed = !!query || !!label;
   return (
-    <section data-testid="market-hub-shelf" aria-label="PB Hub" className="mt-8 border-t border-primary/25 pt-6">
-      <SectionHeading icon={GalleryHorizontalEnd} title={<>PB Hub{label ? <> · {label}</> : null}</>}
+    <section data-testid="market-hub-shelf" aria-label="PB Store" className="mt-8 border-t border-primary/25 pt-6">
+      <SectionHeading icon={GalleryHorizontalEnd} title={<>PB Store{label ? <> · {label}</> : null}</>}
         subtitle="Official PullBid Live products at fixed prices. Separate from the seller listings above."
-        action={<Link to="/shop" className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-primary hover:underline">Open PB Hub</Link>} />
-      {products.isPending ? <EmptyPanel role="status" compact>Loading PB Hub…</EmptyPanel>
-        : products.isError ? <EmptyPanel role="alert" tone="error" compact title="PB Hub couldn't load" actions={<Button variant="outline" size="sm" onClick={() => void products.refetch()}>Try again</Button>} />
+        action={<Link to="/shop" className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-primary hover:underline">Open PB Store</Link>} />
+      {products.isPending ? <EmptyPanel role="status" compact>Loading PB Store…</EmptyPanel>
+        : products.isError ? <EmptyPanel role="alert" tone="error" compact title="PB Store couldn't load" actions={<Button variant="outline" size="sm" onClick={() => void products.refetch()}>Try again</Button>} />
         : items.length ? (
           <div className="pb-product-grid">
             {items.map((p) => (
@@ -65,10 +66,10 @@ function ActiveMarketHubShelf({ query, department, categories, typed, label }: {
               </Link>
             ))}
           </div>
-        ) : <EmptyPanel icon={GalleryHorizontalEnd} compact title={narrowed ? "No PB Hub products match right now" : "No PB Hub products available yet"} />}
+        ) : <EmptyPanel icon={GalleryHorizontalEnd} compact title={narrowed ? "No PB Store products match right now" : "No PB Store products available yet"} />}
     </section>
   );
 }
 
-/** Phase 2 shelf is retained but not publicly mounted. */
-export function MarketHubShelf(_props: Parameters<typeof ActiveMarketHubShelf>[0]) { return null; }
+/** The PB Store section of the Marketplace: shown only once the Owner has opened PB Store. */
+export function MarketHubShelf(props: Parameters<typeof ActiveMarketHubShelf>[0]) { return usePbStoreOpen() ? <ActiveMarketHubShelf {...props} /> : null; }

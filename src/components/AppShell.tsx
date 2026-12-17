@@ -17,6 +17,7 @@ import { HeaderSearch } from "@/components/HeaderSearch";
 import { PageBack } from '@/components/NavigationBack';
 import { useAuth } from "@/hooks/useAuth";
 import { moreMenuGroups } from "@/lib/navConfig";
+import { usePbStoreOpen } from "@/hooks/usePbStoreOpen";
 import { bottomTabs, DESKTOP_LINK_TO, orderGroups, pinnedItems, type NavLayout } from "@/lib/navLayout";
 import { useAccountSync } from "@/hooks/useAccountSync";
 import { useNavLayout } from "@/hooks/useNavLayout";
@@ -66,14 +67,15 @@ const PRIMARY = [
   { to: "/", labelKey: "nav.home", icon: Home, mobile: true },
   { to: "/live", labelKey: "nav.live", icon: Radio, mobile: true },
   { to: "/market", labelKey: "nav.market", icon: Store, mobile: true },
-  { to: "/shop", labelKey: "nav.shop", icon: GalleryHorizontalEnd, mobile: false },
+  { to: "/shop", labelKey: "nav.shop", icon: Store, mobile: false },
+  { to: "/pb-hub", labelKey: "nav.hub", icon: GalleryHorizontalEnd, mobile: false },
   { to: "/bazaar", labelKey: "nav.bazaar", icon: ShoppingBag, mobile: false },
   { to: "/vault", labelKey: "nav.vault", icon: Lock, mobile: false },
   { to: "/feed", labelKey: "nav.community", icon: Users, mobile: true },
   { to: "/messages", labelKey: "nav.chat", icon: MessageCircle, mobile: true },
 ] as const;
 
-const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "PB Bazaar", "nav.community": "Community" };
+const NAV_FALLBACK: Record<string, string> = { "nav.bazaar": "PB Bazaar", "nav.community": "Community", "nav.hub": "PB Hub", "nav.shop": "PB Store" };
 
 const NO_FOOTER = ["/live", "/reels", "/messages", "/stories", "/studio", "/store-editor", "/customize", "/checkout", "/cart", "/bazaar/cart", "/bazaar/checkout", "/auth", "/onboarding", "/pickup", "/join-cam", "/obs-hub", "/reset-password"] as const;
 
@@ -170,13 +172,15 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
 
   // Desktop nav: all primary + seller hub when applicable
   // Home always leads; the links after it are the member's own choice and order (Appearance & Layout). A link left out moves into More.
-  const DESKTOP_VISIBLE: string[] = ["/", ...navLayout.desktop.map((k) => DESKTOP_LINK_TO[k])];
+  // PB Store has its tab only once the Owner has opened it; until then it is not in the bar or in More.
+  const pbStoreOpen = usePbStoreOpen();
+  const DESKTOP_VISIBLE: string[] = ["/", ...navLayout.desktop.filter((k) => k !== "pbstore" || pbStoreOpen).map((k) => DESKTOP_LINK_TO[k])];
   // The homepage hero carries the one Sign Up button, so the top bar keeps only Sign In there.
   const onHome = loc.pathname === "/";
   const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to)).sort((a, b) => DESKTOP_VISIBLE.indexOf(a.to) - DESKTOP_VISIBLE.indexOf(b.to));
   const chatInBar = DESKTOP_VISIBLE.includes("/messages");
   const desktopMore = [
-    ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to)),
+    ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to) && (t.to !== "/shop" || pbStoreOpen)),
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
   ];
 
@@ -410,7 +414,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <SheetTitle>{t("nav.more", "More")}</SheetTitle>
                 </SheetHeader>
                 <PlatformSheet
-                  navLayout={navLayout}
+                  navLayout={navLayout} pbStoreOpen={pbStoreOpen}
                   onNavigate={() => setMoreOpen(false)}
                   isSeller={isSeller}
                   isStaff={isStaff} portalTitle={staffTitle}
@@ -695,11 +699,11 @@ function AccountSheet({
 }
 
 /* ----------- More menu (bottom "More" tab): grouped destinations from src/lib/navConfig.ts ----------- */
-const SHORTCUT_ICONS: Record<string, any> = { vault: Lock, profile: UserCircle, trade: ArrowLeftRight, store: GalleryHorizontalEnd, bazaar: ShoppingBag };
+const SHORTCUT_ICONS: Record<string, any> = { vault: Lock, profile: UserCircle, trade: ArrowLeftRight, pbstore: Store, store: GalleryHorizontalEnd, bazaar: ShoppingBag };
 
 const MORE_ICONS: Record<string, any> = {
   pinned: Pin, profile: UserCircle, vault: Lock, trade: ArrowLeftRight, collection: BookOpen, wishlist: Heart,
-  store: GalleryHorizontalEnd, bazaar: ShoppingBag, cart: ShoppingCart, orders: Package, pickup: MapPin, saved: Heart,
+  pbstore: Store, store: GalleryHorizontalEnd, bazaar: ShoppingBag, cart: ShoppingCart, orders: Package, pickup: MapPin, saved: Heart,
   "seller-hub": BarChart3, "my-store": Store, "future-shows": CalendarDays, "live-tools": Video, analytics: TrendingUp, wallet: Wallet,
   offers: Gift, rewards: Trophy, quests: Gift,
   feed: Users, reels: Clapperboard, communities: Newspaper, flex: Sparkles,
@@ -715,6 +719,7 @@ function PlatformSheet({
   username,
   cartCount,
   navLayout,
+  pbStoreOpen = false,
 }: {
   onNavigate: () => void;
   isSeller: boolean;
@@ -724,9 +729,10 @@ function PlatformSheet({
   username: string | null;
   cartCount: number;
   navLayout: NavLayout;
+  pbStoreOpen?: boolean;
 }) {
   const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : undefined);
-  const groups = orderGroups(moreMenuGroups({ signedIn, username, isSeller }), navLayout.groups);
+  const groups = orderGroups(moreMenuGroups({ signedIn, username, isSeller, pbStoreOpen }), navLayout.groups);
   const pins = pinnedItems(navLayout, groups);
   const sections: MenuSection[] = [
     ...(pins.length ? [{ title: "Pinned", items: pins.map((i) => ({ to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label })) }] : []),

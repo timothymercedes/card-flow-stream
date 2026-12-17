@@ -254,7 +254,7 @@ export const PAGE_ACTIONS: Record<string, readonly { label: string; to: string }
   "live-auctions": [{ label: "See live shows", to: "/live" }],
   "pb-bazaar": [{ label: "Shop PB Bazaar", to: "/bazaar" }],
   community: [{ label: "Open the Community", to: "/feed" }],
-  "pb-hub": [{ label: "PB Hub — Coming Soon", to: "/shop" }],
+  "pb-hub": [{ label: "PB Hub — Coming Soon", to: "/pb-hub" }],
   "become-a-seller": [{ label: "Start selling", to: "/sell" }, { label: "Seller Fees", to: pagePath("seller-fees") }],
   "buyer-protection": [{ label: "How protection works", to: "/protection" }, { label: "My orders", to: "/orders" }],
   "seller-protection": [{ label: "Seller Agreement", to: "/legal/seller-agreement" }],

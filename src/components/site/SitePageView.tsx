@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { CookieDetails } from "./CookieDetails";
 import { PAGE_ACTIONS, pageBlocks, type SiteContent } from "@/lib/siteContent";
 
@@ -14,7 +14,7 @@ function SellerFeeSchedule() {
     [tx("First-time seller promotion"), tx("{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.", { rate: feePct(S.firstTimeSeller.rate), days: S.firstTimeSeller.days, cap: feeUsd(S.firstTimeSeller.capCents) })],
     [tx("Buyer platform fee"), tx("None on Marketplace purchases and none on Live Auction purchases.")],
     [tx("Card processing — Marketplace"), tx("The buyer pays the applicable card processing fee, shown before payment.")],
-    [tx("Card processing — Live Auctions"), tx("The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.", { count: S.cardProcessing.liveBuyerPaidPaymentsPerShow, next: feeOrdinal(S.cardProcessing.liveBuyerPaidPaymentsPerShow + 1) })],
+    [tx("Card processing — Live Auctions"), tx("A buyer paying with a US credit card pays a card processing line of up to {{max}} of the charge, shown before payment. On any other card, or where a buyer may not be asked to pay it, the seller pays card processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.", { max: feePct(S.cardProcessing.live.buyerMaxRate) })],
     [tx("Sales tax"), tx("Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.")],
     [tx("Shipping"), tx("Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.")],
   ];

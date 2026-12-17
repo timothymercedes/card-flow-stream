@@ -123,7 +123,7 @@ export async function recordOrderRefunded(db: RefundDb, order: RefundableOrder, 
   };
   // Tax leaves "held for tax authorities"; the commission on a fully refunded order is no longer kept.
   await ledger("sales_tax_refund", Number(order.tax_cents || 0), "tax");
-  // PB Hub company retail: the returned sale (items + shipping) comes off PullBid Live's own retail revenue.
+  // PB Store company retail: the returned sale (items + shipping) comes off PullBid Live's own retail revenue.
   if (order.company_retail) await ledger("retail_refund", Math.round((Number(order.amount || 0)) * 100), "retail");
   if (commissionReturned) await ledger("refund_loss", Math.round(Number(order.commission_amount || 0) * 100), "commission");
 

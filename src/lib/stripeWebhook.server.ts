@@ -325,7 +325,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
                     .from("orders")
                     .select("id,seller_id,amount,shipping_amount,processing_fee_cents,company_retail,commission_amount,tax_cents,tax_jurisdiction,tax_provider,tax_country,tax_state")
                     .in("id", ids);
-                  // PB Hub company retail: the sale is PullBid Live's own revenue; the staff member is attribution only.
+                  // PB Store company retail: the sale is PullBid Live's own revenue; the staff member is attribution only.
                   for (const o of ((paidOrdersForLedger ?? []) as any[]).filter((x) => x.company_retail)) {
                     await (supabaseAdmin as any).rpc("log_platform_revenue", {
                       _kind: "retail_sale", _amount_cents: Math.round(Number(o.amount || 0) * 100), _buyer_id: md.buyer_id || null,

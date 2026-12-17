@@ -1,4 +1,4 @@
-// PB Hub products reach the Community Feed as automatic "merchandise" posts. These helpers only decide how
+// PB Store products reach the Community Feed as automatic "merchandise" posts. These helpers only decide how
 // such a post is labelled; the database decides whether it exists and who may see it.
 const GENERIC = "New public merchandise: ";
 
@@ -9,7 +9,7 @@ export function merchandiseSourceIds(posts: readonly { activity_kind?: string | 
   return [...ids].sort();
 }
 
-/** The sentence shown for a PB Hub product post; other captions are returned unchanged. */
+/** The sentence shown for a PB Store product post; other captions are returned unchanged. */
 export function pbHubCaption(caption: string): string {
-  return caption.startsWith(GENERIC) ? `New in PB Hub: ${caption.slice(GENERIC.length)}` : caption;
+  return caption.startsWith(GENERIC) ? `New in PB Store: ${caption.slice(GENERIC.length)}` : caption;
 }

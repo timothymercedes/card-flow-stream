@@ -8,10 +8,10 @@ vi.mock("./securityAccount.server", () => ({ assertActiveBearer: vi.fn(), reques
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { state.adminReads++; return client(false); } }));
 vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [] }));
 vi.mock("@/lib/paymentClients.server", async () => { const pm = await import("./paymentMode"); return ({ currentPaymentMode: () => pm.paymentModeFor(import.meta.env.DEV === true, new URL(state.url).hostname), getStripe: () => state.provider, getTestStripe: () => { if (!state.testProvider) throw new Error("Stripe test mode is not set up yet"); return state.testProvider; } }); });
-vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn(), LIVE_BUYER_FEE_THRESHOLD: 5 }));
+vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn() }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
 // The complete-price quote has its own journey (scripts/journeys/live_offers.py); here it is a fixed answer so the ownership checks are what is tested.
-vi.mock("@/lib/liveOfferPayment.server", () => ({ quoteOfferForBuyer: async () => ({ totalCents: 1000, sellerProcessingFeeCents: 0 }), liveQuoteMetadata: () => ({}), orderFieldsFromQuoteMetadata: () => null, liveFeeRulesReleasedHere: () => false }));
+vi.mock("@/lib/liveOfferPayment.server", () => ({ quoteOfferForBuyer: async () => ({ totalCents: 1000, sellerProcessingFeeCents: 0 }), liveQuoteMetadata: () => ({}), orderFieldsFromQuoteMetadata: () => null }));
 import { getTradeDiscovery, getTradeBuilderData, createTrade, respondToTrade } from "./trades.functions";
 import { existsSync, readFileSync } from "node:fs";
 import { createConnectLoginLink, createConnectOnboardingLink, createConnectUpdateLink, adminCreateConnectLoginLink } from "./stripe-connect.functions";

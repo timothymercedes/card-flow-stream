@@ -1,4 +1,3 @@
-import { livePlatformFeeCents, liveProcessingMode } from "@/lib/feePolicy";
 import { trustedCommissionRate } from "@/lib/marketplaceCommission";
 import { liveFeeRules } from "@/lib/processingPolicy";
 /**
@@ -30,7 +29,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStripe } from "@/lib/paymentClients.server";
-import { calculateFees, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
+import { calculateFees } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { taxAddress } from "@/lib/tax/taxAddress";
 import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
@@ -244,17 +243,10 @@ async function performCharge(opts: {
   let feeSplitMode: "buyer" | "seller_absorbed" = "buyer";
   let buyerProcessingCapRate: number | undefined;
   if (order.stream_id && feeIndex != null) {
-    // Earlier rule until the owner releases the Smart Checkout fee rules; then no platform fee on any Live
-    // payment and buyer-paid processing only where the buyer's card and location allow it.
-    const { liveFeeRulesReleasedHere } = await import("@/lib/liveOfferPayment.server");
-    const released = liveFeeRulesReleasedHere();
-    const funding = released
-      ? await stripe.paymentMethods.retrieve(pm.stripe_payment_method_id).then((m) => m.card?.funding ?? null).catch(() => null)
-      : null;
-    const rules = liveFeeRules(feeIndex, itemCents, {
-      released, card: { funding, buyerCountry, buyerState },
-      legacy: { platformFeeCents: livePlatformFeeCents, mode: liveProcessingMode },
-    });
+    // No payment counter and no platform fee on any Live payment: buyer-paid processing only where the buyer's card
+    // and location allow it, otherwise the seller pays (Owner, Dec 17 2026).
+    const funding = await stripe.paymentMethods.retrieve(pm.stripe_payment_method_id).then((m) => m.card?.funding ?? null).catch(() => null);
+    const rules = liveFeeRules({ card: { funding, buyerCountry, buyerState } });
     feeSplitMode = rules.mode;
     platformFeeOverride = rules.platformFeeCents;
     buyerProcessingCapRate = rules.buyerProcessingCapRate;

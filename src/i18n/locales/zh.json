@@ -28,7 +28,7 @@
     "orders": "订单",
     "settings": "设置",
     "sell": "出售",
-    "shop": "PB Hub",
+    "shop": "PB Store",
     "flexLive": "Flex Live",
     "community": "社区"
   },
@@ -73,7 +73,7 @@
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "固定价格的日常商品。",
     "div_store_name": "PB Hub",
-    "div_store_desc": "全新卡牌和未拆封产品。",
+    "div_store_desc": "PullBid Live 的全新板块。即将推出。",
     "div_social_name": "PB Social",
     "div_social_desc": "收藏家、快拍和社区帖子。",
     "div_vault_name": "宝库",
@@ -150,7 +150,7 @@
       },
       {
         "title": "PB Hub",
-        "body": "全新卡牌和未拆封产品。仅固定价格,即将开放。"
+        "body": "PullBid Live 的全新板块。即将推出。"
       },
       {
         "title": "PB Social",
@@ -192,7 +192,7 @@
       },
       {
         "title": "PB Hub",
-        "body": "专注全新 TCG 产品。仅固定价格。即将开放。"
+        "body": "PullBid Live 的全新板块。即将推出。"
       },
       {
         "title": "PB Social",
@@ -252,7 +252,7 @@
       "bazaar": "PB Bazaar 商品",
       "post": "社区帖子",
       "reel": "短视频",
-      "hub": "PB Hub 商品",
+      "hub": "PB Store 商品",
       "vault": "Vault 藏品",
       "trade": "交换物品"
     }

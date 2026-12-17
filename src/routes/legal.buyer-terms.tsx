@@ -1,4 +1,4 @@
-import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
@@ -37,7 +37,7 @@ function Buyer() {
       <h2>Fees & Sales Tax</h2>
       <ul>
         <li><strong>Marketplace:</strong> buyers pay <strong>no platform fee</strong> on Marketplace purchases, whatever the order total.</li>
-        <li><strong>Live shows:</strong> you pay <strong>no platform fee</strong>. You pay card processing on your first {S.cardProcessing.liveBuyerPaidPaymentsPerShow} paid transactions in a show; from your {feeOrdinal(S.cardProcessing.liveBuyerPaidPaymentsPerShow + 1)} transaction in that show the seller absorbs card processing.</li>
+        <li><strong>Live shows:</strong> you pay <strong>no platform fee</strong>. If you pay with a US credit card you pay a card processing line of up to {feePct(S.cardProcessing.live.buyerMaxRate)} of the charge, shown before you pay; with any other card, or where you may not be asked to pay it, you pay no processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.</li>
         <li>Card processing fees charged by our payment provider are added at checkout where the buyer pays them.</li>
         <li>Applicable US sales tax is calculated for your delivery address (state, county, city and special districts) and collected by PullBid Live at checkout. For Local Pickup it is calculated for the pickup location. If tax cannot be calculated, the payment does not start.</li>
         <li>A 4% international processing fee applies when the buyer or seller is outside the USA.</li>

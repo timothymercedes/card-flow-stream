@@ -24,7 +24,7 @@ export function myProfilePath(signedIn: boolean, username: string | null | undef
  * The More menu, grouped. Seller Hub and seller tools appear only for approved sellers. Entries whose
  * pages are not built yet are added with those requirements, never as dead links.
  */
-export function moreMenuGroups(who: { signedIn: boolean; username: string | null | undefined; isSeller: boolean }): NavGroup[] {
+export function moreMenuGroups(who: { signedIn: boolean; username: string | null | undefined; isSeller: boolean; /** PB Store is listed only once the Owner has opened it. */ pbStoreOpen?: boolean }): NavGroup[] {
   const seller = who.isSeller;
   return [
     { key: "personal", title: "Personal Access", items: [
@@ -38,7 +38,8 @@ export function moreMenuGroups(who: { signedIn: boolean; username: string | null
       { key: "wishlist", label: "Wishlist", to: "/wishlist" },
     ] },
     { key: "shopping", title: "Shopping", items: [
-      { key: "store", label: "PB Hub", to: "/shop" },
+      ...(who.pbStoreOpen ? [{ key: "pbstore", label: "PB Store", to: "/shop" }] : []),
+      { key: "store", label: "PB Hub", to: "/pb-hub" },
       { key: "bazaar", label: "PB Bazaar", to: "/bazaar" },
       { key: "cart", label: "Cart", to: "/cart" },
       { key: "orders", label: "Orders", to: "/orders" },

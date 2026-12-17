@@ -14,7 +14,7 @@ async function ownerCheck(db: any, userId: string) {
 export const getPbHubOwnerStatus = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await ownerCheck(context.supabase, context.userId);
   const { data, error } = await context.supabase.from('pb_hub_launch').select('enabled,phase2_ready,changed_at').eq('id', true).single();
-  if (error) throw new Error('PB Hub launch settings could not load.');
+  if (error) throw new Error('PB Store launch settings could not load.');
   const stock = await context.supabase.from('listings').select('id', { head: true, count: 'exact' }).eq('channel', 'pb_store').eq('visibility', 'public').eq('is_demo', false).is('closed_at', null).gt('expires_at', new Date().toISOString()).gt('quantity', 0).gt('buy_now_price', 0);
   return { enabled: data.enabled, phase2Ready: data.phase2_ready, stocked: !stock.error && (stock.count ?? 0) > 0 };
 });
@@ -22,6 +22,6 @@ export const setPbHubLaunch = createServerFn({ method: 'POST' }).middleware([req
   .inputValidator((d) => z.object({ enabled: z.boolean() }).parse(d)).handler(async ({ context, data }) => {
     await ownerCheck(context.supabase, context.userId);
     const result = await context.supabase.rpc('pb_hub_set_launch', { _enabled: data.enabled, _phase2_ready: false });
-    if (result.error) throw new Error('PB Hub cannot open until stocked inventory and Phase 2 configuration are approved.');
+    if (result.error) throw new Error('PB Store cannot open until stocked inventory and Phase 2 configuration are approved.');
     return { enabled: result.data === true };
   });

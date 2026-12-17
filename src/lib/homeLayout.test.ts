@@ -4,7 +4,7 @@ import { DEFAULT_HOME_LAYOUT, HOME_EMPTY_TEXT, HOME_SECTION_KEYS, HOME_SECTION_L
 describe("homepage layout", () => {
   it("defaults to the approved sections in the approved order, with Reels as its own section after Community", () => {
     expect(visibleHomeSections(DEFAULT_HOME_LAYOUT).map((k) => HOME_SECTION_LABEL[k])).toEqual([
-      "Stories", "Live Now", "Community", "Reels", "Trending Marketplace", "Marketplace", "PB Hub", "Public Vault", "Recently Sold", "PB Bazaar", "Recommended For You",
+      "Stories", "Live Now", "Community", "Reels", "Trending Marketplace", "Marketplace", "PB Store", "Public Vault", "Recently Sold", "PB Bazaar", "Recommended For You",
     ]);
     expect(DEFAULT_HOME_LAYOUT.order).toContain("upcoming");
     expect(DEFAULT_HOME_LAYOUT.order).toContain("trade");

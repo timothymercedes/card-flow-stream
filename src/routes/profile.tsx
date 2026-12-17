@@ -1,4 +1,4 @@
-import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { blobToDataUrl } from '@/lib/reelPoster';
 import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";

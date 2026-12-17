@@ -1,19 +1,16 @@
 /**
  * PullBid Live Marketplace + Live fee policy (pure, client-safe).
- * PB Hub and PB Bazaar never use these rules.
+ * PB Store and PB Bazaar never use these rules.
  */
 export const COMMISSION_TIER_CENTS = 50_000; // $500
 export const COMMISSION_BASE_RATE = 0.05;
 export const COMMISSION_UPPER_RATE = 0.08;
 export const VIP_THRESHOLD_CENTS = 650_000; // $6,500
-/** Live: the buyer pays card processing on their first 3 paid transactions per show; the seller pays from the 4th (Owner, Dec 17 2026). */
-export const LIVE_BUYER_PAID_TRANSACTIONS = 3;
 /** Marketplace buyer platform fee: none. The owner removed the earlier flat checkout fee on Dec 7 2026 and it must not return. */
 export const MARKETPLACE_BUYER_FEE_CENTS = 0;
 export const MARKETPLACE_BUYER_FEE_MIN_SUBTOTAL_CENTS = 2_000; // $20.00 (merchandise only)
 /** Live buyer platform fee: none. The owner removed the earlier 2% (max $5) fee on Dec 17 2026 and it must not return. */
 export const LIVE_PLATFORM_FEE_RATE = 0;
-export const LIVE_PLATFORM_FEE_CAP_CENTS = 0;
 
 /** Commission for one sale given the seller's prior eligible sales this week. */
 export function tieredCommissionCents(priorWeekCents: number, saleCents: number): number {
@@ -59,13 +56,6 @@ export function marketplaceBuyerPlatformFeeCents(merchandiseSubtotalCents: numbe
   return Math.round(merchandiseSubtotalCents) >= MARKETPLACE_BUYER_FEE_MIN_SUBTOTAL_CENTS ? MARKETPLACE_BUYER_FEE_CENTS : 0;
 }
 
-/** Live buyer platform fee for one paid transaction in a stream: none (the rate is 0), kept as one function so every payment path asks the same rule. */
-export function livePlatformFeeCents(transactionIndex: number, merchandiseSubtotalCents: number): number {
-  if (transactionIndex > LIVE_BUYER_PAID_TRANSACTIONS) return 0;
-  const sub = Math.max(0, Math.round(merchandiseSubtotalCents));
-  return Math.min(LIVE_PLATFORM_FEE_CAP_CENTS, Math.round(sub * LIVE_PLATFORM_FEE_RATE));
-}
-
 /** Split one transaction-level fee across its orders by merchandise share; remainder to the first. */
 export function apportionCents(totalCents: number, weights: number[]): number[] {
   const sum = weights.reduce((a, w) => a + Math.max(0, w), 0);
@@ -75,12 +65,7 @@ export function apportionCents(totalCents: number, weights: number[]): number[] 
   return parts;
 }
 
-/** Live: transactions 1–3 in a show are buyer-paid processing; from the 4th the seller absorbs. */
-export function liveProcessingMode(transactionIndex: number): "buyer" | "seller_absorbed" {
-  return transactionIndex > LIVE_BUYER_PAID_TRANSACTIONS ? "seller_absorbed" : "buyer";
-}
-
-/** Next transaction number from prior paid orders; one payment (intent) = one transaction. */
+/** Payment number within a show, kept on orders as a record only; it no longer decides any fee (Owner, Dec 17 2026). */
 export function nextLiveTransactionIndex(paidOrders: { id: string; stripe_payment_intent_id?: string | null }[]): number {
   return new Set(paidOrders.map((o) => o.stripe_payment_intent_id || `order:${o.id}`)).size + 1;
 }

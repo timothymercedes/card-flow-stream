@@ -50,5 +50,5 @@ export function forgetSellerIdentities(): void { cache.clear(); }
 /** The picture a card shows: the member's profile picture, or the store logo when there is none. */
 export const sellerPicture = (s: Pick<SellerIdentity, "avatar_url" | "store_logo_url">): string | null => s.avatar_url || s.store_logo_url || null;
 
-/** PullBid-owned retail (PB Hub) and supplier products are never shown as an individual member's listing. */
+/** PullBid-owned retail (PB Store) and supplier products are never shown as an individual member's listing. */
 export const isMemberSellerListing = (l: { channel?: string | null }): boolean => !l.channel || l.channel === "marketplace";

@@ -17,7 +17,7 @@ describe("who wins a timed Marketplace auction", () => {
     expect(auctionWin({ ...ended, reserve_price: 50, auction_status: "accepted_below_reserve" }, now).ok).toBe(true);
     expect(auctionWin({ ...ended, reserve_price: 50, auction_status: "declined_below_reserve" }, now).ok).toBe(false);
   });
-  it("an auction that sold another way, was cancelled, or is a PB Hub or PB Bazaar item has no auction winner", () => {
+  it("an auction that sold another way, was cancelled, or is a PB Store or PB Bazaar item has no auction winner", () => {
     expect(auctionWin({ ...ended, closed_at: "2026-12-12T12:00:00Z", closed_by: "offer", closed_winner_id: "x" }, now).ok).toBe(false);
     expect(auctionWin({ ...ended, auction_status: "cancelled" }, now).ok).toBe(false);
     expect(auctionWin({ ...ended, channel: "bazaar" }, now).ok).toBe(false);

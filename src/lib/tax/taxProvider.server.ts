@@ -1,5 +1,5 @@
 /**
- * Sales tax for every shipped purchase (Marketplace, Live auctions and offers, PB Hub, accepted offers, Smart Checkout).
+ * Sales tax for every shipped purchase (Marketplace, Live auctions and offers, PB Store, accepted offers, Smart Checkout).
  *
  * One rule (Owner, Dec 17 2026): the tax is Stripe Tax's own answer for the delivery address — state, county, city and
  * special districts — or the payment does not start. There is no rate table in this project and no fallback estimate.

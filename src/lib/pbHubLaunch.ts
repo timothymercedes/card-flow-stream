@@ -1,5 +1,5 @@
-/** PB Hub readiness is separate from the original evidence trackers. */
-export const PB_HUB_CLOSED_MESSAGE = 'PB Hub is coming soon. Purchases are closed until Phase 2.';
+/** PB Store readiness is separate from the original evidence trackers. */
+export const PB_HUB_CLOSED_MESSAGE = 'PB Store is coming soon. Purchases are closed until Phase 2.';
 export function pbHubCanActivate(input: { phase2Ready: boolean; stocked: boolean }): boolean {
   return input.phase2Ready && input.stocked;
 }

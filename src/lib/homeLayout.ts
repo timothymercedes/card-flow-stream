@@ -1,5 +1,5 @@
 // Homepage sections and their approved default order (owner instruction Dec 11 2026: Stories, Live Now,
-// Community, Reels, Trending Marketplace, Marketplace, PB Hub, Public Vault, Recently Sold, PB Bazaar,
+// Community, Reels, Trending Marketplace, Marketplace, PB Store, Public Vault, Recently Sold, PB Bazaar,
 // Recommended For You; Upcoming Shows and PB Trade stay available in Appearance & Layout, hidden by default).
 // Reels stays a section of its own right after Community (owner instruction Dec 9 2026: never combined).
 // Each section has a visible title. Members may reorder and hide sections; the
@@ -15,7 +15,7 @@ export const HOME_SECTION_LABEL: Record<HomeSectionKey, string> = {
   live: "Live Now",
   upcoming: "Upcoming Shows",
   market: "Marketplace",
-  hub: "PB Hub",
+  hub: "PB Store",
   bazaar: "PB Bazaar",
   trade: "PB Trade",
   sold: "Recently Sold",

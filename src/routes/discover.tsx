@@ -12,6 +12,7 @@ import { z } from "zod";
 import { searchMarketplace } from "@/lib/marketplaceSearch";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
 import { HomeNote, HomeSection, HOME_ROW, RailEnd } from "@/components/HomeSection";
+import { usePbStoreOpen } from "@/hooks/usePbStoreOpen";
 import { HomeMarketNew, HomePbHub, HomePublicVault, HomeTrendingMarket, ListingCard, type HomeListingRow } from "@/components/HomeRows";
 import { HomeBazaar, HomeUpcomingShows } from "@/components/HomeMoreRows";
 import { HomeLiveNow } from "@/components/HomeLiveNow";
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/discover")({
   head: () => ({
     meta: [
       { title: "Search — PullBid Live" },
-      { name: "description", content: "Search live shows, people, stores, Marketplace listings, PB Hub, PB Bazaar, public Vaults, community posts and Reels on PullBid Live." },
+      { name: "description", content: "Search live shows, people, stores, Marketplace listings, PB Store, PB Bazaar, public Vaults, community posts and Reels on PullBid Live." },
       { property: "og:title", content: "Search — PullBid Live" },
       { property: "og:description", content: "Find live shows, people, stores and products across PullBid Live." },
       { property: "og:type", content: "website" },
@@ -126,6 +127,7 @@ function SearchLiveItems({ term }: { term: string }) {
 }
 
 function DiscoverPage() {
+  const pbStoreOpen = usePbStoreOpen();
   const personalLinks = usePersonalProfileLinks();
   // The words searched for live in the address, so the main search bar, Back and Forward all show the same results.
   const term = (Route.useSearch().q ?? "").trim().slice(0, 200);
@@ -203,7 +205,7 @@ function DiscoverPage() {
             <HomeSection title="Marketplace" subtitle="Seller listings that fit your search" icon={Tag} to="/market" search={{ q: term }} seeAllLabel="View All" endLabel="View All Marketplace Results"><SearchMarketplace term={term} /></HomeSection>
             <HomeSection title="Marketplace · Recently Added" subtitle="The newest matching listings first" icon={Sparkles} to="/market" search={{ q: term, sort: "newest" }} seeAllLabel="View All" endLabel="View All New Results"><HomeMarketNew /></HomeSection>
             <HomeSection title="Trending Marketplace" subtitle="Matching promotions and listings members are active on" icon={Flame} accent="highlight"><HomeTrendingMarket /></HomeSection>
-            <HomeSection title="PB Hub" subtitle="Official PullBid Live products at fixed prices" icon={GalleryHorizontalEnd}><HomePbHub /></HomeSection>
+            {pbStoreOpen && <HomeSection title="PB Store" subtitle="Official PullBid Live products at fixed prices" icon={GalleryHorizontalEnd}><HomePbHub /></HomeSection>}
             <HomeSection title="PB Bazaar" subtitle="New retail products at fixed prices" icon={ShoppingBag} accent="highlight" to="/bazaar" search={{ q: term }} seeAllLabel="View All" endLabel="View All PB Bazaar Results"><HomeBazaar /></HomeSection>
             <HomeSection title="Public Vault" subtitle="Collections members chose to share" icon={Gem}><HomePublicVault /></HomeSection>
             <HomeSection title="Recently Sold" subtitle="Paid, verified sales. Not available to buy" icon={ShoppingBag}><HomeRecentlySold /></HomeSection>

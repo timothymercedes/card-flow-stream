@@ -9,7 +9,7 @@ import { DEFAULT_DISCOVERY, discoveryAllowed } from "./discoveryPreferences";
 export const REC_KINDS = ["marketplace", "hub", "bazaar", "vault", "live", "flex", "reel"] as const;
 export type RecKind = (typeof REC_KINDS)[number];
 export const REC_KIND_LABEL: Record<RecKind, string> = {
-  marketplace: "Marketplace", hub: "PB Hub", bazaar: "PB Bazaar", vault: "Public Vault", live: "Live Auction", flex: "Flex Live", reel: "Reel",
+  marketplace: "Marketplace", hub: "PB Store", bazaar: "PB Bazaar", vault: "Public Vault", live: "Live Auction", flex: "Flex Live", reel: "Reel",
 };
 export type RecItem = {
   id: string; kind: RecKind; title: string; imageUrl: string | null; detail: string | null; ownerId: string | null;

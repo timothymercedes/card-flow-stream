@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apportionCents, easternWeekStart, livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents, nextLiveTransactionIndex, tieredCommissionCents, vipCreditCents, weeklyStandardCommissionCents } from "./feePolicy";
+import { apportionCents, easternWeekStart, marketplaceBuyerPlatformFeeCents, nextLiveTransactionIndex, tieredCommissionCents, vipCreditCents, weeklyStandardCommissionCents } from "./feePolicy";
 import { calculateFees } from "./stripe.server";
 
 describe("seller commission policy", () => {
@@ -33,17 +33,11 @@ describe("buyer processing policy", () => {
     expect(f.sellerNet).toBe(9_500);
     expect(f.buyerTotal).toBe(Math.ceil((10_000 + 30) / (1 - 0.029)));
   });
-  it("Live has no buyer platform fee on any transaction", () => {
-    expect(livePlatformFeeCents(1, 10_000)).toBe(0);
-    expect(livePlatformFeeCents(3, 100_000)).toBe(0);
-    expect(livePlatformFeeCents(6, 10_000)).toBe(0);
-  });
-  it("Live processing: buyer pays 1-3, seller absorbs from 4", () => {
-    expect([1, 3, 4, 7].map(liveProcessingMode)).toEqual(["buyer", "buyer", "seller_absorbed", "seller_absorbed"]);
-    const sixth = calculateFees(10_000, { platformFeeCentsOverride: livePlatformFeeCents(6, 10_000), feeSplitMode: liveProcessingMode(6), commissionCentsOverride: 0 });
-    expect(sixth.buyerProcessingFee).toBe(0);
-    expect(sixth.platformFee).toBe(0);
-    expect(sixth.sellerNet).toBe(10_000 - sixth.sellerProcessingFee);
+  it("Live: a seller-paid payment charges the buyer no processing and no platform fee", () => {
+    const f = calculateFees(10_000, { platformFeeCentsOverride: 0, feeSplitMode: "seller_absorbed", commissionCentsOverride: 0 });
+    expect(f.buyerProcessingFee).toBe(0);
+    expect(f.platformFee).toBe(0);
+    expect(f.sellerNet).toBe(10_000 - f.sellerProcessingFee);
   });
   it("one live transaction's fee splits across its orders without losing cents", () => {
     expect(apportionCents(500, [10_000, 15_000, 5_000])).toEqual([167, 250, 83]);

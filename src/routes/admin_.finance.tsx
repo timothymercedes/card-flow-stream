@@ -88,8 +88,8 @@ function financeErrorMessage(error: unknown) {
 
 const KIND_LABEL: Record<string, string> = {
   marketplace_commission: "Marketplace commission",
-  retail_sale: "PB Hub retail sales (gross: before cost of goods and card processing)",
-  retail_refund: "PB Hub retail refunds",
+  retail_sale: "PB Store retail sales (gross: before cost of goods and card processing)",
+  retail_refund: "PB Store retail refunds",
   intl_processing_fee: "International fee",
   tip_fee: "Tip platform fee",
   promotion: "Promotion revenue",
@@ -523,7 +523,7 @@ function ShippingRevenue({ report }: { report?: ShippingRevenueReport }) {
         </>
       )}
       <p className="mt-2 text-[11px] text-muted-foreground">
-        Shipping margin is what the buyer paid for shipping minus the final label cost. It counts once the order ships, is kept apart from merchandise revenue, sales tax, payment-processing fees and seller balances, and only you and administrators can see label costs. PB Hub and PB Bazaar are not included.
+        Shipping margin is what the buyer paid for shipping minus the final label cost. It counts once the order ships, is kept apart from merchandise revenue, sales tax, payment-processing fees and seller balances, and only you and administrators can see label costs. PB Store and PB Bazaar are not included.
       </p>
     </Section>
   );

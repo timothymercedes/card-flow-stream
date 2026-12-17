@@ -174,7 +174,7 @@ function Cart() {
       typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
     for (const o of orders) {
       if (!isUuid(o.seller_id)) continue; // skip orphaned cart rows with no seller
-      // PB Hub company retail is paid on its own, never together with a member's listings.
+      // PB Store company retail is paid on its own, never together with a member's listings.
       const k = cartGroupKey(o as { seller_id: string; company_retail?: boolean | null });
       (m[k] = m[k] || []).push(o);
     }
@@ -369,7 +369,7 @@ function Cart() {
                         <span className="block truncate text-xs text-muted-foreground">{seller.shop_name ? `@${seller.username} · ` : ""}{allItems.length} item{allItems.length === 1 ? "" : "s"}{hasSold ? ` · ${due.soldCount} sold` : ""} · <span className="font-semibold text-primary">{tx("Visit store")}</span></span>
                       </span>
                     </Link>
-                  ) : isRetail ? <p className="min-w-0 text-sm font-bold"><span className="block truncate text-base">PB Hub</span><span className="block truncate text-xs font-normal text-muted-foreground">Sold by PullBid Live · {allItems.length} item{allItems.length === 1 ? "" : "s"}{hasSold ? ` · ${due.soldCount} sold` : ""}</span></p>
+                  ) : isRetail ? <p className="min-w-0 text-sm font-bold"><span className="block truncate text-base">PB Store</span><span className="block truncate text-xs font-normal text-muted-foreground">Sold by PullBid Live · {allItems.length} item{allItems.length === 1 ? "" : "s"}{hasSold ? ` · ${due.soldCount} sold` : ""}</span></p>
                   : <p className="text-sm font-bold">{allItems.length} item{allItems.length === 1 ? "" : "s"} from this seller{hasSold ? ` · ${due.soldCount} sold` : ""}</p>}
                   <p data-testid="cart-seller-total" className="text-xl font-extrabold tabular-nums text-primary sm:text-2xl">${(dueCents / 100).toFixed(2)}</p>
                 </header>

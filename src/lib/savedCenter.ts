@@ -8,7 +8,7 @@ export type SavedSource = (typeof SAVED_SOURCES)[number];
 export const SAVED_SOURCE_LABEL: Record<SavedSource, string> = {
   all: "All",
   marketplace: "Marketplace",
-  hub: "PB Hub",
+  hub: "PB Store",
   bazaar: "PB Bazaar",
   vault: "Vault",
   trade: "PB Trade",

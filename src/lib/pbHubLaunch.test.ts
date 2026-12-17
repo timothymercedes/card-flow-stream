@@ -5,7 +5,7 @@ function db(channel: string, enabled: boolean, error: unknown = null) {
   const rpc = vi.fn(async () => ({ data: enabled, error }));
   return { rpc, from: () => ({ select: () => ({ in: async () => ({ data: [{ channel }], error: null }) }) }) };
 }
-describe('PB Hub Phase 2 restrictions', () => {
+describe('PB Store Phase 2 restrictions', () => {
   it('cannot activate without both approved Phase 2 configuration and stock', () => {
     expect(pbHubCanActivate({ phase2Ready: false, stocked: true })).toBe(false);
     expect(pbHubCanActivate({ phase2Ready: true, stocked: false })).toBe(false);

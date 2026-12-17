@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { LIVE_BUYER_FEE_THRESHOLD, calculateFees } from "@/lib/stripe.server";
+import { calculateFees } from "@/lib/stripe.server";
 
 
 export const previewBuyerFee = createServerFn({ method: "POST" })
@@ -14,7 +14,8 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = context.userId;
     const streamId = data.streamId || null;
-    const threshold = LIVE_BUYER_FEE_THRESHOLD;
+    // No payment counter decides a Live fee; the field stays 0 for older app screens that still read it.
+    const threshold = 0;
     if (!streamId) {
       const fees = calculateFees(0, { feeSplitMode: "buyer", platformFeeCentsOverride: 0, sellerAbsorbedFeeCentsOverride: 0 });
       return {
@@ -45,8 +46,8 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
     const requestedShippingCents = Math.max(0, Math.round(Number(data.shippingCents ?? Math.round(Number((stream as any)?.shipping_price || 0) * 100))));
     const { liveTransactionIndex } = await import("@/lib/feePolicy.server");
     const nextItemIndex = await liveTransactionIndex(supabaseAdmin, userId, streamId);
-    const { quoteLivePayment, liveShippingCentsForBuyer, liveFeeRulesReleasedHere } = await import("@/lib/liveOfferPayment.server");
-    const liveThreshold = liveFeeRulesReleasedHere() ? 0 : threshold;
+    const { quoteLivePayment, liveShippingCentsForBuyer } = await import("@/lib/liveOfferPayment.server");
+    const liveThreshold = threshold;
     const { data: buyerProfile } = await supabaseAdmin.from("profiles").select("address_country,address_state").eq("id", userId).maybeSingle();
     const buyerCountry = ((buyerProfile as any)?.address_country ?? null) as string | null;
     const shippingCents = sellerId

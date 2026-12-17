@@ -30,7 +30,7 @@ describe("event emails (Owner request Dec 15 2026)", () => {
     expect(eventEmailKey("pickup", "a b/c:d", "u1")).toMatch(/^[A-Za-z0-9_-]+$/);
   });
   it("never advertises disabled features or names another brand", () => {
-    for (const k of kinds) expect(JSON.stringify(EVENT_EMAILS[k])).not.toMatch(/lovable|PB Trade|PB Hub/i);
+    for (const k of kinds) expect(JSON.stringify(EVENT_EMAILS[k])).not.toMatch(/lovable|PB Trade|PB Store/i);
   });
 });
 

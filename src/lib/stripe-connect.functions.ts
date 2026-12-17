@@ -1,12 +1,12 @@
-import { FEE_RULES_RELEASE_SETTING, LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, marketplaceProcessingMode } from "./processingPolicy";
+import { FEE_RULES_RELEASE_SETTING, marketplaceProcessingMode } from "./processingPolicy";
 import { createServerFn } from "@tanstack/react-start";
 import { privateShowTipAllowed, tipAmountProblem } from "@/lib/tipAmount";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { apportionCents, livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
+import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/lib/marketplaceCommission";
 import { getStripe } from "@/lib/paymentClients.server";
-import { calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
+import { calculateFees, calculateTipFees, promotionDurationSeconds } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { taxAddress } from "@/lib/tax/taxAddress";
 import { z } from "zod";
@@ -281,7 +281,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { controlledSalesSettings } = await import("./liveTestAccounts.server");
     const liveAccess = data.environment === "live" ? liveSalesAccess(await controlledSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId }) : null;
     if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);
-    // PB Hub is company retail: PullBid Live is the merchant, so there is no seller account, transfer, commission or payout gate.
+    // PB Store is company retail: PullBid Live is the merchant, so there is no seller account, transfer, commission or payout gate.
     const { companyRetailCheckout, COMPANY_RETAIL_MIXED_MESSAGE, COMPANY_RETAIL_ORDER_ACCOUNTING } = await import("./companyRetail");
     const requestedIds = data.orderIds && data.orderIds.length > 0 ? data.orderIds : (data.orderId ? [data.orderId] : []);
     const { data: retailRows } = requestedIds.length ? await supabaseAdmin.from("orders").select("id, company_retail, listing_id").in("id", requestedIds).eq("buyer_id", userId) : { data: [] };
@@ -472,7 +472,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const insuranceCents = orderRows.reduce((sum, order) => sum + (order.insurance_paid_by === "buyer" ? order.insurance_fee_cents : 0), 0);
 
     const liveRows = (orderRows as any[]).filter((o) => !!o.stream_id);
-    // Marketplace buyer platform fee comes only from feePolicy (currently none; PB Hub/Bazaar excluded).
+    // Marketplace buyer platform fee comes only from feePolicy (currently none; PB Store/Bazaar excluded).
     const nonLiveListingIds = (orderRows as any[]).filter((o) => !o.stream_id && o.listing_id).map((o) => o.listing_id);
     let allMarketplaceChannel = true;
     if (nonLiveListingIds.length > 0) {
@@ -494,26 +494,17 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const nextCommission = (orderId: string) => commissionByOrder.get(orderId) ?? 0;
     const fees = isLiveCheckout
       ? await (async () => {
-          const liveReleased = feeRulesReleased(process.env[LIVE_FEE_RULES_RELEASE_SETTING]);
-          // One checkout = one payment transaction per stream.
+          // One checkout = one payment per stream; the number is kept on the order as a record and decides no fee.
           const txIndex = new Map<string, number>();
           for (const streamId of Array.from(new Set(liveRows.map((o) => String(o.stream_id))))) {
             txIndex.set(streamId, await liveTransactionIndex(supabaseAdmin, userId, streamId));
           }
-          // 2% (max $5) platform fee per stream transaction, split across that transaction's orders.
           const sortedLive = [...liveRows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-          const liveFeeByOrder = new Map<string, number>();
-          for (const [streamId, idx] of txIndex) {
-            const rows = sortedLive.filter((o) => String(o.stream_id) === streamId);
-            const weights = rows.map(itemCentsOf);
-            const shares = apportionCents(liveReleased ? 0 : livePlatformFeeCents(idx, weights.reduce((a, b) => a + b, 0)), weights);
-            rows.forEach((o, i) => liveFeeByOrder.set(o.id, shares[i]));
-          }
           const parts = sortedLive.map((o) => {
             const feeIndex = txIndex.get(String(o.stream_id)) || 1;
-            // Released rule: this page cannot see the buyer's card type before payment, so the seller pays
-            // processing here rather than charging a buyer fee that may not be allowed.
-            const mode = liveReleased ? "seller_absorbed" as const : liveProcessingMode(feeIndex);
+            // This page cannot see the buyer's card type before payment, so the seller pays processing here
+            // rather than charging a buyer line that may not be allowed. No Live platform fee.
+            const mode = "seller_absorbed" as const;
             const itemCents = Math.max(0, Math.round(Number(o.amount) * 100) - Math.round(Number(o.shipping_amount || 0) * 100));
             return {
               orderId: o.id,
@@ -523,7 +514,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
                 isInternational,
                 commissionRate: trustedCommissionRate(o.commission_rate),
                 commissionCentsOverride: nextCommission(o.id),
-                platformFeeCentsOverride: liveFeeByOrder.get(o.id) ?? 0,
+                platformFeeCentsOverride: 0,
                 sellerAbsorbedFeeCentsOverride: 0,
                 feeSplitMode: mode,
               }),
@@ -706,7 +697,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
             order_shipping_cents: orderShipping,
             order_tax_cents: tq?.taxCents ?? 0,
           },
-          // PB Hub: the company keeps the sale; nothing is recorded for the staff member who posted it.
+          // PB Store: the company keeps the sale; nothing is recorded for the staff member who posted it.
           ...(companyRetail ? COMPANY_RETAIL_ORDER_ACCOUNTING : {}),
         }).eq("id", o.id).eq("buyer_id", userId).eq("seller_id", data.sellerId)
           .eq("payment_status", "awaiting_payment").not("status", "in", "(cancelled,canceled,refunded,closed)");

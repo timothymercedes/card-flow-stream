@@ -1408,3 +1408,11 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Economic nexus monitoring: sales and transaction totals by state against Owner/accountant-confirmed thresholds, alert before registration is needed
 - [ ] Stripe registration sync into the Tax Center; filing deadlines and remitted amounts recorded by the Owner
 - [ ] Per-county/city/district amounts stored per order (prepared package release-candidates/tax-stage3)
+
+## PB Store / PB Hub separation (Owner, Dec 17 2026)
+- [ ] Restore the name "PB Store" everywhere the company trading card retail store is referenced (menus, policies, emails, receipts, six languages)
+- [ ] PB Hub tab stays visible and clickable for all members and opens a Coming Soon / Under Construction page
+- [ ] Take unfinished PB Hub functionality out of active homepage sections and purchase flows until Phase 2 (keep all code, tables, inventory, orders and financial records; no delete, rename or merge)
+- [ ] Live processing: counters removed; "Buyer Platform Fee" wording waits on the legal / card-rule finding
+- [ ] State-by-state tax register: prepare and rehearse in isolation (Owner approved preparing it Dec 17); show the exact database change before applying
+- [ ] PB Store: its own top-bar tab beside PB Hub and PB Bazaar, plus its Home and Marketplace sections once the Owner opens it (Owner answer "Both", Dec 17)

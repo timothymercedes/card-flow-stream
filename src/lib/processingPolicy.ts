@@ -6,13 +6,13 @@
  *    never above the cap or the processor's real cost; PullBid Live absorbs the small remainder. Where a buyer may
  *    not be asked (debit, prepaid, unknown, outside the US, listed states) the seller pays processing.
  *    There is no payment counter: the rule is the same for every win in a show.
- * These rules replace the earlier ones only where the owner has released them: test payments always use
- * them so they can be reviewed, real payments keep the earlier rules until the release setting is "true".
- * PB Hub and PB Bazaar never use this module.
+ * The Live rule is the only Live rule (Owner, Dec 17 2026: every payment counter removed). The Marketplace rule
+ * replaces the earlier one only where the owner has released it: test payments always use it so it can be
+ * reviewed, real payments keep buyer-paid processing until the release setting is "true".
+ * PB Store and PB Bazaar never use this module.
  */
 export type FeeSplitMode = "buyer" | "seller_absorbed";
 export const FEE_RULES_RELEASE_SETTING = "MARKETPLACE_SELLER_PROCESSING_RELEASED";
-export const LIVE_FEE_RULES_RELEASE_SETTING = "LIVE_SMART_CHECKOUT_FEES_RELEASED";
 
 export function feeRulesReleased(setting: string | undefined | null): boolean {
   return setting === "true";
@@ -46,9 +46,11 @@ export function cappedBuyerProcessingCents(buyerProcessingCents: number, chargeB
   return Math.max(0, Math.min(Math.round(buyerProcessingCents), cap));
 }
 
-/** Live fee rules for one payment. `index` only matters to the earlier rules still used by unreleased real payments. */
-export function liveFeeRules(index: number, merchandiseCents: number, opts: { released: boolean; card?: BuyerCard; rules?: SurchargeRules; legacy: { platformFeeCents: (i: number, m: number) => number; mode: (i: number) => FeeSplitMode } }): { platformFeeCents: number; mode: FeeSplitMode; reason: string; buyerProcessingCapRate?: number } {
-  if (!opts.released) return { platformFeeCents: opts.legacy.platformFeeCents(index, merchandiseCents), mode: opts.legacy.mode(index), reason: "earlier_rules" };
+/**
+ * Live fee rules for one payment (Owner, Dec 17 2026): the same on every win in a show, with no payment counter and
+ * no buyer platform fee. A permitted US credit card pays a capped, disclosed processing line; otherwise the seller pays.
+ */
+export function liveFeeRules(opts: { card?: BuyerCard; rules?: SurchargeRules } = {}): { platformFeeCents: number; mode: FeeSplitMode; reason: string; buyerProcessingCapRate?: number } {
   const rules = opts.rules ?? DEFAULT_SURCHARGE_RULES;
   const may = buyerMayPayProcessing(opts.card ?? {}, rules);
   // Not permitted: the seller pays processing and the buyer pays none.

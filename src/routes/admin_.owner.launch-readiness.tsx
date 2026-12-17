@@ -76,7 +76,7 @@ function LaunchReadinessContent() {
           <p className="text-sm font-semibold" data-testid="verdict">{verdict.ready ? "Ready to launch." : `Not ready to launch: ${verdict.reason}.`}</p>
           <p className="mt-1 text-xs text-muted-foreground">Recorded {new Date(data.generatedAt).toLocaleString()} · {data.environment} · version {data.commit}. "Ready for Production" is set only after your approval.</p>
         </Panel>
-        <Panel><h2 className="font-semibold">PB Hub — deferred to Phase 2</h2><p className="mt-2 text-sm">The original 79-check and 18-system trackers remain unchanged. Deferral is not a new pass. PB Hub purchases are closed; shared tax, security and payment requirements still apply to Phase 1.</p><ul className="mt-2 list-inside list-disc text-sm">{PB_HUB_DEFERRED_REQUIREMENTS.map(x => <li key={x}>{x}</li>)}</ul><Link to="/admin/owner/pb-hub" className="mt-3 inline-block text-sm font-semibold text-primary">Private PB Hub management</Link></Panel>
+        <Panel><h2 className="font-semibold">PB Store — deferred to Phase 2</h2><p className="mt-2 text-sm">The original 79-check and 18-system trackers remain unchanged. Deferral is not a new pass. PB Store purchases are closed; shared tax, security and payment requirements still apply to Phase 1.</p><ul className="mt-2 list-inside list-disc text-sm">{PB_HUB_DEFERRED_REQUIREMENTS.map(x => <li key={x}>{x}</li>)}</ul><Link to="/admin/owner/pb-hub" className="mt-3 inline-block text-sm font-semibold text-primary">Private PB Store management</Link></Panel>
         <AddressProtection />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {READINESS_STATUSES.map((s) => <MetricCard key={s} label={READINESS_LABEL[s]} value={counts[s]} />)}

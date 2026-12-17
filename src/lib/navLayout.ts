@@ -3,14 +3,15 @@
 // a shortcut or pin grants access to nothing — each page still checks who may open it.
 import { myProfilePath, type NavGroup, type NavItem } from "@/lib/navConfig";
 
-export const NAV_SHORTCUT_KEYS = ["live", "market", "community", "chat", "vault", "profile", "trade", "store", "bazaar"] as const;
+// "store" is the PB Hub tab (its saved key is kept so nobody's chosen tab disappears); "pbstore" is PB Store, the company trading card store.
+export const NAV_SHORTCUT_KEYS = ["live", "market", "community", "chat", "vault", "profile", "trade", "pbstore", "store", "bazaar"] as const;
 export type NavShortcutKey = (typeof NAV_SHORTCUT_KEYS)[number];
 
 export const NAV_SHORTCUT_LABEL: Record<NavShortcutKey, string> = {
-  live: "Live", market: "Market", community: "Community", chat: "Chat", vault: "Vault", profile: "Profile", trade: "PB Trade", store: "PB Hub", bazaar: "PB Bazaar",
+  live: "Live", market: "Market", community: "Community", chat: "Chat", vault: "Vault", profile: "Profile", trade: "PB Trade", pbstore: "PB Store", store: "PB Hub", bazaar: "PB Bazaar",
 };
 const SHORTCUT_TO: Record<Exclude<NavShortcutKey, "profile">, string> = {
-  live: "/live", market: "/market", community: "/feed", chat: "/messages", vault: "/vault", trade: "/trades", store: "/shop", bazaar: "/bazaar",
+  live: "/live", market: "/market", community: "/feed", chat: "/messages", vault: "/vault", trade: "/trades", pbstore: "/shop", store: "/pb-hub", bazaar: "/bazaar",
 };
 
 export const SHORTCUT_SLOTS = 4;
@@ -19,13 +20,13 @@ export const DEFAULT_SHORTCUTS: readonly NavShortcutKey[] = ["live", "market", "
 
 // Desktop top bar: Home always comes first and the More menu always follows; the member chooses and orders the links between.
 // A link switched off here is not lost — it moves into the top bar's More menu.
-export const DESKTOP_LINK_KEYS = ["live", "market", "store", "bazaar", "community", "vault", "chat"] as const;
+export const DESKTOP_LINK_KEYS = ["live", "market", "pbstore", "store", "bazaar", "community", "vault", "chat"] as const;
 export type DesktopLinkKey = (typeof DESKTOP_LINK_KEYS)[number];
-export const DESKTOP_LINK_TO: Record<DesktopLinkKey, string> = { live: "/live", market: "/market", store: "/shop", bazaar: "/bazaar", community: "/feed", vault: "/vault", chat: "/messages" };
-export const DESKTOP_LINK_LABEL: Record<DesktopLinkKey, string> = { live: "Live", market: "Market", store: "PB Hub", bazaar: "PB Bazaar", community: "Community", vault: "Vault", chat: "Chat" };
-// Owner order (Dec 9 2026, Vault added the same day): Home, Live, Market, PB Hub, PB Bazaar, Community, Vault, Chat, More. A member's own saved choice is never reset.
-export const DEFAULT_DESKTOP_LINKS: readonly DesktopLinkKey[] = ["live", "market", "store", "bazaar", "community", "vault", "chat"];
-export const MAX_DESKTOP_LINKS = 7;
+export const DESKTOP_LINK_TO: Record<DesktopLinkKey, string> = { live: "/live", market: "/market", pbstore: "/shop", store: "/pb-hub", bazaar: "/bazaar", community: "/feed", vault: "/vault", chat: "/messages" };
+export const DESKTOP_LINK_LABEL: Record<DesktopLinkKey, string> = { live: "Live", market: "Market", pbstore: "PB Store", store: "PB Hub", bazaar: "PB Bazaar", community: "Community", vault: "Vault", chat: "Chat" };
+// Owner order (Dec 9 2026, Vault added the same day; PB Store added Dec 17 2026 and shown only once the Owner opens it): Home, Live, Market, PB Store, PB Hub, PB Bazaar, Community, Vault, Chat, More. A member's own saved choice is never reset.
+export const DEFAULT_DESKTOP_LINKS: readonly DesktopLinkKey[] = ["live", "market", "pbstore", "store", "bazaar", "community", "vault", "chat"];
+export const MAX_DESKTOP_LINKS = 8;
 
 // More menu: the approved groups, in the member's order. No group can be removed.
 export const MORE_GROUP_KEYS = ["personal", "collect", "shopping", "selling", "community", "account"] as const;

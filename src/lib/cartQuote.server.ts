@@ -30,7 +30,7 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
   ]);
   const buyerCountry = String(buyer?.address_country || "US").toUpperCase().trim();
   const buyerState = String(buyer?.address_state || "").toUpperCase().trim() || null;
-  // PB Hub company retail: PullBid Live (US) is the merchant and pays its own card processing.
+  // PB Store company retail: PullBid Live (US) is the merchant and pays its own card processing.
   const { companyRetailCheckout } = await import("./companyRetail");
   const retailKind = companyRetailCheckout(orders);
   if (retailKind === "mixed") return { ready: false, reason: "unavailable" };

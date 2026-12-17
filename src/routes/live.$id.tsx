@@ -6700,8 +6700,8 @@ function LiveDetail() {
                           : "bg-black/45 text-white/90 ring-white/15"
                       }`}>
                         {bundleActive
-                          ? `🎁 Buyer processing waived after ${bundleFee.threshold} stream items — seller absorbs it`
-                          : `Processing fee ${fmtMoney(buyerProcessing)} · item ${bundleFee.nextItemIndex} of ${bundleFee.threshold} before buyer-side processing is waived`}
+                          ? "No card processing for you on this payment — the seller covers it"
+                          : `Card processing up to ${fmtMoney(buyerProcessing)} with a US credit card · none with other cards`}
                       </p>
                     )}
                     {auctionLive && bid > 0 && (

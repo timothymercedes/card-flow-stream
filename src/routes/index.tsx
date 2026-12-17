@@ -16,6 +16,7 @@ import { HomeQuickAccess } from "@/components/HomeQuickAccess";
 import { HomeSocialPreview } from "@/components/HomeSocialPreview";
 import { HomeReels } from "@/components/HomeReels";
 import { HomeRecentlySold } from "@/components/HomeDiscoveryRows";
+import { usePbStoreOpen } from "@/hooks/usePbStoreOpen";
 import { HomeMarketNew, HomePbHub, HomePublicVault, HomeTrendingMarket } from "@/components/HomeRows";
 import { HomeLiveNow } from "@/components/HomeLiveNow";
 import { HomeBazaar, HomePbTrade, HomeUpcomingShows } from "@/components/HomeMoreRows";
@@ -33,9 +34,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "PullBid Live — Stories, Community, Live Shows & Shopping" },
-      { name: "description", content: "Stories, Live Now, Community, Reels, Trending Marketplace, new Marketplace listings, PB Hub, public Vaults, recent sales and recommendations on PullBid Live." },
+      { name: "description", content: "Stories, Live Now, Community, Reels, Trending Marketplace, new Marketplace listings, PB Store, public Vaults, recent sales and recommendations on PullBid Live." },
       { property: "og:title", content: "PullBid Live — Community, Live Shows, Shopping & Collecting" },
-      { property: "og:description", content: "Community, live shows, the Marketplace, PB Hub and public Vaults on PullBid Live." },
+      { property: "og:description", content: "Community, live shows, the Marketplace, PB Store and public Vaults on PullBid Live." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -62,7 +63,7 @@ const SECTION_INFO: Record<HomeSectionKey, SectionInfo> = {
 /** The card after the last entry of each row. */
 const END_LABEL: Record<HomeSectionKey, string> = {
   stories: "View All Stories", community: "View All Community Posts", reels: "Watch All Reels", trending: "View All Trending Items",
-  live: "View All Live Shows", market: "Explore Marketplace", hub: "Explore PB Hub", sold: "View All Recently Sold",
+  live: "View All Live Shows", market: "Explore Marketplace", hub: "Explore PB Store", sold: "View All Recently Sold",
   recommended: "View All Recommendations", vault: "Explore Public Vaults", upcoming: "View All Upcoming Shows", bazaar: "Explore PB Bazaar", trade: "Explore PB Trade",
 };
 
@@ -104,7 +105,7 @@ function Home() {
     return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [now]);
   // Home content distribution: each listing section reports what it shows, and the sections placed after it
-  // (Trending, then Marketplace, then PB Hub, then Recommended) prefer items nobody showed yet.
+  // (Trending, then Marketplace, then PB Store, then Recommended) prefer items nobody showed yet.
   const [claims, setClaims] = useState<HomeClaims>({});
   const claim = useCallback((section: HomeClaimSection, keys: string[]) => setClaims((prev) => ((prev[section] ?? []).join("\n") === keys.join("\n") ? prev : { ...prev, [section]: keys })), []);
   const onTrendingShown = useCallback((ids: string[]) => claim("trending", ids.map((id) => `listing:${id}`)), [claim]);
@@ -116,6 +117,8 @@ function Home() {
   const takenForHub = useMemo(() => takenBefore(claims, "hub"), [claims]);
   const shownListingIds = useMemo(() => [...takenBefore(claims, "recommended")].flatMap((k) => (k.startsWith("listing:") ? [k.slice(8)] : [])), [claims]);
   const sections = visibleHomeSections(layout);
+  // PB Store keeps its Home section, shown once the Owner has opened the store.
+  const pbStoreOpen = usePbStoreOpen();
   // Development builds only: /?sample=home fills the rows with labelled sample content for layout review.
   // A published build never loads the sample file, and nothing here is saved or shown to anyone else.
   const [fx, setFx] = useState<HomeFixtures | null>(null);
@@ -179,7 +182,7 @@ function Home() {
         )}
 
         {/* Every section keeps its title and stays on Home; one with nothing to show yet says so in a short note. */}
-        {sections.filter(key => key !== "hub").map((key, index) => {
+        {sections.filter(key => key !== "hub" || pbStoreOpen).map((key, index) => {
           const info = SECTION_INFO[key];
           return (
             <HomeSection key={key} id={`home-${key}`} title={tx(HOME_SECTION_LABEL[key])} {...(info.subtitle ? { subtitle: tx(info.subtitle) } : {})} to={info.to} {...(info.search ? { search: info.search } : {})} icon={info.icon} accent={info.accent ?? "primary"}

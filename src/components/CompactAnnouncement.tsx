@@ -111,9 +111,9 @@ export function VaultGroupCard<P extends GroupPost>({ group, engagement = true, 
 
 const KIND_ICONS: Record<string, typeof Trophy> = { achievement: Trophy, seller: Store, trade: Repeat, show: Radio };
 
-/** Marks official PB Hub store news in the Community Feed and on Home. */
+/** Marks official PB Store store news in the Community Feed and on Home. */
 export function PbHubBadge() {
-  return <span data-testid="pb-hub-badge" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25"><Store className="h-3 w-3" aria-hidden="true" />PB Hub</span>;
+  return <span data-testid="pb-hub-badge" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25"><Store className="h-3 w-3" aria-hidden="true" />PB Store</span>;
 }
 
 const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"], [/^\/shows\//, "View Show"], [/^\/seller\//, "View Store"], [/^\/vault\//, "View Vault"], [/^\/rewards/, "View Rewards"]];
@@ -123,9 +123,9 @@ const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"],
  * item) in the same compact layout, also when it is about a single item: small picture, the member's own
  * picture and name, the sentence and one button to the exact destination. Never a full-size post picture.
  */
-export function ActivityCard<P extends CommunityActivityPost & { id: string; user_id: string; username: string; created_at: string; caption: string; image_url: string | null; allow_comments?: boolean }>({ post, engagement = true, hub = false, audience, controls }: { post: P; engagement?: boolean; /** The post is about a PB Hub product. */ hub?: boolean; audience?: string | null; controls?: ReactNode }) {
+export function ActivityCard<P extends CommunityActivityPost & { id: string; user_id: string; username: string; created_at: string; caption: string; image_url: string | null; allow_comments?: boolean }>({ post, engagement = true, hub = false, audience, controls }: { post: P; engagement?: boolean; /** The post is about a PB Store product. */ hub?: boolean; audience?: string | null; controls?: ReactNode }) {
   const href = safeCommunityActivityHref(post.activity_href), image = safeCommunityActivityImage(post.image_url);
-  const label = hub ? "View in PB Hub" : ACTIVITY_ACTIONS.find(([re]) => href && re.test(href))?.[1] ?? "Open";
+  const label = hub ? "View in PB Store" : ACTIVITY_ACTIONS.find(([re]) => href && re.test(href))?.[1] ?? "Open";
   const KindIcon = post.activity_kind ? KIND_ICONS[post.activity_kind] : undefined;
   const thumb = image ? <AnnouncementThumb src={image} alt="" /> : KindIcon ? <span data-testid="announcement-icon" className="flex h-12 w-12 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/25"><KindIcon className="h-6 w-6" aria-hidden="true" /></span> : null;
   return (

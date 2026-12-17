@@ -28,7 +28,7 @@
     "orders": "Bestellungen",
     "settings": "Einstellungen",
     "sell": "Verkaufen",
-    "shop": "PB Hub",
+    "shop": "PB Store",
     "flexLive": "Flex Live",
     "community": "Community"
   },
@@ -73,7 +73,7 @@
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Alltagswaren zum Festpreis.",
     "div_store_name": "PB Hub",
-    "div_store_desc": "Neue Sammelkarten und versiegelte Produkte.",
+    "div_store_desc": "Ein neuer Bereich von PullBid Live. Demnächst verfügbar.",
     "div_social_name": "PB Social",
     "div_social_desc": "Sammler, Storys und Community-Beiträge.",
     "div_vault_name": "Tresor",
@@ -150,7 +150,7 @@
       },
       {
         "title": "PB Hub",
-        "body": "Neue Sammelkarten und versiegelte Produkte. Nur Festpreise – bald verfügbar."
+        "body": "Ein neuer Bereich von PullBid Live. Demnächst verfügbar."
       },
       {
         "title": "PB Social",
@@ -192,7 +192,7 @@
       },
       {
         "title": "PB Hub",
-        "body": "Für neue TCG-Produkte. Nur Festpreise. Bald verfügbar."
+        "body": "Ein neuer Bereich von PullBid Live. Demnächst verfügbar."
       },
       {
         "title": "PB Social",

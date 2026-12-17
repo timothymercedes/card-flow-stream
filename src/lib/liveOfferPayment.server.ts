@@ -7,15 +7,8 @@
 import { calculateFees } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { taxAddress, type OrderShipTo } from "@/lib/tax/taxAddress";
-import { livePlatformFeeCents, liveProcessingMode } from "@/lib/feePolicy";
 import { liveTransactionIndex } from "@/lib/feePolicy.server";
-import { LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, liveFeeRules } from "@/lib/processingPolicy";
-import { teamTestBackend } from "@/lib/teamTestEnvironment";
-
-/** Real payments keep the earlier Live fee rules until the Owner releases the new ones; isolated test data always uses the new ones. */
-export function liveFeeRulesReleasedHere(env: Record<string, string | undefined> = process.env): boolean {
-  return feeRulesReleased(env[LIVE_FEE_RULES_RELEASE_SETTING]) || teamTestBackend(env);
-}
+import { liveFeeRules } from "@/lib/processingPolicy";
 
 /** The show's shipping price for this buyer: capped per buyer and seller across the show, so it is charged once. */
 export async function liveShippingCentsForBuyer(admin: any, p: { buyerId: string; sellerId: string; streamId: string; requestedCents?: number | null; buyerCountry?: string | null }): Promise<number> {
@@ -72,10 +65,7 @@ export async function quoteLivePayment(admin: any, p: {
     ? Math.max(0, Math.round(p.shippingCents))
     : await liveShippingCentsForBuyer(admin, { buyerId: p.buyerId, sellerId: p.sellerId, streamId: p.streamId, buyerCountry });
   const feeIndex = await liveTransactionIndex(admin, p.buyerId, p.streamId);
-  const rules = liveFeeRules(feeIndex, itemCents, {
-    released: liveFeeRulesReleasedHere(), card: { funding: p.cardFunding ?? null, buyerCountry, buyerState },
-    legacy: { platformFeeCents: livePlatformFeeCents, mode: liveProcessingMode },
-  });
+  const rules = liveFeeRules({ card: { funding: p.cardFunding ?? null, buyerCountry, buyerState } });
   let taxPending = false;
   const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(p.shipTo ?? null, buyer as any), sellerId: p.sellerId }).catch((e) => {
     if (!p.preview) throw e;

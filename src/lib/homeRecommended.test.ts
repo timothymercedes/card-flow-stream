@@ -4,7 +4,7 @@ import { mixRecommended, REC_KINDS, type RecItem, type RecKind } from "./homeRec
 const item = (kind: RecKind, id: string, topics: string[] = [], ownerId: string | null = `o-${id}`): RecItem => ({ id, kind, title: id, imageUrl: null, detail: null, ownerId, topics });
 
 describe("Recommended For You across divisions", () => {
-  it("draws from Marketplace, PB Hub, PB Bazaar, Public Vault, Live Auctions, Flex Live and Reels", () => {
+  it("draws from Marketplace, PB Store, PB Bazaar, Public Vault, Live Auctions, Flex Live and Reels", () => {
     const row = mixRecommended(REC_KINDS.flatMap((k) => [item(k, `${k}1`), item(k, `${k}2`)]), { limit: 7 });
     expect(row.map((r) => r.kind).sort()).toEqual([...REC_KINDS].sort());
   });

@@ -38,6 +38,7 @@ import { Route as OffersRouteImport } from './routes/offers'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PayoutsRouteImport } from './routes/payouts'
+import { Route as PbHubRouteImport } from './routes/pb-hub'
 import { Route as PickupRouteImport } from './routes/pickup'
 import { Route as PinnedRouteImport } from './routes/pinned'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -349,6 +350,11 @@ const OrdersRoute = OrdersRouteImport.update({
 const PayoutsRoute = PayoutsRouteImport.update({
   id: '/payouts',
   path: '/payouts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PbHubRoute = PbHubRouteImport.update({
+  id: '/pb-hub',
+  path: '/pb-hub',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PickupRoute = PickupRouteImport.update({
@@ -1242,6 +1248,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pb-hub': typeof PbHubRoute
   '/pickup': typeof PickupRoute
   '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
@@ -1438,6 +1445,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pb-hub': typeof PbHubRoute
   '/pickup': typeof PickupRoute
   '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
@@ -1635,6 +1643,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/orders': typeof OrdersRoute
   '/payouts': typeof PayoutsRoute
+  '/pb-hub': typeof PbHubRoute
   '/pickup': typeof PickupRoute
   '/pinned': typeof PinnedRoute
   '/profile': typeof ProfileRoute
@@ -1834,6 +1843,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pb-hub'
     | '/pickup'
     | '/pinned'
     | '/profile'
@@ -2030,6 +2040,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pb-hub'
     | '/pickup'
     | '/pinned'
     | '/profile'
@@ -2226,6 +2237,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/orders'
     | '/payouts'
+    | '/pb-hub'
     | '/pickup'
     | '/pinned'
     | '/profile'
@@ -2424,6 +2436,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PayoutsRoute: typeof PayoutsRoute
+  PbHubRoute: typeof PbHubRoute
   PickupRoute: typeof PickupRoute
   PinnedRoute: typeof PinnedRoute
   ProfileRoute: typeof ProfileRoute
@@ -2765,6 +2778,13 @@ declare module '@tanstack/react-router' {
       path: '/payouts'
       fullPath: '/payouts'
       preLoaderRoute: typeof PayoutsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pb-hub': {
+      id: '/pb-hub'
+      path: '/pb-hub'
+      fullPath: '/pb-hub'
+      preLoaderRoute: typeof PbHubRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pickup': {
@@ -4066,6 +4086,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OrdersRoute: OrdersRoute,
   PayoutsRoute: PayoutsRoute,
+  PbHubRoute: PbHubRoute,
   PickupRoute: PickupRoute,
   PinnedRoute: PinnedRoute,
   ProfileRoute: ProfileRoute,

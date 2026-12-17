@@ -54,7 +54,7 @@ type ShowRow = {
 type SearchRow = { id: string; query: string; department: string | null; max_price: number | null; alerts_enabled: boolean; created_at: string };
 
 const UNSUPPORTED: Partial<Record<SavedSource, { to: string; action: string; help: string }>> = {
-  hub: { to: "/shop", action: tx("Browse PB Hub"), help: tx("Saving PB Hub products is not available yet.") },
+  hub: { to: "/shop", action: tx("Browse PB Store"), help: tx("Saving PB Store products is not available yet.") },
   bazaar: { to: "/bazaar", action: tx("Browse PB Bazaar"), help: tx("Saving PB Bazaar products is not available yet.") },
   vault: { to: "/vault/discover", action: tx("Discover public Vaults"), help: tx("Saving eligible public Vault items is not available yet.") },
   trade: { to: "/trades", action: tx("Browse PB Trade"), help: tx("Saving eligible trade items is not available yet.") },

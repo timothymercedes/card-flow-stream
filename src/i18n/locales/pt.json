@@ -28,7 +28,7 @@
     "orders": "Pedidos",
     "settings": "Configurações",
     "sell": "Vender",
-    "shop": "PB Hub",
+    "shop": "PB Store",
     "flexLive": "Flex Live",
     "community": "Comunidade"
   },
@@ -73,7 +73,7 @@
     "div_bazaar_name": "PB Bazaar",
     "div_bazaar_desc": "Produtos do dia a dia a preço fixo.",
     "div_store_name": "PB Hub",
-    "div_store_desc": "Cards novos e produtos lacrados.",
+    "div_store_desc": "Uma nova divisão da PullBid Live. Em breve.",
     "div_social_name": "PB Social",
     "div_social_desc": "Colecionadores, stories e posts da comunidade.",
     "div_vault_name": "Cofre",
@@ -150,7 +150,7 @@
       },
       {
         "title": "PB Hub",
-        "body": "Cards novos e produtos lacrados. Somente preço fixo; abre em breve."
+        "body": "Uma nova divisão da PullBid Live. Em breve."
       },
       {
         "title": "PB Social",
@@ -192,7 +192,7 @@
       },
       {
         "title": "PB Hub",
-        "body": "Dedicada a produtos TCG novos. Somente preço fixo. Abre em breve."
+        "body": "Uma nova divisão da PullBid Live. Em breve."
       },
       {
         "title": "PB Social",
@@ -252,7 +252,7 @@
       "bazaar": "Produto do PB Bazaar",
       "post": "Publicação da comunidade",
       "reel": "Reel",
-      "hub": "Produto do PB Hub",
+      "hub": "Produto do PB Store",
       "vault": "Item do Vault",
       "trade": "Item de troca"
     }

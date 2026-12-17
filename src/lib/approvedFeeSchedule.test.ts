@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APPROVED_FEE_SCHEDULE as S, FEE_SCHEDULE_HISTORY, FEE_SCHEDULE_VERSION } from "./approvedFeeSchedule";
-import { livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents, tieredCommissionCents, vipCreditCents } from "./feePolicy";
-import { marketplaceProcessingMode } from "./processingPolicy";
+import { marketplaceBuyerPlatformFeeCents, tieredCommissionCents, vipCreditCents } from "./feePolicy";
+import { liveFeeRules, marketplaceProcessingMode } from "./processingPolicy";
 
 describe("approved fee schedule: what members read is what the payment calculations do", () => {
   it("Marketplace and Live Auctions have no buyer platform fee", () => {
     expect(S.buyerPlatformFee).toEqual({ marketplaceCents: 0, liveRate: 0 });
-    for (const cents of [100, 2_000, 25_000, 1_000_000]) {
-      expect(marketplaceBuyerPlatformFeeCents(cents)).toBe(0);
-      for (const payment of [1, 3, 4, 9]) expect(livePlatformFeeCents(payment, cents)).toBe(0);
-    }
+    for (const cents of [100, 2_000, 25_000, 1_000_000]) expect(marketplaceBuyerPlatformFeeCents(cents)).toBe(0);
+    for (const funding of ["credit", "debit", "prepaid", null]) expect(liveFeeRules({ card: { funding, buyerCountry: "US", buyerState: "NY" } }).platformFeeCents).toBe(0);
   });
-  it("Live: the buyer pays card processing on the first three payments in a show, the seller from the fourth", () => {
-    expect(S.cardProcessing.liveBuyerPaidPaymentsPerShow).toBe(3);
-    expect([1, 2, 3, 4, 5].map(liveProcessingMode)).toEqual(["buyer", "buyer", "buyer", "seller_absorbed", "seller_absorbed"]);
+  it("Live: no payment counter; a permitted US credit card pays a capped line, every other case is seller-paid", () => {
+    expect(S.cardProcessing.live).toMatchObject({ paymentCounter: null, buyerMaxRate: 0.03, fixedAmountPerCombinedPayment: 1 });
+    expect(liveFeeRules({ card: { funding: "credit", buyerCountry: "US", buyerState: "NY" } })).toMatchObject({ mode: "buyer", buyerProcessingCapRate: S.cardProcessing.live.buyerMaxRate });
+    expect(liveFeeRules({ card: { funding: "debit", buyerCountry: "US", buyerState: "NY" } }).mode).toBe("seller_absorbed");
+    for (const st of S.cardProcessing.live.sellerPaysInStates) expect(liveFeeRules({ card: { funding: "credit", buyerCountry: "US", buyerState: st } }).mode).toBe("seller_absorbed");
   });
   it("Marketplace: the buyer pays card processing on real payments", () => {
     expect(S.cardProcessing.marketplacePaidBy).toBe("buyer");
@@ -38,11 +38,11 @@ describe("approved fee schedule: what members read is what the payment calculati
   it("the current version is the newest history line", () => {
     expect(FEE_SCHEDULE_HISTORY.at(-1)?.version).toBe(FEE_SCHEDULE_VERSION);
   });
-  it("no page carries the removed Live buyer fee or the old five-payment rule", () => {
+  it("no page carries the removed Live buyer fee or a payment counter", () => {
     const files: string[] = [];
     const walk = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.tsx$/.test(e.name)) files.push(p); } };
     walk("src/routes"); walk("src/components");
-    const stale = files.filter((f) => /2% platform fee|first 5 paid transactions|6th transaction|transactions 1–5/.test(readFileSync(f, "utf8")));
+    const stale = files.filter((f) => /2% platform fee|first 5 paid transactions|6th transaction|transactions 1–5|first 3 pa|4th (payment|transaction)|before buyer-side processing is waived/.test(readFileSync(f, "utf8")));
     expect(stale).toEqual([]);
   });
 });

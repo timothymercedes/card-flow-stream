@@ -205,7 +205,7 @@ export function HomeMarketNew({ sample, taken, onShown }: { sample?: Row[] | und
   return <div className={HOME_ROW} data-testid="home-market-new">{shown.map((l) => <ListingCard key={l.id} l={l} methods />)}<RailEnd /></div>;
 }
 
-/** PB Hub: the official trading-card retail division. Fixed prices only, so a card shows a price and nothing else. */
+/** PB Store: the official trading-card retail division. Fixed prices only, so a card shows a price and nothing else. */
 export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefined; taken?: ReadonlySet<string>; onShown?: (keys: string[]) => void } = {}) {
   const { preferences } = useDiscoveryPreferences();
   const q = useQuery({
@@ -215,7 +215,7 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
         .eq("channel", "pb_store").eq("visibility", "public").eq("is_demo", false).is("closed_at", null)
         .gt("expires_at", new Date().toISOString()).eq("auction_status", "active")
         .order("created_at", { ascending: false }).limit(preferences.search ? 200 : 30);
-      if (error) throw new Error("PB Hub is unavailable.");
+      if (error) throw new Error("PB Store is unavailable.");
       const rows = await withPresentationCovers(shoppable((data ?? []) as unknown as Row[], "pb_store"));
       return rows.filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0);
     },
@@ -224,8 +224,8 @@ export function HomePbHub({ sample, taken, onShown }: { sample?: Row[] | undefin
   const items = eligibleHub && (sample ? eligibleHub.slice(0, 10) : pickUnique(eligibleHub, listingKeys, taken ?? new Set(), 10));
   const hubKeys = (items ?? []).flatMap(listingKeys).join("\n");
   useEffect(() => { if (q.isSuccess) onShown?.(hubKeys ? hubKeys.split("\n") : []); }, [q.isSuccess, hubKeys, onShown]);
-  if (!items && q.isError) return <HomeNote role="alert" tone="error">{tx("PB Hub products couldn’t load.")}</HomeNote>;
-  if (!items) return <HomeNote icon={Store} role="status">{tx("Loading PB Hub products…")}</HomeNote>;
+  if (!items && q.isError) return <HomeNote role="alert" tone="error">{tx("PB Store products couldn’t load.")}</HomeNote>;
+  if (!items) return <HomeNote icon={Store} role="status">{tx("Loading PB Store products…")}</HomeNote>;
   if (!items.length) return <HomeNote icon={Store}>{searchEmptyText(preferences.search, tx(HOME_EMPTY_TEXT.hub))}</HomeNote>;
   const cls = "home-card group flex h-full min-w-0 flex-col overflow-hidden";
   return (

@@ -125,7 +125,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
   { key: "website", label: "Website & Launch", group: "settings", about: "Owner only. The public website's company presentation and launch controls.", tools: [
     { key: "customize-site", label: "Customize PullBid Live", about: "Website header, footer, company pages, announcement and contact details, with drafts and version history.", to: "/customize", min: "owner" },
     { key: "launch-readiness", label: "Launch Readiness", about: "Launch checklist with recorded test evidence, failures and blockers.", to: "/admin/owner/launch-readiness", min: "owner" },
-    { key: "pb-hub-phase2", label: "PB Hub · Phase 2", about: "Private inventory and Owner-only activation; public shopping is off until Phase 2 prerequisites pass.", to: "/admin/owner/pb-hub", min: "owner" },
+    { key: "pb-hub-phase2", label: "PB Store · Phase 2", about: "Private inventory and Owner-only activation; public shopping is off until Phase 2 prerequisites pass.", to: "/admin/owner/pb-hub", min: "owner" },
   ] },
   { key: "content", label: "Content", group: "settings", about: "Posts, removed content and tutorials.", tools: [
     { key: "content-archive", label: "Content Archive", about: "Removed, edited and restored content.", to: "/admin/content-archive", min: "admin" },

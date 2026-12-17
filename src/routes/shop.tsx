@@ -17,10 +17,10 @@ import { PbStoreProductManager } from '@/components/PbStoreProductManager';
 
 export const Route = createFileRoute('/shop')({
   head: () => ({ meta: [
-    { title: 'PB Hub — Coming Soon | PullBid Live' },
-    { name: 'description', content: 'Something Big Is Coming. PB Hub opens in Phase 2 of PullBid Live.' },
-    { property: 'og:title', content: 'PB Hub — Coming Soon' },
-    { property: 'og:description', content: 'PB Hub is under construction. Stay tuned for our official grand opening!' },
+    { title: 'PB Store — Coming Soon | PullBid Live' },
+    { name: 'description', content: 'Something Big Is Coming. PB Store opens in Phase 2 of PullBid Live.' },
+    { property: 'og:title', content: 'PB Store — Coming Soon' },
+    { property: 'og:description', content: 'PB Store is under construction. Stay tuned for our official grand opening!' },
     { property: 'og:type', content: 'website' },
     { property: 'og:url', content: 'https://pullbidlive.com/shop' },
     { name: 'twitter:card', content: 'summary_large_image' },
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/shop')({
 function PublicHub() {
   const read = useServerFn(getPbHubPublicStatus);
   const q = useQuery({ queryKey: ['pb-hub-public'], queryFn: () => read(), retry: false, staleTime: 0 });
-  return q.data?.enabled ? <PBStore /> : <AppShell><PbHubComingSoon /></AppShell>;
+  return q.data?.enabled ? <PBStore /> : <AppShell><PbHubComingSoon division="PB Store" /></AppShell>;
 }
 
 function PBStore() {
@@ -41,7 +41,7 @@ function PBStore() {
       <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-background via-background/70 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 px-5 pb-6 sm:px-8 sm:pb-8" data-testid="pb-hub-banner">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">PullBid Live retail</p>
-        <h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">PB Hub</h1>
+        <h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">PB Store</h1>
         <p className="mt-2 max-w-xl text-sm text-foreground/90 sm:text-base">Trading cards, sealed products and related collectibles, sold by PullBid Live at fixed prices.</p>
         <ul className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
           <li className="rounded-full bg-background/80 px-3 py-1.5 ring-1 ring-gold/40">Sourced from verified vendors and distributors</li>
@@ -81,7 +81,7 @@ function StaffAddProduct() {
 
 type StoreProduct = { id: string; title: string; description: string | null; image_url: string | null; buy_now_price: number | null; price: number | null; quantity: number | null; sold_count: number | null };
 
-/** PB Hub items: listings in the pb_store channel that are public and not expired (database read rules apply). */
+/** PB Store items: listings in the pb_store channel that are public and not expired (database read rules apply). */
 function StoreProducts() {
   const q = useQuery({
     queryKey: ['pb-store-products'],
@@ -98,7 +98,7 @@ function StoreProducts() {
   if (q.isPending) return <p className="py-6 text-sm text-muted-foreground" role="status">Loading products…</p>;
   if (q.isError) return <div className="py-6" role="alert"><p className="font-semibold">Products couldn’t load.</p><Button size="sm" variant="outline" className="mt-2" onClick={() => q.refetch()}>Try again</Button></div>;
   const items = q.data.filter((p) => Number(p.buy_now_price ?? p.price ?? 0) > 0 && (p.quantity ?? 1) > (p.sold_count ?? 0));
-  if (!items.length) return <><PbStoreProductManager /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Hub items will appear here as soon as they are published.</p></div></div></>;
+  if (!items.length) return <><PbStoreProductManager /><div className="flex items-start gap-3 py-6"><Package className="mt-1 size-6 shrink-0 text-muted-foreground" /><div><h3 className="font-semibold">No products available yet</h3><p className="mt-1 text-sm text-muted-foreground">New PB Store items will appear here as soon as they are published.</p></div></div></>;
   return (
     <><PbStoreProductManager />
     <div className="mt-5 pb-product-grid">
