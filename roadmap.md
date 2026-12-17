@@ -1476,5 +1476,6 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Processing Reserve daily run skips fully recorded payments (tested with 500 payments).
 - [ ] Waits on the Owner: approval to add the monthly tiers to the live database and to switch real sales to them (see .lovable/reviews/seller-monthly-tiers.md).
 - [ ] After that approval: personal agreement controls and saved qualification history in the Owner Portal; Seller Hub weekly commission card replaced.
-- [ ] New page texts are English only; translations into the other six languages not done.
+- [x] New page sentences translated into six more languages.
+- [ ] Comparison table rows, tier names and diagram labels are still English only.
 - [ ] Waits on the Owner (unchanged): email test, Codemagic builds, Apple Developer credentials, Stripe "Sellers" test destination, release approval.
