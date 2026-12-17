@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/PageKit";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavLayout } from "@/hooks/useNavLayout";
 import { moreMenuGroups } from "@/lib/navConfig";
+import { usePbStoreOpen } from "@/hooks/usePbStoreOpen";
 import { MAX_PINS, pinnableItems, pinnedItems, togglePin } from "@/lib/navLayout";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
@@ -29,7 +30,8 @@ function PinnedFavorites() {
   const { user, profile, loading } = useAuth();
   const { layout, save } = useNavLayout(user?.id);
   const p = profile as { username?: string | null; seller_status?: string } | null;
-  const groups = moreMenuGroups({ signedIn: !!user, username: p?.username, isSeller: p?.seller_status === "approved" });
+  const pbStoreOpen = usePbStoreOpen();
+  const groups = moreMenuGroups({ signedIn: !!user, username: p?.username, isSeller: p?.seller_status === "approved", pbStoreOpen });
   const pins = pinnedItems(layout, groups);
   const choices = pinnableItems(groups);
 

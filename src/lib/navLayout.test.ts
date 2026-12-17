@@ -51,8 +51,11 @@ describe("member-chosen navigation", () => {
     expect(normalizeNavLayout({ desktop: ["admin", "live", "live"] }).desktop).toEqual(["live"]);
   });
   it("PB Hub and PB Store are separate tabs: PB Hub keeps its saved key and opens its Coming Soon page, PB Store opens the store", () => {
-    const tabs = bottomTabs(normalizeNavLayout({ shortcuts: ["store", "pbstore", "live", "market"] }), who);
+    const tabs = bottomTabs(normalizeNavLayout({ shortcuts: ["store", "pbstore", "live", "market"] }), { ...who, pbStoreOpen: true });
     expect(tabs.slice(1, 3)).toEqual([{ key: "store", label: "PB Hub", to: "/pb-hub" }, { key: "pbstore", label: "PB Store", to: "/shop" }]);
+    const closed = bottomTabs(normalizeNavLayout({ shortcuts: ["pbstore", "live", "market", "community"] }), who).map((t) => t.label);
+    expect(closed).toEqual(["Home", "Live", "Market", "Community", "Chat"]);
+    expect(bottomTabs(normalizeNavLayout({ shortcuts: ["pbstore", "live", "market", "community"] }), { ...who, pbStoreOpen: true })[1]!.label).toBe("PB Store");
     const shopping = (open: boolean) => moreMenuGroups({ ...who, isSeller: false, pbStoreOpen: open }).find((g) => g.key === "shopping")!.items.map((i) => i.label);
     expect(shopping(false).slice(0, 2)).toEqual(["PB Hub", "PB Bazaar"]);
     expect(shopping(true).slice(0, 3)).toEqual(["PB Store", "PB Hub", "PB Bazaar"]);

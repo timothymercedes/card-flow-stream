@@ -165,15 +165,15 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   // The four shortcuts between Home and More are the member's own choice (Appearance & Layout); Home and More always stay.
   const { layout: navLayout } = useNavLayout(tutorial ? undefined : user?.id);
   useAccountSync(tutorial ? undefined : user?.id);
-  const mobileTabs = bottomTabs(navLayout, { signedIn: !!user, username: (profile as { username?: string | null } | null)?.username }).map((tab) => {
+  // PB Store has its tab only once the Owner has opened it; until then it is not in the bar or in More.
+  const pbStoreOpen = usePbStoreOpen();
+  const mobileTabs = bottomTabs(navLayout, { signedIn: !!user, username: (profile as { username?: string | null } | null)?.username, pbStoreOpen }).map((tab) => {
     const known = PRIMARY.find((p) => p.to === tab.to);
     return { to: tab.to, icon: known?.icon ?? SHORTCUT_ICONS[tab.key] ?? Menu, label: known ? (t(known.labelKey as string, { defaultValue: NAV_FALLBACK[known.labelKey] ?? "" }) || t(known.labelKey as string)) : tab.label };
   });
 
   // Desktop nav: all primary + seller hub when applicable
   // Home always leads; the links after it are the member's own choice and order (Appearance & Layout). A link left out moves into More.
-  // PB Store has its tab only once the Owner has opened it; until then it is not in the bar or in More.
-  const pbStoreOpen = usePbStoreOpen();
   const DESKTOP_VISIBLE: string[] = ["/", ...navLayout.desktop.filter((k) => k !== "pbstore" || pbStoreOpen).map((k) => DESKTOP_LINK_TO[k])];
   // The homepage hero carries the one Sign Up button, so the top bar keeps only Sign In there.
   const onHome = loc.pathname === "/";

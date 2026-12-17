@@ -95,10 +95,13 @@ export function setShortcut(layout: NavLayout, slot: number, key: NavShortcutKey
 }
 
 /** The phone bar: Home first, then the member's four shortcuts. The More button follows and is not a link. */
-export function bottomTabs(layout: NavLayout, who: { signedIn: boolean; username: string | null | undefined }): NavItem[] {
+export function bottomTabs(layout: NavLayout, who: { signedIn: boolean; username: string | null | undefined; /** PB Store is shown only once the Owner has opened it; the saved choice is kept. */ pbStoreOpen?: boolean }): NavItem[] {
+  // While PB Store is closed its slot is filled with the next shortcut not already on the bar; the saved choice is untouched.
+  const shown: NavShortcutKey[] = layout.shortcuts.filter((k) => k !== "pbstore" || who.pbStoreOpen === true);
+  for (const k of [...DEFAULT_SHORTCUTS, ...NAV_SHORTCUT_KEYS]) if (shown.length < layout.shortcuts.length && k !== "pbstore" && !shown.includes(k)) shown.push(k);
   return [
     { key: "home", label: "Home", to: "/" },
-    ...layout.shortcuts.map((k) => ({ key: k, label: NAV_SHORTCUT_LABEL[k], to: k === "profile" ? myProfilePath(who.signedIn, who.username) : SHORTCUT_TO[k] })),
+    ...shown.map((k) => ({ key: k, label: NAV_SHORTCUT_LABEL[k], to: k === "profile" ? myProfilePath(who.signedIn, who.username) : SHORTCUT_TO[k] })),
   ];
 }
 

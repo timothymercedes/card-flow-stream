@@ -1,0 +1,5 @@
+NOTICE:  PASS rules: seed, unknown blocks, owner-only changes, reasons required, history locked, payment rule (7 cases), decision log, nexus alerts, permissions
+NOTICE:  PASS access: admin sees nothing, Owner reads, nobody writes directly
+NOTICE:  PASS existing orders unchanged
+NOTICE:  PASS rollback: functions removed, every record kept
+NOTICE:  ALL PASS

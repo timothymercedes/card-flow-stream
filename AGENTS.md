@@ -58,5 +58,3 @@
 - Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI/listings: src/lib/AGENTS.md
-
-- PB Store (company card store, /shop, nav key "pbstore", channel pb_store) and PB Hub (separate division, /pb-hub, nav key "store" kept for saved layouts) are distinct; PB Store's tab and Home/Marketplace sections show only through usePbStoreOpen, because the Owner opens the store separately and the two must never merge.

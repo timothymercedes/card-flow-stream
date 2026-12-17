@@ -231,9 +231,7 @@ async function performCharge(opts: {
   const sellerCountry = (seller.country || "US").toString().toUpperCase().trim();
   const isInternational = buyerCountry !== sellerCountry && (buyerCountry !== "US" || sellerCountry !== "US");
 
-  // Live fee threshold: buyer pays their processing half only for the first
-  // few paid items in a stream. After that, seller absorbs buyer-side
-  // processing too. Live uses a 2% (max $5) buyer platform fee on transactions 1–5 only.
+  // Live fees: no payment counter and no buyer platform fee. The payment number is kept on the order as a record only.
   let platformFeeOverride = 0;
   let feeIndex: number | null = null;
   if (order.stream_id) {

@@ -1410,9 +1410,12 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Per-county/city/district amounts stored per order (prepared package release-candidates/tax-stage3)
 
 ## PB Store / PB Hub separation (Owner, Dec 17 2026)
-- [ ] Restore the name "PB Store" everywhere the company trading card retail store is referenced (menus, policies, emails, receipts, six languages)
-- [ ] PB Hub tab stays visible and clickable for all members and opens a Coming Soon / Under Construction page
-- [ ] Take unfinished PB Hub functionality out of active homepage sections and purchase flows until Phase 2 (keep all code, tables, inventory, orders and financial records; no delete, rename or merge)
-- [ ] Live processing: counters removed; "Buyer Platform Fee" wording waits on the legal / card-rule finding
-- [ ] State-by-state tax register: prepare and rehearse in isolation (Owner approved preparing it Dec 17); show the exact database change before applying
-- [ ] PB Store: its own top-bar tab beside PB Hub and PB Bazaar, plus its Home and Marketplace sections once the Owner opens it (Owner answer "Both", Dec 17)
+- [x] Restore the name "PB Store" everywhere the company trading card retail store is referenced (menus, policies, emails, receipts, six languages)
+- [x] PB Hub tab stays visible and clickable for all members and opens a Coming Soon / Under Construction page
+- [x] Take unfinished PB Hub functionality out of active homepage sections and purchase flows until Phase 2 (keep all code, tables, inventory, orders and financial records; no delete, rename or merge)
+- [x] Live processing: counters removed everywhere (code, pages, six languages)
+- [ ] "Buyer Platform Fee" wording: waits on the Owner's legal confirmation (card rules treat a credit-only pass-through as a surcharge whatever it is called)
+- [ ] Apply the state tax register (release-candidates/tax-state-register) — waits on Owner approval; then wire checkout, Tax Center screens, alerts and Stripe sync
+- [ ] PB Store emails/receipts: confirm wording on a real PB Store order once the store opens
+- [x] State-by-state tax register: prepare and rehearse in isolation (Owner approved preparing it Dec 17); show the exact database change before applying
+- [x] PB Store: its own top-bar tab beside PB Hub and PB Bazaar, plus its Home and Marketplace sections once the Owner opens it (Owner answer "Both", Dec 17)

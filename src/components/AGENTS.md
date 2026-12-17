@@ -148,3 +148,5 @@
 - Sideways menus and tab rows use ScrollStrip (arrows, visible bar, selected entry scrolled into view, optional More menu) so no entry is unreachable on narrow screens.
 - A seller's net on one order comes only from sellerOrderMoney (stored seller amount; commission and card processing both off the item price), and a withdrawal is requested only through useWithdrawalRequest, so the Seller Hub earnings card, order cards and Sales & Wallet cannot disagree or request twice.
 - The Smart Scan box is SmartScanStatus: the seller's preparation evidence and the carrier's stage are two separate facts, and "Delivered" needs carrier_delivered_at; it reads only named carrier fields.
+
+- PB Store (/shop, nav key "pbstore") and PB Hub (/pb-hub, nav key "store") are separate divisions; PB Store's tab and sections show only via usePbStoreOpen. Never merge them.
