@@ -25,7 +25,8 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
         taxableSubtotalCents: 0,
         taxRateBps: 0,
         taxJurisdiction: null as string | null,
-        taxProvider: "state_table" as const,
+        taxProvider: "none" as string,
+        taxPending: false,
         nextItemIndex: 1,
         threshold,
         bundleDiscountActive: false,
@@ -53,7 +54,7 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
       : requestedShippingCents;
     // Same calculation as the charge itself: processing on the whole charge (item, shipping, sales tax), fixed fee once.
     // The card type is only known at payment; a card that may not be asked to pay processing lowers this total, never raises it.
-    const quote = await quoteLivePayment(supabaseAdmin, { buyerId: userId, sellerId: sellerId ?? userId, streamId, itemCents, shippingCents, cardFunding: "credit" });
+    const quote = await quoteLivePayment(supabaseAdmin, { buyerId: userId, sellerId: sellerId ?? userId, streamId, itemCents, shippingCents, cardFunding: "credit", preview: true });
     const bundleDiscountActive = quote.feeSplitMode === "seller_absorbed";
     const fees = calculateFees(itemCents, {
       feeSplitMode: quote.feeSplitMode, platformFeeCentsOverride: quote.platformFeeCents, sellerAbsorbedFeeCentsOverride: 0,
@@ -69,7 +70,8 @@ export const previewBuyerFee = createServerFn({ method: "POST" })
       taxableSubtotalCents: tax.taxableSubtotalCents,
       taxRateBps: tax.taxRateBps,
       taxJurisdiction: tax.jurisdiction,
-      taxProvider: tax.provider,
+      taxProvider: tax.provider as string,
+      taxPending: quote.taxPending === true,
       totalCents: quote.totalCents,
       nextItemIndex,
       threshold: liveThreshold,

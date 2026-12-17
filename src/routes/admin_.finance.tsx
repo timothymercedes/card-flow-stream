@@ -446,6 +446,7 @@ function SalesTaxHeld({ tax }: { tax?: SalesTaxReport }) {
       <p className="mt-2 text-[11px] text-muted-foreground">
         This money is owed to tax authorities and is kept out of Platform Net, Net profit and Withdrawable. Tax filing and payment to the states are not set up yet.
       </p>
+      <Link to="/admin/tax" className="mt-2 inline-block text-xs font-semibold underline">Open the Tax Center</Link>
     </Section>
   );
 }

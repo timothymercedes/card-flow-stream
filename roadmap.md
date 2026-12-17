@@ -1386,3 +1386,16 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Original Dec 15 18-section identity text: not found in the project; waiting for the Owner to supply it.
 - [ ] Awaiting Owner check with the real staff code: editor save/publish against the live records, search record results, restriction form account card.
 - [ ] Not built: cookie-preference switches (no optional cookies exist), newsletter sign-up, Quick Access sync across devices, transactions/withdrawals in search, opening a specific ticket or report from a search result.
+
+## Dec 17 2026 — Sales tax compliance (in progress)
+- [x] Every shipped purchase asks Stripe Tax for the delivery address; flat state table removed
+- [ ] Owner Tax Center: jurisdictions, taxable/untaxed sales, refunds, liability, registrations, downloads
+- [ ] Evidence per sales channel + PB-001002 and historical audit report
+- [ ] Waits on Owner approval: storage for per-county/city tax lines and recording each sale in Stripe's tax reports
+- [ ] Waits on Owner/accountant: state registrations in Stripe, product tax codes per department
+
+## Dec 17 2026 — Seller Fees and pricing policy audit (queued after sales tax)
+- [ ] Side-by-side report: displayed rates vs backend rates vs latest approved rates
+- [ ] Seller Fees page: remove 2% Live buyer fee, processing policy, first-time seller promotion, PB Store naming, tax and shipping explanation
+- [ ] Platform-wide sweep of outdated pricing text (FAQ, help, terms, onboarding, checkout, Seller Hub, receipts, banners)
+- [ ] One version-controlled source of approved fee rules used by pages and payment calculations

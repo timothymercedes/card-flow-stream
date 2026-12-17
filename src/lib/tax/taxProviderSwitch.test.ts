@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { DestinationTaxProvider, destinationTaxApplies, getTaxProvider, quoteTax } from "./taxProvider.server";
+import { describe, expect, it } from "vitest";
+import { DestinationTaxProvider, getTaxProvider, quoteTax } from "./taxProvider.server";
+import { taxAddress, taxAddressStamp } from "./taxAddress";
 import type { StripeTaxApi } from "./stage3/stripeTaxRates";
 
 const api = (tax: number, o: { livemode?: boolean; throws?: boolean } = {}): StripeTaxApi => ({
@@ -16,42 +17,50 @@ const api = (tax: number, o: { livemode?: boolean; throws?: boolean } = {}): Str
   },
 });
 const input = { itemCents: 2000, shippingCents: 80, buyerCountry: "US", buyerState: "NY", buyerPostalCode: "10001", orderRef: "order-1" };
-afterEach(() => { delete process.env["TAX_STAGE3_RELEASED"]; });
 
 describe("which tax engine checkout uses", () => {
-  it("destination tax is closed unless the switch is exactly 'true' and the checkout is a Test Mode one", () => {
-    expect(destinationTaxApplies(undefined, { environment: "sandbox" })).toBe(false);
-    expect(destinationTaxApplies("TRUE", { environment: "sandbox" })).toBe(false);
-    expect(destinationTaxApplies("1", { environment: "sandbox" })).toBe(false);
-    expect(destinationTaxApplies("true", { environment: "live" })).toBe(false);
-    expect(destinationTaxApplies("true", {})).toBe(false);
-    expect(destinationTaxApplies("true", { environment: "sandbox" })).toBe(true);
-  });
-  it("with the switch closed every checkout keeps today's state-table tax, Test Mode included", async () => {
-    expect(getTaxProvider({ environment: "sandbox" }).name).toBe("state_table");
-    const q = await quoteTax({ ...input, environment: "sandbox" });
-    expect(q.provider).toBe("state_table");
-  });
-  it("with the switch closed, the ZIP code, environment and order reference that checkout now passes change nothing", async () => {
-    const plain = await quoteTax({ itemCents: 2000, shippingCents: 80, buyerCountry: "US", buyerState: "NY" });
-    for (const environment of ["sandbox", "live"] as const) {
-      expect(await quoteTax({ ...input, environment })).toEqual(plain);
-    }
-    expect(await quoteTax({ ...input, buyerPostalCode: null, environment: "sandbox" })).toEqual(plain);
-  });
-  it("with the switch open, real-money and unlabelled checkouts still keep the state table", () => {
-    process.env["TAX_STAGE3_RELEASED"] = "true";
-    expect(getTaxProvider({ environment: "live" }).name).toBe("state_table");
-    expect(getTaxProvider({}).name).toBe("state_table");
-    expect(getTaxProvider().name).toBe("state_table");
+  it("every payment, test or real, uses the tax service; there is no rate table to fall back to", () => {
     expect(getTaxProvider({ environment: "sandbox" }).name).toBe("stripe_tax");
+    expect(getTaxProvider({ environment: "live" }).name).toBe("stripe_tax");
+    expect(getTaxProvider().name).toBe("stripe_tax");
+  });
+  it("an order shipped outside the United States carries no US sales tax and asks no provider", async () => {
+    expect(await quoteTax({ itemCents: 1999, shippingCents: 500, buyerCountry: "CA", buyerState: "ON" })).toMatchObject({ taxCents: 0, provider: "none", jurisdiction: null });
+  });
+});
+
+describe("the address tax is worked out for", () => {
+  const saved = { address_line1: "1 Home St", address_city: "Albany", address_state: "ny", address_zip: "12207", address_country: "us" };
+  it("is the order's own delivery address when it has one", () => {
+    expect(taxAddress({ ship_address: "350 5th Ave", ship_city: "New York", ship_state: "NY", ship_zip: "10118", ship_country: "US" }, saved))
+      .toEqual({ buyerCountry: "US", buyerState: "NY", buyerPostalCode: "10118", buyerLine1: "350 5th Ave", buyerCity: "New York" });
+  });
+  it("is the saved delivery address while the order has no complete ship-to", () => {
+    expect(taxAddress({ ship_zip: "", ship_state: "" }, saved)).toEqual({ buyerCountry: "US", buyerState: "NY", buyerPostalCode: "12207", buyerLine1: "1 Home St", buyerCity: "Albany" });
+    expect(taxAddress(null, null)).toEqual({ buyerCountry: "US", buyerState: null, buyerPostalCode: null, buyerLine1: null, buyerCity: null });
+  });
+  it("reads an address saved with the state's full name", () => {
+    expect(taxAddress({ ship_state: "New york", ship_zip: "14201", ship_country: "USA" }, null)).toMatchObject({ buyerCountry: "US", buyerState: "NY" });
+    expect(taxAddress(null, { address_state: "District of Columbia", address_zip: "20001" }).buyerState).toBe("DC");
+    expect(taxAddress(null, { address_state: "Atlantis", address_zip: "20001" }).buyerState).toBe("ATLANTIS");
+  });
+  it("any change to the address asks for the tax again", () => {
+    expect(taxAddressStamp(saved)).not.toBe(taxAddressStamp({ ...saved, address_line1: "2 Home St" }));
+    expect(taxAddressStamp(saved)).not.toBe(taxAddressStamp({ ...saved, address_city: "Troy" }));
+    expect(taxAddressStamp(saved)).not.toBe(taxAddressStamp({ ...saved, address_zip: "12180" }));
+  });
+  it("sends the street and city to the tax service so county, city and district tax is exact", async () => {
+    let sent: unknown;
+    const spy: StripeTaxApi = { calculations: { create: async (p) => { sent = p.customer_details.address; return api(131).calculations.create(p); } } };
+    await new DestinationTaxProvider(async () => spy).quoteTax({ ...input, buyerLine1: "350 5th Ave", buyerCity: "New York" });
+    expect(sent).toEqual({ country: "US", state: "NY", postal_code: "10001", line1: "350 5th Ave", city: "New York" });
   });
 });
 
 describe("destination tax at checkout", () => {
   it("charges exactly the provider's amount", async () => {
     const q = await new DestinationTaxProvider(async () => api(178)).quoteTax(input);
-    expect(q).toMatchObject({ taxCents: 178, taxableSubtotalCents: 2080, provider: "stripe_tax", jurisdiction: "US-NY", country: "US", state: "NY" });
+    expect(q).toMatchObject({ taxCents: 178, taxableSubtotalCents: 2080, provider: "stripe_tax", jurisdiction: "US-NY (New York)", country: "US", state: "NY" });
   });
   it("records $0 when the provider says no tax is due there", async () => {
     const q = await new DestinationTaxProvider(async () => api(0)).quoteTax(input);
@@ -64,17 +73,13 @@ describe("destination tax at checkout", () => {
   });
 });
 
-describe("tax on a controlled live test payment", () => {
+describe("tax on a real payment", () => {
   const live = (tax: number, reason?: string): StripeTaxApi => ({ calculations: { create: async (p) => ({
     id: "taxcalc_live", livemode: true, currency: "usd", tax_amount_exclusive: tax,
     line_items: { data: [{ amount: p.line_items[0]!.amount, amount_tax: tax, reference: p.line_items[0]!.reference, tax_breakdown: tax ? [{ amount: tax, taxable_amount: p.line_items[0]!.amount, jurisdiction: { level: "state", display_name: "New York" }, tax_rate_details: { percentage_decimal: "8.875" } }] : reason ? [{ amount: 0, taxability_reason: reason }] : [] }] },
     shipping_cost: null,
   }) as never } });
   const strict = (a: StripeTaxApi) => new DestinationTaxProvider(async () => a, { environment: "live", strict: true });
-  it("uses the live provider, never the state table", () => {
-    expect(getTaxProvider({ environment: "live", controlledLive: true }).name).toBe("stripe_tax");
-    expect(getTaxProvider({ environment: "sandbox", controlledLive: true }).name).toBe("state_table");
-  });
   it("charges the provider's exact amount", async () => {
     expect(await strict(live(178)).quoteTax(input)).toMatchObject({ taxCents: 178, provider: "stripe_tax" });
   });

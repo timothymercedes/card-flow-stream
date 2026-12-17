@@ -32,6 +32,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStripe } from "@/lib/paymentClients.server";
 import { calculateFees, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
+import { taxAddress } from "@/lib/tax/taxAddress";
 import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
 import { LIVE_SALES_CLOSED_MESSAGE } from "./paymentConfirmation";
 import { sellerAccountTable, sellerSalesOpenHere } from "./sellerSalesGate.server";
@@ -223,7 +224,7 @@ async function performCharge(opts: {
   // Buyer country + state (intl fee + sales tax destination).
   const { data: buyerProfile } = await supabaseAdmin
     .from("profiles")
-    .select("address_country,address_state")
+    .select("address_country,address_state,address_zip,address_line1,address_city")
     .eq("id", userId)
     .maybeSingle();
   const buyerCountry = ((buyerProfile as any)?.address_country || "US").toString().toUpperCase().trim();
@@ -259,10 +260,9 @@ async function performCharge(opts: {
     buyerProcessingCapRate = rules.buyerProcessingCapRate;
   }
 
-  // Tax — computed via swappable provider (state table today, Stripe Tax later).
-  // Shipping is included in the auction amount on this path (order.amount
-  // is the total bid; shipping is stored separately as shipping_amount).
-  const tax = await quoteTax({ itemCents, shippingCents, buyerCountry, buyerState, sellerId: order.seller_id });
+  // Tax: Stripe Tax's answer for this order's delivery address, or the charge does not start.
+  const { data: shipTo } = await supabaseAdmin.from("orders").select("ship_address, ship_city, ship_state, ship_zip, ship_country").eq("id", order.id).maybeSingle();
+  const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(shipTo as any, buyerProfile as any), sellerId: order.seller_id, orderRef: String(order.id) });
   const taxCents = tax.taxCents;
 
   const commissionRate = trustedCommissionRate(order.commission_rate);

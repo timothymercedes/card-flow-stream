@@ -2,6 +2,7 @@
 // It changes nothing: no order, hold, commission or payment record is written here.
 import { calculateFees } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
+import { taxAddress } from "@/lib/tax/taxAddress";
 import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/lib/marketplaceCommission";
 import { FEE_RULES_RELEASE_SETTING, marketplaceProcessingMode } from "./processingPolicy";
@@ -24,7 +25,7 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
   if (orders.some((o) => !!o.stream_id)) return { ready: false, reason: "live" };
 
   const [{ data: buyer }, { data: acct }] = await Promise.all([
-    caller.from("profiles").select("address_country,address_state,address_zip").eq("id", userId).maybeSingle(),
+    caller.from("profiles").select("address_country,address_state,address_zip,address_line1,address_city").eq("id", userId).maybeSingle(),
     admin.from("stripe_accounts").select("country").eq("seller_id", input.sellerId).maybeSingle(),
   ]);
   const buyerCountry = String(buyer?.address_country || "US").toUpperCase().trim();
@@ -56,9 +57,13 @@ export async function quoteCart(caller: Db, admin: Db, userId: string, input: { 
   if (!buyerState && buyerCountry === "US") taxNote = "Add your shipping address to see sales tax.";
   else {
     try {
+      // Same delivery address the payment page taxes: the order's own ship-to, else the saved address.
+      const { data: shipRows, error: shipErr } = await admin.from("orders").select("id, ship_address, ship_city, ship_state, ship_zip, ship_country").in("id", input.orderIds).eq("buyer_id", userId);
+      if (shipErr) throw new Error("Tax could not be worked out right now.");
+      const shipById = new Map(((shipRows ?? []) as Array<{ id: string } & import("./tax/taxAddress").OrderShipTo>).map((r) => [String(r.id), r]));
       const quotes = await Promise.all(orders.map((o) => {
         const shippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
-        return quoteTax({ itemCents: Math.max(0, Math.round(Number(o.amount) * 100) - shippingCents), shippingCents, buyerCountry, buyerState, sellerId: input.sellerId, buyerPostalCode: (buyer?.address_zip ?? null) as string | null, environment: input.environment, orderRef: o.id, ...(controlledLive ? { controlledLive: true } : {}) });
+        return quoteTax({ itemCents: Math.max(0, Math.round(Number(o.amount) * 100) - shippingCents), shippingCents, ...taxAddress(shipById.get(o.id), buyer), sellerId: input.sellerId, environment: input.environment, orderRef: o.id, ...(controlledLive ? { controlledLive: true } : {}) });
       }));
       taxCents = quotes.reduce((a, q) => a + q.taxCents, 0);
       taxProvider = quotes[0]?.provider ?? null;

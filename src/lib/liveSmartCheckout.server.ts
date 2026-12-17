@@ -358,13 +358,14 @@ export async function settleBatch(session: any, batch: any, why: string): Promis
   }
   // Final amounts: shipping never above what was authorized (lower if the order's shipping was lowered), tax on the final
   // amounts, and card processing worked out once on the whole capture so the buyer gets the combined saving.
-  const { data: buyer } = await db.from("profiles").select("address_country,address_state").eq("id", session.buyer_id).maybeSingle();
+  const { data: buyer } = await db.from("profiles").select("address_country,address_state,address_zip,address_line1,address_city").eq("id", session.buyer_id).maybeSingle();
   const { quoteTax } = await import("./tax/taxProvider.server");
+  const { taxAddress } = await import("./tax/taxAddress");
   const shipF: number[] = [], taxF: number[] = [];
   for (const it of items) {
     const ship = Math.min(it.shipping_cents, Math.round(Number(it.order.shipping_amount || 0) * 100));
     shipF.push(ship);
-    taxF.push(ship === it.shipping_cents ? it.tax_cents : (await quoteTax({ itemCents: it.item_cents, shippingCents: ship, buyerCountry: String(buyer?.address_country || "US").toUpperCase(), buyerState: String(buyer?.address_state || "").toUpperCase() || null, sellerId: session.seller_id })).taxCents);
+    taxF.push(ship === it.shipping_cents ? it.tax_cents : (await quoteTax({ itemCents: it.item_cents, shippingCents: ship, ...taxAddress(it.order, buyer), sellerId: session.seller_id, orderRef: String(it.order?.id ?? "smart-checkout") })).taxCents);
   }
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
   const buyerPays = sum(items.map((i) => i.processing_cents)) > 0;

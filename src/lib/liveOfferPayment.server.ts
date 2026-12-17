@@ -6,6 +6,7 @@
  */
 import { calculateFees } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
+import { taxAddress } from "@/lib/tax/taxAddress";
 import { livePlatformFeeCents, liveProcessingMode } from "@/lib/feePolicy";
 import { liveTransactionIndex } from "@/lib/feePolicy.server";
 import { LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, liveFeeRules } from "@/lib/processingPolicy";
@@ -43,6 +44,8 @@ export type LivePaymentQuote = {
   buyerProcessingCapRate: number | null;
   totalCents: number; feeSplitMode: "buyer" | "seller_absorbed"; feeIndex: number; feeReason: string; isInternational: boolean;
   tax: { taxableSubtotalCents: number; taxRateBps: number; jurisdiction: string | null; provider: string; country: string | null; state: string | null };
+  /** Only on a price preview: sales tax could not be worked out yet, so it is left out and shown at payment. A charge never has this. */
+  taxPending?: true;
 };
 
 export async function quoteLivePayment(admin: any, p: {
@@ -51,10 +54,12 @@ export async function quoteLivePayment(admin: any, p: {
   shippingCents?: number | null;
   /** Card type decides whether the buyer may be asked to pay processing under the released rules. */
   cardFunding?: string | null;
+  /** A price preview while bidding. Never set for a charge: a charge stops when tax cannot be worked out. */
+  preview?: boolean;
 }): Promise<LivePaymentQuote> {
   const itemCents = Math.max(0, Math.round(p.itemCents));
   const [{ data: buyer }, { data: sellerAcct }] = await Promise.all([
-    admin.from("profiles").select("address_country,address_state,address_zip").eq("id", p.buyerId).maybeSingle(),
+    admin.from("profiles").select("address_country,address_state,address_zip,address_line1,address_city").eq("id", p.buyerId).maybeSingle(),
     admin.from("stripe_accounts").select("country").eq("user_id", p.sellerId).maybeSingle(),
   ]);
   const buyerCountry = String((buyer as any)?.address_country || "US").toUpperCase().trim();
@@ -69,7 +74,12 @@ export async function quoteLivePayment(admin: any, p: {
     released: liveFeeRulesReleasedHere(), card: { funding: p.cardFunding ?? null, buyerCountry, buyerState },
     legacy: { platformFeeCents: livePlatformFeeCents, mode: liveProcessingMode },
   });
-  const tax = await quoteTax({ itemCents, shippingCents, buyerCountry, buyerState, sellerId: p.sellerId });
+  let taxPending = false;
+  const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(null, buyer as any), sellerId: p.sellerId }).catch((e) => {
+    if (!p.preview) throw e;
+    taxPending = true;
+    return { taxCents: 0, taxableSubtotalCents: itemCents + shippingCents, taxRateBps: 0, jurisdiction: null, provider: "none" as const, country: buyerCountry, state: buyerState };
+  });
   const fees = calculateFees(itemCents, {
     isInternational, platformFeeCentsOverride: rules.platformFeeCents, sellerAbsorbedFeeCentsOverride: 0,
     commissionCentsOverride: 0, feeSplitMode: rules.mode, extraChargeCents: shippingCents + tax.taxCents,
@@ -81,6 +91,7 @@ export async function quoteLivePayment(admin: any, p: {
     buyerProcessingCapRate: rules.buyerProcessingCapRate ?? null,
     totalCents: fees.buyerTotal + shippingCents + tax.taxCents, feeSplitMode: rules.mode, feeIndex, feeReason: rules.reason, isInternational,
     tax: { taxableSubtotalCents: tax.taxableSubtotalCents, taxRateBps: tax.taxRateBps, jurisdiction: tax.jurisdiction, provider: tax.provider, country: tax.country, state: tax.state },
+    ...(taxPending ? { taxPending: true as const } : {}),
   };
 }
 

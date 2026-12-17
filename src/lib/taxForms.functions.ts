@@ -86,3 +86,42 @@ export const getLiveTestReadiness = createServerFn({ method: "GET" })
     const { liveTestReadiness } = await import("./liveTestReadiness.server");
     return liveTestReadiness(process.env);
   });
+
+/** Owner only: the Tax Center. Sales tax collected, refunded and held per division, state and jurisdiction. Reads only; changes nothing. */
+export const getOwnerTaxCenter = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ year: z.number().int().min(2024).max(2100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: isOwner, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "owner" });
+    if (roleError || isOwner !== true) throw new Error("forbidden: owner role required");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { buildTaxCenter, taxCenterCsv } = await import("./tax/taxCenter");
+    const db = supabaseAdmin as any;
+    const from = `${data.year}-01-01T00:00:00Z`, to = `${data.year + 1}-01-01T00:00:00Z`;
+    const cents = (v: unknown) => Math.round(Number(v ?? 0));
+    const unread: string[] = [];
+    let truncated = false;
+    async function pages(label: string, table: string, columns: string, key: string, filter: (q: any) => any): Promise<any[]> {
+      const out: any[] = [];
+      for (let page = 0; ; page++) {
+        if (page >= 20) { truncated = true; break; }
+        const { data: batch, error } = await filter(db.from(table).select(columns)).gte("paid_at", from).lt("paid_at", to).order("paid_at").order(key).range(page * 1000, page * 1000 + 999);
+        if (error) { unread.push(label); return []; }
+        out.push(...(batch ?? []));
+        if ((batch ?? []).length < 1000) break;
+      }
+      return out;
+    }
+    const [orders, bazaar, pickups] = await Promise.all([
+      pages("Marketplace, Live Auctions and PB Store", "orders", "id,amount,tax_cents,refunded_tax_cents,tax_state,tax_jurisdiction,tax_provider,stream_id,company_retail,paid_at", "id", (q) => q.not("paid_at", "is", null)),
+      pages("PB Bazaar", "bazaar_orders", "id,environment,subtotal_cents,shipping_cents,tax_cents,tax_state,tax_jurisdiction,tax_provider,paid_at", "id", (q) => q.not("paid_at", "is", null)),
+      pages("Local Pickup", "pickup_checkouts", "order_id,environment,merchandise_cents,tax_cents,refunded_tax_cents,tax_jurisdiction,paid_at", "order_id", (q) => q.not("paid_at", "is", null)),
+    ]);
+    const stateOf = (j: unknown) => /^US-([A-Z]{2})/.exec(String(j ?? ""))?.[1] ?? null;
+    const center = buildTaxCenter([
+      ...orders.map((o) => ({ division: o.company_retail ? "pb_store" as const : o.stream_id ? "live" as const : "marketplace" as const, test: false, saleCents: cents(Number(o.amount) * 100), taxCents: cents(o.tax_cents), refundedTaxCents: cents(o.refunded_tax_cents), state: o.tax_state ?? null, jurisdiction: o.tax_jurisdiction ?? null, provider: o.tax_provider ?? null })),
+      ...bazaar.map((o) => ({ division: "pb_bazaar" as const, test: o.environment !== "live" && o.environment !== "production", saleCents: cents(o.subtotal_cents) + cents(o.shipping_cents), taxCents: cents(o.tax_cents), refundedTaxCents: null, state: o.tax_state ?? null, jurisdiction: o.tax_jurisdiction ?? null, provider: o.tax_provider ?? null })),
+      ...pickups.map((o) => ({ division: "local_pickup" as const, test: o.environment !== "live" && o.environment !== "production", saleCents: cents(o.merchandise_cents), taxCents: cents(o.tax_cents), refundedTaxCents: cents(o.refunded_tax_cents), state: stateOf(o.tax_jurisdiction), jurisdiction: o.tax_jurisdiction ?? null, provider: "stripe_tax" })),
+    ]);
+    return { year: data.year, truncated, unread, ...center, csv: taxCenterCsv(center.rows, data.year) };
+  });

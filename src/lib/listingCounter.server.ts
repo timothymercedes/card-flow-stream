@@ -2,7 +2,6 @@
 // who may act; the browser only names the offer. When the counteroffer step is not installed the answer is
 // "not switched on" and nothing else is attempted — there is no other way to counter.
 import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
-import { calculateOrderTaxCents } from "./salesTax";
 import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
 import { buyerAnswerResult, buyerCounterResult, buyerOfferState, COUNTER_NOT_ON, counterWindowHours, sellerCounterResult, type BuyerOfferRow, type CounterResult, type HistoryEntry, type OfferSummary } from "./listingCounter";
 
@@ -80,9 +79,17 @@ export async function loadOfferHistory(db: Db, offerId: string, kind: "listing" 
 export async function loadAcceptedOfferSummary(db: Db, userId: string, offerId: string): Promise<OfferSummary> {
   const { data: o, error } = await db.from("orders").select("id,amount,shipping_amount").eq("id", offerId).eq("buyer_id", userId).maybeSingle();
   if (error || !o) return { ready: false };
-  const { data: p } = await db.from("profiles").select("address_country,address_state").eq("id", userId).maybeSingle();
+  const { data: p } = await db.from("profiles").select("address_country,address_state,address_zip,address_line1,address_city").eq("id", userId).maybeSingle();
   const shippingCents = toCents(o.shipping_amount), itemCents = Math.max(0, toCents(o.amount) - shippingCents);
   const feeCents = marketplaceBuyerPlatformFeeCents(itemCents);
-  const taxCents = p?.address_country ? calculateOrderTaxCents(itemCents, shippingCents, p.address_country, p.address_state) : null;
+  // The tax service's answer for the saved delivery address; when it cannot answer, the amount is shown at payment, never guessed.
+  let taxCents: number | null = null;
+  if (p?.address_country) {
+    try {
+      const { quoteTax } = await import("./tax/taxProvider.server");
+      const { taxAddress } = await import("./tax/taxAddress");
+      taxCents = (await quoteTax({ itemCents, shippingCents, ...taxAddress(null, p), orderRef: String(o.id) })).taxCents;
+    } catch { taxCents = null; }
+  }
   return { ready: true, itemCents, shippingCents, feeCents, taxCents, totalCents: itemCents + shippingCents + feeCents + (taxCents ?? 0) };
 }

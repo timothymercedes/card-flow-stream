@@ -1,5 +1,6 @@
 import { acceptedOfferCartInfo as cartInfo, offerOrderAmounts as amounts, orderItemCents as itemCents } from "./acceptedOfferOrder";
-import { calculateOrderTaxCents as tax } from "./salesTax";
+// Sample percentage for this arithmetic test only; real tax always comes from the tax service for the delivery address.
+const tax = (itemCents: number, shippingCents: number, _country: string, _state: string) => Math.round((itemCents + shippingCents) * 0.06625);
 import { describe, it, expect } from "vitest";
 import { offerOrderAmounts, orderItemCents, validateAcceptedOffer } from "./acceptedOfferOrder";
 import { classifyShipItem, quoteShipping } from "./shippingRules";

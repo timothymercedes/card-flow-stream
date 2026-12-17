@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { calculateFees } from "./stripe.server";
-import { calculateOrderTaxCents } from "./salesTax";
 import { classifyShipItem, quoteShipping } from "./shippingRules";
 import { marketplaceBuyerPlatformFeeCents } from "./feePolicy";
 import { offerOrderAmounts, orderItemCents } from "./acceptedOfferOrder";
 import { chargeTotalCents, itemizedCharge } from "./checkoutBreakdown";
+
+// Sample tax percentages for this arithmetic test only; real tax always comes from the tax service for the delivery address.
+const SAMPLE_RATE: Record<string, number> = { NY: 0.04, NJ: 0.06625, OR: 0 };
+const calculateOrderTaxCents = (itemCents: number, shippingCents: number, _country: string, state: string) => Math.round((itemCents + shippingCents) * (SAMPLE_RATE[state] ?? 0));
 
 /** The whole buyer charge for one accepted Marketplace offer, built from the same rules the checkout uses. */
 function offerCharge(offerUsd: number, listing: { category: string; department: string | null; title: string }, state: string) {

@@ -22,7 +22,7 @@ import { isValidShippingAddress, validateAddress, type ShippingAddress } from "@
 import { BuyerRestrictionBanner } from "@/components/BuyerRestrictionBanner";
 import { InsuranceOption } from "@/components/insurance/InsuranceOption";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
-import { calculateOrderTaxCents, salesTaxRate } from "@/lib/salesTax";
+import { taxAddressStamp } from "@/lib/tax/taxAddress";
 import { INTL_PROCESSING_FEE_RATE } from "@/lib/marketplaceFeeRates";
 import { marketplaceBuyerPlatformFeeCents } from "@/lib/feePolicy";
 import { useServerFn } from "@tanstack/react-start";
@@ -203,7 +203,7 @@ function Cart() {
     const payable = all.filter((o) => !soldIds.has(o.id));
     return { groupKey, sellerId: cartGroupSeller(groupKey), orderIds: payable.map((o) => o.id as string).sort(), stamp: payable.map((o) => `${o.id}:${o.amount}:${o.shipping_amount ?? 0}`).sort().join("|") };
   });
-  const addressStamp = `${buyerAddress?.address_country ?? ""}|${buyerAddress?.address_state ?? ""}|${buyerAddress?.address_zip ?? ""}`;
+  const addressStamp = taxAddressStamp(buyerAddress);
   const quoteResults = useQueries({ queries: quoteInputs.map((g) => ({
     queryKey: ["cart-quote", user?.id, g.groupKey, g.stamp, addressStamp, QUOTE_ENV],
     enabled: !!user && !!QUOTE_ENV && g.orderIds.length > 0, staleTime: 5 * 60_000, retry: false,
@@ -347,13 +347,8 @@ function Cart() {
             // Live fees depend on the buyer's payment count in the show; the exact amount is shown at payment.
             const platformFeeCents = isLiveGroup ? 0 : marketplaceBuyerPlatformFeeCents(merchCents);
             const intlFeeCents = isIntl ? Math.round(subtotalCents * INTL_PROCESSING_FEE_RATE) : 0;
-            const taxCents = items.reduce((sum, order) => {
-              const shippingCents = Math.round(Number(order.shipping_amount || 0) * 100);
-              const itemCents = Math.max(0, Math.round(Number(order.amount || 0) * 100) - shippingCents);
-              return sum + calculateOrderTaxCents(itemCents, shippingCents, buyerAddress?.address_country, buyerAddress?.address_state);
-            }, 0);
-            const taxRatePct = (salesTaxRate(buyerAddress?.address_country, buyerAddress?.address_state) * 100).toFixed(2);
-            const estTotalCents = subtotalCents + platformFeeCents + intlFeeCents + taxCents;
+            // Sales tax is never estimated here: it comes from the tax service for the delivery address, on the quote or the payment page.
+            const estTotalCents = subtotalCents + platformFeeCents + intlFeeCents;
             const seller = isRetail ? undefined : sellers[sellerId];
             const q = quotes[groupKey];
             const quote = q?.ready ? q : null;
@@ -475,11 +470,11 @@ function Cart() {
                           {platformFeeCents > 0 && <div className="flex items-center justify-between gap-2 text-muted-foreground"><span>Platform fee</span><span className="tabular-nums text-foreground">${(platformFeeCents / 100).toFixed(2)}</span></div>}
                           {intlFeeCents > 0 && <div className="flex items-center justify-between gap-2 text-muted-foreground"><span>International processing (4%)</span><span className="tabular-nums text-foreground">${(intlFeeCents / 100).toFixed(2)}</span></div>}
                           <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                            <span>Sales tax{taxCents > 0 ? ` (${taxRatePct}%)` : ""}</span>
-                            <span className="tabular-nums text-foreground">{taxCents > 0 ? `$${(taxCents / 100).toFixed(2)}` : addressOk ? "$0.00" : "Add address"}</span>
+                            <span>Sales tax</span>
+                            <span className="tabular-nums text-foreground">{addressOk ? tx("Shown at payment") : tx("Add address")}</span>
                           </div>
                           <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-foreground">
-                            <span className="text-base font-bold">Estimated total</span>
+                            <span className="text-base font-bold">{tx("Total before tax")}</span>
                             <span className="text-xl font-extrabold tabular-nums">${(estTotalCents / 100).toFixed(2)}</span>
                           </div>
                           <p className="text-xs text-muted-foreground">

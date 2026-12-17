@@ -42,7 +42,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
     finance("shipping", "Shipping Reserve", "Collections, label costs, surplus, shortfalls, corrections, reconciliation, withdrawals and reports."),
     { key: "withdrawal-monitor", label: "Withdrawal monitoring", about: "Seller withdrawals, bank confirmations, mismatches, payout control and alerts.", to: "/admin/owner/withdrawals", min: "owner" },
     { key: "protection-reserve", label: "Company Protection Reserve", about: "Prepared and kept switched off.", to: "/admin/owner/protection-reserve", min: "owner" },
-    { key: "tax", label: "Sales tax", about: "Tax collected and held for the authorities.", to: "/admin/tax", min: "owner" },
+    { key: "tax", label: "Tax Center", about: "Sales tax collected, refunded and held for the authorities, by state and jurisdiction.", to: "/admin/tax", min: "owner" },
     finance("refunds", "Refunds", "Refunds and what they returned."),
     { key: "pickup-finance", label: "Pickup sales and tax", about: "Local pickup money, fees and tax.", to: "/admin/owner/pickup-finance", min: "owner" },
     finance("integrity", "Reconciliation and integrity", "Checks that the records agree with each other."),

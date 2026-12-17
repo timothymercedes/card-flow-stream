@@ -8,6 +8,7 @@ import { trustedCommissionRate, TRUSTED_MARKETPLACE_COMMISSION_RATE } from "@/li
 import { getStripe } from "@/lib/paymentClients.server";
 import { calculateFees, calculateTipFees, promotionDurationSeconds, LIVE_BUYER_FEE_THRESHOLD } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
+import { taxAddress } from "@/lib/tax/taxAddress";
 import { z } from "zod";
 import { LIVE_SALES_CLOSED_MESSAGE, liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
@@ -409,9 +410,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // USA, apply the 4% international processing fee.
     const { data: buyerProfile } = await supabaseAdmin
       .from("profiles")
-      .select("address_country,address_state,address_zip")
+      .select("address_country,address_state,address_zip,address_line1,address_city")
       .eq("id", userId)
       .maybeSingle();
+    // Sales tax follows each order's own delivery address (read with the server's rights; members cannot read these columns).
+    const { data: shipRows, error: shipErr } = await supabaseAdmin.from("orders").select("id, ship_address, ship_city, ship_state, ship_zip, ship_country").in("id", orderIds).eq("buyer_id", userId);
+    if (shipErr) throw new Error("Sales tax could not be worked out right now. Please try again in a moment; you have not been charged.");
+    const shipById = new Map(((shipRows ?? []) as any[]).map((r) => [String(r.id), r]));
     const buyerCountry = ((buyerProfile as any)?.address_country || "US")
       .toString().toUpperCase().trim();
     const buyerState = ((buyerProfile as any)?.address_state || "")
@@ -451,12 +456,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       const q = await quoteTax({
         itemCents: orderItemCents,
         shippingCents: orderShippingCents,
-        buyerCountry,
-        buyerState,
+        ...taxAddress(shipById.get(String(o.id)), buyerProfile as any),
         sellerId: data.sellerId,
-        // Read only by the destination-tax engine, which stays closed until TAX_STAGE3_RELEASED is "true"
-        // and then runs for Test Mode checkouts only; today's state-table tax ignores all three.
-        buyerPostalCode: ((buyerProfile as any)?.address_zip ?? null) as string | null,
         environment: data.environment,
         orderRef: String(o.id),
         ...(controlledLive ? { controlledLive: true } : {}),
@@ -606,7 +607,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         buyer_service_fee_cents: String(fees.buyerServiceFee),
         tax_cents: String(totalTaxCents),
         taxable_subtotal_cents: String(totalTaxableCents),
-        tax_provider: orderTaxQuotes[0]?.quote.provider ?? "state_table",
+        tax_provider: orderTaxQuotes[0]?.quote.provider ?? "none",
         tax_jurisdiction: orderTaxQuotes[0]?.quote.jurisdiction ?? "",
       },
       },
@@ -641,7 +642,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
           taxable_subtotal_cents: tq?.taxableSubtotalCents ?? 0,
           tax_rate_bps: tq?.taxRateBps ?? 0,
           tax_jurisdiction: tq?.jurisdiction ?? null,
-          tax_provider: tq?.provider ?? "state_table",
+          tax_provider: tq?.provider ?? "none",
           tax_country: tq?.country ?? null,
           tax_state: tq?.state ?? null,
           tax_reconciliation_status: "pending",
@@ -694,7 +695,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
           taxable_subtotal_cents: tq?.taxableSubtotalCents ?? 0,
           tax_rate_bps: tq?.taxRateBps ?? 0,
           tax_jurisdiction: tq?.jurisdiction ?? null,
-          tax_provider: tq?.provider ?? "state_table",
+          tax_provider: tq?.provider ?? "none",
           tax_country: tq?.country ?? null,
           tax_state: tq?.state ?? null,
           tax_reconciliation_status: "pending",

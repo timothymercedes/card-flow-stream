@@ -1,4 +1,4 @@
-// Destination tax from Stripe Tax (held: used only behind the closed TAX_STAGE3_RELEASED switch).
+// Destination tax from Stripe Tax: the one engine every shipped purchase uses.
 // Asks Stripe Tax for the tax on one order shipped to one address and turns the answer
 // into the per-jurisdiction lines stored by record_order_tax_breakdown. No rate table
 // lives in this project: the rate source is always the provider's answer.
@@ -42,7 +42,7 @@ export interface StripeTaxApi {
       currency: "usd";
       line_items: { amount: number; reference: string; tax_behavior: "exclusive"; tax_code?: string }[];
       shipping_cost?: { amount: number; tax_behavior: "exclusive" };
-      customer_details: { address: { country: string; state: string; postal_code: string }; address_source: "shipping" };
+      customer_details: { address: { country: string; state: string; postal_code: string; line1?: string; city?: string }; address_source: "shipping" };
       expand: string[];
     }): Promise<StripeTaxCalculation>;
   };
@@ -89,7 +89,7 @@ export async function quoteDestinationTax(api: StripeTaxApi, p: {
     currency: "usd",
     line_items: [{ amount: p.merchandiseCents, reference: p.orderRef, tax_behavior: "exclusive", ...(p.taxCode ? { tax_code: p.taxCode } : {}) }],
     ...(p.shippingCents > 0 ? { shipping_cost: { amount: p.shippingCents, tax_behavior: "exclusive" as const } } : {}),
-    customer_details: { address: { country: p.destination.country, state: p.destination.state, postal_code: p.destination.postalCode }, address_source: "shipping" },
+    customer_details: { address: { country: p.destination.country, state: p.destination.state, postal_code: p.destination.postalCode, ...(p.destination.line1 && p.destination.city ? { line1: p.destination.line1, city: p.destination.city } : {}) }, address_source: "shipping" },
     expand: ["line_items.data.tax_breakdown", "shipping_cost.tax_breakdown"],
   });
   // A test-mode quote must never be recorded as a real one, or the other way round.

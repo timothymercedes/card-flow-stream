@@ -1,6 +1,7 @@
-// Destination-based sales tax rules (held: used only behind the closed TAX_STAGE3_RELEASED switch).
-export type ShipTo = { country?: string | null; state?: string | null; postalCode?: string | null };
-export type Destination = { country: string; state: string; postalCode: string };
+// Destination-based sales tax rules: the tax place is always where the goods are delivered.
+export type ShipTo = { country?: string | null; state?: string | null; postalCode?: string | null; line1?: string | null; city?: string | null };
+/** line1 and city are sent when known, so county, city and special-district tax is worked out for the exact street address. */
+export type Destination = { country: string; state: string; postalCode: string; line1?: string; city?: string };
 export type DestinationResult = { ok: true; destination: Destination } | { ok: false; reason: "missing_destination" | "unsupported_country" };
 
 /** The tax address is the ship-to address. No fallback to seller, profile or IP location. */
@@ -11,7 +12,8 @@ export function resolveTaxDestination(shipTo: ShipTo | null | undefined): Destin
   if (!country || !postalCode) return { ok: false, reason: "missing_destination" };
   if (country !== "US") return { ok: false, reason: "unsupported_country" };
   if (!/^[A-Z]{2}$/.test(state) || !/^\d{5}(-\d{4})?$/.test(postalCode)) return { ok: false, reason: "missing_destination" };
-  return { ok: true, destination: { country, state, postalCode } };
+  const line1 = (shipTo?.line1 ?? "").trim().slice(0, 200), city = (shipTo?.city ?? "").trim().slice(0, 100);
+  return { ok: true, destination: { country, state, postalCode, ...(line1.length >= 3 && city ? { line1, city } : {}) } };
 }
 
 export type JurisdictionRate = { name: string; rateBps: number };

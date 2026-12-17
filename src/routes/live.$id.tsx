@@ -2192,6 +2192,7 @@ function LiveDetail() {
     processingFee: number;
     buyerTotal: number;
     taxCents: number;
+    taxPending?: boolean;
     feeSplitMode: "buyer" | "split" | "seller_absorbed";
     nextItemIndex: number;
     threshold: number;
@@ -6677,7 +6678,7 @@ function LiveDetail() {
                   `shipping ${fmtMoney(ship)}`,
                   ...(platformFee > 0 ? [`platform fee ${fmtMoney(platformFee)}`] : []),
                   `processing ${fmtMoney(buyerProcessing)}`,
-                  ...(showTax ? [`tax ${fmtMoney(estTax)}`] : []),
+                  ...(showTax ? [bundleFee?.taxPending ? "sales tax shown at payment" : `tax ${fmtMoney(estTax)}`] : []),
                 ];
                 return (
                   <div className="mt-1 flex flex-col items-center gap-1">
