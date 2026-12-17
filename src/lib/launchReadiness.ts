@@ -21,7 +21,11 @@ export type DevelopmentState = "complete" | "external_pending" | "incomplete";
 export const DEVELOPMENT_LABEL: Record<DevelopmentState, string> = {
   complete: "Development complete", external_pending: "Development complete — external verification pending", incomplete: "Development incomplete",
 };
-export type ReadinessView = { generatedAt: string; commit: string; environment: string; rows: ReadinessRow[] };
+/** One of the Owner's 18 launch systems. "complete" = everything testable before release passed on recorded evidence. */
+export type LaunchSystem = { n: number; name: string; status: "complete" | "partial" | "failed" | "blocked"; remaining: string };
+export const SYSTEM_LABEL: Record<LaunchSystem["status"], string> = { complete: "Complete", partial: "Partially verified", failed: "Failed", blocked: "Blocked" };
+export const systemsComplete = (systems: readonly LaunchSystem[]) => systems.filter((s) => s.status === "complete").length;
+export type ReadinessView = { generatedAt: string; commit: string; environment: string; rows: ReadinessRow[]; systems?: LaunchSystem[] };
 
 export function readinessCounts(rows: ReadinessRow[]): Record<ReadinessStatus, number> {
   const out: Record<ReadinessStatus, number> = { not_tested: 0, partial: 0, passed: 0, failed: 0, blocked: 0, ready: 0 };

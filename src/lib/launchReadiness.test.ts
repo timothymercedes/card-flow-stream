@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { honestStatus, launchVerdict, readinessCounts, type ReadinessRow } from "./launchReadiness";
+import { honestStatus, launchVerdict, readinessCounts, systemsComplete, type ReadinessRow } from "./launchReadiness";
+import { launchReadinessView } from "./launchReadiness.server";
 
 const row = (status: ReadinessRow["status"], extra: Partial<ReadinessRow> = {}): ReadinessRow => ({ id: Math.random().toString(36), phase: "1", item: "x", status, evidence: "ran 3 checks", date: "2026-12-12", environment: "draft", ...extra });
 describe("launch readiness", () => {
@@ -21,4 +22,17 @@ describe("launch readiness", () => {
     expect(launchVerdict([row("ready"), row("ready", { evidence: "" })]).ready).toBe(false);
   });
   it("is ready only when every row is approved for production with evidence", () => expect(launchVerdict([row("ready"), row("ready")]).ready).toBe(true));
+  it("keeps the reconciled totals of Dec 17: 67 of 79 checks and 10 of 18 systems", () => {
+    const view = launchReadinessView();
+    const counts = readinessCounts(view.rows.map((r) => ({ ...r, status: honestStatus(r) })));
+    expect(view.rows).toHaveLength(79);
+    expect(counts.passed).toBe(67);
+    expect(view.systems).toHaveLength(18);
+    expect(systemsComplete(view.systems ?? [])).toBe(10);
+    // Shipping is complete on the physical delivery; payouts stay failed and are never credited by a delivery.
+    expect(view.systems?.find((s) => s.n === 14)?.status).toBe("complete");
+    expect(view.systems?.find((s) => s.n === 11)?.status).toBe("failed");
+    expect(view.rows.find((r) => r.id === "p4-auto-payouts")?.status).toBe("failed");
+    expect(view.rows.find((r) => r.id === "p2-social")?.status).toBe("not_tested");
+  });
 });

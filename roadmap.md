@@ -1,3 +1,19 @@
+# Launch completion round — Owner approval Dec 17 2026 15:49 UTC (nothing published, no database change)
+Record: docs/verification/launch-completion-2026-12-17.md
+- [x] 1. Trackers reconciled and saved: 67/79 checks, 10/18 systems (earlier "68" and "11" were wrong); USPS PB-001002 evidence kept; Owner screen shows the official rows and the 18 systems.
+- [x] 2. Staff separation: approved for the next release; rehearsal re-run 31/31; staff screens checked for the portal mark.
+- [ ] 2. With the next authorized release: apply release-candidates/staff-privilege-separation/apply.sql, re-check the four roles on the published site, run a new security scan. One Admin account has no personal staff code yet.
+- [x] 3. Apple sign-in removed from the website (kept inside the iPhone app); iPhone requirement recorded.
+- [ ] 3. Waiting on the Owner: Apple Developer credentials for the iPhone app.
+- [x] 4. Processing Reserve records settled payments (records only), daily and on request; 12 tests.
+- [ ] 4. Not seen with a real payment; records on the published site only after the next release.
+- [x] 5. First-time seller promotion worded as delivered sales in seven languages; paid sales hold their place; staff screen shows Delivered / On the way. No database change needed.
+- [ ] 5. Not built: a seller-facing progress display for the promotion.
+- [ ] 6. Waiting on the Owner: email test and one Google sign-in (steps in the record).
+- [ ] 7. Waiting on the Owner: start the two Codemagic builds and install them on real phones.
+- [ ] 8. Waiting on the Owner: Stripe "Sellers" test destination, Stream test credentials + two devices, approval of the payout change; CJ product test in Team Testing.
+- [ ] Team Testing does not have this round's changes (separate project).
+
 # Consolidated business, financial, legal and platform upgrade — Owner request Dec 17 2026 15:06 UTC (nothing published, no database change)
 Record: docs/verification/consolidated-upgrade-2026-12-17.md
 - [x] 7. Owner's manual staff-code test recorded. Staff privilege separation prepared and rehearsed (31 checks, release-candidates/staff-privilege-separation); retried payments shown once in the Owner's tax list.

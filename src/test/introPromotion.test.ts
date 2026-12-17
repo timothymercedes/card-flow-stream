@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitSaleForPromo, promoRemainingCents, usedAfterRefund, promoDisplayStatus } from "@/lib/introPromotion";
+import { splitSaleForPromo, promoRemainingCents, usedAfterRefund, promoDisplayStatus, promoDeliveryProgress } from "@/lib/introPromotion";
 
 const start = "2026-12-01T12:00:00Z";
 const day = (n: number) => new Date(new Date(start).getTime() + n * 86_400_000);
@@ -13,4 +13,11 @@ describe("intro seller promotion", () => {
   it("not active before an admin activates it", () => { expect(splitSaleForPromo({ status: "eligible", activatedAt: null, usedCents: 0 }, 5_000, day(1)).promoCents).toBe(0); });
   it("refunds and returns give allowance back, never below zero", () => { expect(usedAfterRefund(100_000, 30_000)).toBe(70_000); expect(usedAfterRefund(10_000, 50_000)).toBe(0); });
   it("revoked enrollments get nothing", () => { expect(promoRemainingCents({ status: "revoked", activatedAt: start, usedCents: 0 }, day(1))).toBe(0); });
+  it("counts delivered sales toward the limit while paid sales on the way hold their place (Owner rule, Dec 17 2026)", () => {
+    const progress = promoDeliveryProgress([{ promoCents: 120_000, delivered: true }, { promoCents: 100_000, delivered: false }, { promoCents: 80_000, returnedCents: 80_000, delivered: true }]);
+    expect(progress).toEqual({ deliveredCents: 120_000, onTheWayCents: 100_000 });
+    // Delivered plus on the way is what is already in use, so a new sale gets 3% only on what is left of $3,000.
+    const used = progress.deliveredCents + progress.onTheWayCents;
+    expect(splitSaleForPromo(active(used), 100_000, day(3)).promoCents).toBe(80_000);
+  });
 });

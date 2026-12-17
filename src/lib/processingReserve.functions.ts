@@ -38,3 +38,19 @@ export const addOwnerProcessingReserveEntry = createServerFn({ method: "POST" })
     if (error) return { ok: false as const, error: String(error.message ?? "").includes("Only the Owner") ? "Only the Owner can change the Processing Reserve." : "The entry could not be recorded. Nothing was saved." };
     return { ok: true as const, added: line != null };
   });
+
+/** Owner only: record settled payments in the reserve now (the daily Stripe check does the same). Records lines only; moves no money. */
+export const syncOwnerProcessingReserve = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const owner = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "owner" });
+    if (owner.error || owner.data !== true) return { ok: false as const, error: "Only the Owner can update the Processing Reserve." };
+    try {
+      const { reserveSyncDeps, syncProcessingReserve } = await import("./processingReserveSync.server");
+      const result = await syncProcessingReserve(await reserveSyncDeps(), { sinceDays: 90, limit: 500 });
+      return { ok: true as const, ...result };
+    } catch (e) {
+      console.error("processing reserve update failed", (e as Error).message);
+      return { ok: false as const, error: "Payments could not be read from Stripe here. Nothing was recorded." };
+    }
+  });

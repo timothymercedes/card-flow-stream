@@ -1,5 +1,7 @@
 # Launch status — Critical draft
 
+> Dec 17 2026 reconciliation: **67/79 checks (84.8%), 10/18 systems (55.6%)**. The table below is the Dec 12 draft state and is kept as history; the current per-system list is in `src/lib/launchReadiness.server.ts` (LAUNCH_SYSTEMS) and `docs/verification/launch-completion-2026-12-17.md`.
+
 2026-12-12, 18:45 UTC. Main baseline compared: 63858f712d03ad021349164b023c4a4513488a9e. Work saved after 242427b7. Draft-only data and test-mode payment calls. Nothing accepted, published, activated or submitted.
 
 ## Update Dec 12 2026, 22:00 UTC (Stripe test setup)

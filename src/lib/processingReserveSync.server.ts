@@ -1,0 +1,95 @@
+// Processing Reserve: records settled payments in the Owner's reserve record book (approved Dec 17 2026, accounting only).
+// It runs AFTER settlement, from orders already marked paid and from what Stripe itself reports for the charge, so it can
+// never delay, change or refuse a payment, and every settlement path (Marketplace, Live, combined Smart Checkout) is
+// covered the same way. It moves no money, changes no order, fee or payout. Real and test payments are told apart by
+// Stripe's own answer for the charge, never by a setting. Every line has a fixed key, so repeats record nothing new.
+import { reserveLinesForPayment, type ReserveLine } from "./processingReserveAllocation";
+
+export type ReserveOrder = { id: string; stripe_payment_intent_id: string | null; stripe_charge_id: string | null; buyer_processing_fee_cents: number | null };
+export type ReserveCharge = {
+  id: string; livemode: boolean; succeeded: boolean; amountCents: number; paymentIntentId: string | null;
+  /** Stripe's own fee, or null while Stripe has not settled the charge yet. */
+  feeCents: number | null; balanceTransactionId: string | null; availableOn: number | null;
+  refunds: { id: string; amountCents: number }[];
+};
+export type ReserveSyncDeps = {
+  orders(sinceIso: string, limit: number): Promise<ReserveOrder[]>;
+  /** null when the charge cannot be read (for example a real charge asked of the test account). */
+  charge(chargeId: string): Promise<ReserveCharge | null>;
+  /** true when a new line was written, false when it was already there. */
+  record(line: ReserveLine, orderId: string): Promise<boolean>;
+};
+export type ReserveSyncResult = { payments: number; added: number; alreadyRecorded: number; waiting: number; unreadable: number };
+
+const cents = (v: unknown) => { const n = Math.round(Number(v ?? 0)); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+export async function syncProcessingReserve(deps: ReserveSyncDeps, opts: { sinceDays: number; limit: number; now?: number }): Promise<ReserveSyncResult> {
+  const since = new Date((opts.now ?? Date.now()) - opts.sinceDays * 86_400_000).toISOString();
+  const byPayment = new Map<string, ReserveOrder[]>();
+  for (const o of await deps.orders(since, opts.limit)) {
+    if (!o.stripe_payment_intent_id || !o.stripe_charge_id) continue;
+    byPayment.set(o.stripe_payment_intent_id, [...(byPayment.get(o.stripe_payment_intent_id) ?? []), o]);
+  }
+  const out: ReserveSyncResult = { payments: 0, added: 0, alreadyRecorded: 0, waiting: 0, unreadable: 0 };
+  for (const [paymentIntentId, group] of byPayment) {
+    const collected = group.reduce((sum, o) => sum + cents(o.buyer_processing_fee_cents), 0);
+    // Payments where the seller or the company bears processing are outside the reserve.
+    if (collected <= 0) continue;
+    const first = group[0]; if (!first?.stripe_charge_id) continue;
+    out.payments += 1;
+    let charge: ReserveCharge | null = null;
+    try { charge = await deps.charge(first.stripe_charge_id); } catch { charge = null; }
+    // The charge must be the one Stripe holds for this very payment; otherwise nothing is recorded.
+    if (!charge || charge.paymentIntentId !== paymentIntentId) { out.unreadable += 1; continue; }
+    if (!charge.succeeded || charge.feeCents == null || !charge.balanceTransactionId) { out.waiting += 1; continue; }
+    const total = cents(charge.amountCents);
+    const lines = reserveLinesForPayment({
+      environment: charge.livemode ? "live" : "sandbox", paymentIntentId,
+      orders: group.map((o) => ({ orderId: o.id, buyerProcessingCents: cents(o.buyer_processing_fee_cents) })),
+      stripeFee: { cents: cents(charge.feeCents), chargeId: charge.id, balanceTransactionId: charge.balanceTransactionId, ...(charge.availableOn ? { availableOn: new Date(charge.availableOn * 1000).toISOString() } : {}) },
+      // A refund gives back the same share of the buyer-paid processing as the share of the payment it returns.
+      refunds: total > 0 ? charge.refunds.map((r) => ({ refundId: r.id, buyerProcessingCents: Math.round(collected * Math.min(cents(r.amountCents), total) / total) })) : [],
+    });
+    for (const line of lines) {
+      if (await deps.record(line, first.id)) out.added += 1; else out.alreadyRecorded += 1;
+    }
+  }
+  return out;
+}
+
+/** The real connections: paid orders from the database and charges from this environment's own Stripe account. */
+export async function reserveSyncDeps(): Promise<ReserveSyncDeps> {
+  const [{ supabaseAdmin }, { getStripe }, { stripeFeeCents }] = await Promise.all([import("@/integrations/supabase/client.server"), import("./paymentClients.server"), import("./stripeFeeCheck")]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabaseAdmin as any;
+  const stripe = getStripe();
+  return {
+    async orders(sinceIso, limit) {
+      const { data, error } = await db.from("orders").select("id,stripe_payment_intent_id,stripe_charge_id,buyer_processing_fee_cents")
+        .not("stripe_charge_id", "is", null).not("paid_at", "is", null).gt("buyer_processing_fee_cents", 0).gte("paid_at", sinceIso)
+        .order("paid_at", { ascending: false }).order("id", { ascending: true }).limit(limit);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as ReserveOrder[];
+    },
+    async charge(chargeId) {
+      const c = await stripe.charges.retrieve(chargeId, { expand: ["balance_transaction"] });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const bt = c.balance_transaction as any;
+      const refunds = Number(c.amount_refunded || 0) > 0 ? (await stripe.refunds.list({ charge: c.id, limit: 100 })).data.filter((r) => r.status === "succeeded").map((r) => ({ id: r.id, amountCents: Number(r.amount || 0) })) : [];
+      return {
+        id: c.id, livemode: c.livemode === true, succeeded: c.status === "succeeded", amountCents: Number(c.amount || 0),
+        paymentIntentId: typeof c.payment_intent === "string" ? c.payment_intent : c.payment_intent?.id ?? null,
+        feeCents: stripeFeeCents(bt), balanceTransactionId: bt && typeof bt === "object" ? String(bt.id) : null,
+        availableOn: bt && typeof bt === "object" && Number.isFinite(Number(bt.available_on)) ? Number(bt.available_on) : null, refunds,
+      };
+    },
+    async record(line, orderId) {
+      const { data, error } = await db.rpc("processing_reserve_record", {
+        _environment: line.environment, _kind: line.kind, _amount_cents: line.amountCents, _entry_key: line.entryKey.slice(line.kind.length + 1), _order_id: orderId,
+        _payment_intent: line.paymentIntentId, _charge: line.chargeId ?? null, _balance_transaction: line.balanceTransactionId ?? null, _available_at: line.availableAt ?? null, _note: null,
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+  };
+}

@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
 import { isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
 import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, isRelatedSession, isUnfamiliarDevice, loginAlertBody, shouldAnnounce } from "./loginAlert";
-import { promoDisplayStatus, promoExpiresAt, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
+import { promoDeliveryProgress, promoDisplayStatus, promoExpiresAt, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
 
 const db = supabaseAdmin as any;
 
@@ -256,7 +256,7 @@ async function names(ids: string[]): Promise<Map<string, string | null>> {
   return new Map((data ?? []).map((p: any) => [p.id, p.username]));
 }
 
-export type PromoEnrollmentRow = { id: string; userId: string | null; username: string | null; linkedAccounts: number; status: string; usedCents: number; capCents: number; remainingCents: number; activatedAt: string | null; expiresAt: string | null; note: string | null };
+export type PromoEnrollmentRow = { id: string; userId: string | null; username: string | null; linkedAccounts: number; status: string; usedCents: number; /** Part of usedCents confirmed by delivery; null when the sales could not be read. */ deliveredCents: number | null; onTheWayCents: number | null; capCents: number; remainingCents: number; activatedAt: string | null; expiresAt: string | null; note: string | null };
 export type LinkReviewRow = { id: string; a: string; b: string; reasons: string[]; score: number; context: string; status: string; note: string | null; createdAt: string };
 export type SecurityEventRow = { id: string; username: string | null; event: string; level: string; country: string | null; status: string; note: string | null; createdAt: string };
 export type PromoHistoryRow = { id: string; action: string; username: string | null; actor: string | null; note: string | null; createdAt: string };
@@ -272,12 +272,27 @@ export async function promotionOverview(adminId: string): Promise<PromotionOverv
     db.from("promotion_enrollment_events").select("id,enrollment_id,user_id,actor_id,action,note,created_at").order("created_at", { ascending: false }).limit(50),
   ]);
   const n = await names([...(en.data ?? []).map((e: any) => e.user_id), ...(links.data ?? []).flatMap((l: any) => [l.user_a, l.user_b]), ...(evs.data ?? []).map((e: any) => e.user_id), ...(hist.data ?? []).flatMap((h: any) => [h.user_id, h.actor_id])]);
+  // Delivered vs still on the way, per enrollment (display only; the commission rules are unchanged).
+  const progress = new Map<string, { promoCents: number; returnedCents: number; delivered: boolean }[]>();
+  let progressRead = true;
+  try {
+    const usage = await db.from("promotion_order_usage").select("enrollment_id,order_id,promo_cents,returned_cents").eq("status", "applied").order("order_id", { ascending: true }).limit(1000);
+    if (usage.error) throw new Error(usage.error.message);
+    const orderIds = (usage.data ?? []).map((u: any) => u.order_id);
+    const delivered = new Set<string>();
+    for (let i = 0; i < orderIds.length; i += 200) {
+      const o = await db.from("orders").select("id,delivered_at,carrier_delivered_at").in("id", orderIds.slice(i, i + 200));
+      if (o.error) throw new Error(o.error.message);
+      for (const r of o.data ?? []) if (r.delivered_at || r.carrier_delivered_at) delivered.add(r.id);
+    }
+    for (const u of usage.data ?? []) progress.set(u.enrollment_id, [...(progress.get(u.enrollment_id) ?? []), { promoCents: Number(u.promo_cents), returnedCents: Number(u.returned_cents ?? 0), delivered: delivered.has(u.order_id) }]);
+  } catch (e) { progressRead = false; console.error("promotion delivery progress unreadable", (e as Error).message); }
   const at = new Date();
   return {
     released: promotionReleased(),
     enrollments: (en.data ?? []).map((e: any) => {
       const p = { status: e.status, activatedAt: e.activated_at, capCents: Number(e.cap_cents), usedCents: Number(e.used_cents) };
-      return { id: e.id as string, userId: e.user_id as string | null, username: n.get(e.user_id) ?? null, linkedAccounts: (e.linked_user_ids ?? []).length as number, status: promoDisplayStatus(p, at), usedCents: p.usedCents, capCents: p.capCents, remainingCents: e.status === "active" ? promoRemainingCents(p, at) : e.status === "eligible" ? p.capCents : 0, activatedAt: e.activated_at as string | null, expiresAt: e.expires_at as string | null, note: e.note as string | null };
+      return { id: e.id as string, userId: e.user_id as string | null, username: n.get(e.user_id) ?? null, linkedAccounts: (e.linked_user_ids ?? []).length as number, status: promoDisplayStatus(p, at), usedCents: p.usedCents, ...(progressRead ? promoDeliveryProgress(progress.get(e.id) ?? []) : { deliveredCents: null, onTheWayCents: null }), capCents: p.capCents, remainingCents: e.status === "active" ? promoRemainingCents(p, at) : e.status === "eligible" ? p.capCents : 0, activatedAt: e.activated_at as string | null, expiresAt: e.expires_at as string | null, note: e.note as string | null };
     }),
     links: (links.data ?? []).map((l: any) => ({ id: l.id as string, a: n.get(l.user_a) ?? l.user_a, b: n.get(l.user_b) ?? l.user_b, reasons: (l.reasons ?? []) as string[], score: l.score as number, context: l.context as string, status: l.status as string, note: l.note as string | null, createdAt: l.created_at as string })),
     events: (evs.data ?? []).map((e: any) => ({ id: e.id as string, username: n.get(e.user_id) ?? null, event: e.event as string, level: e.risk_level as string, country: (e.details?.country ?? e.details?.to ?? null) as string | null, status: e.status as string, note: e.resolution_note as string | null, createdAt: e.created_at as string })),

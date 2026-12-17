@@ -1,7 +1,7 @@
-// PREPARED, NOT CONNECTED (Dec 17 2026): what the Processing Reserve would record for one payment. No payment step
-// calls this yet; connecting it needs the Owner's separate approval. Pure and deterministic so retries, repeated
-// Stripe notices and several orders in one combined payment always produce the same lines with the same keys,
-// and the record book (unique per environment + key) keeps only one of each.
+// What the Processing Reserve records for one payment. Used by processingReserveSync.server.ts after a payment has
+// settled (Owner approval Dec 17 2026: accounting and reconciliation only; it moves no money and changes no fee, order
+// or payout). Pure and deterministic so retries, repeated Stripe notices and several orders in one combined payment
+// always produce the same lines with the same keys, and the record book (unique per environment + key) keeps one of each.
 export type ReserveEnvironment = "live" | "sandbox";
 export type ReserveLine = { environment: ReserveEnvironment; kind: "collected" | "expense" | "refund"; amountCents: number; entryKey: string; paymentIntentId: string; chargeId?: string; balanceTransactionId?: string; availableAt?: string };
 

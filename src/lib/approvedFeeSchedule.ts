@@ -10,13 +10,14 @@ import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE, LIV
 import { DEFAULT_SURCHARGE_RULES } from "./processingPolicy";
 import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE } from "./introPromotion";
 
-export const FEE_SCHEDULE_VERSION = "2026-12-17.2";
+export const FEE_SCHEDULE_VERSION = "2026-12-17.3";
 export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[] = [
   { version: "2026-11-27", change: "Weekly commission 5% / 8%; Live 2% buyer fee (max $5) and buyer-paid processing on the first 5 payments per show." },
   { version: "2026-11-30", change: "First-time seller promotion approved: 3% for 14 days or $3,000, whichever comes first." },
   { version: "2026-12-07", change: "Marketplace buyer platform fee removed." },
   { version: "2026-12-17", change: "Live buyer platform fee removed. Live card processing: buyer pays on the first 3 payments per show, seller from the 4th. Company retail named PB Store and PB Bazaar." },
   { version: "2026-12-17.2", change: "Live payment counters removed. Live card processing is the same on every payment: a permitted US credit card pays a capped processing line, otherwise the seller pays. One combined payment carries the fixed amount once." },
+  { version: "2026-12-17.3", change: "First-time seller promotion limit worded as $3,000 in delivered sales: a paid sale holds its place toward the limit until it is delivered, so 3% never applies to more than $3,000. No rate changed." },
 ];
 
 export const COMPANY_RETAIL_DIVISIONS = ["PB Store", "PB Bazaar"] as const;

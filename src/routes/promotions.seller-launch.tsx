@@ -79,6 +79,7 @@ function SellerLaunchOffer() {
             <li>{tx("After {{days}} days or {{cap}}, whichever comes first, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.", { ...f, ...standard })}</li>
             <li>{tx("A sale gets {{rate}} only when its payment succeeds inside the {{days}} days. Opening checkout only holds part of the {{cap}}; it counts as used once the payment succeeds.", f)}</li>
             <li>{tx("It covers Marketplace (including accepted Vault offers), Live Auction and Local Pickup merchandise. PB Store, PB Bazaar, PB Trade, shipping, taxes and tips are not included.")}</li>
+            <li>{tx("The {{cap}} limit counts delivered sales. A paid sale holds its place toward the limit until it is delivered, so {{rate}} never applies to more than {{cap}}.", f)}</li>
             <li>{tx("Refunded, cancelled and returned sales do not count toward the {{cap}} limit.", f)}</li>
             <li>{tx("Only seller commission changes. Card processing, buyer fees, shipping, taxes and payout timing stay the same.")}</li>
           </ul>

@@ -33,7 +33,7 @@ describe("seller launch promotion strip", () => {
 
   it("states both limits, when it starts and what does not change (Owner's confirmed terms, Dec 12 2026)", () => {
     const [first, second, third] = PROMO_ANNOUNCEMENT_LINES;
-    expect(first).toMatch(/\{\{rate\}\} commission for \{\{days\}\} days or on their first \{\{cap\}\} in eligible sales, whichever comes first/);
+    expect(first).toMatch(/\{\{rate\}\} commission for \{\{days\}\} days or on their first \{\{cap\}\} in delivered sales, whichever comes first/);
     expect(second).toMatch(/approves your promotional enrollment/);
     expect(third).toMatch(/Only sales up to \{\{cap\}\} get \{\{rate\}\}; standard commission applies after that/);
     expect(third).toMatch(/Processing fees are unchanged/);

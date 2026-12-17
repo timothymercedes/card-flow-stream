@@ -33,6 +33,20 @@ export function usedAfterRefund(usedCents: number, refundedPromoCents: number): 
   return Math.max(0, Math.round(usedCents) - Math.max(0, Math.round(refundedPromoCents)));
 }
 
+/**
+ * Owner rule, Dec 17 2026: the limit is "14 days or $3,000 in delivered sales". A paid sale holds its place toward the
+ * limit until it is delivered, so the promotional rate never applies to more than the limit. This splits the allowance
+ * already in use into the part confirmed by delivery and the part still on the way; it changes no commission.
+ */
+export function promoDeliveryProgress(sales: readonly { promoCents: number; returnedCents?: number; delivered: boolean }[]): { deliveredCents: number; onTheWayCents: number } {
+  let deliveredCents = 0, onTheWayCents = 0;
+  for (const s of sales) {
+    const net = Math.max(0, Math.round(s.promoCents) - Math.max(0, Math.round(s.returnedCents ?? 0)));
+    if (s.delivered) deliveredCents += net; else onTheWayCents += net;
+  }
+  return { deliveredCents, onTheWayCents };
+}
+
 /** Status shown to admins. */
 export function promoDisplayStatus(e: PromoEnrollment | null, at: Date): "not_enrolled" | "eligible" | "active" | "cap_reached" | "expired" | "revoked" {
   if (!e) return "not_enrolled";

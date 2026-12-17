@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addOwnerProcessingReserveEntry, getOwnerProcessingReserve } from "@/lib/processingReserve.functions";
+import { addOwnerProcessingReserveEntry, getOwnerProcessingReserve, syncOwnerProcessingReserve } from "@/lib/processingReserve.functions";
 
 const usd = (cents: number) => `${cents < 0 ? "−" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const KIND: Record<string, string> = { collected: "Collected from buyer", expense: "Stripe processing expense", refund: "Refund", funding: "Owner funding", adjustment: "Adjustment" };
@@ -14,7 +14,7 @@ const KIND: Record<string, string> = { collected: "Collected from buyer", expens
 /** Owner Finance: the Processing Reserve. Every figure is a sum of recorded lines; nothing is estimated and no money moves here. */
 export function ProcessingReserveCard() {
   const qc = useQueryClient();
-  const load = useServerFn(getOwnerProcessingReserve), add = useServerFn(addOwnerProcessingReserveEntry);
+  const load = useServerFn(getOwnerProcessingReserve), add = useServerFn(addOwnerProcessingReserveEntry), sync = useServerFn(syncOwnerProcessingReserve);
   const [environment, setEnvironment] = useState<"live" | "sandbox">("live");
   const q = useQuery({ queryKey: ["owner-processing-reserve", environment], retry: false, queryFn: () => load({ data: { environment } }) });
   const [kind, setKind] = useState<"funding" | "adjustment">("funding");
@@ -34,6 +34,16 @@ export function ProcessingReserveCard() {
     },
     onError: () => toast.error("The entry could not be recorded. Nothing was saved."),
   });
+  const update = useMutation({
+    mutationFn: () => sync(),
+    onSuccess: (r) => {
+      if (!r.ok) { toast.error(r.error); return; }
+      toast.success(r.added > 0 ? `${r.added} new ${r.added === 1 ? "line" : "lines"} recorded` : "Nothing new to record");
+      if (r.waiting + r.unreadable > 0) toast.message(`${r.waiting + r.unreadable} ${r.waiting + r.unreadable === 1 ? "payment is" : "payments are"} not recorded yet: Stripe has not reported the fee, or the payment belongs to the other payment account.`);
+      void qc.invalidateQueries({ queryKey: ["owner-processing-reserve"] });
+    },
+    onError: () => toast.error("Payments could not be read. Nothing was recorded."),
+  });
   if (q.isPending) return <Card className="p-4"><p className="text-sm text-muted-foreground">Loading the Processing Reserve…</p></Card>;
   if (q.isError || !q.data?.ok) return <Card className="p-4" data-testid="processing-reserve-refused"><h2 className="font-semibold">Processing Reserve</h2><p className="mt-2 text-sm">The Processing Reserve could not be read. It is available to the Owner only.</p></Card>;
   const p = q.data.position;
@@ -50,7 +60,10 @@ export function ProcessingReserveCard() {
         </div>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">Buyer-paid card processing set against Stripe's real processing deductions. Kept apart from company revenue, seller funds, sales tax and Founder commissions. Stripe cannot hold a separate fee balance, so this is a record checked against Stripe's deductions.</p>
-      {p.lines === 0 && <p role="status" className="mt-3 rounded-lg border border-border bg-muted/40 p-2 text-sm">No lines yet. Payments are not connected to the reserve; connecting them needs your separate approval.</p>}
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-muted/40 p-2">
+        <p role="status" className="min-w-0 text-sm">{p.lines === 0 ? "No lines yet. " : ""}Each settled payment where the buyer paid card processing is recorded here once a day, with the fee Stripe really deducted. Recording moves no money and changes no order, fee or payout.</p>
+        <Button size="sm" variant="outline" className="shrink-0" disabled={update.isPending} onClick={() => update.mutate()}>{update.isPending ? "Updating…" : "Update now"}</Button>
+      </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {figures.map(([label, value]) => <div key={label} className="rounded-lg border border-border/70 p-2"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm font-bold tabular-nums">{usd(value)}</dd></div>)}
       </dl>

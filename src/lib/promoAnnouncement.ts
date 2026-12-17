@@ -23,7 +23,7 @@ export const promoFigures = () => ({
 
 /** Sentences of the strip, in order. English keys of the p2 translations; {{…}} are filled from promoFigures(). */
 export const PROMO_ANNOUNCEMENT_LINES = [
-  "Seller launch offer: eligible new sellers pay {{rate}} commission for {{days}} days or on their first {{cap}} in eligible sales, whichever comes first.",
+  "Seller launch offer: eligible new sellers pay {{rate}} commission for {{days}} days or on their first {{cap}} in delivered sales, whichever comes first.",
   "It starts when PullBid Live approves your promotional enrollment, not when you sign up. Once per verified seller.",
   "Only sales up to {{cap}} get {{rate}}; standard commission applies after that. Processing fees are unchanged. Terms apply.",
 ] as const;

@@ -9,7 +9,7 @@ import { useServerLoad } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
 import { StaffCodeGate } from "@/components/security/StaffCodeGate";
 import { getAddressProtectionFn, getLaunchReadinessFn, setAddressProtectionFn } from "@/lib/launchReadiness.functions";
-import { honestStatus, launchVerdict, readinessCounts, READINESS_LABEL, DEVELOPMENT_LABEL, READINESS_STATUSES, type ReadinessStatus } from "@/lib/launchReadiness";
+import { honestStatus, launchVerdict, readinessCounts, READINESS_LABEL, DEVELOPMENT_LABEL, READINESS_STATUSES, SYSTEM_LABEL, systemsComplete, type ReadinessStatus } from "@/lib/launchReadiness";
 
 export const Route = createFileRoute("/admin_/owner/launch-readiness")({
   component: LaunchReadiness,
@@ -76,6 +76,16 @@ function LaunchReadinessContent() {
           <p className="text-sm font-semibold" data-testid="verdict">{verdict.ready ? "Ready to launch." : `Not ready to launch: ${verdict.reason}.`}</p>
           <p className="mt-1 text-xs text-muted-foreground">Recorded {new Date(data.generatedAt).toLocaleString()} · {data.environment} · version {data.commit}. "Ready for Production" is set only after your approval.</p>
         </Panel>
+        {data.systems && data.systems.length > 0 && <Panel>
+          <h2 className="font-semibold" data-testid="systems-total">Launch systems: {systemsComplete(data.systems)} of {data.systems.length} complete</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Checks passed: {counts.passed} of {rows.length}. A system is complete only when everything that can be tested before release has passed on recorded evidence.</p>
+          <ul className="mt-3 divide-y divide-border/60">
+            {data.systems.map((s) => <li key={s.n} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-2">
+              <div className="min-w-0"><p className="text-sm font-semibold">{s.n}. {s.name}</p><p className="text-xs text-muted-foreground">{s.remaining}</p></div>
+              <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${s.status === "complete" ? "border-primary/50 text-primary" : s.status === "failed" ? "border-destructive/60 text-destructive" : "border-highlight/60 text-highlight"}`}>{SYSTEM_LABEL[s.status]}</span>
+            </li>)}
+          </ul>
+        </Panel>}
         <Panel><h2 className="font-semibold">PB Store — deferred to Phase 2</h2><p className="mt-2 text-sm">The original 79-check and 18-system trackers remain unchanged. Deferral is not a new pass. PB Store purchases are closed; shared tax, security and payment requirements still apply to Phase 1.</p><ul className="mt-2 list-inside list-disc text-sm">{PB_HUB_DEFERRED_REQUIREMENTS.map(x => <li key={x}>{x}</li>)}</ul><Link to="/admin/owner/pb-hub" className="mt-3 inline-block text-sm font-semibold text-primary">Private PB Store management</Link></Panel>
         <AddressProtection />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">

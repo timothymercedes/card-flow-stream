@@ -363,3 +363,5 @@
 - Staff Portal screens that read member records straight from the browser add the STAFF_PORTAL_HEADER mark (src/lib/staffPortalRequest.ts) to that request; regular pages never send it, so the database can answer staff as ordinary members outside the portal.
 - Order lists (My Orders, Seller Hub) share tab, search and sort rules from src/lib/orderList.ts and the ListControls component, so buyer and seller see the same status grouping.
 - processingReserveAllocation.ts is prepared and called by nothing; connecting it to a payment step needs the Owner's separate approval, and it must stay one collected line per payment.
+- The Processing Reserve is written only by processingReserveSync.server.ts, after settlement, from paid orders and Stripe's own charge record (daily Stripe check and the Owner's button); never from inside a payment step, so a reserve fault cannot delay or change a payment, and real/test comes from Stripe's answer, not a setting.
+- Apple sign-in on the website is decided only by src/lib/appleSignIn.ts (off for the web launch, kept inside the iPhone app); sign-in screens must not render the Apple button any other way.

@@ -45,7 +45,7 @@ export function PromotionAbusePanel() {
     <section className="space-y-3 rounded-xl bg-card p-3 ring-1 ring-border">
       <div>
         <p className="text-xs font-bold">Intro seller promotion & duplicate accounts</p>
-        <p className="text-[11px] text-muted-foreground">3% commission for 14 days, up to {usd(300_000)} in sales, one per verified person or business. Shared devices or networks only open a review — nobody is banned automatically.</p>
+        <p className="text-[11px] text-muted-foreground">3% commission for 14 days or {usd(300_000)} in delivered sales, whichever comes first; one per verified person or business. A paid sale holds its place toward the limit until it is delivered, so 3% never applies to more than the limit. Shared devices or networks only open a review — nobody is banned automatically.</p>
         {data && !data.released && <p className="mt-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-500">Switched off: you can enroll sellers, but no one's commission changes until you approve the launch.</p>}
       </div>
       {error && <p className="text-[11px] text-destructive">Couldn't load this section.</p>}
@@ -57,15 +57,15 @@ export function PromotionAbusePanel() {
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[11px]">
-          <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Started</th><th>Ends</th><th>Sold</th><th>Left</th><th /></tr></thead>
+          <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Started</th><th>Ends</th><th>Delivered</th><th>On the way</th><th>Left</th><th /></tr></thead>
           <tbody>
-            {data?.enrollments.length === 0 && <tr><td colSpan={7} className="py-3 text-center text-muted-foreground">No enrollments yet.</td></tr>}
+            {data?.enrollments.length === 0 && <tr><td colSpan={8} className="py-3 text-center text-muted-foreground">No enrollments yet.</td></tr>}
             {(data?.enrollments ?? []).map((e) => (
               <tr key={e.id} className="border-t border-border">
                 <td className="py-1.5">{e.username ? `@${e.username}` : "Deleted account"}{e.linkedAccounts > 0 && <span className="text-muted-foreground"> +{e.linkedAccounts}</span>}</td>
                 <td className="capitalize">{e.status.replace(/_/g, " ")}</td>
                 <td>{date(e.activatedAt)}</td><td>{date(e.expiresAt)}</td>
-                <td>{usd(e.usedCents)}</td><td>{usd(e.remainingCents)}</td>
+                <td>{e.deliveredCents == null ? "—" : usd(e.deliveredCents)}</td><td>{e.onTheWayCents == null ? "—" : usd(e.onTheWayCents)}</td><td>{usd(e.remainingCents)}</td>
                 <td className="space-x-2 whitespace-nowrap text-right">
                   {e.status === "eligible" && <button disabled={busy} onClick={() => { const n = askNote("Note for starting the 14 days:"); if (n) void run(() => activate({ data: { id: e.id, note: n } }), "Promotion started"); }} className="font-bold text-primary">Start</button>}
                   {e.status !== "revoked" && <button disabled={busy} onClick={() => { const n = askNote("Why revoke?"); if (n) void run(() => setStatus({ data: { id: e.id, status: "revoked", note: n } }), "Revoked"); }} className="font-bold text-destructive">Revoke</button>}
