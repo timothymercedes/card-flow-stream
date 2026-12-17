@@ -41,6 +41,17 @@ that camera's area of the picture on the buyer's own device.
 
 ## Needs a physical device (none of this is claimed)
 
+### Independent review follow-up (Dec 17, 22:30 UTC)
+
+- Corrected the card-scan quick-start path to reserve the start lock and check the broadcast before setting a
+  live round or timer. A refused start still spotlights and hypes the scan; a running round's bid state stays untouched.
+- Corrected voice-triggered queue cards: they stay queued when the round is refused or its write fails, and are marked
+  live only after the round write succeeds.
+- Targeted regression: `liveAuctionStart.test.ts` (7 checks) and `broadcastReady.test.ts` (4 checks), all passed locally.
+  These are automated checks, not live broadcast or settlement evidence. Launch counts remain 11/18 and 67/79.
+- Provider status during an in-app WHIP broadcast and lock-screen audio/unmute synchronization remain physical-device
+  checks. No live record, service setting, payment setting or publication was changed by this follow-up.
+
 1. Single-camera broadcast: picture and sound on a second computer and a phone.
 2. Two-camera broadcast: both cameras visible; tap each to enlarge; "All cameras".
 3. Sound continues while switching cameras.

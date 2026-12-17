@@ -86,6 +86,7 @@ import { LivePlayer } from "@/components/LivePlayer";
 import { LiveVideoSlot } from "@/components/live/LiveSessionHost";
 import { liveSession } from "@/lib/liveSession";
 import { checkBroadcastReady } from "@/lib/broadcastReady.functions";
+import { launchQueuedAuction, reserveReadyAuctionStart } from "@/lib/liveAuctionStart";
 import { cameraAt, cameraTiles, focusTransform, pointInPicture, publicCameraName, stageRects } from "@/lib/liveCameraView";
 import { Maximize2 as IconFull, Minimize2 as IconExitFull, LayoutGrid as IconAllCameras, PictureInPicture2 as IconPip, PictureInPicture as IconPopOut, ChevronDown as IconCollapse } from "lucide-react";
 import { broadcastReport, shouldSendReport, type BroadcastInput, type BroadcastReport } from "@/lib/broadcastHealth";
@@ -1965,20 +1966,21 @@ function LiveDetail() {
               } catch {/* ignore */}
             }
 
-            await quickStartAuction({
+            await launchQueuedAuction(() => quickStartAuction({
               item: q.title,
               start: String(startBid),
               timer: String(q.duration_seconds),
               buyNow: q.snipe_price ? String(q.snipe_price) : "",
               reserved: true,
+            }), async () => {
+              // Mark the queue row as launched only after the round was saved.
+              try {
+                await supabase
+                  .from("auction_queue" as any)
+                  .update({ status: "live" })
+                  .eq("id", q.id);
+              } catch {/* ignore */}
             });
-            // Mark the queue row as launched so we don't re-trigger it.
-            try {
-              await supabase
-                .from("auction_queue" as any)
-                .update({ status: "live" })
-                .eq("id", q.id);
-            } catch {/* ignore */}
           };
           launch().catch(() => releaseAuctionStartLock());
         },
@@ -3330,8 +3332,7 @@ function LiveDetail() {
       if (!opts?.reserved) toast.error("Finish current round first");
       return;
     }
-    if (!opts?.reserved && !reserveAuctionStart()) return;
-    if (!(await serverSaysBroadcastReady())) { releaseAuctionStartLock(); return; }
+    if (!(await reserveReadyAuctionStart(reserveAuctionStart, serverSaysBroadcastReady, releaseAuctionStartLock, !!opts?.reserved))) return;
     const sec = Number(editTimerSec) || 60;
     const start = Number(editStartPrice) || 1;
     const nextBidNum = Number((stream as any)?.round_number || 0) + 1;
@@ -3420,18 +3421,17 @@ function LiveDetail() {
     timer?: string;
     buyNow?: string;
     reserved?: boolean;
-  }) {
+  }): Promise<boolean> {
     if (!isSeller || !stream || !obsEvidenceCleared()) {
       if (opts?.reserved) releaseAuctionStartLock();
-      return;
+      return false;
     }
     if (auctionLive || auctionFinalizingRef.current || (!opts?.reserved && auctionStartLockRef.current)) {
       if (opts?.reserved) releaseAuctionStartLock();
       if (!opts?.reserved) toast.error("Finish current round first");
-      return;
+      return false;
     }
-    if (!opts?.reserved && !reserveAuctionStart()) return;
-    if (!(await serverSaysBroadcastReady())) { releaseAuctionStartLock(); return; }
+    if (!(await reserveReadyAuctionStart(reserveAuctionStart, serverSaysBroadcastReady, releaseAuctionStartLock, !!opts?.reserved))) return false;
     const sec = Math.max(5, Math.min(600, Number(opts?.timer ?? editTimerSec) || 30));
     const start = Math.max(1, Number(opts?.start ?? editStartPrice) || 1);
     const nextBidNum = Number((stream as any)?.round_number || 0) + 1;
@@ -3467,7 +3467,8 @@ function LiveDetail() {
     const { error } = await supabase.from("live_streams").update(patch).eq("id", id);
     if (error) {
       releaseAuctionStartLock();
-      return toast.error(error.message);
+      toast.error(error.message);
+      return false;
     }
     safety.touch("auction_started");
     await sendMsg(
@@ -3483,6 +3484,7 @@ function LiveDetail() {
     setQuickItem("");
     setQuickBuyNow("");
     toast.success("Round started");
+    return true;
   }
 
   async function repeatLastQuick() {
@@ -4073,7 +4075,7 @@ function LiveDetail() {
   }) {
     setScanning(false);
     if (!isSeller) return;
-    const useQuick = !!stream.quick_start_enabled && !auctionLive;
+    let useQuick = !!stream.quick_start_enabled && !auctionLive;
     const start = Number(stream.default_starting_bid || editStartPrice || 1);
     const sec = Number(stream.default_timer_sec || editTimerSec || 30);
     const cond = stream.default_condition || null;
@@ -4156,14 +4158,20 @@ function LiveDetail() {
       /* non-fatal */
     }
 
+    // A scan may still spotlight and hype a card when starting is refused.
+    // Acquire the lock after the asynchronous scan work, so concurrent starts cannot race it.
+    if (useQuick) {
+      useQuick = canRunAuction(stream, !!isSeller) && obsEvidenceCleared()
+        && await reserveReadyAuctionStart(reserveAuctionStart, serverSaysBroadcastReady, releaseAuctionStartLock);
+    }
     const update: any = {
       current_item: hypeName,
-      current_bid: start,
-      current_bidder_id: null,
       item_image_url: r.image,
       current_condition: cond,
     };
     if (useQuick) {
+      update.current_bid = start;
+      update.current_bidder_id = null;
       const qty = Math.max(
         1,
         Math.min(99, Number(stream.quick_start_quantity || editQuantity || 1)),
@@ -4183,9 +4191,16 @@ function LiveDetail() {
       endedRef.current = false;
       snapshotRef.current = false;
     }
-    // 🆕 Optimistic local update so the timer ticks instantly on the host's screen.
-    setStream((prev: any) => (prev ? { ...prev, ...update } : prev));
-    supabase.from("live_streams").update(update).eq("id", id);
+    // Confirm the write before showing a started round; scans during a round only pin and hype.
+    if (useQuick || (!auctionLive && !auctionStartLockRef.current && !auctionFinalizingRef.current)) {
+      const { error } = await supabase.from("live_streams").update(update).eq("id", id);
+      if (error) {
+        if (useQuick) releaseAuctionStartLock();
+        toast.error(error.message);
+        return;
+      }
+      setStream((prev: any) => (prev ? { ...prev, ...update } : prev));
+    }
 
     // Post hype to chat as AI hype messages (no price)
     if (useQuick) {

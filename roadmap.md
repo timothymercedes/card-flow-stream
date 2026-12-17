@@ -1497,6 +1497,7 @@ The full profile/community corrections and private-calling roadmap remain author
 - NOT verified: real video frames, sound, chat, bidding and reconnection across separate devices (the sandbox cannot receive live video). Live auctions stay not complete until the Owner's next real-device test. Shows created before the fix (the Dec 17 test show and one scheduled show) still carry the wrong address: start a new show.
 
 ## Live streaming corrections and viewing upgrade (Dec 17 2026, evening)
+- [x] Independent review: scan auto-start checks the broadcast and start lock; refused voice starts leave queue cards queued (11 targeted checks passed; not real-device evidence)
 - [x] Searchable Go Live categories (own categories, primary, popular, recent) — sell, stream-type dialog, OBS defaults
 - [x] Buyer screen in sections; video control bar; compact bounded chat; join notices local; auction section with countdown and fee figures
 - [x] Buyer camera enlarge / all cameras from the published layout; seller camera names only
