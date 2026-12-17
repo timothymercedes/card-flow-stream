@@ -177,7 +177,7 @@ export const LAUNCH_SYSTEMS: LaunchSystem[] = [
   { n: 3, name: "Shippo carrier connection", status: "complete", remaining: "Genuine label (Dec 14), carrier scans and delivery (Dec 16). Release step only." },
   { n: 4, name: "Registration, sign-in and recovery", status: "complete", remaining: "Complete on published-site records read Dec 17: the Owner's account signs in with Google (last today), email registrations were confirmed from the emailed link (Nov 12 and Nov 16) and recovery emails were accepted for delivery (Dec 6). Apple is deferred for the web launch, which is not a pass. Not shown by records: inbox placement and the look of today's email design; watch the first registration after release." },
   { n: 5, name: "Marketplace", status: "complete", remaining: "Release step only." },
-  { n: 6, name: "Live auctions", status: "partial", remaining: "A real two-device video session: broadcast, playback, reconnect and one bid." },
+  { n: 6, name: "Live auctions", status: "partial", remaining: "Dec 17 (Owner, real devices): after the playback address repair both seller cameras were seen on a desktop and a phone as buyers. Still needed on real devices: sound, public and private team chat, one bid with the timer in step, reconnect after a dropped connection, ending the show, and the new buyer screen (sections, camera enlarge, mini-player), which has only been checked in a browser with a stand-in show. Not complete until those pass." },
   { n: 7, name: "PB Store", status: "complete", remaining: "Purchases stay closed until the Owner opens them; PB Hub is Phase 2." },
   { n: 8, name: "PB Bazaar", status: "partial", remaining: "Blocked by CJ since Dec 16: CJ answers \"Your API access has been disabled\". The Owner reactivates it in the CJ account; then one CJ product is qualified by the scan and bought in a test checkout. Supplier ordering stays off." },
   { n: 9, name: "PB Trade and Vault", status: "complete", remaining: "Release step only." },
@@ -202,5 +202,5 @@ export function launchReadinessView(): ReadinessView {
     const latest = dec17 ? { ...mid, evidence: `${mid.evidence} ${dec17}`, date: "2026-12-17", environment: ENV2, commit: "Dec 17 reconciliation" } : mid;
     return r.status === "passed" ? { ...latest, development: "complete" as const } : DEV[r.id] ? { ...latest, development: DEV[r.id]![0], ownerAction: DEV[r.id]![1] } : latest;
   });
-  return { generatedAt: "2026-12-17T18:30:00Z", commit: "Dec 17 reconciliation", environment: ENV2, rows, systems: LAUNCH_SYSTEMS };
+  return { generatedAt: "2026-12-17T22:30:00Z", commit: "Dec 17 reconciliation", environment: ENV2, rows, systems: LAUNCH_SYSTEMS };
 }

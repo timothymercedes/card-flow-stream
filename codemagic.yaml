@@ -141,6 +141,9 @@ workflows:
           # remote-notification background mode
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/App/App/Info.plist 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string remote-notification" ios/App/App/Info.plist 2>/dev/null || true
+          # audio background mode: lets a live show's sound continue, and the system picture-in-picture window stay
+          # open, when the buyer switches apps or locks the phone. Needs a real-device check after the next build.
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:1 string audio" ios/App/App/Info.plist 2>/dev/null || true
           # Custom OAuth callback scheme used by the native broker fallback.
           P=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$P" 2>/dev/null || true

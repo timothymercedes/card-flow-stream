@@ -1495,3 +1495,14 @@ The full profile/community corrections and private-calling roadmap remain author
 - Fixed: `create-stream-input` now takes the viewer address from Cloudflare's response (deployed; a new channel was created, checked and switched off). The app also corrects saved setups from the broadcast's own address. Test: `src/test/livePlaybackAddress.test.ts`.
 - Also changed in preview (needs a release to reach pullbidlive.com): no auction round starts before the broadcast has connected; "Tap to unmute" no longer sits on top of the waiting message; "Ready" reads "Next item ready"; signed-out viewers no longer make failing co-host video requests.
 - NOT verified: real video frames, sound, chat, bidding and reconnection across separate devices (the sandbox cannot receive live video). Live auctions stay not complete until the Owner's next real-device test. Shows created before the fix (the Dec 17 test show and one scheduled show) still carry the wrong address: start a new show.
+
+## Live streaming corrections and viewing upgrade (Dec 17 2026, evening)
+- [x] Searchable Go Live categories (own categories, primary, popular, recent) — sell, stream-type dialog, OBS defaults
+- [x] Buyer screen in sections; video control bar; compact bounded chat; join notices local; auction section with countdown and fee figures
+- [x] Buyer camera enlarge / all cameras from the published layout; seller camera names only
+- [x] Server check of the broadcast before a round starts
+- [x] Shared player and floating mini-player; background sound setting; lock-screen controls; iPhone background-audio build flag
+- [ ] Real-device verification (checklist in docs/verification/live-streaming-corrections-2026-12-17.md) — waits on the Owner's devices
+- [ ] Database-level refusal of a round start without a connected broadcast — needs Owner approval of a database change
+- [ ] Android in-app picture-in-picture (native code + test build); separate full-quality camera feeds (cost decision)
+- [ ] Flex rooms and the host's own screen keep the previous layout

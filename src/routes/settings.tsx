@@ -28,6 +28,7 @@ import { CommunityActivityPreferencesSection } from '@/components/settings/Commu
 import { FlexPreferencesSection } from '@/components/settings/FlexPreferencesSection';
 import { DeactivateAccountSection } from '@/components/settings/DeactivateAccountSection';
 import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { BACKGROUND_AUDIO_KEY, backgroundAudioAllowed } from "@/lib/liveSession";
 import { EmailChangeCard } from "@/components/settings/EmailChangeCard";
 
 const SECTION_KEYS = ["messaging", "account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests", "flex", "deactivate"] as const;
@@ -258,6 +259,8 @@ function AccessibilitySection() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [s, setS] = useState(() => readA11yLocal());
+  const [liveBackground, setLiveBackground] = useState(true);
+  useEffect(() => { setLiveBackground(backgroundAudioAllowed(window.localStorage)); }, []);
 
   async function toggle(key: keyof typeof s) {
     const next = { ...s, [key]: !s[key] };
@@ -277,6 +280,15 @@ function AccessibilitySection() {
 
   return (
     <div className="pb-panel p-2 divide-y divide-border">
+      <button onClick={() => { const next = !liveBackground; setLiveBackground(next); try { window.localStorage.setItem(BACKGROUND_AUDIO_KEY, next ? "on" : "off"); } catch { /* storage unavailable */ } }}
+        role="switch" aria-checked={liveBackground} className="flex w-full items-center justify-between gap-3 p-3 text-left">
+        <span className="min-w-0 text-sm">{tx("Keep live show sound playing in the background")}
+          <span className="block text-xs text-muted-foreground">{tx("When you switch apps or lock your phone, where your device allows it. Saved on this device. Bids are never placed for you.")}</span>
+        </span>
+        <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition ${liveBackground ? "bg-primary" : "bg-muted-foreground/30"}`}>
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${liveBackground ? "left-[18px]" : "left-0.5"}`} />
+        </span>
+      </button>
       {rows.map(r => (
         <button key={r.key} onClick={() => toggle(r.key)}
           className="flex w-full items-center justify-between p-3 text-left">

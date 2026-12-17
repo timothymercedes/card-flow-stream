@@ -150,3 +150,6 @@
 - The Smart Scan box is SmartScanStatus: the seller's preparation evidence and the carrier's stage are two separate facts, and "Delivered" needs carrier_delivered_at; it reads only named carrier fields.
 
 - PB Store (/shop, nav key "pbstore") and PB Hub (/pb-hub, nav key "store") are separate divisions; PB Store's tab and sections show only via usePbStoreOpen. Never merge them.
+- A buyer of a public show watches through the one shared player (LiveSessionHost at the app root, LiveVideoSlot on the show page, state in src/lib/liveSession.ts); the page and the floating mini-player only move that player's element, so browsing never opens a second video connection. Private rooms and the host's monitor keep their own LivePlayer.
+- A buyer's camera choice only enlarges an area of the single combined picture on their own screen (src/lib/liveCameraView.ts); the host publishes where each camera is drawn under seller-given names, never device names or identifiers, because the stage layout table is publicly readable.
+- Show categories are picked only through LiveCategorySelect and src/lib/liveCategories.ts; a seller's own category is stored in tcg_tags as custom:<parent>/<Name> beside its parent key and re-checked on every read, so discovery filters keep working without a schema change.

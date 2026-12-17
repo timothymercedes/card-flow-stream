@@ -457,9 +457,9 @@ export function useStudio(opts: {
         const track = stream.getVideoTracks()[0];
         const settings = track?.getSettings();
         const groupId = cameraDevicesRef.current.find(device => device.deviceId === (settings?.deviceId ?? deviceId))?.groupId || undefined;
-        const label =
-          track?.label ||
-          `Camera ${sourcesRef.current.filter((s) => s.kind === "camera").length + 1}`;
+        // Never the device's own name: this label is drawn into the picture buyers see and listed in their camera
+        // choices. The seller can rename it (for example "Host Camera" or "Product Camera").
+        const label = `Camera ${sourcesRef.current.filter((s) => s.kind === "camera").length + 1}`;
         const id = `cam-${crypto.randomUUID()}`;
         const persistedDeviceId = settings?.deviceId ?? deviceId;
         const restored = loadPersistedCameraSettings(persistedDeviceId);
@@ -1222,7 +1222,7 @@ export function useStudio(opts: {
     if (el) { el.srcObject = source.stream; void el.play().catch(() => {}); }
     const deviceId = track.getSettings().deviceId;
     setSources((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, ...(deviceId ? { deviceId } : {}), label: s.label.startsWith("Camera") || !track.label ? s.label : track.label } : s));
+      const next = prev.map((s) => (s.id === id ? { ...s, ...(deviceId ? { deviceId } : {}), } : s));
       sourcesRef.current = next;
       return next;
     });

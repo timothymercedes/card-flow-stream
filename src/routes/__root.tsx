@@ -10,6 +10,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ProfileChangeSync } from "@/components/ProfileChangeSync";
 import { AppearanceSync } from "@/components/AppearanceSync";
 import { Toaster } from "@/components/ui/sonner";
+import { LiveSessionHost } from "@/components/live/LiveSessionHost";
 import { toast } from "sonner";
 import { DeactivatedGate } from "@/components/DeactivatedGate";
 import { MascotTourProvider } from "@/components/MascotGuide";
@@ -157,6 +158,7 @@ function RootComponent() {
               </div>
               <LegalGate />
             </BetaGate>
+            <LiveSessionHost />
             <UploadManager />
             <RealtimeStatusBadge />
             <BidAnnouncer />

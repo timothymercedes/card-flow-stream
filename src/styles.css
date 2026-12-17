@@ -1532,3 +1532,7 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
 .scroll-strip-track::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--foreground) 35%, transparent); border-radius: 999px; }
 .scroll-strip-track > * { width: max-content; min-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .scroll-strip-track { scroll-behavior: auto; } }
+
+/* Live room, full-screen video: a chat line shown over the picture fades after a few seconds (it stays in the chat). */
+@keyframes live-chat-fade { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@utility live-chat-fade { animation: live-chat-fade 7s ease-out forwards; }
