@@ -22,6 +22,7 @@ import { HomeLiveNow } from "@/components/HomeLiveNow";
 import { HomeBazaar, HomePbTrade, HomeUpcomingShows } from "@/components/HomeMoreRows";
 import { HomeRecommended } from "@/components/HomeRecommended";
 import { ExplorePullBid } from "@/components/ExplorePullBid";
+import { HomeAdvantage } from "@/components/HomeAdvantage";
 import { StoryRail } from "@/components/StoryRail";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { useQuery } from "@tanstack/react-query";
@@ -206,6 +207,8 @@ function Home() {
         )}
 
         {!user && <ExplorePullBid />}
+
+        <HomeAdvantage />
 
         <footer className="border-t border-border px-4 py-8 text-center text-[11px] text-muted-foreground">
           <div className="flex items-center justify-center gap-1.5"><Users className="h-3 w-3" /> {t("home.footer_built_by")}</div>

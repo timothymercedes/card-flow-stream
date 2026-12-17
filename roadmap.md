@@ -1467,3 +1467,14 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Processing Reserve applied live (migration 0258, Dec 17, Owner-approved)
 - [x] Processing Reserve screen in Finance → Platform (figures, Owner funding and adjustments, history); not yet viewed as the Owner
 - [ ] Processing Reserve: connect payments (collected lines, Stripe deductions, refunds) — needs separate Owner approval
+
+## Seller pricing and platform advantage (Dec 17 2026)
+- [x] Six monthly tiers prepared: rules, database package (21-check rehearsal), switch off; real sales unchanged.
+- [x] Seller Hub → My Selling Rate with new seller promotion progress (real records).
+- [x] Public Seller Tiers & Benefits page, footer link, calculator, comparison, ecosystem diagram; Home band; Become a Seller and Seller Fees pages.
+- [x] Owner Finance → Sellers: seller pricing view (read-only).
+- [x] Processing Reserve daily run skips fully recorded payments (tested with 500 payments).
+- [ ] Waits on the Owner: approval to add the monthly tiers to the live database and to switch real sales to them (see .lovable/reviews/seller-monthly-tiers.md).
+- [ ] After that approval: personal agreement controls and saved qualification history in the Owner Portal; Seller Hub weekly commission card replaced.
+- [ ] New page texts are English only; translations into the other six languages not done.
+- [ ] Waits on the Owner (unchanged): email test, Codemagic builds, Apple Developer credentials, Stripe "Sellers" test destination, release approval.

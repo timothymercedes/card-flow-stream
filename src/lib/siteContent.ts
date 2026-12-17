@@ -246,6 +246,14 @@ This page lists what PullBid Live keeps in your browser, and why.`),
   ] },
 ];
 
+/**
+ * Footer links to full pages of the app that are not company text pages. A footer saved before one of these existed
+ * gets it added beside its neighbour; after that the Owner may rename, move or hide it like any other link.
+ */
+export const ADDED_LINKS: readonly { key: string; label: string; to: string; after: string; column: string }[] = [
+  { key: "seller-tiers", label: "Seller Tiers & Benefits", to: "/seller-tiers", after: "seller-fees", column: "buy-sell" },
+];
+
 /** Where each page's buttons lead. Buttons are fixed here, so an edit can never point a visitor at an unapproved place. */
 export const PAGE_ACTIONS: Record<string, readonly { label: string; to: string }[]> = {
   "about-us": [{ label: "Our Mission", to: pagePath("our-mission") }, { label: "Why PullBid Live?", to: pagePath("why-pullbid-live") }],
@@ -255,7 +263,7 @@ export const PAGE_ACTIONS: Record<string, readonly { label: string; to: string }
   "pb-bazaar": [{ label: "Shop PB Bazaar", to: "/bazaar" }],
   community: [{ label: "Open the Community", to: "/feed" }],
   "pb-hub": [{ label: "PB Hub — Coming Soon", to: "/pb-hub" }],
-  "become-a-seller": [{ label: "Start selling", to: "/sell" }, { label: "Seller Fees", to: pagePath("seller-fees") }],
+  "become-a-seller": [{ label: "Start selling", to: "/sell" }, { label: "Seller Tiers & Benefits", to: "/seller-tiers" }, { label: "Seller Fees", to: pagePath("seller-fees") }],
   "buyer-protection": [{ label: "How protection works", to: "/protection" }, { label: "My orders", to: "/orders" }],
   "seller-protection": [{ label: "Seller Agreement", to: "/legal/seller-agreement" }],
   "shipping-information": [{ label: "My orders", to: "/orders" }],
@@ -282,7 +290,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   announcement: { show: false, text: "", to: "" },
   footer: {
-    columns: COLUMNS.map((c) => ({ key: c.key, title: c.title, show: true, links: c.pages.map((x) => ({ key: x.slug, label: x.title, to: pagePath(x.slug), show: true })) })),
+    columns: COLUMNS.map((c) => ({ key: c.key, title: c.title, show: true, links: c.pages.flatMap((x) => [{ key: x.slug, label: x.title, to: pagePath(x.slug), show: true }, ...ADDED_LINKS.filter((l) => l.after === x.slug).map((l) => ({ key: l.key, label: l.label, to: l.to, show: true }))]) })),
     connectShow: true, connectTitle: "Stay Connected",
     connectText: "Follow PullBid Live for platform announcements, community highlights, exciting discoveries and upcoming opportunities.",
     copyright: "© {year} PullBid Live. All rights reserved.",
@@ -362,6 +370,14 @@ export function normalizeSiteContent(raw: unknown, storageHost?: string): SiteCo
     const home = columns.find((col) => col.key === "legal") ?? columns[columns.length - 1];
     if (home && columns.length > 0 && home.links.length + missing.length <= 24) home.links.push(...missing);
     else columns.push({ key: colKeys.has("legal") ? "legal-required" : "legal", title: "Legal", show: true, links: missing });
+  }
+  for (const add of ADDED_LINKS) {
+    if (seen.has(add.key)) continue;
+    const col = columns.find((x) => x.links.some((l) => l.key === add.after)) ?? columns.find((x) => x.key === add.column);
+    if (!col || col.links.length >= 16) continue;
+    const at = col.links.findIndex((l) => l.key === add.after);
+    col.links.splice(at < 0 ? col.links.length : at + 1, 0, { key: add.key, label: add.label, to: add.to, show: true });
+    seen.add(add.key);
   }
   for (const col of columns) if (col.links.some((l) => REQUIRED_LINK_KEYS.includes(l.key))) col.show = true;
   const pages: Record<string, SitePage> = {};

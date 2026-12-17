@@ -1,0 +1,22 @@
+ok 1 - tier boundaries
+ok 2 - Eastern months, winter and summer
+ok 3 - eligible sales: Marketplace + Live, exclusions
+ok 4 - previous month sets the tier; new seller Standard
+ok 5 - tier set once per month; resets monthly
+ok 6 - fee = month rate x merchandise
+ok 7 - retry idempotent; unpaid re-price keeps the rate
+ok 8 - paid order never re-priced
+ok 9 - wrong seller and negative sale refused
+ok 10 - Standard 8% and zero sale
+ok 11 - personal agreements: Owner only, not own account, capped at 8%, reason, once per request
+ok 12 - agreement applies only inside its dates
+ok 13 - ended agreement keeps records and past fees
+ok 14 - history permanent
+ok 15 - browser permissions
+ok 16 - seller sees own, Admin none, Owner all
+ok 17 - simultaneous requests: one fee line, one tier line
+ok 18 - weekly fee history and orders untouched
+ok 19 - switch-off keeps every record; undo restores
+ok 20 - removal refused while records exist
+ok 21 - removal on an empty copy leaves nothing
+ALL PASS: 21 checks

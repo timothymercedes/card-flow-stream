@@ -5,7 +5,7 @@
 // Stripe's own answer for the charge, never by a setting. Every line has a fixed key, so repeats record nothing new.
 import { reserveLinesForPayment, type ReserveLine } from "./processingReserveAllocation";
 
-export type ReserveOrder = { id: string; stripe_payment_intent_id: string | null; stripe_charge_id: string | null; buyer_processing_fee_cents: number | null };
+export type ReserveOrder = { id: string; stripe_payment_intent_id: string | null; stripe_charge_id: string | null; buyer_processing_fee_cents: number | null; refunded_at?: string | null; refunded_amount?: number | null };
 export type ReserveCharge = {
   id: string; livemode: boolean; succeeded: boolean; amountCents: number; paymentIntentId: string | null;
   /** Stripe's own fee, or null while Stripe has not settled the charge yet. */
@@ -18,8 +18,10 @@ export type ReserveSyncDeps = {
   charge(chargeId: string): Promise<ReserveCharge | null>;
   /** true when a new line was written, false when it was already there. */
   record(line: ReserveLine, orderId: string): Promise<boolean>;
+  /** Optional: of these payments, the ones whose collected line and Stripe fee line are both already in the record book. */
+  settled?(paymentIntentIds: string[]): Promise<Set<string>>;
 };
-export type ReserveSyncResult = { payments: number; added: number; alreadyRecorded: number; waiting: number; unreadable: number };
+export type ReserveSyncResult = { payments: number; added: number; alreadyRecorded: number; waiting: number; unreadable: number; complete: number };
 
 const cents = (v: unknown) => { const n = Math.round(Number(v ?? 0)); return Number.isFinite(n) && n > 0 ? n : 0; };
 
@@ -30,13 +32,19 @@ export async function syncProcessingReserve(deps: ReserveSyncDeps, opts: { since
     if (!o.stripe_payment_intent_id || !o.stripe_charge_id) continue;
     byPayment.set(o.stripe_payment_intent_id, [...(byPayment.get(o.stripe_payment_intent_id) ?? []), o]);
   }
-  const out: ReserveSyncResult = { payments: 0, added: 0, alreadyRecorded: 0, waiting: 0, unreadable: 0 };
+  const out: ReserveSyncResult = { payments: 0, added: 0, alreadyRecorded: 0, waiting: 0, unreadable: 0, complete: 0 };
+  // With many payments, asking Stripe again about each one every day would make the run slow. A payment already fully
+  // recorded and never refunded has nothing left to add, so Stripe is not asked about it. If the record book cannot be
+  // read, every payment is checked the long way.
+  let settled = new Set<string>();
+  try { settled = deps.settled ? await deps.settled([...byPayment.keys()]) : settled; } catch { settled = new Set(); }
   for (const [paymentIntentId, group] of byPayment) {
     const collected = group.reduce((sum, o) => sum + cents(o.buyer_processing_fee_cents), 0);
     // Payments where the seller or the company bears processing are outside the reserve.
     if (collected <= 0) continue;
     const first = group[0]; if (!first?.stripe_charge_id) continue;
     out.payments += 1;
+    if (settled.has(paymentIntentId) && group.every((o) => !o.refunded_at && !(Number(o.refunded_amount ?? 0) > 0))) { out.complete += 1; continue; }
     let charge: ReserveCharge | null = null;
     try { charge = await deps.charge(first.stripe_charge_id); } catch { charge = null; }
     // The charge must be the one Stripe holds for this very payment; otherwise nothing is recorded.
@@ -65,7 +73,7 @@ export async function reserveSyncDeps(): Promise<ReserveSyncDeps> {
   const stripe = getStripe();
   return {
     async orders(sinceIso, limit) {
-      const { data, error } = await db.from("orders").select("id,stripe_payment_intent_id,stripe_charge_id,buyer_processing_fee_cents")
+      const { data, error } = await db.from("orders").select("id,stripe_payment_intent_id,stripe_charge_id,buyer_processing_fee_cents,refunded_at,refunded_amount")
         .not("stripe_charge_id", "is", null).not("paid_at", "is", null).gt("buyer_processing_fee_cents", 0)
         // Paid in the window, or refunded in it: a refund long after the payment must still reach the reserve.
         .or(`paid_at.gte.${sinceIso.slice(0, 19)}Z,refunded_at.gte.${sinceIso.slice(0, 19)}Z`)
@@ -84,6 +92,15 @@ export async function reserveSyncDeps(): Promise<ReserveSyncDeps> {
         feeCents: stripeFeeCents(bt), balanceTransactionId: bt && typeof bt === "object" ? String(bt.id) : null,
         availableOn: bt && typeof bt === "object" && Number.isFinite(Number(bt.available_on)) ? Number(bt.available_on) : null, refunds,
       };
+    },
+    async settled(paymentIntentIds) {
+      const kinds = new Map<string, Set<string>>();
+      for (let i = 0; i < paymentIntentIds.length; i += 100) {
+        const { data, error } = await db.from("processing_reserve_ledger").select("stripe_payment_intent_id,entry_kind").in("stripe_payment_intent_id", paymentIntentIds.slice(i, i + 100)).in("entry_kind", ["collected", "expense"]).limit(1000);
+        if (error) throw new Error(error.message);
+        for (const r of data ?? []) kinds.set(r.stripe_payment_intent_id, (kinds.get(r.stripe_payment_intent_id) ?? new Set()).add(r.entry_kind));
+      }
+      return new Set([...kinds].filter(([, k]) => k.has("collected") && k.has("expense")).map(([id]) => id));
     },
     async record(line, orderId) {
       const { data, error } = await db.rpc("processing_reserve_record", {

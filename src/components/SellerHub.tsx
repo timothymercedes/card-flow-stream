@@ -58,10 +58,12 @@ import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
 import { LiveShippingSettingsCard } from '@/components/LiveShippingSettingsCard';
 import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { attachSellerCommission } from '@/lib/sellerLedger';
+import { SellerRatePanel } from "@/components/seller/SellerRatePanel";
+import { Award } from "lucide-react";
 
 const COMMISSION = 0.05;
 
-type Section = "overview" | "mystore" | "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "analytics" | "coupons" | "reviews" | "settings";
+type Section = "overview" | "mystore" | "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "rate" | "analytics" | "coupons" | "reviews" | "settings";
 
 const SECTIONS: { k: Section; label: string; icon: any }[] = [
   { k: "overview", label: "Overview", icon: LayoutDashboard },
@@ -72,6 +74,7 @@ const SECTIONS: { k: Section; label: string; icon: any }[] = [
   { k: "live", label: "Live Shows", icon: Radio },
   { k: "shipping", label: "Shipping & Fulfillment", icon: Box },
   { k: "payouts", label: "Sales & Wallet", icon: Wallet },
+  { k: "rate", label: "My Selling Rate", icon: Award },
   { k: "analytics", label: "Analytics", icon: BarChart3 },
   { k: "coupons", label: "Marketing & Coupons", icon: Ticket },
   { k: "reviews", label: "Reviews", icon: MessageSquare },
@@ -312,7 +315,7 @@ export function SellerHub() {
     const open = () => {
       const q = new URLSearchParams(window.location.search);
       const h = window.location.hash.replace(/^#/, "") || q.get("section") || "";
-      if (["offers", "orders", "shipping", "payouts", "listings", "live", "reviews", "coupons"].includes(h)) setSection(h as Section);
+      if (["offers", "orders", "shipping", "payouts", "rate", "listings", "live", "reviews", "coupons"].includes(h)) setSection(h as Section);
       // Pickup notices open the exact order: ?section=orders&tab=pickup&order=<id>
       if (q.get("tab") === "pickup") setOrdersTab("pickup");
       setFocusOrder(q.get("order"));
@@ -1260,6 +1263,7 @@ export function SellerHub() {
 
         {/* PAYOUTS / EARNINGS */}
         {section === "payouts" && <UnifiedFinancialCenter orders={orders} initialTab={walletTab} />}
+        {section === "rate" && (tutorial || inspection ? <p className="pb-panel p-4 text-sm">My Selling Rate shows a seller's own records and is not part of this preview.</p> : <SellerRatePanel />)}
 
         {section === "analytics" && <div className="space-y-4">{!tutorial && !inspection && <SellerCommissionCard />}{inspection && <UnifiedFinancialCenter orders={orders} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">Store analytics</h2><p className="mt-1 text-sm text-muted-foreground">Review sales trends and shipping performance. Financial totals always come from the same Sales & Wallet ledger.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/seller/insights" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Open insights</Link><Link to="/seller/shipping-analytics" className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">Shipping analytics</Link></div></div></div>}
 

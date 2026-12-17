@@ -49,6 +49,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as SellRouteImport } from './routes/sell'
+import { Route as SellerTiersRouteImport } from './routes/seller-tiers'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as ShowoffRouteImport } from './routes/showoff'
@@ -406,6 +407,11 @@ const SavedSearchesRoute = SavedSearchesRouteImport.update({
 const SellRoute = SellRouteImport.update({
   id: '/sell',
   path: '/sell',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SellerTiersRoute = SellerTiersRouteImport.update({
+  id: '/seller-tiers',
+  path: '/seller-tiers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -1265,6 +1271,7 @@ export interface FileRoutesByFullPath {
   '/rewards': typeof RewardsRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/sell': typeof SellRoute
+  '/seller-tiers': typeof SellerTiersRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/showoff': typeof ShowoffRoute
@@ -1463,6 +1470,7 @@ export interface FileRoutesByTo {
   '/rewards': typeof RewardsRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/sell': typeof SellRoute
+  '/seller-tiers': typeof SellerTiersRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/showoff': typeof ShowoffRoute
@@ -1662,6 +1670,7 @@ export interface FileRoutesById {
   '/rewards': typeof RewardsRoute
   '/saved-searches': typeof SavedSearchesRoute
   '/sell': typeof SellRoute
+  '/seller-tiers': typeof SellerTiersRoute
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/showoff': typeof ShowoffRoute
@@ -1863,6 +1872,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/saved-searches'
     | '/sell'
+    | '/seller-tiers'
     | '/settings'
     | '/shop'
     | '/showoff'
@@ -2061,6 +2071,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/saved-searches'
     | '/sell'
+    | '/seller-tiers'
     | '/settings'
     | '/shop'
     | '/showoff'
@@ -2259,6 +2270,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/saved-searches'
     | '/sell'
+    | '/seller-tiers'
     | '/settings'
     | '/shop'
     | '/showoff'
@@ -2459,6 +2471,7 @@ export interface RootRouteChildren {
   RewardsRoute: typeof RewardsRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
   SellRoute: typeof SellRoute
+  SellerTiersRoute: typeof SellerTiersRoute
   SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
   ShowoffRoute: typeof ShowoffRoute
@@ -2867,6 +2880,13 @@ declare module '@tanstack/react-router' {
       path: '/sell'
       fullPath: '/sell'
       preLoaderRoute: typeof SellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/seller-tiers': {
+      id: '/seller-tiers'
+      path: '/seller-tiers'
+      fullPath: '/seller-tiers'
+      preLoaderRoute: typeof SellerTiersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -4118,6 +4138,7 @@ const rootRouteChildren: RootRouteChildren = {
   RewardsRoute: RewardsRoute,
   SavedSearchesRoute: SavedSearchesRoute,
   SellRoute: SellRoute,
+  SellerTiersRoute: SellerTiersRoute,
   SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
   ShowoffRoute: ShowoffRoute,

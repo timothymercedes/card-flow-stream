@@ -44,6 +44,7 @@ import { SHIPPING_DIVISION_LABEL, type ShippingRevenueReport } from "@/lib/shipp
 import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDashboard";
 import { BuyerFeeNameCard } from "@/components/finance/BuyerFeeNameCard";
 import { ProcessingReserveCard } from "@/components/finance/ProcessingReserveCard";
+import { SellerPricingCard } from "@/components/finance/SellerPricingCard";
 
 
 export const Route = createFileRoute("/admin_/finance")({
@@ -314,7 +315,7 @@ function OwnerFinanceDashboard() {
           <PayoutsTab platform={platformPayouts.data?.rows ?? []} personal={personalPayouts.data?.rows ?? []} />
         )}
         {financeErrors.length === 0 && tab === "streams" && <StreamsTab rows={streams.data?.rows ?? []} loading={streams.isLoading} />}
-        {financeErrors.length === 0 && tab === "sellers" && <SellersTab rows={sellers.data?.rows ?? []} loading={sellers.isLoading} />}
+        {financeErrors.length === 0 && tab === "sellers" && <div className="mt-4 space-y-4"><SellerPricingCard /><SellersTab rows={sellers.data?.rows ?? []} loading={sellers.isLoading} /></div>}
         {financeErrors.length === 0 && tab === "shipping" && <ShippingTab overview={overview.data} />}
         {financeErrors.length === 0 && tab === "refunds" && <RefundsTab ledger={ledger.data?.rows ?? []} overview={overview.data} />}
         {financeErrors.length === 0 && tab === "transactions" && (
