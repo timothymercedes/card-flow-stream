@@ -2447,5 +2447,19 @@
   "Accepted by the carrier": "配送業者が引き受け済み",
   "Out for delivery": "配達中",
   "Marked delivered (not confirmed by the carrier)": "配達済みとして記録（配送業者の確認なし）",
-  "Delivery problem reported by the carrier": "配送業者から配達の問題が報告されました"
+  "Delivery problem reported by the carrier": "配送業者から配達の問題が報告されました",
+  "Seller commission — Marketplace and Live Auction sales": "出品者手数料 — マーケットプレイスとライブオークションの販売",
+  "{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.": "毎週、対象売上の最初の{{tier}}までは{{base}}、それを超える売上には{{upper}}。週は月曜から日曜（米国東部時間）です。月間の基準額はありません。",
+  "First-time seller promotion": "新規出品者プロモーション",
+  "{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.": "最初の{{days}}日間、または対象売上が{{cap}}に達するまで（いずれか早い方）手数料{{rate}}。その後は通常の週次手数料が自動的に適用されます。確認済みの個人または事業者ごとに1回、当社チームが登録した出品者が対象です。",
+  "Buyer platform fee": "購入者のプラットフォーム手数料",
+  "None on Marketplace purchases and none on Live Auction purchases.": "マーケットプレイスの購入にも、ライブオークションの購入にもかかりません。",
+  "Card processing — Marketplace": "カード決済手数料 — マーケットプレイス",
+  "The buyer pays the applicable card processing fee, shown before payment.": "購入者が該当するカード決済手数料を支払います。支払い前に表示されます。",
+  "Card processing — Live Auctions": "カード決済手数料 — ライブオークション",
+  "The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.": "購入者は1つの配信での最初の{{count}}回の支払いについてカード決済手数料を支払います。同じ配信でのその購入者の{{next}}回目の支払いからは、出品者が負担します。",
+  "Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.": "購入者の配送先住所（州・郡・市・特別区の税を含む）に基づいて自動計算され、現地受け取りの場合は受け取り場所に基づきます。購入者の合計に加算され、支払い前に表示され、あなたの収益や手数料には含まれません。",
+  "Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.": "送料は支払い前に購入者に表示されます。カード単品は低額の定額、その他の商品は配送先に応じた実際の荷物料金で発送され、送料無料にすることもできます。梱包や出品内容が原因でラベル代が購入者への請求額を上回った場合、その差額はその注文の収益から差し引かれます。",
+  "PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.": "PB Store と PB Bazaar は PullBid Live 自身の小売部門であり、出品者手数料およびこれらの料金は適用されません。",
+  "Fee schedule version {{version}}.": "料金表バージョン {{version}}。"
 }

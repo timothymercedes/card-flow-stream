@@ -1,3 +1,4 @@
+import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { blobToDataUrl } from '@/lib/reelPoster';
 import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -710,7 +711,7 @@ function AccountProfile() {
 
         <h2>6. Fees & Payouts</h2>
         <ul>
-          <li>The Platform deducts a commission (default 5%) from each completed sale. Stripe processing fees also apply.</li>
+          <li>The Platform deducts a commission from each completed sale: {feePct(S.commission.baseRate)} on your first {feeUsd(S.commission.weeklyTierCents)} of sales each week and {feePct(S.commission.upperRate)} above that. Card processing fees also apply.</li>
           <li>Payouts go to your connected Stripe account on the standard schedule.</li>
           <li>Payouts may be held pending dispute resolution or suspected fraud.</li>
         </ul>

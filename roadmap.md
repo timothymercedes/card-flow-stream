@@ -1389,13 +1389,22 @@ The full profile/community corrections and private-calling roadmap remain author
 
 ## Dec 17 2026 — Sales tax compliance (in progress)
 - [x] Every shipped purchase asks Stripe Tax for the delivery address; flat state table removed
-- [ ] Owner Tax Center: jurisdictions, taxable/untaxed sales, refunds, liability, registrations, downloads
-- [ ] Evidence per sales channel + PB-001002 and historical audit report
+- [x] Owner Tax Center: jurisdictions, taxable/untaxed sales, refunds, liability, registrations, downloads (not yet seen signed in as the Owner)
+- [x] PB-001002 and historical audit report (docs/verification/sales-tax-compliance-2026-12-17.md)
+- [ ] Paid end-to-end test per sales channel showing tax collected, recorded and reconciled
 - [ ] Waits on Owner approval: storage for per-county/city tax lines and recording each sale in Stripe's tax reports
 - [ ] Waits on Owner/accountant: state registrations in Stripe, product tax codes per department
 
 ## Dec 17 2026 — Seller Fees and pricing policy audit (queued after sales tax)
-- [ ] Side-by-side report: displayed rates vs backend rates vs latest approved rates
-- [ ] Seller Fees page: remove 2% Live buyer fee, processing policy, first-time seller promotion, PB Store naming, tax and shipping explanation
-- [ ] Platform-wide sweep of outdated pricing text (FAQ, help, terms, onboarding, checkout, Seller Hub, receipts, banners)
-- [ ] One version-controlled source of approved fee rules used by pages and payment calculations
+- [x] Side-by-side report (docs/verification/seller-fees-audit-2026-12-17.md)
+- [x] Seller Fees page and legal pages corrected; 2% Live buyer fee removed from pages and calculation
+- [ ] Line-by-line sweep of translated help/FAQ text, onboarding, receipts and banners (page files already guarded by a test)
+- [ ] Waits on Owner: Live processing rule (first 3 vs the Dec 12 no-counter rule), PB Store rename everywhere, promotion counted on delivered sales
+- [x] One versioned approved fee schedule used by pages and payment calculations (src/lib/approvedFeeSchedule.ts)
+
+## Dec 17 2026 — State-by-state tax obligations (Owner answer 14:02 UTC)
+- [ ] Per-state register (50 states, DC, territories): registered / registration required but incomplete / no obligation (with recorded reason) / unknown — needs a database change and Owner approval
+- [ ] Checkout rule per state: registered = collect; required-incomplete = block + alert Owner; no obligation = allow, $0, reason recorded; unknown or failure = block (today every unregistered state is treated as unknown and blocked)
+- [ ] Economic nexus monitoring: sales and transaction totals by state against Owner/accountant-confirmed thresholds, alert before registration is needed
+- [ ] Stripe registration sync into the Tax Center; filing deadlines and remitted amounts recorded by the Owner
+- [ ] Per-county/city/district amounts stored per order (prepared package release-candidates/tax-stage3)

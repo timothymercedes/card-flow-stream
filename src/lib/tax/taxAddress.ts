@@ -25,7 +25,10 @@ export function stateCode(v: unknown): string | null {
 }
 
 export function taxAddress(order: OrderShipTo | null | undefined, saved: SavedAddress | null | undefined): TaxAddress {
-  const fromOrder = !!order && !!t(order.ship_zip) && !!t(order.ship_state);
+  // A US ship-to needs its state and ZIP; a ship-to in another country is used as soon as the country is named.
+  const orderCountry = t(order?.ship_country).toUpperCase();
+  const abroad = !!orderCountry && !["US", "USA", "UNITED STATES"].includes(orderCountry);
+  const fromOrder = !!order && (abroad || (!!t(order.ship_zip) && !!t(order.ship_state)));
   const rawCountry = ((fromOrder ? t(order.ship_country) : t(saved?.address_country)) || "US").toUpperCase();
   const country = rawCountry === "USA" || rawCountry === "UNITED STATES" ? "US" : rawCountry;
   const pick = (a: unknown, b: unknown) => t(fromOrder ? a : b) || null;

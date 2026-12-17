@@ -2417,5 +2417,19 @@
   "Accepted by the carrier": "Vom Versanddienstleister angenommen",
   "Out for delivery": "In Zustellung",
   "Marked delivered (not confirmed by the carrier)": "Als zugestellt markiert (nicht vom Versanddienstleister bestätigt)",
-  "Delivery problem reported by the carrier": "Vom Versanddienstleister gemeldetes Zustellproblem"
+  "Delivery problem reported by the carrier": "Vom Versanddienstleister gemeldetes Zustellproblem",
+  "Seller commission — Marketplace and Live Auction sales": "Verkäuferprovision – Marketplace- und Live-Auktionsverkäufe",
+  "{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.": "{{base}} auf deine ersten {{tier}} an berechtigten Verkäufen pro Woche, {{upper}} auf Verkäufe darüber. Wochen laufen von Montag bis Sonntag, Eastern Time. Es gibt keine monatliche Schwelle.",
+  "First-time seller promotion": "Aktion für neue Verkäufer",
+  "{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.": "{{rate}} Provision in deinen ersten {{days}} Tagen oder bis {{cap}} an berechtigten Verkäufen, je nachdem, was zuerst eintritt. Danach gilt automatisch die normale Wochenprovision. Einmal pro verifizierter Person oder Firma, für Verkäufer, die unser Team angemeldet hat.",
+  "Buyer platform fee": "Plattformgebühr für Käufer",
+  "None on Marketplace purchases and none on Live Auction purchases.": "Keine bei Marketplace-Käufen und keine bei Käufen in Live-Auktionen.",
+  "Card processing — Marketplace": "Kartenabwicklung – Marketplace",
+  "The buyer pays the applicable card processing fee, shown before payment.": "Der Käufer zahlt die anfallende Kartenabwicklungsgebühr, die vor der Zahlung angezeigt wird.",
+  "Card processing — Live Auctions": "Kartenabwicklung – Live-Auktionen",
+  "The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.": "Der Käufer zahlt die Kartenabwicklung bei seinen ersten {{count}} Zahlungen in einer Show. Ab der {{next}} Zahlung dieses Käufers in derselben Show zahlt sie der Verkäufer.",
+  "Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.": "Wird automatisch für die Lieferadresse des Käufers berechnet, einschließlich Steuern von Bundesstaat, County, Stadt und Sonderbezirken, und bei Lokaler Abholung für den Abholort. Sie wird zum Gesamtbetrag des Käufers addiert, vor der Zahlung angezeigt und ist nie Teil deiner Einnahmen oder der Provision.",
+  "Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.": "Der Versand wird dem Käufer vor der Zahlung angezeigt. Einzelkarten werden zu einem niedrigen Festpreis versendet, andere Artikel zu echten Pakettarifen für das Ziel, und du kannst kostenlosen Versand anbieten. Kostet ein Etikett wegen deiner Verpackung oder Angebotsangaben mehr, als dem Käufer berechnet wurde, wird die Differenz von den Einnahmen dieser Bestellung abgezogen.",
+  "PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.": "PB Store und PB Bazaar sind die eigenen Einzelhandelsbereiche von PullBid Live; Verkäuferprovisionen und diese Gebühren gelten dort nicht.",
+  "Fee schedule version {{version}}.": "Version der Gebührenübersicht {{version}}."
 }

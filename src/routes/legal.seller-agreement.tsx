@@ -1,3 +1,4 @@
+import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
@@ -58,8 +59,8 @@ function Seller() {
 
       <h2>6. Fees & Payouts</h2>
       <ul>
-        <li><strong>Commission:</strong> 5% on the first $500 you sell in a week and 8% on sales above $500. The week starts Monday at 12:00 am Eastern Time.</li>
-        <li><strong>Card processing in live shows:</strong> the buyer pays card processing on their first 5 paid transactions in a stream; from the buyer's 6th transaction in that stream, you absorb it. On Marketplace the buyer pays card processing.</li>
+        <li><strong>Commission:</strong> {feePct(S.commission.baseRate)} on the first {feeUsd(S.commission.weeklyTierCents)} you sell in a week and {feePct(S.commission.upperRate)} on sales above {feeUsd(S.commission.weeklyTierCents)}. The week starts Monday at 12:00 am Eastern Time.</li>
+        <li><strong>Card processing in live shows:</strong> the buyer pays card processing on their first {S.cardProcessing.liveBuyerPaidPaymentsPerShow} paid transactions in a show; from the buyer's {feeOrdinal(S.cardProcessing.liveBuyerPaidPaymentsPerShow + 1)} transaction in that show, you absorb it. Buyers pay no platform fee in live shows. On Marketplace the buyer pays card processing.</li>
         <li><strong>Payout levels:</strong> the share of each delivered order's earnings that you can withdraw depends on your lifetime delivered orders: <strong>10%</strong> with 0–49 deliveries, <strong>30%</strong> at 50, <strong>70%</strong> at 75, and <strong>95%</strong> at 100 or more. When you reach a higher level, the higher share applies to your delivered orders. The remaining <strong>5% stays reserved</strong>. There is no time-based release.</li>
         <li><strong>Release timing:</strong> earnings for a tracked order release 4 hours after the carrier confirms delivery. For an untracked envelope order under $20, they release when the buyer confirms receipt or 14 days after you mark it mailed with no problem reported, whichever comes first.</li>
         <li>Earnings do not release while a dispute, fraud review, chargeback, refund, or staff hold is open.</li>

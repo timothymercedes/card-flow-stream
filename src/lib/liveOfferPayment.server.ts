@@ -6,7 +6,7 @@
  */
 import { calculateFees } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
-import { taxAddress } from "@/lib/tax/taxAddress";
+import { taxAddress, type OrderShipTo } from "@/lib/tax/taxAddress";
 import { livePlatformFeeCents, liveProcessingMode } from "@/lib/feePolicy";
 import { liveTransactionIndex } from "@/lib/feePolicy.server";
 import { LIVE_FEE_RULES_RELEASE_SETTING, feeRulesReleased, liveFeeRules } from "@/lib/processingPolicy";
@@ -54,6 +54,8 @@ export async function quoteLivePayment(admin: any, p: {
   shippingCents?: number | null;
   /** Card type decides whether the buyer may be asked to pay processing under the released rules. */
   cardFunding?: string | null;
+  /** The won order's own delivery address, when an order exists; tax follows it. Without one, the saved address is used. */
+  shipTo?: OrderShipTo | null;
   /** A price preview while bidding. Never set for a charge: a charge stops when tax cannot be worked out. */
   preview?: boolean;
 }): Promise<LivePaymentQuote> {
@@ -75,7 +77,7 @@ export async function quoteLivePayment(admin: any, p: {
     legacy: { platformFeeCents: livePlatformFeeCents, mode: liveProcessingMode },
   });
   let taxPending = false;
-  const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(null, buyer as any), sellerId: p.sellerId }).catch((e) => {
+  const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(p.shipTo ?? null, buyer as any), sellerId: p.sellerId }).catch((e) => {
     if (!p.preview) throw e;
     taxPending = true;
     return { taxCents: 0, taxableSubtotalCents: itemCents + shippingCents, taxRateBps: 0, jurisdiction: null, provider: "none" as const, country: buyerCountry, state: buyerState };

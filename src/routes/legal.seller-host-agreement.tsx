@@ -1,3 +1,4 @@
+import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
@@ -74,8 +75,8 @@ function SellerHostAgreement() {
 
       <h2>7. Payouts, Chargebacks & Disputes</h2>
       <ul>
-        <li><strong>Live buyer fees:</strong> buyers pay a 2% platform fee, capped at $5.00 per transaction, on their first 5 paid transactions in your stream, and pay card processing on those transactions. From a buyer's 6th transaction in the stream there is no buyer platform fee and you absorb card processing.</li>
-        <li><strong>Commission:</strong> 5% on the first $500 you sell in a week and 8% above $500 (week starts Monday 12:00 am Eastern Time).</li>
+        <li><strong>Live buyer fees:</strong> buyers pay no platform fee in live shows. A buyer pays card processing on their first {S.cardProcessing.liveBuyerPaidPaymentsPerShow} paid transactions in your show; from that buyer's {feeOrdinal(S.cardProcessing.liveBuyerPaidPaymentsPerShow + 1)} transaction in the show you absorb card processing.</li>
+        <li><strong>Commission:</strong> {feePct(S.commission.baseRate)} on the first {feeUsd(S.commission.weeklyTierCents)} you sell in a week and {feePct(S.commission.upperRate)} above {feeUsd(S.commission.weeklyTierCents)} (week starts Monday 12:00 am Eastern Time).</li>
         <li><strong>Payout levels:</strong> 10% of each delivered order's earnings is available with 0–49 lifetime deliveries, 30% at 50, 70% at 75, and 95% at 100 or more. The remaining 5% stays reserved. There is no time-based release. See the Seller Agreement for release timing.</li>
         <li>Payouts are sent through your connected payout account.</li>
         <li>Payouts may be held during open disputes, chargebacks, or suspected fraud.</li>

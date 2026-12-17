@@ -2422,5 +2422,19 @@
   "Accepted by the carrier": "Aceptado por el transportista",
   "Out for delivery": "En reparto",
   "Marked delivered (not confirmed by the carrier)": "Marcado como entregado (sin confirmación del transportista)",
-  "Delivery problem reported by the carrier": "Problema de entrega informado por el transportista"
+  "Delivery problem reported by the carrier": "Problema de entrega informado por el transportista",
+  "Seller commission — Marketplace and Live Auction sales": "Comisión del vendedor: ventas de Marketplace y Subastas en Vivo",
+  "{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.": "{{base}} sobre tus primeros {{tier}} de ventas elegibles cada semana, {{upper}} sobre las ventas por encima de esa cifra. Las semanas van de lunes a domingo, hora del Este. No hay umbral mensual.",
+  "First-time seller promotion": "Promoción para vendedores nuevos",
+  "{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.": "Comisión del {{rate}} durante tus primeros {{days}} días o hasta {{cap}} en ventas elegibles, lo que ocurra primero. Después se aplica automáticamente la comisión semanal estándar. Una por persona o empresa verificada, para vendedores inscritos por nuestro equipo.",
+  "Buyer platform fee": "Tarifa de plataforma para compradores",
+  "None on Marketplace purchases and none on Live Auction purchases.": "Ninguna en compras de Marketplace y ninguna en compras de Subastas en Vivo.",
+  "Card processing — Marketplace": "Procesamiento de tarjeta: Marketplace",
+  "The buyer pays the applicable card processing fee, shown before payment.": "El comprador paga la tarifa de procesamiento de tarjeta aplicable, que se muestra antes del pago.",
+  "Card processing — Live Auctions": "Procesamiento de tarjeta: Subastas en Vivo",
+  "The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.": "El comprador paga el procesamiento de tarjeta en sus primeros {{count}} pagos de un show. A partir del {{next}} pago de ese comprador en el mismo show, lo paga el vendedor.",
+  "Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.": "Se calcula automáticamente para la dirección de entrega del comprador, incluidos los impuestos estatales, del condado, de la ciudad y de distritos especiales, y para el lugar de recogida en Recogida Local. Se añade al total del comprador, se muestra antes del pago y nunca forma parte de tus ganancias ni de la comisión.",
+  "Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.": "El envío se muestra al comprador antes del pago. Las cartas sueltas se envían a un precio fijo bajo, los demás artículos a tarifas reales de paquetería según el destino, y puedes ofrecer envío gratis. Si una etiqueta cuesta más de lo cobrado al comprador por tu embalaje o los datos del anuncio, la diferencia se descuenta de las ganancias de ese pedido.",
+  "PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.": "PB Store y PB Bazaar son las divisiones minoristas propias de PullBid Live; las comisiones de vendedor y estas tarifas no se les aplican.",
+  "Fee schedule version {{version}}.": "Versión de la tabla de tarifas {{version}}."
 }

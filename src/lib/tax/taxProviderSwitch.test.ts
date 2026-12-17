@@ -44,6 +44,10 @@ describe("the address tax is worked out for", () => {
     expect(taxAddress(null, { address_state: "District of Columbia", address_zip: "20001" }).buyerState).toBe("DC");
     expect(taxAddress(null, { address_state: "Atlantis", address_zip: "20001" }).buyerState).toBe("ATLANTIS");
   });
+  it("an order shipped abroad is never taxed at the buyer's saved US address", () => {
+    expect(taxAddress({ ship_country: "GB", ship_state: "", ship_zip: "" }, saved)).toMatchObject({ buyerCountry: "GB", buyerState: null });
+    expect(taxAddress({ ship_country: "US", ship_state: "", ship_zip: "" }, saved)).toMatchObject({ buyerCountry: "US", buyerState: "NY", buyerPostalCode: "12207" });
+  });
   it("any change to the address asks for the tax again", () => {
     expect(taxAddressStamp(saved)).not.toBe(taxAddressStamp({ ...saved, address_line1: "2 Home St" }));
     expect(taxAddressStamp(saved)).not.toBe(taxAddressStamp({ ...saved, address_city: "Troy" }));

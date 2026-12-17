@@ -33,13 +33,13 @@ describe("buyer processing policy", () => {
     expect(f.sellerNet).toBe(9_500);
     expect(f.buyerTotal).toBe(Math.ceil((10_000 + 30) / (1 - 0.029)));
   });
-  it("Live 2% platform fee capped at $5 on transactions 1-5, $0 from 6", () => {
-    expect(livePlatformFeeCents(1, 10_000)).toBe(200);
-    expect(livePlatformFeeCents(5, 100_000)).toBe(500);
+  it("Live has no buyer platform fee on any transaction", () => {
+    expect(livePlatformFeeCents(1, 10_000)).toBe(0);
+    expect(livePlatformFeeCents(3, 100_000)).toBe(0);
     expect(livePlatformFeeCents(6, 10_000)).toBe(0);
   });
-  it("Live processing: buyer pays 1-5, seller absorbs from 6", () => {
-    expect([1, 5, 6, 7].map(liveProcessingMode)).toEqual(["buyer", "buyer", "seller_absorbed", "seller_absorbed"]);
+  it("Live processing: buyer pays 1-3, seller absorbs from 4", () => {
+    expect([1, 3, 4, 7].map(liveProcessingMode)).toEqual(["buyer", "buyer", "seller_absorbed", "seller_absorbed"]);
     const sixth = calculateFees(10_000, { platformFeeCentsOverride: livePlatformFeeCents(6, 10_000), feeSplitMode: liveProcessingMode(6), commissionCentsOverride: 0 });
     expect(sixth.buyerProcessingFee).toBe(0);
     expect(sixth.platformFee).toBe(0);

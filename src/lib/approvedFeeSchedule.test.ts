@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { APPROVED_FEE_SCHEDULE as S, FEE_SCHEDULE_HISTORY, FEE_SCHEDULE_VERSION } from "./approvedFeeSchedule";
+import { livePlatformFeeCents, liveProcessingMode, marketplaceBuyerPlatformFeeCents, tieredCommissionCents, vipCreditCents } from "./feePolicy";
+import { marketplaceProcessingMode } from "./processingPolicy";
+
+describe("approved fee schedule: what members read is what the payment calculations do", () => {
+  it("Marketplace and Live Auctions have no buyer platform fee", () => {
+    expect(S.buyerPlatformFee).toEqual({ marketplaceCents: 0, liveRate: 0 });
+    for (const cents of [100, 2_000, 25_000, 1_000_000]) {
+      expect(marketplaceBuyerPlatformFeeCents(cents)).toBe(0);
+      for (const payment of [1, 3, 4, 9]) expect(livePlatformFeeCents(payment, cents)).toBe(0);
+    }
+  });
+  it("Live: the buyer pays card processing on the first three payments in a show, the seller from the fourth", () => {
+    expect(S.cardProcessing.liveBuyerPaidPaymentsPerShow).toBe(3);
+    expect([1, 2, 3, 4, 5].map(liveProcessingMode)).toEqual(["buyer", "buyer", "buyer", "seller_absorbed", "seller_absorbed"]);
+  });
+  it("Marketplace: the buyer pays card processing on real payments", () => {
+    expect(S.cardProcessing.marketplacePaidBy).toBe("buyer");
+    expect(marketplaceProcessingMode("live", undefined)).toBe("buyer");
+  });
+  it("commission is 5% on the first $500 of the week and 8% above", () => {
+    expect(S.commission).toEqual({ baseRate: 0.05, weeklyTierCents: 50_000, upperRate: 0.08 });
+    expect(tieredCommissionCents(0, 50_000)).toBe(2_500);
+    expect(tieredCommissionCents(50_000, 10_000)).toBe(800);
+    expect(tieredCommissionCents(45_000, 10_000)).toBe(250 + 400);
+  });
+  it("VIP review starts at $6,500 of weekly delivered sales and credits back to a flat 5%", () => {
+    expect(S.vipReview).toEqual({ weeklyDeliveredCents: 650_000, approvedRate: 0.05 });
+    expect(vipCreditCents(649_999)).toBe(0);
+    expect(vipCreditCents(650_000)).toBe(2_500 + 48_000 - 32_500);
+  });
+  it("first-time seller promotion is 3% for 14 days or $3,000, whichever comes first", () => {
+    expect(S.firstTimeSeller).toEqual({ rate: 0.03, days: 14, capCents: 300_000 });
+  });
+  it("the current version is the newest history line", () => {
+    expect(FEE_SCHEDULE_HISTORY.at(-1)?.version).toBe(FEE_SCHEDULE_VERSION);
+  });
+  it("no page carries the removed Live buyer fee or the old five-payment rule", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.tsx$/.test(e.name)) files.push(p); } };
+    walk("src/routes"); walk("src/components");
+    const stale = files.filter((f) => /2% platform fee|first 5 paid transactions|6th transaction|transactions 1–5/.test(readFileSync(f, "utf8")));
+    expect(stale).toEqual([]);
+  });
+});

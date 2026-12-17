@@ -2455,5 +2455,19 @@
   "Accepted by the carrier": "Pris en charge par le transporteur",
   "Out for delivery": "En cours de livraison",
   "Marked delivered (not confirmed by the carrier)": "Marqué comme livré (non confirmé par le transporteur)",
-  "Delivery problem reported by the carrier": "Problème de livraison signalé par le transporteur"
+  "Delivery problem reported by the carrier": "Problème de livraison signalé par le transporteur",
+  "Seller commission — Marketplace and Live Auction sales": "Commission vendeur — ventes Marketplace et Enchères en direct",
+  "{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.": "{{base}} sur vos premiers {{tier}} de ventes éligibles chaque semaine, {{upper}} sur les ventes au-delà. Les semaines vont du lundi au dimanche, heure de l'Est. Il n'y a pas de seuil mensuel.",
+  "First-time seller promotion": "Promotion pour les nouveaux vendeurs",
+  "{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.": "Commission de {{rate}} pendant vos {{days}} premiers jours ou jusqu'à {{cap}} de ventes éligibles, selon la première éventualité. Ensuite, la commission hebdomadaire standard s'applique automatiquement. Une par personne ou entreprise vérifiée, pour les vendeurs inscrits par notre équipe.",
+  "Buyer platform fee": "Frais de plateforme acheteur",
+  "None on Marketplace purchases and none on Live Auction purchases.": "Aucun sur les achats Marketplace et aucun sur les achats en Enchères en direct.",
+  "Card processing — Marketplace": "Traitement par carte — Marketplace",
+  "The buyer pays the applicable card processing fee, shown before payment.": "L'acheteur paie les frais de traitement par carte applicables, affichés avant le paiement.",
+  "Card processing — Live Auctions": "Traitement par carte — Enchères en direct",
+  "The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.": "L'acheteur paie le traitement par carte sur ses {{count}} premiers paiements d'un show. À partir du {{next}} paiement de cet acheteur dans le même show, c'est le vendeur qui le paie.",
+  "Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.": "Calculée automatiquement pour l'adresse de livraison de l'acheteur, y compris les taxes de l'État, du comté, de la ville et des districts spéciaux, et pour le lieu de retrait en Retrait local. Elle s'ajoute au total de l'acheteur, est affichée avant le paiement et ne fait jamais partie de vos gains ni de la commission.",
+  "Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.": "La livraison est affichée à l'acheteur avant le paiement. Les cartes à l'unité sont expédiées à un petit prix fixe, les autres articles aux tarifs colis réels pour la destination, et vous pouvez offrir la livraison. Si une étiquette coûte plus que le montant facturé à l'acheteur à cause de votre emballage ou des détails de l'annonce, la différence est déduite des gains de cette commande.",
+  "PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.": "PB Store et PB Bazaar sont les divisions de vente au détail de PullBid Live ; les commissions vendeur et ces frais ne s'y appliquent pas.",
+  "Fee schedule version {{version}}.": "Version du barème des frais {{version}}."
 }

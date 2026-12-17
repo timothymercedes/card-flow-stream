@@ -2813,5 +2813,19 @@
   "Accepted by the carrier": "承运商已揽收",
   "Out for delivery": "派送中",
   "Marked delivered (not confirmed by the carrier)": "已标记为送达（承运商未确认）",
-  "Delivery problem reported by the carrier": "承运商报告了配送问题"
+  "Delivery problem reported by the carrier": "承运商报告了配送问题",
+  "Seller commission — Marketplace and Live Auction sales": "卖家佣金 — 市场和直播拍卖销售",
+  "{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.": "每周符合条件的销售额中，前{{tier}}收取{{base}}，超出部分收取{{upper}}。每周从周一到周日（美国东部时间）。没有月度门槛。",
+  "First-time seller promotion": "新卖家优惠",
+  "{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.": "前{{days}}天或符合条件的销售额达到{{cap}}之前（以先到者为准），佣金为{{rate}}。之后自动适用标准每周佣金。每位经过验证的个人或企业限一次，适用于由我们团队登记的卖家。",
+  "Buyer platform fee": "买家平台费",
+  "None on Marketplace purchases and none on Live Auction purchases.": "市场购买和直播拍卖购买均不收取。",
+  "Card processing — Marketplace": "刷卡手续费 — 市场",
+  "The buyer pays the applicable card processing fee, shown before payment.": "买家支付适用的刷卡手续费，付款前会显示。",
+  "Card processing — Live Auctions": "刷卡手续费 — 直播拍卖",
+  "The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.": "买家在一场直播中的前{{count}}笔付款需支付刷卡手续费。该买家在同一场直播中的{{next}}笔付款起，由卖家支付。",
+  "Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.": "根据买家的收货地址自动计算，包括州、县、市和特别区税；本地自提则按自提地点计算。税款加到买家的总额中，付款前显示，绝不计入您的收入或佣金。",
+  "Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.": "运费在付款前向买家显示。单张卡牌按较低的固定价格寄送，其他商品按目的地的实际包裹费率寄送，您也可以提供免运费。如果因您的包装或商品信息导致运单费用高于向买家收取的金额，差额将从该订单的收入中扣除。",
+  "PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.": "PB Store 和 PB Bazaar 是 PullBid Live 自营的零售部门；卖家佣金和这些费用不适用于它们。",
+  "Fee schedule version {{version}}.": "费率表版本 {{version}}。"
 }

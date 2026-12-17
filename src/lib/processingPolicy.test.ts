@@ -11,9 +11,10 @@ describe("who pays card processing", () => {
     expect(marketplaceProcessingMode("live", "TRUE")).toBe("buyer");
     expect(marketplaceProcessingMode("live", "true")).toBe("seller_absorbed");
   });
-  it("Live before release keeps the earlier rule: 2% capped at $5 and buyer processing for payments 1 to 5", () => {
-    expect(liveFeeRules(1, 10_000, { released: false, legacy })).toMatchObject({ platformFeeCents: 200, mode: "buyer" });
-    expect(liveFeeRules(6, 10_000, { released: false, legacy })).toMatchObject({ platformFeeCents: 0, mode: "seller_absorbed" });
+  it("Live before release: no buyer platform fee, buyer processing for payments 1 to 3 and seller from the 4th", () => {
+    expect(liveFeeRules(1, 10_000, { released: false, legacy })).toMatchObject({ platformFeeCents: 0, mode: "buyer" });
+    expect(liveFeeRules(3, 10_000, { released: false, legacy })).toMatchObject({ platformFeeCents: 0, mode: "buyer" });
+    expect(liveFeeRules(4, 10_000, { released: false, legacy })).toMatchObject({ platformFeeCents: 0, mode: "seller_absorbed" });
   });
   it("Live Smart Checkout: no platform fee and no payment counter; a permitted credit card pays a capped processing line on every win", () => {
     const card = { funding: "credit", buyerCountry: "US", buyerState: "NY" };

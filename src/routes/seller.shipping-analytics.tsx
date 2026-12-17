@@ -1,3 +1,4 @@
+import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -84,7 +85,7 @@ function Page() {
               <li>After first scan, a 24h fraud-protection hold runs, then funds become <strong>Available</strong>.</li>
               <li>Delivery confirmation releases any remaining balance immediately.</li>
               <li>Refunds, disputes, and lost packages reverse eligibility automatically.</li>
-              <li>Platform 5% commission + Stripe processing fees are taken before payout.</li>
+              <li>Platform commission ({feePct(S.commission.baseRate)} on your first {feeUsd(S.commission.weeklyTierCents)} of sales each week, {feePct(S.commission.upperRate)} above) and any card processing you absorb are taken before payout.</li>
             </ul>
           </Card>
         </div>

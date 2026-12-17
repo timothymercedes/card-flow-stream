@@ -1,20 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE, LIVE_BUYER_PAID_TRANSACTIONS, LIVE_PLATFORM_FEE_CAP_CENTS, LIVE_PLATFORM_FEE_RATE, MARKETPLACE_BUYER_FEE_CENTS, VIP_THRESHOLD_CENTS } from "@/lib/feePolicy";
+import { APPROVED_FEE_SCHEDULE as S, feeOrdinal, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
 import { CookieDetails } from "./CookieDetails";
 import { PAGE_ACTIONS, pageBlocks, type SiteContent } from "@/lib/siteContent";
 
-const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
-const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: cents % 100 ? 2 : 0 })}`;
 
 /** The seller fee schedule, read from the same rules checkout uses, so this page can never show a rate that is not charged. */
 function SellerFeeSchedule() {
   const rows: [string, string][] = [
-    [tx("Seller commission — Marketplace and Live sales"), tx("{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time.", { base: pct(COMMISSION_BASE_RATE), tier: usd(COMMISSION_TIER_CENTS), upper: pct(COMMISSION_UPPER_RATE) })],
-    [tx("VIP review"), tx("Weeks with {{amount}} or more in verified delivered sales are reviewed by our team; when approved, that week's commission is credited back to a flat {{base}}.", { amount: usd(VIP_THRESHOLD_CENTS), base: pct(COMMISSION_BASE_RATE) })],
-    [tx("Marketplace buyer platform fee"), MARKETPLACE_BUYER_FEE_CENTS === 0 ? tx("None.") : usd(MARKETPLACE_BUYER_FEE_CENTS)],
-    [tx("Live show buyer platform fee"), tx("{{rate}} of the purchase, never more than {{cap}}, on a buyer's first {{count}} payments in a show. No platform fee after that.", { rate: pct(LIVE_PLATFORM_FEE_RATE), cap: usd(LIVE_PLATFORM_FEE_CAP_CENTS), count: LIVE_BUYER_PAID_TRANSACTIONS })],
+    [tx("Seller commission — Marketplace and Live Auction sales"), tx("{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.", { base: feePct(S.commission.baseRate), tier: feeUsd(S.commission.weeklyTierCents), upper: feePct(S.commission.upperRate) })],
+    [tx("VIP review"), tx("Weeks with {{amount}} or more in verified delivered sales are reviewed by our team; when approved, that week's commission is credited back to a flat {{base}}.", { amount: feeUsd(S.vipReview.weeklyDeliveredCents), base: feePct(S.vipReview.approvedRate) })],
+    [tx("First-time seller promotion"), tx("{{rate}} commission for your first {{days}} days or until {{cap}} in eligible sales, whichever comes first. After that the standard weekly commission applies automatically. One per verified person or business, for sellers our team has enrolled.", { rate: feePct(S.firstTimeSeller.rate), days: S.firstTimeSeller.days, cap: feeUsd(S.firstTimeSeller.capCents) })],
+    [tx("Buyer platform fee"), tx("None on Marketplace purchases and none on Live Auction purchases.")],
+    [tx("Card processing — Marketplace"), tx("The buyer pays the applicable card processing fee, shown before payment.")],
+    [tx("Card processing — Live Auctions"), tx("The buyer pays card processing on their first {{count}} payments in a show. From that buyer's {{next}} payment in the same show, the seller pays it.", { count: S.cardProcessing.liveBuyerPaidPaymentsPerShow, next: feeOrdinal(S.cardProcessing.liveBuyerPaidPaymentsPerShow + 1) })],
+    [tx("Sales tax"), tx("Calculated automatically for the buyer's delivery address, including state, county, city and special district taxes, and for the pickup location on Local Pickup. It is added to the buyer's total, shown before payment, and is never part of your earnings or commission.")],
+    [tx("Shipping"), tx("Shipping is shown to the buyer before payment. Single cards ship at a low flat price, other items at real package rates for the destination, and you may offer free shipping. If a label costs more than the buyer was charged because of your packing or listing details, the difference comes out of that order's earnings.")],
   ];
   return (
     <section aria-label={tx("Current fee schedule")} className="rounded-xl border border-gold/30 bg-card p-4 sm:p-5" data-testid="seller-fee-schedule">
@@ -22,7 +24,7 @@ function SellerFeeSchedule() {
       <dl className="mt-3 divide-y divide-border">
         {rows.map(([name, detail]) => <div key={name} className="grid gap-1 py-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:gap-4"><dt className="text-sm font-semibold">{name}</dt><dd className="text-sm text-muted-foreground">{detail}</dd></div>)}
       </dl>
-      <p className="mt-3 text-xs text-muted-foreground">{tx("Card processing, shipping and sales tax are shown at checkout. PB Bazaar and PB Hub are company retail and follow their own pricing. Promotional rates apply only to sellers our team has enrolled.")}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{tx("PB Store and PB Bazaar are PullBid Live's own company retail divisions; seller commissions and these fees do not apply to them.")} {tx("Fee schedule version {{version}}.", { version: S.version })}</p>
     </section>
   );
 }

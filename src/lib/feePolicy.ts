@@ -6,13 +6,14 @@ export const COMMISSION_TIER_CENTS = 50_000; // $500
 export const COMMISSION_BASE_RATE = 0.05;
 export const COMMISSION_UPPER_RATE = 0.08;
 export const VIP_THRESHOLD_CENTS = 650_000; // $6,500
-export const LIVE_BUYER_PAID_TRANSACTIONS = 5;
+/** Live: the buyer pays card processing on their first 3 paid transactions per show; the seller pays from the 4th (Owner, Dec 17 2026). */
+export const LIVE_BUYER_PAID_TRANSACTIONS = 3;
 /** Marketplace buyer platform fee: none. The owner removed the earlier flat checkout fee on Dec 7 2026 and it must not return. */
 export const MARKETPLACE_BUYER_FEE_CENTS = 0;
 export const MARKETPLACE_BUYER_FEE_MIN_SUBTOTAL_CENTS = 2_000; // $20.00 (merchandise only)
-/** Live: 2% buyer platform fee, capped $5 per transaction, on the buyer's first 5 paid transactions per stream. */
-export const LIVE_PLATFORM_FEE_RATE = 0.02;
-export const LIVE_PLATFORM_FEE_CAP_CENTS = 500;
+/** Live buyer platform fee: none. The owner removed the earlier 2% (max $5) fee on Dec 17 2026 and it must not return. */
+export const LIVE_PLATFORM_FEE_RATE = 0;
+export const LIVE_PLATFORM_FEE_CAP_CENTS = 0;
 
 /** Commission for one sale given the seller's prior eligible sales this week. */
 export function tieredCommissionCents(priorWeekCents: number, saleCents: number): number {
@@ -58,7 +59,7 @@ export function marketplaceBuyerPlatformFeeCents(merchandiseSubtotalCents: numbe
   return Math.round(merchandiseSubtotalCents) >= MARKETPLACE_BUYER_FEE_MIN_SUBTOTAL_CENTS ? MARKETPLACE_BUYER_FEE_CENTS : 0;
 }
 
-/** Live buyer platform fee for one paid transaction in a stream: 2% capped $5 for 1–5, $0 from 6. */
+/** Live buyer platform fee for one paid transaction in a stream: none (the rate is 0), kept as one function so every payment path asks the same rule. */
 export function livePlatformFeeCents(transactionIndex: number, merchandiseSubtotalCents: number): number {
   if (transactionIndex > LIVE_BUYER_PAID_TRANSACTIONS) return 0;
   const sub = Math.max(0, Math.round(merchandiseSubtotalCents));
@@ -74,7 +75,7 @@ export function apportionCents(totalCents: number, weights: number[]): number[] 
   return parts;
 }
 
-/** Live: transactions 1–5 in a stream are buyer-paid processing; 6+ seller absorbs. */
+/** Live: transactions 1–3 in a show are buyer-paid processing; from the 4th the seller absorbs. */
 export function liveProcessingMode(transactionIndex: number): "buyer" | "seller_absorbed" {
   return transactionIndex > LIVE_BUYER_PAID_TRANSACTIONS ? "seller_absorbed" : "buyer";
 }

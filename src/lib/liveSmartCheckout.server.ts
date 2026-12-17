@@ -136,7 +136,7 @@ async function newHold(stripe: any, p: { amount: number; applicationFee: number;
 /** Places (or raises) the hold for one won item. Never marks anything paid. */
 export async function authorizeWin(p: { orderId: string; userId: string; paymentMethodRowId?: string | null }): Promise<WinResult> {
   if (!sellerSalesOpenHere()) return { status: "failed", message: "Live sales are not open yet." };
-  const { data: order } = await db.from("orders").select("id,buyer_id,seller_id,title,amount,shipping_amount,status,payment_status,stream_id,stripe_payment_intent_id,commission_rate,payment_failure_count,quantity,ship_country").eq("id", p.orderId).maybeSingle();
+  const { data: order } = await db.from("orders").select("id,buyer_id,seller_id,title,amount,shipping_amount,status,payment_status,stream_id,stripe_payment_intent_id,commission_rate,payment_failure_count,quantity,ship_country,ship_address,ship_city,ship_state,ship_zip").eq("id", p.orderId).maybeSingle();
   if (!order || order.buyer_id !== p.userId || !order.stream_id) return { status: "failed", message: "Order not found" };
   if (order.payment_status === "paid") return { status: "authorized", paymentIntentId: order.stripe_payment_intent_id ?? "" };
   if (order.status === "cancelled" || ["cancelled", "refunded"].includes(order.payment_status || "")) return { status: "failed", message: "This win was cancelled; nothing will be charged." };
@@ -175,7 +175,7 @@ export async function authorizeWin(p: { orderId: string; userId: string; payment
       const funding = await stripe.paymentMethods.retrieve(card.stripe_payment_method_id).then((m) => m.card?.funding ?? null).catch(() => null);
       if (card.id !== session.payment_method_row) await db.from("live_checkout_sessions").update({ payment_method_row: card.id, card_funding: funding }).eq("id", session.id);
       const { quoteLivePayment } = await import("./liveOfferPayment.server");
-      const q = await quoteLivePayment(supabaseAdmin, { buyerId: p.userId, sellerId: order.seller_id, streamId: order.stream_id, itemCents, shippingCents, cardFunding: funding });
+      const q = await quoteLivePayment(supabaseAdmin, { buyerId: p.userId, sellerId: order.seller_id, streamId: order.stream_id, itemCents, shippingCents, cardFunding: funding, shipTo: order });
       const { allocateOrderCommissions } = await import("./feePolicy.server");
       const commissionCents = (await allocateOrderCommissions(supabaseAdmin, order.seller_id, [{ id: order.id, itemCents }], true)).get(order.id) ?? 0;
       const appFee = (x: { commission: number; sellerProc: number; proc: number; ship: number; tax: number }) => x.commission + x.sellerProc + x.proc + x.ship + x.tax;
@@ -341,7 +341,7 @@ export async function settleBatch(session: any, batch: any, why: string): Promis
   if (unresolvedError || unresolved === null || unresolved === undefined || unresolved > 0) throw new CheckoutPersistenceError(RECONCILING);
   const items: any[] = [];
   for (const it of (rows ?? []) as any[]) {
-    const { data: o, error: orderReadError } = await db.from("orders").select("id,status,payment_status,shipping_amount").eq("id", it.order_id).maybeSingle();
+    const { data: o, error: orderReadError } = await db.from("orders").select("id,status,payment_status,shipping_amount,ship_address,ship_city,ship_state,ship_zip,ship_country").eq("id", it.order_id).maybeSingle();
     if (orderReadError || !o) throw new CheckoutPersistenceError(RECONCILING);
     if (o.status === "cancelled" || ["cancelled", "refunded"].includes(o.payment_status || "")) {
       await db.from("live_checkout_items").update({ state: "released", updated_at: new Date().toISOString() }).eq("id", it.id);
