@@ -28,6 +28,7 @@ export const interactPersonalVisitor = createServerFn({ method: 'POST' })
     return s.visitorInteract(db, viewer, data.post_id, data.kind === 'react' ? { kind: 'react', value: !!data.value } : { kind: 'comment', content: data.content! });
   });
 
+// Staff Portal only (never called from an ordinary profile page).
 // Staff may open a private profile only after submitting a reason. The database decides (role, sign-in, reason) and
 // records the request, granted or refused, before anything is read; the access then lasts 30 minutes without activity.
 export const staffOpenPrivateProfile = createServerFn({ method: 'POST' })
@@ -44,6 +45,10 @@ export const staffOpenPrivateProfile = createServerFn({ method: 'POST' })
     if (!target) return closed;
     const { requestReadClient } = await import('./securityAccount.server');
     const { openStaffAccess } = await import('./staffAccess.server');
+    // Staff Portal rule: the personal staff access code must be unlocked in this sign-in before a private profile opens.
+    const caller = requestReadClient(request.headers.get('authorization') ?? '');
+    const code = await (caller as any).rpc('staff_code_unlocked');
+    if (code.error || code.data !== true) return { ...closed, unavailable: false as const, restricted: true, staff_gate: true, locked: true, denied: (await s.staffRoleOf(db, viewer)) ? 'staff_code_required' : 'not_staff' };
     const opened = await openStaffAccess(requestReadClient(request.headers.get('authorization') ?? '') as never, 'private_profile', target.user_id, `/@${target.username}`, data.reason);
     if (!opened.ok) return { ...closed, unavailable: false as const, restricted: true, staff_gate: true, locked: true, denied: opened.reason };
     const me = await db.from('profiles').select('username').eq('id', viewer).maybeSingle();

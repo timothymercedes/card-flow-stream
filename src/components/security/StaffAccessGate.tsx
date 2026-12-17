@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,18 @@ import { checkStaffAccessFn, endStaffAccessFn } from "@/lib/staffAccess.function
 import { STAFF_ACCESS_MINUTES, STAFF_ACCESS_MIN_REASON, accessEndedText, accessMinutesLeft, reasonLooksMeaningful } from "@/lib/staffAccess";
 
 export type StaffAccess = { session: string; expiresAt: string };
+
+/**
+ * The recorded access a Staff Portal screen is working under. It exists only inside that screen; ordinary pages never
+ * provide it, so their picture and video requests are those of a regular member.
+ */
+const StaffAccessSession = createContext<string | null>(null);
+export const StaffAccessSessionProvider = StaffAccessSession.Provider;
+/** Extra request header naming the access, or nothing outside the Staff Portal. */
+export function useStaffAccessHeaders(): Record<string, string> {
+  const session = useContext(StaffAccessSession);
+  return session ? { "X-Staff-Access": session } : {};
+}
 
 /**
  * Keeps one granted access honest: the server is asked every minute whether it is still open, and it is kept alive

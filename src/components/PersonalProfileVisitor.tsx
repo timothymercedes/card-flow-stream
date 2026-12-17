@@ -28,7 +28,7 @@ import { ProfileSections } from './ProfileSections';
 import { ProfileSharePanel } from './ProfileSharePanel';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
-import { StaffAccessBanner, StaffAccessForm, useStaffAccessKeepAlive, type StaffAccess } from './security/StaffAccessGate';
+import { StaffAccessBanner, StaffAccessForm, StaffAccessSessionProvider, useStaffAccessKeepAlive, type StaffAccess } from './security/StaffAccessGate';
 import { accessDeniedText, accessEndedText } from '@/lib/staffAccess';
 import { loadPersonalVisitor, interactPersonalVisitor, staffOpenPrivateProfile } from '@/lib/personalProfileVisitor.functions';
 import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
@@ -43,7 +43,15 @@ import { wallpaperCss } from '@/lib/pageWallpaper';
 import { WallpaperBackdrop } from './WallpaperBackdrop';
 
 const LABELS: Record<string, string> = { public: 'Public', followers: 'Followers', friends: 'Close friends', only_me: 'Only me' };
-export function PersonalProfileVisitor({ username }: { username: string }) {
+/**
+ * staffPortal: set only by the Staff Portal's member profile screen. Ordinary profile pages never set it, so a staff
+ * member browsing normally sees exactly what any member sees and is never offered the staff authorization form.
+ */
+export function PersonalProfileVisitor(props: { username: string; staffPortal?: boolean }) {
+  const [session, setSession] = useState<string | null>(null);
+  return <StaffAccessSessionProvider value={props.staffPortal ? session : null}><VisitorProfile {...props} onStaffSession={setSession} /></StaffAccessSessionProvider>;
+}
+function VisitorProfile({ username, staffPortal = false, onStaffSession }: { username: string; staffPortal?: boolean; onStaffSession: (session: string | null) => void }) {
   useTxLanguage();
   const { session } = useAuth();
   const viewer = session?.user.id;
@@ -53,6 +61,8 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   const [staffAccess, setStaffAccess] = useState<StaffAccess | null>(null);
   const [staffNote, setStaffNote] = useState<{ error?: string; ended?: string }>({});
   const [staffBusy, setStaffBusy] = useState(false);
+  const staffSession = staffPortal ? staffAccess?.session ?? null : null;
+  useEffect(() => { onStaffSession(staffSession); return () => onStaffSession(null); }, [staffSession, onStaffSession]);
   // The server decides when access ends; the profile is taken off the screen the moment it says so.
   useStaffAccessKeepAlive(staffAccess, (next, endedBecause) => {
     setStaffAccess(next);
@@ -77,10 +87,10 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
   }, [viewer, ownerId]);
   if (q.isPending) return <div className="personal-empty" role="status" aria-live="polite">Opening personal profile…</div>;
   if (q.isError) return <div className="personal-empty" role="alert"><Lock /><h1>Profile couldn’t load</h1><p>Something went wrong. Please try again.</p><Button onClick={() => q.refetch()}>Try again</Button></div>;
-  const first = staffView ?? q.data.pages[0];
+  const first = (staffPortal ? staffView : null) ?? q.data.pages[0];
   if (!first || first.unavailable) return <div className="personal-empty" data-profile-state="unavailable"><Lock /><h1>This profile isn’t available to you.</h1><p>It may be private, or it may not exist.</p><Button asChild variant="outline"><Link to="/">Back to PullBid Live</Link></Button></div>;
   // Private profile, staff viewer, no recorded reason yet: a locked placeholder. Nothing about the member was sent to this browser.
-  if (first.locked && !staffView) return <main className="personal-page personal-page--approved" data-profile-view="staff-locked" data-testid="staff-locked-profile">
+  if (staffPortal && first.restricted && !staffView) return <main className="personal-page personal-page--approved" data-profile-view="staff-locked" data-testid="staff-locked-profile">
     <section className="mx-auto w-full max-w-2xl px-4 py-8">
       <div aria-hidden className="pointer-events-none select-none rounded-2xl border border-border bg-card p-5 blur-sm">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4"><div className="h-20 w-20 rounded-full bg-muted" /><div className="space-y-2"><div className="h-5 w-40 rounded bg-muted" /><div className="h-3 w-24 rounded bg-muted" /><div className="h-3 w-56 max-w-full rounded bg-muted" /></div></div>
@@ -103,7 +113,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
       <Button asChild variant="outline" className="mt-4"><Link to="/">Back to PullBid Live</Link></Button>
     </section>
   </main>;
-  const pages = staffView ? [staffView] : q.data.pages.filter(p => !p.unavailable);
+  const pages = staffPortal && staffView ? [staffView] : q.data.pages.filter(p => !p.unavailable);
   const posts = pages.flatMap(p => p.posts), media = pages.flatMap(p => p.media), comments = pages.flatMap(p => p.comments), reactions = pages.flatMap(p => p.reactions), cards = pages.flatMap(p => p.cards);
   const slot = (s: string) => media.find(m => m.slot === s);
   const act = async (fn: () => Promise<unknown>) => { setError(''); try { await fn(); await client.invalidateQueries({ queryKey: key }); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to save.'); } };
@@ -138,7 +148,7 @@ export function PersonalProfileVisitor({ username }: { username: string }) {
       </div>
       <div className="personal-cover">{(['cover0', 'cover1', 'cover2'] as const).map(s => { const m = slot(s); return <div key={s} className="personal-candidate-panel">{m ? <VisitorMedia id={m.id} kind="image" viewer={viewer} /> : <div className="personal-empty"><Gem /></div>}</div>; })}<div className="personal-cover-caption"><span>COLLECTOR JOURNAL / 01</span><h2>Stories worth keeping.</h2></div></div>
     </section>
-    {staffView && staffAccess && <div className="my-3 px-3"><StaffAccessBanner access={staffAccess} label={`Staff view · visit #${staffView.visits}.`} onLocked={() => { setStaffAccess(null); setStaffView(null); setStaffNote({ ended: accessEndedText('manual') }); }} /></div>}
+    {staffPortal && staffView && staffAccess && <div className="my-3 px-3"><StaffAccessBanner access={staffAccess} label={`Staff view · visit #${staffView.visits}.`} onLocked={() => { setStaffAccess(null); setStaffView(null); setStaffNote({ ended: accessEndedText('manual') }); }} /></div>}
     <ProfileSections value={tab} onChange={setTab} />
     <div className="personal-body"><section className="personal-timeline">
       {tab === 'Posts' && <><div className="personal-section-heading"><h2>Latest posts</h2><span>{posts.length} stories</span></div>{ownerId && <ProfileReposts userId={ownerId} />}<div className="personal-post-grid">{groupProfileActivity(posts.map(p => ({ ...p, user_id: ownerId ?? '', username: identity.username }))).map((item) => { if (item.type === 'vault') return <div id={`post-${item.group.anchor.id}`} key={item.group.anchor.id}><VaultGroupCard group={item.group} audience="Public" /></div>; if (item.type === 'merchandise') return <div id={`post-${item.group.anchor.id}`} key={item.group.anchor.id}><MerchandiseGroupCard group={item.group} audience="Public" /></div>; const p = item.post; if (p.activity_kind) return <div id={`post-${p.id}`} key={p.id}><ActivityCard post={p} audience={LABELS[p.audience]} /></div>; return <article id={`post-${p.id}`} key={p.id} className={`personal-post ${media.some(m => m.post_id === p.id) ? 'photo-story' : 'note-story'} ${p.collectible_id ? 'collectible-story' : ''}`}>

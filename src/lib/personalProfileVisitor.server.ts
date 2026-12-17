@@ -69,6 +69,23 @@ async function profileExtras(db: Admin, userId: string) {
   return { profile_id: userId, avatar_url: (d.avatar_url as string | null) ?? null, has_personal: !!ident.data, has_store: d.is_seller === true || (listings.count ?? 0) > 0, shop_name: (d.shop_name as string | null) ?? null, followers: fers.count ?? 0, following: fing.count ?? 0, joined: (d.created_at as string | null) ?? null, cover_position: (d.profile_cover_position as number | null) ?? 50, layout: ((d.profile_layout as string | null) ?? 'classic') as 'classic' | 'centered' | 'compact' };
 }
 
+/**
+ * The Staff Portal names its access in this header on media requests. Returns a check that the access belongs to the
+ * caller, is for a private profile of that member and is still open; undefined when the request carries no access.
+ */
+export const STAFF_ACCESS_HEADER = 'x-staff-access';
+export function staffAccessFromRequest(request: Request): ((ownerId: string) => Promise<boolean>) | undefined {
+  const session = request.headers.get(STAFF_ACCESS_HEADER) ?? '';
+  const authorization = request.headers.get('authorization') ?? '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session) || !authorization) return undefined;
+  return async (ownerId) => {
+    const [{ requestReadClient }, { checkStaffAccess }] = await Promise.all([import('./securityAccount.server'), import('./staffAccess.server')]);
+    // Asked as the staff member, without extending the access: the database confirms it is theirs and still open.
+    const state = await checkStaffAccess(requestReadClient(authorization) as never, session, false);
+    return state.active && state.category === 'private_profile' && state.targetUserId === ownerId;
+  };
+}
+
 /** Staff tier of a user from user_roles, or null. */
 export async function staffRoleOf(db: Admin, userId: string): Promise<string | null> {
   const r = await db.from('user_roles').select('role').eq('user_id', userId);
@@ -88,11 +105,9 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   if (tier === 'blocked') return UNAVAILABLE;
   const activity_visible = canSee(tier, (identity as { activity_audience?: string }).activity_audience ?? 'public');
   if (!canSeeIdentity(tier, identity.audience)) {
-    const staff_gate = !!viewerId && !!(await staffRoleOf(db, viewerId));
-    // Staff see nothing of a private profile until a reason is submitted and recorded: only the name already in the
-    // address. Picture, cover, bio, badges, counts, posts, Stories and Vault are not read here at all.
-    if (staff_gate) return { ...UNAVAILABLE, unavailable: false as const, restricted: true, staff_gate: true, locked: true, tier,
-      identity: { username: identity.username, display_name: identity.username, bio: null, social_links: normalizePersonalLinks([]) } };
+    // Regular browsing: a staff member is an ordinary member here. No staff form, no extra access; a private profile
+    // is opened by staff only from the Staff Portal (staffOpenPrivateProfile), never from this read.
+    const staff_gate = false;
     // Private social profile: show only the basics already public on the storefront
     // plus approved public feed posts. No private social posts, media or comments.
     const base = await db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle();
@@ -157,7 +172,11 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
 }
 
 /** Independent per-request media authorization: re-reads relationship facts. */
-export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId: string) {
+/**
+ * staffAccessFor: given only by a Staff Portal request that names its own recorded access; it answers whether that
+ * access is open for this member right now. Regular browsing passes nothing, so staff get exactly a member's view.
+ */
+export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId: string, staffAccessFor?: (ownerId: string) => Promise<boolean>) {
   if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return null;
   const raw = await db.from('personal_social_media').select('*').eq('id', mediaId).maybeSingle();
   if (raw.error || !raw.data) return null;
@@ -167,10 +186,10 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   if (!ident.data) return null;
   if (await testerHiddenFrom(db, viewerId, m.data.user_id)) return null;
   let tier = await relationship(db, viewerId, m.data.user_id);
-  // Staff with access that is open right now (reason recorded, under 30 minutes idle, role still held) see what a close friend sees.
-  if (viewerId && tier !== 'owner' && !canSeeIdentity(tier, ident.data.audience)) {
+  // Staff Portal only: the named access must be this staff member's, for this member, open and under 30 minutes idle.
+  if (staffAccessFor && viewerId && tier !== 'owner' && tier !== 'blocked' && !canSeeIdentity(tier, ident.data.audience)) {
     const open = await (db as any).rpc('staff_access_active_for', { _staff: viewerId, _target: m.data.user_id });
-    if (!open.error && open.data === true) tier = 'friend';
+    if (!open.error && open.data === true && await staffAccessFor(m.data.user_id).catch(() => false)) tier = 'friend';
   }
   if (!m.data.post_id && m.data.slot === 'avatar' && canSeeProfilePhoto(tier)) return m.data;
   if (tier === 'blocked' || !canSeeIdentity(tier, ident.data.audience)) return null;

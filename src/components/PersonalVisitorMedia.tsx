@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { supabase } from '@/integrations/supabase/client';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';
+import { useStaffAccessHeaders } from './security/StaffAccessGate';
 
 /** Media fetched through the server authorization route only. */
 export function PersonalVisitorMedia({ id, kind, viewer }: { id: string; kind: string; viewer: string | undefined }) {
@@ -12,6 +13,8 @@ export function PersonalVisitorMedia({ id, kind, viewer }: { id: string; kind: s
   // no longer wanted (the visitor left, or it was replaced) is stopped instead of left running.
   const holder = useRef<HTMLDivElement>(null);
   const near = useNearViewport(holder);
+  const staffHeaders = useStaffAccessHeaders();
+  const staffSession = staffHeaders['X-Staff-Access'] ?? null;
   useEffect(() => {
     if (!near) return;
     let blob: string | null = null; let cancelled = false; let generation = 0; let inFlight: AbortController | null = null;
@@ -23,7 +26,7 @@ export function PersonalVisitorMedia({ id, kind, viewer }: { id: string; kind: s
       try {
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
-        const res = await fetch(`/api/personal-media/${id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store', signal: controller.signal });
+        const res = await fetch(`/api/personal-media/${id}`, { headers: token ? { Authorization: `Bearer ${token}`, ...(staffSession ? { 'X-Staff-Access': staffSession } : {}) } : {}, cache: 'no-store', signal: controller.signal });
         if (cancelled || current !== generation) return;
         if (!res.ok) { clear(); setUnavailable(true); return; }
         const bytes = await res.blob();
@@ -36,7 +39,7 @@ export function PersonalVisitorMedia({ id, kind, viewer }: { id: string; kind: s
     const timer = window.setInterval(recheck, 60_000);
     window.addEventListener('focus', recheck); document.addEventListener('visibilitychange', recheck);
     return () => { cancelled = true; ++generation; inFlight?.abort(); clear(); window.clearInterval(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
-  }, [id, viewer, near]);
+  }, [id, viewer, near, staffSession]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{unavailable ? 'Media unavailable' : 'Loading media…'}</div>;
   return kind === 'video' ? <StorageVideo src={url} controls playsInline preload="metadata" className="pb-video" aria-label="Post video" /> : <PersonalPhotoViewer key={url} src={url} alt="Profile photograph" />;
 }

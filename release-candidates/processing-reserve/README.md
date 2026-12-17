@@ -1,4 +1,4 @@
-# Processing Reserve Account — PREPARED, NOT APPLIED (Dec 17 2026)
+# Processing Reserve Account — APPLIED LIVE Dec 17 2026 (migration 0258, Owner-approved, body identical to apply.sql)
 
 Owner request: a dedicated Processing Reserve in Owner Finance. Buyer-paid card processing goes in, Stripe's real processing
 deductions come out, and the two are reconciled. Stripe has no separate balance PullBid can deduct fees from, so this is an

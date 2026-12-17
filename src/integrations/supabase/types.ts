@@ -13540,6 +13540,55 @@ export type Database = {
         }
         Relationships: []
       }
+      processing_reserve_ledger: {
+        Row: {
+          amount_cents: number
+          available_at: string
+          created_at: string
+          created_by: string | null
+          entry_key: string
+          entry_kind: string
+          environment: string
+          id: number
+          note: string | null
+          order_id: string | null
+          stripe_balance_transaction_id: string | null
+          stripe_charge_id: string | null
+          stripe_payment_intent_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          available_at?: string
+          created_at?: string
+          created_by?: string | null
+          entry_key: string
+          entry_kind: string
+          environment: string
+          id?: never
+          note?: string | null
+          order_id?: string | null
+          stripe_balance_transaction_id?: string | null
+          stripe_charge_id?: string | null
+          stripe_payment_intent_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          available_at?: string
+          created_at?: string
+          created_by?: string | null
+          entry_key?: string
+          entry_kind?: string
+          environment?: string
+          id?: never
+          note?: string | null
+          order_id?: string | null
+          stripe_balance_transaction_id?: string | null
+          stripe_charge_id?: string | null
+          stripe_payment_intent_id?: string | null
+        }
+        Relationships: []
+      }
       production_test_reservations: {
         Row: {
           buyer_id: string
@@ -22926,6 +22975,28 @@ export type Database = {
         Returns: Json
       }
       owner_idle_reviews: { Args: { _status?: string }; Returns: Json[] }
+      owner_processing_reserve_adjust: {
+        Args: {
+          _amount_cents: number
+          _environment: string
+          _note: string
+          _request_id: string
+        }
+        Returns: number
+      }
+      owner_processing_reserve_fund: {
+        Args: {
+          _amount_cents: number
+          _environment: string
+          _note: string
+          _request_id: string
+        }
+        Returns: number
+      }
+      owner_processing_reserve_position: {
+        Args: { _environment?: string }
+        Returns: Json
+      }
       owner_reserve_adjust: {
         Args: { _amount_cents: number; _note: string }
         Returns: string
@@ -23750,6 +23821,21 @@ export type Database = {
         Returns: Json
       }
       private_call_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      processing_reserve_record: {
+        Args: {
+          _amount_cents: number
+          _available_at?: string
+          _balance_transaction?: string
+          _charge?: string
+          _entry_key: string
+          _environment: string
+          _kind: string
+          _note?: string
+          _order_id?: string
+          _payment_intent?: string
+        }
+        Returns: boolean
+      }
       production_test_counts: {
         Args: {
           r: Omit<

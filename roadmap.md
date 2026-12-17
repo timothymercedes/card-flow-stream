@@ -1427,3 +1427,12 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Tax review fixes: Live offer holds and Smart Checkout holds reach the Owner's tax record; territories saved as their own country follow the register; PB Store shortcut shows "opens later"
 - [x] Processing Reserve prepared and rehearsed in isolation (release-candidates/processing-reserve, 14 checks); waits on Owner approval of the database change
 - [ ] Processing Reserve after approval: Owner Finance screen; then, with separate approval, connect payments (collected lines, Stripe balance-transaction expenses, refunds)
+
+## Staff Portal and member privacy separation (Owner, Dec 17 2026)
+- [x] Private profiles open for staff only in the Staff Portal (/admin/member-profile): staff code, recorded reason, 30-minute expiry, audit record
+- [x] Regular /@username treats staff as members: no form, same view; photos need the portal's named access (server-checked), so nothing carries over
+- [x] Automated checks for Owner, Admin, Moderator and Support; Admin checked on screen (regular page and portal up to the staff code step)
+- [ ] Not exercised with a real staff code: reason form, granted view and photos in the portal (needs the Owner or a staff member to try it)
+- [ ] Audit findings needing a database change and Owner approval: (1) Admin/Owner see posts and Stories of deactivated accounts everywhere; (2) Admin/Owner with the staff code unlocked can read full member account rows from any page; (3) the database step that opens a private profile does not itself require the staff code (the server does)
+- [x] Processing Reserve applied live (migration 0258, Dec 17, Owner-approved)
+- [ ] Processing Reserve: Owner Finance screen; then, with separate approval, connect payments

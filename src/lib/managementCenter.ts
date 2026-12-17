@@ -106,6 +106,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
   { key: "support", label: "Support", group: "safety", about: "Help members through support tickets.", tools: [
     { key: "support", label: "Support inbox", about: "Open tickets and replies.", tab: "support" },
     { key: "lookup", label: "Order lookup", about: "Find an order to help a member.", tab: "lookup" },
+    { key: "member-profile", label: "Member profile", about: "Open a member's profile, private included, with your staff code and a recorded reason.", to: "/admin/member-profile", min: "support" },
   ] },
   { key: "disputes", label: "Disputes", group: "safety", about: "Buyer and seller disputes, appeals and claims.", tools: [
     { key: "mod_disputes", label: "Dispute cases", about: "Disputes, responses, decisions and appeals.", tab: "mod_disputes" },
