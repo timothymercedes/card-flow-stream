@@ -1,0 +1,32 @@
+PASS applying twice is harmless
+PASS member, regular site -> 1/1/1
+PASS Owner, code unlocked, regular site -> 1/1/1
+PASS Admin, code unlocked, regular site -> 1/1/1
+PASS Moderator, code unlocked, regular site -> 1/1/1
+PASS Support, code unlocked, regular site -> 1/1/1
+PASS Owner, code unlocked, Staff Portal -> 6/2/2
+PASS Admin, code unlocked, Staff Portal -> 6/2/2
+PASS Moderator, code unlocked, Staff Portal -> 1/1/1
+PASS Support, code unlocked, Staff Portal -> 1/1/1
+PASS Owner, portal mark but code NOT unlocked -> 1/1/1
+PASS Admin, portal mark but code NOT unlocked -> 1/1/1
+PASS member sending the portal mark -> 1/1/1
+PASS deactivated member still sees own post and Story -> 1/2/2
+PASS Owner opens private profile without code -> staff_code_required
+PASS Admin opens private profile without code -> staff_code_required
+PASS Moderator opens private profile without code -> staff_code_required
+PASS Support opens private profile without code -> staff_code_required
+PASS Admin opens message review without code -> staff_code_required
+PASS Owner opens private profile with code -> granted
+PASS Admin opens private profile with code -> granted
+PASS Moderator opens private profile with code -> granted
+PASS Support opens private profile with code -> granted
+PASS Admin opens Content Archive with code -> granted
+PASS Moderator refused Content Archive (role rule kept) -> role_not_permitted
+PASS member refused -> not_staff
+PASS short reason still refused -> reason_not_meaningful
+PASS every refusal and grant is recorded -> 13
+PASS refusals recorded with their cause -> 5
+PASS rollback restores the previous rules and access step exactly
+PASS rollback keeps every access record
+ALL PASS

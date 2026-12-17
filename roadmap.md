@@ -1,3 +1,18 @@
+# Consolidated business, financial, legal and platform upgrade — Owner request Dec 17 2026 15:06 UTC (nothing published, no database change)
+Record: docs/verification/consolidated-upgrade-2026-12-17.md
+- [x] 7. Owner's manual staff-code test recorded. Staff privilege separation prepared and rehearsed (31 checks, release-candidates/staff-privilege-separation); retried payments shown once in the Owner's tax list.
+- [ ] 7. Waiting on the Owner: approve the staff separation database change (apply with publication). Still unverified: reason form + opened profile, Moderator/Support on screen. Follow-up: other staff-only records readable outside the portal while the code is unlocked.
+- [x] 1–2. Shared list controls; My Orders (search, sort, Pickup/Cancelled/Refunded tabs, purchase date, compact cards, pickup review wording, incoming offers moved to Seller Hub); Seller Hub order and listing search/sort; pickup-only orders can no longer be paid as shipped.
+- [ ] 1. List controls still to add: PB Store, live shows, Vault, messages, notifications, payouts history, drafts, admin, Owner Finance; server-side paging for My Orders and Seller Hub; desktop table view; pickup route for accepted offers and auction wins.
+- [x] 3. Processing Reserve allocation rules prepared (called by nothing, 6 tests).
+- [ ] 3. PB-001002 trace: only possible inside Team Testing (different project). Waiting on the Owner: approval of the exact payment connection; Owner to view the reserve and fee name screens.
+- [x] 4. Live "first 3 purchases" note removed.
+- [ ] 4. Waiting on the Owner: introductory promotion counts paid sales, Owner's wording says delivered sales (database change). Not done: one source for every repeated rate, effective-dated schedule, receipts and pickup pages reading the fee name, "Platform fee" label for commission in Sales & Wallet.
+- [ ] 5. Tax: no new work this round beyond the list fix; exemptions, filing-deadline alerts and historical discrepancy review not started.
+- [ ] 6. PB Store / PB Bazaar / PB Hub: not re-audited this round (last changed in 41527483).
+- [ ] 8. Store promotional wheel, PullBid-wide promotions, sweepstakes rules: not started. No reward activated.
+- [ ] 9. Tracker 67/79 and 9/18 unchanged. Merge into Team Testing not done (separate project; needs the Owner's release step).
+
 # Shipping, payout and Smart Scan completion — Owner request Dec 17 2026 (nothing published; photo addition approved)
 - [x] 2. Order card net corrected: Seller Hub order cards left out card processing ($9.50 instead of $8.91); every screen now uses the stored seller amount.
 - [x] 2. Reconciliation warning now names the orders and figures behind it; no record changed. Which order causes the $0.50 in Team Testing is NOT known from here (its data is unreadable from this project).

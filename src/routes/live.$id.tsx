@@ -6716,8 +6716,8 @@ function LiveDetail() {
                     {auctionLive && bid > 0 && !isSeller && (
                       <p className="text-[9px] font-medium text-white/55">
                         {bundleActive
-                          ? "No processing fee for you — the seller covers it from your 4th purchase in this show."
-                          : "Processing fee (2.9% + $0.30) applies to your first 3 purchases in this show; the seller covers it after that."}
+                          ? "No card processing for you on this payment — the seller covers it."
+                          : "Card processing is worked out the same way on every win in this show. The exact amount is shown before you pay."}
                       </p>
                     )}
                   </div>

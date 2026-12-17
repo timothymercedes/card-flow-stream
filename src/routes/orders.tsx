@@ -25,7 +25,9 @@ import { MyOffers } from "@/components/MyOffers";
 import { MyListingOffers } from "@/components/MyListingOffers";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { StripeCheckout } from "@/components/StripeCheckout";
-import { SellerOffersInbox } from "@/components/SellerOffersInbox";
+import { ListControls } from "@/components/ListControls";
+import { ORDER_SORTS, ORDER_SORT_LABEL, ORDER_TAB_LABEL, asOrderSort, asOrderTab, orderInTab, orderMatchesSearch, sortOrders, type OrderTab } from "@/lib/orderList";
+import { ChevronDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { confirmEnvelopeReceivedFn } from "@/lib/envelopeRelease.functions";
 import { PickupHandoffPanel, usePickupHandoffs } from "@/components/PickupHandoffPanel";
@@ -42,7 +44,13 @@ import { SmartScanPhoto } from "@/components/SmartScanPhoto";
 import { SmartScanStatus } from "@/components/SmartScanStatus";
 import { getSmartScanEvidence } from "@/lib/smartScan.functions";
 
-export const Route = createFileRoute("/orders")({ component: Orders });
+export const Route = createFileRoute("/orders")({
+  validateSearch: (search: Record<string, unknown>): { tab?: string; sort?: string; q?: string; pickup?: string } => {
+    const text = (k: string) => (typeof search[k] === "string" && search[k] ? { [k]: String(search[k]).slice(0, 80) } : {});
+    return { ...text("tab"), ...text("sort"), ...text("q"), ...text("pickup") };
+  },
+  component: Orders,
+});
 
 
 function ShipIcon({ s }: { s: string }) {
@@ -66,6 +74,9 @@ function PayBadge({ s }: { s: string }) {
   );
 }
 
+const BUYER_TABS: readonly OrderTab[] = ["all", "awaiting", "shipped", "delivered", "pickup", "cancelled", "refunded"];
+const purchaseDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null);
+
 function Orders() {
   useTxLanguage();
   const { user, profile } = useAuth();
@@ -82,7 +93,16 @@ function Orders() {
   const [reviewForm, setReviewForm] = useState<Record<string, { rating: number; shipping_rating: number; comment: string; photo_urls: string[] }>>({});
   const [uploadingPhoto, setUploadingPhoto] = useState<string | null>(null);
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
-  const [tab, setTab] = useState<"all" | "awaiting" | "shipped" | "delivered">("all");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const tab = asOrderTab(search.tab, BUYER_TABS), sort = asOrderSort(search.sort), query = search.q ?? "";
+  // The choice lives in the page address, so it survives a refresh, Back and a shared link.
+  const setList = (next: { tab?: string; sort?: string; q?: string }) => void navigate({ to: ".", replace: true, search: (prev) => {
+    const merged: Record<string, string | undefined> = { ...prev, ...next };
+    if (merged["tab"] === "all") merged["tab"] = undefined; if (merged["sort"] === "newest") merged["sort"] = undefined; if (!merged["q"]) merged["q"] = undefined;
+    return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined));
+  } });
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [evidence, setEvidence] = useState<Map<string, OrderEvidence>>(new Map());
   const [receiptShow, setReceiptShow] = useState<string | null>(null);
   const loadEvidence = useServerFn(getSaleEvidence);
@@ -195,17 +215,9 @@ function Orders() {
     </AppShell>
   );
 
-  const counts = {
-    all: orders.length,
-    awaiting: orders.filter((o) => (o.payment_status || "awaiting_payment") === "awaiting_payment").length,
-    shipped: orders.filter((o) => o.status === "shipped").length,
-    delivered: orders.filter((o) => o.status === "delivered").length,
-  };
-  const filtered = orders.filter((o) => {
-    if (tab === "all") return true;
-    if (tab === "awaiting") return (o.payment_status || "awaiting_payment") === "awaiting_payment";
-    return o.status === tab;
-  });
+  const counts = Object.fromEntries(BUYER_TABS.map((t) => [t, orders.filter((o) => orderInTab(o, t, isPickup(o))).length])) as Record<OrderTab, number>;
+  const inTab = orders.filter((o) => orderInTab(o, tab, isPickup(o)));
+  const filtered = sortOrders(inTab.filter((o) => orderMatchesSearch(o, query, [o.carrier])), sort);
 
   return (
     <AppShell>
@@ -218,35 +230,28 @@ function Orders() {
         </div>
         <div className="mb-3"><FinalSaleNotice variant="compact" context="receipt" /></div>
         <div className="mb-4 space-y-4">
-          <SellerOffersInbox />
           <MyOffers />
           {user && <MyListingOffers buyerId={user.id} />}
           {user && <VaultOffersPanel userId={user.id} side="buyer" />}
+          {profile?.is_seller && <p className="text-xs text-muted-foreground">{tx("Offers buyers send on your listings are in your Seller Hub.")} <Link to="/store" className="font-semibold text-primary">{tx("Open Seller Hub")}</Link></p>}
         </div>
-        <div className="sticky top-0 z-20 -mx-4 mb-3 flex flex-wrap gap-1.5 border-b border-border/60 bg-background/85 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          {([
-            { v: "all", label: "All" },
-            { v: "awaiting", label: "Awaiting" },
-            { v: "shipped", label: "Shipped" },
-            { v: "delivered", label: "Delivered" },
-          ] as const).map((t) => (
-            <button key={t.v} onClick={() => setTab(t.v)}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${tab === t.v ? "bg-primary text-primary-foreground shadow-[var(--shadow-primary)]" : "bg-card/60 text-muted-foreground ring-1 ring-border/60 hover:bg-card hover:text-foreground"}`}>
-              {tx(t.label)} <span className="ml-1 opacity-70">{counts[t.v]}</span>
-            </button>
-          ))}
-        </div>
+        <ListControls sticky search={query} onSearch={(q) => setList({ q })} searchPlaceholder="Search item, order number or tracking"
+          tabs={BUYER_TABS.map((t) => ({ value: t, label: t === "awaiting" ? "Awaiting" : ORDER_TAB_LABEL[t], count: counts[t] }))} tab={tab} onTab={(t) => setList({ tab: t })}
+          sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={sort} onSort={(v) => setList({ sort: v })}
+          shown={filtered.length} total={orders.length} noun={orders.length === 1 ? "order" : "orders"} canClear={tab !== "all" || sort !== "newest" || !!query} onClear={() => setList({ tab: "all", sort: "newest", q: "" })} />
         {filtered.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
             <Package className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm font-semibold">{orders.length === 0 ? "No orders yet" : `No ${tab} orders`}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{tx("Browse the marketplace to find your next pull.")}</p>
+            <p className="text-sm font-semibold">{orders.length === 0 ? tx("No orders yet") : tx("No orders match")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{orders.length === 0 ? tx("Browse the marketplace to find your next pull.") : tx("Try another word, or clear the filters.")}</p>
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {filtered.map((o) => {
             const pay = o.payment_status || "awaiting_payment";
             const salePhoto = bestPhoto(evidence.get(o.id));
+            // Compact by default; an order that needs the buyer (payment, pickup steps) opens by itself.
+            const open = opened[o.id] ?? (pay === "awaiting_payment" || focusPickup === o.id || paying === o.id || (!!pickupCards.map[o.id] && o.status !== "delivered" && o.status !== "cancelled"));
             return (
               <div key={o.id} className="rounded-xl border border-border/60 bg-card p-3 shadow-[var(--shadow-card)] transition hover:shadow-[var(--shadow-lg)]">
 
@@ -262,7 +267,7 @@ function Orders() {
                       )}
                     </div>
                     {o.description && <p className="line-clamp-2 text-[11px] text-muted-foreground">{o.description}</p>}
-                    <p className="text-xs font-semibold text-primary">${Number(o.amount).toFixed(2)}</p>
+                    <p className="text-xs"><span className="font-semibold text-primary">${Number(o.amount).toFixed(2)}</span>{purchaseDate(o.paid_at || o.created_at) && <span className="ml-2 text-muted-foreground">{o.paid_at ? tx("Purchased") : tx("Ordered")} {purchaseDate(o.paid_at || o.created_at)}</span>}</p>
                     <div className="mt-0.5"><SellerBadge sellerId={o.seller_id} /></div>
                     {o.seller_id && (
                       <Link to="/messages/$userId" params={{ userId: o.seller_id }} search={{ ctx: `order:${o.id}` }} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary">
@@ -300,6 +305,10 @@ function Orders() {
                     </div>
                   </div>
                 </div>
+                <button type="button" aria-expanded={open} onClick={() => setOpened((m) => ({ ...m, [o.id]: !open }))} className="mt-2 flex min-h-9 w-full items-center justify-center gap-1 rounded-lg bg-muted/60 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
+                  {open ? tx("Hide details") : tx("Show details and actions")} <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+                </button>
+                {open && <>
                 {o.stream_id && <SaleEvidencePanel evidence={evidence.get(o.id)} title={o.title} />}
                 {o.stream_id && (
                   <button onClick={() => setReceiptShow(o.stream_id)} className="mt-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-semibold text-foreground">{tx("View show receipt")}</button>
@@ -370,7 +379,7 @@ function Orders() {
                         </span>
                         <span className="inline-flex items-center gap-0.5">
                           {[1,2,3,4,5].map((i) => <Star key={i} className={`h-3 w-3 ${i <= reviews[o.id].shipping_rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"}`} />)}
-                          <span className="ml-1">shipping</span>
+                          <span className="ml-1">{isPickup(o) ? tx("pickup") : tx("shipping")}</span>
                         </span>
                       </div>
                       {reviews[o.id].comment && <p className="mt-1 text-muted-foreground">"{reviews[o.id].comment}"</p>}
@@ -387,7 +396,7 @@ function Orders() {
                       <p className="text-[11px] font-semibold">{tx("Rate this seller")}</p>
                       {(["rating", "shipping_rating"] as const).map((k) => (
                         <div key={k} className="flex items-center gap-2">
-                          <span className="w-16 text-[10px] text-muted-foreground">{k === "rating" ? "Overall" : "Shipping"}</span>
+                          <span className="w-16 text-[10px] text-muted-foreground">{k === "rating" ? tx("Overall") : isPickup(o) ? tx("Pickup") : tx("Shipping")}</span>
                           {[1,2,3,4,5].map((i) => {
                             const cur = reviewForm[o.id]?.[k] ?? 5;
                             return (
@@ -404,7 +413,7 @@ function Orders() {
                       ))}
                       <input
                         type="text"
-                        placeholder={tx("Optional comment (how was the shipping & item?)")}
+                        placeholder={isPickup(o) ? tx("Optional comment (how was the pickup and the item?)") : tx("Optional comment (how was the shipping & item?)")}
                         value={reviewForm[o.id]?.comment || ""}
                         onChange={(e) => setReviewForm({ ...reviewForm, [o.id]: { ...{ rating: 5, shipping_rating: 5, comment: "", photo_urls: [] }, ...(reviewForm[o.id] || {}), comment: e.target.value } })}
                         className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none"
@@ -442,6 +451,7 @@ function Orders() {
                     </div>
                   )
                 )}
+                </>}
               </div>
             );
           })}

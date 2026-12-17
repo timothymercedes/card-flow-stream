@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -26,7 +27,7 @@ export function AdminAppealsQueue() {
       db.from("user_roles").select("user_id,role").in("role", ["admin", "owner"]),
     ]);
     const ids = [...new Set(((r ?? []) as Staff[]).map((x) => x.user_id))];
-    const { data: p } = ids.length ? await db.from("profiles").select("id,username").in("id", ids) : { data: [] };
+    const { data: p } = ids.length ? await db.from("profiles").select("id,username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", ids) : { data: [] };
     setRows((a ?? []) as Row[]);
     setStaff(((r ?? []) as Staff[]).map((x) => ({ ...x, username: (p ?? []).find((y: any) => y.id === x.user_id)?.username ?? x.user_id.slice(0, 8) })));
   }, [db]);

@@ -1,4 +1,5 @@
 import { announceEventFn } from "@/lib/eventEmail.functions";
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { recordMediaReference } from '@/lib/storageMedia';
 import { StorageImage } from '@/components/StorageMedia';
 import { StaffCodeGate } from "@/components/security/StaffCodeGate";
@@ -169,7 +170,7 @@ function Admin() {
     setReports(r || []);
     const suspendedIds = [...new Set((s || []).map((x: any) => x.user_id).filter(Boolean))] as string[];
     if (suspendedIds.length === 0) { setSuspensionNames({}); setSuspensionNamesState("ready"); return; }
-    const { data: profs, error: profErr } = await supabase.from("profiles").select("id, username").in("id", suspendedIds);
+    const { data: profs, error: profErr } = await supabase.from("profiles").select("id, username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", suspendedIds);
     if (profErr) { setSuspensionNamesState("error"); return; }
     setSuspensionNames(Object.fromEntries((profs || []).filter((p: any) => p.username).map((p: any) => [p.id, p.username])));
     setSuspensionNamesState("ready");
@@ -182,7 +183,7 @@ function Admin() {
     const list = (data || []) as { user_id: string; role: Role; created_at: string | null }[];
     if (list.length === 0) { setRoles([]); setProfilesUnavailable(false); setRolesListState("ready"); return; }
     // Profile links are resolved from each role's user_id, never from the typed/displayed name.
-    const { data: profs, error: profErr } = await supabase.from("profiles").select("id, username").in("id", [...new Set(list.map(r => r.user_id))]);
+    const { data: profs, error: profErr } = await supabase.from("profiles").select("id, username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", [...new Set(list.map(r => r.user_id))]);
     setProfilesUnavailable(!!profErr);
     const map = new Map((profs || []).map((p: any) => [p.id, p.username]));
     setRoles(list.map(r => ({ ...r, username: map.get(r.user_id) })).sort((a, b) =>
@@ -197,7 +198,7 @@ function Admin() {
     const [orders, issues, users, roles, susp, names, stores, modReports, tutorials, beta] = await Promise.all([
       c(supabase.from("orders").select("id", { head: true, count: "exact" })),
       c(supabase.from("orders").select("id", { head: true, count: "exact" }).in("status", ["pending", "disputed"])),
-      c(supabase.from("profiles").select("id", { head: true, count: "exact" })),
+      c(supabase.from("profiles").select("id", { head: true, count: "exact" }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK)),
       c(supabase.from("user_roles").select("id", { head: true, count: "exact" })),
       c(supabase.from("user_suspensions").select("id", { head: true, count: "exact" }).eq("active", true)),
       c(supabase.from("username_history").select("id", { head: true, count: "exact" })),
@@ -220,7 +221,7 @@ function Admin() {
     ].sort((a, b) => +new Date(b.at) - +new Date(a.at));
     const ids = [...new Set(rows.map((r) => r.user_id))];
     if (ids.length) {
-      const { data: profs } = await supabase.from("profiles").select("id, username, shop_name").in("id", ids);
+      const { data: profs } = await supabase.from("profiles").select("id, username, shop_name").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", ids);
       const m = new Map(((profs as any[]) || []).map((p) => [p.id, p]));
       rows.forEach((r: any) => { const p = m.get(r.user_id); r.username = p?.username ?? null; r.current = p ? `@${p.username}${p.shop_name ? ` · ${p.shop_name}` : ""}` : r.user_id.slice(0, 8); });
     }
@@ -241,7 +242,7 @@ function Admin() {
   const refreshVerif = async () => {
     const { count } = await supabase
       .from("profiles")
-      .select("id", { head: true, count: "exact" })
+      .select("id", { head: true, count: "exact" }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK)
       .in("verification_status", ["pending", "reverify_required"]);
     setPendingVerifications(count || 0);
   };
@@ -285,7 +286,7 @@ function Admin() {
 
   async function toggleLiveVerified(u: { id: string; username: string; live_verified?: boolean }) {
     const next = !u.live_verified;
-    const { error } = await supabase.from("profiles").update({ live_verified: next }).eq("id", u.id);
+    const { error } = await supabase.from("profiles").update({ live_verified: next }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq("id", u.id);
     if (error) return toast.error(error.message);
     toast.success(next ? `@${u.username} can now host & collab` : `Live access revoked for @${u.username}`);
     setUserResults((rs) => rs.map((r) => r.id === u.id ? { ...r, live_verified: next } : r));
@@ -399,7 +400,7 @@ function Admin() {
 
   async function quickBanFromOrder(o: any, who: "buyer" | "seller") {
     const targetId = who === "buyer" ? o.buyer_id : o.seller_id;
-    const { data: prof } = await supabase.from("profiles").select("username").eq("id", targetId).maybeSingle();
+    const { data: prof } = await supabase.from("profiles").select("username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq("id", targetId).maybeSingle();
     const username = (prof as any)?.username || targetId.slice(0, 8);
     const reason = window.prompt(`Reason for banning ${who} @${username}?`);
     if (!reason) return;
@@ -733,7 +734,7 @@ function Admin() {
                   if (o) await cancelOrder(o);
                 }}
                 onBan={async (uid) => {
-                  const { data: prof } = await supabase.from("profiles").select("username").eq("id", uid).maybeSingle();
+                  const { data: prof } = await supabase.from("profiles").select("username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq("id", uid).maybeSingle();
                   const username = (prof as any)?.username || uid.slice(0, 8);
                   const reason = window.prompt(`Reason for banning @${username}?`);
                   if (!reason) return;

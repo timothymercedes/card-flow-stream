@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { supabase } from "@/integrations/supabase/client";
 
 const cache = new Map<string, { username: string; shop_name: string | null }>();
@@ -22,7 +23,7 @@ export function UserLink({
     (async () => {
       const { data } = await supabase
         .from("profiles")
-        .select("username, shop_name")
+        .select("username, shop_name").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK)
         .eq("id", userId)
         .maybeSingle();
       if (cancelled || !data) return;
@@ -65,7 +66,7 @@ export function StoreLink({
     (async () => {
       const { data } = await supabase
         .from("profiles")
-        .select("username, shop_name")
+        .select("username, shop_name").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK)
         .eq("id", sellerId)
         .maybeSingle();
       if (cancelled || !data) return;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -12,7 +13,7 @@ export function IdentityIntegrityCard({ userId }: { userId: string }) {
     const [h, i, p] = await Promise.all([
       supabase.from("username_history").select("*").eq("user_id", userId).order("changed_at", { ascending: false }),
       supabase.from("account_investigations").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
-      supabase.from("profiles").select("created_at").eq("id", userId).maybeSingle(),
+      supabase.from("profiles").select("created_at").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq("id", userId).maybeSingle(),
     ]);
     setHistory(h.data || []); setInv(i.data || []); setCreated(p.data?.created_at ?? null);
   }

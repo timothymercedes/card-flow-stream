@@ -1,4 +1,6 @@
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
+import { ListControls } from "@/components/ListControls";
+import { ORDER_SORTS, ORDER_SORT_LABEL, orderMatchesSearch, sortOrders, type OrderSort } from "@/lib/orderList";
 import { StaffPortalSwitch } from "@/components/StaffPortalSwitch";
 import { ScrollStrip } from "@/components/ScrollStrip";
 import { useOwnerSellerInspection, refuseSellerInspectionWrite } from "@/lib/ownerSellerPreview";
@@ -322,6 +324,8 @@ export function SellerHub() {
   }, []);
   const [listingsTab, setListingsTab] = useState<"active" | "draft" | "scheduled" | "sold">("active");
   const [ordersTab, setOrdersTab] = useState<"awaiting" | "to_ship" | "pickup" | "shipped" | "delivered" | "cancelled" | "refunded" | "failed">("to_ship");
+  const [orderQuery, setOrderQuery] = useState(""); const [orderSort, setOrderSort] = useState<OrderSort>("newest");
+  const [listingQuery, setListingQuery] = useState(""); const [listingSort, setListingSort] = useState<OrderSort>("newest");
   const [kpiOpen, setKpiOpen] = useState<null | "gross" | "fees" | "net" | "pending" | "refund" | "cancelled">(null);
   const [walletTab, setWalletTab] = useState<"financials" | "history">("financials");
   // Opening Sales & Wallet from the menu always starts on the overview; only the Payout History button opens history.
@@ -674,7 +678,7 @@ export function SellerHub() {
   );
 
   // Filtered orders by sub-tab
-  const filteredOrders = orders.filter((o) =>
+  const tabOrders = orders.filter((o) =>
     showFilter ? o.stream_id === showFilter :
     ordersTab === "pickup" ? isPickup(o) && o.status !== "cancelled" && o.payment_status !== "refunded" :
     ordersTab === "awaiting" || ordersTab === "to_ship" ? orderTabOf(o, isPickup(o)) === ordersTab :
@@ -684,14 +688,17 @@ export function SellerHub() {
     ordersTab === "refunded" ? o.payment_status === "refunded" :
     ["failed", "chargeback"].includes(o.payment_status)
   );
+  // Search and sort inside the open tab: item, order number, tracking, buyer username or name.
+  const filteredOrders = sortOrders(tabOrders.filter((o) => orderMatchesSearch(o, orderQuery, [buyerMap[o.buyer_id]?.u, buyerMap[o.buyer_id]?.n, o.carrier])), orderSort);
 
-  const filteredListings = listings.filter((l) => {
+  const tabListings = listings.filter((l) => {
     const s = l.auction_status || "active";
     if (listingsTab === "active") return s === "active";
     if (listingsTab === "draft") return s === "draft";
     if (listingsTab === "scheduled") return s === "scheduled";
     return s === "sold" || s === "ended";
   });
+  const filteredListings = sortOrders(tabListings.filter((l) => orderMatchesSearch({ id: l.id, title: l.title, sku: l.sku ?? l.barcode ?? null }, listingQuery, [l.category, l.set_name])).map((l) => ({ ...l, amount: l.buy_now_price ?? l.price ?? l.current_bid ?? l.starting_bid ?? 0 })), listingSort);
 
   const filteredStreams = streams.filter((s) =>
     liveTab === "upcoming" ? s.status === "scheduled" :
@@ -786,6 +793,9 @@ export function SellerHub() {
                 { k: "sold", l: "Sold Out", n: counts.sold },
               ]}
             />
+            <ListControls search={listingQuery} onSearch={setListingQuery} searchPlaceholder="Search item, SKU or category"
+              sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={listingSort} onSort={setListingSort}
+              shown={filteredListings.length} total={tabListings.length} noun={tabListings.length === 1 ? "listing" : "listings"} canClear={!!listingQuery || listingSort !== "newest"} onClear={() => { setListingQuery(""); setListingSort("newest"); }} />
             {filteredListings.length === 0 && (
               <div className="pb-panel p-6 text-center">
                 <StoreIcon className="mx-auto h-8 w-8 text-muted-foreground" />
@@ -839,6 +849,9 @@ export function SellerHub() {
                 { k: "failed", l: "Failed", n: counts.failed },
               ]}
             />}
+            <ListControls search={orderQuery} onSearch={setOrderQuery} searchPlaceholder="Search item, order number, buyer or tracking"
+              sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={orderSort} onSort={setOrderSort}
+              shown={filteredOrders.length} total={tabOrders.length} noun={tabOrders.length === 1 ? "order" : "orders"} canClear={!!orderQuery || orderSort !== "newest"} onClear={() => { setOrderQuery(""); setOrderSort("newest"); }} />
             {!showFilter && ordersTab === "to_ship" && <BatchLabelPrinter orders={filteredOrders} />}
             {filteredOrders.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing here</p>}
             <div className="space-y-3">

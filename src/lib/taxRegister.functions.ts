@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { TAX_REGISTER_STATUSES } from "@/lib/tax/taxRegister";
+import { collapseTaxDecisions } from "@/lib/tax/taxDecisionList";
 
 /** Owner only (the database refuses everyone else): the state register, 12-month sales against thresholds, recent tax decisions. Reads only. */
 export const getOwnerTaxRegister = createServerFn({ method: "POST" })
@@ -11,7 +12,7 @@ export const getOwnerTaxRegister = createServerFn({ method: "POST" })
     const [progress, register, decisions] = await Promise.all([
       db.rpc("owner_tax_nexus_progress"),
       db.from("tax_state_register").select("code,name,kind,status,reason,registered_on,stripe_registration_id,nexus_sales_cents,nexus_transactions,warn_at_pct,filing_frequency,next_filing_due,remitted_cents,reviewed_at").order("code"),
-      db.from("tax_checkout_decisions").select("id,decided_at,code,action,reason,order_ref,environment").order("decided_at", { ascending: false }).order("id", { ascending: false }).limit(50),
+      db.from("tax_checkout_decisions").select("id,decided_at,code,action,reason,order_ref,environment").order("decided_at", { ascending: false }).order("id", { ascending: false }).limit(300),
     ]);
     if (progress.error || register.error || !register.data?.length) return { ok: false as const };
     const byCode = new Map<string, any>((progress.data ?? []).map((p: any) => [p.code, p]));
@@ -30,7 +31,7 @@ export const getOwnerTaxRegister = createServerFn({ method: "POST" })
           pctOfThreshold: p?.pct_of_threshold == null ? null : Number(p.pct_of_threshold), alert: String(p?.alert ?? "threshold_not_set"),
         };
       }),
-      decisions: ((decisions.data ?? []) as any[]).map((d) => ({ id: Number(d.id), at: String(d.decided_at), code: (d.code ?? null) as string | null, action: String(d.action), reason: String(d.reason), orderRef: (d.order_ref ?? null) as string | null, test: d.environment !== "live" })),
+      decisions: collapseTaxDecisions(((decisions.data ?? []) as any[]).map((d) => ({ id: Number(d.id), at: String(d.decided_at), code: (d.code ?? null) as string | null, action: String(d.action), reason: String(d.reason), orderRef: (d.order_ref ?? null) as string | null, test: d.environment !== "live" }))),
     };
   });
 

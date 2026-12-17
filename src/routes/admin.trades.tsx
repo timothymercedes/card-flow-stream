@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
@@ -32,7 +33,7 @@ function Page() {
     setTrades(t ?? []); setIssues(i ?? []);
     const ids = [...new Set((t ?? []).flatMap((x) => [x.from_user, x.to_user]))];
     if (ids.length) {
-      const { data: p } = await supabase.from("profiles").select("id, username").in("id", ids);
+      const { data: p } = await supabase.from("profiles").select("id, username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", ids);
       setNames(Object.fromEntries((p ?? []).map((x) => [x.id, x.username ? `@${x.username}` : "member"])));
     }
   }

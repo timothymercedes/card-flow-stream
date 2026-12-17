@@ -331,6 +331,17 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
       if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
     }
+    // A listing the seller now offers for Local Pickup only is never paid as a shipped order (no shipping charge, no
+    // shipping checkout). The database already refuses new shipping orders for it; this covers one opened earlier.
+    {
+      const listingIds = [...new Set((orderRows as any[]).map((o) => o.listing_id).filter(Boolean).map(String))];
+      if (listingIds.length) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: pickupOnly, error: pickupErr } = await (supabaseAdmin as any).from("listing_pickup_options").select("listing_id").in("listing_id", listingIds).eq("mode", "pickup");
+        if (pickupErr) throw new Error("We could not confirm how this item is delivered. Please try again.");
+        if ((pickupOnly ?? []).length > 0) throw new Error("This item is now Local Pickup only and cannot be shipped. Remove it from your cart and arrange pickup from the listing.");
+      }
+    }
     // An item someone else has already bought can never be paid for again.
     {
       const { findSoldOrderIds } = await import("./cartAvailability.server");

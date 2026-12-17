@@ -1,4 +1,5 @@
 import { StorageImage } from '@/components/StorageMedia';
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -79,7 +80,7 @@ export function SupportInbox({ canModerate = true, initialTicket, initialMember 
     const list = (data as Ticket[]) || [];
     const ids = Array.from(new Set(list.map((t) => t.user_id)));
     if (ids.length) {
-      const { data: profs } = await supabase.from("profiles").select("id, username").in("id", ids);
+      const { data: profs } = await supabase.from("profiles").select("id, username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", ids);
       const map = new Map((profs || []).map((p: any) => [p.id, p.username]));
       list.forEach((t) => { t.username = map.get(t.user_id); });
     }
@@ -89,7 +90,7 @@ export function SupportInbox({ canModerate = true, initialTicket, initialMember 
       let hit = list.find((t) => t.id === wanted) ?? null;
       if (!hit) {
         const one = await supabase.from("support_tickets").select("*").eq("id", wanted).maybeSingle();
-        if (one.data) { hit = one.data as Ticket; const who = await supabase.from("profiles").select("username").eq("id", hit.user_id).maybeSingle(); hit.username = (who.data as { username?: string } | null)?.username; setTickets([hit, ...list]); }
+        if (one.data) { hit = one.data as Ticket; const who = await supabase.from("profiles").select("username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq("id", hit.user_id).maybeSingle(); hit.username = (who.data as { username?: string } | null)?.username; setTickets([hit, ...list]); }
       }
       setWanted(null);
       if (hit) setActive(hit); else setMissing(true);

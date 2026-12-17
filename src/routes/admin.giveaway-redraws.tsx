@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Gift } from "lucide-react";
 import { toast } from "sonner";
@@ -67,7 +68,7 @@ function Page() {
       const { data } = await supabase.from("user_roles").select("user_id").eq("role", "admin");
       const ids = [...new Set((data ?? []).map((r) => String(r.user_id)))];
       if (ids.length === 0) return setAdmins([]);
-      const { data: people } = await supabase.from("profiles").select("id, username").in("id", ids);
+      const { data: people } = await supabase.from("profiles").select("id, username").setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in("id", ids);
       setAdmins(ids.map((id) => ({ id, username: people?.find((p) => p.id === id)?.username ?? "admin" })));
     })();
   }, [isOwner]);

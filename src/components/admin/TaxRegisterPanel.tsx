@@ -73,7 +73,7 @@ export function TaxRegisterPanel() {
             <p className="mt-1 text-sm text-muted-foreground">The latest {d.decisions.length}: {blocked.length} blocked, {d.decisions.length - blocked.length} sold without tax.</p>
             <ul className="mt-2 divide-y divide-border text-sm">{d.decisions.map((x) => (
               <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
-                <span><span className={x.action === "block" ? "text-amber-400" : ""}>{x.action === "block" ? "Blocked" : "Sold without tax"}</span> · {x.code ?? "no state"} · {DECISION_REASON[x.reason] ?? x.reason}{x.test ? " · test payment" : ""}</span>
+                <span><span className={x.action === "block" ? "text-amber-400" : ""}>{x.action === "block" ? "Blocked" : "Sold without tax"}</span> · {x.code ?? "no state"} · {DECISION_REASON[x.reason] ?? x.reason}{x.test ? " · test payment" : ""}{x.attempts > 1 ? ` · tried ${x.attempts} times` : ""}</span>
                 <span className="text-xs text-muted-foreground">{new Date(x.at).toLocaleString()}</span>
               </li>))}
             </ul>
