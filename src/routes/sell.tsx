@@ -64,7 +64,9 @@ type VaultPick = {
   buy_now_price?: string;
   voice_trigger?: string;
 };
-import { TCG_TAGS, type TcgTag } from "@/lib/streamTaxonomy";
+import { type TcgTag } from "@/lib/streamTaxonomy";
+import { LiveCategorySelect } from "@/components/live/LiveCategorySelect";
+import { chosenCategories, primaryCategory } from "@/lib/liveCategories";
 import { useTour } from "@/components/MascotGuide";
 import { ProductAIIdentify } from "@/components/ProductAIIdentify";
 import { SellerAgreementGate } from "@/components/SellerAgreementGate";
@@ -339,7 +341,7 @@ function Sell() {
   async function startLive() {
     if (!user) return toast.error(tx("Sign in to start a live show"));
     if (!streamTitle.trim()) return toast.error(tx("Add a title"));
-    if (!tcgTags.length) return toast.error(tx("Pick at least one TCG tag"));
+    if (!chosenCategories(tcgTags).length) return toast.error(tx("Pick at least one category"));
     if (!mayStartShow({ externalEncoder: useObs, isFlex: false, acknowledged: obsEvidenceAck })) return toast.error(OBS_EVIDENCE_BLOCKED);
     const isScheduled = !!scheduledFor;
     let scheduledIso: string | null = null;
@@ -438,7 +440,7 @@ function Sell() {
     const { data, error } = await createShow((row) => supabase.from("live_streams").insert(row as any), {
         seller_id: user.id,
         title: streamTitle,
-        category: streamCategory || null,
+        category: (() => { const parent = primaryCategory(tcgTags)?.parent; return parent && LISTING_CATEGORIES.some((c) => c.value === parent) ? parent : parent ? "other" : streamCategory || null; })(),
         stream_type: "auction",
         tcg_tags: tcgTags,
         item_description:
@@ -694,6 +696,7 @@ function Sell() {
               setStreamCategory={setStreamCategory}
               tcgTags={tcgTags}
               setTcgTags={setTcgTags}
+              sellerId={user?.id ?? null}
               streamMethod={streamMethod}
               setStreamMethod={setStreamMethod}
               selectedCameraIds={selectedCameraIds}
@@ -799,6 +802,7 @@ type LiveWizardProps = {
   setStreamCategory: (v: string) => void;
   tcgTags: TcgTag[];
   setTcgTags: (fn: (cur: TcgTag[]) => TcgTag[]) => void;
+  sellerId: string | null;
   streamMethod: "phone" | "webcam" | "obs";
   setStreamMethod: (m: "phone" | "webcam" | "obs") => void;
   selectedCameraIds: string[];
@@ -895,7 +899,7 @@ function LiveWizard(p: LiveWizardProps) {
   const [showMore, setShowMore] = useState(false);
   const canNext = (() => {
     if (p.step === 1) return p.streamTitle.trim().length >= 3;
-    if (p.step === 2) return p.tcgTags.length > 0;
+    if (p.step === 2) return chosenCategories(p.tcgTags).length > 0;
     return true;
   })();
 
@@ -1065,41 +1069,7 @@ function LiveWizard(p: LiveWizardProps) {
               {tx("Cards, sneakers, tech, a garage clear-out — anything goes. Pick at least one so viewers can find you.")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {TCG_TAGS.map((t) => {
-              const on = p.tcgTags.includes(t.value);
-              return (
-                <button
-                  key={t.value}
-                  type="button"
-                  onClick={() =>
-                    p.setTcgTags((cur) =>
-                      on ? cur.filter((x) => x !== t.value) : [...cur, t.value],
-                    )
-                  }
-                  className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-                >
-                  {t.emoji} {t.label}
-                </button>
-              );
-            })}
-          </div>
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold text-muted-foreground">
-              {tx("Primary category")}
-            </span>
-            <select
-              value={p.streamCategory}
-              onChange={(e) => p.setStreamCategory(e.target.value)}
-              className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none"
-            >
-              {LISTING_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.emoji} {tx(c.label)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LiveCategorySelect value={p.tcgTags} onChange={(tags) => p.setTcgTags(() => tags as TcgTag[])} sellerId={p.sellerId} />
         </section>
       )}
 
@@ -1575,12 +1545,12 @@ function LiveWizard(p: LiveWizardProps) {
               <span className="truncate font-semibold">{p.streamTitle || "—"}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{tx("Category")}</span>
-              <span className="font-semibold">{p.streamCategory}</span>
+              <span className="text-muted-foreground">{tx("Primary category")}</span>
+              <span className="font-semibold">{primaryCategory(p.tcgTags)?.label ?? "—"}</span>
             </li>
             <li className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{tx("TCG tags")}</span>
-              <span className="font-semibold">{p.tcgTags.join(", ") || "—"}</span>
+              <span className="text-muted-foreground">{tx("Categories")}</span>
+              <span className="text-right font-semibold">{chosenCategories(p.tcgTags).map((c) => c.label).join(", ") || "—"}</span>
             </li>
             <li className="flex justify-between gap-2">
               <span className="text-muted-foreground">{tx("Method")}</span>

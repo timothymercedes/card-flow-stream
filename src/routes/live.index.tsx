@@ -12,7 +12,8 @@ import { Radio, Calendar, Plus, X, Trash2, Users, Share2, UserCheck, Flame, Zap,
 import { PageHero, HeroStat, SectionHeading, EmptyPanel } from "@/components/PageKit";
 import { toast } from "sonner";
 import { LISTING_CATEGORIES, categoryEmoji, categoryLabel } from "@/lib/listingCategories";
-import { STREAM_TYPES, TCG_TAGS, tcgTagMeta } from "@/lib/streamTaxonomy";
+import { STREAM_TYPES, TCG_TAGS } from "@/lib/streamTaxonomy";
+import { chosenCategories } from "@/lib/liveCategories";
 import { SellerBadge } from "@/components/SellerBadge";
 import { WatchTutorial } from "@/components/WatchTutorial";
 import { useRealtimeChannel } from "@/lib/realtime";
@@ -229,7 +230,7 @@ function LiveList() {
           </div>
           {Array.isArray(s.tcg_tags) && s.tcg_tags.length > 0 && (
             <p className="line-clamp-1 text-[10px] text-muted-foreground">
-              {s.tcg_tags.slice(0, 3).map((t) => `${tcgTagMeta(t)?.emoji ?? ""} ${tcgTagMeta(t)?.label ?? t}`).join(" · ")}
+              {chosenCategories(s.tcg_tags).slice(0, 3).map((c) => `${c.emoji} ${c.label}`).join(" · ")}
             </p>
           )}
           <span className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-bold text-primary-foreground"><Play className="h-3.5 w-3.5" />Watch Live</span>

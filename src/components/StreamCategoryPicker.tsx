@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { STREAM_TYPES, TCG_TAGS, type StreamType, type TcgTag } from "@/lib/streamTaxonomy";
+import { STREAM_TYPES, type StreamType, type TcgTag } from "@/lib/streamTaxonomy";
+import { LiveCategorySelect } from "@/components/live/LiveCategorySelect";
+import { chosenCategories } from "@/lib/liveCategories";
 
 type Props = {
   open: boolean;
@@ -16,11 +18,10 @@ export function StreamCategoryPicker({ open, initialType = "auction", lockType, 
   const [type, setType] = useState<StreamType>(initialType);
   const [tags, setTags] = useState<TcgTag[]>(initialTags);
   if (!open) return null;
-  const toggle = (t: TcgTag) => setTags((cur) => cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]);
-  const canSubmit = tags.length > 0;
+  const canSubmit = chosenCategories(tags).length > 0;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={onCancel}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-2xl bg-card p-4">
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-card p-4">
         <div className="flex items-center justify-between">
           <p className="text-sm font-bold">{title}</p>
           <button onClick={onCancel}><X className="h-4 w-4" /></button>
@@ -41,22 +42,15 @@ export function StreamCategoryPicker({ open, initialType = "auction", lockType, 
         )}
 
         <div>
-          <p className="mb-1.5 text-[11px] font-bold text-muted-foreground">TCG / category focus <span className="text-destructive">*</span> (pick 1+)</p>
-          <div className="flex flex-wrap gap-1.5">
-            {TCG_TAGS.map((t) => (
-              <button key={t.value} onClick={() => toggle(t.value)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${tags.includes(t.value) ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
-                {t.emoji} {t.label}
-              </button>
-            ))}
-          </div>
+          <p className="mb-1.5 text-[11px] font-bold text-muted-foreground">Categories <span className="text-destructive">*</span></p>
+          <LiveCategorySelect compact value={tags} onChange={(next) => setTags(next as TcgTag[])} />
         </div>
 
         <button
           disabled={!canSubmit}
           onClick={() => onConfirm({ stream_type: type, tcg_tags: tags })}
           className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-          {canSubmit ? "Continue" : "Pick at least one TCG tag"}
+          {canSubmit ? "Continue" : "Pick at least one category"}
         </button>
       </div>
     </div>

@@ -42,6 +42,13 @@ export type TcgTag = (typeof TCG_TAGS)[number]["value"];
 export function streamTypeMeta(value: string | null | undefined) {
   return STREAM_TYPES.find((s) => s.value === value);
 }
-export function tcgTagMeta(value: string | null | undefined) {
-  return TCG_TAGS.find((t) => t.value === value);
+/** Label and icon for a stored show category, including a seller's own ("custom:<parent>/<Name>"). */
+export function tcgTagMeta(value: string | null | undefined): { value: string; label: string; emoji: string } | undefined {
+  const fixed = TCG_TAGS.find((t) => t.value === value);
+  if (fixed || !value || !value.startsWith("custom:")) return fixed;
+  const body = value.slice(7);
+  const slash = body.indexOf("/");
+  const parent = TCG_TAGS.find((t) => t.value === body.slice(0, Math.max(0, slash)));
+  const label = (slash > 0 ? body.slice(slash + 1) : body).trim();
+  return label ? { value, label, emoji: parent?.emoji ?? "🏷️" } : undefined;
 }

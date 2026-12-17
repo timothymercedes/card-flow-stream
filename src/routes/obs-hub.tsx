@@ -21,7 +21,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { LISTING_CATEGORIES } from "@/lib/listingCategories";
-import { TCG_TAGS, type TcgTag } from "@/lib/streamTaxonomy";
+import { type TcgTag } from "@/lib/streamTaxonomy";
+import { LiveCategorySelect } from "@/components/live/LiveCategorySelect";
 import { useTour } from "@/components/MascotGuide";
 import { SellerAgreementGate } from "@/components/SellerAgreementGate";
 import { OBS_CONNECTION_LABELS, OBS_STATUS_MAX_ATTEMPTS, parseObsStatusResponse, obsPollDelay, type ObsConnectionState } from '@/lib/obsConnection';
@@ -617,29 +618,9 @@ function ObsHub() {
 
                 <div>
                   <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    TCG tags
+                    Categories
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TCG_TAGS.map((t) => {
-                      const on = (profile.default_tcg_tags || []).includes(t.value);
-                      return (
-                        <button
-                          key={t.value}
-                          disabled={savingDefaults}
-                          type="button"
-                          onClick={() => {
-                            const next = on
-                              ? profile.default_tcg_tags.filter((x) => x !== t.value)
-                              : [...(profile.default_tcg_tags || []), t.value as TcgTag];
-                            saveDefaults({ default_tcg_tags: next });
-                          }}
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}
-                        >
-                          {t.emoji} {t.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <LiveCategorySelect compact value={profile.default_tcg_tags || []} sellerId={profile.user_id} onChange={(next) => { if (!savingDefaults) saveDefaults({ default_tcg_tags: next as TcgTag[] }); }} />
                 </div>
 
                 <div>
