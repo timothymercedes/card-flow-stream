@@ -1,6 +1,6 @@
-# State-by-state tax register — PREPARED, NOT APPLIED (Dec 17 2026)
+# State-by-state tax register — APPLIED LIVE Dec 17 2026 (migration 0256, Owner-approved, body identical to apply.sql = schema.sql without BEGIN/COMMIT)
 
-Owner approved preparing and testing this in isolation. Nothing here is imported by the app or applied to the live database.
+Verified live after applying: 56 lines all unknown, row security on, members cannot read, write or run the payment rule, 9 existing orders unchanged. Checkout is NOT connected yet. Follow-up (performance only, same access): wrap auth.uid() in the three read policies in (select ...) and index history(code).
 
 ## What the change adds (schema.sql)
 - `tax_state_register`: one row for each of the 50 states, Washington D.C. and five territories (56). Status is one of

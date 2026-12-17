@@ -18265,6 +18265,131 @@ export type Database = {
         }
         Relationships: []
       }
+      tax_checkout_decisions: {
+        Row: {
+          action: string
+          code: string | null
+          decided_at: string
+          environment: string
+          id: number
+          order_ref: string | null
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          code?: string | null
+          decided_at?: string
+          environment: string
+          id?: never
+          order_ref?: string | null
+          reason: string
+        }
+        Update: {
+          action?: string
+          code?: string | null
+          decided_at?: string
+          environment?: string
+          id?: never
+          order_ref?: string | null
+          reason?: string
+        }
+        Relationships: []
+      }
+      tax_state_register: {
+        Row: {
+          code: string
+          filing_frequency: string | null
+          kind: string
+          name: string
+          next_filing_due: string | null
+          nexus_sales_cents: number | null
+          nexus_transactions: number | null
+          reason: string | null
+          registered_on: string | null
+          remitted_cents: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          stripe_registration_id: string | null
+          updated_at: string
+          warn_at_pct: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          filing_frequency?: string | null
+          kind: string
+          name: string
+          next_filing_due?: string | null
+          nexus_sales_cents?: number | null
+          nexus_transactions?: number | null
+          reason?: string | null
+          registered_on?: string | null
+          remitted_cents?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          stripe_registration_id?: string | null
+          updated_at?: string
+          warn_at_pct?: number
+        }
+        Update: {
+          code?: string
+          filing_frequency?: string | null
+          kind?: string
+          name?: string
+          next_filing_due?: string | null
+          nexus_sales_cents?: number | null
+          nexus_transactions?: number | null
+          reason?: string | null
+          registered_on?: string | null
+          remitted_cents?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          stripe_registration_id?: string | null
+          updated_at?: string
+          warn_at_pct?: number
+        }
+        Relationships: []
+      }
+      tax_state_register_history: {
+        Row: {
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          changed_at: string
+          changed_by: string
+          code: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          changed_at?: string
+          changed_by: string
+          code: string
+          id?: never
+        }
+        Update: {
+          after?: NonNullable<Json>
+          before?: NonNullable<Json>
+          changed_at?: string
+          changed_by?: string
+          code?: string
+          id?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tax_state_register_history_code_fkey"
+            columns: ["code"]
+            isOneToOne: false
+            referencedRelation: "tax_state_register"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       tcg_prices: {
         Row: {
           clean_name: string
@@ -22852,6 +22977,48 @@ export type Database = {
         Args: { _confirm?: string; _enabled: boolean; _reason: string }
         Returns: Json
       }
+      owner_tax_nexus_progress: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          alert: string
+          code: string
+          name: string
+          nexus_sales_cents: number
+          nexus_transactions: number
+          pct_of_threshold: number
+          sales_cents: number
+          status: string
+          tax_collected_cents: number
+          transactions: number
+        }[]
+      }
+      owner_tax_register_set: {
+        Args: { _code: string; _patch: Json }
+        Returns: {
+          code: string
+          filing_frequency: string | null
+          kind: string
+          name: string
+          next_filing_due: string | null
+          nexus_sales_cents: number | null
+          nexus_transactions: number | null
+          reason: string | null
+          registered_on: string | null
+          remitted_cents: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          stripe_registration_id: string | null
+          updated_at: string
+          warn_at_pct: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "tax_state_register"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       owner_time_corrections: { Args: { _status?: string }; Returns: Json[] }
       owner_time_decide: {
         Args: { _approve: boolean; _correction: string; _note: string }
@@ -24827,6 +24994,17 @@ export type Database = {
           p_stripe_status: string
         }
         Returns: string
+      }
+      tax_checkout_decision: {
+        Args: {
+          _code: string
+          _environment: string
+          _order_ref: string
+          _provider_collecting: boolean
+          _record?: boolean
+          _tax_cents: number
+        }
+        Returns: Json
       }
       tester_account_ids: {
         Args: Record<PropertyKey, never>

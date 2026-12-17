@@ -1415,7 +1415,9 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Take unfinished PB Hub functionality out of active homepage sections and purchase flows until Phase 2 (keep all code, tables, inventory, orders and financial records; no delete, rename or merge)
 - [x] Live processing: counters removed everywhere (code, pages, six languages)
 - [ ] "Buyer Platform Fee" wording: waits on the Owner's legal confirmation (card rules treat a credit-only pass-through as a surcharge whatever it is called)
-- [ ] Apply the state tax register (release-candidates/tax-state-register) — waits on Owner approval; then wire checkout, Tax Center screens, alerts and Stripe sync
+- [x] State tax register applied live (migration 0256, Dec 17, Owner-approved); every line starts Unknown
+- [ ] Connect checkout to the register (quoteTax → tax_checkout_decision); until then checkout keeps the stop-if-unregistered rule
+- [ ] Tax Center: register screen for the Owner (status, thresholds, filing dates, remitted), nexus alerts, Stripe registration sync, per-jurisdiction amounts
 - [ ] PB Store emails/receipts: confirm wording on a real PB Store order once the store opens
 - [x] State-by-state tax register: prepare and rehearse in isolation (Owner approved preparing it Dec 17); show the exact database change before applying
 - [x] PB Store: its own top-bar tab beside PB Hub and PB Bazaar, plus its Home and Marketplace sections once the Owner opens it (Owner answer "Both", Dec 17)
