@@ -77,7 +77,7 @@ function SellerHostAgreement() {
       <ul>
         <li><strong>Live buyer fees:</strong> buyers pay no platform fee in live shows. A buyer paying with a US credit card pays a card processing line of up to {feePct(S.cardProcessing.live.buyerMaxRate)} of the charge, shown before payment; on any other card, or where a buyer may not be asked to pay it, you pay card processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.</li>
         <li><strong>Commission:</strong> {feePct(S.commission.baseRate)} on the first {feeUsd(S.commission.weeklyTierCents)} you sell in a week and {feePct(S.commission.upperRate)} above {feeUsd(S.commission.weeklyTierCents)} (week starts Monday 12:00 am Eastern Time).</li>
-        <li><strong>Payout levels:</strong> 10% of each delivered order's earnings is available with 0–49 lifetime deliveries, 30% at 50, 70% at 75, and 95% at 100 or more. The remaining 5% stays reserved. There is no time-based release. See the Seller Agreement for release timing.</li>
+        <li><strong>Payouts:</strong> 100% of each delivered order's eligible net earnings is available after its release time. A temporary reduction to 30% or 10% applies only for documented excessive refunds, disputes, late shipments or fraud indicators; you are told the reason, can appeal, and the full share returns automatically. See the Seller Agreement for release timing and details.</li>
         <li>Payouts are sent through your connected payout account.</li>
         <li>Payouts may be held during open disputes, chargebacks, or suspected fraud.</li>
         <li>You must respond to dispute requests promptly. Refunds for valid disputes must be processed without delay.</li>

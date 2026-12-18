@@ -1,5 +1,6 @@
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Clock, Lock, Wallet, Hourglass, TrendingUp } from "lucide-react";
 import { payoutTierFor, releaseRule, DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
 import { holdInfo } from "@/lib/payoutHolds";
@@ -58,7 +59,7 @@ export function PayoutStatusPanel(props: {
 
       <p className="mt-3 text-[11px] text-muted-foreground">
         {rule === "full" ? tx("The whole order becomes available {{hours}} hours after the carrier confirms delivery.", { hours: DELIVERY_RELEASE_HOURS })
-          : rule === "reduced" ? tx("{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.", { percent: props.releasePct, hours: DELIVERY_RELEASE_HOURS })
+          : rule === "reduced" ? <>{tx("{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced temporarily and returns to 100% automatically.", { percent: props.releasePct, hours: DELIVERY_RELEASE_HOURS })} <Link to="/appeals" className="font-semibold text-primary underline">{tx("See the reason or appeal")}</Link></>
           : <>
         {tx("{{tier}} tier · {{percent}}% of each order unlocks {{hours}} hours after the carrier confirms delivery.", { tier: tx(tier.label), percent: props.releasePct, hours: DELIVERY_RELEASE_HOURS })}
         {tier.next

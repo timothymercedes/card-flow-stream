@@ -50,8 +50,8 @@ const WINNERS = [
   "In PB Store and PB Bazaar every item has a fixed price. There are no bids or offers there.",
 ];
 const PAYOUTS = [
-  "Sellers are paid in steps based on delivered orders: 10% of each order's earnings at the start, 30% from 50 lifetime deliveries, 70% from 75 and 95% from 100. The final 5% stays reserved.",
-  "The remaining share of an order unlocks only when the seller reaches the next step. It does not unlock with time.",
+  "Sellers can withdraw 100% of their earnings from an order after it is delivered. There are no payout steps.",
+  "A seller's share can be reduced for a time only for documented excessive refunds, disputes, late shipments or fraud indicators. The seller is told why, can appeal, and the full share returns automatically.",
   "For tracked orders, the seller's share is released 4 hours after the carrier confirms delivery.",
   "For untracked envelope orders, it is released when the buyer confirms receipt, or 14 days after mailing if no problem was reported.",
   "Nothing is released while an order has an active dispute, a fraud flag, a chargeback or a delivery investigation.",

@@ -62,7 +62,7 @@ export function TrustTierCard({
             {rule === "full" ? (
               <span>{tx("Whole order after delivery")}</span>
             ) : rule === "reduced" ? (
-              <span>{tx("Reduced while under review")}</span>
+              <span>{tx("Temporarily reduced")}</span>
             ) : next ? (
               <span className="inline-flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />

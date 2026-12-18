@@ -2875,5 +2875,7 @@
   "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.": "配送業者が配達を確認してから{{hours}}時間後に、各注文の{{percent}}%が利用可能になります。アカウントの審査中は割合が下がります。",
   "{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.": "その確認から{{hours}}時間後に、注文の全額が利用可能になります。いつでも出金を申請できます。",
   "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "その確認から{{hours}}時間後に、アカウントの審査中は注文の{{percent}}%が利用可能になります。",
-  "Reduced while under review": "審査中は減額"
+  "Temporarily reduced": "一時的に減額",
+  "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced temporarily and returns to 100% automatically.": "配送業者が配達を確認してから{{hours}}時間後に、各注文の{{percent}}%が利用可能になります。割合は一時的に引き下げられており、自動的に100%に戻ります。",
+  "See the reason or appeal": "理由の確認・異議申し立て"
 }

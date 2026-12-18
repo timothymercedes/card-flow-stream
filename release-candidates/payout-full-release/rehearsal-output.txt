@@ -27,10 +27,68 @@ ok  after the next delivery the share is still 100%
 ok  a member cannot reset a seller's standing
 ok  an Admin without the personal code unlocked cannot reset it
 ok  an Admin reset returns the seller to the full share and records it
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:46: NOTICE:  policy "Sellers read own payout reductions" for relation "public.seller_payout_restrictions" does not exist, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:48: NOTICE:  policy "Staff read payout reductions" for relation "public.seller_payout_restrictions" does not exist, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:51: NOTICE:  policy "Sellers read own exclusions" for relation "public.seller_risk_exclusions" does not exist, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:53: NOTICE:  policy "Staff read exclusions" for relation "public.seller_risk_exclusions" does not exist, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:74: NOTICE:  trigger "seller_payout_restrictions_guard" for relation "public.seller_payout_restrictions" does not exist, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:76: NOTICE:  trigger "seller_risk_exclusions_guard" for relation "public.seller_risk_exclusions" does not exist, skipping
+ok  applying the change gave the already reduced seller a record naming late shipments
+ok  and one notice with the share, the reason, the automatic return and the appeal
+ok  four refunded orders in twenty (20%) reduce the share to 10%
+ok  the record keeps the grounds: 4 refunds counted of 20 paid orders
+ok  checking again writes no second record and sends no second notice
+ok  two of those refunds were packages the carrier lost: they are not counted and 100% returns by itself
+ok  the record is closed as resolved, not removed
+ok  the seller is told the share is back to 100%
+ok  refunds covered by an approved shipping insurance claim are not counted
+ok  another seller with 20% refunds is reduced
+ok  a seller cannot exclude their own orders
+ok  an Admin without their staff code entered cannot either
+ok  an exclusion needs a written reason
+ok  once an Admin records two refunds as outside the seller's control, 100% returns at once
+ok  the same order cannot be excluded twice
+ok  a withdrawn exclusion stays on record (3 of 20 = 15% is not above the limit)
+ok  two disputed orders in twenty (10%) reduce the share to 10%
+ok  disputes decided in the seller's favour are not counted and 100% returns
+ok  four late shipments in twenty (20%) reduce the share to 30%
+ok  seven late in twenty (35%) reduce it to 10%
+ok  the 30% record is closed and a 10% record opened
+ok  the seller is told about each level
+ok  the seller can file an appeal against the reduction
+ok  a seller reads only their own reduction records
+ok  a browser cannot write reduction records
+ok  a browser cannot write exclusions
+ok  a browser cannot lift a reduction
+ok  a seller cannot approve their own appeal
+ok  an appeal cannot lift another seller's reduction
+ok  an approved appeal returns the seller to 100%
+ok  the record keeps who approved it, the note and the 30-day review period
+ok  during the review period the reduction is not re-imposed
+ok  after the review period, grounds that still exist reduce the share again
+ok  with a new record and a new notice
+ok  no one, the server included, can delete a reduction record
+ok  a closed record cannot be rewritten
+ok  an open record's share and grounds cannot be edited
+ok  exclusion records cannot be deleted
+ok  the freeze above 25% refunds works as before, with its flag
+ok  a seller with fewer than ten recent orders is never reduced on rates
+ok  a brand-new seller gets 100% and no notice
+ok  when notices are down the payout step still completes
+ok  and the record is still written
+info  reduced seller: 5340 cents available of 17820 delivered
+ok  a reduced seller is offered 30% of each delivered sale
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:21: NOTICE:  relation "seller_payout_restrictions" already exists, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:22: NOTICE:  relation "seller_payout_restrictions_one_open" already exists, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:23: NOTICE:  relation "seller_payout_restrictions_seller" already exists, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:37: NOTICE:  relation "seller_risk_exclusions" already exists, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:38: NOTICE:  relation "seller_risk_exclusions_one_active" already exists, skipping
+psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:39: NOTICE:  relation "seller_risk_exclusions_seller" already exists, skipping
 ok  applying the change a second time changes nothing
 ok  permissions on the replaced steps are unchanged (replaced in place)
+ok  switching the protection records off keeps every reduction, exclusion and appeal record
 ok  undo keeps every order and what was already withdrawn
 ok  undo restores the earlier steps exactly (hashes)
 ok  after undo a seller with 60 deliveries is back at 30%
 ok  after undo a new seller is offered 10% of the sale not yet withdrawn ($0.89) and nothing is taken back
-ALL PASS: 35 checks
+ALL PASS: 80 checks

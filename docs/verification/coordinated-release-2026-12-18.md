@@ -24,3 +24,23 @@ The only provider change: nine notice types added to the built-in TEST destinati
 - Without the once-only mark, adding "payment succeeded" to the real destination next to "checkout completed" would have
   handled tips, Live and international payments twice (two shoutout messages, two notices). Corrected before any real notice was added.
 - The legacy address /api/public/stripe/webhook does not use the shared rule; it receives no payment notices today.
+
+## Addendum, Dec 18 2026 03:35 UTC: payout protection under the 100% rule
+
+Owner rules received 03:23 UTC. Environment: throwaway local database and Lovable preview; nothing applied to the shared database, nothing published.
+
+| Owner rule | How it is met | Evidence |
+| --- | --- | --- |
+| 100% for every seller after delivery plus 4 hours | part 1 (apply.sql) | rehearsal, 35 checks |
+| Reductions to 10%/30% only on documented grounds | one record per reduction with grounds and figures | rehearsal part 2 |
+| Not penalized for causes outside the seller's control | carrier-lost and insured refunds, disputes decided for the seller, staff-recorded exclusions are not counted | rehearsal part 2 |
+| Seller notified of restriction, reason, review requirements | one notice per level; details on the Appeals page | rehearsal part 2; unit test |
+| Seller can appeal | existing Appeals page, new kind; approval lifts in the same step | rehearsal part 2; unit test; not exercised on screen |
+| Automatic restoration | closes and restores on the next standing computation | rehearsal part 2 |
+| Permanent audit and Owner oversight | records refuse edits and deletion from every caller; Owner/Admin screen | rehearsal part 2; screen not exercised signed in |
+| Provider restrictions and order holds preserved | unchanged steps | rehearsal part 1 |
+| Agreements updated before activation | Seller Agreement, Seller and Host Agreement, Buyer Protection | on-screen check at 420 px, 3 of 3 |
+| No arbitrary or permanent reductions | thresholds unchanged, every reduction ends by itself or by appeal | rehearsal part 2 |
+
+Rehearsal total: 80 checks pass (`release-candidates/payout-full-release/run.sh`).
+Not verified: the Appeals and oversight screens with real records (the records do not exist in the shared database yet); notices on a real device.

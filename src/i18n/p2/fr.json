@@ -2883,5 +2883,7 @@
   "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.": "{{percent}} % de chaque commande devient disponible {{hours}} heures après la confirmation de livraison. Votre part est réduite pendant l'examen de votre compte.",
   "{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.": "{{hours}} heures après cette confirmation, la commande entière devient disponible. Vous pouvez demander un versement à tout moment.",
   "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "{{hours}} heures après cette confirmation, {{percent}} % de la commande devient disponible pendant l'examen de votre compte.",
-  "Reduced while under review": "Réduit pendant l'examen"
+  "Temporarily reduced": "Réduit temporairement",
+  "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced temporarily and returns to 100% automatically.": "{{percent}} % de chaque commande devient disponible {{hours}} heures après la confirmation de livraison par le transporteur. Votre part est réduite temporairement et revient à 100 % automatiquement.",
+  "See the reason or appeal": "Voir le motif ou faire appel"
 }

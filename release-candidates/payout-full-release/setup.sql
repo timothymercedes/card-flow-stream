@@ -28,3 +28,36 @@ CREATE FUNCTION t.ok(cond boolean, what text) RETURNS void LANGUAGE plpgsql AS $
 CREATE FUNCTION t.seller(i int, deliveries int) RETURNS void LANGUAGE sql AS $$
   INSERT INTO public.orders(seller_id, title, carrier_delivered_at, payout_eligible_at, seller_payout_amount)
   SELECT t.m(i), 'order ' || g, now() - interval '5 hours', now() - interval '1 hour', 8.91 FROM generate_series(1, deliveries) g $$;
+-- Stand-ins for restrictions.sql: appeals (as live, migration 0099), notices with the live type check, and browser roles.
+CREATE TABLE public.restriction_appeals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+  restriction_kind text NOT NULL CONSTRAINT restriction_appeals_restriction_kind_check CHECK (restriction_kind IN ('suspension','account_hold','buyer_restriction','listing_block','other')),
+  restriction_ref uuid, message text NOT NULL CHECK (char_length(message) BETWEEN 20 AND 2000), status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','denied')),
+  reviewer_id uuid, decision_note text, decided_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT ON public.restriction_appeals TO authenticated; ALTER TABLE public.restriction_appeals ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Members read own appeals" ON public.restriction_appeals FOR SELECT TO authenticated USING (user_id = auth.uid());
+CREATE POLICY "Members file own pending appeals" ON public.restriction_appeals FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid() AND status = 'pending' AND reviewer_id IS NULL AND decision_note IS NULL AND decided_at IS NULL);
+CREATE TABLE public.notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, type text, category text, body text, link text, created_at timestamptz DEFAULT now());
+CREATE FUNCTION public.notifications_validate_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+  IF NEW.body IS NULL OR length(NEW.body) = 0 OR length(NEW.body) > 500 THEN RAISE EXCEPTION 'Notification body must be 1..500 chars'; END IF;
+  IF NOT (NEW.type = ANY (ARRAY['payment','dispute','system','announcement','warning','support','order'])) THEN RAISE EXCEPTION 'Notification type % is not allowed', NEW.type; END IF;
+  IF NEW.link IS NOT NULL AND (length(NEW.link) > 200 OR left(NEW.link, 1) <> '/') THEN RAISE EXCEPTION 'Notification link invalid'; END IF;
+  RETURN NEW; END $$;
+CREATE TRIGGER trg_notifications_validate BEFORE INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.notifications_validate_insert();
+CREATE FUNCTION public.notify_user(_user_id uuid, _type text, _category text, _body text, _link text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN
+  IF current_setting('test.notices_down', true) = 'yes' THEN RAISE EXCEPTION 'notices are down'; END IF;
+  INSERT INTO public.notifications(user_id, type, category, body, link) VALUES (_user_id, _type, _category, _body, _link); END $$;
+GRANT USAGE ON SCHEMA auth TO authenticated, anon; ALTER FUNCTION public.has_role(uuid, public.app_role) SECURITY DEFINER;
+CREATE FUNCTION t.s(i int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT ('00000000-0000-4000-9000-' || lpad(i::text, 12, '0'))::uuid $$;
+-- n paid orders in the last 90 days for seller s(i).
+CREATE FUNCTION t.recent(i int, n int) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO public.orders(seller_id, title, carrier_delivered_at, payout_eligible_at, seller_payout_amount)
+  SELECT t.s(i), 'recent ' || g, now() - interval '5 hours', now() - interval '1 hour', 8.91 FROM generate_series(1, n) g $$;
+CREATE FUNCTION t.mark(i int, n int, what text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN
+  IF what = 'refund' THEN UPDATE public.orders SET refunded_amount = 5 WHERE id IN (SELECT id FROM public.orders WHERE seller_id = t.s(i) AND COALESCE(refunded_amount,0) = 0 ORDER BY id LIMIT n);
+  ELSIF what = 'late' THEN UPDATE public.orders SET is_late_shipment = true WHERE id IN (SELECT id FROM public.orders WHERE seller_id = t.s(i) AND NOT is_late_shipment ORDER BY id LIMIT n);
+  ELSE INSERT INTO public.disputes(order_id, lifecycle_status, closed_at) SELECT id, 'closed', now() FROM public.orders WHERE seller_id = t.s(i) ORDER BY id LIMIT n; END IF; END $$;
+CREATE FUNCTION t.pct(i int) RETURNS integer LANGUAGE plpgsql AS $$ BEGIN RETURN (public.recalc_seller_trust(t.s(i))).instant_release_pct; END $$;
+CREATE FUNCTION t.refused(q text, expect text) RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN
+  EXECUTE q; RETURN false; EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%' || expect || '%' THEN RETURN true; END IF; RAISE EXCEPTION 'expected "%" but got "%"', expect, SQLERRM; END $$;
+GRANT USAGE ON SCHEMA t TO authenticated; GRANT ALL ON ALL TABLES IN SCHEMA t TO authenticated; GRANT ALL ON ALL SEQUENCES IN SCHEMA t TO authenticated;

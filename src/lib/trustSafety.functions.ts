@@ -78,6 +78,15 @@ export const decideAppealFn = createServerFn({ method: "POST" })
     return decideAppeal(context.userId, data.appealId, data.approve, data.note);
   });
 
+/** Owner and Administrators: payout reductions and orders recorded as outside a seller's control. */
+export const getPayoutReductionsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
+    const { payoutReductionsOverview } = await import("./trustAppeals.server");
+    return payoutReductionsOverview(context.userId);
+  });
+
 /** Owner and Administrators: security alerts grouped into one investigation per account. */
 export const getSecurityAlertsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

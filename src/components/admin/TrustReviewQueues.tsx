@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { PayoutReductionsPanel } from "@/components/admin/PayoutReductionsPanel";
 import { getListingReviewQueueFn, decideListingReviewFn, getAppealsQueueFn, decideAppealFn } from "@/lib/trustSafety.functions";
 
 type Listings = Awaited<ReturnType<typeof getListingReviewQueueFn>>;
@@ -62,7 +63,7 @@ export function TrustReviewQueues() {
       </section>
       <section className="rounded-xl bg-card p-3 ring-1 ring-border">
         <p className="text-xs font-bold">Appeals ({pending.length} pending)</p>
-        <p className="mb-2 text-[11px] text-muted-foreground">Approving records your decision; lift a hold or suspension in its own tab so that history stays complete.</p>
+        <p className="mb-2 text-[11px] text-muted-foreground">Approving records your decision; lift a hold or suspension in its own tab so that history stays complete. Approving a payout reduction appeal returns the seller to 100% at once.</p>
         {appeals?.length === 0 && <p className="py-4 text-center text-[11px] text-muted-foreground">No appeals yet.</p>}
         <ul className="space-y-2">
           {(appeals ?? []).slice(0, 30).map((a) => (
@@ -80,6 +81,7 @@ export function TrustReviewQueues() {
           ))}
         </ul>
       </section>
+      <PayoutReductionsPanel />
     </div>
   );
 }

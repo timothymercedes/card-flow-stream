@@ -20,11 +20,15 @@ $P -f "$HERE/setup.sql"; $P -c "SET check_function_bodies = off" -f "$HERE/origi
 $P -f "$HERE/before.sql" 2>&1 | sed -n 's/.*NOTICE:  //p'
 $P -f "$HERE/apply.sql"
 $P -f "$HERE/scenarios.sql" 2>&1 | sed -n 's/.*NOTICE:  //p'
+$P -f "$HERE/restrictions.sql"
+$P -f "$HERE/restrictions-scenarios.sql" 2>&1 | sed -n -e 's/.*NOTICE:  //p' -e '/ERROR/,+3p'
 S1=$($P -Atc "SELECT md5(string_agg(user_id::text || instant_release_pct || pending_release_pct || frozen, ',' ORDER BY user_id)) FROM seller_trust")
-$P -f "$HERE/apply.sql"
+$P -f "$HERE/apply.sql"; $P -f "$HERE/restrictions.sql"
 S2=$($P -Atc "SELECT md5(string_agg(user_id::text || instant_release_pct || pending_release_pct || frozen, ',' ORDER BY user_id)) FROM seller_trust")
 [ "$S1" = "$S2" ] || die "applying twice changed shares"; ok "applying the change a second time changes nothing"
 [ "$($P -Atc "SELECT has_function_privilege('anon','payout_tier_pct(integer)','execute')")" = t ] && ok "permissions on the replaced steps are unchanged (replaced in place)"
+K="SELECT (SELECT count(*) FROM seller_payout_restrictions) || ':' || (SELECT count(*) FROM seller_risk_exclusions) || ':' || (SELECT count(*) FROM restriction_appeals)"
+KB=$($P -Atc "$K"); $P -f "$HERE/restrictions-recovery.sql"; [ "$($P -Atc "$K")" = "$KB" ] || die "switch-off removed records"; ok "switching the protection records off keeps every reduction, exclusion and appeal record"
 B=$($P -Atc "$ROWS"); $P -f "$HERE/rollback.sql"; A=$($P -Atc "$ROWS")
 [ "$A" = "$B" ] || die "undo changed order records"; ok "undo keeps every order and what was already withdrawn"
 [ "$(hashes)" = "$(cat "$HERE/live-hashes.txt")" ] || die "undo did not restore the earlier steps"; ok "undo restores the earlier steps exactly (hashes)"
