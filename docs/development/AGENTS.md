@@ -1,1 +1,2 @@
 - Keep the original master work order and clarification documents verbatim; maintain progress separately in checklist.md so summaries never silently narrow approved scope.
+- docs/policy-register/master-register.md is the one register of agreements, policies, procedures and upgrades; a rule changes there only after Owner approval, the earlier rule stays in "Previous rule", and unknown dates are left out rather than guessed.

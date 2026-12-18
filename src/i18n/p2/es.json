@@ -2874,5 +2874,8 @@
   "Couldn't save your acceptance. Please try again.": "No se pudo guardar tu aceptación. Inténtalo de nuevo.",
   "Agreement accepted. You're cleared to sell.": "Acuerdo aceptado. Ya puedes vender.",
   "The Seller Agreement was updated. Accept it before your next sale. Your orders and withdrawals are not affected.": "El Acuerdo de vendedor se actualizó. Acéptalo antes de tu próxima venta. Tus pedidos y retiros no se ven afectados.",
-  "Review and accept": "Revisar y aceptar"
+  "Review and accept": "Revisar y aceptar",
+  "New purchases, bids and offers on this listing are paused until you accept the updated Seller Agreement.": "Las nuevas compras, pujas y ofertas de este anuncio están en pausa hasta que aceptes el Acuerdo de vendedor actualizado.",
+  "Your listing, price, photos and stock are unchanged. It returns to sale as soon as you accept.": "Tu anuncio, precio, fotos y existencias no cambian. Vuelve a la venta en cuanto aceptes.",
+  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "Este vendedor está actualizando su acuerdo de venta. Las nuevas compras, pujas y ofertas de este artículo están en pausa por ahora. Vuelve a consultar pronto."
 }

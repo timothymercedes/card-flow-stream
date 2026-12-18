@@ -118,3 +118,29 @@ SELECT public.lift_payout_restriction((SELECT id FROM r12), t.s(12), t.s(90), 'A
 SELECT t.ok((SELECT instant_release_pct FROM public.seller_trust WHERE user_id = t.s(12)) = 100 AND (SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(12) AND end_reason = 'appeal_approved' AND pct = 10) = 1, 'approving that appeal lifts the 10% now in force and returns the seller to 100%');
 SELECT public.lift_payout_restriction((SELECT id FROM public.seller_payout_restrictions WHERE seller_id = t.s(1) LIMIT 1), t.s(1), t.s(90), 'Already resolved');
 SELECT t.ok((SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(1) AND end_reason = 'appeal_approved') = 0, 'approving an appeal on a reduction that already ended by itself changes nothing and raises no error');
+
+-- A documented review of a serious new incident during the 30 days after an approved appeal (Owner decision, Dec 18 2026 03:53 UTC).
+SELECT t.ok(t.pct(12) = 100, 'the 30-day protection keeps the seller at 100% while the old grounds still show');
+SET test.role = 'authenticated'; SET test.uid = '00000000-0000-4000-9000-000000000012'; SET test.unlocked = 'yes';
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'dispute', now(), NULL, 'A new dispute with tracking evidence attached')$$, 'admin only'), 'a seller cannot record a review');
+SET test.uid = '00000000-0000-4000-9000-000000000090'; RESET test.unlocked;
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'dispute', now(), NULL, 'A new dispute with tracking evidence attached')$$, 'Personal staff authorization required'), 'an Admin needs their personal staff code');
+SET test.unlocked = 'yes';
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(90), 'dispute', now(), NULL, 'A new dispute with tracking evidence attached')$$, 'different staff member'), 'staff cannot review their own account');
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'dispute', now(), NULL, 'too short')$$, '20+ characters'), 'the review needs a written description of the incident and evidence');
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'dispute', now() - interval '10 days', NULL, 'An old dispute from before the appeal was approved')$$, 'after the appeal was approved'), 'an incident from before the appeal was approved cannot end the protection');
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'rumour', now(), NULL, 'Something somebody said about this seller')$$, 'incident_kind'), 'only the listed serious incident kinds are accepted');
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'chargeback', now(), (SELECT id FROM public.orders WHERE seller_id = t.s(11) LIMIT 1), 'Chargeback received on this order today')$$, 'not one of this seller'), 'an order named in the review must be the seller''s own');
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(3), 'dispute', now(), NULL, 'A new dispute with tracking evidence attached')$$, 'no appeal protection period'), 'a review is possible only during a protection period');
+SELECT public.review_payout_relief(t.s(12), 'chargeback', now(), (SELECT id FROM public.orders WHERE seller_id = t.s(12) ORDER BY id LIMIT 1), 'Chargeback received today on this order; bank letter on file');
+SELECT t.ok(t.refused($$SELECT public.review_payout_relief(t.s(12), 'dispute', now(), NULL, 'A second review of the same protection period')$$, 'no appeal protection period'), 'one protection period can be ended by one review only');
+RESET test.unlocked; RESET test.uid; RESET test.role;
+SELECT t.ok((SELECT instant_release_pct FROM public.seller_trust WHERE user_id = t.s(12)) < 100 AND (SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(12) AND ended_at IS NULL) = 1, 'after the documented review the seller''s current record decides again, with a new reduction record');
+SELECT t.ok((SELECT recorded_by = t.s(90) AND incident_kind = 'chargeback' AND order_id IS NOT NULL AND note LIKE 'Chargeback received%' FROM public.seller_payout_relief_reviews WHERE seller_id = t.s(12)), 'the review keeps who recorded it, the incident, the order and the written evidence');
+SELECT t.ok((SELECT count(*) FROM public.notifications WHERE user_id = t.s(12) AND body LIKE 'The 30-day protection%') = 1 AND (SELECT count(*) FROM public.notifications WHERE user_id = t.s(12) AND body LIKE '%You can see the details and appeal under Appeals.') >= 2, 'the seller is told the protection ended and gets the usual reduction notice with the right to appeal');
+SET test.role = 'authenticated'; SET test.uid = '00000000-0000-4000-9000-000000000012'; SET ROLE authenticated;
+INSERT INTO public.restriction_appeals(user_id, restriction_kind, restriction_ref, message) VALUES (auth.uid(), 'payout_reduction', (SELECT id FROM public.seller_payout_restrictions WHERE ended_at IS NULL LIMIT 1), 'The chargeback was the bank''s mistake and has been reversed.');
+SELECT t.ok((SELECT count(*) FROM public.seller_payout_relief_reviews) = 1, 'the seller can appeal the new reduction and read the review of their own account');
+SELECT t.ok(t.refused($$INSERT INTO public.seller_payout_relief_reviews(restriction_id, seller_id, incident_kind, incident_at, note, recorded_by) VALUES (gen_random_uuid(), auth.uid(), 'dispute', now(), 'written from a browser, not allowed', auth.uid())$$, 'permission denied'), 'a browser cannot write a review record');
+RESET ROLE; RESET test.uid; RESET test.role;
+SELECT t.ok(t.refused($$DELETE FROM public.seller_payout_relief_reviews$$, 'permanent') AND t.refused($$UPDATE public.seller_payout_relief_reviews SET note = 'rewritten afterwards by someone else'$$, 'permanent'), 'no one, the server included, can edit or delete a review record');

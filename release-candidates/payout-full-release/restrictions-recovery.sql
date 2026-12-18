@@ -85,3 +85,4 @@ END $function$
 
 REVOKE ALL ON FUNCTION public.exclude_order_from_seller_risk(uuid, text, text), public.revoke_seller_risk_exclusion(uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.lift_payout_restriction(uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.review_payout_relief(uuid, text, timestamptz, uuid, text) FROM PUBLIC, anon, authenticated, service_role;

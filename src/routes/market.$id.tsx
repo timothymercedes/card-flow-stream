@@ -14,6 +14,7 @@ import { AppShell } from "@/components/AppShell";
 import { VehicleComingSoon } from "@/components/VehicleComingSoon";
 import { readsAsVehicle } from "@/lib/vehicleLock";
 import { tx } from "@/lib/phase2Text";
+import { salesPausedAnswer, withSalesPause } from "@/lib/listingPause";
 import { useVehicleSales } from "@/hooks/useVehicleSales";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { RecommendedListings } from "@/components/RecommendedListings";
@@ -102,6 +103,8 @@ function ListingDetailPage() {
   const [now, setNow] = useState(Date.now());
   const [photoIdx, setPhotoIdx] = useState(0);
   const [unpaidOrders, setUnpaidOrders] = useState(0);
+  // True only when the database says new buying is paused until the seller accepts the updated agreements.
+  const [salesPaused, setSalesPaused] = useState(false);
   const [qty, setQty] = useState(1);
   const [quotedShipUsd, setQuotedShipUsd] = useState<number | null>(null);
   const [cartMode, setCartMode] = useState<"buy" | "cart">("buy");
@@ -187,7 +190,9 @@ function ListingDetailPage() {
         (supabase.rpc as any)("seller_country", { _seller_id: l.seller_id }),
         readPresentationCovers([l.id]).catch(() => ({} as Record<string, string>)),
       ]);
+      const pause = await (supabase.rpc as any)("listing_sales_paused", { _listing: l.id }).then((r: any) => r, () => null);
       if (version !== loadVersion.current) return;
+      setSalesPaused(salesPausedAnswer(pause));
       setListing(covers[l.id] ? { ...l, presentation_image_url: covers[l.id] } : l);
       if (l?.id && l.title) recordViewed(user?.id, { kind: "product", id: String(l.id), title: String(l.title), image: typeof l.image_url === "string" ? l.image_url : null });
       setReadState('ready');
@@ -409,7 +414,7 @@ function ListingDetailPage() {
   const gallery = galleryView.entries;
   const shownPhotoIndex = Math.min(photoIdx, Math.max(gallery.length - 1, 0));
   const isSeller = user?.id === listing.seller_id;
-  const methodState = marketplaceMethods(listing, bids.length, now);
+  const methodState = withSalesPause(marketplaceMethods(listing, bids.length, now), salesPaused);
   const hasBuyNowPrice = methodState.buyPrice > 0;
   const type: string = listing.is_auction ? "auction" : hasBuyNowPrice ? "buy_now" : listing.accepts_offers ? "offer" : (listing.listing_type || "buy_now");
   const endsMs = listing.auction_ends_at ? new Date(listing.auction_ends_at).getTime() - now : 0;
@@ -508,6 +513,15 @@ function ListingDetailPage() {
           return held ? <AcceptedOfferCard viewer="seller" offerId={held.id} listedCents={listedCentsOf(listing)} agreedCents={Math.round(Number(held.amount) * 100)} payBy={payByOf(listing)} onExpire={() => void load()} /> : null;
         })()}
         <div className="mt-4 space-y-3 pb-panel p-4">
+          {salesPaused && !closed && (isSeller ? (
+            <div data-testid="sales-paused" role="status" className="rounded-lg bg-amber-500/10 p-3 text-xs">
+              <p className="font-semibold text-amber-700 dark:text-amber-400">{tx("New purchases, bids and offers on this listing are paused until you accept the updated Seller Agreement.")}</p>
+              <p className="mt-1 text-muted-foreground">{tx("Your listing, price, photos and stock are unchanged. It returns to sale as soon as you accept.")}</p>
+              <Link to="/payouts" className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-primary px-3 font-bold text-primary-foreground">{tx("Review and accept")}</Link>
+            </div>
+          ) : (
+            <p data-testid="sales-paused" role="status" className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">{tx("This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.")}</p>
+          ))}
           {type === "auction" ? (
             <>
               <div>

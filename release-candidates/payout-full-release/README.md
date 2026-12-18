@@ -41,6 +41,13 @@ Sellers on automatic provider payouts are unaffected by this rule until payouts 
 - Records cannot be edited or deleted by anyone, the server included.
 - Switch off with `restrictions-recovery.sql`: restores the earlier standing step exactly and keeps every record. Run it before `rollback.sql` when undoing the whole package.
 
-Rehearsal: `bash run.sh` — 87 checks (35 for part 1, 52 for part 2 and the combined undo).
+Rehearsal: `bash run.sh` — 103 checks (35 for part 1, 68 for part 2 and the combined undo).
 
-Open points for the Owner: the 30-day review period after an approved appeal is a proposed value; the automatic freeze above 25% refunds / 10% disputes / 5 claims still counts every order, excluded ones included, and stays until staff lift it (unchanged); a staff adjustment of one seller's share is unchanged.
+## 30-day protection after an approved appeal (Owner approval, Dec 18 2026 03:53 UTC)
+- Approved: 30 days in which the appealed reduction is not applied again.
+- A documented review may end it early for a serious new incident: `review_payout_relief` (Owner or Admin, personal staff code, never their own account). The incident must have happened after the appeal was approved, be one of the listed kinds (fraud indicator, chargeback, dispute, refund, late shipping, other serious), and carry a written description of at least 20 characters; an order named must be the seller's.
+- The review only ends the protection. The seller's current record then decides their share through the unchanged standing step, with the usual reduction record, notice and right to appeal. The seller is also told that the protection ended.
+- One review per approved appeal; review records (`seller_payout_relief_reviews`) cannot be edited or deleted by anyone. The seller reads their own; Owner and Admins read all in Trust reviews.
+- Switch-off (`restrictions-recovery.sql`) closes the review entry point and keeps every record.
+
+Still unchanged and for the Owner to know: the automatic freeze above 25% refunds / 10% disputes / 5 claims counts every order, excluded ones included, and stays until staff lift it; a staff adjustment of one seller's share is unchanged.

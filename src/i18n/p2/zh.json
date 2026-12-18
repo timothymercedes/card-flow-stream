@@ -3265,5 +3265,8 @@
   "Couldn't save your acceptance. Please try again.": "无法保存您的接受记录，请重试。",
   "Agreement accepted. You're cleared to sell.": "协议已接受，您可以开始销售。",
   "The Seller Agreement was updated. Accept it before your next sale. Your orders and withdrawals are not affected.": "卖家协议已更新。请在下次销售前接受。您的订单和提现不受影响。",
-  "Review and accept": "查看并接受"
+  "Review and accept": "查看并接受",
+  "New purchases, bids and offers on this listing are paused until you accept the updated Seller Agreement.": "在你接受更新后的卖家协议之前,此商品的新购买、出价和报价已暂停。",
+  "Your listing, price, photos and stock are unchanged. It returns to sale as soon as you accept.": "你的商品、价格、照片和库存保持不变。接受后会立即恢复销售。",
+  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "该卖家正在更新其销售协议。此商品的新购买、出价和报价暂时停止。请稍后再来查看。"
 }

@@ -38,6 +38,32 @@ CREATE TABLE IF NOT EXISTS public.seller_risk_exclusions (
 CREATE UNIQUE INDEX IF NOT EXISTS seller_risk_exclusions_one_active ON public.seller_risk_exclusions(order_id, kind) WHERE revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS seller_risk_exclusions_seller ON public.seller_risk_exclusions(seller_id, created_at DESC);
 
+-- 2b. A documented staff review of a serious NEW incident during the 30 days that follow an approved appeal
+--     (Owner decision, Dec 18 2026 03:53 UTC). One per approved appeal; it ends that protection early, nothing more:
+--     the seller's share is then decided by their current record, with the usual notice and the right to appeal.
+CREATE TABLE IF NOT EXISTS public.seller_payout_relief_reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  restriction_id uuid NOT NULL,
+  seller_id uuid NOT NULL,
+  incident_kind text NOT NULL CHECK (incident_kind IN ('fraud_indicator','chargeback','dispute','refund','late_shipping','other_serious')),
+  incident_at timestamptz NOT NULL,
+  order_id uuid,
+  note text NOT NULL CHECK (char_length(btrim(note)) BETWEEN 20 AND 1000),
+  recorded_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS seller_payout_relief_reviews_one ON public.seller_payout_relief_reviews(restriction_id);
+CREATE INDEX IF NOT EXISTS seller_payout_relief_reviews_seller ON public.seller_payout_relief_reviews(seller_id, created_at DESC);
+REVOKE ALL ON public.seller_payout_relief_reviews FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.seller_payout_relief_reviews TO authenticated;
+GRANT ALL ON public.seller_payout_relief_reviews TO service_role;
+ALTER TABLE public.seller_payout_relief_reviews ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Sellers read own relief reviews" ON public.seller_payout_relief_reviews;
+CREATE POLICY "Sellers read own relief reviews" ON public.seller_payout_relief_reviews FOR SELECT TO authenticated USING (seller_id = auth.uid());
+DROP POLICY IF EXISTS "Staff read relief reviews" ON public.seller_payout_relief_reviews;
+CREATE POLICY "Staff read relief reviews" ON public.seller_payout_relief_reviews FOR SELECT TO authenticated
+  USING (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'owner'));
+
 REVOKE ALL ON public.seller_payout_restrictions, public.seller_risk_exclusions FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.seller_payout_restrictions, public.seller_risk_exclusions TO authenticated;
 GRANT ALL ON public.seller_payout_restrictions, public.seller_risk_exclusions TO service_role;
@@ -58,6 +84,7 @@ CREATE POLICY "Staff read exclusions" ON public.seller_risk_exclusions FOR SELEC
 CREATE OR REPLACE FUNCTION public.seller_payout_records_guard() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'public' AS $function$
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'Payout protection records are permanent' USING ERRCODE = '42501'; END IF;
+  IF TG_TABLE_NAME = 'seller_payout_relief_reviews' THEN RAISE EXCEPTION 'Payout protection records are permanent' USING ERRCODE = '42501'; END IF;
   IF TG_TABLE_NAME = 'seller_payout_restrictions' THEN
     IF OLD.ended_at IS NOT NULL OR NEW.ended_at IS NULL
        OR (NEW.id, NEW.seller_id, NEW.pct, NEW.reasons, NEW.metrics, NEW.started_at) IS DISTINCT FROM (OLD.id, OLD.seller_id, OLD.pct, OLD.reasons, OLD.metrics, OLD.started_at) THEN
@@ -73,6 +100,8 @@ BEGIN
 END $function$;
 DROP TRIGGER IF EXISTS seller_payout_restrictions_guard ON public.seller_payout_restrictions;
 CREATE TRIGGER seller_payout_restrictions_guard BEFORE UPDATE OR DELETE ON public.seller_payout_restrictions FOR EACH ROW EXECUTE FUNCTION public.seller_payout_records_guard();
+DROP TRIGGER IF EXISTS seller_payout_relief_reviews_guard ON public.seller_payout_relief_reviews;
+CREATE TRIGGER seller_payout_relief_reviews_guard BEFORE UPDATE OR DELETE ON public.seller_payout_relief_reviews FOR EACH ROW EXECUTE FUNCTION public.seller_payout_records_guard();
 DROP TRIGGER IF EXISTS seller_risk_exclusions_guard ON public.seller_risk_exclusions;
 CREATE TRIGGER seller_risk_exclusions_guard BEFORE UPDATE OR DELETE ON public.seller_risk_exclusions FOR EACH ROW EXECUTE FUNCTION public.seller_payout_records_guard();
 
@@ -178,7 +207,8 @@ BEGIN
   IF _unscanned >= 1 THEN _reasons := _reasons || 'unscanned_labels'::text; END IF;
   IF _insurance_claims >= 3 THEN _reasons := _reasons || 'insurance_claims'::text; END IF;
   IF _fraud_cap < 100 AND EXISTS (SELECT 1 FROM public.seller_payout_restrictions r
-      WHERE r.seller_id = _user_id AND r.relief_until > now()) THEN
+      WHERE r.seller_id = _user_id AND r.relief_until > now()
+        AND NOT EXISTS (SELECT 1 FROM public.seller_payout_relief_reviews v WHERE v.restriction_id = r.id)) THEN
     _fraud_cap := 100;
   END IF;
 
@@ -289,6 +319,33 @@ BEGIN
 END $function$;
 REVOKE ALL ON FUNCTION public.lift_payout_restriction(uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.lift_payout_restriction(uuid, uuid, uuid, text) TO service_role;
+
+-- 7b. Owner or Admin, personal staff code, never their own account: record a serious new incident during the 30 days.
+--     The incident must have happened after the appeal was approved; an order named must be the seller's.
+CREATE OR REPLACE FUNCTION public.review_payout_relief(_seller uuid, _incident_kind text, _incident_at timestamptz, _order uuid, _note text) RETURNS uuid
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE _by uuid := auth.uid(); _r public.seller_payout_restrictions; _id uuid;
+BEGIN
+  IF _by IS NULL OR NOT (public.has_role(_by, 'admin') OR public.has_role(_by, 'owner')) THEN RAISE EXCEPTION 'admin only' USING ERRCODE = '42501'; END IF;
+  IF NOT public.security_actor_active() OR NOT public.staff_code_unlocked() THEN RAISE EXCEPTION 'Personal staff authorization required' USING ERRCODE = '42501'; END IF;
+  IF _seller = _by THEN RAISE EXCEPTION 'A different staff member must review your own account' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO _r FROM public.seller_payout_restrictions r WHERE r.seller_id = _seller AND r.relief_until > now()
+     AND NOT EXISTS (SELECT 1 FROM public.seller_payout_relief_reviews v WHERE v.restriction_id = r.id)
+   ORDER BY r.ended_at DESC LIMIT 1 FOR UPDATE;
+  IF _r.id IS NULL THEN RAISE EXCEPTION 'This seller has no appeal protection period in force'; END IF;
+  IF _incident_at IS NULL OR _incident_at <= _r.ended_at OR _incident_at > now() THEN RAISE EXCEPTION 'The incident must have happened after the appeal was approved'; END IF;
+  IF char_length(btrim(COALESCE(_note, ''))) < 20 THEN RAISE EXCEPTION 'Describe the incident and the evidence (20+ characters)'; END IF;
+  IF _order IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.orders o WHERE o.id = _order AND o.seller_id = _seller) THEN RAISE EXCEPTION 'That order is not one of this seller''s'; END IF;
+  INSERT INTO public.seller_payout_relief_reviews (restriction_id, seller_id, incident_kind, incident_at, order_id, note, recorded_by)
+  VALUES (_r.id, _seller, _incident_kind, _incident_at, _order, btrim(_note), _by) RETURNING id INTO _id;
+  BEGIN INSERT INTO public.notifications (user_id, type, body, link) VALUES (_seller, 'system',
+    'The 30-day protection that followed your approved appeal ended early after a documented staff review of a new incident. Your payout share is now decided by your current record. If it is reduced you will get a separate notice with the reason, and you can appeal under Appeals.', '/appeals');
+  EXCEPTION WHEN OTHERS THEN RAISE WARNING 'relief review notice not sent for %: %', _seller, SQLERRM; END;
+  PERFORM public.recalc_seller_trust(_seller);
+  RETURN _id;
+END $function$;
+REVOKE ALL ON FUNCTION public.review_payout_relief(uuid, text, timestamptz, uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.review_payout_relief(uuid, text, timestamptz, uuid, text) TO authenticated, service_role;
 
 -- 8. Sellers appeal a reduction through the existing Appeals page.
 ALTER TABLE public.restriction_appeals DROP CONSTRAINT IF EXISTS restriction_appeals_restriction_kind_check;

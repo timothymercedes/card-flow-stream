@@ -2899,5 +2899,8 @@
   "Couldn't save your acceptance. Please try again.": "同意を保存できませんでした。もう一度お試しください。",
   "Agreement accepted. You're cleared to sell.": "規約に同意しました。販売できます。",
   "The Seller Agreement was updated. Accept it before your next sale. Your orders and withdrawals are not affected.": "販売者規約が更新されました。次の販売の前に同意してください。注文と出金には影響しません。",
-  "Review and accept": "確認して同意"
+  "Review and accept": "確認して同意",
+  "New purchases, bids and offers on this listing are paused until you accept the updated Seller Agreement.": "更新された販売者規約に同意するまで、この出品への新しい購入・入札・オファーは一時停止されています。",
+  "Your listing, price, photos and stock are unchanged. It returns to sale as soon as you accept.": "出品内容、価格、写真、在庫は変わりません。同意するとすぐに販売が再開されます。",
+  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "この販売者は販売規約を更新中です。この商品の新しい購入・入札・オファーは現在一時停止されています。しばらくしてからもう一度ご確認ください。"
 }

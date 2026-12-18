@@ -14,5 +14,5 @@ pg_ctl -D "$D/data" -o "-k $D -c listen_addresses=''" -l "$D/log" -w start >/dev
 P="psql -X -h $D -U postgres -d postgres -q -v ON_ERROR_STOP=1"
 $P -f "$HERE/setup.sql"
 $P -f "$HERE/apply.sql"
-(cd "$HERE" && $P -f scenarios.sql) 2>&1 | sed -n -e 's/.*NOTICE:  //p' -e '/ERROR/,+3p'
+(cd "$HERE" && $P -f scenarios.sql -f pause-scenarios.sql) 2>&1 | sed -n -e 's/.*NOTICE:  //p' -e '/ERROR/,+3p'
 echo "ALL PASS: $($P -Atc "SELECT count(*) FROM t.passed") checks"

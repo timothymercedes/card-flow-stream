@@ -24,7 +24,7 @@ function AppealsPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const refresh = () => { load().then(setData, () => setData({ items: [], appeals: [] })); };
+  const refresh = () => { load().then(setData, () => setData({ protectedUntil: null, items: [], appeals: [] })); };
   useEffect(() => { if (user) refresh(); }, [user]);
 
   const pendingFor = (kind: string, ref: string | null) => data?.appeals.some((a) => a.status === "pending" && a.restriction_kind === kind && (a.restriction_ref ?? null) === ref);
@@ -52,6 +52,12 @@ function AppealsPage() {
           <h2 className="text-sm font-bold">Current limits on your account</h2>
           {!data && <p className="text-xs text-muted-foreground">Loading…</p>}
           {data?.items.length === 0 && <p className="pb-panel p-4 text-sm ring-1 ring-border">Your account has no active limits. 🎉</p>}
+          {data?.protectedUntil && (
+            <div data-testid="payout-protection" className="pb-panel p-3 ring-1 ring-border">
+              <p className="text-sm font-semibold">Payout share protected at 100% until {new Date(data.protectedUntil).toLocaleDateString()}</p>
+              <p className="text-xs text-muted-foreground">Your appeal was approved, so the earlier reduction is not applied again during these 30 days. Staff may end this early only after a documented review of a serious new incident. You would be told the reason and could appeal.</p>
+            </div>
+          )}
           {data?.items.map((it) => (
             <div key={it.kind + it.ref} className="pb-panel p-3 ring-1 ring-border">
               <p className="text-sm font-semibold">{it.label}</p>

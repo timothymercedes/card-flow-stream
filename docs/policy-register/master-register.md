@@ -1,0 +1,134 @@
+# PullBid Live — Master Document and Policy Register
+
+Kept by Owner decision of Dec 18 2026 03:53 UTC. Last updated: Dec 18 2026 04:10 UTC.
+
+This is the one list of every agreement, program rule, financial policy, procedure, security policy and business
+upgrade. It records what each document says now, what it said before, when the change was approved, when it takes
+effect, who may see it, and what still has to happen (printing, signature, renewed acceptance, legal review).
+
+How to read it
+- **Version**: the version members accept or the date of the Owner decision. "Not numbered" means the page carries no version yet.
+- **Effective**: "In effect" = running on pullbidlive.com today. "Prepared" = built and rehearsed, waiting for your release approval. "Not in effect" = decided, not built or switched off.
+- **Who may see it**: Public / Members / Sellers / Staff / Owner only.
+- **Needs**: Accept = members must accept it in the app. Sign = a signed copy should be kept. Print = keep a paper or PDF copy on file. Legal = should be read by your lawyer or accountant before it takes effect. Entries marked "(recommended)" are my suggestion, not something you have decided.
+- A rule changes here only after you approve it. The earlier rule is never deleted from this register.
+
+## 1. Agreements members accept
+
+| Document | Version | Previous rule | Approved change | Effective | Who may see it | Needs |
+|---|---|---|---|---|---|---|
+| Terms of Service | 1.2 | 1.0, 1.1 | — | In effect. Acceptances on record: 72 at 1.2, 1 at 1.1, 6 at 1.0 | Public | Accept (done at sign-up). Print. Legal (recommended) |
+| Community Guidelines | 1.2 | 1.0, 1.1 | — | In effect. 72 at 1.2 | Public | Accept (at sign-up). Print |
+| Age confirmation (18+) | 1.2 | 1.0, 1.1 | — | In effect. 72 at 1.2 | Public | Accept (at sign-up) |
+| Privacy Policy | 1.2 | 1.0, 1.1 | — | In effect. 72 at 1.2 | Public | Accept (at sign-up). Print. Legal (recommended) |
+| Important Notice (sales tax, final sale, bidding, disputes) | Part of the 1.2 set | — | — | In effect | Public | Accept (at sign-up). Print. Legal (recommended) |
+| Buyer Terms | Not numbered | — | Sales tax by delivery address, payment stops if tax cannot be calculated (Dec 17 2026) | In effect as published; latest wording Prepared | Public | Print. Legal (recommended) |
+| Seller Agreement | **1.1** | 1.0: payout share 10 / 30 / 70 / 95% by deliveries, 5% reserved | 100% of eligible earnings 4 hours after confirmed delivery for every seller; temporary, documented, appealable reductions only (Dec 18 2026 03:10, 03:23) | Prepared. 4 acceptances of 1.0 on record; 3 sellers must accept 1.1 | Public | **Renewed acceptance** by every existing seller, once. Print. **Legal before release** (recommended: it is the contract sellers are paid under) |
+| Seller & Host Agreement | **1.1** | 1.0 (same payout wording as above) | Same change as the Seller Agreement | Prepared | Public | **Renewed acceptance**, recorded with the Seller Agreement. Print. Legal (recommended) |
+| Rule: selling while 1.1 is not accepted | Dec 18 2026 03:53 | Dec 18 03:35: only new listings and sale shows refused; listings already on sale stayed buyable | New purchases, bids and offers on the seller's existing listings are paused until acceptance; listings, prices, photos, descriptions and stock kept; paid orders, agreed sales, withdrawals and support untouched; automatic return to sale on acceptance; one notice | Prepared (33 rehearsal checks) | Sellers | — |
+| Account deletion and deactivation policy | Not numbered | — | Deactivation is reversible and separate from deletion | In effect | Public | Print |
+| Buyer & Seller Protection page | Not numbered | Payment steps 10 / 30 / 70 / 95% | 100% rule and payout protection wording (Dec 18 2026) | Prepared | Public | Print. Legal (recommended). Policies approved but not yet stated on the page are listed in docs/development/protection-policy-register.md |
+| Dispute appeal policy | Owner policy | — | Three sequential appeals per party, independent reviewers, final Owner decision | In effect | Public | Print |
+| Outside-software sale show acknowledgment (OBS) | Not numbered | — | Seller acknowledges that evidence cannot be captured | In effect | Sellers | Accept (before each such show) |
+
+## 2. Financial policies
+
+| Policy | Version | Previous rule | Approved change | Effective | Who may see it | Needs |
+|---|---|---|---|---|---|---|
+| Seller payout eligibility | Dec 18 2026 | 10 / 30 / 70 / 95% by completed deliveries, 5% reserved | 100% for every seller 4 hours after carrier-confirmed delivery | Prepared (database change rehearsed; not applied) | Sellers | Goes live together with Seller Agreement 1.1. Legal (recommended) |
+| Temporary payout reductions | Dec 18 2026 03:23 | Reductions with no record, notice or appeal | 10% or 30% only on documented grounds; orders outside the seller's control not counted; notice; appeal; automatic return to 100%; permanent records; Owner oversight | Prepared | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
+| Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | Prepared (103 rehearsal checks for the payout package) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
+| Payouts on request (no automatic bank payouts) | Dec 17 2026 | Stripe pays sellers out daily | Every seller account set to on-request; monitoring | Not in effect. One live seller account is still on daily automatic | Owner, Staff | Your approval to switch |
+| Marketplace and Live fees | Dec 7 and Dec 17 2026 | Flat buyer checkout fee; payment counter on Live processing | No buyer platform fee; Live processing has no payment counter; commission 5% / 8% weekly | In effect | Public | "Buyer Platform Fee" wording waits on compliance review. Legal |
+| Seller-paid card processing | Owner decision | Buyer pays processing | Marketplace and Vault sellers absorb processing | Not in effect (off until legal and Stripe compliance are confirmed) | Owner | **Legal** |
+| Sales tax | Dec 17 2026 | Flat estimates | Stripe Tax for the delivery address on every purchase; pickup place for Local Pickup; checkout stops when tax fails; tax is never earnings | In effect in code; New York registration active in Stripe; the Owner Tax Center still shows New York as "unknown" | Public (rule), Owner (Tax Center) | **Accountant** decides the states. You mark each state Registered |
+| Refund order after a seller transfer | Owner decision | — | Reverse the seller transfer first, then refund the buyer; failed reversal becomes debt with admin review | In effect | Staff | docs/refund-manual-repayment-procedure.md. Print |
+| Late payment protection | Owner decision | — | Payment after an expired hold is reconciled and refunded with notice | Not in effect (needs separate approval) | Staff | — |
+| Shipping pricing, margin and shortfall recovery | Owner decisions | — | Card rates from $0.80; surplus is company revenue; sellers owe shortfalls they cause | Pricing in effect; shortfall recovery Prepared | Sellers, Owner (label costs private) | Legal (recommended) for recovery from earnings |
+| Shipping Reserve | Dec 11 2026 | — | Owner-only dashboard and withdrawals of reconciled funds | Prepared | Owner only | — |
+| Protection Reserve | Owner decision | — | Separate reserve | Not in effect (off until separately approved) | Owner only | Legal (recommended) |
+| Processing Reserve | Dec 17 2026 | — | Owner-only accounting record; moves no money | Prepared | Owner only | — |
+| Local Pickup fees and no-show penalties | Dec 10 2026 | — | 2% / $10 fee; 5% / $15 no-show split 80 / 20; $5 seller fee after $50 | Prepared (test mode only) | Public | Legal (recommended) |
+| Owner-only revenue figures | Owner decision | — | Total revenue, earnings and Stripe balances shown to the Owner only | In effect | Owner only | — |
+| Restricted production testing | Dec 2026 | — | $25 / $50 / $100 / $300 limits, Owner and authorized Admins, off by default | Prepared, switched off | Owner only | — |
+| $9.50 withdrawal of May 22 | Dec 18 2026 | Shown as "processing" | Record as never sent (Stripe shows no transfer or payout of it) | Awaiting your approval | Owner only | — |
+
+## 3. Seller tiers, promotions and rewards
+
+| Program | Version | Previous rule | Approved change | Effective | Who may see it | Needs |
+|---|---|---|---|---|---|---|
+| Universal seller tiers | 2026-12-17.2 | 5% / 8% weekly commission | Seven tiers from 8% to 3% by rolling 30-day delivered sales, 30-day rate protection | Not in effect (prepared, not charged) | Public (/seller-tiers) | Your activation. Then Agreement wording. Legal (recommended) |
+| Seller launch promotion | Owner decision | — | 14 days or $3,000 per verified seller; 3% today, 5% once tiers start | Prepared | Public | Print |
+| Listing boosts | Owner decision | — | Free weekly 4 hours; $2 / $5 / $10 / $15; 10% of feed; 2 paid per seller | In effect | Public | — |
+| Live show promotion allowance | Owner decision | — | Free weekly one-hour show boost, Monday Eastern reset | In effect | Sellers | — |
+| Seller badges (Verified, Approved, Trusted) | Owner decision | — | Trusted needs 25+ deliveries and 95% fulfillment; automatic removal | In effect | Public | — |
+| Early Member Collection | Owner decision | — | Five permanent badges for the first 1,000 members | In effect | Public | — |
+| Levels, achievements, daily crates, streaks | Owner decision | — | Redesign deferred by you on Dec 9 2026 | In effect as built; no new work | Public | — |
+| Giveaways and prize wheel | Owner decision | — | Server-side draws only; redraws need Owner or authorized Admin | In effect | Public | Print the rules (recommended). Legal (recommended: prize promotions) |
+| PB Arena | — | Active | Retired Dec 9 2026; history kept | Retired | Public (notice) | — |
+
+## 4. Founders Program
+
+| Document | Version | Previous rule | Approved change | Effective | Who may see it | Needs |
+|---|---|---|---|---|---|---|
+| Founder enrollment rules | Owner decision | Members could claim a number | Owner-approved applications or invitations only; Legendary Founder for three named accounts with $1,000 limits; staff conflict-of-interest rules | Enrollment built; earnings, payouts, spins and bonuses switched off | Members (own record), Owner | **Sign**: each Founder agreement. Legal |
+| Founder agreement | No version recorded yet | — | — | Not in effect (no version stored) | Founders | **Draft, Legal, Sign, Print** before any Founder earns |
+| Founder plan | docs/development/founding-member-plan.md | — | — | Paused by your Dec 12 2026 directive | Owner only | — |
+
+## 5. Operating procedures
+
+| Procedure | Where it is written | Effective | Who may see it | Needs |
+|---|---|---|---|---|
+| Manual repayment after a failed refund | docs/refund-manual-repayment-procedure.md | In effect | Staff | Print |
+| Live sale rehearsal script and results sheet | docs/live-sale-rehearsal-script.md | In effect | Staff | Print |
+| Team testing guide, checklist and setup | docs/development/team-test-guide.md, team-test-checklist.md, team-test-setup.md | In effect | Staff | Print |
+| Withdrawal execution and test setup | docs/development/withdrawal-execution-and-test-setup.md | In effect | Owner, Staff | — |
+| App store launch checklist and campaign copy | docs/app-launch/ | Prepared | Staff | — |
+| Google and Apple sign-in setup (locked since Dec 6 2026) | docs/setup/google-apple-sign-in-setup.md | In effect | Owner | — |
+| Release plan and launch checklist | docs/development/release-plan.md, docs/verification/owner-checklist-2026-12-17.md | In effect | Owner | — |
+| Staff handbook generator | scripts/handbook | Prepared | Staff | Print once generated; Sign by each staff member (recommended) |
+| PB Store / PB Hub posting authority | Owner decision | In effect | Staff | Sign: staff acknowledgment that all proceeds belong to the company (recommended) |
+| Human review before permanent bans; no bans by network address | Owner decision | In effect | Staff | — |
+
+## 6. Security and privacy policies
+
+| Policy | Version | Approved change | Effective | Who may see it | Needs |
+|---|---|---|---|---|---|
+| Personal staff access codes | Dec 10 2026 | One private code per staff account; lockouts; Owner-approved resets. A staff member without a code keeps their role and sees only the setup screen | In effect | Staff | — |
+| Restricted staff access | Dec 2026 | Reason-gated access, 30-minute expiry, Access Audit Center, Owner-approved staff sellers | Prepared (staff separation, 31 checks) | Owner, Staff | Sign: staff confidentiality acknowledgment (recommended) |
+| Owner-only staff monitoring and time tracking | Owner decision | Timesheets and idle reports; never deduct or auto clock-out | In effect | Owner only | Legal (recommended: employee monitoring notice) |
+| Member activity status | Dec 18 2026 | Four privacy choices; hidden members show no indicator | Prepared (60 checks) | Public | — |
+| Buyer address privacy | Owner decision | Sellers see addresses only while needed | In effect | Staff | — |
+| Vault and trade privacy | Dec 9 2026 | Own valuations private; no partner values in trades | In effect | Public | — |
+| Live sale evidence | Owner decision | Per-order evidence; 5-day clip retention after delivery; two approvals to delete case history | Not in effect (release not approved) | Staff | Legal (recommended: recording notice) |
+| Communications release limits | Owner decision | No release, retention change, purge or paid SMS without Owner approval | In effect | Owner | — |
+| Production rollback | Owner decision | No destructive rollback once real records exist | In effect | Owner, Staff | — |
+| Security scan results and closures | docs/verification/security-*.md | — | In effect | Owner only | — |
+
+## 7. Business upgrades waiting for release
+
+| Upgrade | Decided | Status | Rehearsal |
+|---|---|---|---|
+| Staff portal separation | Dec 17 2026 | Prepared | 31 checks |
+| Member activity status | Dec 18 2026 | Prepared; needs two real devices | 60 checks |
+| 100% payouts with payout protection and the 30-day appeal protection | Dec 18 2026 | Prepared | 103 checks |
+| Seller Agreement 1.1 with the pause on existing listings | Dec 18 2026 | Prepared | 33 checks |
+| Nine real Stripe notice types | Dec 17 2026 | Added to the test destination only | — |
+| Payouts on request for every seller | Dec 17 2026 | Built, switched off | — |
+| Live streaming corrections and Companion Mode | Dec 17–18 2026 | In preview; needs device retest | — |
+| Vehicle listings | Owner decision | Locked ("Coming Soon") until you activate | — |
+| PB Hub Phase 2 | Owner decision | Deferred | — |
+
+## 8. What needs your attention
+
+1. **Legal review before release (recommended):** Seller Agreement 1.1 and Seller & Host Agreement 1.1.
+2. **Renewed acceptance:** every existing seller accepts 1.1 once; the app records version, date, time and seller.
+3. **Signatures:** Founder agreements (none drafted yet); staff confidentiality and PB Store acknowledgments (recommended).
+4. **Print or keep as PDF:** every agreement in section 1, the refund repayment procedure, the team testing guide.
+5. **Accountant:** the states in which PullBid Live must collect sales tax.
+
+## 9. Keeping this register current
+
+- When you approve a change, the affected row gets the new version, the earlier rule moves to "Previous rule", and the approval date is added.
+- When a change is released, "Prepared" becomes "In effect" with the release date.
+- Dates of first publication of the 1.0 and 1.1 member agreements are not recorded in the project; they are left out rather than guessed.

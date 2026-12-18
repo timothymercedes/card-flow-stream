@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
-import { mayLiftReduction, reductionNotice, reductionReasons, type PayoutReduction } from "./payoutRestriction";
+import { activeProtection, mayLiftReduction, reductionNotice, reductionReasons, type PayoutReduction } from "./payoutRestriction";
 import { applyDuplicateImage, decideVerdict, ownStoragePhotoRef, publishAfterScreen, type ScreenResult } from "./listingScreening";
 
 const db = supabaseAdmin as any;
@@ -96,6 +96,12 @@ export async function myRestrictions(userId: string) {
     // Absent until the payout protection records exist in the database: then there is nothing to show.
     db.from("seller_payout_restrictions").select("id,pct,reasons,started_at").eq("seller_id", userId).is("ended_at", null),
   ]);
+  // The 30 days of protection after an approved appeal; absent tables mean there is none to show.
+  const [pr, rv] = await Promise.all([
+    db.from("seller_payout_restrictions").select("id,relief_until,ended_at").eq("seller_id", userId).not("relief_until", "is", null).order("ended_at", { ascending: false }).limit(20),
+    db.from("seller_payout_relief_reviews").select("restriction_id").eq("seller_id", userId).limit(50),
+  ]);
+  const protection = activeProtection((pr.data ?? []) as { id: string; relief_until: string | null; ended_at: string | null }[], ((rv.data ?? []) as { restriction_id: string }[]).map((x) => x.restriction_id), Date.now());
   const items = [
     ...(s.data ?? []).map((x: any) => ({ kind: "suspension", ref: x.id, label: "Account suspension", detail: x.reason, since: x.created_at })),
     ...(h.data ?? []).map((x: any) => ({ kind: "account_hold", ref: x.id, label: "Temporary account hold", detail: x.reason ?? "", since: x.created_at })),
@@ -103,7 +109,7 @@ export async function myRestrictions(userId: string) {
     ...(l.data ?? []).map((x: any) => ({ kind: "listing_block", ref: x.id, label: "Listing not approved", detail: x.listings?.title ?? "", since: x.created_at })),
     ...((p.data ?? []) as PayoutReduction[]).map((x) => ({ kind: "payout_reduction", ref: x.id, ...reductionNotice(x), since: x.started_at })),
   ] as { kind: string; ref: string; label: string; detail: string; since: string }[];
-  return { items, appeals: (a.data ?? []) as { id: string; restriction_kind: string; restriction_ref: string | null; message: string; status: string; decision_note: string | null; created_at: string; decided_at: string | null }[] };
+  return { protectedUntil: protection?.until ?? null, items, appeals: (a.data ?? []) as { id: string; restriction_kind: string; restriction_ref: string | null; message: string; status: string; decision_note: string | null; created_at: string; decided_at: string | null }[] };
 }
 
 export async function appealsQueue(adminId: string): Promise<AppealItem[]> {
@@ -136,19 +142,21 @@ export async function decideAppeal(adminId: string, appealId: string, approve: b
   return { ok: true };
 }
 
-export type PayoutReductionRow = { id: string; sellerId: string; username: string | null; pct: number; reasons: string[]; metrics: Record<string, number>; startedAt: string; endedAt: string | null; endReason: string | null; endNote: string | null };
+export type PayoutReductionRow = { id: string; sellerId: string; username: string | null; pct: number; reasons: string[]; metrics: Record<string, number>; startedAt: string; endedAt: string | null; endReason: string | null; endNote: string | null; reliefUntil: string | null; review: { kind: string; note: string; incidentAt: string; createdAt: string } | null };
 export type RiskExclusionRow = { id: string; orderId: string; username: string | null; kind: string; reason: string; createdAt: string; revokedAt: string | null };
 
 /** Owner and Administrators: every payout reduction and every order recorded as outside a seller's control. Empty until the records exist. */
 export async function payoutReductionsOverview(adminId: string): Promise<{ reductions: PayoutReductionRow[]; exclusions: RiskExclusionRow[] }> {
   await assertOwnerOrAdmin(adminId);
-  const [r, x] = await Promise.all([
-    db.from("seller_payout_restrictions").select("id,seller_id,pct,reasons,metrics,started_at,ended_at,end_reason,end_note").order("started_at", { ascending: false }).order("id", { ascending: true }).limit(100),
+  const [r, x, v] = await Promise.all([
+    db.from("seller_payout_restrictions").select("id,seller_id,pct,reasons,metrics,started_at,ended_at,end_reason,end_note,relief_until").order("started_at", { ascending: false }).order("id", { ascending: true }).limit(100),
     db.from("seller_risk_exclusions").select("id,order_id,seller_id,kind,reason,created_at,revoked_at").order("created_at", { ascending: false }).order("id", { ascending: true }).limit(100),
+    db.from("seller_payout_relief_reviews").select("restriction_id,incident_kind,incident_at,note,created_at").order("created_at", { ascending: false }).limit(200),
   ]);
+  const reviews = new Map<string, { kind: string; note: string; incidentAt: string; createdAt: string }>(((v.data ?? []) as any[]).map((row) => [row.restriction_id as string, { kind: row.incident_kind as string, note: row.note as string, incidentAt: row.incident_at as string, createdAt: row.created_at as string }]));
   const names = await usernames([...(r.data ?? []), ...(x.data ?? [])].map((row: any) => row.seller_id));
   return {
-    reductions: (r.data ?? []).map((row: any) => ({ id: row.id, sellerId: row.seller_id, username: names.get(row.seller_id) ?? null, pct: row.pct, reasons: reductionReasons(row.reasons), metrics: Object.fromEntries(Object.entries(row.metrics ?? {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v))) as Record<string, number>, startedAt: row.started_at, endedAt: row.ended_at ?? null, endReason: row.end_reason ?? null, endNote: row.end_note ?? null })),
+    reductions: (r.data ?? []).map((row: any) => ({ id: row.id, sellerId: row.seller_id, username: names.get(row.seller_id) ?? null, pct: row.pct, reasons: reductionReasons(row.reasons), metrics: Object.fromEntries(Object.entries(row.metrics ?? {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v))) as Record<string, number>, startedAt: row.started_at, endedAt: row.ended_at ?? null, endReason: row.end_reason ?? null, endNote: row.end_note ?? null, reliefUntil: row.relief_until ?? null, review: reviews.get(row.id) ?? null })),
     exclusions: (x.data ?? []).map((row: any) => ({ id: row.id, orderId: row.order_id, username: names.get(row.seller_id) ?? null, kind: row.kind, reason: row.reason, createdAt: row.created_at, revokedAt: row.revoked_at ?? null })),
   };
 }

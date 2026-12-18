@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getPayoutReductionsFn } from "@/lib/trustSafety.functions";
+import { RELIEF_INCIDENT_KINDS, reliefReviewProblem } from "@/lib/payoutRestriction";
 
 type Overview = Awaited<ReturnType<typeof getPayoutReductionsFn>>;
 const KINDS = [{ id: "refund", label: "Refund" }, { id: "dispute", label: "Dispute" }, { id: "late", label: "Late shipment" }, { id: "insurance", label: "Shipping insurance claim" }] as const;
@@ -32,6 +33,26 @@ export function PayoutReductionsPanel() {
     setOrderId(""); setReason(""); refresh();
   };
 
+  // A documented review of a serious new incident during the 30 days after an approved appeal.
+  const [reviewFor, setReviewFor] = useState<string | null>(null);
+  const [incidentKind, setIncidentKind] = useState<(typeof RELIEF_INCIDENT_KINDS)[number]["id"]>("chargeback");
+  const [incidentAt, setIncidentAt] = useState("");
+  const [incidentOrder, setIncidentOrder] = useState("");
+  const [incidentNote, setIncidentNote] = useState("");
+  const review = async (r: Overview["reductions"][number]) => {
+    const when = Date.parse(incidentAt);
+    const problem = reliefReviewProblem({ note: incidentNote, incidentAtMs: when, approvedAtMs: Date.parse(r.endedAt ?? ""), nowMs: Date.now() });
+    if (problem) return toast.error(problem);
+    if (incidentOrder.trim() && !ORDER_ID.test(incidentOrder.trim())) return toast.error("Paste the order's full ID, or leave it empty");
+    setBusy(true);
+    const { error } = await (supabase as any).rpc("review_payout_relief", { _seller: r.sellerId, _incident_kind: incidentKind, _incident_at: new Date(when).toISOString(), _order: incidentOrder.trim() || null, _note: incidentNote.trim() });
+    setBusy(false);
+    if (error) return toast.error(/authorization/i.test(error.message) ? "Enter your personal staff code first." : /different staff/i.test(error.message) ? "A different staff member must review your own account." : /after the appeal/i.test(error.message) ? "The incident must have happened after the appeal was approved." : /not one of this seller/i.test(error.message) ? "That order is not one of this seller's." : /no appeal protection/i.test(error.message) ? "This protection period has already ended." : "Couldn't record this. Nothing was changed.");
+    toast.success("Recorded. The seller was told and their share was rechecked.");
+    setReviewFor(null); setIncidentAt(""); setIncidentOrder(""); setIncidentNote(""); refresh();
+  };
+  const protectedNow = (r: Overview["reductions"][number]) => r.endReason === "appeal_approved" && !!r.reliefUntil && Date.parse(r.reliefUntil) > Date.now() && !r.review;
+
   const open = (data?.reductions ?? []).filter((r) => !r.endedAt);
   const past = (data?.reductions ?? []).filter((r) => r.endedAt);
 
@@ -47,6 +68,39 @@ export function PayoutReductionsPanel() {
             <p className="mt-1 text-xs">{r.reasons.join(". ")}</p>
             <p className="mt-1 text-[11px] text-muted-foreground">Last 90 days: {r.metrics["paid_orders"] ?? "?"} paid orders · {r.metrics["refunds_counted"] ?? 0} refunds · {r.metrics["disputes_counted"] ?? 0} disputes · {r.metrics["late_counted"] ?? 0} late · {r.metrics["unscanned_labels"] ?? 0} unscanned labels · {r.metrics["insurance_claims_90d"] ?? 0} insurance claims</p>
             {r.endReason && <p className="mt-1 text-[11px] italic text-muted-foreground">{ENDED[r.endReason] ?? "Ended"}{r.endNote ? `: ${r.endNote}` : ""}</p>}
+            {r.review && <p className="mt-1 text-[11px] text-muted-foreground">Protection ended early on {new Date(r.review.createdAt).toLocaleDateString()} after a documented review ({RELIEF_INCIDENT_KINDS.find((k) => k.id === r.review!.kind)?.label ?? "Serious incident"}): {r.review.note}</p>}
+            {protectedNow(r) && (
+              <div className="mt-2 rounded-md bg-background p-2" data-testid="payout-protection-row">
+                <p className="text-[11px] font-semibold">Protected at 100% until {new Date(r.reliefUntil!).toLocaleDateString()} (30 days after the approved appeal)</p>
+                {reviewFor !== r.id ? (
+                  <button onClick={() => setReviewFor(r.id)} className="mt-1 rounded-md bg-muted px-2 py-1 text-[11px] font-bold">Record a serious new incident</button>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    <p className="text-[11px] text-muted-foreground">Use this only for a serious incident that happened after the appeal was approved. It ends the protection early; the seller is told, their current record then decides their share, and they can appeal. The record is permanent.</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="text-[11px] font-semibold">Incident
+                        <select value={incidentKind} onChange={(e) => setIncidentKind(e.target.value as typeof incidentKind)} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-xs font-normal">
+                          {RELIEF_INCIDENT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-[11px] font-semibold">When it happened
+                        <input type="datetime-local" value={incidentAt} onChange={(e) => setIncidentAt(e.target.value)} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-xs font-normal" />
+                      </label>
+                    </div>
+                    <label className="block text-[11px] font-semibold">Order ID (optional)
+                      <input value={incidentOrder} onChange={(e) => setIncidentOrder(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-1.5 text-xs font-normal" />
+                    </label>
+                    <label className="block text-[11px] font-semibold">What happened and the evidence
+                      <textarea value={incidentNote} onChange={(e) => setIncidentNote(e.target.value)} maxLength={1000} rows={2} className="mt-1 w-full rounded-md border bg-background p-1.5 text-xs font-normal" />
+                    </label>
+                    <div className="flex gap-2">
+                      <button disabled={busy} onClick={() => void review(r)} className="rounded-md bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">{busy ? "Saving…" : "Record review"}</button>
+                      <button onClick={() => setReviewFor(null)} className="rounded-md bg-muted px-2 py-1 text-[11px] font-bold">Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>
