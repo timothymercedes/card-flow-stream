@@ -235,9 +235,22 @@ Documents needing the tax adviser's confirmation: status of each of the 55 juris
 | Registration thresholds | Each jurisdiction carries its own verified threshold (AL, MS $250,000; CA, TX $500,000; others $100,000, 17 of them also at 200 sales; CT needs both). Never one blanket figure (Owner, Dec 18 2026) | No thresholds recorded | Recorded live for 47 jurisdictions; status still Not reviewed, checkout blocked |
 | No state sales tax | DE, MT, NH, OR | Not reviewed | Recorded live |
 | Territories | PR has its own sales tax and threshold ($100,000 or 200 sales). GU, VI, AS, MP are never treated as tax-free; they stay blocked until a tax adviser resolves them | Proposed as "no sales tax" (withdrawn) | Blocked |
-| No-obligation status for the 47 | Only after the Owner confirms the company has no office, staff or stock there | Same | Waiting on the Owner's answer |
+| No-obligation status for the 47 | Only after the Owner confirms the company has no office, staff or stock there | Same | Recorded live Dec 18 18:46 UTC after the Owner's New York-only confirmation |
 | Withdrawal sender | Setting "testers": pays only accounts on the Owner's production-test list while the Owner's testing switch is on; every other withdrawal untouched. "true" (all sellers) remains a separate approval | Off | Setting stored; job 40 every 15 minutes; effective at the next publish |
 | Public seller sales | Closed (no release setting stored) | Same | Verified |
 | Production testing switch | Owner only, with staff code, in the Production Testing Center; $25 goods, $50 checkout, $100 per tester per day, $300 overall; testers: Owner, @timmy013120, @TheOnePieceShop, @MeekM | Same | Off; the Owner switches it on for the test |
 
 Source for thresholds: Sales Tax Institute economic nexus state guide, read Dec 18 2026. These are remote-seller thresholds; marketplace-facilitator dates and any difference per state still need the tax adviser. Verification: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 6. Readiness 11 of 18 systems, 68 of 79 checks.
+
+## 16. Nationwide tax register completed within the approved scope — Dec 18 2026 18:46 UTC
+
+| Item | Confirmed rule / evidence | Status |
+| --- | --- | --- |
+| Company presence | Owner answered at 18:44 UTC: office, staff/team and stored stock in New York only | Recorded in the reason on each applicable jurisdiction |
+| No current obligation | 47 jurisdictions, each below its own recorded remote-seller threshold; live 12-month read showed zero counted paid sales in each | Recorded live; 47 new permanent history lines read back |
+| Threshold monitoring | Every one of the 47 retains its own sales/transaction threshold and 80% warning; 100% notice unchanged | Preserved, not generalized |
+| Registered / no state sales tax | NY registered; DE, MT, NH, OR no state sales tax | Unchanged |
+| Unresolved territories | GU, VI, AS, MP remain Not reviewed and checkout-blocked; PR is configured separately with its own threshold | Four remain blocked |
+| Real evidence still required | One controlled New York purchase must show the real local tax, then delivery, release and withdrawal | Owner physical test |
+
+The register now reads: 47 no current obligation, 4 no state sales tax, 1 registered and 4 Not reviewed. No tax registration, return, remittance, charge, payout or Stripe setting was made. The 78 tax/readiness tests pass. Readiness remains 11 of 18 systems and 68 of 79 checks because the real New York purchase is still outstanding.

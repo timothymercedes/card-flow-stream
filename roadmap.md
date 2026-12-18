@@ -1571,4 +1571,5 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Dec 18 16:20 UTC: all three seller accounts on request; onboarding prefill and readiness sync built (publish pending). Seller payouts partial; 11/18, 67/79.
 - [x] Dec 18 17:25 UTC: $9.50 closure verified; Tax Center Stripe match, bulk change and threshold notices built (publish pending). New York registered in Stripe; register still 56 Not reviewed (Owner step). 11/18, 67/79.
 - [x] Dec 18 18:05 UTC: tax thresholds recorded per jurisdiction (47), four no-tax states recorded, territories blocked; withdrawal sender limited to test accounts with job 40 (publish pending). 11/18, 68/79.
-- [ ] Owner: answer the presence question; publish; switch production testing on; real New York purchase, delivery, withdrawal; two-device live test.
+- [x] Dec 18 18:46 UTC: Owner confirmed New York-only office, staff and stock; 47 below-threshold jurisdictions recorded as no current obligation with individual thresholds and 47 history lines; four unresolved territories remain blocked. 11/18, 68/79.
+- [ ] Owner: publish the controlled-testing fixes; switch production testing on; real New York purchase, delivery and withdrawal; two-device live test; then switch testing off.

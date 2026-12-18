@@ -91,7 +91,16 @@ With B3 + B4, A1 + B7 and B5: 14 of 18. With B1 as well: 15 of 18.
 
 ## Dec 18 2026, 17:25 UTC — tax configuration
 - [x] $9.50 withdrawal recorded as not sent by the Owner; verified closed, no balance created
-- [ ] Publish (Tax Center tools, onboarding prefill)
-- [ ] pullbidlive.com/admin/tax -> State tax register -> "Record it as registered" (New York, from Stripe's list)
-- [ ] Same page -> "Not reviewed" -> select the states the tax adviser confirmed -> "Change selected" -> status and reason (and thresholds) in one step
+- [x] Publish (Tax Center tools, onboarding prefill) — Owner confirmed completed
+- [x] pullbidlive.com/admin/tax -> State tax register -> "Record it as registered" (New York, from Stripe's list) — verified registered
+- [x] Other states — Owner confirmed New York-only presence at 18:44 UTC; 47 below-threshold jurisdictions recorded at 18:46 UTC with their own thresholds and history; four unresolved territories stay blocked
 - [ ] One New York checkout with the real local rate
+
+## Dec 18 2026, 18:47 UTC — remaining physical controlled test
+- [ ] Publish once more so the tester-only withdrawal sender and its review fix reach the published site.
+- [ ] Open https://pullbidlive.com/admin/owner/production-testing, enter the Owner staff code when asked, review the four testers and limits, type the confirmation and select "Switch production testing on". Public seller sales remain closed.
+- [ ] Between two different listed test accounts, make one $1.00 New York Marketplace purchase with a real delivery address. Confirm merchandise, shipping and the local tax line before paying; the Owner performs the charge.
+- [ ] Buy the real label, ship the item and wait for the carrier's delivered scan. Confirm earnings become withdrawable only four hours after delivery.
+- [ ] From the seller's Seller Hub, request the withdrawal. Job 40 should send only that listed tester's withdrawal within 15 minutes; the Owner performs and confirms the withdrawal and bank result.
+- [ ] Run the two-device live test: host starts; viewer joins; test sound, public/private team chat, one bid and timer, reconnection and ending the show.
+- [ ] Return to the Production Testing Center and select "Stop new production test transactions". A payout already sent is still followed to paid/returned after the switch is off.

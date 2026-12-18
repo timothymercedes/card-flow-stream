@@ -338,3 +338,13 @@ Existing tax tests re-run: 77 of 77 (10 new).
 
 ### C. Not checked
 A real purchase, label, delivery, the four-hour release, a real withdrawal and the two-device live show: these are the Owner's steps.
+
+## Addendum 7 — Owner presence confirmation and 47 no-current-obligation decisions (Dec 18 2026, 18:44–18:47 UTC)
+
+- Owner answer, 18:44 UTC: PullBid Live has an office, staff/team members and stored stock in New York only.
+- Before changing the register, the same 12-month paid-order read used by the Owner's threshold monitor showed zero counted sales and zero transactions in each of the 47 applicable jurisdictions. Zero sales was not used by itself: the Owner's presence answer and each jurisdiction's own recorded threshold are also in the reason.
+- Applied live at 18:46 UTC: 47 jurisdictions changed from Not reviewed to No current obligation. Each retains its individual sales threshold, any transaction threshold and the 80% warning level. No blanket threshold was applied.
+- Readback: 47 no_obligation (all 47 with a sales threshold; 17 also with a transaction threshold), 4 no_sales_tax, 1 registered (NY), 4 unknown (GU, VI, AS, MP). Exactly 47 new permanent history lines, one per changed jurisdiction, all at 18:46:11 UTC.
+- Sample readback preserved the specific figures: AL $250,000; CA $500,000; CT $100,000 and 200 transactions (both); PR $100,000 or 200 transactions. GU, VI, AS and MP still have no threshold and remain blocked.
+- Existing checkout rule unchanged: registered collects only when the provider collects; no-obligation/no-sales-tax allows only a provider-confirmed zero-tax answer; unknown, required, provider disagreement and calculation failure block. The live read-only database credential cannot execute that service-only decision function, so this turn does not claim a new live checkout call; the existing tax/readiness suite passed 78 of 78.
+- No charge, payout, registration, tax filing/remittance, Stripe setting or public-sales release was made. Readiness stays 11 of 18 systems and 68 of 79 checks pending the real New York purchase.
