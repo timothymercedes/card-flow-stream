@@ -3,8 +3,10 @@ Record: docs/verification/financial-launch-verification-2026-12-18.md
 - [x] Real Stripe notices verified: primary destination 15 events, signature refusal on the published site, environment and duplicate rules.
 - [x] Owner's confirmations recorded in the register, release report and checklist.
 - [x] Automatic payout control reviewed against the nine requirements; existing system reused, no duplicate built.
-- [ ] Waiting on the Owner: Express dashboard features in Stripe (cannot be read from here).
-- [ ] Waiting on approval: monitor schedule, SELLER_PAYOUT_CONTROL_RELEASED, seller-account notice destination and its secret, sender schedule, LIVE_WITHDRAWAL_SENDER_RELEASED, first real withdrawal.
+- [x] Owner-confirmed Express dashboard features recorded Dec 18 13:19 UTC; independent Instant Payout access and Smart Disputes auto-respond still need verification.
+- [x] Hourly read-only monitor approved and scheduled (job 39); live baseline 3 accounts, 0 errors, 0 Stripe changes.
+- [ ] First scheduled callback delivery; independent Instant Payout access and Smart Disputes auto-respond verification.
+- [ ] Waiting on approval: SELLER_PAYOUT_CONTROL_RELEASED, seller-account notice destination and its secret, sender schedule, LIVE_WITHDRAWAL_SENDER_RELEASED, first real withdrawal.
 - [ ] Waiting on approval: $9.50 recorded as not sent.
 - [ ] Waiting on the Owner: New York recorded as Registered in the Tax Center; then one taxed checkout.
 - [ ] Later: nine performance notices on the payout protection tables (rehearsed database change).

@@ -2,6 +2,17 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
+## Current financial launch verification — Dec 18 2026 13:19 UTC Owner instruction
+- [x] Owner-confirmed Express Features recorded verbatim; no missing-toggle inference about Instant Payouts.
+- [x] Hourly provider-read-only monitor approved, managed job 39 created and read back (minute 12 each hour).
+- [x] Explicit live read-only baseline: 3 accounts, 1 Manual, 2 Daily, 0 errors, 0 provider changes; stored observations read back. Existing focused rule tests 15/15.
+- [ ] First scheduled callback completion and continuing hourly reliability (not implied by successful schedule creation).
+- [ ] Eligible seller's Express Instant Payout actions verified without initiating a payout.
+- [ ] Platform/Connect Smart Disputes auto-respond and overrides verified; automated evidence/cost conflict resolved by Owner decision if needed.
+- [ ] Separate approval: automatic Manual correction/onboarding enforcement, Connect destination/signing setup, sender activation, real withdrawal and $9.50 correction.
+- No publication, migration, Stripe setting change, balance/withdrawal change or real payment/payout. Readiness unchanged 11/18 and 67/79.
+- Evidence: docs/verification/financial-launch-verification-2026-12-18.md (latest addendum). Older dated sections remain historical.
+
 ## Founder enrollment — December 16 2026
 
 - [x] Applied live (migration 0246, Owner-approved): applications with Owner approval, invitations, Founder / Legendary Founder, individual monthly limits, Owner suspension and removal, enrollment limit or unlimited, monthly planning budget. 123-check private rehearsal.

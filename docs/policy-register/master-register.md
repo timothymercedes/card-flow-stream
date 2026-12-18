@@ -1,6 +1,6 @@
 # PullBid Live — Master Document and Policy Register
 
-Kept by Owner decision of Dec 18 2026 03:53 UTC. Last updated: Dec 18 2026 13:10 UTC.
+Kept by Owner decision of Dec 18 2026 03:53 UTC. Last updated: Dec 18 2026 (Express verification and monitor addendum).
 
 This is the one list of every agreement, program rule, financial policy, procedure, security policy and business
 upgrade. It records what each document says now, what it said before, when the change was approved, when it takes
@@ -38,7 +38,7 @@ How to read it
 | Seller payout eligibility | Dec 18 2026 | 10 / 30 / 70 / 95% by completed deliveries, 5% reserved | 100% for every seller 4 hours after carrier-confirmed delivery | **In effect since Dec 18 2026 04:42 UTC** (all 4 seller records read 100%; no money moved) | Sellers | Released together with Seller Agreement 1.1. Legal (recommended) |
 | Temporary payout reductions | Dec 18 2026 03:23 | Reductions with no record, notice or appeal | 10% or 30% only on documented grounds; orders outside the seller's control not counted; notice; appeal; automatic return to 100%; permanent records; Owner oversight | **In effect since Dec 18 2026 04:43 UTC** (no reduction on record) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
 | Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | **In effect since Dec 18 2026 04:43 UTC** (105 rehearsal checks) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
-| Payouts on request (no automatic bank payouts) | Dec 17 2026; automatic control required by you Dec 18 2026 13:05 | Stripe pays sellers out daily; schedules set by hand | Every new and existing seller account set to on-request automatically, checked before sales, monitored with Owner alerts; eligible withdrawals sent without routine Owner approval | Not in effect. Built and switched off; scheduled checks not created. Stripe read Dec 18 13:03: one active account (ending rlav) still daily automatic | Owner, Staff | Your approval for each activation step; your check of the Express dashboard features in Stripe |
+| Payouts on request (no automatic bank payouts) | Dec 17 2026; automatic control required by you Dec 18 2026 13:05 | Stripe pays sellers out daily; schedules set by hand | Every new and existing seller account set to on-request automatically, checked before sales, monitored with Owner alerts; eligible withdrawals sent without routine Owner approval | Automatic enforcement not in effect. Hourly provider-read-only monitor approved and scheduled Dec 18; baseline verified 13:21 UTC: rlav still Daily, 0mnJ Manual, 7npx Daily/unfinished. First scheduled delivery pending | Owner, Staff | Express features confirmed by Owner; independent Instant Payout access and Smart Disputes auto-respond still unverified. Separate approval for account changes and sending withdrawals |
 | Marketplace and Live fees | Dec 7 and Dec 17 2026 | Flat buyer checkout fee; payment counter on Live processing | No buyer platform fee; Live processing has no payment counter; commission 5% / 8% weekly | In effect | Public | "Buyer Platform Fee" wording waits on compliance review. Legal |
 | Seller-paid card processing | Owner decision | Buyer pays processing | Marketplace and Vault sellers absorb processing | Not in effect (off until legal and Stripe compliance are confirmed) | Owner | **Legal** |
 | Sales tax | Dec 17 2026 | Flat estimates | Stripe Tax for the delivery address on every purchase; pickup place for Local Pickup; checkout stops when tax fails; tax is never earnings | In effect in code; New York registration active in Stripe; the Owner Tax Center still shows New York as "unknown" | Public (rule), Owner (Tax Center) | **Accountant** decides the states. You mark each state Registered |
@@ -129,7 +129,7 @@ How to read it
 4. **Print or keep as PDF:** every agreement in section 1, the refund repayment procedure, the team testing guide.
 5. **Accountant:** the states in which PullBid Live must collect sales tax.
 6. **New York:** registered in Stripe (active since Dec 18 2026 00:01 UTC) but still "Unknown" in the Tax Center, so purchases shipped to New York are stopped. Record it as Registered there, then one taxed checkout.
-7. **Payout control:** check the Express dashboard features in Stripe, then approve the activation steps one at a time (docs/verification/financial-launch-verification-2026-12-18.md, section 4).
+7. **Payout control:** Express features confirmed and hourly monitor scheduled; verify independent Instant Payout access and first scheduled delivery, then approve remaining activation steps one at a time (docs/verification/financial-launch-verification-2026-12-18.md, section 4).
 8. **$9.50 record:** approve recording it as never sent.
 9. **Confirmed by you Dec 18 2026:** Agreement 1.1 accepted, listings restored, personal staff code and Owner Portal working.
 
@@ -138,3 +138,45 @@ How to read it
 - When you approve a change, the affected row gets the new version, the earlier rule moves to "Previous rule", and the approval date is added.
 - When a change is released, "Prepared" becomes "In effect" with the release date.
 - Dates of first publication of the 1.0 and 1.1 member agreements are not recorded in the project; they are left out rather than guessed.
+
+## 10. Express Dashboard verification and monitor approval — Dec 18 2026
+
+
+### Owner-reported production Express Dashboard Features (13:19 UTC)
+| Feature | Owner-confirmed setting |
+|---|---|
+| Manual payouts | OFF |
+| Edit payout schedule | OFF |
+| Issue refunds | OFF |
+| Manage disputes | OFF |
+| View payments | OFF |
+| Payment method settings | OFF |
+| Top up refunds and disputes balance | OFF |
+| Smart Disputes | ON |
+| View reports | ON |
+| Close account | ON |
+| Collect eventually due requirements | OFF |
+| Separate Instant payouts option | Not visible |
+
+These are the Owner's dashboard observations, not API readback. Turning off a seller-facing Manual payouts control is not the same as setting an account's bank payout schedule to Manual.
+
+### Step 2 — authorized monitor, not automatic correction
+- Created and read back managed job 39, `payout-control-monitor`, active, `12 * * * *`, authenticated POST to `/api/public/hooks/payout-control-monitor`, body `{}`. Runs hourly at minute 12 UTC, normally with a short platform offset. First scheduled callback completion is still pending; schedule creation is not delivery proof.
+- Executed the existing monitor explicitly with `enforce=false`, Dec 18 13:21 UTC against live Stripe. Result: 3 accounts, 1 controlled, 2 unsafe, 0 drift events, 0 unexpected payouts in the three-day lookback, 0 linked accounts missing, 0 errors, **0 accounts changed to Manual**.
+- Live observation rows were read back. `0mnJ`: Manual, payouts enabled, controlled. `rlav`: Daily, payouts enabled, `schedule_not_manual`. `7npx`: Daily, payouts disabled, `schedule_not_manual`. All three available and pending provider balances were $0.00. Account IDs abbreviated deliberately.
+- These are baseline unsafe configurations, not newly detected unauthorized drift. The monitor wrote observation/audit records only; it did not change balances, withdrawals or Stripe settings. Owner Finance can read these stored observations; its screen was not exercised this turn.
+- Focused existing payout-control rule tests: **15/15 passed**. No full regression re-run. Local activation checks were false; no release setting was changed. The existing callback switches to correction only after the separately controlled payout release setting is enabled; this approval does not authorize that switch.
+- Automatic Manual configuration, seller-account destination/signing setup and the withdrawal sender remain unactivated by this work. No real payment or payout, publication, migration or new paid service.
+
+### Instant Payouts — separate capability, not certified disabled
+Stripe documents separate `instant_payouts`, `standard_payouts` and `edit_payout_schedule` controls for embedded payouts. Instant Payouts can therefore exist independently of a daily/manual schedule or a Manual payouts feature. A missing Express toggle does not prove account eligibility or seller access is disabled everywhere.
+Sources: https://docs.stripe.com/connect/supported-embedded-components/payouts and https://docs.stripe.com/connect/customize-express-dashboard.
+Code search found no Account Session/embedded payouts setup or instant payout request in the app; its withdrawal sender explicitly requests `method: "standard"`. This does not verify the seller's actual Express screen. Remaining check: open an eligible connected account's Express dashboard as the seller and inspect available payout actions without submitting one. Keep independent payout access unresolved until that check. Safe release boundary: do not enable seller funds flow before Manual schedules and seller-side access are verified; monitoring detects unexpected payouts but cannot prevent or undo a payout already initiated.
+
+### Smart Disputes — potential workflow and cost conflict, no policy change approved
+Stripe's Smart Disputes prepares evidence; with auto-respond enabled it may submit evidence at the deadline unless the dispute was already answered or accepted. The Express feature being ON does not itself establish that auto-respond is enabled. For direct/destination charges Stripe uses Connect dispute settings; for separate charges and transfers it uses the platform Payments dispute settings.
+Sources: https://docs.stripe.com/disputes/smart-disputes and https://docs.stripe.com/disputes/smart-disputes/auto-respond.
+It does not replace PullBid Live's independent reviewer/three-level appeal policy or let the app overrule an issuer. Potential conflict: evidence could be submitted without the platform's reviewed response; fees can apply on a won Smart Dispute. Do not authorize automated submission or new fees from this feature observation. Remaining: read platform and Connect auto-respond settings and any account override permissions; verify the applicable charge type. If automated submission is enabled, propose switching it off pending separate Owner approval, or approve a reviewed evidence/deadline procedure. Nothing was changed.
+
+### Readiness
+Unchanged: business **11/18 (61.1%)**, technical **67/79 (84.8%)**. Express feature verification and the monitor baseline close substeps, not the whole payout requirement: scheduled delivery, independent Instant Payout access, automatic Manual enforcement and a provider-confirmed eligible withdrawal remain open. Existing agreement acceptance, listing restoration and Owner Portal confirmations stand; @MeekM's later code setup is not a launch blocker.
