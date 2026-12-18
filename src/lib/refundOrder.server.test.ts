@@ -153,6 +153,9 @@ describe("permanent 5% reserve", () => {
     expect(reserveCents(9500)).toBe(475);
     expect(reserveProtected(9500, 9025)).toBe(true);
     expect(reserveProtected(9500, 9026)).toBe(false);
+    // 100% rule: a fully released order is normal; only more than the earnings is flagged.
+    expect(reserveProtected(9500, 9500, true)).toBe(true);
+    expect(reserveProtected(9500, 9501, true)).toBe(false);
   });
   it("a refund only ever takes money back; it never plans more than was released", () => {
     const p = planRefund({ chargeCents: 10000, alreadyRefundedCents: 0, refundCents: 10000, transfers: [{ id: "t", amountCents: 9025, reversedCents: 0, created: 1 }] });

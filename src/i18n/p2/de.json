@@ -2844,5 +2844,6 @@
   "The whole order becomes available {{hours}} hours after the carrier confirms delivery.": "Die ganze Bestellung wird {{hours}} Stunden nach der Zustellbestätigung des Versanddienstes verfügbar.",
   "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.": "{{percent}} % jeder Bestellung werden {{hours}} Stunden nach der Zustellbestätigung verfügbar. Dein Anteil ist reduziert, solange dein Konto geprüft wird.",
   "{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.": "{{hours}} Stunden nach dieser Bestätigung wird die ganze Bestellung verfügbar. Du kannst jederzeit eine Auszahlung anfordern.",
-  "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "{{hours}} Stunden nach dieser Bestätigung werden {{percent}} % der Bestellung verfügbar, solange dein Konto geprüft wird."
+  "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "{{hours}} Stunden nach dieser Bestätigung werden {{percent}} % der Bestellung verfügbar, solange dein Konto geprüft wird.",
+  "Reduced while under review": "Reduziert während der Prüfung"
 }

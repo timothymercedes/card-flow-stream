@@ -69,6 +69,8 @@ export function reserveCents(sellerNetCents: number): number {
   const net = whole(sellerNetCents, "seller net");
   return net - Math.floor((net * 95) / 100);
 }
-export function reserveProtected(sellerNetCents: number, releasedCents: number): boolean {
+/** `fullRelease`: the database runs the 100% rule (payout_tier_pct(0) = 100), so there is no reserved 5% to protect. */
+export function reserveProtected(sellerNetCents: number, releasedCents: number, fullRelease = false): boolean {
+  if (fullRelease) return whole(releasedCents, "released") <= whole(sellerNetCents, "seller net");
   return whole(releasedCents, "released") <= whole(sellerNetCents, "seller net") - reserveCents(sellerNetCents);
 }

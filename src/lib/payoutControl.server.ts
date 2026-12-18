@@ -14,7 +14,7 @@ export interface ControlProvider {
     update(id: string, params: typeof MANUAL_SCHEDULE): Promise<ControlAccount>;
   };
   balance: { retrieve(params: Record<string, never>, opts: { stripeAccount: string }): Promise<{ available?: Money; pending?: Money }> };
-  payouts: { list(params: { limit: number; created: { gte: number } }, opts: { stripeAccount: string }): Promise<{ data: SeenPayout[] }> };
+  payouts: { list(params: { limit: number; created?: { gte: number }; status?: "pending" | "in_transit" }, opts: { stripeAccount: string }): Promise<{ data: SeenPayout[] }> };
 }
 type Rpc = { data: unknown; error: { message: string } | null };
 export interface ControlDb {
@@ -74,7 +74,6 @@ export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 
         let onItsWay = false;
         if (account.payouts_enabled) {
           const payouts = await deps.provider.payouts.list({ limit: 100, created: { gte } }, { stripeAccount: account.id });
-          onItsWay = payouts.data.some((p) => p.status === "pending" || p.status === "in_transit");
           for (const p of payouts.data) {
             const verdict = await call<string>(deps.db, "payout_control_seen_payout", {
               _environment: deps.mode, _account: account.id, _payout_id: p.id, _amount_cents: p.amount, _automatic: p.automatic === true, _method: p.method ?? null,
@@ -84,6 +83,7 @@ export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 
           }
         }
         if (enforce && needsOnRequest(account, linked.get(account.id) ?? null)) {
+          onItsWay = await bankPayoutOnItsWay(deps, account.id);
           if (onItsWay) out.waitingOnBankPayout++;
           else { r = await applyManualSchedule(deps, account.id, true).then((x) => ({ ...x, event: null })); out.setToOnRequest++; }
         }
@@ -104,13 +104,21 @@ export function needsOnRequest(account: ControlAccount, linkedSellerId: string |
   return a.platformCanSetSchedule && a.ownerMatches && a.interval !== "manual";
 }
 
+/** True while the provider has a bank payout for this account that has not arrived yet, however old. */
+export async function bankPayoutOnItsWay(deps: ControlDeps, accountId: string): Promise<boolean> {
+  for (const status of ["pending", "in_transit"] as const) {
+    if ((await deps.provider.payouts.list({ limit: 1, status }, { stripeAccount: accountId })).data.length > 0) return true;
+  }
+  return false;
+}
+
 /** After a provider notice: record the account, and once payout control is released put it back on request if it drifted. */
 export async function observeAndCorrectById(deps: ControlDeps, accountId: string, source: string, enforce: boolean): Promise<void> {
   const { data } = await deps.db.from(linkTable(deps.mode)).select("seller_id").eq("stripe_account_id", accountId).maybeSingle();
   const seller = (data as { seller_id?: string } | null)?.seller_id ?? null;
   const account = await deps.provider.accounts.retrieve(accountId);
   await observeAccount(deps, account, seller, source);
-  if (enforce && needsOnRequest(account, seller)) await applyManualSchedule(deps, accountId, true);
+  if (enforce && needsOnRequest(account, seller) && !(await bankPayoutOnItsWay(deps, accountId))) await applyManualSchedule(deps, accountId, true);
 }
 
 /** Sets one account to pay out on request. Refused unless payout control is released here; never used on a seller with a full provider dashboard. */

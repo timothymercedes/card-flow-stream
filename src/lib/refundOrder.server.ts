@@ -64,6 +64,8 @@ export type RefundInput = {
   sellerAccountId?: string;
   /** When given, the 5% reserve is checked against what was released. */
   sellerNetCents?: number;
+  /** True when the database gives sellers the whole order (payout_tier_pct(0) = 100); the 95% review flag then does not apply. */
+  fullRelease?: boolean;
 };
 
 const errorCode = (e: unknown): string => {
@@ -124,7 +126,7 @@ export async function refundWithReversalFirst(stripe: RefundStripe, store: Refun
   const before = await readTransfers();
   const plan = planRefund({ chargeCents: charge.amount, alreadyRefundedCents: charge.amount_refunded, refundCents, transfers: before });
   note("planned", `refund=${refundCents} transferred=${plan.transferredCents} to_reverse=${plan.reversalCents}`);
-  if (input.sellerNetCents != null && !reserveProtected(input.sellerNetCents, plan.transferredCents)) { c.keepReview = true; review("More than 95% of the seller's earnings was released on this order"); }
+  if (input.sellerNetCents != null && !reserveProtected(input.sellerNetCents, plan.transferredCents, input.fullRelease === true)) { c.keepReview = true; review(input.fullRelease ? "More than the seller's earnings was released on this order" : "More than 95% of the seller's earnings was released on this order"); }
 
   // 2. Take the seller's share back first.
   let failure: string | null = null;

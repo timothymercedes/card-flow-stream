@@ -3240,5 +3240,6 @@
   "The whole order becomes available {{hours}} hours after the carrier confirms delivery.": "承运商确认送达 {{hours}} 小时后,整笔订单即可提现。",
   "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.": "承运商确认送达 {{hours}} 小时后,每笔订单的 {{percent}}% 可提现。账户审核期间,你的比例会降低。",
   "{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.": "确认后 {{hours}} 小时,整笔订单即可提现。你可以随时申请提现。",
-  "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "确认后 {{hours}} 小时,账户审核期间订单的 {{percent}}% 可提现。"
+  "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "确认后 {{hours}} 小时,账户审核期间订单的 {{percent}}% 可提现。",
+  "Reduced while under review": "审核期间降低"
 }

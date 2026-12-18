@@ -1,8 +1,6 @@
 // The payment notices PullBid Live acts on, and how a delayed-payment checkout notice is turned into the
 // payment step that settles or fails the order. Safe for tests: no provider or database access here.
 
-/** Notice types the real payment destination must send. The first is the one it already sends. */
-export const CHECKOUT_COMPLETED_NOTICE = "checkout.session.completed";
 /** The nine notice types still missing from the real destination (Owner checklist A2). Each has a step in the app. */
 export const MISSING_LIVE_PAYMENT_NOTICES = [
   "payment_intent.succeeded",
@@ -19,7 +17,7 @@ export const MISSING_LIVE_PAYMENT_NOTICES = [
 import { paymentState } from "./paymentConfirmation";
 
 type Session = { payment_status?: string | null; payment_intent?: string | { id?: string } | null };
-type Intent = { id: string; livemode: boolean; status: string };
+type Intent = { id: string; livemode: boolean; status: string; last_payment_error?: { charge?: string | null } | null };
 export type CheckoutNoticeStep =
   | { step: "pass" }
   | { step: "pending" }
@@ -50,12 +48,11 @@ export async function checkoutNoticeStep(type: string, session: Session, live: b
  * several notices (checkout completed and payment succeeded; delayed payment failed and payment failed); with the
  * same key the second one is recognised as a repeat, so an order is never settled, failed or announced twice.
  */
-export function paymentNoticeKey(type: string, payment: { id?: string | null; latest_charge?: string | { id?: string } | null }): string | null {
+export function paymentNoticeKey(type: string, payment: { id?: string | null; last_payment_error?: { charge?: string | null } | null }): string | null {
   if (!payment.id) return null;
   if (type === "payment_intent.succeeded") return `payment:${payment.id}:succeeded`;
-  if (type === "payment_intent.payment_failed") {
-    const charge = typeof payment.latest_charge === "string" ? payment.latest_charge : payment.latest_charge?.id;
-    return `payment:${payment.id}:failed:${charge ?? "none"}`;
-  }
+  // A failure is keyed by the attempt that failed. Without one (for example a failed card authentication, which
+  // creates no charge) the notice keeps its own mark, so a genuine later failure is never taken for a repeat.
+  if (type === "payment_intent.payment_failed") return payment.last_payment_error?.charge ? `payment:${payment.id}:failed:${payment.last_payment_error.charge}` : null;
   return null;
 }

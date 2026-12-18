@@ -119,7 +119,7 @@ describe("automatic payouts on request for every seller account", () => {
           update: async (id: string) => { updates.push(id); const next = { ...byId.get(id)!, settings: { payouts: { schedule: { interval: "manual" } } } } as ControlAccount; byId.set(id, next); return next; },
         },
         balance: { retrieve: async () => ({ available: [], pending: [] }) },
-        payouts: { list: async (_p: unknown, o: { stripeAccount: string }) => ({ data: payouts[o.stripeAccount] ?? [] }) },
+        payouts: { list: async (p: { status?: string }, o: { stripeAccount: string }) => ({ data: (payouts[o.stripeAccount] ?? []).filter((x) => !p.status || x.status === p.status) }) },
       },
     };
     return { deps, updates, notes };
@@ -150,6 +150,13 @@ describe("automatic payouts on request for every seller account", () => {
     const r = await runPayoutControlMonitor(w.deps as never, 3, true);
     expect(w.updates).toEqual([]);
     expect(r).toMatchObject({ waitingOnBankPayout: 1, setToOnRequest: 0 });
+  });
+
+  it("after a provider notice also waits while a bank payout is on its way", async () => {
+    const { observeAndCorrectById } = await import("./payoutControl.server");
+    const w = world([acct("acct_daily", "daily")], { acct_daily: [{ id: "po_1", amount: 180, status: "pending", created: 1 }] });
+    await observeAndCorrectById(w.deps as never, "acct_daily", "notice", true);
+    expect(w.updates).toEqual([]);
   });
 
   it("puts an account back on request when a provider notice shows it drifted, and does not repeat the change", async () => {

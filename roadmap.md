@@ -3,6 +3,8 @@ Record: docs/verification/coordinated-release-2026-12-18.md
 - [x] @MeekM: keeps the Admin role and portal tab without a personal code; opening the portal shows the code setup screen; he can set it any time, no Owner step, no release needed for that (codes are live since Dec 10). Rule now tested.
 - [x] 100% seller payout rule: prepared and rehearsed (release-candidates/payout-full-release, 35 checks); payout screens follow whichever rule the database runs.
 - [ ] 100% rule: waiting on the Owner's approval to apply it with the release. Open question asked: keep the reduced share for accounts with high refund/late rates (kept for now).
+- [ ] 100% rule wording still to change with the release: Buyer Protection page and the two seller agreements still state 10/30/70/95% with a reserved 5% (legal text; needs the Owner's wording approval).
+- [x] Independent review of this round: 4 findings corrected (reduced sellers never shown "whole order"; notice path waits for a bank payout on its way; failed-payment repeats keyed by the failed attempt; refund safeguard follows the release rule).
 - [x] Automatic payouts on request: once payout control is released, new accounts start on request, the monitor sets every confirmed automatic account to on request (waits while a bank payout is on its way) and a provider notice puts a drifted account back. Off until SELLER_PAYOUT_CONTROL_RELEASED is "true".
 - [ ] Payouts on request: needs the Owner's approval to release (changes real seller accounts, incl. rlav, still daily automatic at 03:16 UTC) and the monitor schedule.
 - [x] Nine Stripe notice types: each has a step; delayed-payment failure now fails the order; two notices for one payment are handled once. Added to the TEST destination (03:15 UTC).

@@ -1,6 +1,6 @@
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { Shield, ShieldCheck, ShieldAlert, TrendingUp, Lock } from "lucide-react";
-import { PAYOUT_TIERS } from "@/lib/payoutTiers";
+import { PAYOUT_TIERS, releaseRule } from "@/lib/payoutTiers";
 
 export type TrustTier = "new" | "bronze" | "silver" | "gold" | "platinum" | "diamond";
 
@@ -27,6 +27,7 @@ export function TrustTierCard({
   fullRelease?: boolean;
 }) {
   useTxLanguage();
+  const rule = releaseRule(fullRelease, instantPct);
   const cur = [...TIERS].reverse().find((t) => deliveries >= t.min) ?? TIERS[0];
   const next = TIERS.find((t) => t.min > deliveries);
   const progress = next ? Math.min(100, ((deliveries - cur.min) / (next.min - cur.min)) * 100) : 100;
@@ -58,8 +59,10 @@ export function TrustTierCard({
         <div className="mt-3">
           <div className="flex items-center justify-between text-[11px] text-muted-foreground">
             <span>{tx("{{count}} delivered", { count: deliveries })}</span>
-            {fullRelease ? (
+            {rule === "full" ? (
               <span>{tx("Whole order after delivery")}</span>
+            ) : rule === "reduced" ? (
+              <span>{tx("Reduced while under review")}</span>
             ) : next ? (
               <span className="inline-flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />
@@ -69,7 +72,7 @@ export function TrustTierCard({
               <span>{tx("Top tier reached")}</span>
             )}
           </div>
-          {!fullRelease && <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+          {rule === "tiers" && <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
           </div>}
         </div>

@@ -50,7 +50,7 @@ export function allocateReversal(amountCents: number, transfers: { id: string; a
   return out;
 }
 
-/** Payout tiers by lifetime deliveries; the last 5% is permanently reserved. Mirrors payout_tier_pct. */
+/** The earlier steps by lifetime deliveries (10/30/70/95). Used by no app path; the database's payout_tier_pct is the authority and returns 100 once the Dec 18 2026 rule is applied. */
 export function payoutTierPct(lifetimeDeliveries: number): 10 | 30 | 70 | 95 {
   if (lifetimeDeliveries >= 100) return 95;
   if (lifetimeDeliveries >= 75) return 70;
