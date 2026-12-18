@@ -1566,3 +1566,4 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Account deletion now also removes the two activity record tables
 - [ ] Owner: accept Agreement 1.1 on the seller account (Sales & Wallet -> Review and accept) so its 10 listings return to sale; enter the staff code once in the Owner Portal and confirm it opens
 - [ ] Two-physical-device proof of activity status and live video; payouts on request, the nine real Stripe notices, account rlav to Manual and the $9.50 correction remain separate approvals
+- [ ] Dec 18 13:45 UTC: on-request payout setting stored; waits on the Owner's publish, then read back rlav and 7npx. Still open: seller-account notice destination + secret (Owner), withdrawal sender (approval), $9.50 (Owner button), Tax Center states (Owner), job-history table (approval).

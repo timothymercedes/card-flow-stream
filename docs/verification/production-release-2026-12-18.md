@@ -74,3 +74,5 @@ Owner's immediate account action: Sales & Wallet -> Review and accept Agreement 
 
 ## Addendum — Dec 18 2026, hourly monitor approval
 Owner confirmed Express features (full table in financial-launch-verification-2026-12-18.md). Managed hourly monitor job 39 created and read back; explicit live provider-read-only baseline at 13:21 UTC checked 3 accounts with 0 errors and 0 schedule changes: 0mnJ Manual, rlav Daily, 7npx Daily/unfinished. Only observation/audit rows written; no balances or withdrawal records changed. First scheduled callback completion pending. Instant Payout seller access and Smart Disputes auto-respond remain unverified; no account correction or sender activation approved. Readiness unchanged 11/18 and 67/79.
+
+- 13:38 UTC: `SELLER_PAYOUT_CONTROL_RELEASED` stored (Owner authorization 13:33 UTC); in force only from the next publish. No Stripe account, payout, record or database changed. Detail: financial-launch-verification-2026-12-18.md, Addendum 2.

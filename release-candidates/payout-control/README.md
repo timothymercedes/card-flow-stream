@@ -137,3 +137,9 @@ NOT tested: what a seller can do inside the Express Dashboard (needs the Owner's
 seller); that the provider makes no automatic payout over several days on request (documented, not waited for);
 provider-delivered notices (a draft cannot be reached); the "Record as not sent" button pressed on screen (its server
 code was tested directly); anything on real accounts.
+
+## 7. Status update, Dec 18 2026
+Steps 1–4 of section 4 are done (Owner's Express check 13:19 UTC; migrations applied; code published; monitor
+scheduled hourly, job 39). Conflict 1 no longer applies: every seller receives 100% after delivery + 4 hours.
+Step 6: the setting was stored at 13:38 UTC with the Owner's authorization and takes effect at the next publish;
+the hourly check then makes the change for rlav and 7npx. Steps 7–8 remain.

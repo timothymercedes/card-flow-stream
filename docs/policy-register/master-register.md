@@ -180,3 +180,14 @@ It does not replace PullBid Live's independent reviewer/three-level appeal polic
 
 ### Readiness
 Unchanged: business **11/18 (61.1%)**, technical **67/79 (84.8%)**. Express feature verification and the monitor baseline close substeps, not the whole payout requirement: scheduled delivery, independent Instant Payout access, automatic Manual enforcement and a provider-confirmed eligible withdrawal remain open. Existing agreement acceptance, listing restoration and Owner Portal confirmations stand; @MeekM's later code setup is not a launch blocker.
+
+## 11. Automatic on-request payouts — Owner authorization, Dec 18 2026 13:33 UTC
+| Item | Rule | Status |
+|---|---|---|
+| Payout schedule of every seller account | Set to on request automatically (at account creation, by the hourly check and after account notices). The Owner never sets it by hand. | Setting stored 13:38 UTC; takes effect at the Owner's next publish |
+| Existing accounts rlav, 7npx | Corrected by the hourly check after the publish; waits while a bank payout is on its way | Pending publish |
+| New sales | Refused for a seller whose account is not confirmed on request within 36 hours | Pending publish |
+| Withdrawals | Seller Hub, 24/7, 100% of eligible net earnings after delivery + 4 hours, subject to risk reductions; no routine Owner approval | Sender off; needs separate approval |
+| Previous rule | Stripe paid sellers automatically each day (rlav, 7npx) | Kept until the publish |
+| Tax Center | All 56 states "Unknown": payments for shipped purchases stop until the Owner records each state | Owner action |
+Evidence: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 2.

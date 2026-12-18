@@ -168,3 +168,49 @@ It does not replace PullBid Live's independent reviewer/three-level appeal polic
 
 ### Readiness
 Unchanged: business **11/18 (61.1%)**, technical **67/79 (84.8%)**. Express feature verification and the monitor baseline close substeps, not the whole payout requirement: scheduled delivery, independent Instant Payout access, automatic Manual enforcement and a provider-confirmed eligible withdrawal remain open. Existing agreement acceptance, listing restoration and Owner Portal confirmations stand; @MeekM's later code setup is not a launch blocker.
+
+## Addendum 2 — Consolidated financial launch assignment, Dec 18 2026 13:33–13:45 UTC
+
+Owner statement recorded (13:30 UTC): Stripe confirmed that payout schedules for connected accounts are set per account
+or automatically through its API; the Owner must never configure a new seller's schedule by hand.
+Owner authorization (13:33 UTC): complete on-request payouts for existing eligible and future sellers once the safety
+checks pass; documentation updates need no further permission. Not authorized: real payments or payouts, the withdrawal
+sender, changes to financial records, dispute settings, tax certification, publishing.
+
+### A. Safety checks before on-request payouts (all passed, read-only)
+| Check | Result |
+|---|---|
+| Express Dashboard: sellers cannot edit the schedule or start payouts | Owner-confirmed OFF (13:19 UTC) |
+| Each account confirmed as its seller's | rlav, 7npx, 0mnJ: confirmed (no "owner not confirmed" reason) |
+| Balance at Stripe | $0.00 available and pending on all three (13:21 UTC) |
+| Unexpected bank payouts, last 3 days | 0 |
+| Records and steps present on the real database | control records, gate, note, observe, seen-payout, withdrawal request, "record as not sent" all present |
+| The sale gate cannot be called by a browser or read-only role | refused ("permission denied") |
+| Payout, withdrawal, payment-notice, scheduled-job and lockdown tests | 224 of 224 passed (14 files), 13:35 UTC |
+| Outsiders at the payout monitor, withdrawal sender and seller-notice addresses | refused (401, 401, 400) on pullbidlive.com |
+| Basic security scan | no issues |
+
+### B. What was done
+- The server setting `SELLER_PAYOUT_CONTROL_RELEASED` was stored as "true" (13:38 UTC). **The published site reads
+  settings only at the next publish**, so nothing has changed on real accounts yet. No Stripe account was changed.
+- From the Owner's next publish: (1) every new seller account is created on request; (2) the hourly check (minute 12)
+  sets rlav and 7npx to on request, waiting if a bank payout is on its way, and records "schedule_set"; (3) a seller
+  whose account is not confirmed on request and checked within 36 hours cannot take a new sale; (4) a schedule that
+  drifts is put back and recorded. No manual step per seller.
+- Undo: delete the setting and publish (gate and new-account behaviour off). The app never sets an account back to
+  automatic; that is done in Stripe.
+- Withdrawal sender: left off and unscheduled. `LIVE_WITHDRAWAL_SENDER_RELEASED` is not set.
+
+### C. Findings
+- The hourly schedule exists (job 39). Its first automatic run (14:12 UTC) was not yet due at the time of writing: NOT verified.
+- The run-history table for scheduled jobs does not exist on the real database, so scheduled runs leave no history
+  row; the monitor's own evidence is each account's "last checked" time and its event records. Adding the history
+  table is a database change needing approval. Not a launch blocker.
+- Tax Center: all 56 state rows are still "Unknown", New York included. Under the Owner's tax rule an Unknown state
+  stops the payment, so no shipped purchase can be paid for any state until the Owner records each state's position.
+- $9.50 record …7c58: still "processing", $9.50, unchanged. The correction step exists on the real database and
+  is pressed by the Owner; nothing was recorded.
+
+### D. Readiness (unchanged)
+11 of 18 systems (61.1%), 67 of 79 checks (84.8%). On-request payouts move the failed check "Seller earnings rules
+control what reaches a seller's bank" only after the publish and a read-back showing rlav and 7npx on request.

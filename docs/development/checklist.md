@@ -689,3 +689,14 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 - [ ] New York: active in Stripe; still Unknown in the Tax Center; then one taxed checkout.
 - [x] Nine performance notices on the payout protection tables recorded for later (no launch effect).
 - Totals unchanged: 11/18 systems, 67/79 checks. Chat figures 70/79, 71/79 and 12/18 withdrawn. Record: docs/verification/financial-launch-verification-2026-12-18.md.
+
+## Consolidated financial launch assignment — Dec 18 2026 13:45 UTC
+- [x] Safety checks for on-request payouts passed (ownership confirmed, $0 balances, no unexpected payouts, Owner's Express settings); 224/224 focused tests; outsiders refused; basic security scan clean.
+- [x] `SELLER_PAYOUT_CONTROL_RELEASED` stored as "true". Not in force until the Owner publishes; no Stripe account changed.
+- [ ] After publish: read back rlav and 7npx on request; first automatic hourly run seen.
+- [ ] Seller-account notice destination and its signing secret (Owner, in Stripe and Project Settings).
+- [ ] Withdrawal sender: off, unscheduled; separate approval. First real withdrawal followed to the bank.
+- [ ] $9.50: Owner presses "Record as not sent" on Withdrawal monitoring.
+- [ ] Tax Center: all 56 states Unknown (stops shipped-purchase payments); New York to Registered with its date; one taxed checkout.
+- [ ] Scheduled-job history table missing on the real database (needs approval; not a blocker).
+- Totals unchanged: 11/18 systems, 67/79 checks.
