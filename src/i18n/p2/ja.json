@@ -2911,5 +2911,6 @@
   "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "生年月日、納税者番号、必要な場合の身分証、銀行口座など、Stripe だけが確認できる項目は引き続き Stripe が確認します。",
   "Real payments are not open yet. No charge was made.": "実際のお支払いはまだ開始されていません。請求は行われていません。",
   "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.": "承認されたオファーは30分以内に支払われなかったため、期限切れになりました。請求は行われていません。",
-  "Production testing is switched off. No charge was made.": "本番テストはオフになっています。請求は行われていません。"
+  "Production testing is switched off. No charge was made.": "本番テストはオフになっています。請求は行われていません。",
+  "Your order is saved in your cart and you were not charged.": "ご注文はカートに保存されており、請求は発生していません。"
 }

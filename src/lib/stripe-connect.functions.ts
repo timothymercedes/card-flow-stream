@@ -10,7 +10,7 @@ import { calculateFees, calculateTipFees, promotionDurationSeconds } from "@/lib
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { taxAddress } from "@/lib/tax/taxAddress";
 import { z } from "zod";
-import { LIVE_SALES_CLOSED_MESSAGE, liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
+import { liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
 import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
@@ -302,9 +302,9 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     // Stage 1: real Marketplace checkout stays closed until the owner releases it.
     // The one exception is an owner-approved controlled test between two named test accounts.
-    const { controlledSalesSettings } = await import("./liveTestAccounts.server");
+    const { controlledSalesSettings, liveSalesClosedMessage } = await import("./liveTestAccounts.server");
     const liveAccess = data.environment === "live" ? liveSalesAccess(await controlledSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId }) : null;
-    if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);
+    if (liveAccess === "closed") throw new Error(await liveSalesClosedMessage({ buyerId: userId, sellerId: data.sellerId }));
     // PB Store is company retail: PullBid Live is the merchant, so there is no seller account, transfer, commission or payout gate.
     const { companyRetailCheckout, COMPANY_RETAIL_MIXED_MESSAGE, COMPANY_RETAIL_ORDER_ACCOUNTING } = await import("./companyRetail");
     const requestedIds = data.orderIds && data.orderIds.length > 0 ? data.orderIds : (data.orderId ? [data.orderId] : []);

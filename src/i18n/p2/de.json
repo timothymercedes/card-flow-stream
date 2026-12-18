@@ -2881,5 +2881,6 @@
   "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "Stripe fragt weiterhin ab, was nur Stripe prüfen darf: Geburtsdatum, Steuernummer, bei Bedarf Ausweis und Bankkonto.",
   "Real payments are not open yet. No charge was made.": "Echte Zahlungen sind noch nicht freigeschaltet. Es wurde nichts abgebucht.",
   "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.": "Dieses angenommene Angebot wurde nicht innerhalb von 30 Minuten bezahlt und ist daher abgelaufen. Ihnen wurde nichts berechnet.",
-  "Production testing is switched off. No charge was made.": "Die Produktionstests sind ausgeschaltet. Es wurde nichts abgebucht."
+  "Production testing is switched off. No charge was made.": "Die Produktionstests sind ausgeschaltet. Es wurde nichts abgebucht.",
+  "Your order is saved in your cart and you were not charged.": "Deine Bestellung ist im Warenkorb gespeichert und dir wurde nichts berechnet."
 }

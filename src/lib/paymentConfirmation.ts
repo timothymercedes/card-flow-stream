@@ -84,6 +84,12 @@ export function liveSalesAccess(
   if (buyer === seller) return "closed";
   return ids.includes(buyer) && ids.includes(seller) ? "controlled" : "closed";
 }
+/** True when both people are different accounts on the Owner's production-testing list. */
+export function bothControlledTesters(accounts: string | undefined, parties: { buyerId: string; sellerId: string }): boolean {
+  const ids = controlledTestAccounts(accounts);
+  const buyer = parties.buyerId.toLowerCase(), seller = parties.sellerId.toLowerCase();
+  return buyer !== seller && ids.includes(buyer) && ids.includes(seller);
+}
 /** Largest single controlled test payment, in cents. Default $25; a setting may move it between $0.50 and $100. */
 export function controlledTestCapCents(setting: string | undefined): number {
   const n = Number(setting);

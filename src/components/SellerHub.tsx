@@ -52,7 +52,7 @@ import { demoListings, demoOrders, demoSellerAnalytics } from "@/lib/tutorialDem
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { UnifiedFinancialCenter } from "@/components/UnifiedFinancialCenter";
 import { SellerWalletSummary } from "@/components/SellerWalletSummary";
-import { sellerOrderMoney } from "@/lib/sellerOrderMoney";
+import { orderIsRealizedSale, sellerOrderMoney } from "@/lib/sellerOrderMoney";
 import { StoreCouponsManager } from "@/components/StoreCouponsManager";
 import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
 import { LiveShippingSettingsCard } from '@/components/LiveShippingSettingsCard';
@@ -164,8 +164,8 @@ function KpiDrillModal({
     if (open === "refund") return o.payment_status === "refunded";
     if (open === "cancelled") return o.status === "cancelled";
     if (open === "pending") return o.payment_status === "paid" && o.status !== "delivered" && o.status !== "cancelled";
-    // gross/fees/net: all non-cancelled, non-refunded charged orders
-    return o.status !== "cancelled" && o.payment_status !== "refunded";
+    // gross/fees/net: only orders whose payment was taken and that still stand; unpaid orders are never sales.
+    return orderIsRealizedSale(o);
   });
 
   // Month options derived from this category's full history.
@@ -625,9 +625,8 @@ export function SellerHub() {
       return t >= cutoff;
     });
     // Match the financial ledger: merchandise only, recorded commission and actual seller processing.
-    const grossOrders = recent.filter(
-      (o) => o.status !== "cancelled" && o.payment_status !== "refunded",
-    );
+    // An order still waiting for payment is not a sale: no gross, commission or earnings until the payment is confirmed.
+    const grossOrders = recent.filter(orderIsRealizedSale);
     // Same order formula as the order cards and Sales & Wallet.
     const gross = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).item, 0);
     const commission = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).commission, 0);
@@ -868,7 +867,7 @@ export function SellerHub() {
                 return (
                   <div key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
-                      {o.item_image_url && <StorageImage loading="lazy" decoding="async" src={recordMediaReference("order",o.id,"item_image_url")} alt={o.title} className="h-16 w-16 rounded-lg object-cover" />}
+                      {o.item_image_url && <StorageImage loading="lazy" decoding="async" src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-16 w-16 shrink-0 rounded-lg bg-muted object-cover" />}
                       <div className="min-w-0 flex-1">
                         {o.order_number && (
                           <span className="mb-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary" title="Order number">
@@ -882,7 +881,9 @@ export function SellerHub() {
                           {o.title}
                         </p>
                         <p className="text-xs font-semibold text-primary">${amount.toFixed(2)}</p>
-                        <p className="text-[10px] text-muted-foreground" data-testid="order-card-money">Commission ${money.commission.toFixed(2)}{money.processing > 0 ? ` · Card processing $${money.processing.toFixed(2)}` : ""} · Net <span className="font-bold text-primary">${money.net.toFixed(2)}</span></p>
+                        {orderIsRealizedSale(o)
+                          ? <p className="text-[10px] text-muted-foreground" data-testid="order-card-money">Commission ${money.commission.toFixed(2)}{money.processing > 0 ? ` · Card processing $${money.processing.toFixed(2)}` : ""} · Net <span className="font-bold text-primary">${money.net.toFixed(2)}</span></p>
+                          : <p className="text-[10px] text-muted-foreground" data-testid="order-card-unpaid">Not paid yet — nothing earned. If the buyer pays: commission about ${money.commission.toFixed(2)}, you would keep about ${money.net.toFixed(2)}.</p>}
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />

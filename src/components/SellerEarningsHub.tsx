@@ -15,7 +15,7 @@ import {
 import { csvCell } from "@/lib/csvSafe";
 import { getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
 import { useWithdrawalRequest } from "@/hooks/useWithdrawalRequest";
-import { sellerOrderMoney } from "@/lib/sellerOrderMoney";
+import { orderIsRealizedSale, sellerOrderMoney } from "@/lib/sellerOrderMoney";
 import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
 import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -135,7 +135,8 @@ function isArchivedOrder(o: Pick<Order, "status" | "payment_status">) {
   return o.status === "cancelled"
     || o.payment_status === "cancelled"
     || o.payment_status === "refunded"
-    || o.payment_status === "awaiting_payment";
+    // Unpaid, processing or failed payments are never sales or earnings.
+    || !orderIsRealizedSale(o);
 }
 
 function computeBreakdown(o: Order, recoveryByRef: Map<string, number>) {

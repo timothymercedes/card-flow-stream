@@ -29,3 +29,15 @@ export function sellerOrderMoney(o: OrderMoneyInput, defaultRate = 0.05) {
   const gapCents = stored == null ? 0 : cents(item) - cents(commission) - cents(processing) - cents(stored);
   return { item, shipping, commission, processing, net: stored ?? computed, gapCents };
 }
+
+/** Payment states in which no money has been taken: nothing in them is a sale, a fee or earnings yet. */
+const NOT_PAID = new Set(["", "awaiting_payment", "processing", "failed", "cancelled"]);
+
+/**
+ * True once the buyer's payment was taken and the order still stands. Seller Hub totals (gross sales, fees,
+ * net earnings) count only these; an order still waiting for payment is shown apart and never as earnings.
+ */
+export function orderIsRealizedSale(o: { status?: string | null; payment_status?: string | null }): boolean {
+  if (o.status === "cancelled" || o.payment_status === "refunded") return false;
+  return !NOT_PAID.has(String(o.payment_status ?? ""));
+}

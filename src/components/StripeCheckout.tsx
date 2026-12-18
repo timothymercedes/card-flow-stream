@@ -69,7 +69,11 @@ export function StripeCheckout(props: Props) {
         <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-1 font-bold text-foreground"><dt>{tx("Total charged")}</dt><dd className="tabular-nums">${(chargeTotalCents(lines) / 100).toFixed(2)}</dd></div>
       </dl>
     )}
-    {error ? <p role="alert" className="text-sm text-destructive">{memberErrorText(error, "Unable to start checkout")}</p> : secret ?
+    {error ? <div role="alert" data-testid="checkout-error" className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+      <p className="text-sm font-semibold text-destructive">{memberErrorText(error, "Unable to start checkout")}</p>
+      {!/expired/i.test(error) && <p className="text-xs text-muted-foreground">{tx("Your order is saved in your cart and you were not charged.")}</p>}
+      <Button variant="outline" size="sm" onClick={() => setVersion((v) => v + 1)}>{tx("Try again")}</Button>
+    </div> : secret ?
       <EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider> :
       <div className="flex justify-center p-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={tx("Loading checkout")} /></div>}
     <FinalSaleNotice variant="full" context="checkout" />

@@ -22,24 +22,32 @@ function useDeliveredMedia(src:string|undefined,enabled=true) {
  const reference=src?.startsWith('/api/storage-media?')?src:src?storageDeliveryReference(src,import.meta.env.VITE_SUPABASE_URL):null;
  const [state,setState]=useState<{ref:string;identity:string;url:string}|null>(null);
  const [revision,setRevision]=useState(0);
+ // The picture on screen and who it was authorized for. It stays up while access is rechecked, so a recheck never
+ // blanks it; it is dropped at once when the recheck is refused, the viewer changes or the page is hidden.
+ const shown=useRef<{key:string;url:string}|null>(null);
+ const drop=()=>{if(shown.current){URL.revokeObjectURL(shown.current.url);shown.current=null;}setState(null);};
+ useEffect(()=>()=>{if(shown.current){URL.revokeObjectURL(shown.current.url);shown.current=null;}},[]);
  useEffect(()=>{
   if(!reference)return;
-  const refresh=()=>{setState(null);setRevision(n=>n+1);};
-  const visible=()=>{if(document.visibilityState==='visible')refresh();else setState(null);};
+  const refresh=()=>{setRevision(n=>n+1);};
+  const visible=()=>{if(document.visibilityState==='visible')refresh();else drop();};
   window.addEventListener('pb:media-permissions-changed',refresh);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);
   const off=subscribeMediaChanges(refresh);
   return()=>{window.removeEventListener('pb:media-permissions-changed',refresh);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);off();};
  },[reference]);
  useEffect(()=>{
-  setState(null);if(!reference||!enabled)return;
-  const controller=new AbortController();let url:string|null=null;
+  const key=`${reference}|${identity}`;
+  if(shown.current&&shown.current.key!==key)drop();
+  if(!reference||!enabled){if(!reference)drop();return;}
+  const controller=new AbortController();
   void (async()=>{
    const response=await fetch(reference,{method:'POST',cache:'no-store',signal:controller.signal,headers:session?{Authorization:`Bearer ${session.access_token}`}:{}});
    if(!response.ok)throw new Error('Media unavailable');const blob=await response.blob();
    const latest=await supabase.auth.getSession();if((latest.data.session?.user.id??'guest')!==identity||controller.signal.aborted)return;
-   url=URL.createObjectURL(blob);setState({ref:reference,identity,url});
-  })().catch(()=>{});
-  return()=>{controller.abort();if(url)URL.revokeObjectURL(url);};
+   const url=URL.createObjectURL(blob),old=shown.current;shown.current={key,url};setState({ref:reference,identity,url});
+   if(old)URL.revokeObjectURL(old.url);
+  })().catch(()=>{if(!controller.signal.aborted)drop();});
+  return()=>{controller.abort();};
  },[reference,identity,session?.access_token,revision,enabled]);
  return reference?(state?.ref===reference&&state.identity===identity?state.url:undefined):src;
 }

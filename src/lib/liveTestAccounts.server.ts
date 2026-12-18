@@ -1,6 +1,7 @@
 // Designated real-money test accounts. The list lives in the database (live_test_accounts, managed by the
 // Owner from the Production Testing Center); the switch is the Owner's, in the same place.
-import { liveSalesSettings, liveSellerSalesOpen } from "./paymentConfirmation";
+import { LIVE_SALES_CLOSED_MESSAGE, bothControlledTesters, liveSalesSettings, liveSellerSalesOpen } from "./paymentConfirmation";
+import { productionTestRefusal } from "./productionTesting";
 
 /** Account ids on the list, comma-joined. Any read failure gives an empty list, which means closed. */
 export async function loadControlledTestAccountList(): Promise<string> {
@@ -23,4 +24,13 @@ export async function controlledSalesSettings(env: Record<string, string | undef
   const { productionTestingEnabled } = await import("./productionTesting.server");
   if (!(await productionTestingEnabled())) return { ...base, controlledApproved: undefined, controlledAccounts: undefined };
   return { ...base, controlledApproved: "true", controlledAccounts: await loadControlledTestAccountList() };
+}
+
+/**
+ * The sentence a refused buyer reads. Two approved test accounts are told the real reason (the Owner's testing
+ * switch is off) so they know what to do; everyone else reads only that real payments are not open. Opens nothing.
+ */
+export async function liveSalesClosedMessage(parties: { buyerId: string; sellerId: string }): Promise<string> {
+  try { if (bothControlledTesters(await loadControlledTestAccountList(), parties)) return productionTestRefusal("disabled"); } catch { /* fall through */ }
+  return LIVE_SALES_CLOSED_MESSAGE;
 }

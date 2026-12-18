@@ -2886,5 +2886,6 @@
   "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "Stripe seguirá pidiendo lo que solo él puede comprobar: tu fecha de nacimiento, número fiscal, documento de identidad si hace falta y cuenta bancaria.",
   "Real payments are not open yet. No charge was made.": "Los pagos reales aún no están abiertos. No se realizó ningún cargo.",
   "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.": "Esta oferta aceptada no se pagó en 30 minutos, por lo que ha caducado. No se te cobró nada.",
-  "Production testing is switched off. No charge was made.": "Las pruebas de producción están desactivadas. No se realizó ningún cargo."
+  "Production testing is switched off. No charge was made.": "Las pruebas de producción están desactivadas. No se realizó ningún cargo.",
+  "Your order is saved in your cart and you were not charged.": "Tu pedido está guardado en tu carrito y no se te cobró."
 }
