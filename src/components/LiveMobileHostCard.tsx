@@ -22,7 +22,7 @@ type Profile = {
 const profileCache = new Map<string, Profile>();
 const verifiedCache = new Map<string, boolean>();
 // A changed picture or store name is read again instead of staying as first seen.
-if (typeof window !== "undefined") window.addEventListener("pb:profile-changed", () => profileCache.clear());
+if (typeof window !== "undefined") for (const name of ["pb:profile-changed", "pb:member-picture-changed"]) window.addEventListener(name, () => profileCache.clear());
 
 export function LiveMobileHostCard({
   sellerId,

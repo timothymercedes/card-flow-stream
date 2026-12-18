@@ -1,0 +1,20 @@
+-- After the change.
+update live_streams set status = 'ended' where id = '00000000-0000-0000-0000-00000000aaa1';
+select t_show('00000000-0000-0000-0000-00000000aaa2', 'Bid #1');
+select t('the winner settles the round exactly as before', '00000000-0000-0000-0000-0000000000b1', $$select (finalize_auction_round('00000000-0000-0000-0000-00000000aaa2')->>'ok')$$, 'true');
+select t('one unpaid order is created for the win', null, $$select count(*)::text from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2' and payment_status = 'awaiting_payment'$$, '1');
+select t('the order amount is the winning bid', null, $$select amount::text from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2'$$, '7%');
+select t('an unnamed item is recorded under the show, never "Bid #1"', null, $$select title from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2'$$, 'Friday Night Pulls · Item 1');
+select t('the seller gets no "sale" notice before payment', null, $$select count(*)::text from notifications where user_id = '00000000-0000-0000-0000-0000000000a1' and type = 'sale'$$, '0');
+select t('the seller is told the win is awaiting payment and not to ship', null, $$select body from notifications where user_id = '00000000-0000-0000-0000-0000000000a1' and type = 'payment_pending'$$, '%Awaiting payment%Not a sale yet%');
+select t('the winner notice opens Payment Required', null, $$select link from notifications where user_id = '00000000-0000-0000-0000-0000000000b1' and type = 'won'$$, '/orders?tab=payment');
+select t('the winner notice never says "Bid #"', null, $$select (body !~ 'Bid #')::text from notifications where user_id = '00000000-0000-0000-0000-0000000000b1' and type = 'won'$$, 'true');
+select t('the winner message does not send them to the cart', null, $$select (content !~* 'cart')::text from direct_messages where recipient_id = '00000000-0000-0000-0000-0000000000b1'$$, 'true');
+select t('settling the same round again creates nothing new', '00000000-0000-0000-0000-0000000000b1', $$select (finalize_auction_round('00000000-0000-0000-0000-00000000aaa2')->>'already_finalized')$$, 'true');
+select t('still one order after a repeat', null, $$select count(*)::text from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2'$$, '1');
+select t('a buyer cannot delete an unpaid auction win', '00000000-0000-0000-0000-0000000000b1', $$delete from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2' returning 'deleted'$$, 'NONE');
+select t('the win is still there', null, $$select count(*)::text from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2'$$, '1');
+select t('another member still cannot delete it', '00000000-0000-0000-0000-0000000000a1', $$delete from orders where stream_id = '00000000-0000-0000-0000-00000000aaa2' returning 'deleted'$$, 'NONE');
+select t('existing orders are unchanged by the package', null, $$select (t_fp() = (select v from t_keep where k = 'orders_before'))::text$$, 'true');
+select t('a buyer can still remove an unpaid Marketplace order', '00000000-0000-0000-0000-0000000000b1', $$delete from orders where id = '00000000-0000-0000-0000-000000002000' returning 'deleted'$$, 'deleted');
+select t('a paid order can never be deleted by its buyer', '00000000-0000-0000-0000-0000000000b1', $$delete from orders where id = '00000000-0000-0000-0000-000000001079' returning 'deleted'$$, 'NONE');

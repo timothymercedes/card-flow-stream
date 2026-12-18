@@ -1,0 +1,23 @@
+PASS   1  today: the winner settles the round
+PASS   2  today: the seller is told "Sold" before any payment
+PASS   3  today: a buyer can delete an unpaid auction win
+PASS   4  the winner settles the round exactly as before
+PASS   5  one unpaid order is created for the win
+PASS   6  the order amount is the winning bid
+PASS   7  an unnamed item is recorded under the show, never "Bid #1"
+PASS   8  the seller gets no "sale" notice before payment
+PASS   9  the seller is told the win is awaiting payment and not to ship
+PASS  10  the winner notice opens Payment Required
+PASS  11  the winner notice never says "Bid #"
+PASS  12  the winner message does not send them to the cart
+PASS  13  settling the same round again creates nothing new
+PASS  14  still one order after a repeat
+PASS  15  a buyer cannot delete an unpaid auction win
+PASS  16  the win is still there
+PASS  17  another member still cannot delete it
+PASS  18  existing orders are unchanged by the package
+PASS  19  a buyer can still remove an unpaid Marketplace order
+PASS  20  a paid order can never be deleted by its buyer
+PASS  21  rollback restores the exact previous step
+PASS  22  rollback keeps every order
+ALL 22 CHECKS PASSED

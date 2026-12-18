@@ -39,6 +39,7 @@ import { HelpBubble, openHelp } from "@/components/HelpBubble";
 import { MessagesBubble } from "@/components/MessagesBubble";
 import { useInbox } from "@/hooks/useInbox";
 import { useChatAlerts, useMessageSound } from "@/hooks/useChatAlerts";
+import { SaleAlerts, useSellerOpenOrders } from "@/components/SaleAlerts";
 import { ReturnToLiveBadge } from "@/components/ReturnToLiveBadge";
 import { FeedbackWidget, openFeedback } from "@/components/FeedbackWidget";
 import { SellMenu } from "@/components/SellMenu";
@@ -120,6 +121,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   // Unknown until the roles are read: no portal name is shown before the role is confirmed.
   const [staffTitle, setStaffTitle] = useState<string | null>(null);
   const [cartCount, setCartCount] = useState(0);
+  // Paid orders a seller still has to send: shown on every Seller Hub button, updated live.
+  const sellerOrders = useSellerOpenOrders(tutorial ? undefined : user?.id, isSeller && !tutorial);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -145,7 +148,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
     if (fresh) forgetRecent(key);
     // Every page draws this frame again; the count read a moment ago is reused, and live updates always re-read.
     void recentRead(key, 15_000, () => supabase.from("orders").select("id", { count: "exact", head: true })
-      .eq("buyer_id", user.id).eq("payment_status", "awaiting_payment"))
+      // A won auction is never a cart item: it is paid in the show or under Payment Required in My Orders.
+      .eq("buyer_id", user.id).eq("payment_status", "awaiting_payment").is("stream_id", null))
       .then(({ count }) => setCartCount(count || 0), () => undefined);
   }
 
@@ -194,6 +198,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
     <div data-app-surface className="flex min-h-dvh w-full flex-col bg-background">
       <a href="#main-content" className="skip-link">{t("common.skipToContent", "Skip to content")}</a>
       {!tutorial && !loc.pathname.startsWith("/support") && !loc.pathname.startsWith("/pickup") && <SafeExitGuard />}
+      {!tutorial && isSeller && <SaleAlerts userId={user?.id} />}
       {!tutorial && <AccountHoldBanner />}
       {!tutorial && <AdminAlertBanner />}
       {!tutorial && <PromoMarquee />}
@@ -366,7 +371,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                 {isSeller ? (
                   <>
                     <DropdownMenuItem asChild>
-                      <Link to="/store"><BarChart3 className="mr-2 h-4 w-4 text-primary" />{t("nav.sellerHub", "Seller Hub")}</Link>
+                      <Link to="/store" search={sellerOrders > 0 ? { section: "orders" } : {}}><BarChart3 className="mr-2 h-4 w-4 text-primary" />{t("nav.sellerHub", "Seller Hub")}{sellerOrders > 0 && <span data-testid="seller-orders-badge" className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${sellerOrders} paid orders to send`}>{sellerOrders}</span>}</Link>
                     </DropdownMenuItem>
                     {profile?.username && (
                       <DropdownMenuItem asChild>
@@ -420,7 +425,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   isStaff={isStaff} portalTitle={staffTitle}
                   signedIn={!!user}
                   username={profile?.username ?? null}
-                  cartCount={cartCount}
+                  cartCount={cartCount} sellerOrders={sellerOrders}
                 />
               </SheetContent>
             </Sheet>
@@ -718,9 +723,11 @@ function PlatformSheet({
   signedIn,
   username,
   cartCount,
+  sellerOrders = 0,
   navLayout,
   pbStoreOpen = false,
 }: {
+  sellerOrders?: number;
   onNavigate: () => void;
   isSeller: boolean;
   isStaff?: boolean;
@@ -731,7 +738,7 @@ function PlatformSheet({
   navLayout: NavLayout;
   pbStoreOpen?: boolean;
 }) {
-  const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : undefined);
+  const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : key === "seller-hub" && sellerOrders > 0 ? sellerOrders : undefined);
   const groups = orderGroups(moreMenuGroups({ signedIn, username, isSeller, pbStoreOpen }), navLayout.groups);
   const pins = pinnedItems(navLayout, groups);
   const sections: MenuSection[] = [

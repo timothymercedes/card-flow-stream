@@ -12,6 +12,8 @@ export type DeliverySelection = z.infer<typeof deliverySelectionSchema>;
 export const deliveryQuoteSchema = z.object({
   buyerId: z.string().uuid(), sellerId: z.string().uuid(), orderIds: z.array(z.string().uuid()).min(1).max(50),
   fingerprint: z.string(), expiresAt: z.number().int(), options: z.array(deliveryOptionSchema).min(1).max(60),
+  /** "orders": prices start from the shipping already on the buyer's orders (real payments). Absent: the test quote. */
+  basis: z.enum(["orders"]).optional(),
 });
 export type DeliveryQuote = z.infer<typeof deliveryQuoteSchema>;
 

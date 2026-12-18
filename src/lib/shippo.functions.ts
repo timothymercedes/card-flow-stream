@@ -10,7 +10,7 @@ import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
 import { packageProtection, shippoExtra, labelRefundable, transactionRateDetails } from "@/lib/shippingProtection";
 import { verifyBuyerPayment } from "./stripeOwnership";
-import { labelChoiceAllowed, sellerLabelOptions } from "./shippingMargin";
+import { labelChoiceAllowed, buyerServiceRate, liveBuyerService, sellerLabelOptions } from "./shippingMargin";
 import { recordLabelPurchase, recordLabelRefund } from "./shippingMargin.server";
 import { minimalQuoteOrigin, quoteContextSchema, resolveQuoteSellerId, sellerAuthorizesQuotes, type QuoteListing, type QuoteOrder, type QuoteSeller } from "./shippingQuoteAccess";
 
@@ -112,7 +112,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
 
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, is_giveaway, payment_status, status, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country")
+      .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, is_giveaway, payment_status, status, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country, delivery_choice")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
@@ -204,8 +204,13 @@ export const getShippoRates = createServerFn({ method: "POST" })
     // service and speed with no price. Giveaway hosts are billed the exact label cost on their own
     // card, so they still see every option and its price.
     const hostPaysLabel = !!(order as any).is_giveaway;
+    // The buyer paid for a faster service: the label is that service, never the cheapest slower one.
+    const buyerService = hostPaysLabel ? null : liveBuyerService((order as any).delivery_choice);
+    const buyerRate = buyerService ? buyerServiceRate(pricedRates as any, buyerService) : null;
+    if (buyerService && !buyerRate) throw new Error(`The buyer paid for ${buyerService.carrier} ${buyerService.service}, and the carrier is not offering it or anything as fast for this package size. Check the weight and size, or contact support.`);
     const rates: any[] = hostPaysLabel
       ? pricedRates
+      : buyerRate ? [(({ amount: _amount, ...rest }: any) => ({ ...rest, buyerPaid: true }))(buyerRate)]
       : sellerLabelOptions(pricedRates as any);
     const picked = hostPaysLabel ? (pickRecommendedRate(pricedRates) as any) : null;
     const recommended = rates.find((r) => r.objectId === picked?.objectId) ?? rates[0] ?? null;
@@ -420,7 +425,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     const { userId } = context;
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, buyer_id, title, amount, shipping_amount, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, payment_status, status, ship_zip, ship_country, signature_waived")
+      .select("id, seller_id, buyer_id, title, amount, shipping_amount, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, payment_status, status, ship_zip, ship_country, signature_waived, delivery_choice")
       .eq("id", data.orderId)
       .single();
     if (error || !order) throw new Error("Order not found");
@@ -460,7 +465,13 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
         const all = (Array.isArray(shipment?.rates) ? shipment.rates : []).map((r: any) => toCents(r?.amount)).filter((c: number) => c > 0);
         const rateCents = toCents(rate?.amount);
         const cheapest = all.length ? Math.min(...all) : rateCents;
-        if (!labelChoiceAllowed(rateCents, cheapest)) {
+        // A buyer who paid for a faster service gets that service: the one label allowed is the same one the
+        // seller was offered for it, whatever the browser sends.
+        const buyerService = liveBuyerService((order as any).delivery_choice);
+        if (buyerService) {
+          const offered = buyerServiceRate((Array.isArray(shipment?.rates) ? shipment.rates : []).map((r: any) => ({ objectId: r.object_id, provider: r.provider, service: r.servicelevel?.name, amount: r.amount, days: r.estimated_days })), buyerService);
+          if (!offered || offered.objectId !== data.rateId) throw new Error(`The buyer paid for ${buyerService.carrier} ${buyerService.service}. Refresh the options and print that label.`);
+        } else if (!labelChoiceAllowed(rateCents, cheapest)) {
           throw new Error("That delivery option isn't available for this order. Refresh the options and pick again.");
         }
       }

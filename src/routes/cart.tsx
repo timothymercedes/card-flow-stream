@@ -61,6 +61,7 @@ function Cart() {
   const SELLER_PAYS_PROCESSING = QUOTE_ENV === "sandbox";
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
+  const [liveWins, setLiveWins] = useState(0);
   const [checkoutSeller, setCheckoutSeller] = useState<string | null>(null);
   const [buyerCountry, setBuyerCountry] = useState<string>("US");
   const [sellerCountries, setSellerCountries] = useState<Record<string, string>>({});
@@ -105,7 +106,10 @@ function Cart() {
       .eq("buyer_id", user.id)
       .eq("payment_status", "awaiting_payment")
       .order("created_at", { ascending: false });
-    setOrders(data || []);
+    // A won auction is a purchase commitment, not a cart item: it is paid in the show or under Payment Required in
+    // My Orders and cannot be removed here.
+    setLiveWins((data || []).filter((o: any) => !!o.stream_id).length);
+    setOrders((data || []).filter((o: any) => !o.stream_id));
     const ids = (data || []).map((o: any) => o.id);
     if (ids.length) {
       const { data: r } = await supabase.from("coupon_redemptions").select("order_id,code,original_amount,discount_amount").in("order_id", ids);
@@ -257,6 +261,12 @@ function Cart() {
 
 
         <div className="mb-3"><BuyerRestrictionBanner /></div>
+        {liveWins > 0 && (
+          <div data-testid="cart-live-wins" className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+            <p className="min-w-0"><span className="font-bold">{tx("Auction wins waiting for payment")}: {liveWins}.</span> <span className="text-muted-foreground">{tx("Wins are paid in the show or in My Orders, not in the cart.")}</span></p>
+            <Link to="/orders" search={{ tab: "payment" }} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">{tx("Payment Required")}</Link>
+          </div>
+        )}
 
 
 

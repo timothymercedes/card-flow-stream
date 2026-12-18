@@ -61,7 +61,11 @@ async function deliveryContext(db: Db, buyerId: string, orderIds: string[]) {
   const fingerprint = hash({ orders: [...orders].sort((a,b)=>a.id.localeCompare(b.id)).map((o)=>({id:o.id,itemCents:cents(o.amount)-cents(o.shipping_amount),quantity:o.quantity,destination:destination(o)})), lines, origin:[seller.address_zip,seller.address_country,seller.address_city,seller.address_state] });
   return {orders,first,seller,sellerCountry,buyerCountry,international,lines,base,fingerprint};
 }
-export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string[]) {
+/**
+ * `live`: a real payment. Standard is exactly the shipping already on the buyer's orders (what the cart shows), and
+ * each faster service adds only its extra carrier cost on top, so the list, the cart and the charge agree.
+ */
+export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string[],opts: {live?: boolean} = {}) {
   const c = await deliveryContext(db,buyerId,orderIds);
   // Tracking requires a real mailer, not an envelope parcel sent to a package carrier.
   const parcel = c.base.packaging === "envelope" ? {weightOz:Math.round((1.5+c.base.cardCount*0.4)*10)/10,lengthIn:7,widthIn:5,heightIn:1} : c.base.parcel;
@@ -79,14 +83,18 @@ export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string
   const cheapest = rates[0];
   if (!cheapest) throw new Error("No carrier delivery services are available for this address");
   const baseline = c.base.packaging === "envelope" && !c.international ? c.base : quoteShipping(c.lines,{carrierCents:cents(cheapest.amount),forceTracked:c.international});
-  const options: DeliveryOption[] = [{id:"standard",label:baseline.packaging==="envelope" && !c.international ? "Seller’s standard · top-loader envelope" : "Seller’s standard · tracked delivery",buyerCents:baseline.buyerCents,postageCents:baseline.postageCents,days:null,tracked:baseline.tracked || c.international,carrier:null,service:null}];
+  const standardCents = opts.live ? c.orders.reduce((sum: number,o: any)=>sum+cents(o.shipping_amount),0) : baseline.buyerCents;
+  const options: DeliveryOption[] = [{id:"standard",label:baseline.packaging==="envelope" && !c.international ? "Seller’s standard · top-loader envelope" : "Seller’s standard · tracked delivery",buyerCents:standardCents,postageCents:baseline.postageCents,days:null,tracked:baseline.tracked || c.international,carrier:null,service:null}];
   for (const rate of rates) {
     const rateCents = cents(rate.amount);
     if (rateCents < baseline.postageCents) continue;
     const days = Number.isInteger(rate.estimated_days) && rate.estimated_days>0 ? rate.estimated_days : null;
-    options.push({id:rate.object_id,label:carrierDeliveryLabel(days),buyerCents:upgradedBuyerShippingCents(baseline.buyerCents,baseline.postageCents,rateCents),postageCents:rateCents,days,tracked:true,carrier:String(rate.provider || "Carrier"),service:String(rate.servicelevel?.name || "Tracked")});
+    options.push({id:rate.object_id,label:carrierDeliveryLabel(days),buyerCents:upgradedBuyerShippingCents(standardCents,baseline.postageCents,rateCents),postageCents:rateCents,days,tracked:true,carrier:String(rate.provider || "Carrier"),service:String(rate.servicelevel?.name || "Tracked")});
   }
-  const quote: DeliveryQuote = {buyerId,sellerId:c.first.seller_id,orderIds:[...orderIds].sort(),fingerprint:c.fingerprint,expiresAt:Date.now()+15*60*1000,options};
+  // On a real payment a faster service must be a real upgrade: the same price as standard is not offered twice.
+  const offered = opts.live ? options.filter((o)=>o.id==="standard" || o.buyerCents>standardCents) : options;
+  const quote: DeliveryQuote = {buyerId,sellerId:c.first.seller_id,orderIds:[...orderIds].sort(),fingerprint:c.fingerprint,expiresAt:Date.now()+15*60*1000,options:offered,...(opts.live?{basis:"orders" as const}:{})};
+  if (opts.live) return {token:sign(quote),options:offered,expiresAt:quote.expiresAt};
   return {token:sign(quote),options,expiresAt:quote.expiresAt};
 }
 /** Sandbox-only: do not alter shared payment, amount, payout or fulfillment fields. */
@@ -107,4 +115,48 @@ export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows
       if (saved.error) throw new Error("Could not save the test delivery price");
     }
   }
+}
+
+/**
+ * Real payments. "standard" leaves the order exactly as the cart shows it (the caller applies the usual shipping
+ * rules). A faster service is charged at the price the buyer was shown: the order's shipping becomes that price and
+ * the chosen carrier, service and speed are recorded so the seller's label is that service. Only the buyer's own
+ * unpaid orders are touched, and only through a quote this server signed for a real payment.
+ */
+export async function applyLiveBuyerDelivery(db: Db,buyerId: string,orderRows: any[],selection: DeliverySelection): Promise<"standard" | "upgraded"> {
+  const orderIds = orderRows.map((o)=>String(o.id));
+  const clear = async () => {
+    const {error} = await db.from("orders").update({delivery_choice:null}).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds).not("delivery_choice","is",null);
+    if (error) throw new Error("Could not save the delivery choice");
+  };
+  if (selection.optionId === "standard") { await clear(); return "standard"; }
+  const c = await deliveryContext(db,buyerId,orderIds);
+  const quote = decode(selection.token);
+  if (quote.basis !== "orders") throw new Error("Delivery quote changed or expired. Refresh delivery choices.");
+  const option = verifyDeliveryChoice(quote,{buyerId,sellerId:c.first.seller_id,orderIds,fingerprint:c.fingerprint,nowMs:Date.now(),optionId:selection.optionId});
+  if (!option.carrier || !option.service || !option.tracked) throw new Error("Delivery option unavailable");
+  const firstId = [...orderRows].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0]?.id;
+  const choice = {optionId:option.id,environment:"live",carrier:option.carrier,service:option.service,days:option.days,buyerCents:option.buyerCents,postageCents:option.postageCents,label:option.label,chosenAt:new Date().toISOString()};
+  for (const o of orderRows) {
+    const merch = cents(o.amount)-cents(o.shipping_amount);
+    const shipping = o.id===firstId ? option.buyerCents/100 : 0;
+    const saved = await db.from("orders").update({amount:merch/100+shipping,shipping_amount:shipping,delivery_choice:choice}).eq("id",o.id).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").select("id");
+    if (saved.error || !saved.data?.length) throw new Error("Could not save the delivery choice. You have not been charged.");
+    o.shipping_amount = shipping; o.amount = merch/100+shipping; o.delivery_choice = choice;
+  }
+  return "upgraded";
+}
+
+/**
+ * Before a real-payment quote: an order that still carries a faster service from an abandoned checkout goes back to
+ * its standard shipping, so "standard" in the new list is the standard price again and never the earlier upgrade.
+ */
+export async function resetLiveDeliveryChoice(db: Db,buyerId: string,orderIds: string[]): Promise<void> {
+  const {data: rows,error} = await db.from("orders").select("id,amount,shipping_amount,quantity,listing_id,stream_id,created_at,ship_country,title,seller_id,delivery_choice").eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds);
+  if (error) throw new Error("Delivery unavailable for this cart");
+  if (!(rows ?? []).some((o: any)=>o.delivery_choice?.environment==="live")) return;
+  const cleared = await db.from("orders").update({delivery_choice:null}).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds);
+  if (cleared.error) throw new Error("Delivery unavailable for this cart");
+  const {applyCombinedShipping} = await import("./shippingEnforce.server");
+  await applyCombinedShipping(db,(rows ?? []).map((o: any)=>({...o,buyer_id:buyerId})));
 }

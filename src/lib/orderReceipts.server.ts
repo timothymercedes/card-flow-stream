@@ -16,7 +16,36 @@ async function recipient(userId: string) {
   return { email: u?.user?.email ?? null, username: p?.username ?? undefined };
 }
 
+/**
+ * The seller's paid-sale alert: one in-app notice per order (the bell, the instant popup and the Seller Action Center
+ * all read it) and one push where the seller allows it. Written only for orders the database already shows as paid,
+ * so an unpaid win or an open checkout never produces it; a repeat of the same payment notice adds nothing.
+ */
+export async function notifySellersOfPaidSales(orderIds: string[]): Promise<void> {
+  try {
+    if (!orderIds.length) return;
+    const { paidSaleBody, paidSaleLink } = await import("./paidSaleNotice");
+    const { data: orders } = await supabaseAdmin.from("orders")
+      .select("id,order_number,title,amount,shipping_amount,seller_id,stream_id,company_retail,payment_status").in("id", orderIds).eq("payment_status", "paid");
+    for (const o of orders ?? []) {
+      if (!o.seller_id) continue;
+      const link = paidSaleLink(o.id);
+      const { count, error: readError } = await supabaseAdmin.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", o.seller_id).eq("type", "sale").eq("link", link);
+      if (readError || (count ?? 0) > 0) continue;
+      const body = paidSaleBody(o);
+      const { error } = await supabaseAdmin.from("notifications").insert({ user_id: o.seller_id, type: "sale", body, link });
+      if (error) { console.error("paid sale notice refused", o.id, error.code); continue; }
+      try {
+        const { sendPushToUsers } = await import("@/server/push.server");
+        await sendPushToUsers([o.seller_id], { title: "New paid order", body: body.replace(/^💰\s*/, ""), url: link, tag: `sale-${o.id}` }, "seller");
+      } catch (e) { console.error("paid sale push failed", o.id, (e as Error).message); }
+    }
+  } catch (e) { console.error("notifySellersOfPaidSales", e); }
+}
+
 export async function sendMarketplaceReceipts(orderIds: string[]): Promise<void> {
+  // Every settlement path calls this once its orders are paid, so the seller's alert lives here too.
+  await notifySellersOfPaidSales(orderIds);
   try {
     if (!orderIds.length) return;
     const { data: orders } = await supabaseAdmin.from("orders")

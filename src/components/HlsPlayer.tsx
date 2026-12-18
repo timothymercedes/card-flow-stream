@@ -118,7 +118,11 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
   onPlaybackState?: (state: PlaybackState) => void;
   /** The parent shows its own status and retry (LivePlayer), so this draws only the video. */
   bare?: boolean;
-}>(function HlsPlayer({ src, className, muted = false, autoPlay = true, controls = false, style, onVideoMetrics, onPlaybackState, bare = false }, externalRef) {
+  /** Playback had to start silently because the browser refused sound before a tap. */
+  onSoundBlocked?: () => void;
+}>(function HlsPlayer({ src, className, muted = false, autoPlay = true, controls = false, style, onVideoMetrics, onPlaybackState, bare = false, onSoundBlocked }, externalRef) {
+  const soundBlocked = useRef(onSoundBlocked);
+  soundBlocked.current = onSoundBlocked;
   const ref = useRef<HTMLVideoElement>(null);
   const metricsRef = useRef(onVideoMetrics);
   const [state, setState] = useState<PlaybackState>('connecting');
@@ -151,6 +155,7 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
     const attemptPlay = () => {
       if (autoPlay) void video.play().catch(() => {
         // iOS and Android require muted inline playback before a user gesture.
+        if (!video.muted) soundBlocked.current?.();
         video.muted = true;
         void video.play().catch(() => { if (!destroyed) setState(hasPlayed ? 'reconnecting' : 'connecting'); });
       });

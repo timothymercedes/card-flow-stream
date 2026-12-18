@@ -38,7 +38,9 @@ export function StripeCheckout(props: Props) {
   const [version, setVersion] = useState(0);
   const [delivery, setDelivery] = useState<{ selection: DeliverySelection | null; option: DeliveryOption | null } | null>(null);
   const ids = (props.orderIds ?? (props.orderId ? [props.orderId] : [])).join(",");
-  const testDelivery = environment === "sandbox";
+  const testCheckout = environment === "sandbox";
+  // Buyers choose their delivery service first on every checkout; when no faster service can be offered the order keeps its standard shipping.
+  const testDelivery = !!environment;
   useEffect(() => { setDelivery(null); }, [ids, props.sellerId]);
   useEffect(() => {
     let cancelled = false;
@@ -59,10 +61,10 @@ export function StripeCheckout(props: Props) {
     })();
     return () => { cancelled = true; };
   }, [props.sellerId, ids, create, version, delivery, testDelivery, environment]);
-  if (testDelivery && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} onContinue={(selection, option) => setDelivery({ selection, option })} />;
+  if (testDelivery && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} environment={environment ?? "sandbox"} onContinue={(selection, option) => setDelivery({ selection, option })} />;
   return <div className="space-y-4">
     {delivery?.option && <div className="flex items-start justify-between gap-2 border-b border-border pb-3"><div className="min-w-0 text-sm"><p className="font-medium">{delivery.option.label}</p><p className="text-muted-foreground">{tx("Delivery")}: {delivery.option.buyerCents === 0 ? tx("Free") : `$${(delivery.option.buyerCents / 100).toFixed(2)}`}</p></div><Button variant="ghost" size="sm" onClick={() => setDelivery(null)}>{tx("Change")}</Button></div>}
-    {testDelivery && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">{tx("Test mode — no real money charged; your orders remain unpaid.")}</p>}
+    {testCheckout && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">{tx("Test mode — no real money charged; your orders remain unpaid.")}</p>}
     {lines && !error && (
       <dl aria-label={tx("Order total")} data-testid="checkout-breakdown" className="space-y-1 rounded-lg bg-muted/40 px-3 py-2 text-sm">
         {lines.map((l) => <div key={l.key} className="flex items-center justify-between gap-3 text-muted-foreground"><dt>{renameBuyerFeeLine(l.label, feeLabel)}</dt><dd className="tabular-nums">${(l.cents / 100).toFixed(2)}</dd></div>)}

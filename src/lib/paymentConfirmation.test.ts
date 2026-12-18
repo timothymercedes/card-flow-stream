@@ -33,7 +33,7 @@ describe("real seller sales stay closed until released", () => {
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
   it("guards Marketplace checkout before any Stripe client exists", () => {
     const src = read("./stripe-connect.functions.ts");
-    const gate = src.indexOf('if (liveAccess === "closed") throw new Error(LIVE_SALES_CLOSED_MESSAGE);');
+    const gate = src.indexOf('if (liveAccess === "closed") throw new Error(await liveSalesClosedMessage({ buyerId: userId, sellerId: data.sellerId }));');
     expect(src).toContain('liveSalesAccess(await controlledSalesSettings(process.env), { buyerId: userId, sellerId: data.sellerId })');
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(src.indexOf("const stripe = createStripeClient(data.environment)"));

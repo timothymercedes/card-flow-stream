@@ -386,11 +386,19 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     {
       const { applyCombinedShipping } = await import("./shippingEnforce.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      if (data.deliverySelection) {
-        if (data.environment !== "sandbox") throw new Error("Buyer delivery upgrades are not released for live payments.");
+      if (data.deliverySelection && data.environment === "sandbox") {
         const { applySandboxBuyerDelivery } = await import("./buyerDelivery.server");
         await applySandboxBuyerDelivery(supabaseAdmin, userId, orderRows as any[], data.deliverySelection, mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env)));
+      } else if (data.deliverySelection) {
+        // Real payment: a faster service the buyer chose is charged at the price shown to them; standard is the usual rule.
+        const { applyLiveBuyerDelivery } = await import("./buyerDelivery.server");
+        if ((await applyLiveBuyerDelivery(supabaseAdmin, userId, orderRows as any[], data.deliverySelection)) === "standard") await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
       } else {
+        // No choice sent on a real payment: an earlier faster-service choice must not stay on an order charged at standard.
+        if (data.environment === "live") {
+          const { error: clearError } = await supabaseAdmin.from("orders").update({ delivery_choice: null } as never).eq("buyer_id", userId).eq("payment_status", "awaiting_payment").in("id", (orderRows as any[]).map((o) => o.id)).eq("delivery_choice->>environment", "live");
+          if (clearError) throw new Error("Shipping could not be confirmed. You have not been charged.");
+        }
         await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
       }
     }

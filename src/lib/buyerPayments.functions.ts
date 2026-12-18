@@ -70,9 +70,9 @@ export const createSetupIntent = createServerFn({ method: "POST" })
  */
 export const syncSetupIntentResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { paymentMethodId: string }) => {
-    if (!data?.paymentMethodId) throw new Error("paymentMethodId required");
-    return data;
+  .inputValidator((data: { paymentMethodId: string; makeDefault?: boolean }) => {
+    if (!data?.paymentMethodId || typeof data.paymentMethodId !== "string") throw new Error("paymentMethodId required");
+    return { paymentMethodId: data.paymentMethodId, makeDefault: data.makeDefault === true };
   })
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -115,7 +115,13 @@ export const syncSetupIntentResult = createServerFn({ method: "POST" })
       .select()
       .single();
     if (error) throw error;
-    return { paymentMethod: row };
+    // The buyer asked to pay with this card from now on: it replaces the earlier preferred card.
+    if (data.makeDefault && !isFirst && row && !(row as any).is_default) {
+      await supabaseAdmin.from("buyer_payment_methods" as any).update({ is_default: false }).eq("user_id", userId).eq("is_default", true);
+      const { error: setError } = await supabaseAdmin.from("buyer_payment_methods" as any).update({ is_default: true }).eq("user_id", userId).eq("id", (row as any).id);
+      if (setError) throw setError;
+    }
+    return { paymentMethod: row as unknown as { id: string } | null };
   });
 
 export const listMyPaymentMethods = createServerFn({ method: "POST" })

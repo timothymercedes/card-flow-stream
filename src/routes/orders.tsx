@@ -26,7 +26,11 @@ import { MyListingOffers } from "@/components/MyListingOffers";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { StripeCheckout } from "@/components/StripeCheckout";
 import { ListControls } from "@/components/ListControls";
-import { ORDER_SORTS, ORDER_SORT_LABEL, ORDER_TAB_LABEL, asOrderSort, asOrderTab, orderInTab, orderMatchesSearch, sortOrders, type OrderTab } from "@/lib/orderList";
+import { ORDER_SORTS, ORDER_SORT_LABEL, ORDER_SOURCES, ORDER_SOURCE_LABEL, ORDER_TAB_LABEL, asOrderSort, asOrderSource, asOrderTab, isUnpaidWin, orderFromSource, orderInTab, orderMatchesSearch, sortOrders, type OrderTab } from "@/lib/orderList";
+import { OrderProgress } from "@/components/OrderProgress";
+import { FixPaymentModal, type FailedOrder } from "@/components/FixPaymentModal";
+import { OtherSourceOrders } from "@/components/OtherSourceOrders";
+import { timeLeftLabel, winDisplayTitle } from "@/lib/paymentRecovery";
 import { ChevronDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { confirmEnvelopeReceivedFn } from "@/lib/envelopeRelease.functions";
@@ -45,9 +49,9 @@ import { SmartScanStatus } from "@/components/SmartScanStatus";
 import { getSmartScanEvidence } from "@/lib/smartScan.functions";
 
 export const Route = createFileRoute("/orders")({
-  validateSearch: (search: Record<string, unknown>): { tab?: string; sort?: string; q?: string; pickup?: string } => {
+  validateSearch: (search: Record<string, unknown>): { tab?: string; sort?: string; q?: string; pickup?: string; src?: string } => {
     const text = (k: string) => (typeof search[k] === "string" && search[k] ? { [k]: String(search[k]).slice(0, 80) } : {});
-    return { ...text("tab"), ...text("sort"), ...text("q"), ...text("pickup") };
+    return { ...text("tab"), ...text("sort"), ...text("q"), ...text("pickup"), ...text("src") };
   },
   component: Orders,
 });
@@ -74,7 +78,7 @@ function PayBadge({ s }: { s: string }) {
   );
 }
 
-const BUYER_TABS: readonly OrderTab[] = ["all", "awaiting", "shipped", "delivered", "pickup", "cancelled", "refunded"];
+const BUYER_TABS: readonly OrderTab[] = ["all", "payment", "awaiting", "shipped", "delivered", "pickup", "cancelled", "refunded"];
 const purchaseDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null);
 
 function Orders() {
@@ -95,11 +99,16 @@ function Orders() {
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const tab = asOrderTab(search.tab, BUYER_TABS), sort = asOrderSort(search.sort), query = search.q ?? "";
+  const tab = asOrderTab(search.tab, BUYER_TABS), sort = asOrderSort(search.sort), query = search.q ?? "", source = asOrderSource(search.src);
+  // A win that still needs payment is fixed right here, with the same window the show uses; never through the cart.
+  const [recover, setRecover] = useState<FailedOrder | null>(null);
+  const [showTitles, setShowTitles] = useState<Record<string, string>>({});
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30_000); return () => clearInterval(t); }, []);
   // The choice lives in the page address, so it survives a refresh, Back and a shared link.
-  const setList = (next: { tab?: string; sort?: string; q?: string }) => void navigate({ to: ".", replace: true, search: (prev) => {
+  const setList = (next: { tab?: string; sort?: string; q?: string; src?: string }) => void navigate({ to: ".", replace: true, search: (prev) => {
     const merged: Record<string, string | undefined> = { ...prev, ...next };
-    if (merged["tab"] === "all") merged["tab"] = undefined; if (merged["sort"] === "newest") merged["sort"] = undefined; if (!merged["q"]) merged["q"] = undefined;
+    if (merged["tab"] === "all") merged["tab"] = undefined; if (merged["sort"] === "newest") merged["sort"] = undefined; if (!merged["q"]) merged["q"] = undefined; if (merged["src"] === "all") merged["src"] = undefined;
     return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined));
   } });
   const [opened, setOpened] = useState<Record<string, boolean>>({});
@@ -129,6 +138,8 @@ function Orders() {
     setOrders(data || []);
     const ids = (data || []).map((o: any) => o.id);
     const liveIds = (data || []).filter((o: any) => o.stream_id).map((o: any) => o.id).slice(0, 200);
+    const showIds = [...new Set((data || []).map((o: any) => o.stream_id).filter(Boolean))].slice(0, 200) as string[];
+    if (showIds.length) void supabase.from("live_streams").select("id,title").in("id", showIds).then(({ data: shows }) => setShowTitles(Object.fromEntries((shows || []).map((x: any) => [x.id, x.title]))), () => undefined);
     if (liveIds.length) loadEvidence({ data: { orderIds: liveIds } }).then((rows) => setEvidence(new Map(rows.map((r) => [r.orderId, r])))).catch(() => undefined);
     if (ids.length) {
       void loadSmartScans({ data: { orderIds: ids } }).then((rows) => {
@@ -216,7 +227,10 @@ function Orders() {
   );
 
   const counts = Object.fromEntries(BUYER_TABS.map((t) => [t, orders.filter((o) => orderInTab(o, t, isPickup(o))).length])) as Record<OrderTab, number>;
-  const inTab = orders.filter((o) => orderInTab(o, tab, isPickup(o)));
+  const inTab = orders.filter((o) => orderInTab(o, tab, isPickup(o)) && orderFromSource(o, source));
+  const unpaidWins = orders.filter(isUnpaidWin);
+  const shownTitle = (o: any) => (o.stream_id ? winDisplayTitle(o.title, showTitles[o.stream_id]) : o.title);
+  const otherSource = source === "bazaar" || source === "trade";
   const filtered = sortOrders(inTab.filter((o) => orderMatchesSearch(o, query, [o.carrier])), sort);
 
   return (
@@ -235,10 +249,24 @@ function Orders() {
           {user && <VaultOffersPanel userId={user.id} side="buyer" />}
           {profile?.is_seller && <p className="text-xs text-muted-foreground">{tx("Offers buyers send on your listings are in your Seller Hub.")} <Link to="/store" className="font-semibold text-primary">{tx("Open Seller Hub")}</Link></p>}
         </div>
+        {unpaidWins.length > 0 && tab !== "payment" && (
+          <div data-testid="payment-required-banner" className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm">
+            <p className="min-w-0"><span className="font-bold">{tx("Payment Required")}: {unpaidWins.length}.</span> <span className="text-muted-foreground">{tx("An auction you won is waiting for payment. Your win is kept until the payment time ends.")}</span></p>
+            <button type="button" onClick={() => setList({ tab: "payment", src: "all" })} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">{tx("Pay now")}</button>
+          </div>
+        )}
+        <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={tx("Order source")}>
+          {ORDER_SOURCES.map((v) => (
+            <button key={v} type="button" role="tab" aria-selected={source === v} data-testid={`order-source-${v}`} onClick={() => setList({ src: v })}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${source === v ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>{tx(ORDER_SOURCE_LABEL[v])}</button>
+          ))}
+        </div>
+        {otherSource && user && <OtherSourceOrders userId={user.id} source={source} role="buyer" />}
+        {!otherSource && <>
         <ListControls sticky search={query} onSearch={(q) => setList({ q })} searchPlaceholder="Search item, order number or tracking"
           tabs={BUYER_TABS.map((t) => ({ value: t, label: t === "awaiting" ? "Awaiting" : ORDER_TAB_LABEL[t], count: counts[t] }))} tab={tab} onTab={(t) => setList({ tab: t })}
           sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={sort} onSort={(v) => setList({ sort: v })}
-          shown={filtered.length} total={orders.length} noun={orders.length === 1 ? "order" : "orders"} canClear={tab !== "all" || sort !== "newest" || !!query} onClear={() => setList({ tab: "all", sort: "newest", q: "" })} />
+          shown={filtered.length} total={orders.length} noun={orders.length === 1 ? "order" : "orders"} canClear={tab !== "all" || sort !== "newest" || !!query || source !== "all"} onClear={() => setList({ tab: "all", sort: "newest", q: "", src: "all" })} />
         {filtered.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
             <Package className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
@@ -251,15 +279,18 @@ function Orders() {
             const pay = o.payment_status || "awaiting_payment";
             const salePhoto = bestPhoto(evidence.get(o.id));
             // Compact by default; an order that needs the buyer (payment, pickup steps) opens by itself.
-            const open = opened[o.id] ?? (pay === "awaiting_payment" || focusPickup === o.id || paying === o.id || (!!pickupCards.map[o.id] && o.status !== "delivered" && o.status !== "cancelled"));
+            const unpaidWin = isUnpaidWin(o);
+            const payLeft = unpaidWin ? timeLeftLabel(o.payment_retry_deadline, nowMs) : null;
+            const open = opened[o.id] ?? (pay === "awaiting_payment" || unpaidWin || focusPickup === o.id || paying === o.id || (!!pickupCards.map[o.id] && o.status !== "delivered" && o.status !== "cancelled"));
             return (
               <div key={o.id} className="rounded-xl border border-border/60 bg-card p-3 shadow-[var(--shadow-card)] transition hover:shadow-[var(--shadow-lg)]">
 
                 <div className="flex items-start gap-3">
-                  {salePhoto ? <EvidencePhoto item={salePhoto} alt={o.title} /> : o.item_image_url && <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt={o.title} className="h-20 w-20 rounded-lg object-cover sm:h-24 sm:w-24" />}
+                  {salePhoto ? <EvidencePhoto item={salePhoto} alt={o.title} /> : o.item_image_url && <StorageImage src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-20 w-20 shrink-0 rounded-lg bg-muted object-cover sm:h-24 sm:w-24" />}
+                  {!salePhoto && !o.item_image_url && <span className="grid h-20 w-20 shrink-0 place-items-center rounded-lg bg-muted sm:h-24 sm:w-24"><Package className="h-7 w-7 text-muted-foreground" /></span>}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-bold">{o.title}</p>
+                      <p className="truncate text-sm font-bold">{shownTitle(o)}</p>
                       {o.order_number && (
                         <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary" title={tx("Order number — share this with support")}>
                           {o.order_number}
@@ -305,6 +336,15 @@ function Orders() {
                     </div>
                   </div>
                 </div>
+                <OrderProgress order={o} pickup={isPickup(o)} />
+                {unpaidWin && (
+                  <div data-testid="payment-required-card" className="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs">
+                    <p className="font-bold text-rose-200">{pay === "failed" ? tx("The automatic payment for this win did not go through.") : tx("This win is waiting for its automatic payment.")}</p>
+                    <p className="mt-0.5 text-muted-foreground">{payLeft ? `${tx("Time left to pay")}: ${payLeft}. ` : ""}{tx("A won auction is a purchase commitment and cannot be removed. If it is not paid in time, the nonpayment rules apply.")}</p>
+                    <button type="button" data-testid="payment-required-pay" onClick={() => setRecover({ id: o.id, title: o.title, amount: Number(o.amount), stream_id: o.stream_id, showTitle: showTitles[o.stream_id] ?? null })}
+                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground"><CreditCard className="h-4 w-4" /> {tx("Pay now")}</button>
+                  </div>
+                )}
                 <button type="button" aria-expanded={open} onClick={() => setOpened((m) => ({ ...m, [o.id]: !open }))} className="mt-2 flex min-h-9 w-full items-center justify-center gap-1 rounded-lg bg-muted/60 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
                   {open ? tx("Hide details") : tx("Show details and actions")} <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
                 </button>
@@ -334,7 +374,7 @@ function Orders() {
                   </div>
                 </div>}
                 {pickupCards.map[o.id] ? <ContinuePickup p={pickupCards.map[o.id]!} from="orders" focus={focusPickup === o.id} onChanged={() => { pickupCards.reload(); load(); }} /> : <PickupHandoffPanel info={pickups[o.id]} paid={pay === "paid"} onDone={load} />}
-                {pay === "awaiting_payment" && (
+                {pay === "awaiting_payment" && !o.stream_id && (
                   <button
                     onClick={() => payNow(o)}
                     className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground disabled:opacity-60"
@@ -343,7 +383,7 @@ function Orders() {
                     {paying === o.id ? "Close payment" : "Pay Now"}
                   </button>
                 )}
-                {pay === "awaiting_payment" && paying === o.id && (
+                {pay === "awaiting_payment" && !o.stream_id && paying === o.id && (
                   <div className="mt-2">
                     <StripeCheckout sellerId={o.seller_id} orderId={o.id} subtotalCents={Math.round(Number(o.amount || 0) * 100)} />
                   </div>
@@ -456,6 +496,8 @@ function Orders() {
             );
           })}
         </div>
+        </>}
+        <FixPaymentModal order={recover} onClose={() => setRecover(null)} onResolved={() => { setRecover(null); void load(); }} />
         <LiveShowReceipt open={!!receiptShow} onClose={() => setReceiptShow(null)} evidence={evidence} orders={orders.filter((x) => x.stream_id && x.stream_id === receiptShow)} />
         {cancelOrder && (
           <OrderCancellation

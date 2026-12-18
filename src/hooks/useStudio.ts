@@ -890,6 +890,11 @@ export function useStudio(opts: {
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const whipResRef = useRef<string | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const checkAudioRef = useRef<() => void>(() => {});
+  const rewireAudioRef = useRef<(id: string) => void>(() => {});
+  const micRepairRef = useRef(false);
+  const [audioIssue, setAudioIssue] = useState<null | "suspended" | "no_microphone">(null);
   const audioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioNodesRef = useRef<Map<string, MediaStreamAudioSourceNode>>(new Map());
   // Mobile-resilience bookkeeping: auto-reconnect across network flaps
@@ -931,6 +936,7 @@ export function useStudio(opts: {
     try { audioCtxRef.current?.close(); } catch {}
     audioCtxRef.current = null;
     audioDestRef.current = null;
+    analyserRef.current = null;
     audioNodesRef.current.clear();
   }, []);
 
@@ -942,6 +948,14 @@ export function useStudio(opts: {
       audioCtxRef.current = audioCtx;
       const dest = audioCtx.createMediaStreamDestination();
       audioDestRef.current = dest;
+      // The sound mixer starts paused when the browser saw no tap yet (always on iPhone, sometimes after a
+      // reconnect). A paused mixer sends silence, so viewers see the host and hear nothing: start it here, and the
+      // health check below keeps trying and tells the host while it is paused.
+      if (audioCtx.state !== "running") void audioCtx.resume().catch(() => {});
+      audioCtx.onstatechange = () => { if (audioCtxRef.current === audioCtx) checkAudioRef.current(); };
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyserRef.current = analyser;
 
       // Connect non-muted audio tracks
       sourcesRef.current.forEach((s) => {
@@ -951,6 +965,7 @@ export function useStudio(opts: {
         try {
           const node = audioCtx.createMediaStreamSource(new MediaStream(at));
           node.connect(dest);
+          node.connect(analyser);
           audioNodesRef.current.set(s.id, node);
         } catch {}
       });
@@ -966,7 +981,19 @@ export function useStudio(opts: {
         bundlePolicy: "max-bundle",
       });
       pcRef.current = pc;
-      composite.getTracks().forEach((t) => pc.addTransceiver(t, { direction: "sendonly" }));
+      composite.getTracks().forEach((t) => {
+        const transceiver = pc.addTransceiver(t, { direction: "sendonly" });
+        if (t.kind !== "video") return;
+        // A phone or home connection that cannot carry the full picture must lower quality, not fall behind:
+        // a capped rate and "keep the frame rate" stop delay from building up between the host and the bids.
+        try { t.contentHint = "motion"; } catch { /* not supported */ }
+        try {
+          const params = transceiver.sender.getParameters();
+          params.degradationPreference = "maintain-framerate";
+          if (params.encodings?.[0]) params.encodings[0].maxBitrate = 2_500_000;
+          void transceiver.sender.setParameters(params).catch(() => {});
+        } catch { /* the browser's defaults apply */ }
+      });
 
       // Auto-reconnect on transport failure (mobile network flap, sleep, etc).
       pc.addEventListener("connectionstatechange", () => {
@@ -1081,10 +1108,71 @@ export function useStudio(opts: {
       try {
         const node = ctx.createMediaStreamSource(new MediaStream(at));
         node.connect(dest);
+        if (analyserRef.current) node.connect(analyserRef.current);
         audioNodesRef.current.set(s.id, node);
       } catch {}
     });
+    checkAudioRef.current();
   }, [sources]);
+
+  // ─── Sound health: is the host's microphone really reaching the broadcast? ─────────────────────────────
+  // "suspended": the browser paused the sound mixer (viewers hear silence). "no_microphone": no working microphone
+  // is attached to any camera that is not muted. Both are repaired automatically where the browser allows it, and
+  // the host is told while they last, because the picture looks perfectly normal either way.
+  const checkAudio = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx || !pcRef.current) { setAudioIssue(null); return; }
+    const cams = sourcesRef.current.filter((x) => x.kind === "camera");
+    if (cams.length > 0 && cams.every((x) => x.muted)) { setAudioIssue(null); return; }
+    if (ctx.state !== "running") { void ctx.resume().catch(() => {}); setAudioIssue("suspended"); return; }
+    const hasMic = sourcesRef.current.some((x) => !x.muted && x.stream.getAudioTracks().some((t) => t.readyState === "live" && t.enabled));
+    setAudioIssue(hasMic ? null : "no_microphone");
+  }, []);
+  checkAudioRef.current = checkAudio;
+
+  /** Turns the sound back on: restarts the mixer and, when no microphone is attached, asks for one and adds it to the first camera. */
+  const fixAudio = useCallback(async (): Promise<boolean> => {
+    const ctx = audioCtxRef.current;
+    if (ctx && ctx.state !== "running") await ctx.resume().catch(() => {});
+    const hasMic = sourcesRef.current.some((x) => x.stream.getAudioTracks().some((t) => t.readyState === "live"));
+    if (!hasMic && !micRepairRef.current) {
+      micRepairRef.current = true;
+      try {
+        const owner = sourcesRef.current.find((x) => x.kind === "camera");
+        const mic = owner ? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, ...(micDeviceIdRef.current ? { deviceId: { ideal: micDeviceIdRef.current } } : {}) } }).catch(() => null) : null;
+        const track = mic?.getAudioTracks()[0];
+        if (owner && track) {
+          owner.stream.getAudioTracks().forEach((t) => { try { owner.stream.removeTrack(t); t.stop(); } catch { /* already gone */ } });
+          owner.stream.addTrack(track);
+          track.enabled = !owner.muted;
+          rewireAudioRef.current(owner.id);
+        }
+      } finally { micRepairRef.current = false; }
+    }
+    checkAudio();
+    return audioCtxRef.current?.state === "running" && sourcesRef.current.some((x) => x.stream.getAudioTracks().some((t) => t.readyState === "live"));
+  }, [checkAudio]);
+
+  /** How loud the outgoing sound is right now, 0 to 1. 0 while nothing is being sent. */
+  const getMicLevel = useCallback((): number => {
+    const analyser = analyserRef.current;
+    if (!analyser || audioCtxRef.current?.state !== "running") return 0;
+    const data = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (const v of data) { const x = (v - 128) / 128; sum += x * x; }
+    return Math.min(1, Math.sqrt(sum / data.length) * 4);
+  }, []);
+
+  useEffect(() => {
+    if (!publishing) { setAudioIssue(null); return; }
+    checkAudio();
+    const timer = setInterval(checkAudio, 3000);
+    // Any tap or key press is a chance to start a paused mixer; browsers only allow it then.
+    const wake = () => { const ctx = audioCtxRef.current; if (ctx && ctx.state !== "running") void ctx.resume().then(checkAudio, () => {}); };
+    window.addEventListener("pointerdown", wake); window.addEventListener("keydown", wake);
+    return () => { clearInterval(timer); window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
+  }, [publishing, checkAudio]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -1167,6 +1255,7 @@ export function useStudio(opts: {
     audioNodesRef.current.delete(id);
     setSources((prev) => { const next = [...prev]; sourcesRef.current = next; return next; });
   }, []);
+  rewireAudioRef.current = rewireAudio;
 
   // Pick microphone — hot-swap the audio track on whichever camera source owns audio.
   const setMicDevice = useCallback(async (deviceId: string | null) => {
@@ -1324,6 +1413,9 @@ export function useStudio(opts: {
     activeId,
     publishing,
     publishState,
+    audioIssue,
+    fixAudio,
+    getMicLevel,
     cameraPaused,
     setCameraPaused,
     flipCamera,

@@ -33,8 +33,10 @@ import { calculateFees } from "@/lib/stripe.server";
 import { quoteTax } from "@/lib/tax/taxProvider.server";
 import { taxAddress } from "@/lib/tax/taxAddress";
 import { verifyBuyerPayment, verifyConnectOwner } from "./stripeOwnership";
-import { LIVE_SALES_CLOSED_MESSAGE } from "./paymentConfirmation";
+import { LIVE_SALES_CLOSED_MESSAGE, liveSalesAccess } from "./paymentConfirmation";
 import { sellerAccountTable, sellerSalesOpenHere } from "./sellerSalesGate.server";
+import { currentPaymentMode } from "./paymentClients.server";
+import { cardDeclineReason } from "./cardDecline";
 
 type ChargeResult =
   | { status: "paid"; paymentIntentId: string }
@@ -155,10 +157,20 @@ async function performCharge(opts: {
       if (row?.stream_id) return smart.authorizeWin({ orderId, userId, paymentMethodRowId: paymentMethodOverrideId ?? null });
     }
   }
-  // Stage 1: real live-show charges stay closed until the owner releases them.
-  if (!sellerSalesOpenHere()) return { status: "failed", message: LIVE_SALES_CLOSED_MESSAGE };
-  const stripe = getStripe();
   const order = await loadOrderForCharge(orderId, userId);
+  // Stage 1: real live-show charges stay closed until the owner releases them. The one exception is the Owner's
+  // production testing: both people are on the Owner's test list, the switch is on, and the database's limits
+  // admit this exact payment further down. Anything unreadable means closed.
+  let controlledLive = false;
+  if (!sellerSalesOpenHere()) {
+    const { controlledSalesSettings, liveSalesClosedMessage } = await import("./liveTestAccounts.server");
+    const parties = { buyerId: userId, sellerId: String(order.seller_id) };
+    let access: "open" | "controlled" | "closed" = "closed";
+    try { if (currentPaymentMode() === "live") access = liveSalesAccess(await controlledSalesSettings(process.env), parties); } catch { access = "closed"; }
+    if (access !== "controlled") return { status: "failed", message: access === "open" ? LIVE_SALES_CLOSED_MESSAGE : await liveSalesClosedMessage(parties) };
+    controlledLive = true;
+  }
+  const stripe = getStripe();
 
   // If already paid, no-op.
   if (order.payment_status === "paid") {
@@ -281,6 +293,22 @@ async function performCharge(opts: {
 
   const idemKey = `auction-charge:${orderId}:${buyerChargeTotal}:${pm.stripe_payment_method_id}`;
 
+  // Production testing: the database decides, one request at a time, whether this real payment fits the Owner's
+  // limits and records it. A refusal charges nothing and is not a card failure, so the buyer is not blocked for it.
+  let productionTestKey: string | null = null;
+  if (controlledLive) {
+    const { reserveProductionTest } = await import("./productionTesting.server");
+    const key = `ptest-live:${userId}:${orderId}:${buyerChargeTotal}`;
+    const reserved = await reserveProductionTest({ buyerId: userId, sellerId: String(order.seller_id), kind: "live_auction", orderIds: [orderId], merchCents: itemCents, totalCents: buyerChargeTotal, key });
+    if (!reserved.ok) return { status: "failed", message: reserved.message };
+    productionTestKey = key;
+  }
+  const releaseTest = async (why: string) => {
+    if (!productionTestKey) return;
+    const { releaseProductionTest } = await import("./productionTesting.server");
+    await releaseProductionTest(productionTestKey, why);
+  };
+
   try {
     const intent = await stripe.paymentIntents.create({
       amount: buyerChargeTotal,
@@ -319,6 +347,7 @@ async function performCharge(opts: {
         tax_rate_bps: String(tax.taxRateBps),
         tax_jurisdiction: tax.jurisdiction ?? "",
         tax_provider: tax.provider,
+        ...(controlledLive ? { controlled_live_test: "true" } : {}),
       },
     }, { idempotencyKey: idemKey });
 
@@ -379,6 +408,7 @@ async function performCharge(opts: {
     // buyer needs to pick a different card. Surface as failed so the
     // in-stream FixPaymentModal opens.
     if (intent.status === "requires_action" && intent.client_secret) {
+      // The amount keeps counting toward the test limits while the buyer answers the bank's check.
       await markFailed({
         orderId,
         userId,
@@ -395,6 +425,7 @@ async function performCharge(opts: {
     }
 
     // Any other non-terminal status — treat as failed so buyer can retry.
+    await releaseTest(`payment ${intent.status}`);
     await markFailed({
       orderId,
       userId,
@@ -407,10 +438,12 @@ async function performCharge(opts: {
   } catch (err: any) {
     // Stripe card errors include rich code/decline reason.
     const message: string =
+      cardDeclineReason(err) ??
       err?.raw?.message ??
       err?.message ??
       "Payment failed";
 
+    await releaseTest("card refused");
     await markFailed({
       orderId,
       userId,
@@ -441,9 +474,21 @@ export const retryAuctionCharge = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data, context }) => {
-    return performCharge({
+    const result = await performCharge({
       orderId: data.orderId,
       userId: context.userId,
-      paymentMethodOverrideId: data.paymentMethodId,
+      ...(data.paymentMethodId ? { paymentMethodOverrideId: data.paymentMethodId } : {}),
     });
+    // The card the buyer chose worked (or is with their bank): it becomes the preferred card, so the next win
+    // in this show is not sent to the card that was just refused.
+    if (data.paymentMethodId && result.status !== "failed") {
+      try {
+        const owned = await supabaseAdmin.from("buyer_payment_methods" as any).select("id,is_default").eq("id", data.paymentMethodId).eq("user_id", context.userId).maybeSingle();
+        if (owned.data && !(owned.data as any).is_default) {
+          await supabaseAdmin.from("buyer_payment_methods" as any).update({ is_default: false }).eq("user_id", context.userId).eq("is_default", true);
+          await supabaseAdmin.from("buyer_payment_methods" as any).update({ is_default: true }).eq("user_id", context.userId).eq("id", data.paymentMethodId);
+        }
+      } catch (e) { console.error("preferred card not updated", (e as Error).message); }
+    }
+    return result;
   });

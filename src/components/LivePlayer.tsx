@@ -25,7 +25,9 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
   onVideoMetrics?: (metrics: HlsVideoMetrics) => void;
   onPlaybackState?: (state: PlaybackState) => void;
   onStatus?: (status: LivePlaybackStatus, source: LiveSource | null) => void;
-}>(function LivePlayer({ hlsUrl, hlsOnly = false, className, style, muted = false, preview = false, onVideoMetrics, onPlaybackState, onStatus }, externalRef) {
+  /** The browser refused to start playback with sound, so the video is playing silently: the page must offer its "tap for sound" control again. */
+  onSoundBlocked?: () => void;
+}>(function LivePlayer({ hlsUrl, hlsOnly = false, className, style, muted = false, preview = false, onVideoMetrics, onPlaybackState, onStatus, onSoundBlocked }, externalRef) {
   const rtcVideo = useRef<HTMLVideoElement>(null);
   const hlsVideo = useRef<HTMLVideoElement>(null);
   const [source, setSource] = useState<LiveSource | null>(null);
@@ -35,10 +37,18 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
   const hlsLive = useRef<() => void>(() => {});
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const soundBlocked = useRef(onSoundBlocked);
+  soundBlocked.current = onSoundBlocked;
 
   useImperativeHandle(externalRef, () => (source === 'hls' ? hlsVideo.current : rtcVideo.current) as HTMLVideoElement, [source]);
   useEffect(() => { onPlaybackState?.(legacyPlaybackState(status)); onStatus?.(status, source); }, [status, source, onPlaybackState, onStatus]);
-  useEffect(() => { if (rtcVideo.current) rtcVideo.current.muted = muted; }, [muted]);
+  useEffect(() => {
+    const video = rtcVideo.current;
+    if (!video) return;
+    video.muted = muted;
+    // Turning sound on is a tap, which is exactly when the browser allows it: make sure playback is running.
+    if (!muted && video.srcObject && video.paused) void video.play().catch(() => { video.muted = true; soundBlocked.current?.(); void video.play().catch(() => {}); });
+  }, [muted]);
 
   useEffect(() => {
     let stopped = false;
@@ -72,7 +82,9 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
         if (!media.getTracks().some((t) => t.id === event.track.id)) media.addTrack(event.track);
         if (video.srcObject !== media) video.srcObject = media;
         video.muted = mutedRef.current;
-        void video.play().catch(() => { video.muted = true; void video.play().catch(() => {}); });
+        // Play as close to live as the browser allows: no extra safety delay in front of the picture or the sound.
+        try { const receiver = event.receiver as RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number | null }; receiver.jitterBufferTarget = 0; receiver.playoutDelayHint = 0; } catch { /* not supported: the browser's default applies */ }
+        void video.play().catch(() => { const wanted = !video.muted; video.muted = true; if (wanted) soundBlocked.current?.(); void video.play().catch(() => {}); });
       };
       try {
         await peer.setLocalDescription(await peer.createOffer());
@@ -94,7 +106,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       while (!stopped && pc === peer && Date.now() - started < FIRST_FRAME_MS) {
         if (playbackHasFrames(video)) return true;
         if (peer.connectionState === 'failed' || peer.connectionState === 'closed') return false;
-        if (video.paused && video.srcObject) void video.play().catch(() => { video.muted = true; void video.play().catch(() => {}); });
+        if (video.paused && video.srcObject) void video.play().catch(() => { const wanted = !video.muted; video.muted = true; if (wanted) soundBlocked.current?.(); void video.play().catch(() => {}); });
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
       return false;
@@ -190,7 +202,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
   };
   return <div className="relative h-full w-full bg-black" data-live-source={source ?? 'none'} data-live-status={status}>
     <video ref={rtcVideo} playsInline autoPlay muted={muted} className={`${className ?? 'h-full w-full'} ${source === 'hls' ? 'hidden' : ''}`} style={style} />
-    {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay
+    {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay {...(onSoundBlocked ? { onSoundBlocked } : {})}
       {...(onVideoMetrics ? { onVideoMetrics } : {})}
       onPlaybackState={(state) => { if (state === 'live') hlsLive.current(); else if (state === 'failed') hlsFailed.current(); else setStatus((current) => (current === 'live' ? 'reconnecting' : current)); }} />}
     {status !== 'live' && (preview

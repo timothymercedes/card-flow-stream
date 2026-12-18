@@ -65,6 +65,28 @@ export function sellerLabelOptions(rates: CarrierRate[]): SellerLabelOption[] {
   return [rest];
 }
 
+/** The faster service a buyer paid for at a real checkout. Only a recorded real-payment choice with a named service counts. */
+export type BuyerService = { carrier: string; service: string; days: number | null };
+export function liveBuyerService(deliveryChoice: unknown): BuyerService | null {
+  const c = deliveryChoice as { environment?: unknown; carrier?: unknown; service?: unknown; days?: unknown } | null | undefined;
+  if (!c || c.environment !== "live" || typeof c.carrier !== "string" || typeof c.service !== "string" || !c.carrier.trim() || !c.service.trim()) return null;
+  return { carrier: c.carrier.trim(), service: c.service.trim(), days: typeof c.days === "number" && c.days > 0 ? c.days : null };
+}
+const same = (a: unknown, b: string) => String(a ?? "").trim().toLowerCase() === b.toLowerCase();
+/**
+ * The label for an order whose buyer paid for a faster service: that exact service; if the carrier no longer offers
+ * it for this package, the cheapest service that is at least as fast; never a slower one. Null when nothing fits, so
+ * the seller is told instead of being handed a slower label.
+ */
+export function buyerServiceRate<T extends CarrierRate>(rates: T[], chosen: BuyerService): T | null {
+  const priced = rates.filter((r) => cents(r.amount) > 0 && !r.untracked);
+  const cheapestOf = (list: T[]) => (list.length ? list.reduce((best, r) => (cents(r.amount) < cents(best.amount) ? r : best)) : null);
+  const exact = cheapestOf(priced.filter((r) => same(r.provider, chosen.carrier) && same(r.service, chosen.service)));
+  if (exact) return exact;
+  if (chosen.days == null) return null;
+  return cheapestOf(priced.filter((r) => typeof r.days === "number" && r.days > 0 && r.days <= (chosen.days as number)));
+}
+
 /** Test-mode labels cost no real money and must never enter the earnings ledger. */
 export function labelEnvironment(shippoKey: string | undefined): "production" | "test" | null {
   if (!shippoKey) return null;

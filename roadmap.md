@@ -1,3 +1,22 @@
+# Consolidated production fixes — Owner approval Dec 18 2026 23:07 UTC (whole document in scope; nothing published; no real charge, payout or supplier order; PB-001079 untouched)
+Scope, verbatim: docs/development/consolidated-production-fixes-2026-12-18.md and -approval-2026-12-18.md
+Status words: Built = in the saved code and checked by automated tests or the build; none of it is published. Report: docs/verification/consolidated-production-fixes-report-2026-12-18.md
+- [x] A. Live payment: compact card-only form, real decline reasons, several saved cards with a preferred one, in-show recovery. Built; needs a real declined-card test on a phone and a computer.
+- [x] B. Unpaid wins out of the cart, Payment Required in My Orders, show name instead of "Bid #1". Built.
+- [x] C. Host sound check with "viewers can't hear you · Tap to fix", viewer mute, lower-delay playback settings. Built; needs two real devices.
+- [x] D. Bigger, enlargeable phone chat with message times; small Companion Mode label. Built; needs real phones.
+- [x] E. Seller Hub: Overview with Action Center, phone section chips, order pictures. Built.
+- [x] F. Paid-sale notice, popup, sound, order counter, push. Built; needs one real paid sale to prove the push and sound.
+- [x] G/H. One order list with source filter for buyer and seller; progress timeline. Built.
+- [x] I. Create Shipping Label first; item check separate with a by-hand choice; More actions menu. Built.
+- [x] J. Buyer-paid faster shipping at real rates on real checkouts; label limited to that service. Built; needs one real checkout quote and label.
+- [x] K. Gross paid, refunds, net sales, fees and earnings shown apart. Built.
+- [ ] K2. Tiers replacing the weekly 5%/8% rule: waits on the Owner's release review (release-candidates/seller-rolling-tiers).
+- [x] L. Picture and name changes reach other members' open screens; optional Community Feed post. Built; needs two devices.
+- [ ] Waiting on the Owner's release review: release-candidates/auction-win-payment (22 of 22 rehearsal checks) — seller "awaiting payment" notice and no deleting of unpaid wins.
+- [ ] New seller and host screen wording in the six other languages (buyer payment, orders and shipping choices are translated).
+- [ ] Earlier problem, not from this work: 6 sign-up/recovery email checks in authEmailRecipient.test.ts count two sends instead of one.
+
 # Financial launch requirements — Owner requests Dec 18 2026 12:59 and 13:05 UTC (documentation only; no Stripe, payout, record, database or publication change)
 Record: docs/verification/financial-launch-verification-2026-12-18.md
 - [x] Real Stripe notices verified: primary destination 15 events, signature refusal on the published site, environment and duplicate rules.

@@ -10,7 +10,8 @@ import { validateProfileImage } from '@/lib/profileImageValidation';
 import { removePersonalMedia } from '@/lib/personalProfileCandidate.functions';
 import { savePersonalLook } from '@/lib/personalCustomization.functions';
 import { toast } from 'sonner';
-import { queueCoverPhoto, queueProfilePicture } from '@/lib/uploadTasks';
+import { queueCoverPhoto, queueFeedPhoto, queueProfilePicture } from '@/lib/uploadTasks';
+import { feedPhotoPath } from '@/lib/feedPhoto';
 
 type Media = { id: string; slot: string; object_path: string };
 type Layout = 'classic' | 'centered' | 'compact';
@@ -57,6 +58,7 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
   const [overlay, setOverlay] = useState<Overlay>('none');
   const [look, setLook] = useState<Layout>(layout);
   const [focal, setFocal] = useState(coverPosition);
+  const [shareToFeed, setShareToFeed] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -106,6 +108,9 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
         const replaces = (slots: readonly string[]) => media.filter(m => slots.includes(m.slot)).map(m => m.id);
         if (mode === 'avatar') queueProfilePicture({ userId: ownerId, image: file, replaceIds: replaces(['avatar']) });
         else queueCoverPhoto({ userId: ownerId, image: file, slot, replaceIds: replaces(target === 'single' ? COVER_SLOTS : [slot]), look: lookChanged ? { profile_layout: look, profile_cover_position: focal } : null });
+        // The member's own choice, off unless ticked: the same picture also goes to the Community Feed as an ordinary
+        // public Feed post, which is checked and shown under the Feed's own rules (never wider than a Feed post).
+        if (shareToFeed) queueFeedPhoto({ userId: ownerId, photo: file, path: feedPhotoPath(ownerId, crypto.randomUUID(), 'jpg'), caption: mode === 'avatar' ? 'Updated my profile picture' : 'Updated my cover photo', allowComments: true });
         toast.message(`Your ${mode === 'avatar' ? 'profile picture' : 'cover photo'} is uploading. You can keep browsing — we'll tell you when it's saved.`);
         close();
         return;
@@ -157,6 +162,10 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
             <figure className="min-w-0"><div className="overflow-hidden rounded-md bg-muted" style={{ aspectRatio: look === 'compact' ? 2.4 : look === 'centered' ? 1.57 : 1.8 }}>{preview && <StorageImage src={preview} alt="Phone cover preview" className="h-full w-full object-cover" style={{ objectPosition: `50% ${focal}%` }} />}</div><figcaption className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><Smartphone className="size-3.5" />Phone</figcaption></figure>
           </div>}
     </div>
+    {imageChanged && !confirmRemove && <label className="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
+      <input type="checkbox" data-testid="share-to-feed" checked={shareToFeed} disabled={!!busy} onChange={e => setShareToFeed(e.target.checked)} className="mt-0.5" />
+      <span><span className="font-semibold">Also share this to the Community Feed</span><span className="block text-xs text-muted-foreground">Optional. Posts the new {label.toLowerCase()} as a public Feed post that anyone can see. Leave it off to change your {label.toLowerCase()} quietly.</span></span>
+    </label>}
     {error && confirmRemove && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {confirmRemove
       ? <div role="alertdialog" aria-label={`Remove ${label.toLowerCase()}`} className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 p-3 text-sm"><span className="min-w-0 flex-1">Remove your {label.toLowerCase()}? This can't be undone.</span><Button variant="outline" disabled={!!busy} onClick={() => setConfirmRemove(false)}>Keep it</Button><Button variant="destructive" disabled={!!busy} onClick={() => void removeSaved()}>Remove</Button></div>

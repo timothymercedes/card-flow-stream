@@ -4,9 +4,12 @@ import { Truck, RotateCw, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getBuyerDeliveryChoices } from "@/lib/buyerDelivery.functions";
 import type { DeliveryOption, DeliverySelection } from "@/lib/buyerDelivery";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-type Props = { orderIds: string[]; onContinue: (selection: DeliverySelection | null, option: DeliveryOption | null) => void };
-export function BuyerDeliveryChoices({ orderIds, onContinue }: Props) {
+type Props = { orderIds: string[]; environment?: "sandbox" | "live"; onContinue: (selection: DeliverySelection | null, option: DeliveryOption | null) => void };
+export function BuyerDeliveryChoices({ orderIds, environment = "sandbox", onContinue }: Props) {
+  useTxLanguage();
+  const live = environment === "live";
   const getChoices = useServerFn(getBuyerDeliveryChoices);
   const [quote, setQuote] = useState<{ token: string; options: DeliveryOption[]; expiresAt: number } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -17,19 +20,19 @@ export function BuyerDeliveryChoices({ orderIds, onContinue }: Props) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setQuote(null); setError(null); setSelected("standard");
-    getChoices({ data: { orderIds: ids.split(",").filter(Boolean) } }).then((result) => {
+    getChoices({ data: { orderIds: ids.split(",").filter(Boolean), environment } }).then((result) => {
       if (cancelled) return;
       if (result.ok) setQuote(result); else setError(result.error);
     }).catch(() => { if (!cancelled) setError("Delivery choices are temporarily unavailable."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [ids, refresh, getChoices]);
+  }, [ids, refresh, getChoices, environment]);
   const option = quote?.options.find((o) => o.id === selected) ?? null;
   return <section className="space-y-3" aria-label="Choose delivery">
-    <h3 className="flex items-center gap-2 font-semibold"><Truck className="size-4 text-primary" /> Delivery</h3>
-    <p className="text-xs text-muted-foreground">Test checkout only. Delivery times are carrier estimates, not guarantees.</p>
+    <h3 className="flex items-center gap-2 font-semibold"><Truck className="size-4 text-primary" /> {tx("Delivery")}</h3>
+    <p className="text-xs text-muted-foreground">{live ? tx("Choose standard shipping or pay for a faster service at the carrier's real rate. Delivery times are carrier estimates, not guarantees.") : tx("Test checkout only. Delivery times are carrier estimates, not guarantees.")}</p>
     {loading ? <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Checking carrier services…</div> : error ? <>
-      <p role="status" className="text-sm text-muted-foreground">{error}</p>
+      <p role="status" className="text-sm text-muted-foreground">{live ? tx("Faster delivery services are not available for this order. It ships with the standard shipping shown in your cart.") : error}</p>
       <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}><RotateCw /> Retry</Button>
     </> : <fieldset className="max-h-72 space-y-2 overflow-y-auto">
       <legend className="sr-only">Delivery service</legend>
@@ -47,6 +50,6 @@ export function BuyerDeliveryChoices({ orderIds, onContinue }: Props) {
         if (quote.expiresAt <= Date.now()) { setRefresh((v) => v + 1); return; }
         onContinue({ token: quote.token, optionId: option.id }, option);
       } else if (error) onContinue(null, null);
-    }}>Continue {error ? "with existing shipping" : "to test payment"}</Button>
+    }}>{error ? tx("Continue with standard shipping") : live ? tx("Continue to payment") : tx("Continue to test payment")}</Button>
   </section>;
 }

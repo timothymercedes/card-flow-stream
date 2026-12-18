@@ -16,7 +16,7 @@ import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isPlausibleTracking } from "@/lib/listingScreening";
 import { registerOrderTrackingFn } from "@/lib/orderTracking.functions";
 import { MANUAL_CARRIER_OPTIONS } from "@/lib/carrierTracking";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { SellerCommissionCard } from "@/components/SellerCommissionCard";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -52,7 +52,7 @@ import { demoListings, demoOrders, demoSellerAnalytics } from "@/lib/tutorialDem
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { UnifiedFinancialCenter } from "@/components/UnifiedFinancialCenter";
 import { SellerWalletSummary } from "@/components/SellerWalletSummary";
-import { orderIsRealizedSale, sellerOrderMoney } from "@/lib/sellerOrderMoney";
+import { orderIsRealizedSale, orderWasPaid, sellerOrderMoney, sellerSalesSummary } from "@/lib/sellerOrderMoney";
 import { StoreCouponsManager } from "@/components/StoreCouponsManager";
 import { OwnerStoreSharing } from '@/components/OwnerStoreSharing';
 import { LiveShippingSettingsCard } from '@/components/LiveShippingSettingsCard';
@@ -60,9 +60,20 @@ import { PUBLIC_LIVE_STREAM_COLUMNS } from '@/lib/liveStreamAccess';
 import { attachSellerCommission } from '@/lib/sellerLedger';
 import { SellerRatePanel } from "@/components/seller/SellerRatePanel";
 import { SellerGrowthDashboard } from "@/components/seller/SellerGrowthDashboard";
+import { OrderProgress } from "@/components/OrderProgress";
+import { OtherSourceOrders } from "@/components/OtherSourceOrders";
+import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
+import { ORDER_SOURCE_LABEL, orderFromSource, orderSource, type OrderSource } from "@/lib/orderList";
+import { liveBuyerService } from "@/lib/shippingMargin";
+import { winDisplayTitle } from "@/lib/paymentRecovery";
+import { MoreHorizontal } from "lucide-react";
 import { Award } from "lucide-react";
 
 const COMMISSION = 0.05;
+/** Recorded as the check code when a seller confirms an item without a barcode. */
+const MANUAL_ITEM_CHECK = "checked-by-hand";
+/** What the buyer was charged for this order: the recorded charge, else the order amount (which already includes shipping). */
+const orderChargedDollars = (o: { final_charged_total_cents?: number | null; amount?: number | string | null }) => (Number(o.final_charged_total_cents) > 0 ? Number(o.final_charged_total_cents) / 100 : Number(o.amount || 0));
 
 type Section = "overview" | "mystore" | "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "rate" | "analytics" | "coupons" | "reviews" | "settings";
 
@@ -71,13 +82,13 @@ const SECTIONS: { k: Section; label: string; icon: any }[] = [
   { k: "mystore", label: "My Store", icon: StoreIcon },
   { k: "listings", label: "Listings & Inventory", icon: ListChecks },
   { k: "orders", label: "Orders", icon: Package },
-  { k: "offers", label: "Offers & Sales", icon: HandCoins },
+  { k: "offers", label: "Offers", icon: HandCoins },
   { k: "live", label: "Live Shows", icon: Radio },
-  { k: "shipping", label: "Shipping & Fulfillment", icon: Box },
+  { k: "shipping", label: "Shipping & Local Pickup", icon: Box },
   { k: "payouts", label: "Sales & Wallet", icon: Wallet },
-  { k: "rate", label: "My Selling Rate", icon: Award },
+  { k: "rate", label: "Seller Growth & Selling Rate", icon: Award },
   { k: "analytics", label: "Analytics", icon: BarChart3 },
-  { k: "coupons", label: "Marketing & Coupons", icon: Ticket },
+  { k: "coupons", label: "Marketing & Promotions", icon: Ticket },
   { k: "reviews", label: "Reviews", icon: MessageSquare },
   { k: "settings", label: "Settings", icon: Settings2 },
 ];
@@ -142,7 +153,7 @@ function KpiCard({ label, value, tone, onClick }: { label: string; value: string
 type KpiKey = "gross" | "fees" | "net" | "pending" | "refund" | "cancelled";
 
 const KPI_TITLES: Record<KpiKey, string> = {
-  gross: "Gross Sales", fees: "Platform Fees", net: "Net Earnings",
+  gross: "Gross Paid Sales (refunded sales stay listed)", fees: "Fees on standing sales", net: "Net Earnings",
   pending: "Pending (paid, not delivered)", refund: "Refunds", cancelled: "Cancelled Orders",
 };
 
@@ -164,8 +175,9 @@ function KpiDrillModal({
     if (open === "refund") return o.payment_status === "refunded";
     if (open === "cancelled") return o.status === "cancelled";
     if (open === "pending") return o.payment_status === "paid" && o.status !== "delivered" && o.status !== "cancelled";
-    // gross/fees/net: only orders whose payment was taken and that still stand; unpaid orders are never sales.
-    return orderIsRealizedSale(o);
+    // Gross paid sales keep refunded sales in the list for the record; fees and earnings only sales that still stand.
+    // Unpaid orders are never in any of them.
+    return open === "gross" ? orderWasPaid(o) : orderIsRealizedSale(o);
   });
 
   // Month options derived from this category's full history.
@@ -289,6 +301,7 @@ export function SellerHub() {
   const { user, profile } = useAuth();
   const notifyActivity = useServerFn(notifyActivityFn);
   const tutorial = useTutorialMode();
+  const searchStr = useRouterState({ select: (st) => st.location.searchStr });
 
   // Data
   const [orders, setOrders] = useState<any[]>([]);
@@ -325,8 +338,11 @@ export function SellerHub() {
     };
     open(); window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
-  }, []);
+    // A sale alert's View Order changes only the address when the Seller Hub is already open.
+  }, [searchStr]);
   const [listingsTab, setListingsTab] = useState<"active" | "draft" | "scheduled" | "sold">("active");
+  const [labelOpen, setLabelOpen] = useState<Record<string, boolean>>({});
+  const [orderSourceFilter, setOrderSourceFilter] = useState<OrderSource>("all");
   const [ordersTab, setOrdersTab] = useState<"awaiting" | "to_ship" | "pickup" | "shipped" | "delivered" | "cancelled" | "refunded" | "failed">("to_ship");
   const [orderQuery, setOrderQuery] = useState(""); const [orderSort, setOrderSort] = useState<OrderSort>("newest");
   const [listingQuery, setListingQuery] = useState(""); const [listingSort, setListingSort] = useState<OrderSort>("newest");
@@ -358,7 +374,7 @@ export function SellerHub() {
 
   async function refundBuyer(o: any) {
     refuseSellerInspectionWrite(inspection);
-    if (!window.confirm(`Refund $${Number((o.amount || 0) + (o.shipping_amount || 0)).toFixed(2)} to ${o.ship_name || "the buyer"}? This pulls funds back from your payout and cannot be undone.`)) return;
+    if (!window.confirm(`Refund $${orderChargedDollars(o).toFixed(2)} to ${o.ship_name || "the buyer"}? This pulls funds back from your payout and cannot be undone.`)) return;
     setRefunding(o.id);
     try {
       const res = await refundOrderServer({ data: { orderId: o.id, reason: "Seller-issued refund" } });
@@ -452,16 +468,17 @@ export function SellerHub() {
     ),
   );
 
-  async function verifyShipment(o: any) {
+  async function verifyShipment(o: any, byHand = false) {
     refuseSellerInspectionWrite(inspection);
-    const code = (scanCode[o.id] || "").trim();
-    if (!code) return toast.error("Scan or enter the item barcode/QR");
+    // Items without a barcode are confirmed by hand; the label never waits for this step.
+    const code = byHand ? MANUAL_ITEM_CHECK : (scanCode[o.id] || "").trim();
+    if (!code) return toast.error("Scan or enter the item barcode/QR, or confirm by hand");
     const { error } = await supabase.from("orders").update({
       shipment_verification_code: code,
       shipment_verified_at: new Date().toISOString(),
     }).eq("id", o.id);
     if (error) return toast.error(error.message);
-    toast.success("Item verified — ready to ship");
+    toast.success("Item checked");
     load();
   }
 
@@ -624,22 +641,11 @@ export function SellerHub() {
       const t = o.created_at ? new Date(o.created_at).getTime() : 0;
       return t >= cutoff;
     });
-    // Match the financial ledger: merchandise only, recorded commission and actual seller processing.
-    // An order still waiting for payment is not a sale: no gross, commission or earnings until the payment is confirmed.
-    const grossOrders = recent.filter(orderIsRealizedSale);
-    // Same order formula as the order cards and Sales & Wallet.
-    const gross = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).item, 0);
-    const commission = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).commission, 0);
-    const processing = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).processing, 0);
-    const pending = recent.filter(
-      (o) => o.payment_status === "paid" && o.status !== "delivered" && o.status !== "cancelled",
-    ).reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).net, 0);
-    const refund = recent.filter((o) => o.payment_status === "refunded")
-      .reduce((s, o) => s + Number(o.refunded_amount || o.amount || 0), 0);
-    const cancelled = recent.filter((o) => o.status === "cancelled")
-      .reduce((s, o) => s + Number(o.amount || 0), 0);
-    const net = grossOrders.reduce((s, o) => s + sellerOrderMoney(o, COMMISSION).net, 0);
-    return { gross, commission, net, pending, refund, cancelled };
+    // One definition for every figure (sellerSalesSummary): gross paid sales keep refunded sales for the record,
+    // net sales take refunds off, and fees and earnings count only sales that still stand. Unpaid orders are in none.
+    const sum = sellerSalesSummary(recent, COMMISSION);
+    const cancelled = recent.filter((o) => o.status === "cancelled").reduce((s, o) => s + Number(o.amount || 0), 0);
+    return { gross: sum.grossPaid, commission: sum.fees, net: sum.earnings, pending: sum.pending, refund: sum.refunds, netSales: sum.netSales, cancelled };
   }, [orders]);
 
   // Load buyer usernames/names for the KPI drill-down modal
@@ -692,7 +698,7 @@ export function SellerHub() {
     ["failed", "chargeback"].includes(o.payment_status)
   );
   // Search and sort inside the open tab: item, order number, tracking, buyer username or name.
-  const filteredOrders = sortOrders(tabOrders.filter((o) => orderMatchesSearch(o, orderQuery, [buyerMap[o.buyer_id]?.u, buyerMap[o.buyer_id]?.n, typeof o.buyer_username === "string" ? o.buyer_username : null, o.ship_name, pickupCards.map[o.id]?.counterpart, o.carrier])), orderSort);
+  const filteredOrders = sortOrders(tabOrders.filter((o) => orderFromSource(o, orderSourceFilter) && orderMatchesSearch(o, orderQuery, [buyerMap[o.buyer_id]?.u, buyerMap[o.buyer_id]?.n, typeof o.buyer_username === "string" ? o.buyer_username : null, o.ship_name, pickupCards.map[o.id]?.counterpart, o.carrier])), orderSort);
 
   const tabListings = listings.filter((l) => {
     const s = l.auction_status || "active";
@@ -731,19 +737,30 @@ export function SellerHub() {
           </div>
         </div>
 
+        {/* Section nav — a compact selector on phones and persistent sidebar on desktop */}
+        <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-5">
+          <nav aria-label="Seller Hub sections" data-testid="seller-hub-phone-nav" className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden">
+            {SECTIONS.map(s => { const Icon = s.icon; const n = s.k === "orders" ? counts.to_ship : 0; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{n}</span>}</button>; })}
+          </nav>
+          <nav aria-label="Seller Hub sections" className="mb-4 hidden shrink-0 space-y-1 self-start rounded-2xl border border-border bg-card/70 p-2 lg:sticky lg:top-4 lg:block">
+            {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{s.k === "orders" && counts.to_ship > 0 && <span data-testid="seller-hub-orders-count" className={`shrink-0 rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{counts.to_ship}</span>}</button>; })}
+          </nav>
+          <div className="min-w-0 pb-6">
         {section === "overview" && <>
+        {!tutorial && !inspection && <SellerActionCenter sellerId={user?.id} orders={orders} isPickup={isPickup} pickedUp={(o) => !!pickups[o.id]?.pickedUpAt}
+          onOpen={(t) => { setSection(t.section); if (t.tab) setOrdersTab(t.tab); window.scrollTo({ top: 0 }); }} />}
         {/* Top KPIs — rolling 7-day totals; click any tile for full history */}
         <div className="mb-1 flex items-center justify-between px-1">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last 7 days</p>
           <p className="text-[10px] text-muted-foreground">Tap any tile for full history</p>
         </div>
         <div className="mb-4 grid grid-cols-3 gap-2 pb-panel p-3 sm:grid-cols-6">
-          <KpiCard label="Gross" value={`$${totals.gross.toFixed(2)}`} onClick={() => setKpiOpen("gross")} />
+          <KpiCard label="Gross paid sales" value={`$${totals.gross.toFixed(2)}`} onClick={() => setKpiOpen("gross")} />
+          <KpiCard label="Refunds" value={`-$${totals.refund.toFixed(2)}`} tone="amber" onClick={() => setKpiOpen("refund")} />
+          <KpiCard label="Net sales" value={`$${totals.netSales.toFixed(2)}`} onClick={() => setKpiOpen("gross")} />
           <KpiCard label="Fees" value={`-$${totals.commission.toFixed(2)}`} tone="destructive" onClick={() => setKpiOpen("fees")} />
-          <KpiCard label="Net" value={`$${totals.net.toFixed(2)}`} tone="primary" onClick={() => setKpiOpen("net")} />
-          <KpiCard label="Pending" value={`$${totals.pending.toFixed(2)}`} onClick={() => setKpiOpen("pending")} />
-          <KpiCard label="Refund" value={`$${totals.refund.toFixed(2)}`} tone="amber" onClick={() => setKpiOpen("refund")} />
-          <KpiCard label="Cancelled" value={`$${totals.cancelled.toFixed(2)}`} tone="destructive" onClick={() => setKpiOpen("cancelled")} />
+          <KpiCard label="Net earnings" value={`$${totals.net.toFixed(2)}`} tone="primary" onClick={() => setKpiOpen("net")} />
+          <KpiCard label="Pending earnings" value={`$${totals.pending.toFixed(2)}`} onClick={() => setKpiOpen("pending")} />
         </div>
 
         {!tutorial && !inspection && profile?.is_seller && <SellerGrowthDashboard onOpenRate={() => setSection("rate")} />}
@@ -775,13 +792,6 @@ export function SellerHub() {
         )}
         </>}
 
-        {/* Section nav — a compact selector on phones and persistent sidebar on desktop */}
-        <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-5">
-          <label className="mb-4 block text-xs font-semibold text-muted-foreground lg:hidden">Seller Hub section<select data-inspection-safe aria-label="Seller Hub section" value={section} onChange={event => setSection(event.target.value as Section)} className="mt-1 min-h-12 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground">{SECTIONS.map(s => <option key={s.k} value={s.k}>{s.label}</option>)}</select></label>
-          <nav aria-label="Seller Hub sections" className="mb-4 hidden shrink-0 space-y-1 self-start rounded-2xl border border-border bg-card/70 p-2 lg:sticky lg:top-4 lg:block">
-            {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" />{s.label}</button>; })}
-          </nav>
-          <div className="min-w-0 pb-6">
 
         {section === "mystore" && (inspection ? <OwnerInspectionCustomization /> : <div className="space-y-4">{!tutorial && <OwnerStoreSharing profile={profile} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">My Store</h2><p className="mt-1 text-sm text-muted-foreground">Manage your public identity, photographic wallpaper, logo, banner, collections and shopper preview independently from your personal profile.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/store-editor" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Customize Store</Link>{profile?.username && <Link to="/seller/$username" params={{ username: profile.username }} className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">View public storefront</Link>}</div></div></div>)}
 
@@ -854,6 +864,13 @@ export function SellerHub() {
                 { k: "failed", l: "Failed", n: counts.failed },
               ]}
             />}
+            <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Order source">
+              {(["all", "marketplace", "live", "pb_store", "trade", "bazaar"] as const).map((v) => (
+                <button key={v} type="button" role="tab" aria-selected={orderSourceFilter === v} data-testid={`seller-order-source-${v}`} onClick={() => setOrderSourceFilter(v)}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${orderSourceFilter === v ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>{ORDER_SOURCE_LABEL[v]}</button>
+              ))}
+            </div>
+            {(orderSourceFilter === "trade" || orderSourceFilter === "bazaar") && user ? <OtherSourceOrders userId={user.id} source={orderSourceFilter} role="seller" /> : <>
             <ListControls search={orderQuery} onSearch={setOrderQuery} searchPlaceholder="Search item, order number, buyer or tracking"
               sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={orderSort} onSort={setOrderSort}
               shown={filteredOrders.length} total={tabOrders.length} noun={tabOrders.length === 1 ? "order" : "orders"} canClear={!!orderQuery || orderSort !== "newest"} onClear={() => { setOrderQuery(""); setOrderSort("newest"); }} />
@@ -867,8 +884,9 @@ export function SellerHub() {
                 return (
                   <div key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
-                      {o.item_image_url && <StorageImage loading="lazy" decoding="async" src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-16 w-16 shrink-0 rounded-lg bg-muted object-cover" />}
+                      {o.item_image_url ? <StorageImage loading="lazy" decoding="async" src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-16 w-16 shrink-0 rounded-lg bg-muted object-cover" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-muted"><Package className="h-6 w-6 text-muted-foreground" /></span>}
                       <div className="min-w-0 flex-1">
+                        <span className="mb-1 mr-1 inline-block rounded-md bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground" data-testid="order-source">{ORDER_SOURCE_LABEL[orderSource(o)]}</span>
                         {o.order_number && (
                           <span className="mb-1 inline-block rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary" title="Order number">
                             {o.order_number}
@@ -878,7 +896,7 @@ export function SellerHub() {
                           {o.auction_number && o.stream_id && (
                             <span className="mr-1 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">#{o.auction_number}</span>
                           )}
-                          {o.title}
+                          {o.stream_id ? winDisplayTitle(o.title, streams.find((x) => x.id === o.stream_id)?.title) : o.title}
                         </p>
                         <p className="text-xs font-semibold text-primary">${amount.toFixed(2)}</p>
                         {orderIsRealizedSale(o)
@@ -889,6 +907,8 @@ export function SellerHub() {
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />
                       </div>
                     </div>
+                    <OrderProgress order={o} pickup={isPickup(o)} />
+                    {liveBuyerService(o.delivery_choice) && <p data-testid="order-buyer-service" className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">🚀 Buyer paid for {liveBuyerService(o.delivery_choice)!.carrier} {liveBuyerService(o.delivery_choice)!.service} — the label must be this service</p>}
                     <p className="mt-2 text-[11px] text-muted-foreground">
                       Buyer: <span className="font-semibold text-foreground">{(pickupCards.map[o.id]?.counterpart || o.buyer_username || buyerMap[o.buyer_id]?.u) ? `@${pickupCards.map[o.id]?.counterpart || o.buyer_username || buyerMap[o.buyer_id]?.u}` : "Buyer (no public username)"}</span>
                     </p>
@@ -951,9 +971,9 @@ export function SellerHub() {
                       <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Awaiting buyer payment. Nothing to ship yet: the shipping deadline starts only once payment is confirmed.</p>
                     )}
                     {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !o.shipment_verified_at && (
-                      <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
-                        <p className="text-[11px] font-bold text-amber-300">🔍 Scan to verify item</p>
-                        <p className="mb-2 text-[10px] text-amber-200/80">Scan or type the item barcode/QR to confirm you're shipping the correct item. Required before printing labels.</p>
+                      <div data-testid="item-check" className="mt-2 rounded-lg border border-border bg-muted/40 p-2">
+                        <p className="text-[11px] font-bold">1 · Check the item <span className="font-normal text-muted-foreground">(separate from the label)</span></p>
+                        <p className="mb-2 text-[10px] text-muted-foreground">Confirm you are packing the right item. Scan or type its barcode if it has one, or confirm by hand. You can create the label either way.</p>
                         <div className="flex gap-2">
                           <input
                             value={scanCode[o.id] || ""}
@@ -961,27 +981,25 @@ export function SellerHub() {
                             placeholder="Item code / barcode"
                             className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none"
                           />
-                          <button onClick={() => verifyShipment(o)} className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">Verify</button>
+                          <button onClick={() => verifyShipment(o)} className="rounded-lg bg-muted px-3 py-2 text-xs font-bold">Verify code</button>
                         </div>
+                        <button data-testid="item-check-manual" onClick={() => verifyShipment(o, true)} className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-muted">No barcode — I checked it by hand</button>
                       </div>
                     )}
                     {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && o.shipment_verified_at && (
                       <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                        ✅ Item verified · code {String(o.shipment_verification_code || "").slice(0, 12)}
+                        ✅ Item checked{o.shipment_verification_code && o.shipment_verification_code !== MANUAL_ITEM_CHECK ? ` · code ${String(o.shipment_verification_code).slice(0, 12)}` : " by hand"}
                       </p>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && o.shipment_verified_at && (
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !labelOpen[o.id] && !o.label_url && (
+                      <button data-testid="create-label" onClick={() => { setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
+                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Create Shipping Label</button>
+                    )}
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && (
                       <div className="mt-2 space-y-2">
-                        <div className="flex gap-2">
-                          <input value={tracking[o.id] || ""} onChange={(e) => setTracking({ ...tracking, [o.id]: e.target.value })} placeholder="Tracking #" aria-label="Tracking number" className="min-w-0 flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-                          <select aria-label="Carrier" value={carrier[o.id] || ""} onChange={(e) => setCarrier({ ...carrier, [o.id]: e.target.value })} className="w-28 shrink-0 rounded-lg bg-input px-2 py-2 text-xs outline-none">
-                            {MANUAL_CARRIER_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                          </select>
-                        </div>
-                        <button onClick={() => ship(o)} className="w-full rounded-lg bg-muted py-2 text-xs font-bold">Manual: Mark as Shipped</button>
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
                           <div className="flex items-center justify-between">
-                            <p className="text-[11px] font-bold">📦 Buy shipping label</p>
+                            <p className="text-[11px] font-bold">2 · 📦 Shipping label</p>
                             <button onClick={() => fetchRates(o)} disabled={ratesLoading[o.id]} className="rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground disabled:opacity-50">
                               {ratesLoading[o.id] ? "Loading..." : (rates[o.id] ? "Refresh" : "Get Rates")}
                             </button>
@@ -1049,7 +1067,7 @@ export function SellerHub() {
                                     className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11px] ${isRec ? "border border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}
                                   >
                                     <span className="font-semibold">
-                                      {isRec && <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[9px] font-bold text-primary-foreground">{r.amount != null ? "CHEAPEST" : "CHOSEN BY PULLBID LIVE"}</span>}
+                                      {isRec && <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[9px] font-bold text-primary-foreground">{r.buyerPaid ? "BUYER PAID FOR THIS SERVICE" : r.amount != null ? "CHEAPEST" : "CHOSEN BY PULLBID LIVE"}</span>}
                                       <span className={`mr-1 rounded px-1 py-0.5 text-[9px] font-bold ${r.untracked ? "bg-amber-500/20 text-amber-600" : "bg-emerald-500/20 text-emerald-600"}`}>
                                         {r.untracked ? "UNTRACKED" : "TRACKED"}
                                       </span>
@@ -1080,23 +1098,35 @@ export function SellerHub() {
                         Mark resolved
                       </button>
                     )}
-                    {(ordersTab === "to_ship" || ordersTab === "shipped") && (
-                      <button
-                        onClick={() => setCancelOrder(o)}
-                        className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-muted py-2 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-                      >
-                        <XCircle className="h-3.5 w-3.5" /> Cancel order
-                      </button>
-                    )}
-                    {o.payment_status === "paid" && o.status !== "cancelled" && (
-                      <button
-                        onClick={() => refundBuyer(o)}
-                        disabled={refunding === o.id}
-                        className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-destructive/15 py-2 text-[11px] font-bold text-destructive hover:bg-destructive/25 disabled:opacity-60"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        {refunding === o.id ? "Refunding…" : `Refund buyer ($${Number((o.amount || 0) + (o.shipping_amount || 0)).toFixed(2)})`}
-                      </button>
+                    {(ordersTab === "to_ship" || ordersTab === "shipped" || (o.payment_status === "paid" && o.status !== "cancelled")) && (
+                      <details data-testid="order-more-actions" className="mt-2 rounded-lg bg-muted/50">
+                        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-center gap-1 px-3 text-[11px] font-bold text-muted-foreground hover:text-foreground"><MoreHorizontal className="h-4 w-4" /> More actions</summary>
+                        <div className="space-y-2 p-2 pt-0">
+                          {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && (
+                            <div className="rounded-lg border border-border p-2">
+                              <p className="mb-1 text-[11px] font-bold">I shipped with my own label</p>
+                              <div className="flex gap-2">
+                                <input value={tracking[o.id] || ""} onChange={(e) => setTracking({ ...tracking, [o.id]: e.target.value })} placeholder="Tracking #" aria-label="Tracking number" className="min-w-0 flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none" />
+                                <select aria-label="Carrier" value={carrier[o.id] || ""} onChange={(e) => setCarrier({ ...carrier, [o.id]: e.target.value })} className="w-28 shrink-0 rounded-lg bg-input px-2 py-2 text-xs outline-none">
+                                  {MANUAL_CARRIER_OPTIONS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                                </select>
+                              </div>
+                              <button onClick={() => ship(o)} className="mt-2 w-full rounded-lg bg-muted py-2 text-xs font-bold">Mark as Shipped</button>
+                            </div>
+                          )}
+                          {(ordersTab === "to_ship" || ordersTab === "shipped") && (
+                            <button onClick={() => setCancelOrder(o)} className="flex w-full items-center justify-center gap-1 rounded-lg bg-muted py-2 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
+                              <XCircle className="h-3.5 w-3.5" /> Cancel order
+                            </button>
+                          )}
+                          {o.payment_status === "paid" && o.status !== "cancelled" && (
+                            <button onClick={() => refundBuyer(o)} disabled={refunding === o.id} className="flex w-full items-center justify-center gap-1 rounded-lg bg-destructive/15 py-2 text-[11px] font-bold text-destructive hover:bg-destructive/25 disabled:opacity-60">
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              {refunding === o.id ? "Refunding…" : `Refund buyer ($${orderChargedDollars(o).toFixed(2)})`}
+                            </button>
+                          )}
+                        </div>
+                      </details>
                     )}
                     {o.payment_status === "refunded" && (
                       <div className="mt-2 rounded-lg bg-muted px-3 py-2 text-center text-[11px] font-semibold text-muted-foreground">
@@ -1107,6 +1137,7 @@ export function SellerHub() {
                 );
               })}
             </div>
+            </>}
           </>
         ))}
 
