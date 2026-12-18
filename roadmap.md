@@ -16,6 +16,8 @@ Status words: Built = in the saved code and checked by automated tests or the bu
 - [ ] Waiting on the Owner's release review: release-candidates/auction-win-payment (22 of 22 rehearsal checks) — seller "awaiting payment" notice and no deleting of unpaid wins.
 - [ ] New seller and host screen wording in the six other languages (buyer payment, orders and shipping choices are translated).
 - [ ] Earlier problem, not from this work: 6 sign-up/recovery email checks in authEmailRecipient.test.ts count two sends instead of one.
+- [x] Independent review: restore original international shipping on abandoned upgrades; do not prefer cards awaiting authentication. 69 focused checks pass; full suite 3,759 passed / 6 failed / 9 skipped.
+- [ ] Financial release verification: isolated concurrent sale-notice delivery and different-card auction retries; do not treat the review's open questions as resolved. Database changes remain held for Owner release review.
 
 # Financial launch requirements — Owner requests Dec 18 2026 12:59 and 13:05 UTC (documentation only; no Stripe, payout, record, database or publication change)
 Record: docs/verification/financial-launch-verification-2026-12-18.md

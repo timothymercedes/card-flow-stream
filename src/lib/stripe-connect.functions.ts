@@ -343,7 +343,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // Authoritative: fetch the buyer's unpaid orders for this seller from DB.
     const { data: orderRows, error: orderErr } = await context.supabase
       .from("orders")
-      .select("id, amount, shipping_amount, buyer_id, seller_id, payment_status, status, listing_id, stream_id, commission_rate, created_at, title, insurance_fee_cents, insurance_paid_by, quantity, ship_country")
+      .select("id, amount, shipping_amount, buyer_id, seller_id, payment_status, status, listing_id, stream_id, commission_rate, created_at, title, insurance_fee_cents, insurance_paid_by, quantity, ship_country, delivery_choice")
       .in("id", orderIds).eq("buyer_id", userId);
     if (orderErr) throw new Error(orderErr.message);
     if (!orderRows || orderRows.length !== orderIds.length) {
@@ -396,8 +396,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       } else {
         // No choice sent on a real payment: an earlier faster-service choice must not stay on an order charged at standard.
         if (data.environment === "live") {
-          const { error: clearError } = await supabaseAdmin.from("orders").update({ delivery_choice: null } as never).eq("buyer_id", userId).eq("payment_status", "awaiting_payment").in("id", (orderRows as any[]).map((o) => o.id)).eq("delivery_choice->>environment", "live");
-          if (clearError) throw new Error("Shipping could not be confirmed. You have not been charged.");
+          const { restoreLiveDeliveryRows } = await import("./buyerDelivery.server");
+          await restoreLiveDeliveryRows(supabaseAdmin, userId, orderRows as any[]);
         }
         await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
       }

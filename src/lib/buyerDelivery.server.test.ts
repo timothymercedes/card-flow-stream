@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { quoteBuyerDelivery, applySandboxBuyerDelivery } from "./buyerDelivery.server";
+import { quoteBuyerDelivery, applySandboxBuyerDelivery, applyLiveBuyerDelivery, resetLiveDeliveryChoice, restoreLiveDeliveryRows } from "./buyerDelivery.server";
 const buyerId="00000000-0000-4000-8000-000000000001", sellerId="00000000-0000-4000-8000-000000000002", orderId="00000000-0000-4000-8000-000000000003";
 function fixture(input: {amount?:number;free?:boolean;country?:string;channel?:string;buyer?:string}={}) {
  const order={id:orderId,buyer_id:input.buyer || buyerId,seller_id:sellerId,amount:input.amount || 10.8,shipping_amount:0.8,quantity:1,listing_id:orderId,stream_id:null,status:"pending",payment_status:"awaiting_payment",ship_name:"Test Buyer",ship_address:"123 Test Street",ship_city:"New York",ship_state:"NY",ship_zip:"10001",ship_country:input.country || "US",created_at:"2026-12-01"};
@@ -7,7 +7,7 @@ function fixture(input: {amount?:number;free?:boolean;country?:string;channel?:s
  const seller={id:sellerId,is_seller:true,seller_status:"approved",address_zip:"10002",address_line1:"Private origin street",address_city:"New York",address_state:"NY",address_country:"US"};
  const updates: unknown[]=[];
  const db={from:(table:string)=>{let update=false;let expectedBuyer:string|undefined;
-  const chain:any={select:()=>chain,eq:(column:string,value:string)=>{if(column==="buyer_id")expectedBuyer=value;return chain;},in:()=>chain,maybeSingle:()=>Promise.resolve({data:seller,error:null}),update:(value:unknown)=>{updates.push(value);update=true;return chain;},then:(resolve:(value:unknown)=>void)=>resolve({data:update?null:table==="orders"?(expectedBuyer && expectedBuyer!==order.buyer_id?[]:[order]):[listing],error:null})};return chain;}};
+  const chain:any={select:()=>chain,eq:(column:string,value:string)=>{if(column==="buyer_id")expectedBuyer=value;return chain;},in:()=>chain,maybeSingle:()=>Promise.resolve({data:seller,error:null}),update:(value:unknown)=>{updates.push(value);update=true;return chain;},then:(resolve:(value:unknown)=>void)=>resolve({data:update?[{id:orderId}]:table==="orders"?(expectedBuyer && expectedBuyer!==order.buyer_id?[]:[order]):[listing],error:null})};return chain;}};
  return {db,order,listing,seller,updates};
 }
 beforeEach(()=>{
@@ -64,5 +64,49 @@ describe("signed server delivery flow",()=>{
  it("invalidates the quote when the real destination changes",async()=>{
   const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);f.order.ship_zip="90210";
   await expect(applySandboxBuyerDelivery(f.db,buyerId,[{...f.order}],{token:q.token,optionId:"priority-rate"})).rejects.toThrow("changed or expired");expect(f.updates).toHaveLength(0);
+ });
+});
+
+
+describe("real delivery price restoration", () => {
+ it("restores international standard price after abandoning an upgrade", async () => {
+  const f=fixture({country:"CA"});
+  const q=await quoteBuyerDelivery(f.db,buyerId,[orderId],{live:true});
+  const rows=[{...f.order,delivery_choice:null as Record<string,unknown>|null}];
+  await applyLiveBuyerDelivery(f.db,buyerId,rows,{token:q.token,optionId:"priority-rate"});
+  expect(rows[0]?.shipping_amount).toBeGreaterThan(.8);
+  expect(rows[0]?.delivery_choice?.["standardShippingCents"]).toBe(80);
+  Object.assign(f.order,rows[0]);
+  await resetLiveDeliveryChoice(f.db,buyerId,[orderId]);
+  expect(f.updates.at(-1)).toEqual({amount:10.8,shipping_amount:.8,delivery_choice:null});
+ });
+ it("restores the price when standard is selected or no choice is submitted", async () => {
+  for (const standard of [true,false]) {
+   const f=fixture({country:"CA"});
+   const rows=[{...f.order,amount:18.25,shipping_amount:8.25,delivery_choice:{environment:"live",standardShippingCents:80}}];
+   if (standard) await applyLiveBuyerDelivery(f.db,buyerId,rows,{token:"not-used",optionId:"standard"});
+   else await restoreLiveDeliveryRows(f.db,buyerId,rows);
+   expect(rows[0]).toMatchObject({amount:10.8,shipping_amount:.8,delivery_choice:null});
+  }
+ });
+ it("refuses an older international upgrade without its original price", async () => {
+  const f=fixture({country:"CA"});
+  await expect(restoreLiveDeliveryRows(f.db,buyerId,[{...f.order,delivery_choice:{environment:"live"}}])).rejects.toThrow("You have not been charged");
+  expect(f.updates).toHaveLength(0);
+ });
+ it("keeps every order's own standard price in a multi-item shipment", async () => {
+  const f=fixture({country:"CA"});
+  const rows=[{...f.order,amount:18.25,shipping_amount:8.25,delivery_choice:{environment:"live",standardShippingCents:80}},
+   {...f.order,id:"another",amount:5,shipping_amount:0,delivery_choice:{environment:"live",standardShippingCents:40}}];
+  await restoreLiveDeliveryRows(f.db,buyerId,rows);
+  expect(rows.map(o=>[o.amount,o.shipping_amount])).toEqual([[10.8,.8],[5.4,.4]]);
+ });
+ it("does not clear a service when the price write fails", async () => {
+  const f=fixture({country:"CA"});
+  const chain:any={eq:()=>chain,select:async()=>({data:[],error:null})};
+  const db={from:()=>({update:()=>chain})};
+  const rows=[{...f.order,delivery_choice:{environment:"live",standardShippingCents:80}}];
+  await expect(restoreLiveDeliveryRows(db,buyerId,rows)).rejects.toThrow("You have not been charged");
+  expect(rows[0]?.delivery_choice).not.toBeNull();
  });
 });

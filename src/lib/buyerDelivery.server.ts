@@ -125,11 +125,10 @@ export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows
  */
 export async function applyLiveBuyerDelivery(db: Db,buyerId: string,orderRows: any[],selection: DeliverySelection): Promise<"standard" | "upgraded"> {
   const orderIds = orderRows.map((o)=>String(o.id));
-  const clear = async () => {
-    const {error} = await db.from("orders").update({delivery_choice:null}).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds).not("delivery_choice","is",null);
-    if (error) throw new Error("Could not save the delivery choice");
-  };
-  if (selection.optionId === "standard") { await clear(); return "standard"; }
+  if (selection.optionId === "standard") {
+    await restoreLiveDeliveryRows(db, buyerId, orderRows);
+    return "standard";
+  }
   const c = await deliveryContext(db,buyerId,orderIds);
   const quote = decode(selection.token);
   if (quote.basis !== "orders") throw new Error("Delivery quote changed or expired. Refresh delivery choices.");
@@ -138,11 +137,12 @@ export async function applyLiveBuyerDelivery(db: Db,buyerId: string,orderRows: a
   const firstId = [...orderRows].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0]?.id;
   const choice = {optionId:option.id,environment:"live",carrier:option.carrier,service:option.service,days:option.days,buyerCents:option.buyerCents,postageCents:option.postageCents,label:option.label,chosenAt:new Date().toISOString()};
   for (const o of orderRows) {
+    const standardShippingCents = o.delivery_choice?.standardShippingCents ?? cents(o.shipping_amount);
     const merch = cents(o.amount)-cents(o.shipping_amount);
     const shipping = o.id===firstId ? option.buyerCents/100 : 0;
-    const saved = await db.from("orders").update({amount:merch/100+shipping,shipping_amount:shipping,delivery_choice:choice}).eq("id",o.id).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").select("id");
+    const saved = await db.from("orders").update({amount:merch/100+shipping,shipping_amount:shipping,delivery_choice:{...choice,standardShippingCents}}).eq("id",o.id).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").select("id");
     if (saved.error || !saved.data?.length) throw new Error("Could not save the delivery choice. You have not been charged.");
-    o.shipping_amount = shipping; o.amount = merch/100+shipping; o.delivery_choice = choice;
+    o.shipping_amount = shipping; o.amount = merch/100+shipping; o.delivery_choice = {...choice,standardShippingCents};
   }
   return "upgraded";
 }
@@ -155,8 +155,24 @@ export async function resetLiveDeliveryChoice(db: Db,buyerId: string,orderIds: s
   const {data: rows,error} = await db.from("orders").select("id,amount,shipping_amount,quantity,listing_id,stream_id,created_at,ship_country,title,seller_id,delivery_choice").eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds);
   if (error) throw new Error("Delivery unavailable for this cart");
   if (!(rows ?? []).some((o: any)=>o.delivery_choice?.environment==="live")) return;
-  const cleared = await db.from("orders").update({delivery_choice:null}).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").in("id",orderIds);
-  if (cleared.error) throw new Error("Delivery unavailable for this cart");
+  await restoreLiveDeliveryRows(db, buyerId, rows ?? []);
   const {applyCombinedShipping} = await import("./shippingEnforce.server");
   await applyCombinedShipping(db,(rows ?? []).map((o: any)=>({...o,buyer_id:buyerId})));
+}
+
+/** Restore each order before clearing its chosen service, including international shipments. */
+export async function restoreLiveDeliveryRows(db: Db, buyerId: string, rows: any[]): Promise<void> {
+  for (const o of rows) {
+    if (o.delivery_choice?.environment !== "live") continue;
+    const original = o.delivery_choice.standardShippingCents;
+    // Older domestic choices can be recomputed. International choices without a snapshot must never be silently charged.
+    const domestic = !o.ship_country || ["US", "USA", "UNITED STATES"].includes(String(o.ship_country).trim().toUpperCase());
+    if ((!Number.isSafeInteger(original) || original < 0) && !domestic) throw new Error("Shipping could not be confirmed. You have not been charged.");
+    const shipping = Number.isSafeInteger(original) && original >= 0 ? original / 100 : Number(o.shipping_amount || 0);
+    const amount = (cents(o.amount) - cents(o.shipping_amount)) / 100 + shipping;
+    const saved = await db.from("orders").update({amount, shipping_amount:shipping, delivery_choice:null})
+      .eq("id",o.id).eq("buyer_id",buyerId).eq("payment_status","awaiting_payment").select("id");
+    if (saved.error || !saved.data?.length) throw new Error("Shipping could not be confirmed. You have not been charged.");
+    o.amount = amount; o.shipping_amount = shipping; o.delivery_choice = null;
+  }
 }

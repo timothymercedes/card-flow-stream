@@ -1,3 +1,4 @@
+import { canPreferRecoveryCard } from "./paymentRecovery";
 import { trustedCommissionRate } from "@/lib/marketplaceCommission";
 import { liveFeeRules } from "@/lib/processingPolicy";
 /**
@@ -479,9 +480,10 @@ export const retryAuctionCharge = createServerFn({ method: "POST" })
       userId: context.userId,
       ...(data.paymentMethodId ? { paymentMethodOverrideId: data.paymentMethodId } : {}),
     });
-    // The card the buyer chose worked (or is with their bank): it becomes the preferred card, so the next win
+    // A successful or accepted charge can make this the preferred card; an unfinished bank challenge cannot.
+    // The next win
     // in this show is not sent to the card that was just refused.
-    if (data.paymentMethodId && result.status !== "failed") {
+    if (data.paymentMethodId && canPreferRecoveryCard(result.status)) {
       try {
         const owned = await supabaseAdmin.from("buyer_payment_methods" as any).select("id,is_default").eq("id", data.paymentMethodId).eq("user_id", context.userId).maybeSingle();
         if (owned.data && !(owned.data as any).is_default) {

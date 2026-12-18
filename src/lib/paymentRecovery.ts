@@ -41,3 +41,8 @@ export function unnamedItemTitle(showTitle: string | null | undefined, round: nu
   const show = String(showTitle ?? "").trim().slice(0, 60);
   return show ? `${show} · Item ${round}` : `Live auction item ${round}`;
 }
+
+/** A pending bank challenge is not proof that the chosen card worked. */
+export function canPreferRecoveryCard(status: string): boolean {
+  return ["paid", "processing", "authorized"].includes(status);
+}

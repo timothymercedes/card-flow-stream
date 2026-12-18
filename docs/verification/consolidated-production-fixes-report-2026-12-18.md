@@ -4,7 +4,7 @@ Environment: preview code only. Nothing published. No real payment, withdrawal, 
 
 ## Checks run
 - Build and type check: pass (23:47 UTC).
-- Automated tests: 3,759 of 3,768 pass; 17 new tests for these rules pass. 6 failures are in the sign-up/recovery email check (not changed by this work); 9 skipped as before.
+- Automated tests (re-run at 23:53 UTC after independent-review fixes): 3,759 passed, 6 failed and 9 skipped, out of 3,774. All 69 focused payment/shipping/consolidated regression checks pass. 6 failures are in the sign-up/recovery email check (not changed by this work); 9 skipped as before.
 - Database rehearsal (private copy, never the live database): auction-win-payment 22 of 22.
 - Pages opened signed out (/, /orders, /cart, /store, /live): no page errors. No signed-in or device check was done.
 
@@ -30,3 +30,12 @@ Until 1 is applied, sellers still get the old "Sold" notice when an auction ends
 ## Not done
 - Seller and host screen wording added here is English only.
 - Readiness tracker unchanged: 11 of 18 categories; this work adds no "fully verified" item.
+
+
+## Independent review follow-up — Dec 18 2026, 23:54 UTC
+Both ranked findings corrected in saved preview code, not deployed:
+- International shipping: each faster-service choice now records the original shipping per order. Changing to standard, submitting without a service, and reopening the delivery choices restore both shipping and total before clearing the service. Existing international choices without an original-price snapshot stop checkout rather than guess. Domestic combined shipping still runs. No real quote, checkout or label was initiated.
+- Preferred card: a retry awaiting bank authentication no longer changes the preferred card. Only paid, authorized or processing results qualify.
+Verification: 69 focused tests passed, including six added regression tests; latest platform build entry at 23:52:54 reports build OK. Full suite at 23:53:02: 3,759 passed / 6 failed / 9 skipped. The six existing email checks remain unresolved; this is not a fully passing suite.
+Review open questions remain release risks, not verified defects: concurrent paid-sale notifications can race between read and insert; simultaneous auction payment attempts using different cards need a charge-lock/late-recovery verification. Neither is counted as verified safe. They need isolated concurrency checks before financial release; any database changes stay with the Owner's release review.
+Physical-device, signed-in, real-bank and real-carrier checks remain pending. No increase to 11/18 readiness. No publication, live database mutation, provider purchase or change to PB-001079.

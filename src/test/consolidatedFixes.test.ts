@@ -1,7 +1,7 @@
 // Rules from the Dec 18 2026 consolidated production fixes, each taken from the Owner's wording.
 import { describe, expect, it } from "vitest";
 import { cardDeclineReason, CARD_DECLINE_FALLBACK } from "@/lib/cardDecline";
-import { cardExpired, distinctCards, timeLeftLabel, unnamedItemTitle, winDisplayTitle } from "@/lib/paymentRecovery";
+import { canPreferRecoveryCard, cardExpired, distinctCards, timeLeftLabel, unnamedItemTitle, winDisplayTitle } from "@/lib/paymentRecovery";
 import { isOverdue, isPaidSaleNotice, needsFulfillment, paidSaleBody, paidSaleLink, paidSaleOrderId, saleSoundAllowed, saleSource } from "@/lib/paidSaleNotice";
 import { sellerSalesSummary } from "@/lib/sellerOrderMoney";
 import { isUnpaidWin, orderFromSource, orderProgress, orderSource, type OrderListRow } from "@/lib/orderList";
@@ -10,6 +10,10 @@ import { buyerServiceRate, liveBuyerService } from "@/lib/shippingMargin";
 const row = (o: Partial<OrderListRow>): OrderListRow => ({ status: "pending", payment_status: "awaiting_payment", ...o } as OrderListRow);
 
 describe("in-show payment recovery", () => {
+  it("never prefers a card before the bank challenge is accepted", () => {
+    for (const status of ["requires_action", "failed"]) expect(canPreferRecoveryCard(status)).toBe(false);
+    for (const status of ["paid", "authorized", "processing"]) expect(canPreferRecoveryCard(status)).toBe(true);
+  });
   it("tells the buyer exactly why the card failed", () => {
     expect(cardDeclineReason({ code: "card_declined", decline_code: "insufficient_funds" })).toMatch(/insufficient funds/i);
     expect(cardDeclineReason({ code: "expired_card" })).toMatch(/expired/i);
