@@ -19,7 +19,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 vi.mock("@/lib/offers.functions", () => ({ expireOffersInternal: async () => { record("expireOffers")(); return { expired: 0 }; } }));
 // Never reach the payment provider from a unit test.
-vi.mock("@/lib/payoutControl.server", () => ({ controlHere: async () => null, runPayoutControlMonitor: async () => ({}) }));
+vi.mock("@/lib/payoutControl.server", () => ({ controlHere: async () => null, runPayoutControlMonitor: async () => ({}), payoutControlEnforcedHere: async () => false }));
 vi.mock("@/lib/stripe-reconcile.server", () => ({ reconcileStripeCharges: async () => { record("stripeReconcile")(); return { checked: 0 }; } }));
 vi.mock("@/lib/shippingMargin.server", () => ({ syncPendingLabelRefunds: async () => { record("labelRefunds")(); return null; } }));
 vi.mock("@/lib/shippoClient.server", () => ({ getShippoRefund: async () => { record("shippo")(); return null; } }));
