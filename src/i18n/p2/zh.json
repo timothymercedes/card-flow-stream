@@ -3274,5 +3274,8 @@
   "No company or website needed. We fill in your name, email, address and your PullBid Live store page for you.": "无需公司或网站。我们会为您填写姓名、邮箱、地址和您的 PullBid Live 店铺页面。",
   "As a registered business": "以注册企业身份",
   "Choose this only if you have a registered company. Stripe will ask for its details.": "仅当您拥有注册公司时才选择此项。Stripe 会要求提供公司信息。",
-  "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "Stripe 仍会要求只有它才能核实的信息：出生日期、税号、必要时的身份证件和银行账户。"
+  "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "Stripe 仍会要求只有它才能核实的信息：出生日期、税号、必要时的身份证件和银行账户。",
+  "Real payments are not open yet. No charge was made.": "真实付款尚未开放。未产生任何扣款。",
+  "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.": "此已接受的报价未在 30 分钟内付款，因此已过期。您未被扣款。",
+  "Production testing is switched off. No charge was made.": "生产测试已关闭。未产生任何扣款。"
 }

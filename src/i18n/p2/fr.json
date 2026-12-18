@@ -2916,5 +2916,8 @@
   "No company or website needed. We fill in your name, email, address and your PullBid Live store page for you.": "Aucune société ni site web requis. Nous remplissons pour vous votre nom, votre e-mail, votre adresse et la page de votre boutique PullBid Live.",
   "As a registered business": "En tant qu'entreprise enregistrée",
   "Choose this only if you have a registered company. Stripe will ask for its details.": "Choisissez ceci uniquement si vous avez une société enregistrée. Stripe demandera ses informations.",
-  "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "Stripe demande toujours ce que lui seul peut vérifier : votre date de naissance, votre numéro fiscal, une pièce d'identité si nécessaire et votre compte bancaire."
+  "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "Stripe demande toujours ce que lui seul peut vérifier : votre date de naissance, votre numéro fiscal, une pièce d'identité si nécessaire et votre compte bancaire.",
+  "Real payments are not open yet. No charge was made.": "Les paiements réels ne sont pas encore ouverts. Aucun montant n'a été débité.",
+  "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.": "Cette offre acceptée n'a pas été payée dans les 30 minutes ; elle a donc expiré. Vous n'avez pas été débité.",
+  "Production testing is switched off. No charge was made.": "Les tests en production sont désactivés. Aucun montant n'a été débité."
 }
