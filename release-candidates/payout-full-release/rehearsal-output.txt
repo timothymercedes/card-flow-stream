@@ -27,12 +27,12 @@ ok  after the next delivery the share is still 100%
 ok  a member cannot reset a seller's standing
 ok  an Admin without the personal code unlocked cannot reset it
 ok  an Admin reset returns the seller to the full share and records it
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:46: NOTICE:  policy "Sellers read own payout reductions" for relation "public.seller_payout_restrictions" does not exist, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:48: NOTICE:  policy "Staff read payout reductions" for relation "public.seller_payout_restrictions" does not exist, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:51: NOTICE:  policy "Sellers read own exclusions" for relation "public.seller_risk_exclusions" does not exist, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:53: NOTICE:  policy "Staff read exclusions" for relation "public.seller_risk_exclusions" does not exist, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:74: NOTICE:  trigger "seller_payout_restrictions_guard" for relation "public.seller_payout_restrictions" does not exist, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:76: NOTICE:  trigger "seller_risk_exclusions_guard" for relation "public.seller_risk_exclusions" does not exist, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:46: NOTICE:  policy "Sellers read own payout reductions" for relation "public.seller_payout_restrictions" does not exist, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:48: NOTICE:  policy "Staff read payout reductions" for relation "public.seller_payout_restrictions" does not exist, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:51: NOTICE:  policy "Sellers read own exclusions" for relation "public.seller_risk_exclusions" does not exist, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:53: NOTICE:  policy "Staff read exclusions" for relation "public.seller_risk_exclusions" does not exist, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:74: NOTICE:  trigger "seller_payout_restrictions_guard" for relation "public.seller_payout_restrictions" does not exist, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:76: NOTICE:  trigger "seller_risk_exclusions_guard" for relation "public.seller_risk_exclusions" does not exist, skipping
 ok  applying the change gave the already reduced seller a record naming late shipments
 ok  and one notice with the share, the reason, the automatic return and the appeal
 ok  four refunded orders in twenty (20%) reduce the share to 10%
@@ -78,12 +78,19 @@ ok  when notices are down the payout step still completes
 ok  and the record is still written
 info  reduced seller: 5340 cents available of 17820 delivered
 ok  a reduced seller is offered 30% of each delivered sale
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:21: NOTICE:  relation "seller_payout_restrictions" already exists, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:22: NOTICE:  relation "seller_payout_restrictions_one_open" already exists, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:23: NOTICE:  relation "seller_payout_restrictions_seller" already exists, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:37: NOTICE:  relation "seller_risk_exclusions" already exists, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:38: NOTICE:  relation "seller_risk_exclusions_one_active" already exists, skipping
-psql:/tmp/tmp.ZthLbCbd0t/restrictions.sql:39: NOTICE:  relation "seller_risk_exclusions_seller" already exists, skipping
+ok  a seller above 25% refunds is still frozen even when the packages were lost by the carrier (freeze unchanged)
+ok  but those lost packages open no reduction record
+ok  three approved shipping insurance claims reduce the share to 10%
+ok  once an Admin records one claim as the carrier's fault, 100% returns
+ok  the seller appealed at 30% and has since dropped to 10%
+ok  approving that appeal lifts the 10% now in force and returns the seller to 100%
+ok  approving an appeal on a reduction that already ended by itself changes nothing and raises no error
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:21: NOTICE:  relation "seller_payout_restrictions" already exists, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:22: NOTICE:  relation "seller_payout_restrictions_one_open" already exists, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:23: NOTICE:  relation "seller_payout_restrictions_seller" already exists, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:37: NOTICE:  relation "seller_risk_exclusions" already exists, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:38: NOTICE:  relation "seller_risk_exclusions_one_active" already exists, skipping
+psql:/tmp/tmp.qOz6sTherY/restrictions.sql:39: NOTICE:  relation "seller_risk_exclusions_seller" already exists, skipping
 ok  applying the change a second time changes nothing
 ok  permissions on the replaced steps are unchanged (replaced in place)
 ok  switching the protection records off keeps every reduction, exclusion and appeal record
@@ -91,4 +98,4 @@ ok  undo keeps every order and what was already withdrawn
 ok  undo restores the earlier steps exactly (hashes)
 ok  after undo a seller with 60 deliveries is back at 30%
 ok  after undo a new seller is offered 10% of the sale not yet withdrawn ($0.89) and nothing is taken back
-ALL PASS: 80 checks
+ALL PASS: 87 checks

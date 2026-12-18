@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { SELLER_AGREEMENT_VERSION } from "@/lib/legal";
+import { sellerAgreementState, type SellerAgreementState } from "@/lib/legal";
 import { useTutorialMode } from "@/lib/tutorialMode";
 
 /**
@@ -15,6 +15,7 @@ export function useSellerAgreementStatus() {
   const [checking, setChecking] = useState(true);
   const [needsAcceptance, setNeedsAcceptance] = useState(false);
   const [isSellerOrHost, setIsSellerOrHost] = useState(false);
+  const [state, setState] = useState<SellerAgreementState>("not_seller");
 
   const refresh = useCallback(async () => {
     if (tutorial) {
@@ -36,18 +37,10 @@ export function useSellerAgreementStatus() {
       .eq("id", user.id)
       .maybeSingle();
 
-    const p = data as any;
-    const sellerOrHost =
-      !!p && (p.is_seller === true || ["approved", "pending"].includes(p.seller_status));
-    setIsSellerOrHost(sellerOrHost);
-
-    if (!sellerOrHost) {
-      setNeedsAcceptance(false);
-    } else {
-      const versionOk = p.seller_agreement_version === SELLER_AGREEMENT_VERSION;
-      const reviewRequired = p.seller_agreement_review_required === true;
-      setNeedsAcceptance(!versionOk || reviewRequired);
-    }
+    const st = sellerAgreementState(data as any);
+    setState(st);
+    setIsSellerOrHost(st !== "not_seller");
+    setNeedsAcceptance(st === "first_time" || st === "update");
     setChecking(false);
   }, [user, tutorial]);
 
@@ -56,5 +49,5 @@ export function useSellerAgreementStatus() {
     refresh();
   }, [loading, refresh]);
 
-  return { loading: loading || checking, needsAcceptance, isSellerOrHost, refresh };
+  return { loading: loading || checking, needsAcceptance, isSellerOrHost, state, refresh };
 }

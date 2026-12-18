@@ -15,6 +15,7 @@ import { startRegistration } from "@simplewebauthn/browser";
 import { startPasskeyRegistration, finishPasskeyRegistration } from "@/lib/passkeys.functions";
 import { ensurePushSubscribed, disablePush, pushSupported } from "@/lib/push";
 import { AgreementModal } from "@/components/AgreementModal";
+import { SELLER_AGREEMENT_VERSION } from "@/lib/legal";
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
 import { SellerReviewsPanel } from "@/components/SellerReviewsPanel";
 import { SellerTrustBadges } from "@/components/SellerTrustBadges";
@@ -124,7 +125,7 @@ function AccountProfile() {
     setAcceptingAgreement(true);
     const { error } = await (supabase.rpc as any)("accept_legal_document", {
       _document_type: "seller_agreement",
-      _version: "1.0",
+      _version: SELLER_AGREEMENT_VERSION,
       _user_agent: navigator.userAgent.slice(0, 200),
     });
     setAcceptingAgreement(false);
@@ -218,7 +219,7 @@ function AccountProfile() {
     if (!p?.address_line1) return toast.error("Add your mailing address first");
     const { error: agreementError } = await (supabase.rpc as any)("accept_legal_document", {
       _document_type: "seller_agreement",
-      _version: "1.0",
+      _version: SELLER_AGREEMENT_VERSION,
       _user_agent: navigator.userAgent.slice(0, 200),
     });
     if (agreementError) return toast.error(agreementError.message);

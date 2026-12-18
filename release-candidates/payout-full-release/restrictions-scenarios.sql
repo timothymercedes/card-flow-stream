@@ -94,3 +94,27 @@ SELECT t.ok((SELECT count(*) FROM public.seller_payout_restrictions WHERE seller
 RESET test.notices_down;
 DO $$ BEGIN RAISE NOTICE 'info  reduced seller: % cents available of % delivered', public.seller_payout_breakdown(t.s(9))->>'available_cents', 20 * 891; END $$;
 SELECT t.ok((public.seller_payout_breakdown(t.s(9))->>'available_cents')::int BETWEEN 20 * 267 AND 20 * 268, 'a reduced seller is offered 30% of each delivered sale');
+
+-- Review corrections.
+-- The freeze still counts every refund, including ones left out of the reduction.
+SELECT t.recent(10, 20); SELECT t.mark(10, 6, 'refund'); UPDATE public.orders SET lost_marked_at = now() WHERE seller_id = t.s(10) AND refunded_amount > 0;
+SELECT t.pct(10);
+SELECT t.ok((SELECT frozen FROM public.seller_trust WHERE user_id = t.s(10)) AND (SELECT count(*) FROM public.fraud_flags WHERE user_id = t.s(10) AND flag_type = 'auto_freeze_payouts') = 1, 'a seller above 25% refunds is still frozen even when the packages were lost by the carrier (freeze unchanged)');
+SELECT t.ok((SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(10)) = 0, 'but those lost packages open no reduction record');
+-- Insurance claims can be recorded as outside the seller's control.
+SELECT t.recent(11, 20);
+INSERT INTO public.insurance_claims(order_id, status) SELECT id, 'approved' FROM public.orders WHERE seller_id = t.s(11) ORDER BY id LIMIT 3;
+SELECT t.ok(t.pct(11) = 10, 'three approved shipping insurance claims reduce the share to 10%');
+SET test.role = 'authenticated'; SET test.uid = '00000000-0000-4000-9000-000000000090'; SET test.unlocked = 'yes';
+SELECT public.exclude_order_from_seller_risk((SELECT order_id FROM public.insurance_claims c JOIN public.orders o ON o.id = c.order_id WHERE o.seller_id = t.s(11) ORDER BY c.id LIMIT 1), 'insurance', 'Carrier confirmed the loss in its own facility');
+RESET test.unlocked; RESET test.uid; RESET test.role;
+SELECT t.ok((SELECT instant_release_pct FROM public.seller_trust WHERE user_id = t.s(11)) = 100, 'once an Admin records one claim as the carrier''s fault, 100% returns');
+-- An appeal filed against a level that was replaced still lifts the level in force.
+SELECT t.recent(12, 20); SELECT t.mark(12, 4, 'late'); SELECT t.pct(12);
+CREATE TEMP TABLE r12 AS SELECT id FROM public.seller_payout_restrictions WHERE seller_id = t.s(12) AND ended_at IS NULL;
+SELECT t.mark(12, 3, 'late'); SELECT t.pct(12);
+SELECT t.ok((SELECT instant_release_pct FROM public.seller_trust WHERE user_id = t.s(12)) = 10 AND (SELECT ended_at IS NOT NULL FROM public.seller_payout_restrictions WHERE id = (SELECT id FROM r12)), 'the seller appealed at 30% and has since dropped to 10%');
+SELECT public.lift_payout_restriction((SELECT id FROM r12), t.s(12), t.s(90), 'Appeal accepted');
+SELECT t.ok((SELECT instant_release_pct FROM public.seller_trust WHERE user_id = t.s(12)) = 100 AND (SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(12) AND end_reason = 'appeal_approved' AND pct = 10) = 1, 'approving that appeal lifts the 10% now in force and returns the seller to 100%');
+SELECT public.lift_payout_restriction((SELECT id FROM public.seller_payout_restrictions WHERE seller_id = t.s(1) LIMIT 1), t.s(1), t.s(90), 'Already resolved');
+SELECT t.ok((SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(1) AND end_reason = 'appeal_approved') = 0, 'approving an appeal on a reduction that already ended by itself changes nothing and raises no error');

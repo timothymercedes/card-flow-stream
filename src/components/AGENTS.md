@@ -155,3 +155,4 @@
 - Show categories are picked only through LiveCategorySelect and src/lib/liveCategories.ts; a seller's own category is stored in tcg_tags as custom:<parent>/<Name> beside its parent key and re-checked on every read, so discovery filters keep working without a schema change.
 
 - A member's activity dot is drawn only by ActivityDot/WithActivity, which read the one shared store (src/lib/memberActivityStore.ts: one batched request, private live-update channels, colours changed by a local timer); no screen asks for status itself or draws its own dot, so privacy and cost stay in one place.
+- SellerAgreementGate decides only through sellerAgreementState (src/lib/legal.ts): selling pages use the covering mode, while Sales & Wallet uses mode="notice" so orders, withdrawals and support are never blocked by a pending acceptance (Owner rule, Dec 18 2026).

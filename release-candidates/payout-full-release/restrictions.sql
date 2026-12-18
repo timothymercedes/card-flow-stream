@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS public.seller_risk_exclusions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id uuid NOT NULL,
   seller_id uuid NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('refund','dispute','late')),
+  kind text NOT NULL CHECK (kind IN ('refund','dispute','late','insurance')),
   reason text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 10 AND 1000),
   recorded_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -111,6 +111,8 @@ DECLARE
   _tier public.seller_trust_tier; _instant INTEGER; _fraud_cap INTEGER := 100;
   _auto_freeze BOOLEAN := false; _row public.seller_trust;
   _reasons text[] := '{}'; _open public.seller_payout_restrictions; _metrics jsonb;
+  -- The freeze keeps counting every refund, dispute and claim, exactly as before.
+  _all_refunds INTEGER; _all_disputes INTEGER; _all_claims INTEGER; _all_refund_rate NUMERIC := 0; _all_dispute_rate NUMERIC := 0;
 BEGIN
   SELECT COUNT(*) INTO _delivered
   FROM public.orders o
@@ -143,6 +145,12 @@ BEGIN
     SELECT COUNT(*) INTO _late FROM public.orders WHERE seller_id = _user_id AND is_late_shipment = true
       AND created_at > now() - interval '90 days'
       AND NOT public.seller_risk_excluded(id, 'late');
+    SELECT COUNT(*) INTO _all_refunds FROM public.orders WHERE seller_id = _user_id AND payment_status = 'paid'
+      AND COALESCE(refunded_amount,0) > 0 AND created_at > now() - interval '90 days';
+    SELECT COUNT(*) INTO _all_disputes FROM public.disputes d JOIN public.orders o ON o.id = d.order_id
+      WHERE o.seller_id = _user_id AND d.created_at > now() - interval '90 days';
+    _all_refund_rate := _all_refunds::numeric / _total_recent;
+    _all_dispute_rate := _all_disputes::numeric / _total_recent;
     _refund_rate := _refunds::numeric / _total_recent;
     _dispute_rate := _disputes::numeric / _total_recent;
     _late_rate := _late::numeric / _total_recent;
@@ -151,8 +159,12 @@ BEGIN
     AND shipping_status = 'label_created' AND first_scan_at IS NULL AND label_purchased_at < now() - interval '5 days';
   SELECT COUNT(*) INTO _insurance_claims FROM public.insurance_claims c JOIN public.orders o ON o.id = c.order_id
     WHERE o.seller_id = _user_id AND c.status IN ('approved','paid') AND c.created_at > now() - interval '90 days';
+  _all_claims := _insurance_claims;
+  SELECT COUNT(*) INTO _insurance_claims FROM public.insurance_claims c JOIN public.orders o ON o.id = c.order_id
+    WHERE o.seller_id = _user_id AND c.status IN ('approved','paid') AND c.created_at > now() - interval '90 days'
+      AND NOT public.seller_risk_excluded(o.id, 'insurance');
 
-  IF _refund_rate > 0.25 OR _dispute_rate > 0.10 OR _insurance_claims >= 5 THEN _auto_freeze := true; END IF;
+  IF _all_refund_rate > 0.25 OR _all_dispute_rate > 0.10 OR _all_claims >= 5 THEN _auto_freeze := true; END IF;
   IF _refund_rate > 0.15 OR _dispute_rate > 0.05 OR _late_rate > 0.30 OR _unscanned >= 3 OR _insurance_claims >= 3 THEN
     _fraud_cap := 10;
   ELSIF _late_rate > 0.15 OR _unscanned >= 1 THEN
@@ -217,8 +229,8 @@ BEGIN
   IF _auto_freeze THEN
     INSERT INTO public.fraud_flags (user_id, flag_type, severity, auto_action, details)
     SELECT _user_id, 'auto_freeze_payouts', 'high', 'freeze_payouts',
-      jsonb_build_object('refund_rate', _refund_rate, 'dispute_rate', _dispute_rate,
-        'insurance_claims_90d', _insurance_claims, 'late_rate', _late_rate, 'unscanned_labels', _unscanned)
+      jsonb_build_object('refund_rate', _all_refund_rate, 'dispute_rate', _all_dispute_rate,
+        'insurance_claims_90d', _all_claims, 'late_rate', _late_rate, 'unscanned_labels', _unscanned)
     WHERE NOT EXISTS (SELECT 1 FROM public.fraud_flags WHERE user_id = _user_id
       AND flag_type = 'auto_freeze_payouts' AND resolved_at IS NULL);
   END IF;
@@ -265,10 +277,14 @@ BEGIN
   SELECT * INTO _r FROM public.seller_payout_restrictions WHERE id = _restriction FOR UPDATE;
   IF _r.id IS NULL OR _r.seller_id IS DISTINCT FROM _seller THEN RAISE EXCEPTION 'Reduction not found for this seller'; END IF;
   IF _r.seller_id = _staff THEN RAISE EXCEPTION 'A different staff member must review your appeal' USING ERRCODE = '42501'; END IF;
-  IF _r.ended_at IS NOT NULL THEN RETURN; END IF;
+  -- The appealed record may have been replaced by a different level since the appeal was filed: lift the one in force.
+  IF _r.ended_at IS NOT NULL THEN
+    SELECT * INTO _r FROM public.seller_payout_restrictions WHERE seller_id = _seller AND ended_at IS NULL FOR UPDATE;
+    IF _r.id IS NULL THEN RETURN; END IF;
+  END IF;
   IF char_length(btrim(COALESCE(_note, ''))) < 5 THEN RAISE EXCEPTION 'A decision note is required'; END IF;
   UPDATE public.seller_payout_restrictions SET ended_at = now(), end_reason = 'appeal_approved', ended_by = _staff, end_note = btrim(_note),
-         relief_until = now() + interval '30 days' WHERE id = _restriction;
+         relief_until = now() + interval '30 days' WHERE id = _r.id;
   PERFORM public.recalc_seller_trust(_r.seller_id);
 END $function$;
 REVOKE ALL ON FUNCTION public.lift_payout_restriction(uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated;

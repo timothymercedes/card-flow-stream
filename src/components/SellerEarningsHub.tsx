@@ -418,6 +418,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials" }: { order
           onHoldCents={serverPayable.on_hold_cents}
           releasePct={serverPayable.instant_pct}
           fullRelease={serverPayable.full_release === true}
+          adjusted={serverPayable.frozen === true || trust?.manual_override_pct != null}
           deliveries={serverPayable.completed_deliveries}
           countdowns={serverPayable.countdowns}
           holds={serverPayable.holds}

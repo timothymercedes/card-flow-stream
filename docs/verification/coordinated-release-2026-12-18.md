@@ -44,3 +44,9 @@ Owner rules received 03:23 UTC. Environment: throwaway local database and Lovabl
 
 Rehearsal total: 80 checks pass (`release-candidates/payout-full-release/run.sh`).
 Not verified: the Appeals and oversight screens with real records (the records do not exist in the shared database yet); notices on a real device.
+
+## Addendum, Dec 18 2026 03:45 UTC: review corrections and seller agreements 1.1
+
+- Payout protection rehearsal after the second review: 87 checks pass (appeal on a replaced level lifts the level in force; the freeze still counts every refund, dispute and claim; insurance claims can be recorded as outside the seller's control).
+- Seller agreements 1.1: unit tests 5 of 5; database step rehearsal 12 checks; on screen at 420 px signed in as the Owner's seller account (version 1.0 on record): the bulk selling page shows the updated agreement with the five-point payout summary and both full-agreement links, Sales & Wallet stays usable with a notice, and the agreement opens and closes from that notice. Acceptance itself was not pressed, so no record was written.
+- Not verified: the Sell and New listing pages show their payout-setup step first in preview, so the agreement step was not reached there.

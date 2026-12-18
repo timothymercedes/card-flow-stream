@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getPayoutReductionsFn } from "@/lib/trustSafety.functions";
 
 type Overview = Awaited<ReturnType<typeof getPayoutReductionsFn>>;
-const KINDS = [{ id: "refund", label: "Refund" }, { id: "dispute", label: "Dispute" }, { id: "late", label: "Late shipment" }] as const;
+const KINDS = [{ id: "refund", label: "Refund" }, { id: "dispute", label: "Dispute" }, { id: "late", label: "Late shipment" }, { id: "insurance", label: "Shipping insurance claim" }] as const;
 const ENDED: Record<string, string> = { resolved: "Ended by itself: the reasons no longer apply", level_changed: "Replaced by a different level", appeal_approved: "Ended by an approved appeal" };
 const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,7 +53,7 @@ export function PayoutReductionsPanel() {
 
       <div className="mt-3 rounded-lg bg-muted/40 p-2">
         <p className="text-xs font-bold">Record an order as outside the seller's control</p>
-        <p className="mb-2 text-[11px] text-muted-foreground">That order's refund, dispute or late shipment is then not counted against the seller, and their share is rechecked at once.</p>
+        <p className="mb-2 text-[11px] text-muted-foreground">That order's refund, dispute, late shipment or insurance claim is then not counted against the seller, and their share is rechecked at once.</p>
         <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_auto]">
           <label className="min-w-0 text-[11px] font-semibold">Order ID
             <input value={orderId} onChange={(e) => setOrderId(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-1.5 text-xs font-normal" placeholder="00000000-0000-0000-0000-000000000000" />

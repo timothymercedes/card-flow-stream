@@ -4,107 +4,115 @@ import { ShieldCheck, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/legal";
+import { DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { useSellerAgreementStatus } from "@/hooks/useSellerAgreementStatus";
 import { useTutorialMode } from "@/lib/tutorialMode";
 
 /**
- * Blocks seller / host features (sell, payouts, go live, hosting, Flex)
- * until the user accepts the latest Seller / Host Agreement.
- * Renders nothing for buyers / unverified users.
+ * Sellers accept each version of the Seller Agreement and the Seller & Host Agreement once.
+ * "block" (default) covers selling pages (sell, list, go live) until accepted.
+ * "notice" never covers the page: orders, withdrawals and support stay usable while acceptance is pending.
+ * Renders nothing extra for buyers.
  */
-export function SellerAgreementGate({ children }: { children: React.ReactNode }) {
-  const { loading, needsAcceptance, isSellerOrHost, refresh } = useSellerAgreementStatus();
+export function SellerAgreementGate({ children, mode = "block" }: { children: React.ReactNode; mode?: "block" | "notice" }) {
+  useTxLanguage();
+  const { loading, needsAcceptance, isSellerOrHost, state, refresh } = useSellerAgreementStatus();
   const tutorial = useTutorialMode();
   const [agree, setAgree] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
 
   if (tutorial) return <>{children}</>;
-  if (loading) return null;
+  if (loading) return mode === "notice" ? <>{children}</> : null;
   if (!isSellerOrHost || !needsAcceptance) return <>{children}</>;
+  const update = state === "update";
 
   async function accept() {
     setSaving(true);
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 200) : null;
-    const { error } = await (supabase.rpc as any)("accept_seller_agreement", {
-      _version: SELLER_AGREEMENT_VERSION,
-      _user_agent: ua,
-    });
-    if (error) {
-      toast.error("Couldn't save agreement. Please try again.");
+    // The host agreement record first: the seller is cleared only once both are on record. Both are safe to repeat.
+    const host = await (supabase.rpc as any)("accept_legal_document", { _document_type: "seller_host_agreement", _version: SELLER_AGREEMENT_VERSION, _user_agent: ua });
+    const seller = host.error ? host : await (supabase.rpc as any)("accept_seller_agreement", { _version: SELLER_AGREEMENT_VERSION, _user_agent: ua });
+    if (seller.error) {
+      toast.error(tx("Couldn't save your acceptance. Please try again."));
       setSaving(false);
       return;
     }
     await refresh();
-    toast.success("Thanks — you're cleared to host & sell.");
+    toast.success(tx("Agreement accepted. You're cleared to sell."));
     setSaving(false);
+    setOpen(false);
   }
 
-  return (
-    <div className="fixed inset-0 z-[290] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="flex w-full max-w-lg flex-col rounded-2xl bg-card border border-border shadow-2xl max-h-[95dvh]">
-        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+  const dialog = (
+    <div className="fixed inset-0 z-[290] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="seller-agreement-title" data-testid="seller-agreement-gate">
+      <div className="flex max-h-[95dvh] w-full max-w-lg flex-col rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b border-border px-5 py-4">
           <div className="grid h-10 w-10 place-content-center rounded-full bg-primary/15 text-primary">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold">Seller & Live Host Agreement</h2>
+            <h2 id="seller-agreement-title" className="text-base font-bold">{tx(update ? "Updated Seller Agreement" : "Seller & Live Host Agreement")}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Required before selling, going live, hosting auctions, or receiving payouts.
+              {tx(update ? "Please accept the updated agreements before your next sale. You only need to do this once for this version." : "Required before selling, going live or hosting auctions.")}
             </p>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 text-sm">
-          <p className="text-muted-foreground">
-            Please review and accept the Seller & Live Host Agreement. This covers shipping,
-            prohibited items & counterfeits, scam/fraud rules, livestream conduct,
-            AI moderation & recording disclosure, payouts, chargebacks, and suspension policy.
-          </p>
+          <h3 className="text-sm font-bold">{tx("What changed in payouts")}</h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] text-muted-foreground" data-testid="payout-policy-summary">
+            <li>{tx("You can withdraw 100% of your eligible earnings from an order {{hours}} hours after the carrier confirms delivery, whatever your experience or sales volume.", { hours: DELIVERY_RELEASE_HOURS })}</li>
+            <li>{tx("The 10%, 30%, 70% and 95% payout levels and the reserved 5% no longer apply.")}</li>
+            <li>{tx("Your share can be reduced to 30% or 10% only for a time, for documented excessive refunds, disputes, late shipments or fraud indicators. Orders outside your control are not counted.")}</li>
+            <li>{tx("You are told the reason, you can appeal, and 100% returns automatically.")}</li>
+            <li>{tx("Holds on individual orders for disputes or reviews, and payment provider restrictions, still apply.")}</li>
+          </ul>
+          {update && <p className="mt-3 rounded-lg bg-muted/40 p-2 text-xs">{tx("You don't need to reapply or verify your identity again. Your orders, withdrawals and support stay available while you decide.")}</p>}
 
-          <div className="mt-3">
-            <Link
-              to="/legal/seller-host-agreement"
-              target="_blank"
-              className="inline-block rounded-full border border-border px-3 py-1.5 text-xs text-primary underline"
-            >
-              Read the full Seller & Host Agreement →
-            </Link>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to="/legal/seller-agreement" target="_blank" className="rounded-full border border-border px-3 py-1.5 text-xs text-primary underline">{tx("Read the full Seller Agreement")}</Link>
+            <Link to="/legal/seller-host-agreement" target="_blank" className="rounded-full border border-border px-3 py-1.5 text-xs text-primary underline">{tx("Read the full Seller & Host Agreement")}</Link>
           </div>
 
           <label className="mt-4 flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-primary"
-              checked={agree}
-              onChange={(e) => setAgree(e.target.checked)}
-            />
-            <span className="text-sm">
-              I have read and agree to the{" "}
-              <Link to="/legal/seller-host-agreement" target="_blank" className="text-primary underline">
-                Seller & Host Agreement
-              </Link>
-              , including livestream conduct rules, AI moderation & recording, and payout/dispute policies.
-            </span>
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            <span className="text-sm">{tx("I have read and agree to the Seller Agreement and the Seller & Host Agreement (version {{version}}).", { version: SELLER_AGREEMENT_VERSION })}</span>
           </label>
         </div>
 
         <div className="space-y-2 border-t border-border px-5 py-4">
-          <button
-            disabled={!agree || saving}
-            onClick={accept}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50"
-          >
+          <button disabled={!agree || saving} onClick={accept} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
             <CheckCircle2 className="h-4 w-4" />
-            {saving ? "Saving…" : "Accept & Continue"}
+            {saving ? "…" : tx("Accept & Continue")}
           </button>
-          <Link
-            to="/"
-            className="block w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted"
-          >
-            Not now — back to home
-          </Link>
+          {mode === "notice" ? (
+            <button onClick={() => setOpen(false)} className="block w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Close")}</button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Link to="/orders" className="rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("My orders")}</Link>
+              <Link to="/payouts" className="rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Sales & Wallet")}</Link>
+              <Link to="/support" className="rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Support")}</Link>
+              <Link to="/" className="rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Not now")}</Link>
+            </div>
+          )}
         </div>
       </div>
     </div>
+  );
+
+  if (mode === "block") return dialog;
+  return (
+    <>
+      <div className="mx-auto mt-4 w-full max-w-5xl px-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl bg-primary/10 p-3 ring-1 ring-primary/30" data-testid="seller-agreement-notice">
+          <p className="min-w-0 text-xs">{tx("The Seller Agreement was updated. Accept it before your next sale. Your orders and withdrawals are not affected.")}</p>
+          <button onClick={() => setOpen(true)} className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">{tx("Review and accept")}</button>
+        </div>
+      </div>
+      {children}
+      {open && dialog}
+    </>
   );
 }
