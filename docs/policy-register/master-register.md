@@ -191,3 +191,15 @@ Unchanged: business **11/18 (61.1%)**, technical **67/79 (84.8%)**. Express feat
 | Previous rule | Stripe paid sellers automatically each day (rlav, 7npx) | Kept until the publish |
 | Tax Center | All 56 states "Unknown": payments for shipped purchases stop until the Owner records each state | Owner action |
 Evidence: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 2.
+
+
+## 12. Seller-account notices and payout control in force — Dec 18 2026 14:01 UTC
+| Item | Rule | Status |
+|---|---|---|
+| Seller-account notice destination | Connected accounts, API version 2025-02-24.acacia, five events, verified with `STRIPE_WEBHOOK_SECRET` | In force; real signed notice accepted, bad signatures refused |
+| Payout schedule of seller accounts | On request, set automatically; the Owner never sets it by hand | In force since the Owner's publish |
+| 0mnJ, 7npx | On request | Confirmed (7npx changed automatically 14:01 UTC) |
+| rlav | On request | NOT yet: still daily; code correction waits on the next publish |
+| Previous rule | A paid payout could be read as "on its way" and block the change | Corrected in code Dec 18 2026 |
+| Withdrawal sender | Off until separately approved | Unchanged |
+Evidence: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 3.

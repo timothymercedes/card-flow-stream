@@ -693,7 +693,8 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 ## Consolidated financial launch assignment — Dec 18 2026 13:45 UTC
 - [x] Safety checks for on-request payouts passed (ownership confirmed, $0 balances, no unexpected payouts, Owner's Express settings); 224/224 focused tests; outsiders refused; basic security scan clean.
 - [x] `SELLER_PAYOUT_CONTROL_RELEASED` stored as "true". Not in force until the Owner publishes; no Stripe account changed.
-- [ ] After publish: read back rlav and 7npx on request; first automatic hourly run seen.
+- [x] After publish (14:01 UTC): payout control in force; 7npx on request; real signed seller notice accepted, bad signatures refused.
+- [ ] rlav still daily: "payout on its way" check corrected in code (16 of 16 tests); needs the Owner's next publish, then read back. First unattended hourly run not yet seen.
 - [ ] Seller-account notice destination and its signing secret (Owner, in Stripe and Project Settings).
 - [ ] Withdrawal sender: off, unscheduled; separate approval. First real withdrawal followed to the bank.
 - [ ] $9.50: Owner presses "Record as not sent" on Withdrawal monitoring.

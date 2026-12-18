@@ -14,7 +14,7 @@ export interface ControlProvider {
     update(id: string, params: typeof MANUAL_SCHEDULE): Promise<ControlAccount>;
   };
   balance: { retrieve(params: Record<string, never>, opts: { stripeAccount: string }): Promise<{ available?: Money; pending?: Money }> };
-  payouts: { list(params: { limit: number; created?: { gte: number }; status?: "pending" | "in_transit" }, opts: { stripeAccount: string }): Promise<{ data: SeenPayout[] }> };
+  payouts: { list(params: { limit: number; created?: { gte: number } }, opts: { stripeAccount: string }): Promise<{ data: SeenPayout[] }> };
 }
 type Rpc = { data: unknown; error: { message: string } | null };
 export interface ControlDb {
@@ -104,12 +104,14 @@ export function needsOnRequest(account: ControlAccount, linkedSellerId: string |
   return a.platformCanSetSchedule && a.ownerMatches && a.interval !== "manual";
 }
 
-/** True while the provider has a bank payout for this account that has not arrived yet, however old. */
+/**
+ * True while the provider has a bank payout for this account that has not arrived yet. Decided from each payout's own
+ * status, never from a status filter: the provider ignores a filter value it does not know ("in_transit") and answers
+ * with every payout, which made an old paid payout look like one still on its way.
+ */
 export async function bankPayoutOnItsWay(deps: ControlDeps, accountId: string): Promise<boolean> {
-  for (const status of ["pending", "in_transit"] as const) {
-    if ((await deps.provider.payouts.list({ limit: 1, status }, { stripeAccount: accountId })).data.length > 0) return true;
-  }
-  return false;
+  const recent = await deps.provider.payouts.list({ limit: 100 }, { stripeAccount: accountId });
+  return recent.data.some((p) => p.status === "pending" || p.status === "in_transit");
 }
 
 /** After a provider notice: record the account, and once payout control is released put it back on request if it drifted. */

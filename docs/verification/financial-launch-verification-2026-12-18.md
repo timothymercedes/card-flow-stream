@@ -214,3 +214,41 @@ sender, changes to financial records, dispute settings, tax certification, publi
 ### D. Readiness (unchanged)
 11 of 18 systems (61.1%), 67 of 79 checks (84.8%). On-request payouts move the failed check "Seller earnings rules
 control what reaches a seller's bank" only after the publish and a read-back showing rlav and 7npx on request.
+
+
+## Addendum 3 — after the Owner's publish (Dec 18 2026, 14:00–14:10 UTC)
+
+### A. Owner actions confirmed
+Seller-account destination created (Connected accounts, Snapshot, API version 2025-02-24.acacia, five events:
+account.updated, payout.paid, payout.failed, payout.canceled, payout.updated), its signing secret stored as
+`STRIPE_WEBHOOK_SECRET`, site published.
+
+### B. Evidence read on the published site
+| Check | Result | Evidence |
+|---|---|---|
+| Unsigned / wrongly signed seller notice | Refused | 400 at 13:59:53 and 13:59:59 UTC ("Invalid webhook") |
+| Real signed seller notice with the new secret | **Accepted** | Stripe's account.updated for 7npx answered 200 at 14:01:05 UTC; recorded once in processed_webhook_events at 14:01:07; account row source "notice" |
+| Payout control in force | **Yes** | The payout check answered monitor "on", mode "live", setToOnRequest 1 at 14:01 UTC |
+| 0mnJ | On request, controlled | Unchanged |
+| 7npx | **Daily -> on request, controlled** | Events 4 "schedule_set" (daily -> manual) and 5 "restored", 14:01:05 UTC; balance $0.00 |
+| rlav | **Still daily** | Skipped as "bank payout on its way" in error (see C) |
+| Hourly schedule | Job 39 active, minute 12 | The 14:01 run was started by this verification with the scheduler credential; the first unattended run (14:12) NOT yet seen |
+| New seller accounts | Created on request while payout control is in force | Code path and tests; no new real seller account has been created since the publish, so NOT seen on a real account |
+
+The 14:01 run was a verification call to the same address the schedule calls; it made the one change the Owner
+authorized (7npx to on request). No payout, payment or financial record was touched. Withdrawal sender still off.
+
+### C. Fault found and corrected in code (waits on the next publish)
+The check "is a bank payout on its way" asked Stripe for payouts with status "in_transit". Stripe does not accept
+that value as a filter and answered with every payout, so rlav's old paid payout (…Y8se, $1.80, already arrived)
+was read as still on its way and the account was left on daily. Read directly: rlav has 1 payout in total, 0 pending
+or in transit. The check now reads each payout's own status. Test added; payout control tests 16 of 16.
+**Until the Owner publishes again, rlav stays on daily automatic payouts** (balance $0.00 at 14:01 UTC). After that
+publish the hourly check sets it to on request without any manual step. Both paths (hourly check and account
+notices) used the same faulty check, so both are corrected together.
+
+### D. Readiness (unchanged)
+11 of 18 systems (61.1%), 67 of 79 checks (84.8%). The failed check "Seller earnings rules control what reaches a
+seller's bank" needs all three accounts read back on request; rlav is not. Still open: next publish and rlav read
+back; first unattended hourly run; withdrawal sender (approval); $9.50 (Owner button); Tax Center states (Owner);
+Smart Disputes automatic responses (Owner to check); a real payment notice of the nine new types (none has arrived).
