@@ -11,12 +11,12 @@ export const Route = createFileRoute("/api/public/hooks/withdrawal-sender")({
       POST: monitorScheduledJob("withdrawal-sender", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
-        const { reconcileWithdrawalRecords, runDueWithdrawals, senderHere } = await import("@/lib/withdrawalSender.server");
+        const { reconcileWithdrawalRecords, runDueWithdrawals, senderHere, sendingOpen } = await import("@/lib/withdrawalSender.server");
         let sent: Array<{ outcome: string }> = [];
         let sender: "on" | "off" = "off";
         try {
           const deps = await senderHere(`cron:${Date.now().toString(36)}`);
-          if (deps) { sender = "on"; sent = await runDueWithdrawals(deps); }
+          if (deps) { sender = sendingOpen(deps) ? "on" : "off"; sent = await runDueWithdrawals(deps); }
         } catch (e) { console.error("[withdrawal-sender] run failed", (e as Error).message); }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const records = await reconcileWithdrawalRecords(supabaseAdmin as any).catch((e) => ({ clean: false, report: { error: (e as Error).message } }));

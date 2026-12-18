@@ -146,7 +146,7 @@ export async function applyPayoutNotice(event: { id: string; type: string; livem
 
 /** One pass: new requests, interrupted sends, payouts awaiting the bank, and recently paid ones (a bank can return a payout days later). */
 export async function runDueWithdrawals(deps: SenderDeps, limit = 20): Promise<SendOutcome[]> {
-  const due = (await call<Array<{ payout_request_id: string; kind: string; seller_id: string }>>(deps.db, "withdrawal_due", { _limit: limit })) ?? [];
+  const due = (await call<Array<{ payout_request_id: string; kind: string; seller_id: string }>>(deps.db, "withdrawal_due", { _limit: deps.onlySellers ? 100 : limit })) ?? [];
   const recent = await deps.db.from("payout_executions").select("payout_request_id").eq("state", "paid").eq("environment", deps.mode).gte("paid_at", new Date(Date.now() - 10 * 86400000).toISOString()).limit(200);
   const out: SendOutcome[] = [];
   for (const row of due) {
@@ -160,6 +160,9 @@ export async function runDueWithdrawals(deps: SenderDeps, limit = 20): Promise<S
   return out;
 }
 
+/** Can these settings send anything now? False in tester-only sending with the switch off or an empty list. */
+export const sendingOpen = (deps: SenderDeps | null): boolean => !!deps && (deps.onlySellers == null || deps.onlySellers.size > 0);
+
 /** The sender for this request, or null when sending is switched off here. Fails closed on any doubt about the environment. */
 export async function senderHere(worker: string): Promise<SenderDeps | null> {
   const { currentPaymentMode, getStripe } = await import("./paymentClients.server");
@@ -170,12 +173,11 @@ export async function senderHere(worker: string): Promise<SenderDeps | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   let onlySellers: ReadonlySet<string> | null = null;
   if (scope === "testers") {
-    // Only while the Owner's production testing switch is on, and only for the accounts on the Owner's list.
+    // Sending only while the Owner's production testing switch is on, and only for the accounts on the Owner's list.
+    // With the switch off or an empty list nobody is paid (empty set), but payouts already sent are still confirmed.
     const { productionTestingEnabled } = await import("./productionTesting.server");
-    if (!(await productionTestingEnabled())) return null;
     const { loadControlledTestAccountList } = await import("./liveTestAccounts.server");
-    const ids = (await loadControlledTestAccountList()).split(",").filter(Boolean);
-    if (ids.length === 0) return null;
+    const ids = (await productionTestingEnabled()) ? (await loadControlledTestAccountList()).split(",").filter(Boolean) : [];
     onlySellers = new Set(ids);
   }
   return { db: supabaseAdmin as unknown as WithdrawalDb, provider: getStripe() as unknown as WithdrawalProvider, mode, worker, onlySellers };

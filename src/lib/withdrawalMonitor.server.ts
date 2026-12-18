@@ -47,11 +47,11 @@ export async function withdrawalMonitorView(): Promise<MonitorView> {
   });
   let mode = "unknown";
   try { mode = (await import("./paymentClients.server")).currentPaymentMode(); } catch { /* unknown */ }
-  const { senderHere } = await import("./withdrawalSender.server");
+  const { senderHere, sendingOpen } = await import("./withdrawalSender.server");
   const { payoutControlEnforcedHere } = await import("./payoutControl.server");
   return {
     generatedAt: new Date(now).toISOString(), environment: isProductionBackend(process.env["SUPABASE_URL"] ?? "") ? "The app's records" : "Isolated test records", paymentMode: mode,
-    senderOpen: !!(await senderHere("monitor").catch(() => null)), payoutControlEnforced: await payoutControlEnforcedHere().catch(() => false),
+    senderOpen: sendingOpen(await senderHere("monitor").catch(() => null)), payoutControlEnforced: await payoutControlEnforcedHere().catch(() => false),
     withdrawals, totals: monitorTotals(withdrawals),
     control: ((control.data ?? []) as Db[]).map((c): ControlRow => ({ account: c.provider_account_id, sellerId: c.seller_id, seller: c.seller_id ? names.get(c.seller_id) ?? null : null, environment: c.environment, type: c.account_type,
       dashboard: c.dashboard, country: c.country, interval: c.schedule_interval, status: c.status, reasons: c.reasons ?? [], observedAt: c.observed_at,
