@@ -1,0 +1,129 @@
+# Financial launch verification — Dec 18 2026, 13:00–13:10 UTC
+
+Read-only. No Stripe setting, payment, payout, financial record, database object or publication was changed.
+Sources read this session: the real Stripe account ending cKUh (notice destinations, seller accounts, recent events,
+tax registrations), the live database (read queries), the published site (unsigned requests), the code at 4a630ed5.
+
+## 1. Owner confirmations recorded (Owner, Dec 18 2026, on pullbidlive.com)
+- Accepted Seller Agreement 1.1 and Seller & Host Agreement 1.1; own listings returned to sale automatically.
+- Personal staff code works and the Owner Portal opens.
+- @MeekM sets his personal staff code later; his Admin role and portal tab stay. This does not block launch.
+These are the Owner's own checks. Not covered by them: an Admin's unlock, automatic relock, the advanced security scan.
+
+## 2. Real Stripe notice destinations (read 13:03 UTC)
+| Destination | Events | Status | Purpose |
+|---|---|---|---|
+| project--c81c8301…lovable.app/api/public/payments/webhook?env=live | 15 | enabled, real mode | The app: orders, payments, refunds, disputes |
+| api.lovable.dev/projects/c81c8301…/payments-webhook/live | 11 | enabled, real mode | Lovable's payments reporting; never reaches app code. Keep, do not edit |
+
+Primary, 15 events (matches the Owner's report): customer.subscription.created / updated / deleted,
+checkout.session.completed, invoice.payment_failed (the original five), plus payment_intent.succeeded,
+payment_intent.payment_failed, payment_intent.canceled, checkout.session.async_payment_succeeded,
+checkout.session.async_payment_failed, checkout.session.expired, charge.refunded, charge.dispute.created,
+charge.dispute.updated, charge.dispute.closed. Nothing is missing for payments on PullBid Live's own account.
+
+Checks
+- Both addresses belong to this project. Neither is the Team Testing copy (separate project and backend).
+- The address is one the app treats as the real site (same list as pullbidlive.com), so real notices are accepted there.
+- Signature: an unsigned request to the address on both pullbidlive.com and the project address was refused (400
+  "Invalid signature"), 13:08 UTC. The check uses the stored real signing secret (present; value never read).
+- Environment separation: a notice whose mode does not match the address is acknowledged and applied to nothing (code + tests).
+- Duplicates: each payment notice is recorded once in processed_webhook_events under a payment-based key; a repeat is
+  answered "duplicate" and applied to nothing; Marketplace settlement dedupes inside its own database step (code + tests).
+- NOT yet shown: a real notice of one of the ten new types arriving and being applied. Stripe's recent real events
+  contain no payment since the change (latest event: tax settings, 0 waiting deliveries). The first real payment is the proof.
+
+## 3. Seller-account (Connect) notices
+Stripe sends seller-account events (account changes, bank payouts) only to a destination that listens to
+"Connected accounts". Neither existing destination does, and the primary one must not be reused for it: a second
+destination has its own signing secret and the primary address accepts only one.
+
+Address that already handles them in the published code: https://pullbidlive.com/api/public/stripe/webhook
+(refuses unsigned requests: 400, 13:08 UTC). It verifies with the stored setting STRIPE_WEBHOOK_SECRET. That setting
+exists, but no destination in Stripe uses this address today, so its current value belongs to a destination that no
+longer exists and must be replaced with the new destination's secret (a production setting: Owner approval and the
+Owner enters the value in the secure form, never in chat).
+
+Events to select: account.updated, payout.paid, payout.failed, payout.canceled, payout.updated.
+(capability.updated may be added; the real path acts on account.updated and ignores it.)
+Do NOT add payment, charge or checkout events to this destination.
+
+Is it required? Not to take payments. It is needed for instant reaction: without it a seller account change or an
+unrequested payout is noticed at the next scheduled check instead of at once, and a bank payout is confirmed by the
+sender's next pass instead of by Stripe's notice. Recommended together with the payout control release.
+Not proven: this address has never received a real seller-account notice. The same steps were applied from a genuine
+TEST notice on Dec 17.
+
+## 4. Automatic payout control — review against the Owner's nine requirements (Dec 18 13:05 UTC)
+Finding: the system already exists (payoutControl*.ts, withdrawalSender*.ts, migrations 0201/0202, Owner Withdrawals
+screen). It is switched off behind two Owner settings and its two scheduled checks have not been created. No duplicate
+system was built. 45 automated tests of these rules re-run today: 45 passed.
+
+| # | Requirement | Status | Evidence / gap |
+|---|---|---|---|
+| 1 | New seller accounts start on Manual | Built, off | Account creation sends the on-request schedule once SELLER_PAYOUT_CONTROL_RELEASED is "true" |
+| 2 | Verified before sales | Built, off | Every sale path asks the database whether the seller's account is confirmed on-request and was checked within 36 hours; otherwise "This seller cannot take new sales right now. No charge was made." |
+| 3 | Existing accounts checked | Built, not scheduled | Monitor reads every seller account; once released it sets confirmed automatic accounts to on-request and waits while a bank payout is on its way |
+| 4 | No bypass through Express | Partly enforceable | See limits below |
+| 5 | Periodic monitoring and Owner alert | Built, not scheduled | Records drift and any bank payout PullBid Live did not request (automatic or instant) as alerts; no schedule exists yet |
+| 6 | 100% of eligible earnings, 24/7 | Rule live; sending off | 100% rule live since Dec 18 (0261/0262). Requests are accepted on the published site; nothing sends them until LIVE_WITHDRAWAL_SENDER_RELEASED and the sender schedule exist |
+| 7 | No routine Owner approval | Built | The sender pays every due request by itself; the Owner acts only on alerts |
+| 8 | Audit and no duplicate payouts | Built | One in-progress withdrawal per seller, a repeat request returns the same withdrawal, one fixed retry key per payout at Stripe, an uncertain attempt looks for the existing payout first, permanent event history |
+| 9 | Owner Finance visibility | Built | Owner Portal → Withdrawals shows both switches, alerts and payout control history. Empty until the monitor's first run (0 account records today). Not opened this session |
+
+Stripe read today: accounts ending 0mnJ Manual (enabled), rlav **Daily automatic** (enabled), 7npx Daily (unfinished).
+All three are Express, which Stripe documents as accounts whose payout schedule the platform sets and for which the
+platform performs manual payouts (docs.stripe.com/connect/manage-connected-account-payouts).
+
+Limits found
+- Express dashboard features (whether a seller may edit the payout schedule or start an instant payout) are a setting
+  of the Owner's Stripe dashboard (Settings → Connect → Express dashboard → Features). The API does not show it, so it
+  is NOT verified. Safe alternative already built: the monitor flags every payout PullBid Live did not request, puts a
+  drifted schedule back, and the sale gate stops new sales for an account that is not confirmed.
+- The app's withdrawals use standard bank payouts only; it never requests an instant payout.
+- Whether the real key may change a seller's schedule was not tested (no change is allowed without approval). The
+  same call worked in test mode.
+- "24/7" is when a seller can ask. Money reaches the bank on Stripe's normal timing, and a request waits while Stripe
+  is still settling the card payment behind it.
+- Once the gate is enforced, a seller whose account was not checked for 36 hours cannot take new sales. The monitor
+  must therefore run reliably; hourly is proposed.
+- Requests are sent only when the scheduled sender runs; a 5-minute schedule is proposed (288 short runs a day).
+- No real withdrawal has ever been sent by this system. The first one must be followed to the bank.
+
+Proposed activation order (each step needs the Owner's separate approval; none was done)
+1. Owner: Stripe → Settings → Connect → Express dashboard → Features: report what it shows; switch off schedule editing and instant payouts if offered.
+2. Create the hourly monitor schedule. It only reads. Confirm three accounts appear in Owner Portal → Withdrawals.
+3. Set SELLER_PAYOUT_CONTROL_RELEASED to "true": rlav (balance $0.00) and 7npx move to on-request at the next run, new accounts start on-request, the sale gate applies.
+4. Create the Connect destination of section 3.
+5. Create the 5-minute sender schedule and set LIVE_WITHDRAWAL_SENDER_RELEASED to "true". Follow the first real withdrawal to the bank.
+Undo: remove the two settings and schedules; nothing is deleted. A schedule can be set back to daily in Stripe.
+
+## 5. The $9.50 withdrawal of May 22 2026 — for approval
+Record …7c58, $9.50, status "processing", no Stripe reference (read 13:10 UTC; the only withdrawal on record).
+Stripe (read Dec 18 03:16 UTC, earlier reads Dec 12): no payout and no transfer of $9.50; transfers $2.00 and $35.56
+(fully reversed); one automatic payout of $1.80 on May 29; seller balance $0.00. The sale behind it was refunded.
+Proposed correction: Owner Portal → Withdrawals → the $9.50 record → Details and history → "Record as not sent…".
+The step reads Stripe again first, changes only this record's status with the reason, and writes a permanent history
+line. No money moves. Not done.
+
+## 6. New York sales tax
+Stripe: New York state sales tax registration active since Dec 18 2026 00:01 UTC. Default product category: general tangible goods.
+Tax Center: New York still "Unknown" (read 13:10 UTC), so every purchase shipped to New York is stopped before payment.
+Remaining: (1) Owner Portal → Tax Center → State register → New York → status Registered, registration date
+2026-12-18 (the date Stripe shows; use the date on the permit if it differs), save. (2) One checkout shipped to a New York
+address showing Stripe's calculated tax. (3) Accountant: which other states need registration. The Owner's permit
+itself was not seen here.
+
+## 7. Nine performance notices (not security) — for later
+Tables seller_payout_restrictions, seller_risk_exclusions, seller_payout_relief_reviews (0 rows each, read 13:08 UTC).
+Six read rules evaluate the signed-in member once per row instead of once per query; each table has two read rules
+for the same role (three notices). No effect at launch: the tables hold only documented payout reductions and stay
+small. Later correction: wrap the member lookup so it runs once per query and merge each pair into one rule; access
+stays identical. Needs a rehearsed database change and approval. Not scheduled.
+
+## 8. Launch readiness (unchanged)
+- Business systems: **11 of 18 (61.1%)**. Technical checks: **67 of 79 (84.8%)** (67 passed, 5 partial, 4 blocked, 2 not tested, 1 failed).
+- The figures 70/79, 71/79 and 12/18 given in chat earlier on Dec 18 were not supported by the tracker and are withdrawn.
+- Why nothing moved: the notice events and the Owner's checks are real progress inside systems 11, 13 and 15, but each
+  still has an open part (on-request payouts and a confirmed bank payout; New York recorded and one taxed checkout;
+  Admin unlock, relock and the advanced scan).

@@ -1,3 +1,14 @@
+# Financial launch requirements — Owner requests Dec 18 2026 12:59 and 13:05 UTC (documentation only; no Stripe, payout, record, database or publication change)
+Record: docs/verification/financial-launch-verification-2026-12-18.md
+- [x] Real Stripe notices verified: primary destination 15 events, signature refusal on the published site, environment and duplicate rules.
+- [x] Owner's confirmations recorded in the register, release report and checklist.
+- [x] Automatic payout control reviewed against the nine requirements; existing system reused, no duplicate built.
+- [ ] Waiting on the Owner: Express dashboard features in Stripe (cannot be read from here).
+- [ ] Waiting on approval: monitor schedule, SELLER_PAYOUT_CONTROL_RELEASED, seller-account notice destination and its secret, sender schedule, LIVE_WITHDRAWAL_SENDER_RELEASED, first real withdrawal.
+- [ ] Waiting on approval: $9.50 recorded as not sent.
+- [ ] Waiting on the Owner: New York recorded as Registered in the Tax Center; then one taxed checkout.
+- [ ] Later: nine performance notices on the payout protection tables (rehearsed database change).
+
 # Coordinated release preparation — Owner request Dec 18 2026 03:05 UTC (nothing published; no live payment, payout or database change)
 Record: docs/verification/coordinated-release-2026-12-18.md
 - [x] @MeekM: keeps the Admin role and portal tab without a personal code; opening the portal shows the code setup screen; he can set it any time, no Owner step, no release needed for that (codes are live since Dec 10). Rule now tested.

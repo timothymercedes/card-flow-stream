@@ -65,3 +65,9 @@ Business-system completion remains **11/18 = 61.1%**. Technical checks remain **
 Remaining: on-request payout control and Manual schedule of active seller rlav, nine live Stripe notice types / correct source and signer, $9.50 correction (all separate approval); NY Registered in Owner Tax Center then destination-tax checkout; Bazaar test checkout to fulfillment (latest tracker says CJ access restored, do not re-request activation without fresh contrary evidence); real-device live/audio/chat/bid/reconnect/ending, two-account physical activity transitions, Android installed internal build; current Owner/Admin positive staff-code unlock/relock and latest-version advanced scan. MeekM's absent code never blocks launch; his Admin role/tab remain and he can set it later.
 
 Owner's immediate account action: Sales & Wallet -> Review and accept Agreement 1.1; this restores the Owner's 10 open Marketplace listings without staff approval. TheOnePieceShop has 7 open listing rows paused; third seller has none. Expired/unpublished rows remain unavailable by their preexisting rules.
+
+## Addendum — Dec 18 2026 13:10 UTC
+- Owner confirmed on pullbidlive.com: Agreement 1.1 accepted, own listings restored automatically, personal staff code and Owner Portal work. @MeekM sets his code later (not a launch blocker).
+- Owner added the nine payment notice types and checkout.session.expired to the primary real destination; read back from Stripe at 13:03 UTC: 15 events, enabled. Secondary destination unchanged (11).
+- Unsigned requests to the real notice addresses are refused on the published site (400).
+- Readiness unchanged: 11/18 and 67/79. Detail, the seller-account destination, payout control review, $9.50 and New York: financial-launch-verification-2026-12-18.md.

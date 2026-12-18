@@ -1,6 +1,6 @@
 # PullBid Live — Master Document and Policy Register
 
-Kept by Owner decision of Dec 18 2026 03:53 UTC. Last updated: Dec 18 2026 04:10 UTC.
+Kept by Owner decision of Dec 18 2026 03:53 UTC. Last updated: Dec 18 2026 13:10 UTC.
 
 This is the one list of every agreement, program rule, financial policy, procedure, security policy and business
 upgrade. It records what each document says now, what it said before, when the change was approved, when it takes
@@ -25,7 +25,7 @@ How to read it
 | Buyer Terms | Not numbered | — | Sales tax by delivery address, payment stops if tax cannot be calculated (Dec 17 2026) | In effect (latest wording published Dec 18 2026) | Public | Print. Legal (recommended) |
 | Seller Agreement | **1.1** | 1.0: payout share 10 / 30 / 70 / 95% by deliveries, 5% reserved | 100% of eligible earnings 4 hours after confirmed delivery for every seller; temporary, documented, appealable reductions only (Dec 18 2026 03:10, 03:23) | **In effect since Dec 18 2026** (published; database step applied 04:46 UTC). 3 sellers were asked to accept 1.1, each notified once; none had accepted at release | Public | **Renewed acceptance** by every existing seller, once. Print. **Legal before release** (recommended: it is the contract sellers are paid under) |
 | Seller & Host Agreement | **1.1** | 1.0 (same payout wording as above) | Same change as the Seller Agreement | **In effect since Dec 18 2026** | Public | **Renewed acceptance**, recorded with the Seller Agreement. Print. Legal (recommended) |
-| Rule: selling while 1.1 is not accepted | Dec 18 2026 03:53 | Dec 18 03:35: only new listings and sale shows refused; listings already on sale stayed buyable | New purchases, bids and offers on the seller's existing listings are paused until acceptance; listings, prices, photos, descriptions and stock kept; paid orders, agreed sales, withdrawals and support untouched; automatic return to sale on acceptance; one notice | **In effect since Dec 18 2026 04:46 UTC** (33 rehearsal checks; verified on pullbidlive.com) | Sellers | — |
+| Rule: selling while 1.1 is not accepted | Dec 18 2026 03:53 | Dec 18 03:35: only new listings and sale shows refused; listings already on sale stayed buyable | New purchases, bids and offers on the seller's existing listings are paused until acceptance; listings, prices, photos, descriptions and stock kept; paid orders, agreed sales, withdrawals and support untouched; automatic return to sale on acceptance; one notice | **In effect since Dec 18 2026 04:46 UTC** (33 rehearsal checks; verified on pullbidlive.com) | Sellers | —  Owner confirmed Dec 18 2026: accepted on the published site and own listings returned to sale automatically |
 | Account deletion and deactivation policy | Not numbered | — | Deactivation is reversible and separate from deletion | In effect | Public | Print |
 | Buyer & Seller Protection page | Not numbered | Payment steps 10 / 30 / 70 / 95% | 100% rule and payout protection wording (Dec 18 2026) | **In effect since Dec 18 2026** (published) | Public | Print. Legal (recommended). Policies approved but not yet stated on the page are listed in docs/development/protection-policy-register.md |
 | Dispute appeal policy | Owner policy | — | Three sequential appeals per party, independent reviewers, final Owner decision | In effect | Public | Print |
@@ -38,7 +38,7 @@ How to read it
 | Seller payout eligibility | Dec 18 2026 | 10 / 30 / 70 / 95% by completed deliveries, 5% reserved | 100% for every seller 4 hours after carrier-confirmed delivery | **In effect since Dec 18 2026 04:42 UTC** (all 4 seller records read 100%; no money moved) | Sellers | Released together with Seller Agreement 1.1. Legal (recommended) |
 | Temporary payout reductions | Dec 18 2026 03:23 | Reductions with no record, notice or appeal | 10% or 30% only on documented grounds; orders outside the seller's control not counted; notice; appeal; automatic return to 100%; permanent records; Owner oversight | **In effect since Dec 18 2026 04:43 UTC** (no reduction on record) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
 | Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | **In effect since Dec 18 2026 04:43 UTC** (105 rehearsal checks) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
-| Payouts on request (no automatic bank payouts) | Dec 17 2026 | Stripe pays sellers out daily | Every seller account set to on-request; monitoring | Not in effect. One live seller account is still on daily automatic | Owner, Staff | Your approval to switch |
+| Payouts on request (no automatic bank payouts) | Dec 17 2026; automatic control required by you Dec 18 2026 13:05 | Stripe pays sellers out daily; schedules set by hand | Every new and existing seller account set to on-request automatically, checked before sales, monitored with Owner alerts; eligible withdrawals sent without routine Owner approval | Not in effect. Built and switched off; scheduled checks not created. Stripe read Dec 18 13:03: one active account (ending rlav) still daily automatic | Owner, Staff | Your approval for each activation step; your check of the Express dashboard features in Stripe |
 | Marketplace and Live fees | Dec 7 and Dec 17 2026 | Flat buyer checkout fee; payment counter on Live processing | No buyer platform fee; Live processing has no payment counter; commission 5% / 8% weekly | In effect | Public | "Buyer Platform Fee" wording waits on compliance review. Legal |
 | Seller-paid card processing | Owner decision | Buyer pays processing | Marketplace and Vault sellers absorb processing | Not in effect (off until legal and Stripe compliance are confirmed) | Owner | **Legal** |
 | Sales tax | Dec 17 2026 | Flat estimates | Stripe Tax for the delivery address on every purchase; pickup place for Local Pickup; checkout stops when tax fails; tax is never earnings | In effect in code; New York registration active in Stripe; the Owner Tax Center still shows New York as "unknown" | Public (rule), Owner (Tax Center) | **Accountant** decides the states. You mark each state Registered |
@@ -51,7 +51,7 @@ How to read it
 | Local Pickup fees and no-show penalties | Dec 10 2026 | — | 2% / $10 fee; 5% / $15 no-show split 80 / 20; $5 seller fee after $50 | Prepared (test mode only) | Public | Legal (recommended) |
 | Owner-only revenue figures | Owner decision | — | Total revenue, earnings and Stripe balances shown to the Owner only | In effect | Owner only | — |
 | Restricted production testing | Dec 2026 | — | $25 / $50 / $100 / $300 limits, Owner and authorized Admins, off by default | Prepared, switched off | Owner only | — |
-| $9.50 withdrawal of May 22 | Dec 18 2026 | Shown as "processing" | Record as never sent (Stripe shows no transfer or payout of it) | Awaiting your approval | Owner only | — |
+| $9.50 withdrawal of May 22 | Dec 18 2026 | Shown as "processing" | Record as never sent (Stripe shows no transfer or payout of it; balance $0.00) | Awaiting your approval. Evidence: docs/verification/financial-launch-verification-2026-12-18.md | Owner only | Your approval, then one press of "Record as not sent" |
 
 ## 3. Seller tiers, promotions and rewards
 
@@ -94,7 +94,7 @@ How to read it
 
 | Policy | Version | Approved change | Effective | Who may see it | Needs |
 |---|---|---|---|---|---|
-| Personal staff access codes | Dec 10 2026 | One private code per staff account; lockouts; Owner-approved resets. A staff member without a code keeps their role and sees only the setup screen | In effect | Staff | — |
+| Personal staff access codes | Dec 10 2026 | One private code per staff account; lockouts; Owner-approved resets. A staff member without a code keeps their role and sees only the setup screen | In effect | Staff | —  Owner confirmed Dec 18 2026 that their own code and the Owner Portal work on the published site; one Admin sets his code later |
 | Restricted staff access | Dec 2026 | Reason-gated access, 30-minute expiry, Access Audit Center, Owner-approved staff sellers | **In effect since Dec 18 2026 04:35 UTC** (staff separation, 31 checks) | Owner, Staff | Sign: staff confidentiality acknowledgment (recommended) |
 | Owner-only staff monitoring and time tracking | Owner decision | Timesheets and idle reports; never deduct or auto clock-out | In effect | Owner only | Legal (recommended: employee monitoring notice) |
 | Member activity status | Dec 18 2026 | Four privacy choices; hidden members show no indicator | **In effect since Dec 18 2026 04:36 UTC** (60 checks); two-device confirmation still to do | Public | — |
@@ -113,8 +113,10 @@ How to read it
 | Member activity status | Dec 18 2026 | **Released Dec 18 2026 04:36 UTC**; needs two real devices | 60 checks |
 | 100% payouts with payout protection and the 30-day appeal protection | Dec 18 2026 | **Released Dec 18 2026 04:42–04:43 UTC** | 105 checks |
 | Seller Agreement 1.1 with the pause on existing listings | Dec 18 2026 | **Released Dec 18 2026 04:46 UTC** | 33 checks |
-| Nine real Stripe notice types | Dec 17 2026 | Added to the test destination only | — |
-| Payouts on request for every seller | Dec 17 2026 | Built, switched off | — |
+| Real Stripe payment notices | Dec 17 2026 | **Done by you Dec 18 2026**: primary real destination has 15 events (read back 13:03 UTC). First real notice of the new types not yet seen | — |
+| Seller-account notice destination (account changes, bank payouts) | Dec 18 2026 | Not created. Needs a new destination and its signing secret stored; your approval | — |
+| Automatic payout control and on-request withdrawals | Dec 17–18 2026 | Built, switched off; 45 rule tests pass; five activation steps proposed | — |
+| Nine performance notices on the payout protection tables | Dec 18 2026 | Recorded for later; no effect at launch (tables empty and small) | — |
 | Live streaming corrections and Companion Mode | Dec 17–18 2026 | Published Dec 18 2026; needs device retest | — |
 | Vehicle listings | Owner decision | Locked ("Coming Soon") until you activate | — |
 | PB Hub Phase 2 | Owner decision | Deferred | — |
@@ -126,6 +128,10 @@ How to read it
 3. **Signatures:** Founder agreements (none drafted yet); staff confidentiality and PB Store acknowledgments (recommended).
 4. **Print or keep as PDF:** every agreement in section 1, the refund repayment procedure, the team testing guide.
 5. **Accountant:** the states in which PullBid Live must collect sales tax.
+6. **New York:** registered in Stripe (active since Dec 18 2026 00:01 UTC) but still "Unknown" in the Tax Center, so purchases shipped to New York are stopped. Record it as Registered there, then one taxed checkout.
+7. **Payout control:** check the Express dashboard features in Stripe, then approve the activation steps one at a time (docs/verification/financial-launch-verification-2026-12-18.md, section 4).
+8. **$9.50 record:** approve recording it as never sent.
+9. **Confirmed by you Dec 18 2026:** Agreement 1.1 accepted, listings restored, personal staff code and Owner Portal working.
 
 ## 9. Keeping this register current
 
