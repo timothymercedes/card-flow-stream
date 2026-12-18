@@ -31,6 +31,8 @@ export const USER_SCOPED_TABLES = [
   "legal_acceptances",
   "live_bid_blocks",
   "live_stream_presence",
+  "member_activity_sessions",
+  "member_activity_settings",
   "message_reactions",
   "notifications",
   "obs_profiles",

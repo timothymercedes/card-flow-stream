@@ -9295,6 +9295,47 @@ export type Database = {
         }
         Relationships: []
       }
+      member_activity_sessions: {
+        Row: {
+          last_beat_at: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_beat_at?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          last_beat_at?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      member_activity_settings: {
+        Row: {
+          topic_key: string
+          updated_at: string
+          user_id: string
+          visibility: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          topic_key?: string
+          updated_at?: string
+          user_id: string
+          visibility?: string | null
+        }
+        Update: {
+          topic_key?: string
+          updated_at?: string
+          user_id?: string
+          visibility?: string | null
+        }
+        Relationships: []
+      }
       member_saved_items: {
         Row: {
           created_at: string
@@ -15557,6 +15598,86 @@ export type Database = {
         }
         Relationships: []
       }
+      seller_payout_relief_reviews: {
+        Row: {
+          created_at: string
+          id: string
+          incident_at: string
+          incident_kind: string
+          note: string
+          order_id: string | null
+          recorded_by: string
+          restriction_id: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          incident_at: string
+          incident_kind: string
+          note: string
+          order_id?: string | null
+          recorded_by: string
+          restriction_id: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          incident_at?: string
+          incident_kind?: string
+          note?: string
+          order_id?: string | null
+          recorded_by?: string
+          restriction_id?: string
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      seller_payout_restrictions: {
+        Row: {
+          end_note: string | null
+          end_reason: string | null
+          ended_at: string | null
+          ended_by: string | null
+          id: string
+          metrics: NonNullable<Json>
+          pct: number
+          reasons: string[]
+          relief_until: string | null
+          seller_id: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          end_note?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          ended_by?: string | null
+          id?: string
+          metrics: NonNullable<Json>
+          pct: number
+          reasons: string[]
+          relief_until?: string | null
+          seller_id: string
+          started_at?: string
+        }
+        Update: {
+          end_note?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          ended_by?: string | null
+          id?: string
+          metrics?: NonNullable<Json>
+          pct?: number
+          reasons?: string[]
+          relief_until?: string | null
+          seller_id?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
       seller_reviews: {
         Row: {
           accuracy_rating: number | null
@@ -15609,6 +15730,46 @@ export type Database = {
           stream_id?: string | null
           verified_live_auction?: boolean
           verified_purchase?: boolean
+        }
+        Relationships: []
+      }
+      seller_risk_exclusions: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          order_id: string
+          reason: string
+          recorded_by: string
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          order_id: string
+          reason: string
+          recorded_by: string
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          order_id?: string
+          reason?: string
+          recorded_by?: string
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          seller_id?: string
         }
         Relationships: []
       }
@@ -20674,6 +20835,10 @@ export type Database = {
         }
         Returns: string
       }
+      activity_sign_out: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       add_business_days: {
         Args: { _days: number; _from: string }
         Returns: string
@@ -21890,6 +22055,10 @@ export type Database = {
         Returns: Json
       }
       evaluate_trusted_seller: { Args: { _seller: string }; Returns: boolean }
+      exclude_order_from_seller_risk: {
+        Args: { _kind: string; _order: string; _reason: string }
+        Returns: string
+      }
       expire_listing_boosts: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -22523,6 +22692,15 @@ export type Database = {
       }
       is_user_suspended: { Args: { _user_id: string }; Returns: boolean }
       leave_chat_group: { Args: { _group_id: string }; Returns: Json }
+      lift_payout_restriction: {
+        Args: {
+          _note: string
+          _restriction: string
+          _seller: string
+          _staff: string
+        }
+        Returns: undefined
+      }
       list_followers: {
         Args: { _user: string }
         Returns: {
@@ -22572,6 +22750,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      listing_sales_paused: { Args: { _listing: string }; Returns: boolean }
       listing_units_free: { Args: { _listing_id: string }; Returns: number }
       live_bidding_paused: { Args: { _stream_id: string }; Returns: boolean }
       live_checkout_bid_refusal: {
@@ -22813,9 +22992,43 @@ export type Database = {
           prev_status: string
         }[]
       }
+      member_activity: {
+        Args: { _ids: string[] }
+        Returns: {
+          beat_at: string
+          member_id: string
+          seen_at: string
+          topic: string
+        }[]
+      }
+      member_activity_ring: {
+        Args: { _event: string; _payload: Json; _user: string }
+        Returns: undefined
+      }
+      member_activity_rotate: { Args: { _user: string }; Returns: undefined }
+      member_activity_rule: { Args: { _user: string }; Returns: string }
+      member_activity_topic_allowed: {
+        Args: { _topic: string }
+        Returns: boolean
+      }
+      member_activity_visible: {
+        Args: { _target: string; _viewer: string }
+        Returns: boolean
+      }
+      member_live_now: {
+        Args: { _ids: string[] }
+        Returns: {
+          host_id: string
+          show_id: string
+        }[]
+      }
       message_hide_allowed: {
         Args: { _message_id: string; _scope: string }
         Returns: boolean
+      }
+      my_activity_visibility: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       my_vault_cards: {
         Args: Record<PropertyKey, never>
@@ -23225,6 +23438,10 @@ export type Database = {
           _payout_id: string
           _status: string
         }
+        Returns: string
+      }
+      payout_restriction_reason_text: {
+        Args: { _reasons: string[] }
         Returns: string
       }
       payout_tier_pct: { Args: { _deliveries: number }; Returns: number }
@@ -24378,6 +24595,20 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      review_payout_relief: {
+        Args: {
+          _incident_at: string
+          _incident_kind: string
+          _note: string
+          _order: string
+          _seller: string
+        }
+        Returns: string
+      }
+      revoke_seller_risk_exclusion: {
+        Args: { _exclusion: string; _reason: string }
+        Returns: undefined
+      }
       reward_bump_quest: {
         Args: { _delta?: number; _slug: string; _user_id: string }
         Returns: undefined
@@ -24594,6 +24825,11 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      seller_risk_excluded: {
+        Args: { _kind: string; _order: string }
+        Returns: boolean
+      }
+      seller_sales_paused: { Args: { _seller: string }; Returns: boolean }
       seller_withdrawal_allowed: { Args: { _seller: string }; Returns: boolean }
       send_chat_group_media: {
         Args: { _attachment: Json; _group_id: string; _reply_to_id?: string }
@@ -24608,6 +24844,7 @@ export type Database = {
         }
         Returns: Json
       }
+      set_activity_visibility: { Args: { _value: string }; Returns: string }
       set_chat_group_member_limit: { Args: { _limit: number }; Returns: Json }
       set_chat_group_prefs: {
         Args: { _archived: boolean; _group_id: string; _muted: boolean }

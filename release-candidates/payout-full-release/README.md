@@ -1,7 +1,6 @@
 # Seller payouts: 100% for every seller, 4 hours after delivery (Owner decision Dec 18 2026)
 
-Status: prepared and rehearsed. NOT applied to the app's database, not published, no money moved.
-Applying it needs the Owner's approval (it changes what sellers can withdraw).
+Status: APPLIED LIVE Dec 18 2026 with the Owner's approval: apply.sql as migration 0261 (04:42 UTC), restrictions.sql as 0262 (04:43 UTC), bodies identical. No money moved.
 
 ## What changes
 - `payout_tier_pct` returns 100 for any number of deliveries (was 10 / 30 / 70 / 95).

@@ -22,12 +22,12 @@ How to read it
 | Age confirmation (18+) | 1.2 | 1.0, 1.1 | — | In effect. 72 at 1.2 | Public | Accept (at sign-up) |
 | Privacy Policy | 1.2 | 1.0, 1.1 | — | In effect. 72 at 1.2 | Public | Accept (at sign-up). Print. Legal (recommended) |
 | Important Notice (sales tax, final sale, bidding, disputes) | Part of the 1.2 set | — | — | In effect | Public | Accept (at sign-up). Print. Legal (recommended) |
-| Buyer Terms | Not numbered | — | Sales tax by delivery address, payment stops if tax cannot be calculated (Dec 17 2026) | In effect as published; latest wording Prepared | Public | Print. Legal (recommended) |
-| Seller Agreement | **1.1** | 1.0: payout share 10 / 30 / 70 / 95% by deliveries, 5% reserved | 100% of eligible earnings 4 hours after confirmed delivery for every seller; temporary, documented, appealable reductions only (Dec 18 2026 03:10, 03:23) | Prepared. 4 acceptances of 1.0 on record; 3 sellers must accept 1.1 | Public | **Renewed acceptance** by every existing seller, once. Print. **Legal before release** (recommended: it is the contract sellers are paid under) |
-| Seller & Host Agreement | **1.1** | 1.0 (same payout wording as above) | Same change as the Seller Agreement | Prepared | Public | **Renewed acceptance**, recorded with the Seller Agreement. Print. Legal (recommended) |
-| Rule: selling while 1.1 is not accepted | Dec 18 2026 03:53 | Dec 18 03:35: only new listings and sale shows refused; listings already on sale stayed buyable | New purchases, bids and offers on the seller's existing listings are paused until acceptance; listings, prices, photos, descriptions and stock kept; paid orders, agreed sales, withdrawals and support untouched; automatic return to sale on acceptance; one notice | Prepared (33 rehearsal checks) | Sellers | — |
+| Buyer Terms | Not numbered | — | Sales tax by delivery address, payment stops if tax cannot be calculated (Dec 17 2026) | In effect (latest wording published Dec 18 2026) | Public | Print. Legal (recommended) |
+| Seller Agreement | **1.1** | 1.0: payout share 10 / 30 / 70 / 95% by deliveries, 5% reserved | 100% of eligible earnings 4 hours after confirmed delivery for every seller; temporary, documented, appealable reductions only (Dec 18 2026 03:10, 03:23) | **In effect since Dec 18 2026** (published; database step applied 04:46 UTC). 3 sellers were asked to accept 1.1, each notified once; none had accepted at release | Public | **Renewed acceptance** by every existing seller, once. Print. **Legal before release** (recommended: it is the contract sellers are paid under) |
+| Seller & Host Agreement | **1.1** | 1.0 (same payout wording as above) | Same change as the Seller Agreement | **In effect since Dec 18 2026** | Public | **Renewed acceptance**, recorded with the Seller Agreement. Print. Legal (recommended) |
+| Rule: selling while 1.1 is not accepted | Dec 18 2026 03:53 | Dec 18 03:35: only new listings and sale shows refused; listings already on sale stayed buyable | New purchases, bids and offers on the seller's existing listings are paused until acceptance; listings, prices, photos, descriptions and stock kept; paid orders, agreed sales, withdrawals and support untouched; automatic return to sale on acceptance; one notice | **In effect since Dec 18 2026 04:46 UTC** (33 rehearsal checks; verified on pullbidlive.com) | Sellers | — |
 | Account deletion and deactivation policy | Not numbered | — | Deactivation is reversible and separate from deletion | In effect | Public | Print |
-| Buyer & Seller Protection page | Not numbered | Payment steps 10 / 30 / 70 / 95% | 100% rule and payout protection wording (Dec 18 2026) | Prepared | Public | Print. Legal (recommended). Policies approved but not yet stated on the page are listed in docs/development/protection-policy-register.md |
+| Buyer & Seller Protection page | Not numbered | Payment steps 10 / 30 / 70 / 95% | 100% rule and payout protection wording (Dec 18 2026) | **In effect since Dec 18 2026** (published) | Public | Print. Legal (recommended). Policies approved but not yet stated on the page are listed in docs/development/protection-policy-register.md |
 | Dispute appeal policy | Owner policy | — | Three sequential appeals per party, independent reviewers, final Owner decision | In effect | Public | Print |
 | Outside-software sale show acknowledgment (OBS) | Not numbered | — | Seller acknowledges that evidence cannot be captured | In effect | Sellers | Accept (before each such show) |
 
@@ -35,9 +35,9 @@ How to read it
 
 | Policy | Version | Previous rule | Approved change | Effective | Who may see it | Needs |
 |---|---|---|---|---|---|---|
-| Seller payout eligibility | Dec 18 2026 | 10 / 30 / 70 / 95% by completed deliveries, 5% reserved | 100% for every seller 4 hours after carrier-confirmed delivery | Prepared (database change rehearsed; not applied) | Sellers | Goes live together with Seller Agreement 1.1. Legal (recommended) |
-| Temporary payout reductions | Dec 18 2026 03:23 | Reductions with no record, notice or appeal | 10% or 30% only on documented grounds; orders outside the seller's control not counted; notice; appeal; automatic return to 100%; permanent records; Owner oversight | Prepared | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
-| Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | Prepared (105 rehearsal checks for the payout package) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
+| Seller payout eligibility | Dec 18 2026 | 10 / 30 / 70 / 95% by completed deliveries, 5% reserved | 100% for every seller 4 hours after carrier-confirmed delivery | **In effect since Dec 18 2026 04:42 UTC** (all 4 seller records read 100%; no money moved) | Sellers | Released together with Seller Agreement 1.1. Legal (recommended) |
+| Temporary payout reductions | Dec 18 2026 03:23 | Reductions with no record, notice or appeal | 10% or 30% only on documented grounds; orders outside the seller's control not counted; notice; appeal; automatic return to 100%; permanent records; Owner oversight | **In effect since Dec 18 2026 04:43 UTC** (no reduction on record) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
+| Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | **In effect since Dec 18 2026 04:43 UTC** (105 rehearsal checks) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
 | Payouts on request (no automatic bank payouts) | Dec 17 2026 | Stripe pays sellers out daily | Every seller account set to on-request; monitoring | Not in effect. One live seller account is still on daily automatic | Owner, Staff | Your approval to switch |
 | Marketplace and Live fees | Dec 7 and Dec 17 2026 | Flat buyer checkout fee; payment counter on Live processing | No buyer platform fee; Live processing has no payment counter; commission 5% / 8% weekly | In effect | Public | "Buyer Platform Fee" wording waits on compliance review. Legal |
 | Seller-paid card processing | Owner decision | Buyer pays processing | Marketplace and Vault sellers absorb processing | Not in effect (off until legal and Stripe compliance are confirmed) | Owner | **Legal** |
@@ -95,9 +95,9 @@ How to read it
 | Policy | Version | Approved change | Effective | Who may see it | Needs |
 |---|---|---|---|---|---|
 | Personal staff access codes | Dec 10 2026 | One private code per staff account; lockouts; Owner-approved resets. A staff member without a code keeps their role and sees only the setup screen | In effect | Staff | — |
-| Restricted staff access | Dec 2026 | Reason-gated access, 30-minute expiry, Access Audit Center, Owner-approved staff sellers | Prepared (staff separation, 31 checks) | Owner, Staff | Sign: staff confidentiality acknowledgment (recommended) |
+| Restricted staff access | Dec 2026 | Reason-gated access, 30-minute expiry, Access Audit Center, Owner-approved staff sellers | **In effect since Dec 18 2026 04:35 UTC** (staff separation, 31 checks) | Owner, Staff | Sign: staff confidentiality acknowledgment (recommended) |
 | Owner-only staff monitoring and time tracking | Owner decision | Timesheets and idle reports; never deduct or auto clock-out | In effect | Owner only | Legal (recommended: employee monitoring notice) |
-| Member activity status | Dec 18 2026 | Four privacy choices; hidden members show no indicator | Prepared (60 checks) | Public | — |
+| Member activity status | Dec 18 2026 | Four privacy choices; hidden members show no indicator | **In effect since Dec 18 2026 04:36 UTC** (60 checks); two-device confirmation still to do | Public | — |
 | Buyer address privacy | Owner decision | Sellers see addresses only while needed | In effect | Staff | — |
 | Vault and trade privacy | Dec 9 2026 | Own valuations private; no partner values in trades | In effect | Public | — |
 | Live sale evidence | Owner decision | Per-order evidence; 5-day clip retention after delivery; two approvals to delete case history | Not in effect (release not approved) | Staff | Legal (recommended: recording notice) |
@@ -109,20 +109,20 @@ How to read it
 
 | Upgrade | Decided | Status | Rehearsal |
 |---|---|---|---|
-| Staff portal separation | Dec 17 2026 | Prepared | 31 checks |
-| Member activity status | Dec 18 2026 | Prepared; needs two real devices | 60 checks |
-| 100% payouts with payout protection and the 30-day appeal protection | Dec 18 2026 | Prepared | 105 checks |
-| Seller Agreement 1.1 with the pause on existing listings | Dec 18 2026 | Prepared | 33 checks |
+| Staff portal separation | Dec 17 2026 | **Released Dec 18 2026 04:35 UTC** | 31 checks |
+| Member activity status | Dec 18 2026 | **Released Dec 18 2026 04:36 UTC**; needs two real devices | 60 checks |
+| 100% payouts with payout protection and the 30-day appeal protection | Dec 18 2026 | **Released Dec 18 2026 04:42–04:43 UTC** | 105 checks |
+| Seller Agreement 1.1 with the pause on existing listings | Dec 18 2026 | **Released Dec 18 2026 04:46 UTC** | 33 checks |
 | Nine real Stripe notice types | Dec 17 2026 | Added to the test destination only | — |
 | Payouts on request for every seller | Dec 17 2026 | Built, switched off | — |
-| Live streaming corrections and Companion Mode | Dec 17–18 2026 | In preview; needs device retest | — |
+| Live streaming corrections and Companion Mode | Dec 17–18 2026 | Published Dec 18 2026; needs device retest | — |
 | Vehicle listings | Owner decision | Locked ("Coming Soon") until you activate | — |
 | PB Hub Phase 2 | Owner decision | Deferred | — |
 
 ## 8. What needs your attention
 
-1. **Legal review before release (recommended):** Seller Agreement 1.1 and Seller & Host Agreement 1.1.
-2. **Renewed acceptance:** every existing seller accepts 1.1 once; the app records version, date, time and seller.
+1. **Legal review (recommended; the agreements are now in effect):** Seller Agreement 1.1 and Seller & Host Agreement 1.1.
+2. **Renewed acceptance:** every existing seller accepts 1.1 once; the app records version, date, time and seller. Your own seller account is one of the three: Sales & Wallet → Review and accept returns your listings to sale.
 3. **Signatures:** Founder agreements (none drafted yet); staff confidentiality and PB Store acknowledgments (recommended).
 4. **Print or keep as PDF:** every agreement in section 1, the refund repayment procedure, the team testing guide.
 5. **Accountant:** the states in which PullBid Live must collect sales tax.

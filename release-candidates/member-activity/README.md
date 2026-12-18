@@ -1,7 +1,6 @@
 # Member activity status (Owner requirement 18)
 
-Status: prepared and rehearsed Dec 18 2026. NOT applied to the live database. Needs the Owner's approval, and is
-applied together with the release that contains the app change.
+Status: APPLIED LIVE Dec 18 2026 04:36 UTC as migration 0260 with the Owner's approval (body identical to apply.sql).
 
 What it adds
 - `member_activity_settings` (chosen audience, private channel name) and `member_activity_sessions` (one row per

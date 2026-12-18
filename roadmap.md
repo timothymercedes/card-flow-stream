@@ -48,7 +48,7 @@ Records: docs/verification/launch-focus-2026-12-17.md, docs/verification/owner-c
 Record: docs/verification/launch-completion-2026-12-17.md
 - [x] 1. Trackers reconciled and saved: 67/79 checks, 10/18 systems (earlier "68" and "11" were wrong); USPS PB-001002 evidence kept; Owner screen shows the official rows and the 18 systems.
 - [x] 2. Staff separation: approved for the next release; rehearsal re-run 31/31; staff screens checked for the portal mark.
-- [ ] 2. With the next authorized release: apply release-candidates/staff-privilege-separation/apply.sql, re-check the four roles on the published site, run a new security scan. One Admin account has no personal staff code yet.
+- [x] 2. Dec 18 2026: staff-privilege-separation applied live (0259) after the Owner published; security scan clean; Owner without the code sees only the code screen. Still open: the Owner's own check with the code entered; Admin @MeekM has no code yet; Moderator and Support accounts do not exist to check.
 - [x] 3. Apple sign-in removed from the website (kept inside the iPhone app); iPhone requirement recorded.
 - [ ] 3. Waiting on the Owner: Apple Developer credentials for the iPhone app.
 - [x] 4. Processing Reserve records settled payments (records only), daily and on request; 12 tests.
@@ -1509,7 +1509,7 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Regular /@username treats staff as members: no form, same view; photos need the portal's named access (server-checked), so nothing carries over
 - [x] Automated checks for Owner, Admin, Moderator and Support; Admin checked on screen (regular page and portal up to the staff code step)
 - [ ] Not exercised with a real staff code: reason form, granted view and photos in the portal (needs the Owner or a staff member to try it)
-- [ ] Audit findings needing a database change and Owner approval: (1) Admin/Owner see posts and Stories of deactivated accounts everywhere; (2) Admin/Owner with the staff code unlocked can read full member account rows from any page; (3) the database step that opens a private profile does not itself require the staff code (the server does)
+- [x] (applied live Dec 18 2026 as 0259) Audit findings needing a database change and Owner approval: (1) Admin/Owner see posts and Stories of deactivated accounts everywhere; (2) Admin/Owner with the staff code unlocked can read full member account rows from any page; (3) the database step that opens a private profile does not itself require the staff code (the server does)
 - [x] Processing Reserve applied live (migration 0258, Dec 17, Owner-approved)
 - [x] Processing Reserve screen in Finance → Platform (figures, Owner funding and adjustments, history); not yet viewed as the Owner
 - [ ] Processing Reserve: connect payments (collected lines, Stripe deductions, refunds) — needs separate Owner approval
@@ -1543,3 +1543,13 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Database-level refusal of a round start without a connected broadcast — needs Owner approval of a database change
 - [ ] Android in-app picture-in-picture (native code + test build); separate full-quality camera feeds (cost decision)
 - [ ] Flex rooms and the host's own screen keep the previous layout
+
+## Controlled production release of four database upgrades (Dec 18 2026, 04:31-04:50 UTC, Owner-approved)
+- [x] Before starting: live steps matched every recorded fingerprint; none of the new parts existed; record fingerprints saved (docs/verification/production-release-2026-12-18.md)
+- [x] 1. Staff privilege separation: migration 0259, verified
+- [x] 2. Member activity status: migration 0260, verified (a signed-in beat and a batched read answered against the live database)
+- [x] 3. 100% payout eligibility (0261) and seller protection (0262), verified: four seller records at 100%, orders and the payout request unchanged
+- [x] 4. Seller Agreement 1.1 and listing pause (0263), verified on pullbidlive.com: 3 sellers asked once, bid/offer/purchase refused on a paused listing, an unpaused listing unaffected
+- [x] Account deletion now also removes the two activity record tables
+- [ ] Owner: accept Agreement 1.1 on the seller account (Sales & Wallet -> Review and accept) so its 10 listings return to sale; enter the staff code once in the Owner Portal and confirm it opens
+- [ ] Two-physical-device proof of activity status and live video; payouts on request, the nine real Stripe notices, account rlav to Manual and the $9.50 correction remain separate approvals

@@ -1,6 +1,6 @@
 # Seller agreements version 1.1
 
-Owner decisions, Dec 18 2026 03:35 and 03:53 UTC. Not applied to the shared database.
+Owner decisions, Dec 18 2026 03:35 and 03:53 UTC. APPLIED LIVE Dec 18 2026 04:46 UTC as migration 0263 with the Owner's approval (body identical to apply.sql).
 
 - The app asks every seller whose recorded version is not 1.1 to accept once (SELLER_AGREEMENT_VERSION in src/lib/legal.ts). It shows the payout summary and links to both full agreements, and records two acceptance rows (seller_agreement and seller_host_agreement, version 1.1) with date, time and seller.
 - `apply.sql` makes the database refuse a new listing or a sale show until 1.1 is accepted, using the checks that already exist, and sends each affected seller one notice. Run it when version 1.1 is published.

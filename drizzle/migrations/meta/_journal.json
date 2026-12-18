@@ -1814,6 +1814,41 @@
       "when": 1797519033461,
       "tag": "0258_processing_reserve",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1797568400306,
+      "tag": "0259_staff_privilege_separation",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1797568455896,
+      "tag": "0260_member_activity_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1797568731733,
+      "tag": "0261_payout_full_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1797568767334,
+      "tag": "0262_payout_risk_protection",
+      "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1797568865890,
+      "tag": "0263_seller_agreement_1_1_listing_pause",
+      "breakpoints": true
     }
   ]
 }
