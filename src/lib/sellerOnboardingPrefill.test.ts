@@ -38,5 +38,8 @@ describe("seller onboarding prefill", () => {
     expect(fn.match(/accounts\.create\(/g)?.length).toBe(2); // the prefilled request and its plain fallback, both inside "no account yet"
     expect(fn).not.toMatch(/accounts\.update\(/);
     expect(fn.indexOf("if (!stripeAccountId) {")).toBeLessThan(fn.indexOf("sellerPrefill("));
+    // One key per seller whatever they chose, so two requests can never create two accounts.
+    expect(fn.match(/idempotencyKey: baseKey/g)?.length).toBe(2);
+    expect(fn).not.toMatch(/prefill1/);
   });
 });

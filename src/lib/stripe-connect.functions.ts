@@ -99,17 +99,23 @@ async function buildOnboardingLink(data: { returnUrl: string; refreshUrl: string
       const baseKey = `connect-account:${env}:${userId}${onRequest ? ":on-request" : ""}`;
       // What the member already gave PullBid Live is filled in for them (new account only). If the provider refuses any
       // of it, the account is created without it and the seller types those details in, exactly as before.
-      const sellingAs: SellingAs = data.sellingAs === "business" ? "business" : "individual";
-      const { data: own } = await supabaseAdmin.from("profiles").select("full_name, username, phone, phone_verified, address_line1, address_city, address_state, address_zip, address_country").eq("id", userId).maybeSingle();
-      const o = (own ?? {}) as Record<string, unknown>;
-      const text = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : null);
-      const prefill = sellerPrefill({ email: email ?? null, fullName: text("full_name"), username: text("username"), phone: text("phone"), phoneVerified: o["phone_verified"] === true,
-        addressLine1: text("address_line1"), addressCity: text("address_city"), addressState: text("address_state"), addressZip: text("address_zip"), addressCountry: text("address_country") }, sellingAs);
+      // One key per seller whatever was chosen, so two requests can never create two accounts: a second request with
+      // different details is refused by the provider instead. A request that does not say how the seller sells
+      // (the Sales & Wallet button) fills nothing in, so nobody is recorded as an individual without being asked.
+      let prefill = {};
+      if (data.sellingAs === "individual" || data.sellingAs === "business") {
+        const { data: own } = await supabaseAdmin.from("profiles").select("full_name, username, phone, phone_verified, address_line1, address_city, address_state, address_zip, address_country").eq("id", userId).maybeSingle();
+        const o = (own ?? {}) as Record<string, unknown>;
+        const text = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : null);
+        prefill = sellerPrefill({ email: email ?? null, fullName: text("full_name"), username: text("username"), phone: text("phone"), phoneVerified: o["phone_verified"] === true,
+          addressLine1: text("address_line1"), addressCity: text("address_city"), addressState: text("address_state"), addressZip: text("address_zip"), addressCountry: text("address_country") }, data.sellingAs);
+      }
       let account;
       try {
-        account = await stripe.accounts.create({ ...base, ...prefill }, { idempotencyKey: `${baseKey}:prefill1:${sellingAs}` });
+        account = await stripe.accounts.create({ ...base, ...prefill }, { idempotencyKey: baseKey });
       } catch (e) {
-        if ((e as { type?: string })?.type !== "StripeInvalidRequestError") throw e;
+        // Only a refusal of the details themselves is retried without them (the provider keeps no result for such a refusal).
+        if ((e as { type?: string })?.type !== "StripeInvalidRequestError" || !Object.keys(prefill).length) throw e;
         console.error("Seller prefill was refused; creating the account without it", { code: (e as { code?: string })?.code ?? null, param: (e as { param?: string })?.param ?? null });
         account = await stripe.accounts.create(base, { idempotencyKey: baseKey });
       }

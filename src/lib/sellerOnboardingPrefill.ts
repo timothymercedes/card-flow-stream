@@ -26,7 +26,7 @@ export type SellerPrefill = {
   };
 };
 
-export const SELLER_STORE_ORIGIN = "https://pullbidlive.com";
+const SELLER_STORE_ORIGIN = "https://pullbidlive.com";
 export const SELLER_PRODUCT_DESCRIPTION = "Sells collectibles and other goods to buyers through the PullBid Live marketplace (pullbidlive.com). Items are shipped to the buyer after each sale.";
 
 const clean = (v: string | null | undefined) => (typeof v === "string" ? v.trim() : "");
@@ -76,15 +76,4 @@ export function sellerPrefill(source: SellerPrefillSource, sellingAs: SellingAs)
   }
   if (Object.keys(person).length) out.individual = person;
   return out;
-}
-
-/** Which of the member's details were filled in for them, in plain words for the page. */
-export function prefillSummary(p: SellerPrefill): string[] {
-  const list: string[] = [];
-  if (p.individual?.first_name) list.push("Your name");
-  if (p.individual?.email) list.push("Your email");
-  if (p.individual?.phone) list.push("Your confirmed phone number");
-  if (p.individual?.address) list.push("Your mailing address");
-  if (p.business_profile?.url) list.push("Your PullBid Live store page as your website");
-  return list;
 }
